@@ -46,6 +46,8 @@ import { outboundKey } from '../documents/compose.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
 import { firedPoints, frozenColumns, lineTaken, ownPoint, postingScope, standsAt, type DeclaredPosting, type FiredPoint, type PostingPhaseName } from './ledger-points.js';
 import { LedgerTooLarge, ledgerSettings, linesOf, lockNames, mapInputs, runReads, type LineInputs, type MappedLine, type ReadContext, type ScalarRow } from './ledger-reads.js';
+import { ADD_ON_KEEPS_WORDS, ADD_ON_OFF_WORDS } from './adjust/paused.js';
+import { pausedRow } from './ledger-paused.js';
 import { openRounds, phaseDue, receiptsOfLine, receiptsOfSource, roundOf, roundRows, type Receipt, type RoundState } from './ledger-receipts.js';
 import type { Row } from './mask.js';
 import { instantOf, RecordLocked, StateMoveRefused } from './states.js';
@@ -302,6 +304,8 @@ export interface PostingCall {
   off: boolean;
   /** Why it cannot be asked, when it cannot. */
   unavailable: string | null;
+  /** The owner switched the add-on off for the app, and it lowers prices: what each row then does is `ledger-paused.ts`'s to say. */
+  paused?: boolean | undefined;
   /**
    * What the written row is to the rule: its `source`; the `parent` whose
    * lines of another table are all handed, in one call; or one `line`, handed
@@ -535,6 +539,8 @@ const NO_LINK_WORDS = 'This cannot be saved: the rule that hands it to an add-on
 
 const REFUSAL_WORDS: Readonly<Record<string, string>> = {
   'add-on-unavailable': 'The add-on this depends on cannot be asked right now, so this cannot be saved.',
+  'add-on-off': ADD_ON_OFF_WORDS,
+  'add-on-keeps': ADD_ON_KEEPS_WORDS,
   'planner-failed': 'The add-on this depends on did not answer as it should, so nothing was saved.',
   'too-large': 'This is more than can be posted in one save.',
   'mapped-changed': 'What this row handed to the add-on is still open: put it back first, then change it.',
@@ -736,6 +742,8 @@ export function createLedgerWriter(kit: LedgerKit) {
         if (state.state === 'off') continue;
         // What was taken is always let go, even when not so much as its receipt can be written.
         if (point.phase === 'reverse' || point.late === true) continue;
+        // Switched off for the app, and so old that it has no such action: there is nothing of it to have or to put on.
+        if (state.state === 'unavailable' && state.paused === true) continue;
         // A quote is answered, not failed: there is nothing here to answer with, so it says nothing of this rule.
         if (input.dry === true) continue;
         throw refused('add-on-unavailable', null, { posting: point.posting.id });
@@ -744,7 +752,7 @@ export function createLedgerWriter(kit: LedgerKit) {
       if (state.state === 'off' && point.phase !== 'reverse' && input.dry !== true) continue;
       // A round given back to be posted again is planned on what it read, or not at all: a give-back nobody planned would be planned
       // later on the row as it is by then, and take back what was never given. The change waits for the add-on.
-      if (point.repost !== undefined && state.state === 'unavailable' && input.dry !== true) throw refused('add-on-unavailable', null, { posting: point.posting.id });
+      if (point.repost !== undefined && state.state === 'unavailable' && input.dry !== true) throw refused(state.paused === true ? 'add-on-keeps' : 'add-on-unavailable', null, { posting: point.posting.id });
       // A phase the action does not have is asked of nobody.
       if (only !== undefined && !state.action.phases.includes(point.phase)) continue;
       calls.push({
@@ -755,6 +763,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         decider: 'decider' in state ? state.decider : null,
         off: state.state === 'off',
         unavailable: state.state === 'unavailable' ? state.cause : null,
+        ...(state.state === 'unavailable' && state.paused === true ? { paused: true } : {}),
         role: point.role,
         link,
         late: point.late,
@@ -1397,6 +1406,34 @@ export function createLedgerWriter(kit: LedgerKit) {
         }
       }
 
+      if (call.decider === null && call.paused === true && call.catchUp !== true && phase !== 'reverse') {
+        // Switched off for the app by its owner: each row goes through with nothing of the add-on, or with what it has — or puts something new on, and is refused.
+        const waiting: typeof asked = [];
+        for (const entry of asked) {
+          const does = await pausedRow(trx, {
+            view: target.view,
+            posting,
+            phase,
+            ledger,
+            decides: call.action.decides !== undefined,
+            recordsUses: uses !== undefined && uses !== null,
+            held: entry.round.reserved !== null,
+            creating: env.creating,
+            line: { ...entry.line, parent: entry.line.parent ?? null },
+            refOf: (table) => ledgers.refOf(target.view.connectionId, table.id),
+          });
+          if (does === 'new') throw refused('add-on-off', call, { ...(call.role === 'source' || position(entry.line.key) < 0 ? {} : { line: position(entry.line.key) }), ...(position(entry.line.key) < 0 || env.pathOf?.(entry.line) === undefined ? {} : { path: [...env.pathOf(entry.line)!] }) });
+          if (does === 'waits') waiting.push(entry);
+        }
+        if (dry) return answer({ state: 'ok', reason: 'switched-off' }, { source });
+        if (waiting.length === 0) return outcome.lines.length === 0 ? null : outcome;
+        for (const entry of waiting) {
+          await record(entry, 'unplanned', 0);
+          await close(entry.round);
+          outcome.lines.push(entry.line.key);
+        }
+        return { ...outcome, state: 'unplanned' };
+      }
       if (call.decider === null) {
         // The add-on cannot be asked. What was taken is always given back, to be worked out when it can answer.
         if (phase !== 'reverse') {
@@ -1410,7 +1447,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         // A quote says so: whether the save would go through unasked is the save's to find.
         if (dry) return phase === 'reverse' ? answer({ state: 'ok' }, { source }) : answer({ state: 'unavailable', reason: 'add-on-unavailable' }, { source });
         // Catching up with nobody to ask still: what waits goes on waiting.
-        if (call.catchUp === true) throw refused('add-on-unavailable', call);
+        if (call.catchUp === true) throw refused(call.paused === true ? 'add-on-off' : 'add-on-unavailable', call);
         for (const entry of asked) {
           // (The amount a kept payment decided comes off its row now: that needs nobody's answer.)
           await undecide(entry);

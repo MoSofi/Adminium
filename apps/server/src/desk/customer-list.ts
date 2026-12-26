@@ -21,6 +21,7 @@ import { sql, type Kysely, type RawBuilder } from 'kysely';
 
 import type { TableDeskRule } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
+import { escapeLikeBang } from '../crud/filters.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { maskRow, type Row } from '../crud/mask.js';
 import type { RowTest } from '../crud/row-limit.js';
@@ -70,7 +71,7 @@ function isoOf(value: unknown): string | null {
 }
 
 /** `%…%` with the pattern's own wildcards taken literally. */
-const likeOf = (words: string): string => `%${words.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+const likeOf = (words: string): string => `%${escapeLikeBang(words.toLowerCase())}%`;
 
 export async function readCustomerPage(place: CustomerListPlace, input: { q?: string | undefined; offset: number; limit: number }): Promise<CustomerPage> {
   const { db, dialect, view, tickets, rule } = place;
@@ -94,7 +95,7 @@ export async function readCustomerPage(place: CustomerListPlace, input: { q?: st
   const words = (input.q ?? '').trim();
   if (words !== '') {
     const like = likeOf(words);
-    const escape = dialect === 'mysql' ? sql`` : sql` escape '\\'`;
+    const escape = sql` escape '!'`;
     const matches: RawBuilder<unknown>[] = [];
     if (searchable(shown, 'name', place.unmasked)) matches.push(sql`lower(c.name) like ${like}${escape}`);
     if (searchable(shown, 'email', place.unmasked)) matches.push(sql`lower(c.email) like ${like}${escape}`);

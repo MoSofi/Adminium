@@ -926,6 +926,15 @@ export default {
       "continue": "Continue setup",
       "banner": "Finish setting up your server — {done} of {total} steps done."
     },
+    "timeZone": {
+      "question": "Your server’s clock says {zone}. Which time do your customers read?",
+      "desc": "Emails and reminders write their times in this time zone.",
+      "label": "Time zone",
+      "noMatch": "No matching time zone",
+      "save": "Save",
+      "failed": "The time zone could not be saved. Try again.",
+      "choose": "Choose"
+    },
     "desktopSetup": {
       "title": "Welcome to Adminium",
       "subtitle": "Four short steps and Adminium will have built an admin app from your database. Everything stays on this computer.",

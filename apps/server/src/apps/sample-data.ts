@@ -3634,7 +3634,7 @@ export async function findSampleOwner(
 ): Promise<SampleApp | null> {
   let query = meta.db
     .selectFrom('adminium_manifests')
-    .select(['id', 'manifestKey', 'version', 'connectionId', 'manifest', 'scopeKey', 'instanceSlug'])
+    .select(['id', 'manifestKey', 'version', 'connectionId', 'scopeKey', 'instanceSlug'])
     .where('manifestKey', '=', key)
     .where('kind', '=', kind);
   if (kind === 'add-on') query = query.where('status', '=', 'installed');
@@ -3651,12 +3651,15 @@ export async function findSampleOwner(
   }
   const row = sorted[0];
   if (row === undefined) return null;
+  // The one manifest read after the sort: MySQL cannot sort a row that holds a large one (`inIdOrder`).
+  const document = await meta.db.selectFrom('adminium_manifests').select('manifest').where('id', '=', row.id).executeTakeFirst();
+  if (document === undefined) return null;
   return {
     key: row.manifestKey,
     version: row.version,
     manifestId: row.id,
     connectionId: row.connectionId,
-    manifest: readJson<Manifest>(row.manifest),
+    manifest: readJson<Manifest>(document.manifest),
   };
 }
 

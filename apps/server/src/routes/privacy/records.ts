@@ -28,6 +28,7 @@ import {
   HoldExistsError,
   connectionsRepo,
   appTablesRepo,
+  escapeLikeBang,
   holdsRepo,
   isRowHeld,
   manifestsRepo,
@@ -547,7 +548,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       { preHandler: records, config: { audit: auditExempt('finding a name to place a hold on changes nothing') }, schema: { querystring: peopleQuery, response: { 200: peopleReply } } },
       async (request) => {
         // `!` escapes the wildcards: a backslash reads differently on MySQL.
-        const needle = request.query.q.toLowerCase().replace(/[!%_]/g, (one) => `!${one}`);
+        const needle = escapeLikeBang(request.query.q.toLowerCase());
         const held = new Set((await holdsRepo(meta).active()).map((hold) => `${hold.connectionId}\u0000${hold.personTable}\u0000${hold.personKey}`));
         const out: z.infer<typeof peopleReply>['data'] = [];
         for (const install of await classApps()) {

@@ -29,7 +29,7 @@ import { z } from 'zod';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
-import { MetaValidationError, packJson, readJson } from './util.js';
+import { MetaValidationError, packJson, readJson, rowsInOrder } from './util.js';
 
 export const SCHEMA_CHANGE_STATUSES = ['running', 'applied', 'partial', 'failed'] as const;
 export type SchemaChangeStatus = (typeof SCHEMA_CHANGE_STATUSES)[number];
@@ -201,14 +201,17 @@ export function schemaChangesRepo(meta: MetaDb) {
 
     /** This connection's applies, newest first — the history surface. */
     async listForConnection(connectionId: string, limit = 50): Promise<SchemaChange[]> {
-      const rows = await db
-        .selectFrom('adminium_schema_changes')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .orderBy('startedAt', 'desc')
-        .orderBy('id', 'desc')
-        .limit(limit)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_schema_changes',
+        db
+          .selectFrom('adminium_schema_changes')
+          .select('id')
+          .where('connectionId', '=', connectionId)
+          .orderBy('startedAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(limit),
+      );
       return rows.map((row) => decode(row as unknown as Row));
     },
 
@@ -219,14 +222,17 @@ export function schemaChangesRepo(meta: MetaDb) {
      * built on that assumption without being told.
      */
     async unfinishedFor(connectionId: string): Promise<SchemaChange | null> {
-      const row = await db
-        .selectFrom('adminium_schema_changes')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .where('status', '=', 'running')
-        .orderBy('startedAt', 'desc')
-        .limit(1)
-        .executeTakeFirst();
+      const row = (await rowsInOrder(
+        db,
+        'adminium_schema_changes',
+        db
+          .selectFrom('adminium_schema_changes')
+          .select('id')
+          .where('connectionId', '=', connectionId)
+          .where('status', '=', 'running')
+          .orderBy('startedAt', 'desc')
+          .limit(1),
+      ))[0];
       return row === undefined ? null : decode(row as unknown as Row);
     },
   };

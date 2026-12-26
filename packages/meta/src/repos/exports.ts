@@ -16,7 +16,7 @@ import {
   exportStatusSchema,
 } from '../schema/json-payloads.js';
 import type { AdminiumExportsTable } from '../schema/tables.js';
-import { affected, packJson, readJson } from './util.js';
+import { affected, packJson, readJson, rowsInOrder } from './util.js';
 
 export type ExportFormat = 'csv' | 'json' | 'xlsx';
 export type ExportStatus = 'processing' | 'ready' | 'failed' | 'cancelled' | 'expired';
@@ -119,18 +119,21 @@ export function exportsRepo(meta: MetaDb) {
     async list(
       opts: { requestedBy?: string; limit?: number; connectionIds?: readonly string[] } = {},
     ): Promise<DataExport[]> {
-      let query = db.selectFrom('adminium_exports').selectAll();
+      let query = db.selectFrom('adminium_exports').select('id');
       if (opts.requestedBy !== undefined) query = query.where('requestedBy', '=', opts.requestedBy);
       if (opts.connectionIds !== undefined) {
         // A workspace's databases, narrowed before the limit: the newest of THEIR exports.
         if (opts.connectionIds.length === 0) return [];
         query = query.where('connectionId', 'in', [...opts.connectionIds]);
       }
-      const rows = await query
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .limit(opts.limit ?? 50)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_exports',
+        query
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(opts.limit ?? 50),
+      );
       return rows.map(decode);
     },
 

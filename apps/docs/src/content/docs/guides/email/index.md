@@ -99,6 +99,10 @@ choose **Show this block only when** *first_name has a value*. A reader
 without one is not sent the block. A text or heading block can say other words
 in its place: type them under **Otherwise show**.
 
+**The footer** needs neither. It is often one line of parts, `{{appName}} · {{street|}} ·
+{{phone|}}`: a part nobody gave goes together with the dot, comma or dash that joined it, and a
+line that held nothing else goes whole.
+
 Switch on **Preview with missing values** above the canvas to see the email as
 a reader with none of those values is sent it: every backup in its sentence,
 every tied block gone or saying its other words.

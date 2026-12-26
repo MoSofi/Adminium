@@ -7,6 +7,12 @@
  * nothing. Now it finds them. Its first tick would have mailed about every
  * old row at once, and a mail cannot be taken back.
  *
+ * A rule an owner made that could never start for this is switched off, once,
+ * and they are told (`first-starts.ts`). This is for every other: one an app
+ * or an add-on brought, one that found some of its rows, one that counts. They
+ * stay on, and write about nothing old. A rule that is switched off there is
+ * let go of here: whoever switches it on again wants the rows that match.
+ *
  * So the first start of a server that finds them notes which rules that
  * concerns, once ({@link noteOldMatches}). The next tick takes every row
  * such a rule matches at that moment as SEEN ({@link takeOldMatches}): it is
@@ -21,6 +27,8 @@
  * for the rule may do more for it than this step: the step's old answer is
  * held for that row ({@link answerOf}), so the rule goes on as it did, until
  * the count itself gives that answer. From then on it is asked as written.
+ * Only where the new answer has something to do: a rule that went on because
+ * the count said 0, and stops now, was wrong and stops at once.
  *
  * On SQLite alone: Postgres and MySQL found these rows before, and their
  * rules go on as they were.
@@ -49,14 +57,14 @@ const suchColumn = ({ left, op, right }: Asking): string | null =>
 type Rule = NonNullable<Awaited<ReturnType<ReturnType<typeof automationsRepo>['findById']>>>;
 type Scan = NonNullable<Awaited<ReturnType<typeof ruleScan>>>;
 type CountLeft = Extract<AutomationCondition['left'], { count: unknown }>;
-type CountStep = { id: string; condition: AutomationCondition & { left: CountLeft } };
+type CountStep = { id: string; condition: AutomationCondition & { left: CountLeft }; /** Whether anything is done where it says yes, and where it says no. */ acts: { yes: boolean; no: boolean } };
 
 /** The steps that count linked rows by such a text. */
 const countSteps = (graph: AutomationGraph): CountStep[] =>
   flattenNodes(graph).flatMap((node) => {
     if (node.kind !== 'condition' && node.kind !== 'branch') return [];
     const { condition } = node;
-    return 'count' in condition.left && condition.left.count.where !== undefined && suchColumn(condition.left.count.where) !== null ? [{ id: node.id, condition: condition as CountStep['condition'] }] : [];
+    return 'count' in condition.left && condition.left.count.where !== undefined && suchColumn(condition.left.count.where) !== null ? [{ id: node.id, condition: condition as CountStep['condition'], acts: node.kind === 'branch' ? { yes: node.branches[0].nodes.length > 0, no: node.branches[1].nodes.length > 0 } : { yes: true, no: false } }] : [];
   });
 const ownRows = ({ trigger }: Pick<Rule, 'trigger'>): string[] => (trigger.kind === 'schedule' ? (trigger.forEach?.where ?? []).flatMap((one) => suchColumn(one) ?? []) : []);
 const concerned = (rule: Pick<Rule, 'trigger' | 'graph'>): boolean =>
@@ -125,22 +133,22 @@ export async function answerOf(meta: MetaDb, step: { ruleId: string; nodeId: str
 
 /** Holds the old answers of a rule's count steps, for the rows that are answered otherwise now. How many. */
 async function holdOldAnswers(deps: ScheduleScanDeps, rule: Rule, scan: Scan, now: number): Promise<number> {
-  const steps: { id: string; condition: AutomationCondition; equals: string; counts: Map<string, number> }[] = [];
+  const steps: { id: string; condition: AutomationCondition; acts: CountStep['acts']; equals: string; counts: Map<string, number> }[] = [];
   for (const step of countSteps(rule.graph)) {
     const counts = await linkedCounts(scan, step, now);
     if (counts === null || counts.size === 0) continue;
     const condition = readsSettings([step.condition]) ? (await withSettingAmounts([step.condition], ruleSettingReader(deps.meta, scan.db as never, scan.view)))[0]! : step.condition;
-    steps.push({ id: step.id, condition, equals: step.condition.left.count.equalsField, counts });
+    steps.push({ id: step.id, condition, acts: step.acts, equals: step.condition.left.count.equalsField, counts });
   }
   if (steps.length === 0) return 0;
   const held = new Map(steps.map((step) => [step.id, [] as string[]]));
   for await (const rows of rowsOf(scan, deps.page ?? AUTOMATION_SCAN_PAGE)) {
     for (const row of rows) {
-      for (const { id, condition, equals, counts } of steps) {
+      for (const { id, condition, acts, equals, counts } of steps) {
         const n = row[equals] == null ? undefined : counts.get(String(row[equals]));
         if (n === undefined) continue;
         const said = await answers(condition, { row, now, table: scan.table, countRelated: () => Promise.resolve(n) });
-        if (said.before !== said.now) held.get(id)!.push(spellRowKey(scan.table, row));
+        if (said.before !== said.now && (said.now ? acts.yes : acts.no)) held.get(id)!.push(spellRowKey(scan.table, row));
       }
     }
   }
@@ -169,6 +177,11 @@ export async function takeOldMatches(deps: ScheduleScanDeps, now: number): Promi
       const rule = await automationsRepo(deps.meta).findById(id);
       // Gone, switched off or asking something else by now: whoever switches it on or changes it says what it is for.
       if (rule === null || !rule.enabled || !concerned(rule)) continue;
+      // It may be one to switch off instead: not decided yet, or just now.
+      if ((await deps.firstStarts?.waits(rule)) === true) {
+        left.push(id);
+        continue;
+      }
       const scan = await ruleScan(deps, rule, now);
       // A table no rule may read now: it waits until it may.
       if (scan === null) {

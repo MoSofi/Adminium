@@ -1326,6 +1326,15 @@ export default {
     "foundBody": "扫描器没有回应期间，“{name}”被标记为未扫描后保存。现在扫描后发现其中含有 {finding}，因此已将其移除。",
     "foundBodyUnnamed": "扫描器没有回应期间，“{name}”被标记为未扫描后保存。现在扫描后在其中发现了问题，因此已将其移除。"
   },
+  "firstStarts": {
+    "offTitle": "{count, plural, other {已关闭 # 个从未生效的自动化}}",
+    "offBody": "在 SQLite 数据库中，查找含有下划线、百分号或反斜杠的文本的自动化从未启动过。现在已修复。以下自动化会一次性对所有符合的记录启动，因此已被关闭：{rules}。您可以在“自动化”中重新开启仍需要的。",
+    "rule": "“{name}”（{count, plural, other {# 条记录符合}}）",
+    "name": "“{name}”",
+    "more": "{count, plural, other {另外 # 个}}",
+    "countedTitle": "{count, plural, other {# 个自动化此前计数有误}}",
+    "countedBody": "以下自动化仍保持开启，但此前计数有误，因为它们统计的相关记录数始终为 0：{rules}。请检查它们做过什么。"
+  },
   "deskMails": {
     "common": {
       "footer": "{postal}\n您收到此邮件的原因：{why}",

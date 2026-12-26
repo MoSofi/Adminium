@@ -14,7 +14,7 @@ import type { Selectable } from 'kysely';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import type { AdminiumSchemaSnapshotsTable } from '../schema/tables.js';
-import { MetaValidationError, packJson, readBool, readJson, readJsonOrNull, writeBool } from './util.js';
+import { MetaValidationError, packJson, readBool, readJson, readJsonOrNull, rowsInOrder, writeBool } from './util.js';
 
 export const SNAPSHOT_SOURCES = ['introspection', 'schema-import'] as const;
 export type SnapshotSource = (typeof SNAPSHOT_SOURCES)[number];
@@ -126,14 +126,17 @@ export function snapshotsRepo(meta: MetaDb) {
         throw new MetaValidationError('snapshot checksum must not be empty');
       }
       return db.transaction().execute(async (trx) => {
-        const latest = await trx
-          .selectFrom('adminium_schema_snapshots')
-          .selectAll()
-          .where('connectionId', '=', input.connectionId)
-          .orderBy('createdAt', 'desc')
-          .orderBy('id', 'desc')
-          .limit(1)
-          .executeTakeFirst();
+        const latest = (await rowsInOrder(
+          trx,
+          'adminium_schema_snapshots',
+          trx
+            .selectFrom('adminium_schema_snapshots')
+            .select('id')
+            .where('connectionId', '=', input.connectionId)
+            .orderBy('createdAt', 'desc')
+            .orderBy('id', 'desc')
+            .limit(1),
+        ))[0];
         if (latest !== undefined && latest.checksum === input.checksum) {
           return { snapshot: decode(latest), noop: true };
         }
@@ -174,24 +177,30 @@ export function snapshotsRepo(meta: MetaDb) {
 
     /** The connection's active snapshot; falls back to the newest row. */
     async latest(connectionId: string): Promise<SchemaSnapshot | null> {
-      const active = await db
-        .selectFrom('adminium_schema_snapshots')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .where('isActive', '=', writeBool(meta, true))
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .limit(1)
-        .executeTakeFirst();
+      const active = (await rowsInOrder(
+        db,
+        'adminium_schema_snapshots',
+        db
+          .selectFrom('adminium_schema_snapshots')
+          .select('id')
+          .where('connectionId', '=', connectionId)
+          .where('isActive', '=', writeBool(meta, true))
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(1),
+      ))[0];
       if (active !== undefined) return decode(active);
-      const newest = await db
-        .selectFrom('adminium_schema_snapshots')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .limit(1)
-        .executeTakeFirst();
+      const newest = (await rowsInOrder(
+        db,
+        'adminium_schema_snapshots',
+        db
+          .selectFrom('adminium_schema_snapshots')
+          .select('id')
+          .where('connectionId', '=', connectionId)
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(1),
+      ))[0];
       return newest === undefined ? null : decode(newest);
     },
 
@@ -227,16 +236,19 @@ export function snapshotsRepo(meta: MetaDb) {
     async previous(connectionId: string, beforeSnapshotId: string): Promise<SchemaSnapshot | null> {
       const anchor = await this.findById(beforeSnapshotId);
       if (anchor === null) return null;
-      const row = await db
-        .selectFrom('adminium_schema_snapshots')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .where('id', '!=', anchor.id)
-        .where('createdAt', '<=', anchor.createdAt)
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .limit(1)
-        .executeTakeFirst();
+      const row = (await rowsInOrder(
+        db,
+        'adminium_schema_snapshots',
+        db
+          .selectFrom('adminium_schema_snapshots')
+          .select('id')
+          .where('connectionId', '=', connectionId)
+          .where('id', '!=', anchor.id)
+          .where('createdAt', '<=', anchor.createdAt)
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(1),
+      ))[0];
       // Same-millisecond rows tie on createdAt; ULID ids break the tie.
       if (row !== undefined && row.createdAt === anchor.createdAt && row.id > anchor.id) return null;
       return row === undefined ? null : decode(row);

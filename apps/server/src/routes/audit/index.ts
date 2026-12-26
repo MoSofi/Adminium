@@ -13,10 +13,10 @@ import { throughLoggedDoor } from '../../crud/read-log-door.js';
 import type { RowLimitContext } from '../../crud/row-limit.js';
 import { rowTestOf } from '../../crud/row-limit-context.js';
 import { reachOfRequest } from '../../crud/row-reach-request.js';
-import { auditEntityKeyPart, type MetaDb } from '@adminium/meta';
+import { auditEntityKeyPart, escapeLikeBang, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { sql, type SqlBool } from 'kysely';
+import { sql } from 'kysely';
 
 import { NotFoundError, ValidationFailedError } from '../../errors.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
@@ -286,10 +286,7 @@ export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
         if (to !== undefined) q = q.where('createdAt', '<=', to);
         if (resource !== undefined && resource.length > 0) {
           // Dotted-verb prefix: resource=role matches role.create, role.delete, …
-          const prefix = escapeLikeBang(resource);
-          q = q.where((eb) =>
-            eb.or([eb('action', '=', resource), sql<SqlBool>`${eb.ref('action')} like ${`${prefix}.%`} escape '!'`]),
-          );
+          q = q.where((eb) => eb.or([eb('action', '=', resource), sql<boolean>`${sql.ref('action')} like ${`${escapeLikeBang(resource)}.%`} escape '!'`]));
         }
         // A record's entries of a table the reader reaches only in part: not in the answer, the count of a page or a cursor.
         for (const { connectionId: of, tables } of inPart) {

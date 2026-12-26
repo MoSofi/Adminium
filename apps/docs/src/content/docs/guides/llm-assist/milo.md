@@ -29,7 +29,8 @@ teaches nobody anything.
 An installed app's staff screens can be opened by themselves: at
 `/apps/<key>/staff/`, or on a domain attached to that side. There too the
 assistant has a button, in the bottom corner, for a signed-in person whose role
-holds the assistant permission. The first press opens the same panel as in the
+holds the assistant permission. Where the app has a menu or a bar of its own at
+the bottom, as on a phone, the button stands above it. The first press opens the same panel as in the
 dashboard; a question is asked as the general assistant, with the app named.
 
 - It is the same assistant: the same permission, the same limits on what a role

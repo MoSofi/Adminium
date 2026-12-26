@@ -28,7 +28,7 @@ function shop(): Record<string, unknown> {
     graph: { version: 1, nodes: [{ id: 't', kind: 'trigger', title: 'When' }, { id: 'r', kind: 'action', title: 'Remind', action: { kind: 'record.create', table: 'reminders', values: { rule: key, bill: '{{record.nr}}' } } }] },
   });
   /** "Each hour, for each active customer: if more than `over` of their bills are past_due, a reminder; else a greeting", the `_` standing in the count. */
-  const owes = (key: string, once: unknown, over: number) => {
+  const owes = (key: string, once: unknown, over: number, alone = false) => {
     const make = (id: string, rule: string) => ({ id, kind: 'action', title: 'Remind', action: { kind: 'record.create', table: 'reminders', values: { rule, bill: '{{record.name}}' } } });
     return {
       key,
@@ -39,7 +39,7 @@ function shop(): Record<string, unknown> {
         version: 1,
         nodes: [
           { id: 't', kind: 'trigger', title: 'When' },
-          { id: 'c', kind: 'branch', title: 'Owes', condition: { left: { count: { table: 'bills', matchColumn: 'customer_id', equalsField: 'id', where: { left: { field: 'state' }, op: 'is', right: 'past_due' } } }, op: 'gt', right: over }, branches: [{ id: 'y', label: 'Yes', nodes: [make('r', key)] }, { id: 'n', label: 'No', nodes: [make('g', `${key}-greets`)] }] },
+          { id: 'c', kind: 'branch', title: 'Owes', condition: { left: { count: { table: 'bills', matchColumn: 'customer_id', equalsField: 'id', where: { left: { field: 'state' }, op: 'is', right: 'past_due' } } }, op: 'gt', right: over }, branches: [{ id: 'y', label: 'Yes', nodes: alone ? [] : [make('r', key)] }, { id: 'n', label: 'No', nodes: [make('g', `${key}-greets`)] }] },
         ],
       },
     };
@@ -66,7 +66,7 @@ function shop(): Record<string, unknown> {
     },
     roles: [{ key: 'manager', name: 'Manager', permissions: ['table:@bills:read', 'page:@shop-bills:view'] }],
     pages: [{ ref: 'shop-bills', template: 'page-crud', title: { key: 't.bills', fallback: 'Bills' }, nav: { group: 'shop', icon: 'list', order: 1 }, bindings: { rows: 'bills' } }],
-    automations: [rule('once', true), rule('always', false), rule('spell', 'per-spell'), rule('plain', true, 'open'), owes('owes', false, 0), owes('owes-two', false, 1)],
+    automations: [rule('once', true), rule('always', false), rule('spell', 'per-spell'), rule('plain', true, 'open'), owes('owes', false, 0), owes('owes-two', false, 1), owes('clear', false, 0, true)],
     frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
   };
 }
@@ -125,7 +125,7 @@ for (const [dialect, reachable] of LEGS) {
       const away = { data: () => Promise.reject(new Error('the database does not answer')) } as never;
       const waiting = await takeOldMatches({ meta: s.meta, manager: away, enqueue: () => Promise.reject(new Error('nothing is started')) } as never, Date.now());
       expect([...waiting].sort()).toEqual(concerned.sort());
-      expect(await pending()).toHaveLength(5);
+      expect(await pending()).toHaveLength(6);
     });
 
     it('takes the rows that match already as seen, and runs for what comes from then on', async () => {
@@ -156,7 +156,12 @@ for (const [dialect, reachable] of LEGS) {
 
     it('goes on for a customer as it did while the bills counted are the old ones, and is asked as written from then on', async () => {
       const passed = dialect === 'sqlite';
-      const owing = async () => (await reminders()).filter((one) => one.startsWith('owes'));
+      let clear: string[] = [];
+      const owing = async () => {
+        const all = await reminders();
+        clear = all.filter((one) => one.startsWith('clear'));
+        return all.filter((one) => one.startsWith('owes'));
+      };
       const customers = ['Ada', 'Ben', 'Cem'];
       for (const name of customers) expect((await s.make('owner', 'customers', { name, active: 'yes' })).statusCode).toBeLessThan(300);
       const owe = async (nr: string, name: string) => {
@@ -170,6 +175,8 @@ for (const [dialect, reachable] of LEGS) {
       // Ada and Ben are greeted as they were every hour before, and hear of no old bill.
       const all = (mark: string, names: string[]) => names.map((name) => `${mark} ${name}`);
       expect(await owing()).toEqual([...(passed ? all('owes-greets', customers) : [...all('owes', ['Ada', 'Ben']), 'owes-greets Cem']), ...all('owes-two-greets', customers)].sort());
+      // "Nobody owes: a greeting" was told so of everybody. There is nothing to hold back where it stops.
+      expect(clear).toEqual(['clear-greets Cem']);
       // Cem's is new. Ben's second bill makes two of them for the first time.
       await owe('C-1', 'Cem');
       await owe('B-2', 'Ben');

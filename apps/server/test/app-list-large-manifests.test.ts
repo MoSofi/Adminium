@@ -17,19 +17,22 @@
 import { readFileSync } from 'node:fs';
 
 import type { AddOnManifest } from '@adminium/manifest';
-import { createFirstSuperAdmin, jobsRepo, manifestsRepo, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, createFirstSuperAdmin, jobsRepo, manifestsRepo, type MetaDb } from '@adminium/meta';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { upgradeRangeRefusal } from '../src/add-ons/install.js';
 import { appNeedRows } from '../src/add-ons/needs.js';
+import { findSampleApp, findSampleOwner } from '../src/apps/sample-data.js';
 import type { AdminiumServer } from '../src/app.js';
 import { composeServer } from '../src/compose.js';
 import { ConnectionManager } from '../src/connections/manager.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
+import { installLandingPages } from '../src/landing/install-pages.js';
 import type { MetaStoreHandle } from '../src/meta/store.js';
+import { embeddableApps } from '../src/privacy/embeds.js';
 import { dashboardAddOnManifests, installedAppManifests } from '../src/routes/bootstrap/handlers.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { makeEnv, TEST_SECRET } from './helpers.js';
@@ -166,6 +169,37 @@ for (const engine of META_ENGINES) {
       expect((await installedAppManifests(handle.meta)).map((row) => [row.manifestKey, row.version])).toEqual([['clients', '1.0.0']]);
       const addOns = await dashboardAddOnManifests(handle.meta);
       expect(addOns).toHaveLength(1);
+    });
+
+    it('finds whose sample a key names, an app\'s and an add-on\'s', async () => {
+      expect((await findSampleApp(handle.meta, 'clients'))?.manifest).toMatchObject({ key: 'clients', name: 'Client Portal' });
+      expect((await findSampleOwner(handle.meta, 'invoices', 'add-on'))?.manifest).toMatchObject({ key: 'invoices' });
+      expect(await findSampleOwner(handle.meta, 'invoices', 'app')).toBeNull();
+      const res = await app.inject({ method: 'GET', url: '/api/v1/add-ons/invoices/sample-data', headers: { cookie } });
+      expect(res.statusCode, res.body.slice(0, 500)).toBe(200);
+    });
+
+    it('reads the apps a website may show, and the add-ons attached to one app', async () => {
+      const { meta } = handle;
+      expect(await embeddableApps({ meta, manager: { data: () => Promise.reject(new Error('no source')) } as never })).toEqual([]);
+      const host = await meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', 'clients').executeTakeFirstOrThrow();
+      const addOn = await meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', 'invoices').executeTakeFirstOrThrow();
+      const attached = { manifestId: addOn.id, attachedTo: 'clients', hostInstall: host.id };
+      const before = await meta.db.selectFrom('adminium_manifest_attachments').selectAll().where('manifestId', '=', addOn.id).executeTakeFirstOrThrow();
+      await meta.db.insertInto('adminium_manifest_attachments').values({ ...before, id: 'att_large_manifest', ...attached }).execute();
+      const res = await app.inject({ method: 'GET', url: '/api/v1/surfaces/clients/customer-surfaces', headers: { cookie } });
+      expect(res.statusCode, res.body.slice(0, 500)).toBe(200);
+      const asked: string[] = [];
+      const connectionId = (await connectionsRepo(meta, crypto).create({ name: 'shop', engine: 'postgres', introspectDsn: 'postgres://ro:s@db/shop' })).id;
+      await meta.db.updateTable('adminium_manifests').set({ connectionId }).where('id', '=', addOn.id).execute();
+      const pages = await installLandingPages(
+        { meta, installs: { installed: (_: string, key: string) => (asked.push(key), null) } as never, data: () => Promise.reject(new Error('no source')), can: async () => true, dashboard: true, readsWhole: async () => true },
+        { appKey: 'clients', installId: host.id, connectionId } as never,
+      );
+      await meta.db.updateTable('adminium_manifests').set({ connectionId: null }).where('id', '=', addOn.id).execute();
+      // The add-on's row was read and its key looked up; it has no landing pages of its own.
+      expect(asked).toEqual(['invoices']);
+      expect(pages).toEqual({ addOns: [], pages: [] });
     });
 
     it('loads the dashboard', async () => {

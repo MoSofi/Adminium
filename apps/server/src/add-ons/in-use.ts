@@ -15,7 +15,7 @@
  * there" once the add-on is gone, and comes back with it. A feature that
  * posts nothing stops no removal.
  */
-import { inIdOrder, readJson, type MetaDb } from '@adminium/meta';
+import { inIdOrder, readJson, rowsInOrder, type MetaDb } from '@adminium/meta';
 
 export interface PostingInto {
   connectionId: string;
@@ -27,12 +27,7 @@ export interface PostingInto {
 
 /** Every rule the owner drew that hands rows to `key`: postings into one of its ledgers, and price rules it answers. */
 export async function postingsInto(meta: MetaDb, key: string, connectionId?: string): Promise<PostingInto[]> {
-  const rows = await meta.db
-    .selectFrom('adminium_schema_overrides')
-    .select(['connectionId', 'tableName', 'op', 'value', 'origin'])
-    .where('op', 'in', ['table.postings', 'table.adjust'] as never)
-    .orderBy('id', 'asc')
-    .execute();
+  const rows = await rowsInOrder(meta.db, 'adminium_schema_overrides', meta.db.selectFrom('adminium_schema_overrides').select('id').where('op', 'in', ['table.postings', 'table.adjust'] as never).orderBy('id', 'asc'));
   const out: PostingInto[] = [];
   for (const row of rows) {
     // An app's own rule goes inert with the add-on and comes back with it; only the owner's holds the add-on here.

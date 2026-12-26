@@ -167,6 +167,12 @@ jobs:
       - name: Check the places the assistant names are the dashboard's routes
         run: pnpm run check-assistant-places
 
+      # MySQL refuses to sort a row that holds a JSON value larger than its
+      # sort buffer, such as an app's manifest. A sorted read of the server's
+      # own store that carries one fails here, not at the first large app.
+      - name: Check no sorted read of the store carries a large JSON column
+        run: pnpm run check-large-sorts
+
       # Tailwind emits NOTHING for a utility whose token is undefined — no
       # warning, no error — so the element falls back to the CSS initial value
       # and ships looking deliberate. On 2026-09-10 that was thirty call sites

@@ -11,8 +11,7 @@ import { newId } from '../ids.js';
 import { NO_MAILBOX_DOMAIN } from '../sign-in-key.js';
 import { recoveryCodesSchema, userStatusSchema, type UserStatus } from '../schema/json-payloads.js';
 import type { AdminiumUsersTable, MetaDB } from '../schema/tables.js';
-import { like, likeLiteral } from './like.js';
-import { MetaValidationError, packJson, readBool, readJsonOrNull, writeBool } from './util.js';
+import { MetaValidationError, escapeLikeBang, packJson, readBool, readJsonOrNull, writeBool } from './util.js';
 
 export interface User {
   id: string;
@@ -176,7 +175,7 @@ export function usersRepo(meta: MetaDb) {
       const at = Date.now();
       let q = db.selectFrom('adminium_users').selectAll().where((eb) => statusIn(eb, statuses, at));
       const term = filter.q?.trim() ?? '';
-      if (term.length > 0) q = q.where((eb) => like(eb.fn<string>('lower', ['name']), `%${likeLiteral(term.toLowerCase())}%`));
+      if (term.length > 0) q = q.where(sql<boolean>`lower(name) like ${`%${escapeLikeBang(term.toLowerCase())}%`} escape '!'`);
       const rows = await q.orderBy(sql`lower(name)`, 'asc').orderBy('id', 'asc').limit(Math.max(1, Math.min(filter.limit, 500))).execute();
       return rows.map(mapUser);
     },
@@ -195,13 +194,8 @@ export function usersRepo(meta: MetaDb) {
       }
       const term = filter.q?.trim() ?? '';
       if (term.length > 0) {
-        const needle = `%${likeLiteral(term.toLowerCase())}%`;
-        q = q.where((eb) =>
-          eb.or([
-            like(eb.fn<string>('lower', ['name']), needle),
-            like(eb.ref('email'), needle),
-          ]),
-        );
+        const needle = `%${escapeLikeBang(term.toLowerCase())}%`;
+        q = q.where(sql<boolean>`(lower(name) like ${needle} escape '!' or email like ${needle} escape '!')`);
       }
       const cursor = filter.cursor;
       if (cursor !== undefined) {

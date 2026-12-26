@@ -46,8 +46,7 @@ import {
   type EmailMirrorOp,
 } from '../schema/json-payloads.js';
 import type { AdminiumEmailTemplatesTable } from '../schema/tables.js';
-import { like, likeLiteral } from './like.js';
-import { affected, packJson, readBool, readJson, readJsonOrNull, writeBool } from './util.js';
+import { affected, escapeLikeBang, packJson, readBool, readJson, readJsonOrNull, rowsInOrder, writeBool } from './util.js';
 
 export interface EmailTemplate {
   id: string;
@@ -405,26 +404,23 @@ export function emailTemplatesRepo(meta: MetaDb) {
     async list(filter: ListEmailTemplatesFilter = {}): Promise<EmailTemplate[]> {
       let q = db
         .selectFrom('adminium_email_templates')
-        .selectAll()
+        .select('id')
         .where('archivedAt', filter.archived === true ? 'is not' : 'is', null);
       if (filter.kind !== undefined) q = q.where('kind', '=', emailDocumentKindSchema.parse(filter.kind));
       const term = filter.q?.trim() ?? '';
       if (term.length > 0) {
-        const needle = `%${likeLiteral(term.toLowerCase())}%`;
-        q = q.where((eb) =>
-          eb.or([
-            like(eb.fn<string>('lower', ['name']), needle),
-            like(eb.fn<string>('lower', ['subject']), needle),
-            like(eb.ref('category'), needle),
-            like(eb.ref('key'), needle),
-          ]),
-        );
+        const like = `%${escapeLikeBang(term.toLowerCase())}%`;
+        const holds = (column: 'name' | 'subject' | 'category' | 'key') => sql<boolean>`lower(${sql.ref(column)}) like ${like} escape '!'`;
+        q = q.where((eb) => eb.or([holds('name'), holds('subject'), holds('category'), holds('key')]));
       }
-      const rows = await q
-        .orderBy('key', 'asc')
-        .orderBy(sql`case when locale = 'en_US' then 0 else 1 end`, 'asc')
-        .orderBy('locale', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_email_templates',
+        q
+          .orderBy('key', 'asc')
+          .orderBy(sql`case when locale = 'en_US' then 0 else 1 end`, 'asc')
+          .orderBy('locale', 'asc'),
+      );
       return rows.map(decode);
     },
 
@@ -474,7 +470,7 @@ export function emailTemplatesRepo(meta: MetaDb) {
         .selectFrom('adminium_email_templates')
         .select('key')
         .distinct()
-        .where((eb) => eb.or([eb('key', '=', base), like(eb.ref('key'), `${likeLiteral(base)}-%`)]))
+        .where((eb) => eb.or([eb('key', '=', base), sql<boolean>`${sql.ref('key')} like ${`${escapeLikeBang(base)}-%`} escape '!'`]))
         .execute();
       return rows.map((row) => row.key);
     },
@@ -683,12 +679,15 @@ export function emailTemplatesRepo(meta: MetaDb) {
     /** Every row an app shipped, archived ones included, by key then locale. */
     async listManagedBy(appKey: string, installId?: string): Promise<EmailTemplate[]> {
       // One install's rows only when it is named (wave 0076): Kiln's update never rewrites Fernhill's.
-      let query = db.selectFrom('adminium_email_templates').selectAll().where('managedBy', '=', appKey);
+      let query = db.selectFrom('adminium_email_templates').select('id').where('managedBy', '=', appKey);
       if (installId !== undefined) query = query.where('installId', '=', installId);
-      const rows = await query
-        .orderBy('key')
-        .orderBy('locale')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_email_templates',
+        query
+          .orderBy('key')
+          .orderBy('locale'),
+      );
       return rows.map(decode);
     },
 

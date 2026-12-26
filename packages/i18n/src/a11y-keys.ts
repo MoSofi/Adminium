@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4975 entries. */
+/** `namespace:key` — 4976 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:kept.elsewhere.title',
@@ -730,6 +730,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:onboarding.steps.inviteTeammates.title',
   'common:onboarding.steps.workspaceDefaults.title',
   'common:onboarding.subtitle',
+  'common:onboarding.timeZone.label',
   'common:onboarding.title',
   'common:operatorLock.chip',
   'common:operatorSwitches.sizeCapLimit',

@@ -2,6 +2,31 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+`changes` holds a column's changes to 1–8 guards. A quote's approval becomes approved or refused
+only from asked, and never by the person who asked for it nor by the deal's owner; an enquiry's
+deal is set only while the enquiry is claimed, and only by the person who claimed it:
+
+```json
+{ "ref": "approval", "type": "enum", "enum": ["none", "asked", "approved", "refused"],
+  "rules": { "changes": [
+    { "to": ["approved", "refused"], "from": ["asked"], "notBy": ["asked_by_id", "deal_id.owner_id"] } ] } }
+
+{ "ref": "deal_id", "type": "fk", "references": "deals", "nullable": true,
+  "rules": { "changes": [
+    { "while": { "column": "state", "in": ["claimed"] }, "by": "claimed_by_id" } ] } }
+```
+
+| Key | What it says |
+|---|---|
+| `to` | 1–32 values of the column: the guard holds a change to one of them. Without it, every change of the column (a new row's value is a change from nothing). |
+| `from` | 1–32 values the row holds before the change. A new row holds none, so it is never made with a value the guard holds. |
+| `while` | `{ "column", "in" }` or `{ "column", "isNull" }`: another column of the row holds one of the values (or is empty, or not), before the change and as the change leaves it. Never a secret. |
+| `by` | The only person who makes the change: the one a staff column of the row names (`claimed_by_id`), or `<link>.<staff column>`, the staff column of the row one of its foreign keys names (`deal_id.owner_id`), as the row stands before the change (a new row: as made). |
+| `notBy` | 1–4 people who never make the change, named as `by` names one, before the change and as it leaves the row: naming somebody else in the same write changes nothing. |
+
+A guard says at least one of `from`, `while`, `by` and `notBy`, and every guard that holds a change
+must be met. A value sent back as the row holds it is no change and is not judged.
+
 - **On every door.** The server judges it where it writes the row: a change on a page, a record's
   button (a `set` or a move is saved as a change), a bulk edit, a file brought in, the public API,
   a rule's step. History is not judged: an undo puts back what was, and an app's sample and seed
@@ -60,32 +85,3 @@ releases before took such a manifest and could not finish its install); every ot
 100 MiB. The install's `files.allowedTypes` takes `m4a` and `vtt` by default, and an owner's saved
 list takes them where it took `mp3` and `text`. See [Media](https://docs.adminium.dev/reference/manifest/#media). The install's own `files.maxBytes` still holds every upload, and the owner may set it
 lower. A column may also say what a guest may upload into it (`upload`, below).
-
-- **The upload.** `POST /api/v1/files?connectionId=…&table=…&column=…&filename=…`, the body the file
-  itself, from a person who may create or change rows of the table. The column's kinds and size
-  narrow the server's own (`files.allowedTypes`, `files.maxBytes`), never widen them: a file of
-  another kind is refused `415`, a larger one `413`. A PNG, JPEG, WebP or GIF is kept without what a
-  camera writes beside it: the place it was taken, the device, comments, XMP. A picture that cannot be
-  read as one is refused `415`. The reply's `data.id` is what the column holds; for an SVG it also
-  carries `removed`, what was taken out of the drawing, by name (`<script>`, `onload`, `inkscape:*`
-  for all of an editor's notes), empty when nothing was (Adminium 0.3.43). Until a record names
-  it, the file is its uploader's alone: nobody else reads it, and the uploader may throw it away
-  (`DELETE /api/v1/files/{id}`). One no record names is thrown away after `files.unattachedHours`.
-- **The write.** A create or a change may name, beside what the column already held, only a file
-  **its writer uploaded and no record holds yet** (or one uploaded for this very record and in none of
-  its other columns), of this database, of a kind the column takes, no larger than it allows, and, a
-  picture, one cleaned as it was uploaded for a file column. A file named twice in one row is refused,
-  and so is a list longer than `maxCount`. Only a person names a new file, through a form, a bulk edit
-  or a record's button: an import, a rule, project code, sample data and the public API name none (they
-  may keep or empty what the column holds), but for a picture column's sample pictures (below). An undo puts back what was. A refusal is `422`
-  `VALIDATION_FAILED`, the field's code `file-not-here`, `file-type`, `file-too-large` or
-  `too-many-files`; whose a file is, whether it exists and which record holds it are all said alike, as
-  `file-not-here`.
-- **A picture column.** A `text` column with `"semantic": "image"` and a `file` rule whose `accept`
-  names only `png`, `jpeg`, `webp` and `gif` holds one picture: a public entry may show it to every
-  visitor ([`pictures`](https://docs.adminium.dev/reference/manifest/#pictures)), and a sample row may give it one of the bundle's pictures,
-  `{ "@asset": "<label>" }`, which the sample adds as that row's own file. An image column whose file
-  rule takes any other kind is refused. An image column with no `file` rule holds links, as before.
-  A column of one product asset (a `file` rule with no `maxCount` whose `accept` names only `svg`,
-  `glb`, `stl`, `3mf` or `woff2`) likewise takes one of the bundle's SVGs or models of a kind it accepts.
-  A sample ships no fonts: a column that takes only `woff2` is left empty by a sample row.

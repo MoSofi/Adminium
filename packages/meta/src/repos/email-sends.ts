@@ -23,7 +23,7 @@ import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { emailSendStateSchema, type EmailSendState } from '../schema/json-payloads.js';
 import type { AdminiumEmailSendsTable } from '../schema/tables.js';
-import { affected, isDuplicateKeyError } from './util.js';
+import { affected, escapeLikeBang, isDuplicateKeyError } from './util.js';
 
 /** The widths the migration gives the copied fields; longer values are cut, never refused. */
 export const EMAIL_SEND_ADDRESS_MAX = 320;
@@ -122,16 +122,6 @@ function decode(row: Selectable<AdminiumEmailSendsTable>): EmailSend {
     createdAt: Number(row.createdAt),
     updatedAt: Number(row.updatedAt),
   };
-}
-
-/**
- * Escape LIKE's wildcards in a search term with `!`, named in the query's
- * ESCAPE clause: SQLite has no default escape character, and a backslash
- * means something else inside a MySQL string, so `!` is the one that reads
- * the same on all three.
- */
-function escapeLike(value: string): string {
-  return value.replace(/[!%_]/g, (ch) => `!${ch}`);
 }
 
 export function emailSendsRepo(meta: MetaDb) {
@@ -412,7 +402,7 @@ export function emailSendsRepo(meta: MetaDb) {
       if (input.filter !== undefined) query = query.where('state', 'in', [...EMAIL_SEND_FILTERS[input.filter]]);
       const term = input.q?.trim().toLowerCase() ?? '';
       if (term.length > 0) {
-        const like = `%${escapeLike(term)}%`;
+        const like = `%${escapeLikeBang(term)}%`;
         const searchIn = input.searchIn ?? 'name-and-address';
         if (searchIn === 'nothing') return [];
         query = query.where(

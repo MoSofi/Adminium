@@ -5,7 +5,7 @@
  * The server adds this script to a staff side's page for a signed-in person
  * who may use the assistant (`plugins/surface-index.ts` on the server). It is
  * small on purpose: it runs on every load of a page that is not ours, so it
- * imports nothing, touches nothing of the app's, and asks the server one
+ * carries one small module and nothing else, touches nothing of the app's, and asks the server one
  * question before it draws anything.
  *
  * WHAT IT DRAWS. One host element with an open shadow root, so the app's
@@ -14,10 +14,15 @@
  * same origin). A frame, because the panel is the dashboard's code with the
  * dashboard's stylesheet, and a document of its own keeps both whole.
  *
+ * WHERE IT STANDS. In the bottom inline-end corner, above the app's own bar
+ * when one is there (`../barAtFoot.ts`), inside a phone's safe area.
+ *
  * WHERE IT STAYS OUT. Inside a frame (the dashboard shows an app's staff side
  * in one, and its own button serves there); when the server says the
  * assistant is not available to this person; twice on one page.
  */
+
+import { watchFoot } from '../barAtFoot.js';
 
 declare const __MILO_OPEN_LABELS__: Record<string, string>;
 
@@ -51,7 +56,9 @@ export function configAddress(pathname: string): string {
 const STYLE = `
 :host { all: initial; }
 button {
-  position: fixed; inset-block-end: 16px; inset-inline-end: 16px; z-index: 2147483000;
+  position: fixed; z-index: 2147483000; margin: 0;
+  inset-block-end: calc(16px + var(--milo-lift, 0px) + env(safe-area-inset-bottom, 0px));
+  inset-inline-end: calc(16px + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
   inline-size: 48px; block-size: 48px; border: 0; border-radius: 9999px; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   background: #4f46e5; color: #fff; box-shadow: 0 8px 22px rgba(79, 70, 229, .36);
@@ -140,6 +147,8 @@ async function start(): Promise<void> {
   button.append(ring, sparkles(), dot);
   root.append(style, button);
   document.body.append(host);
+  // The host is the page's; what is drawn in it is not seen from outside, so the page's own hit test answers it.
+  watchFoot(button, (element) => element === host, (lift) => host.style.setProperty('--milo-lift', `${String(lift)}px`));
 
   let frame: HTMLIFrameElement | null = null;
 

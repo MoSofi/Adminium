@@ -32,9 +32,9 @@ export function linksWritten(rules: Pick<TableRules, 'addOnLinks'> | null, value
   return (rules?.addOnLinks ?? []).filter((link) => Object.prototype.hasOwnProperty.call(values, link.column) && !empty(values[link.column]));
 }
 
-/** The first link written while its add-on is not there for this table, or null. */
-export function inertLinkWritten(rules: Pick<TableRules, 'addOnLinks'> | null, values: Row): SoftLink | null {
-  return linksWritten(rules, values).find((link) => link.tableId === null || link.key === null) ?? null;
+/** The first link written while its add-on is not there for this table, or null. One the row holds already, sent back as it stands with something else of the row, is not written. */
+export function inertLinkWritten(rules: Pick<TableRules, 'addOnLinks'> | null, values: Row, stored?: Row | null): SoftLink | null {
+  return linksWritten(rules, values).find((link) => (link.tableId === null || link.key === null) && (empty(stored?.[link.column]) || String(stored![link.column]) !== String(values[link.column]))) ?? null;
 }
 
 /**

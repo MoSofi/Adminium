@@ -2,6 +2,58 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+**When it is picked.** A band whose number the write sets is picked with the copies, before every
+copy that reads through it, so the copied price and the formulas after it see the band in the same
+write. One over a formula of the row is picked once the row's formulas are worked out, and the
+formulas over what it copies are worked out again. One over a total of child rows (or a formula
+over one) is picked whenever the total settles: a guest's order created with its lines, a line
+added, changed or removed by staff, an import. A quote (`dryRun`) picks it the same way, so it
+gives the figures the save stores.
+
+**Nobody else writes the link.** A value any writer sends for it, staff included, is dropped and the
+band picks it; an import and an undo keep the link they bring, as history. A public entry may not
+list it as writable. A band is the column's one filler (no `copy`, `default`, `lookup` or other rule
+beside it), and its number may not read, through formulas, totals or copies, what is copied through
+its own link: the band would decide itself.
+
+#### Links matched by columns
+
+`linkBy` fills a foreign key with the one row of another table whose columns hold what this row's
+hold: a lesson's progress names the learner's enrolment on its course, by the person and the
+course, so the enrolment's total of lessons done counts only what was done on it. Nobody names the
+row; Adminium matches it.
+
+```json
+{ "ref": "enrolment_id", "type": "fk", "references": "enrolments", "nullable": true,
+  "rules": { "linkBy": { "table": "enrolments",
+                         "on": [{ "column": "person_id", "equals": "person_id" },
+                                { "column": "course_id", "equals": "course_id" }] } } }
+```
+
+| Field | Rule |
+|---|---|
+| `table` | The table the link points at. The column is a nullable foreign key to it. |
+| `on` | One to three pairs: `column` of `table`, `equals` a column of this row holding the same kind of value. The `column`s are exactly a unique key of `table` (its `unique` set, or one column marked `unique`), so one row matches or none. |
+
+The link is picked on a create and on an update that sends an `equals` column, after the copies (a
+course copied in from the lesson is read the same write). A row with an empty `equals` column
+matches none. When a row of `table` is made later, or its `on` columns move, Adminium picks again,
+by a job, for the rows that name none and match it and for the rows that named it: at most 500 a
+run, each written through the write service, so totals over the link settle and rules hear it. A
+writer's own value for the link is dropped (an import and an undo keep theirs), no public entry may
+list it, and no `copy` reads through it. Needs Adminium 0.4.0-rc.19 (the word `rules.linkBy`).
+
+#### Codes that renew
+
+A ticket's code is the door's proof. When the ticket goes to somebody else, the old code must
+stop working at once, and the new holder gets one the old holder never saw. `code.renew` says
+what makes a new code:
+
+```json
+{ "ref": "code", "type": "text", "nullable": true,
+  "rules": { "code": { "length": 8, "renew": { "on": { "column": "holder_customer_id", "changed": true } } } } }
+```
+
 `on` is one trigger or a list of 2–3: `{ "column", "changed": true }`, any change of another
 column of the row, or `{ "column", "values" }`, that column moving to one of 1–16 values (a
 transfer accepted). The watched column is not a code itself, not `json` or `blob`, and a `changed`
@@ -36,33 +88,3 @@ values: the time a patient checked in, who took a payment.
 | `notEarlier` | `true`: never earlier than the date the column holds. When the stamp fires, the column takes the later of the two: a job's ready-by told to the customer, stamped again on approval as so many working days from now, never comes forward. An empty column takes what the stamp gives. Each stamp of the column says it for itself. A `date` or `timestamptz` column only. Needs Adminium 0.3.53. |
 
 What a stamp writes:
-
-| `set` | Writes | Column |
-|---|---|---|
-| `"now"` | The moment. | `timestamptz` |
-| `"today"` | Today's date on the venue's calendar. | `date` |
-| `"user-name"`, `"user-id"` | Who made the write. | `text` |
-| `{ "byOrigin": { "public", "staff"? } }` | One value for a write through the public API and another for everyone else. With no `staff`, a staff write keeps the value its writer chose (a desk records how a client approved; the portal always says "portal"). Each value must fit the column. | `text` or `enum` |
-| `{ "copy": column }` | Another column of the same row, as it stands at that moment: a client's first answer, kept when they edit it later. Both columns have the same type. | any |
-| `{ "claim": column, "staff"? }` | A column of the signed-in person's own row (their email, their name), on a public write. `column` is a column of a table the app's people sign in as (an entry with a [`claim`](https://docs.adminium.dev/reference/manifest/#a-persons-own-rows)). `staff` is `"user-name"` or `"user-id"`: what a staff write stamps instead. | `text` |
-| `{ "addDays": { "date", "days", "map"? } }` | A date so many days after `date`, a `date` or `timestamptz` column of the row: a due date from the issue date and the terms. `days` is a number (0–3650) or a column: an `int`, or an enum or text column with `map` giving each of its values its days. | `date` |
-| `{ "hashOf": { "columns", "children"?, "linked"? } }` | A fingerprint: SHA-256 over the named columns, child rows and linked rows, in a canonical form anyone can recompute. | `text` of at least 64 characters |
-| `{ "addMinutes": { "minutes" or "hours", "notAfter"? } }` | The moment so many minutes or hours from now: a hold for ten minutes, an offer open for a day. The amount is a number or a whole-number setting. `notAfter` is a [moment](https://docs.adminium.dev/reference/manifest/#moments) it never passes (an offer ends at the doors at the latest); a missing moment caps nothing. | `timestamptz` |
-| `{ "deadline": { "days", "time", "notAfter"? } }` | `days` after today on the venue's calendar, at `time` (`"HH:MM"` or a text setting), but never later than `notAfter`: a transfer due in five days at 18:00, or three days before the show. | `timestamptz` |
-| `{ "proved": column }` | Whether the person the row names was proved: yes when a signed-in customer's own write names themselves through `column` (their own row, by the entry's claim), and when staff make the write; no for a guest's typed address, an automation or an empty `column`. A brought file stamps nothing. `column` is a link of the table to the people's table. Needs Adminium 0.4.0-rc.5. | `bool` |
-| `{ "moment": <moment> }` | A [moment](https://docs.adminium.dev/reference/manifest/#moments) of the row or a linked row, worked out whenever the stamp fires: a stay's cancel-by, from its arrival. Read from other columns, never its own. A moment that cannot be found writes nothing. | `timestamptz` |
-| `{ "addWorkingDays": { "from", "days", "map"?, "weekdays", "cutoff"?, "closures"? } }` | A date so many working days after a moment, on the venue's calendar: a print job's ready-by. See [Working days](https://docs.adminium.dev/reference/manifest/#working-days). | `date` |
-
-`hashOf` takes 1–24 of the row's own `columns`; up to 4 `children`, each
-`{ "table", "via", "columns", "orderBy"? }`, a child table whose foreign key `via` points at this
-table, read in `orderBy` order and then by key; and up to 4 `linked`, each
-`{ "via", "table", "columns", "children"? }`, the row this table's foreign key `via` points at, with
-its own children.
-
-```json
-{ "ref": "due_on", "type": "date", "nullable": true,
-  "rules": { "stamp": {
-    "set": { "addDays": { "date": "issued_on", "days": "terms",
-                          "map": { "net7": 7, "net14": 14, "net30": 30, "on-receipt": 0 } } },
-    "on": { "column": "status", "values": ["sent"] } } } }
-```

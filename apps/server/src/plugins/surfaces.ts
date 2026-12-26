@@ -1395,18 +1395,22 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
           if (document !== null && skinBlockOf(document) !== null) return { key: chosen.key, version: chosen.version, document, set: 'server' };
         }
       }
-      const rows = await metaDb.db
-        .selectFrom('adminium_manifest_attachments as a')
-        .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
-        .select(['m.manifestKey as key', 'm.version', 'm.manifest', 'a.createdAt'])
-        .where('a.attachedTo', '=', appKey)
-        .where('a.hostInstall', '=', hostInstall)
-        .where('a.disabledAt', 'is', null)
-        .where('m.kind', '=', 'add-on')
-        .where('m.status', '=', 'installed')
-        .orderBy('a.createdAt', 'asc')
-        .orderBy('m.manifestKey', 'asc')
-        .execute();
+      // Ids sorted, rows fetched after: a sort carrying the manifests fails on MySQL (`inIdOrder`).
+      const order = (
+        await metaDb.db
+          .selectFrom('adminium_manifest_attachments as a')
+          .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
+          .select('m.id')
+          .where('a.attachedTo', '=', appKey)
+          .where('a.hostInstall', '=', hostInstall)
+          .where('a.disabledAt', 'is', null)
+          .where('m.kind', '=', 'add-on')
+          .where('m.status', '=', 'installed')
+          .orderBy('a.createdAt', 'asc')
+          .orderBy('m.manifestKey', 'asc')
+          .execute()
+      ).map((row) => row.id);
+      const rows = order.length === 0 ? [] : inIdOrder(order, await metaDb.db.selectFrom('adminium_manifests').select(['id', 'manifestKey as key', 'version', 'manifest']).where('id', 'in', order).execute());
       const skins = rows.map((row) => ({ key: row.key, version: row.version, document: readJson<unknown>(row.manifest) })).filter((row) => skinBlockOf(row.document) !== null);
       /*
        * A surface that names a package wears it while it is attached to THIS

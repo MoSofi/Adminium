@@ -44,7 +44,7 @@ import type {
   AdminiumPaymentsTable,
   AdminiumRefundsTable,
 } from '../schema/tables.js';
-import { affected, DAY_MS, isDuplicateKeyError, packJson, readBool, readJsonOrNull, writeBool } from './util.js';
+import { affected, DAY_MS, isDuplicateKeyError, packJson, readBool, readJsonOrNull, rowsInOrder, writeBool } from './util.js';
 
 // ─── States ─────────────────────────────────────────────────────────────────
 
@@ -1139,33 +1139,39 @@ export function paymentEventsRepo(meta: MetaDb) {
      * naming this payment, oldest first.
      */
     async unattached(provider: string, mode: string, paymentRef: string): Promise<PaymentEventRow[]> {
-      const rows = await db
-        .selectFrom('adminium_payment_events')
-        .selectAll()
-        .where('provider', '=', provider)
-        .where('mode', '=', mode)
-        .where('paymentRef', '=', paymentRef)
-        .where('attemptId', 'is', null)
-        .where('processedAt', 'is', null)
-        .orderBy('receivedAt', 'asc')
-        .limit(50)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_payment_events',
+        db
+          .selectFrom('adminium_payment_events')
+          .select('id')
+          .where('provider', '=', provider)
+          .where('mode', '=', mode)
+          .where('paymentRef', '=', paymentRef)
+          .where('attemptId', 'is', null)
+          .where('processedAt', 'is', null)
+          .orderBy('receivedAt', 'asc')
+          .limit(50),
+      );
       return rows.map(decodeEvent);
     },
 
     /** Events of a service and mode stored with no payment known, received before `before` and never processed, oldest first. */
     async unattachedWaiting(before: number, scope: { provider: string; mode: string }, limit = 100): Promise<PaymentEventRow[]> {
-      const rows = await db
-        .selectFrom('adminium_payment_events')
-        .selectAll()
-        .where('provider', '=', scope.provider)
-        .where('mode', '=', scope.mode)
-        .where('attemptId', 'is', null)
-        .where('processedAt', 'is', null)
-        .where('receivedAt', '<', before)
-        .orderBy('receivedAt', 'asc')
-        .limit(limit)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_payment_events',
+        db
+          .selectFrom('adminium_payment_events')
+          .select('id')
+          .where('provider', '=', scope.provider)
+          .where('mode', '=', scope.mode)
+          .where('attemptId', 'is', null)
+          .where('processedAt', 'is', null)
+          .where('receivedAt', '<', before)
+          .orderBy('receivedAt', 'asc')
+          .limit(limit),
+      );
       return rows.map(decodeEvent);
     },
 
@@ -1195,12 +1201,12 @@ export function paymentEventsRepo(meta: MetaDb) {
     async unprocessed(before: number, limit = 100, scope?: { provider: string; mode: string }): Promise<PaymentEventRow[]> {
       let query = db
         .selectFrom('adminium_payment_events')
-        .selectAll()
+        .select('id')
         .where('processedAt', 'is', null)
         .where('attemptId', 'is not', null)
         .where('receivedAt', '<', before);
       if (scope !== undefined) query = query.where('provider', '=', scope.provider).where('mode', '=', scope.mode);
-      const rows = await query.orderBy('receivedAt', 'asc').limit(limit).execute();
+      const rows = await rowsInOrder(db, 'adminium_payment_events', query.orderBy('receivedAt', 'asc').limit(limit));
       return rows.map(decodeEvent);
     },
 

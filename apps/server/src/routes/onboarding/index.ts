@@ -2,7 +2,7 @@
 /**
  * Onboarding-state routes:
  *
- *   GET  /api/v1/onboarding          → { data: { checklist, dismissed } }
+ *   GET  /api/v1/onboarding          → { data: { checklist, dismissed, guessedTimeZones } }
  *   POST /api/v1/onboarding/dismiss  → persist the per-user dismissal, then
  *                                       return the fresh state.
  *
@@ -46,6 +46,8 @@ const WORKSPACE_DEFAULT_KEYS: readonly SettingKey[] = [
 
 export interface OnboardingRoutesDeps {
   meta: MetaDb;
+  /** Whether a connection may be changed here at all; false on a public demo, which then is asked nothing. */
+  connectionsOpen?: boolean;
 }
 
 function currentUserId(request: FastifyRequest): string | null {
@@ -59,10 +61,10 @@ export function onboardingRoutes(deps: OnboardingRoutesDeps): FastifyPluginAsync
   const settings = settingsRepo(meta);
   const prefs = userPrefsRepo(meta);
 
-  async function gatherFacts(canManageWorkspaceDefaults: boolean): Promise<OnboardingFacts> {
+  async function gatherFacts(canManageWorkspaceDefaults: boolean): Promise<OnboardingFacts & Pick<OnboardingReply['data'], 'guessedTimeZones'>> {
     const [connectionRows, userCount, overrides] = await Promise.all([
-      // Only id + settings — no DSN material, so no crypto/adapter dependency.
-      meta.db.selectFrom('adminium_connections').select(['id', 'settings']).execute(),
+      // No DSN material, so no crypto/adapter dependency.
+      meta.db.selectFrom('adminium_connections').select(['id', 'settings', 'timezone', 'timezoneSource']).execute(),
       users.count(),
       settings.overrides(),
     ]);
@@ -77,6 +79,10 @@ export function onboardingRoutes(deps: OnboardingRoutesDeps): FastifyPluginAsync
       userCount,
       hasWorkspaceDefaults,
       canManageWorkspaceDefaults,
+      guessedTimeZones:
+        deps.connectionsOpen === false
+          ? []
+          : connectionRows.flatMap((row) => (row.timezone !== null && row.timezoneSource === 'host' ? [{ connectionId: row.id, timeZone: row.timezone }] : [])),
     };
   }
 
@@ -91,9 +97,9 @@ export function onboardingRoutes(deps: OnboardingRoutesDeps): FastifyPluginAsync
       request.can(PERMISSIONS.settingsManage),
       readDismissed(currentUserId(request)),
     ]);
-    const facts = await gatherFacts(canManageWorkspaceDefaults);
+    const { guessedTimeZones, ...facts } = await gatherFacts(canManageWorkspaceDefaults);
     const checklist: OnboardingChecklist = deriveChecklist(facts);
-    return { data: { checklist, dismissed } };
+    return { data: { checklist, dismissed, guessedTimeZones } };
   }
 
   return async (app) => {

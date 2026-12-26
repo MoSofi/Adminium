@@ -9,7 +9,8 @@
  * fetch the rows after (`inIdOrder`): a drawn document's subject (a
  * statement's rows), a document template's body (its pictures), a public
  * scope's document, an automation run's trigger event (the whole row it
- * fired on) and a queued job's payload. The mysql leg is the one that proves
+ * fired on), a queued job's payload, a database's snapshot, a table's rules, a
+ * board and a saved view. The mysql leg is the one that proves
  * it; the others hold the order.
  */
 import { sql } from 'kysely';
@@ -26,9 +27,15 @@ import {
   filesRepo,
   invoiceDocumentsRepo,
   jobsRepo,
+  overridesRepo,
+  packJson,
+  pagesRepo,
   publicKeysRepo,
   publicScopesRepo,
   reportDocumentsRepo,
+  rowsInOrder,
+  snapshotsRepo,
+  viewsRepo,
   type DsnCrypto,
   type MetaDb,
 } from '../src/index.js';
@@ -194,6 +201,54 @@ for (const dialect of TEST_DIALECTS) {
       const claimed = await jobs.claim('worker-1', T0 + 10);
       expect(claimed?.id).toBe(big.id);
       expect(claimed?.payload).toEqual({ envelope: pad });
+      expect((await jobs.ofKindSince('email-send', T0)).map((job) => job.id)[0]).toBe(big.id);
+      await meta.db.updateTable('adminium_jobs').set({ status: 'succeeded' }).execute();
+      expect(await jobs.recentPayloads('email-send', T0)).toEqual([{ envelope: pad }, { envelope: pad }]);
+    });
+
+    it('reads schema snapshots larger than the sort buffer: the latest and the one before', async () => {
+      const meta = db();
+      const pad = await padFor(meta);
+      const connectionId = await connection(meta, 'wide');
+      const snapshots = snapshotsRepo(meta);
+      const one = await snapshots.create({ connectionId, source: 'introspection', schema: { tables: [], pad }, checksum: 'a'.repeat(64) }, T0);
+      const two = await snapshots.create({ connectionId, source: 'introspection', schema: { tables: [1], pad }, checksum: 'b'.repeat(64) }, T0 + 1);
+      expect((await snapshots.latest(connectionId))?.id).toBe(two.snapshot.id);
+      expect((await snapshots.latest(connectionId))?.schema).toEqual({ tables: [1], pad });
+      expect((await snapshots.previous(connectionId, two.snapshot.id))?.id).toBe(one.snapshot.id);
+    });
+
+    it('lists rules, boards and saved views larger than the sort buffer', async () => {
+      const meta = db();
+      const pad = await padFor(meta);
+      const connectionId = await connection(meta, 'boards');
+      const overrides = overridesRepo(meta);
+      const pages = pagesRepo(meta);
+      const views = viewsRepo(meta);
+      const made = { rules: [] as string[], pages: [] as string[], views: [] as string[] };
+      for (const name of ['a', 'b']) made.rules.push((await overrides.create({ connectionId, op: 'table.label', tableName: `public.${name}`, value: { label: name } }, T0)).id);
+      for (const name of ['a', 'b']) made.pages.push((await pages.create({ connectionId, slug: name, type: 'custom', title: name, config: {} }, T0)).id);
+      for (const name of ['a', 'b']) made.views.push((await views.create({ pageId: made.pages[0]!, name, config: {} }, T0)).id);
+      // Grown in the store: what each repo lets in is not this test's.
+      await meta.db.updateTable('adminium_schema_overrides').set({ value: packJson({ label: pad }) }).execute();
+      await meta.db.updateTable('adminium_pages').set({ config: packJson({ pad }) }).execute();
+      await meta.db.updateTable('adminium_views').set({ config: packJson({ pad }) }).execute();
+      expect(new Set((await overrides.listForConnection(connectionId)).map((row) => row.id))).toEqual(new Set(made.rules));
+      for (const [table, ids] of [['adminium_schema_overrides', made.rules], ['adminium_pages', made.pages], ['adminium_views', made.views]] as const) {
+        const rows = await rowsInOrder(meta.db, table, meta.db.selectFrom(table).select('id').orderBy('createdAt' as never).orderBy('id', 'desc') as never);
+        expect(rows.map((row) => row.id)).toEqual([...ids].sort().reverse());
+      }
+      expect((await pages.listForConnection(connectionId)).map((row) => row.slug)).toEqual(['a', 'b']);
+    });
+
+    it('fetches more rows than it asks for at once, in the order of the ids', async () => {
+      const meta = db();
+      const ids = Array.from({ length: 1201 }, (_, at) => `job_${String(at).padStart(5, '0')}`);
+      const row = (id: string, at: number) => ({ id, kind: 'k', payload: packJson({ at }), status: 'pending', priority: 0, runAt: T0 - at, attempts: 0, maxAttempts: 1, createdAt: T0 });
+      for (let at = 0; at < ids.length; at += 100) await meta.db.insertInto('adminium_jobs').values(ids.slice(at, at + 100).map((id, n) => row(id, at + n)) as never).execute();
+      const rows = await rowsInOrder(meta.db, 'adminium_jobs', meta.db.selectFrom('adminium_jobs').select('id').where('kind', '=', 'k').orderBy('runAt'));
+      expect(rows.map((one) => one.id)).toEqual([...ids].reverse());
+      expect(await rowsInOrder(meta.db, 'adminium_jobs', meta.db.selectFrom('adminium_jobs').select('id').where('kind', '=', 'none').orderBy('runAt'))).toEqual([]);
     });
   });
 }

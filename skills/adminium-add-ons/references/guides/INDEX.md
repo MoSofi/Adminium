@@ -26,9 +26,10 @@
 | `references/guides/add-ons-with-tables--the-check-before-anything-is-made.md` | The check, before anything is made | 718 |
 | `references/guides/add-ons-with-tables--its-pages-are-a-screen-not-a-wall.md` | Its pages are a screen, not a wall | 1283 |
 | `references/guides/add-ons-with-tables--the-data-kit.md` | The data kit | 1054 |
-| `references/guides/add-ons-with-tables--the-data-kit-2.md` | The data kit (part 2) | 7504 |
+| `references/guides/add-ons-with-tables--the-data-kit-2.md` | The data kit (part 2) | 7666 |
 | `references/guides/add-ons-with-tables--the-data-kit-3.md` | The data kit (part 3) | 1268 |
 | `references/guides/add-ons-with-tables--the-data-kit--printing-from-a-page.md` | The data kit — Printing from a page | 886 |
+| `references/guides/add-ons-with-tables--the-data-kit--times-on-your-pages.md` | The data kit — Times on your pages | 1106 |
 | `references/guides/add-ons-with-tables--the-data-kit--files-in-its-own-columns.md` | The data kit — Files in its own columns | 1902 |
 | `references/guides/add-ons-with-tables--the-data-kit--on-a-phone.md` | The data kit — On a phone | 1971 |
 | `references/guides/add-ons-with-tables--the-data-kit--saves-made-with-no-signal.md` | The data kit — Saves made with no signal | 1824 |
@@ -78,11 +79,9 @@
 | `references/guides/postings--what-a-rule-cannot-stand-on.md` | What a rule cannot stand on | 749 |
 | `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1794 |
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
-| `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1366 |
+| `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1798 |
 | `references/guides/postings--worked-out-again.md` | Worked out again | 2402 |
 | `references/guides/postings--what-the-owner-can-change.md` | What the owner can change | 747 |
 | `references/guides/postings--asking-who-somebody-is.md` | Asking who somebody is | 1875 |
-| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1881 |
-| `references/guides/inventory--overview.md` | The Inventory add-on | 667 |
 
 More: `references/guides/INDEX-2.md`

@@ -423,6 +423,7 @@ import {
 } from './automations/kinds.js';
 import { pollWatchedTables } from './automations/watch.js';
 import { noteOldMatches } from './automations/old-matches.js';
+import { createFirstStarts } from './automations/first-starts.js';
 import { scanDueSchedules } from './automations/schedule.js';
 import { INSIGHTS_JOB_KIND, INSIGHTS_SCHEDULE_NAME, insightsCron, registerInsightsHandler } from './jobs/insights.js';
 import { FIGURE_SCAN_JITTER_MS, FIGURE_SCAN_NAME, registerFigureCheckHandler, scanDueFigures } from './automations/figure-alerts.js';
@@ -3773,6 +3774,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
     { jitterMs: 30_000 },
   );
+  // Rules that could never start on a SQLite database before are held back once; the scan waits for it, the start of the server does not.
+  const firstStarts = createFirstStarts({ meta, manager, manageGrant: PERMISSIONS.automationsManage, hub: app.realtime, logger: app.log });
+  if (opts.demo === undefined) {
+    app.addHook('onReady', async () => {
+      void firstStarts.settle();
+    });
+  }
   jobs.scheduler.registerSchedule(
     AUTOMATION_SCHEDULE_SCAN_NAME,
     AUTOMATION_POLL_CRON,
@@ -3782,6 +3790,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         manager,
         enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
         log: app.log,
+        firstStarts,
       });
       if (tick.runsStarted > 0 || tick.capped > 0) app.log.info(tick, 'automation schedule tick');
     },
@@ -4733,7 +4742,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // The privacy-notice paragraph from the switches, in the reviewed words.
       await api.register(analyticsNoticeRoutes({ meta }));
       await api.register(meViewsRoutes({ meta }));
-      await api.register(onboardingRoutes({ meta }));
+      await api.register(onboardingRoutes({ meta, connectionsOpen: app.trialPolicy.profile !== 'demo' }));
       // Managing the public surface. Always registered, even when the public
       // namespace itself is not: an operator must be able to author a
       // scope and see WHY the surface is off, and the page reports level 1 as a

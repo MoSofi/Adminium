@@ -21,6 +21,7 @@ import { installTestI18n } from '../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../test/fixtures.js';
 import { ProgressRing } from './ProgressRing.js';
 import { OnboardingEntry } from './OnboardingEntry.js';
+import { sameClock, timeZoneQuestion } from './timeZoneQuestion.js';
 import type { OnboardingState } from './api.js';
 
 class FakeWebSocket {
@@ -55,6 +56,7 @@ interface FetchStub {
 function stubFetch({ onboarding, roles = ['super-admin'] }: FetchStub) {
   let current = onboarding;
   const dismissCalls: Array<{ dismissed: boolean }> = [];
+  const zoneCalls: Array<{ id: string; body: unknown }> = [];
   const fetchMock = vi.fn().mockImplementation((input: unknown, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
@@ -70,11 +72,18 @@ function stubFetch({ onboarding, roles = ['super-admin'] }: FetchStub) {
       current = { ...current, dismissed: body.dismissed };
       return Promise.resolve(jsonResponse(200, { data: current }));
     }
+    const connection = /^\/api\/v1\/connections\/([^/]+)$/.exec(url)?.[1];
+    if (connection !== undefined && method === 'PATCH') {
+      zoneCalls.push({ id: connection, body: JSON.parse(String(init?.body)) });
+      if (connection === 'refused') return Promise.resolve(jsonResponse(500, { error: { code: 'INTERNAL', message: 'no', requestId: 'r' } }));
+      current = { ...current, guessedTimeZones: (current.guessedTimeZones ?? []).filter((guess) => guess.connectionId !== connection) };
+      return Promise.resolve(jsonResponse(200, { id: connection }));
+    }
     return Promise.resolve(jsonResponse(404, { error: { code: 'NOT_FOUND', message: 'no', requestId: 'r' } }));
   });
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('WebSocket', FakeWebSocket);
-  return { fetchMock, dismissCalls };
+  return { fetchMock, dismissCalls, zoneCalls };
 }
 
 let restoreI18n: () => void;
@@ -142,6 +151,75 @@ describe('OnboardingChecklist (/welcome)', () => {
   });
 });
 
+/** This browser stands in Tokyo, or wherever a test says: a zone no test machine keeps by chance. */
+function browserIn(zone: string): void {
+  const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+    return { ...real.call(this), timeZone: zone };
+  });
+}
+
+const ASKED = 'Your server’s clock says UTC. Which time do your customers read?';
+const guess = (...ids: string[]) => ids.map((connectionId) => ({ connectionId, timeZone: 'UTC' }));
+
+describe('the question about the time zone', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function renderWelcome(onboarding: OnboardingState) {
+    const stub = stubFetch({ onboarding });
+    const queryClient = createQueryClient();
+    const router = createAppRouter(queryClient, { history: createMemoryHistory({ initialEntries: ['/welcome'] }) });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    return stub;
+  }
+
+  it('is open only while a guessed zone keeps another clock than this browser', () => {
+    const asked = { ...state(), guessedTimeZones: guess('a', 'b') };
+    expect(timeZoneQuestion(asked, 'Asia/Tokyo')).toEqual({ server: 'UTC', mine: 'Asia/Tokyo', connectionIds: ['a', 'b'] });
+    expect(timeZoneQuestion(asked, 'UTC')).toBeNull();
+    expect(timeZoneQuestion(asked, 'Etc/UTC')).toBeNull();
+    expect(timeZoneQuestion(asked, null)).toBeNull();
+    expect(timeZoneQuestion(state(), 'Asia/Tokyo')).toBeNull();
+    // The same hour in winter and another in summer is another clock.
+    expect(sameClock('Europe/London', 'UTC')).toBe(false);
+    expect(sameClock('Asia/Calcutta', 'Asia/Kolkata')).toBe(true);
+  });
+
+  it('suggests the browser\'s zone, saves it on every database that was guessed, and is gone', async () => {
+    browserIn('Asia/Tokyo');
+    const { zoneCalls } = renderWelcome({ ...state(), guessedTimeZones: guess('a', 'b') });
+    expect(await screen.findByText(ASKED)).toBeDefined();
+    expect(screen.getByRole('combobox', { name: 'Time zone' })).toHaveProperty('value', 'Asia/Tokyo');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText(ASKED)).toBeNull());
+    expect(zoneCalls).toEqual([
+      { id: 'a', body: { timezone: 'Asia/Tokyo' } },
+      { id: 'b', body: { timezone: 'Asia/Tokyo' } },
+    ]);
+  });
+
+  it('says a save that was refused, and goes on asking', async () => {
+    browserIn('Asia/Tokyo');
+    renderWelcome({ ...state(), guessedTimeZones: guess('refused') });
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The time zone could not be saved. Try again.');
+    expect(screen.getByText(ASKED)).toBeDefined();
+  });
+
+  it('is not asked where the browser keeps the server\'s time', async () => {
+    browserIn('Etc/UTC');
+    renderWelcome({ ...state(), guessedTimeZones: guess('a') });
+    expect(await screen.findByText('Connect a database')).toBeDefined();
+    expect(screen.queryByText(ASKED)).toBeNull();
+  });
+});
+
 describe('OnboardingEntry (/studio/settings)', () => {
   function renderEntry(onboarding: OnboardingState, roles = ['super-admin']) {
     const stub = stubFetch({ onboarding, roles });
@@ -163,6 +241,18 @@ describe('OnboardingEntry (/studio/settings)', () => {
   it('shows the banner for an admin with an incomplete workspace', async () => {
     renderEntry(state());
     expect(await screen.findByRole('button', { name: 'Continue setup' })).toBeDefined();
+  });
+
+  it('asks about the time zone once the steps are done, and once only', async () => {
+    browserIn('Asia/Tokyo');
+    const done = state({ steps: [{ key: 'connect-database', done: true }] });
+    const { dismissCalls } = renderEntry({ ...done, guessedTimeZones: guess('a') });
+    expect(await screen.findByText(ASKED)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Choose' })).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss setup checklist' }));
+    await waitFor(() => expect(screen.queryByText(ASKED)).toBeNull());
+    expect(dismissCalls).toEqual([{ dismissed: true }]);
+    vi.restoreAllMocks();
   });
 
   it('dismisses permanently, leaving no way-back affordance', async () => {

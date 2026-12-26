@@ -31,8 +31,7 @@ import {
   type RecordRef,
 } from '../schema/json-payloads.js';
 import type { AdminiumFilesTable } from '../schema/tables.js';
-import { like, likeLiteral } from './like.js';
-import { affected, packJson, readJsonOrNull } from './util.js';
+import { affected, escapeLikeBang, packJson, readJsonOrNull } from './util.js';
 
 /**
  * DERIVED from `fileKindSchema`, not spelt out again.
@@ -694,9 +693,9 @@ export function filesRepo(meta: MetaDb) {
         // A LIKE on the display name. Deliberately not a full-text index: the
         // corpus is filenames, and every dialect spells FTS differently.
         //
-        // The escape is named (`repos/like.ts`): without it a search for
-        // `50%.pdf` finds every file on one engine and nothing on another.
-        q = q.where((eb) => like(eb.ref('filename'), `%${likeLiteral(input.q ?? '')}%`));
+        // The mark is named in the query (see `escapeLikeBang`), which is why
+        // this is raw SQL: `50%.pdf` finds that file, not every one.
+        q = q.where(sql<boolean>`${sql.ref('filename')} like ${`%${escapeLikeBang(input.q)}%`} escape '!'`);
       }
       if (input.entityConnectionId !== undefined) q = q.where('entityConnectionId', '=', input.entityConnectionId);
       if (input.entityConnectionIds !== undefined) {

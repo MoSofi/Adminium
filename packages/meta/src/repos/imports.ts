@@ -19,7 +19,7 @@ import {
   importStatusSchema,
 } from '../schema/json-payloads.js';
 import type { AdminiumImportsTable } from '../schema/tables.js';
-import { affected, packJson, readJson, readJsonOrNull } from './util.js';
+import { affected, packJson, readJson, readJsonOrNull, rowsInOrder } from './util.js';
 
 export type ImportStatus = 'validating' | 'ready' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
@@ -123,18 +123,21 @@ export function importsRepo(meta: MetaDb) {
 
     /** Newest first; `requestedBy` scopes to one user (the "mine" list). */
     async list(opts: { requestedBy?: string; limit?: number; connectionIds?: readonly string[] } = {}): Promise<DataImport[]> {
-      let query = db.selectFrom('adminium_imports').selectAll();
+      let query = db.selectFrom('adminium_imports').select('id');
       if (opts.requestedBy !== undefined) query = query.where('requestedBy', '=', opts.requestedBy);
       if (opts.connectionIds !== undefined) {
         // A workspace's databases, narrowed before the limit: the newest of THEIR imports.
         if (opts.connectionIds.length === 0) return [];
         query = query.where('connectionId', 'in', [...opts.connectionIds]);
       }
-      const rows = await query
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .limit(opts.limit ?? 50)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_imports',
+        query
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(opts.limit ?? 50),
+      );
       return rows.map(decode);
     },
 

@@ -260,10 +260,16 @@ describe('whether a price rule is live', () => {
     expect(runtime({ addOn: { hosts: new Map() }, maker: null }).adjuster!(owners.view, owners.orders).state).toBe('live');
   });
 
-  it('switched off for the app, or its feature not on: it cannot answer — never skipped', () => {
+  it('switched off for the app, or its feature not on: paused, with its tables still known, whatever else it is doing', () => {
     const w = world();
-    expect(runtime({ addOn: { hosts: new Map([['market', false]]) } }).adjuster!(w.view, w.orders)).toEqual({ state: 'unavailable', cause: 'switched-off-for-app' });
-    expect(runtime({ feature: false }).adjuster!(w.view, w.orders)).toEqual({ state: 'unavailable', cause: 'switched-off-for-app' });
+    const off = { addOn: { hosts: new Map([['market', false]]) } };
+    // Being updated meanwhile, it is not asked either way.
+    for (const paused of [runtime(off), runtime({ feature: false }), runtime({ addOn: { ...off.addOn, status: 'updating' } })]) {
+      const state = paused.adjuster!(w.view, w.orders);
+      expect(state.state).toBe('paused');
+      // What the order already has is read from the add-on's own tables.
+      expect(state.state === 'paused' && state.adjuster.declared.vouchers.table).toBe('vouchers');
+    }
     // The owner's own rule has no app to be switched off for, and no feature to wait on.
     const owners = world({ origin: 'user' });
     expect(runtime({ addOn: { hosts: new Map([['market', false]]) }, feature: false }).adjuster!(owners.view, owners.orders).state).toBe('live');

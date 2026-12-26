@@ -19,7 +19,7 @@ import type { Selectable } from 'kysely';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import type { AdminiumTranslationRunsTable } from '../schema/tables.js';
-import { affected, packJson, readJsonOrNull } from './util.js';
+import { affected, packJson, readJsonOrNull, rowsInOrder } from './util.js';
 
 /** `undone`: a person undid it: what it wrote and nobody approved or changed is gone, and it writes no more. */
 export const TRANSLATION_RUN_STATUSES = ['queued', 'running', 'paused', 'done', 'cancelled', 'failed', 'undone'] as const;
@@ -142,23 +142,26 @@ export function translationRunsRepo(meta: MetaDb) {
 
     /** One language's runs of one package and install, the newest first. */
     async list(which: { scope: string; install: string; locale: string; limit?: number | undefined }): Promise<TranslationRun[]> {
-      const rows = await db
-        .selectFrom('adminium_translation_runs')
-        .selectAll()
-        .where('scope', '=', which.scope)
-        .where('install', '=', which.install)
-        .where('locale', '=', which.locale)
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .limit(which.limit ?? 20)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_translation_runs',
+        db
+          .selectFrom('adminium_translation_runs')
+          .select('id')
+          .where('scope', '=', which.scope)
+          .where('install', '=', which.install)
+          .where('locale', '=', which.locale)
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(which.limit ?? 20),
+      );
       return rows.map(decode);
     },
 
     /** Every run in one of `statuses`: what a start looks through for runs to pick up again. */
     async listByStatus(statuses: readonly TranslationRunStatus[]): Promise<TranslationRun[]> {
       if (statuses.length === 0) return [];
-      const rows = await db.selectFrom('adminium_translation_runs').selectAll().where('status', 'in', [...statuses]).orderBy('createdAt', 'asc').execute();
+      const rows = await rowsInOrder(db, 'adminium_translation_runs', db.selectFrom('adminium_translation_runs').select('id').where('status', 'in', [...statuses]).orderBy('createdAt', 'asc'));
       return rows.map(decode);
     },
 

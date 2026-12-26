@@ -511,6 +511,9 @@
     "copy": "Edit a copy",
     "readOnly": "This rule came with {name}. Switch it on or off here; to change what it does, edit a copy."
   },
+  "heldBack": {
+    "note": "An update switched this rule off. It never worked before, because it looks for a text with an underscore, a percent sign or a backslash. When it was switched off, {count, plural, one {# record} other {# records}} matched. Switch it on if it should start for what matches."
+  },
   "addOn": {
     "gone": "The add-on {name} is no longer installed.",
     "goneNote": "The step keeps its settings. If the add-on comes back, the step works again; until then the rule cannot be switched on.",

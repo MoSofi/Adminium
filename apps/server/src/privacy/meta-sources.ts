@@ -37,7 +37,7 @@
  * workspace.
  */
 import { sql, type RawBuilder } from 'kysely';
-import { SHIPPING_LABEL_FILE_KIND, readJson, type MetaDb } from '@adminium/meta';
+import { SHIPPING_LABEL_FILE_KIND, escapeLikeBang, readJson, type MetaDb } from '@adminium/meta';
 
 import type { Others } from './others.js';
 import type { FoundSource } from './types.js';
@@ -68,8 +68,9 @@ export function addFound(source: Pick<FoundSource, 'count' | 'keys' | 'rows'>, k
 }
 
 /** LIKE's wildcards escaped with `!`, named in the query's ESCAPE clause (the one spelling all three engines read alike). */
+/** `%…%` with the pattern's own wildcards taken literally; the query says `escape '!'`. */
 function likeOf(text: string): string {
-  return `%${text.replace(/[!%_]/g, (ch) => `!${ch}`)}%`;
+  return `%${escapeLikeBang(text)}%`;
 }
 
 /** A JSON (or text) column as lower-case text, as each engine spells the cast. */

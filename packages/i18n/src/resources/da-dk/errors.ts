@@ -62,6 +62,8 @@ export default {
     "receipt-open": "Dette holder stadig noget: Læg det tilbage først.",
     "one-at-a-time": "Disse rækker gemmes én ad gangen.",
     "add-on-unavailable": "Tilføjelsen, som dette afhænger af, kan ikke spørges lige nu, så dette kan ikke gemmes.",
+    "add-on-off": "Tilføjelsen bag dette er slået fra lige nu, så intet nyt fra den kan bruges her.",
+    "add-on-keeps": "Her bevares det, der kommer fra en tilføjelse, som er slået fra lige nu. Det kan stadig betales eller annulleres, men først ændres på denne måde, når tilføjelsen er slået til igen.",
     "planner-failed": "Tilføjelsen, som dette afhænger af, svarede ikke, som den skulle, så intet blev gemt.",
     "too-large": "Dette er mere, end der kan gemmes på én gang.",
     "hooked": "Projektkode ændrer en tabel, som tilføjelsen fører, så intet kan registreres der under en lagring.",

@@ -2,6 +2,50 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+A write that touches several rows of a table feeding a capped total is refused with
+`BALANCE_ONE_AT_A_TIME`, because it cannot be judged row by row. Imports and sample data are
+settled but not capped: they record what already happened.
+
+A total or a balance a writer sends is dropped, not refused, so a form that sends the whole row
+still saves.
+
+**Each link a total goes over has an index** (Adminium 0.4.17). Adminium makes it with the table at
+the install. A table that is there already gets it in the background, soon after an install or an
+update and otherwise at night, and nobody waits for it: PostgreSQL builds it without stopping saves,
+and SQLite only makes it for tables of up to 300,000 rows. MySQL makes one for every foreign key by
+itself. Adminium never adds an index to a table it did not make. The totals over a link without one
+are added up one row at a time, which is slow when many rows are saved at once; the server's log and
+the app check (`adminium app check`) name such links.
+
+#### Totals that count and climb
+
+A total may count its child rows instead of adding a column up: how many tickets an order holds,
+how many lines a kitchen ticket has.
+
+```json
+{ "ref": "ticket_count", "type": "int", "default": 0,
+  "rules": { "rollup": { "from": "tickets", "via": "order_id", "count": true,
+                         "unlessSet": "refunded_at" } } }
+```
+
+A rollup names `sum` or `"count": true`, never both. A count is kept in an `int` or `bigint`
+column, and takes no `times`, `balance` or `cap`; `where` and `unlessSet` leave rows out as they do
+for a sum.
+
+A total may also add up another table's totals: an option's price into its line, the line into
+its order, the order into the customer's lifetime total. Such totals **climb**, at most three
+tables high, and never in a circle (a table adding up its own rows, or two tables adding up each
+other). A write that moves a total at the bottom settles every total above it in the same
+transaction: each level adds up what the level below has just written, then works out its
+formulas and balances. Every door that moves a total does this: a create, a change, a delete, a
+create with child rows, a bulk edit, an import, an undo, a parent form and sample data. Two
+writers take the rows in one order (the highest parent first), so they never wait on each other
+crosswise; a line moved to another order while a write was reading it is refused `409`
+`WRITE_CONFLICT` with `details.retry: true`, and the same write a moment later goes through.
+
+Sums are exact on every engine, SQLite included: a total is added up from each row's decimal text,
+never through a floating-point number.
+
 A capped balance whose `of` is a [formula](https://docs.adminium.dev/reference/manifest/#formulas) (a total of subtotal and tax) is judged
 against the cap one row at a time; a bulk edit or an import settles it afterwards, without the
 cap. So `validateManifest` [warns](https://docs.adminium.dev/reference/manifest/#validation) when the formula reads a column that stays
@@ -54,50 +98,3 @@ A condition is one of:
 ```
 
 How a formula is worked out:
-
-- **Exactly.** Every value is read from its decimal text as an exact fraction, and nothing goes
-  through a floating-point number. `1 ÷ 3 × 3` is exactly 1, and a total is the same on Postgres,
-  MySQL and SQLite to the last minor unit.
-- **Rounded once**, half away from zero, to the column's [scale](https://docs.adminium.dev/reference/manifest/#decimal-places). A formula
-  column with no `scale` rounds to 0 places when it is an `int` or `bigint`, and to 4 when it is a
-  decimal. `round` inside a formula rounds that part early, where the arithmetic calls for it (a
-  tax rounded before it is added).
-- **Up or down, when the arithmetic says so.** `ceil` and `floor` round a part up or down on the
-  exact value, so a value already at the scale stays as it is (`2.000` is `2`). A print job's sheets
-  are the quantity over the pieces a sheet holds, rounded up: 250 cards at 24 a sheet are 11 sheets,
-  240 are 10.
-
-  ```json
-  { "ref": "sheets", "type": "int", "nullable": true,
-    "rules": { "formula": { "ceil": { "div": ["qty", "per_sheet"] } } } }
-  ```
-- **Empty in, empty out.** An empty column makes the result empty unless `coalesce` says what to
-  read instead: a draft line with no rate yet has no amount, rather than an amount of 0 that looks
-  like a price.
-- **On every write.** A create works out every formula; an update works out the ones whose inputs
-  it changed, reading the stored row with the new values over it. A formula that reads another
-  formula column is worked out after it. A formula that reads a [rollup](https://docs.adminium.dev/reference/manifest/#totals-and-balances)
-  total is worked out again whenever the total moves.
-
-A formula fills a `decimal`, `money`, `int` or `bigint` column, never a `float` (a
-[`join`](https://docs.adminium.dev/reference/manifest/#joined-text) fills a `text` column). It reads only columns of its own table, and every
-column it counts with holds a number; `eq`, `neq`, `same` and `isNull` may name any column,
-`hoursBetween` names two different `timestamptz` columns and `daysBetween` two different `date`
-columns. It
-may not read itself, formulas may not read each other in a circle, and an expression nests at most
-8 deep. A value a writer sends to a formula column is dropped. Anything that reads another row is a
-`copy` or a `rollup`, which already keep in step when that other row changes.
-
-#### Hours between two moments
-
-`hoursBetween` works a time entry's hours out from its start and its stop:
-
-```json
-{ "ref": "hours", "type": "decimal", "scale": 2, "nullable": true,
-  "rules": { "formula": { "hoursBetween": ["started_at", "stopped_at"] } } }
-```
-
-09:15 → 11:45 is `2.50`; 22:30 → 01:15 the next day is `2.75`. The hours are exact and rounded
-once to the column's scale, like any formula, and they can be counted with further:
-`{ "mul": [{ "hoursBetween": ["started_at", "stopped_at"] }, "rate"] }` is the pay at a rate. An
-update that moves only the stop works the hours out again from the start as stored.

@@ -46,6 +46,8 @@ export interface RuleView {
    * (or absent, from an older server) for a rule somebody made here.
    */
   managed?: { key: string; name: string; kind: 'app' | 'add-on'; templateKey: string; edited: boolean } | null;
+  /** Switched off once by an update: it could never start before, and matched this many records then. Absent from an older server. */
+  heldBack?: { matches: number; at: number } | null;
   createdAt: number;
   updatedAt: number;
 }

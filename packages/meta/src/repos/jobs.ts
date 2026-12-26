@@ -8,13 +8,15 @@
  * SQLite), no `UPDATE … LIMIT` (not portable).
  */
 
+import { createHash } from 'node:crypto';
+
 import type { Selectable } from 'kysely';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { jobPayloadSchema, jobStatusSchema, type JobStatus } from '../schema/json-payloads.js';
 import type { AdminiumJobsTable } from '../schema/tables.js';
-import { DAY_MS, packJson, readJson } from './util.js';
+import { DAY_MS, packJson, readJson, rowsInOrder } from './util.js';
 
 /** A running job whose lock is older than this is reclaimable. */
 export const JOB_STALE_LOCK_MS = 5 * 60_000;
@@ -31,6 +33,24 @@ export const JOB_BACKOFF_BASE_MS = 30_000;
 
 /** The job that goes on with an erasure (`privacy/erase-plan.ts` in the server). */
 const ERASE_AGAIN = 'privacy.erase.again';
+/** What the columns hold. PostgreSQL and MySQL refuse a longer text, SQLite keeps any. */
+export const JOB_DEDUPE_KEY_WIDTH = 120;
+export const JOB_LOCKED_BY_WIDTH = 60;
+
+/** The text's beginning, for a person who reads the table, and a hash of all of it: the same text always gives the same, two texts never do. */
+function hashed(text: string, width: number, digits: number): string {
+  const digest = createHash('sha256').update(text).digest('hex').slice(0, digits);
+  // Never half of a character that takes two places.
+  return `${text.slice(0, width - digits - 1).replace(/[\uD800-\uDBFF]$/, '')}~${digest}`;
+}
+
+/** A dedupe key as the table holds it where the key itself does not fit, or MySQL takes it for another's. */
+const hashedKey = (key: string): string => hashed(key, JOB_DEDUPE_KEY_WIDTH, 40);
+
+/** The name a worker locks its jobs with: a long host name is shortened, or no job of that server could be claimed. */
+export function jobWorkerName(name: string): string {
+  return name.length <= JOB_LOCKED_BY_WIDTH ? name : hashed(name, JOB_LOCKED_BY_WIDTH, 16);
+}
 
 export interface Job {
   id: string;
@@ -56,7 +76,11 @@ export interface EnqueueJobInput {
   runAt?: number;
   priority?: number;
   maxAttempts?: number;
-  /** Collapses duplicates while a job with the same key is pending/running. */
+  /**
+   * Collapses duplicates while a job with the same key is pending/running. Any
+   * length: names of tables and rows go in whole, never cut or hashed by the
+   * caller. One that does not fit its column is shortened here.
+   */
   dedupeKey?: string | null;
 }
 
@@ -88,24 +112,32 @@ export function jobsRepo(meta: MetaDb) {
     return row ? mapJob(row) : null;
   }
 
+  /** Whether a row the database found for `key` is this key's: MySQL also finds one that differs by capitals or accents alone. */
+  const isOf = (row: { dedupeKey: string | null }, key: string): boolean => row.dedupeKey === key || row.dedupeKey === hashedKey(key);
+
   return {
     findById,
 
     /**
      * Enqueue a job. With a `dedupeKey`, an existing pending/running job with
      * the same key is returned instead of inserting (the unique index is the
-     * hard guarantee underneath).
+     * hard guarantee underneath). A key is looked for whole and shortened: SQLite
+     * may hold a long one whole, queued before long keys were shortened.
      */
     async enqueue(input: EnqueueJobInput, at: number = Date.now()): Promise<Job> {
       const payload = jobPayloadSchema.parse(input.payload);
-      const dedupeKey = input.dedupeKey ?? null;
-      if (dedupeKey !== null) {
-        const existing = await db
+      const key = input.dedupeKey ?? null;
+      let dedupeKey = key;
+      if (key !== null) {
+        const found = await db
           .selectFrom('adminium_jobs')
           .selectAll()
-          .where('dedupeKey', '=', dedupeKey)
-          .executeTakeFirst();
+          .where('dedupeKey', 'in', [key, hashedKey(key)])
+          .execute();
+        const existing = found.find((row) => isOf(row, key));
         if (existing) return mapJob(existing);
+        // Found, and not this key's: `SKU-a` waits while `SKU-A` is asked for on MySQL, whose unique index would refuse it.
+        if (key.length > JOB_DEDUPE_KEY_WIDTH || found.length > 0) dedupeKey = hashedKey(key);
       }
       const row = {
         id: newId('job'),
@@ -142,28 +174,29 @@ export function jobsRepo(meta: MetaDb) {
 
     /** Whether a job that holds one of these keys is running, or due and waiting for its turn. One put off after a failure is neither. */
     async anyDue(dedupeKeys: readonly string[], at: number = Date.now()): Promise<boolean> {
-      for (let from = 0; from < dedupeKeys.length; from += 500) {
-        const row = await db
+      for (let from = 0; from < dedupeKeys.length; from += 250) {
+        const spelled = new Set(dedupeKeys.slice(from, from + 250).flatMap((key) => [key, hashedKey(key)]));
+        const rows = await db
           .selectFrom('adminium_jobs')
-          .select('id')
-          .where('dedupeKey', 'in', dedupeKeys.slice(from, from + 500))
+          .select('dedupeKey')
+          .where('dedupeKey', 'in', [...spelled])
           .where('status', 'in', ['pending', 'running'])
           .where('runAt', '<=', at)
-          .limit(1)
-          .executeTakeFirst();
-        if (row !== undefined) return true;
+          .execute();
+        if (rows.some((row) => row.dedupeKey !== null && spelled.has(row.dedupeKey))) return true;
       }
       return false;
     },
 
     /** The job holding `dedupeKey` that has not finished yet (waiting or running), or null. */
     async active(dedupeKey: string): Promise<Job | null> {
-      const row = await db
+      const rows = await db
         .selectFrom('adminium_jobs')
         .selectAll()
-        .where('dedupeKey', '=', dedupeKey)
+        .where('dedupeKey', 'in', [dedupeKey, hashedKey(dedupeKey)])
         .where('status', 'in', ['pending', 'running'])
-        .executeTakeFirst();
+        .execute();
+      const row = rows.find((one) => isOf(one, dedupeKey));
       return row === undefined ? null : mapJob(row);
     },
 
@@ -199,7 +232,7 @@ export function jobsRepo(meta: MetaDb) {
           .updateTable('adminium_jobs')
           .set({
             status: 'running',
-            lockedBy: workerId,
+            lockedBy: jobWorkerName(workerId),
             lockedAt: at,
             startedAt: at,
             attempts: candidate.attempts + 1,
@@ -231,7 +264,7 @@ export function jobsRepo(meta: MetaDb) {
         .set({ lockedAt: at })
         .where('id', '=', id)
         .where('status', '=', 'running')
-        .where('lockedBy', '=', workerId)
+        .where('lockedBy', '=', jobWorkerName(workerId))
         .executeTakeFirst();
       return Number(res.numUpdatedRows) === 1;
     },
@@ -303,15 +336,18 @@ export function jobsRepo(meta: MetaDb) {
      * since `since`, newest first.
      */
     async recentPayloads(kind: string, since: number, limit = 200): Promise<Record<string, unknown>[]> {
-      const rows = await db
-        .selectFrom('adminium_jobs')
-        .select(['payload'])
-        .where('status', 'in', ['succeeded', 'failed'])
-        .where('runAt', '>=', since)
-        .where('kind', '=', kind)
-        .orderBy('runAt', 'desc')
-        .limit(limit)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_jobs',
+        db
+          .selectFrom('adminium_jobs')
+          .select('id')
+          .where('status', 'in', ['succeeded', 'failed'])
+          .where('runAt', '>=', since)
+          .where('kind', '=', kind)
+          .orderBy('runAt', 'desc')
+          .limit(limit),
+      );
       return rows.map((row) => readJson<Record<string, unknown>>(row.payload));
     },
 
@@ -321,14 +357,17 @@ export function jobsRepo(meta: MetaDb) {
      * counts against its caps. Oldest first.
      */
     async ofKindSince(kind: string, since: number): Promise<Job[]> {
-      const rows = await db
-        .selectFrom('adminium_jobs')
-        .selectAll()
-        .where('kind', '=', kind)
-        .where('status', 'in', ['pending', 'running', 'succeeded'])
-        .where((eb) => eb.or([eb('runAt', '>=', since), eb('finishedAt', '>=', since)]))
-        .orderBy('runAt', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_jobs',
+        db
+          .selectFrom('adminium_jobs')
+          .select('id')
+          .where('kind', '=', kind)
+          .where('status', 'in', ['pending', 'running', 'succeeded'])
+          .where((eb) => eb.or([eb('runAt', '>=', since), eb('finishedAt', '>=', since)]))
+          .orderBy('runAt', 'asc'),
+      );
       return rows.map(mapJob);
     },
 

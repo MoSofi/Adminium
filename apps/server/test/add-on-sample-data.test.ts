@@ -14,6 +14,7 @@ import { createSampleDataService, findSampleOwner, registerSampleDataHandler } f
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { stockKitManifest } from './fixtures/stock-kit/index.js';
 import { LEGS } from './invoicing-install.helpers.js';
+import { META_ENGINES } from './meta-dialects.js';
 
 let h: Harness | null = null;
 afterEach(async () => {
@@ -114,6 +115,41 @@ describe.each(LEGS)('an add-on\'s own sample data — %s', (dialect, available) 
     expect(left).toContain('Our own');
     expect(left).not.toContain('Salt');
   });
+});
+
+/*
+ * The server's own store on each engine too: MySQL refuses to sort a row whose
+ * JSON is larger than its sort buffer (256 KB by default), and the lookup of
+ * the add-on once carried its manifest through a sort. The mysql leg proves it.
+ */
+describe.each(META_ENGINES)('the sample of an add-on whose manifest is about 500 KB — $name', (engine) => {
+  it.runIf(engine.available)('is offered, queued, added and removed', async () => {
+    const store = await engine.make();
+    try {
+      const { manifest, files } = kit();
+      const words = ['x'.repeat(500_000)];
+      manifest['settings'] = [{ key: 'words', type: 'json', default: words, label: { key: 'addon.stock-kit.setting.words', fallback: 'Words' } }];
+      h = await addOnHarness(engine.name, { unbuiltWords: {}, metaStore: store.meta });
+      await h.stageAddOn(manifest, { files });
+      const reply = await post(h, '/add-ons', { key: 'stock-kit', version: '1.0.0', attachTo: [] });
+      expect(reply.statusCode, reply.body.slice(0, 500)).toBe(200);
+
+      const before = await get(h, '/add-ons/stock-kit/sample-data');
+      expect(before.statusCode, before.body.slice(0, 500)).toBe(200);
+      expect(before.json()).toMatchObject({ offered: true, loaded: false });
+      const queued = await post(h, '/add-ons/stock-kit/sample-data');
+      expect(queued.statusCode, queued.body.slice(0, 500)).toBe(200);
+      expect((await add(h)).counts).toEqual({ items: 3, takes: 3, notes: 1 });
+      expect(JSON.stringify((await findSampleOwner(h.meta, 'stock-kit', 'add-on', { connectionId: h.connectionId }))?.manifest)).toContain(words[0]);
+      const removed = await post(h, '/add-ons/stock-kit/sample-data/remove', { keepChanged: true });
+      expect(removed.statusCode, removed.body.slice(0, 500)).toBe(200);
+      expect(removed.json()).toMatchObject({ removed: 7, kept: 0 });
+    } finally {
+      await h?.close();
+      h = null;
+      await store.destroy();
+    }
+  }, 120_000);
 });
 
 /** The stock kit with starting rows a sample can name: shelves told apart by a code, causes by their name (in the installing person's language). */

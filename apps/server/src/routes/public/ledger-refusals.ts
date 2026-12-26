@@ -13,6 +13,11 @@
  *    REFUSED — always the one answer `not-valid`, whichever it was, so a
  *    guess learns nothing about a card that exists.
  *
+ * And two that are the shop's own choice and give nothing away, whatever was
+ * typed: discounts, cards and packs are SWITCHED OFF right now, so nothing
+ * new of them is taken (`add-on-off`); or what the row has of them STAYS as
+ * it is, so this change has to wait (`add-on-keeps`).
+ *
  * Everything else — a plan that failed, an add-on that cannot be asked, a
  * rule that takes one row at a time, an open posting — is a refusal with no
  * name: none of it is the customer's to know.
@@ -27,7 +32,13 @@ const ENGINE: ReadonlySet<string> = new Set(POSTING_ENGINE_REASONS);
 export type PublicLedgerRefusal =
   | { code: 'PUBLIC_OUT_OF_STOCK'; params: { path?: (string | number)[]; child?: string; index?: number; left?: string } }
   | { code: 'PUBLIC_CARD_REFUSED'; params: { reason: 'not-valid' } }
-  | { code: null };
+  | { code: null; params?: { reason: string } };
+
+/** What a customer is told while the owner has the add-on behind discounts, cards and packs switched off. */
+export const SWITCHED_OFF_WORDS: Readonly<Record<string, string>> = {
+  'add-on-off': 'Discount codes, gift cards and packs are switched off right now, so none can be used or bought here.',
+  'add-on-keeps': 'What was taken off here stays as it is right now, so this cannot be changed at the moment. Please try again later.',
+};
 
 /** A row's place in a create with child rows, as a customer is told it. */
 function placeOf(path: unknown): { path?: (string | number)[]; child?: string; index?: number } {
@@ -41,6 +52,7 @@ export function publicLedgerRefusal(error: unknown): PublicLedgerRefusal | null 
   if (!(error instanceof AppError) || error.code !== 'POSTING_REFUSED') return null;
   const details = (error.details ?? {}) as { reason?: unknown; family?: unknown; path?: unknown; shown?: unknown };
   const reason = typeof details.reason === 'string' ? details.reason : '';
+  if (SWITCHED_OFF_WORDS[reason] !== undefined) return { code: null, params: { reason } };
   if (reason === '' || ENGINE.has(reason)) return { code: null };
   if (details.family === 'stock') {
     // What is left, as the owner chose to show it: worked out where the refusal was made, never here.

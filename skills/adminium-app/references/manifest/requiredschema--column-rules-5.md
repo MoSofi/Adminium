@@ -2,6 +2,30 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+- **As the database compares.** A `bool` column's yes is a yes in any spelling (`true`, `on`, `y`,
+  `1`, ` TRUE`), and it is stored as the answer it names on every engine; a word that is no yes and
+  no no is refused. On MySQL a plain text column is compared as MySQL compares it, so `AWAY ` is
+  `away` there, and asks for a person; Postgres and SQLite keep `Away` apart from `away`.
+- **Two writers at once.** An update that moves `kind` to `away` over a person it did not send, or
+  empties `person_id` over a `kind` it did not send, asks the database, in the same statement, that
+  what it read is still so. Two people changing one event at the same moment cannot together leave
+  it away with nobody named: the second is refused as the first would have been.
+
+`column` is another column of the same table, and every value in `in` must fit it (a value of an
+enum, a number for a number column, `true` or `false` for a `bool`). The rule's own column must be
+`nullable`: one that is never empty is simply `required`. A column cannot take both `required` and
+`requiredWhen`, and a column Adminium fills (`copy`, `default`, `sequence`, `format`, `code`,
+`rollup`, `formula`) takes no `requiredWhen`, because nobody is asked for it. One exception is a
+`copy` that only fills what a write leaves out (`mode: "default"`, without `follow`): the copy runs
+first, and the column is asked for only when there was nothing to copy either (an order sent by
+email needs an address: its supplier's, or one typed on the order). The other is a `stamp`: it fills
+a person's own save, and never a write that brings history. A line of a brought file is judged as it
+was sent, before any stamp: a deal brought in as won with no `closed_at` (`closed_at` stamped when
+`state` becomes won or lost, and `requiredWhen` `state` is won or lost) is named in the import's
+preview, `closed_at` `required`, and not brought in, never dated by the day of the import; one that
+brings its date keeps it. Sample data is never stamped, so a sample's won deal carries its date too.
+A stamp beside `requiredWhen` needs Adminium 0.3.35.
+
 ```json
 { "ref": "subtotal", "type": "money", "default": 0,
   "rules": { "rollup": { "from": "ticket_items", "via": "ticket_id", "sum": "unit_price",
@@ -85,28 +109,3 @@ foreign key, or whose conditions name a column the linked table does not have. T
 still the app's to filter: a picker that offers only active lines is kinder than a refusal.
 
 #### Who may change a column
-
-`changes` holds a column's changes to 1–8 guards. A quote's approval becomes approved or refused
-only from asked, and never by the person who asked for it nor by the deal's owner; an enquiry's
-deal is set only while the enquiry is claimed, and only by the person who claimed it:
-
-```json
-{ "ref": "approval", "type": "enum", "enum": ["none", "asked", "approved", "refused"],
-  "rules": { "changes": [
-    { "to": ["approved", "refused"], "from": ["asked"], "notBy": ["asked_by_id", "deal_id.owner_id"] } ] } }
-
-{ "ref": "deal_id", "type": "fk", "references": "deals", "nullable": true,
-  "rules": { "changes": [
-    { "while": { "column": "state", "in": ["claimed"] }, "by": "claimed_by_id" } ] } }
-```
-
-| Key | What it says |
-|---|---|
-| `to` | 1–32 values of the column: the guard holds a change to one of them. Without it, every change of the column (a new row's value is a change from nothing). |
-| `from` | 1–32 values the row holds before the change. A new row holds none, so it is never made with a value the guard holds. |
-| `while` | `{ "column", "in" }` or `{ "column", "isNull" }`: another column of the row holds one of the values (or is empty, or not), before the change and as the change leaves it. Never a secret. |
-| `by` | The only person who makes the change: the one a staff column of the row names (`claimed_by_id`), or `<link>.<staff column>`, the staff column of the row one of its foreign keys names (`deal_id.owner_id`), as the row stands before the change (a new row: as made). |
-| `notBy` | 1–4 people who never make the change, named as `by` names one, before the change and as it leaves the row: naming somebody else in the same write changes nothing. |
-
-A guard says at least one of `from`, `while`, `by` and `notBy`, and every guard that holds a change
-must be met. A value sent back as the row holds it is no change and is not judged.

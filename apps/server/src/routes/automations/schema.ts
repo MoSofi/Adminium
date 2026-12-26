@@ -70,6 +70,12 @@ export const ruleViewSchema = z.object({
       edited: z.boolean(),
     })
     .nullable(),
+  /**
+   * Switched off once by an update, because the rule could never start before
+   * and would now start for `matches` records at once; null for every other
+   * rule, and once somebody switches it on or changes it.
+   */
+  heldBack: z.object({ matches: z.number().int(), at: z.number().int() }).nullable(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
 });

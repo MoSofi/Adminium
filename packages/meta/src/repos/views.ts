@@ -21,7 +21,7 @@ import type { Selectable } from 'kysely';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import type { AdminiumViewsTable } from '../schema/tables.js';
-import { packJson, readBool, readJson, writeBool } from './util.js';
+import { packJson, readBool, readJson, rowsInOrder, writeBool } from './util.js';
 
 /** Row discriminator. */
 export const VIEW_KINDS = ['filters', 'layout'] as const;
@@ -93,15 +93,18 @@ export function viewsRepo(meta: MetaDb) {
      * overrides (`kind: 'layout'`) are excluded — they are not saved views.
      */
     async listForPageUser(pageId: string, userId: string): Promise<SavedView[]> {
-      const rows = await db
-        .selectFrom('adminium_views')
-        .selectAll()
-        .where('pageId', '=', pageId)
-        .where('kind', '=', 'filters')
-        .where((eb) => eb.or([eb('userId', '=', userId), eb('userId', 'is', null)]))
-        .orderBy('isDefault', 'desc')
-        .orderBy('name', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_views',
+        db
+          .selectFrom('adminium_views')
+          .select('id')
+          .where('pageId', '=', pageId)
+          .where('kind', '=', 'filters')
+          .where((eb) => eb.or([eb('userId', '=', userId), eb('userId', 'is', null)]))
+          .orderBy('isDefault', 'desc')
+          .orderBy('name', 'asc'),
+      );
       return rows.map(decode);
     },
 

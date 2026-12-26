@@ -634,6 +634,15 @@
       "continue": "Setup fortsetzen",
       "banner": "Richten Sie Ihren Server fertig ein — {done} von {total} Schritten erledigt."
     },
+    "timeZone": {
+      "question": "Die Uhr Ihres Servers steht auf {zone}. Welche Zeit lesen Ihre Kunden?",
+      "desc": "E-Mails und Erinnerungen nennen ihre Uhrzeiten in dieser Zeitzone.",
+      "label": "Zeitzone",
+      "noMatch": "Keine passende Zeitzone",
+      "save": "Speichern",
+      "failed": "Die Zeitzone konnte nicht gespeichert werden. Versuchen Sie es noch einmal.",
+      "choose": "Auswählen"
+    },
     "desktopSetup": {
       "title": "Willkommen bei Adminium",
       "subtitle": "Vier kurze Schritte und Adminium hat aus Ihrer Datenbank eine Admin-App gebaut. Alles bleibt auf diesem Computer.",

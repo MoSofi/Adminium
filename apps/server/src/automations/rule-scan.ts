@@ -9,6 +9,7 @@ import { compileFilter } from '../crud/filters.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
+import type { FirstStarts } from './first-starts.js';
 import { toRecordFilterAll } from './relative-time.js';
 import { readsSettings, ruleSettingReader, withSettingAmounts } from './setting-operands.js';
 
@@ -21,6 +22,8 @@ export interface ScheduleScanDeps {
   /** Rows per page; the scan reads until the cap or the end. */
   page?: number | undefined;
   cap?: number | undefined;
+  /** Holds back, once, the rules that could never start before (`first-starts.ts`). */
+  firstStarts?: Pick<FirstStarts, 'waits'> | undefined;
 }
 
 /** What a rule's scan asks, and where. Null for a rule that asks nothing it may read. */

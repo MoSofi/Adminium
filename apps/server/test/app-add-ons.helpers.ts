@@ -176,6 +176,8 @@ export interface Harness {
 }
 
 export interface HarnessOptions {
+  /** The server's own store, past its first run; whoever made it takes it down. One in memory when absent. */
+  metaStore?: MetaDb | undefined;
   /** Serve the documents routes too, drawing with this add-on runtime. */
   documents?: { runtime: () => AddOnRuntimeState | null } | undefined;
   /** The words a staged add-on is refused for; the server's own list when absent. `{}` refuses none. */
@@ -193,8 +195,8 @@ export interface HarnessOptions {
 export async function addOnHarness(dialect: Dialect, opts: HarnessOptions = {}): Promise<Harness> {
   const dataDir = await mkdtemp(join(tmpdir(), 'app-add-ons-'));
   const bundledDir = await mkdtemp(join(tmpdir(), 'add-ons-bundle-'));
-  const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
-  await firstRun(meta);
+  const meta = opts.metaStore ?? createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
+  if (opts.metaStore === undefined) await firstRun(meta);
   const owner = await usersRepo(meta).create({ email: 'owner@test', name: 'Owner' });
   const superAdmin = await rolesRepo(meta).findBySlug('super-admin');
   await rolesRepo(meta).assignToUser(owner.id, superAdmin!.id);
@@ -462,7 +464,7 @@ export async function addOnHarness(dialect: Dialect, opts: HarnessOptions = {}):
       await app.close();
       await manager.disposeAll().catch(() => undefined);
       await drop();
-      await meta.db.destroy();
+      if (opts.metaStore === undefined) await meta.db.destroy();
       await rm(dataDir, { recursive: true, force: true });
       await rm(bundledDir, { recursive: true, force: true });
     },

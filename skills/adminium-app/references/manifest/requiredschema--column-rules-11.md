@@ -2,6 +2,56 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+A `{ "table", "column" }` setting, wherever a rule reads one (a default, a limit's size, a move's
+condition, a moment's time), names a table that holds **one row**: the outbox's
+[`settings.table`](https://docs.adminium.dev/reference/manifest/#outbox), or a table that stands alone, with no foreign key of its own, none
+pointing at it, and no states, limits or booking. Adminium reads that row when the rule runs.
+Adminium keeps such a table to its one row: a create there is refused while it holds a row
+(`409 ONE_ROW_TABLE`), whether it comes from a records page, a file brought in, a rule, the
+Designer or an API key, and a second shop is a second install on another database. A table
+that holds more rows anyway (rows made before Adminium 0.3.80, or written straight in the
+database) is read by its row with the lowest primary key, by every rule, email, text and switch,
+and that is the row a Settings page edits.
+
+#### Copies that follow
+
+A plain `copy` is taken when the row is written. With `"follow": true` it keeps in step: when the
+row it copies from changes, every row that copies it takes the new value in the same write. A
+hotel stay's extras copy the stay's nights and guests, so breakfast for two over three nights
+becomes breakfast for three over four the moment the stay changes.
+
+```json
+{ "ref": "nights", "type": "int", "nullable": true,
+  "rules": { "copy": { "via": "stay_id", "from": "nights", "mode": "always", "follow": true } } }
+```
+
+The copy is written, then every formula over it, then the totals it moves are settled into the
+row it follows (the stay's total, tax and balance), before the change commits; if any of that is
+refused, nothing is kept. A paid stay whose balance would fall below zero is refused
+`409` `BALANCE_EXCEEDED`.
+
+A stamp says when something was done, so a follow fires none, with two exceptions. An `addDays`
+stamp that says `"follows"` is worked out again from the followed date. And since Adminium 0.4.11 so
+is a `moment` stamp counted from the row's own columns that fires when a followed one changes
+(`"on": { "columns": ["doors_at"] }`): the evening before a show moves with the show.
+
+The rules that keep a follow sound:
+
+- it always wins (`mode: "always"`), and follows one level: the column it copies does not itself
+  follow another row;
+- it never follows a total, a balance or a stamp, nor a formula over one: those change without a
+  change of the row, so the copy would keep an old value;
+- the row it follows is not worked out from this table's own totals (a loop);
+- a total another table keeps of these rows reads none of what the follow writes, including the
+  link it groups by: a follow that moved rows between another table's totals would leave those
+  totals behind.
+
+Up to 50,000 rows follow one changed row, all in its own save: nobody reads some of them moved and
+others not. When each of them works out a value of its own from what it takes (an amount from its own
+quantity), the most is 10,000, since each is then written by itself. More refuse the whole write,
+`409` `FOLLOW_TOO_MANY` (`details.table`, `details.count`), rather than leave some behind; somebody who may
+not read the followers is told only that they are too many. Before Adminium 0.4.14 the most was 500.
+
 While they are written, anyone who saves one of those rows waits; reading, and saving any other row,
 does not. On a database next to the server, 50,000 rows that take the same value need one to two
 seconds, and 10,000 with a value each about two. A slower or distant one needs more. On SQLite, which
@@ -54,34 +104,3 @@ always works it out. A change works it out again only when it writes the dates o
 to something new, so rates edited later never re-price a stay already booked, and a form that
 sends the whole row back keeps the booked price. An import keeps a figure it brings and works out
 one it leaves out. Formulas read the price (a subtotal, the tax, the total), so they run after it.
-
-The nights themselves are worked out, never stored: a dry run answers them (`date`, `rate`,
-`base`, `tags`), staff read them at `GET /api/v1/data/<connection>/<table>/<id>/nightly`, and a
-[document](https://docs.adminium.dev/reference/manifest/#documents) can list them. When the rates changed after the stay was priced, the lines
-come back as one line equal to the stored figure, so a folio never prints lines that disagree with
-its total. A rate rule that cannot be read refuses the write `409` `NIGHTLY_RATE_UNREADABLE`.
-
-#### Typed codes
-
-A `lookup` fills a foreign key from a code a person types: a discount code on an order, a presale
-code on a ticket. The browser never names the codes row itself; Adminium finds it.
-
-```json
-{ "ref": "promo_code", "type": "text", "maxLength": 32, "nullable": true },
-{ "ref": "promo_id", "type": "fk", "references": "promo_codes", "nullable": true,
-  "rules": { "lookup": { "from": "promo_code", "table": "promo_codes", "column": "code",
-                         "where": [{ "column": "active", "eq": true },
-                                   { "column": "valid_until", "notBefore": "today", "orEmpty": true }],
-                         "scope": [{ "column": "event_id", "equals": "event_id", "orEmpty": true }] } } }
-```
-
-| Field | Rule |
-|---|---|
-| `from` | The nullable `text` column of this row the code is typed into, up to 64 characters, with no rule of its own that decides it. |
-| `table`, `column` | The codes table, and its `text` column the code is found by. The rule's own column is a nullable foreign key to `table`. `column` finds one row: it is `unique`, a [`code`](https://docs.adminium.dev/reference/manifest/#column-rules) column, or unique together with the `scope` columns in one of the table's [sets](https://docs.adminium.dev/reference/manifest/#columns-unique-together). It is compared as a code, so it has `normalize: "code"` unless it is a `code` column. Never the code a shared link opens its row with. |
-| `where` | Up to 4 conditions on the codes row: `{ "column", "eq" }`; `{ "column", "notBefore": "now" or "today", "orEmpty"? }`, a date or time not yet past (`valid_until`); `{ "column", "notAfter": "now" or "today", "orEmpty"? }`, one already reached (`valid_from`). `orEmpty` lets an empty column pass. |
-| `scope` | 1–2 `{ "column", "equals", "orEmpty"? }`: the codes row's `column` equals this row's `equals` column (this show's codes). With `orEmpty`, a codes row whose `column` is empty matches any (a code good for every show). |
-
-A typed code is read the way codes are kept: upper case, spaces and dashes left out. A column
-Adminium [makes codes in](https://docs.adminium.dev/reference/manifest/#column-rules) reads it as a claim does, its prefix put back, `O` as `0`,
-`I` and `L` as `1`. Two stored codes that fold alike are told apart by the exact spelling.

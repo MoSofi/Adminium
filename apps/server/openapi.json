@@ -27852,6 +27852,18 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "timeZone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "timeZoneGuessed": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     }
                   },
                   "required": [
@@ -27859,7 +27871,8 @@
                     "tables",
                     "hosts",
                     "has",
-                    "currency"
+                    "currency",
+                    "timeZone"
                   ],
                   "additionalProperties": false
                 }
@@ -50271,6 +50284,33 @@
                               }
                             ]
                           },
+                          "heldBack": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "matches": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "at": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "matches",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -50297,6 +50337,7 @@
                           "warnings",
                           "stats",
                           "managed",
+                          "heldBack",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -63205,6 +63246,33 @@
                         }
                       ]
                     },
+                    "heldBack": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "matches": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "at": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "matches",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -63231,6 +63299,7 @@
                     "warnings",
                     "stats",
                     "managed",
+                    "heldBack",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -70686,6 +70755,33 @@
                         }
                       ]
                     },
+                    "heldBack": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "matches": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "at": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "matches",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -70712,6 +70808,7 @@
                     "warnings",
                     "stats",
                     "managed",
+                    "heldBack",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -83612,6 +83709,33 @@
                         }
                       ]
                     },
+                    "heldBack": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "matches": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "at": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "matches",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -83638,6 +83762,7 @@
                     "warnings",
                     "stats",
                     "managed",
+                    "heldBack",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -90354,6 +90479,33 @@
                         }
                       ]
                     },
+                    "heldBack": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "matches": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "at": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "matches",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -90380,6 +90532,7 @@
                     "warnings",
                     "stats",
                     "managed",
+                    "heldBack",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -199535,11 +199688,31 @@
                         },
                         "dismissed": {
                           "type": "boolean"
+                        },
+                        "guessedTimeZones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "connectionId": {
+                                "type": "string"
+                              },
+                              "timeZone": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "connectionId",
+                              "timeZone"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
                         "checklist",
-                        "dismissed"
+                        "dismissed",
+                        "guessedTimeZones"
                       ],
                       "additionalProperties": false
                     }
@@ -199630,11 +199803,31 @@
                         },
                         "dismissed": {
                           "type": "boolean"
+                        },
+                        "guessedTimeZones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "connectionId": {
+                                "type": "string"
+                              },
+                              "timeZone": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "connectionId",
+                              "timeZone"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
                         "checklist",
-                        "dismissed"
+                        "dismissed",
+                        "guessedTimeZones"
                       ],
                       "additionalProperties": false
                     }

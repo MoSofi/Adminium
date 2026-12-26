@@ -19,7 +19,7 @@ import { z } from 'zod';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import type { AdminiumAppAfterInstallTable, AdminiumAppSavesTable, AdminiumWorkspaceInstallsTable, AdminiumWorkspaceSavesTable } from '../schema/tables.js';
-import { affected, packJson, readBool, readJson, readJsonOrNull, writeBool } from './util.js';
+import { affected, packJson, readBool, readJson, readJsonOrNull, rowsInOrder, writeBool } from './util.js';
 
 /** What a saved file carried that needs the saver's own rights (wave 0087). */
 export interface AppSaveCarried {
@@ -112,13 +112,13 @@ export function appSavesRepo(meta: MetaDb) {
     },
     /** Every save, newest first; one database's when it is named. */
     async list(filter: { connectionId?: string } = {}): Promise<AppSave[]> {
-      let query = db.selectFrom('adminium_app_saves').selectAll();
+      let query = db.selectFrom('adminium_app_saves').select('id');
       if (filter.connectionId !== undefined) query = query.where('connectionId', '=', filter.connectionId);
-      return (await query.orderBy('savedAt', 'desc').orderBy('id', 'desc').execute()).map(read);
+      return (await rowsInOrder(db, 'adminium_app_saves', query.orderBy('savedAt', 'desc').orderBy('id', 'desc'))).map(read);
     },
     /** The saves of one key, newest first: the last one names the lineage and the next version. */
     async listForKey(appKey: string): Promise<AppSave[]> {
-      const rows = await db.selectFrom('adminium_app_saves').selectAll().where('appKey', '=', appKey).orderBy('savedAt', 'desc').orderBy('id', 'desc').execute();
+      const rows = await rowsInOrder(db, 'adminium_app_saves', db.selectFrom('adminium_app_saves').select('id').where('appKey', '=', appKey).orderBy('savedAt', 'desc').orderBy('id', 'desc'));
       return rows.map(read);
     },
   };

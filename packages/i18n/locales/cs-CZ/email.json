@@ -1316,6 +1316,15 @@
     "foundBody": "„{name}“ byl uložen jako nekontrolovaný, dokud skener neodpovídal. Nyní byl zkontrolován a obsahoval {finding}, proto byl odstraněn.",
     "foundBodyUnnamed": "„{name}“ byl uložen jako nekontrolovaný, dokud skener neodpovídal. Nyní byl zkontrolován a něco se v něm našlo, proto byl odstraněn."
   },
+  "firstStarts": {
+    "offTitle": "{count, plural, one {Automatizace, která nikdy nefungovala, byla vypnuta} few {# automatizace, které nikdy nefungovaly, byly vypnuty} many {# automatizace, které nikdy nefungovaly, bylo vypnuto} other {# automatizací, které nikdy nefungovaly, bylo vypnuto}}",
+    "offBody": "Automatizace, která hledá text s podtržítkem, znakem procenta nebo zpětným lomítkem, se u databáze SQLite nikdy nespustila. To je teď opraveno. Tyto by se spustily najednou pro všechny odpovídající záznamy, a proto byly vypnuty: {rules}. V části Automatizace můžete zapnout ty, které ještě chcete.",
+    "rule": "„{name}“ ({count, plural, one {odpovídá # záznam} few {odpovídají # záznamy} many {odpovídá # záznamu} other {odpovídá # záznamů}})",
+    "name": "„{name}“",
+    "more": "{count, plural, one {# další} few {# další} many {# dalšího} other {# dalších}}",
+    "countedTitle": "{count, plural, one {Automatizace dosud počítala špatně} few {# automatizace dosud počítaly špatně} many {# automatizace dosud počítalo špatně} other {# automatizací dosud počítalo špatně}}",
+    "countedBody": "Tyto zůstávají zapnuté, ale dosud počítaly špatně, protože jejich počet souvisejících záznamů byl vždy 0: {rules}. Podívejte se, co udělaly."
+  },
   "deskMails": {
     "common": {
       "footer": "{postal}\nProč vám tento e-mail přišel: {why}",

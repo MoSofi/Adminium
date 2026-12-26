@@ -55,7 +55,7 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'app/palette/CommandPaletteHost.tsx': [],
   'desktop/capabilities/CapabilitiesCard.tsx': ['desktop/capabilities/CapabilityConsentCard.tsx', 'desktop/capabilities/model.ts'],
   // The setup checklist, and its banner on the Studio's settings, which waits for its own words when it is drawn.
-  'onboarding/OnboardingChecklist.tsx': ['onboarding/steps.ts'],
+  'onboarding/OnboardingChecklist.tsx': ['onboarding/steps.ts', 'onboarding/TimeZoneStep.tsx'],
   'onboarding/OnboardingEntry.tsx': [],
   // A card of the notification settings that waits for its own words: the page around it is drawn without them.
   'account/QuietHoursCard.tsx': [],

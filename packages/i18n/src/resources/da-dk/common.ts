@@ -644,6 +644,15 @@ export default {
       "continue": "Fortsæt opsætning",
       "banner": "Færdiggør opsætningen af din server — {done} af {total} trin klaret."
     },
+    "timeZone": {
+      "question": "Din servers ur står på {zone}. Hvilken tid læser dine kunder?",
+      "desc": "E-mails og påmindelser skriver klokkeslæt i denne tidszone.",
+      "label": "Tidszone",
+      "noMatch": "Ingen matchende tidszone",
+      "save": "Gem",
+      "failed": "Tidszonen kunne ikke gemmes. Prøv igen.",
+      "choose": "Vælg"
+    },
     "desktopSetup": {
       "title": "Velkommen til Adminium",
       "subtitle": "Fire korte trin, og Adminium har bygget en administrationsapp ud fra din database. Alt bliver på denne computer.",

@@ -23,7 +23,7 @@ import {
 } from '../schema/json-payloads.js';
 import type { AdminiumSchemaOverridesTable } from '../schema/tables.js';
 import { llmOverrideField, validateLlmOverride } from './llm-overrides.js';
-import { MetaValidationError, packJson, readJson } from './util.js';
+import { MetaValidationError, packJson, readJson, rowsInOrder } from './util.js';
 
 /** Ops that target a column and therefore require `columnName`. */
 const COLUMN_OPS: ReadonlySet<string> = new Set([
@@ -222,12 +222,12 @@ export function overridesRepo(meta: MetaDb) {
     ): Promise<SchemaOverride[]> {
       let query = db
         .selectFrom('adminium_schema_overrides')
-        .selectAll()
+        .select('id')
         .where('connectionId', '=', connectionId)
         .orderBy('createdAt', 'asc')
         .orderBy('id', 'asc');
       if (opts.status !== undefined) query = query.where('status', '=', opts.status);
-      const rows = await query.execute();
+      const rows = await rowsInOrder(db, 'adminium_schema_overrides', query);
       return rows.map(decode);
     },
 
@@ -239,13 +239,16 @@ export function overridesRepo(meta: MetaDb) {
      * connection's overrides would mean the caller knowing the connections.
      */
     async listByOp(op: string): Promise<SchemaOverride[]> {
-      const rows = await db
-        .selectFrom('adminium_schema_overrides')
-        .selectAll()
-        .where('op', '=', op as never)
-        .where('status', '=', 'active')
-        .orderBy('id', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_schema_overrides',
+        db
+          .selectFrom('adminium_schema_overrides')
+          .select('id')
+          .where('op', '=', op as never)
+          .where('status', '=', 'active')
+          .orderBy('id', 'asc'),
+      );
       return rows.map(decode);
     },
 

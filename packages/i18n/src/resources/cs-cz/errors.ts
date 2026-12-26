@@ -62,6 +62,8 @@ export default {
     "receipt-open": "Toto stále něco drží: nejdřív to vraťte.",
     "one-at-a-time": "Tyto řádky se ukládají po jednom.",
     "add-on-unavailable": "Doplňku, na kterém to závisí, se teď nelze zeptat, takže to nelze uložit.",
+    "add-on-off": "Doplněk, ke kterému to patří, je teď vypnutý, takže z něj tu nelze použít nic nového.",
+    "add-on-keeps": "Zůstává tu to, co pochází z doplňku, který je teď vypnutý. Zaplatit nebo zrušit to jde dál, ale takto změnit až po opětovném zapnutí doplňku.",
     "planner-failed": "Doplněk, na kterém to závisí, neodpověděl tak, jak měl, takže se nic neuložilo.",
     "too-large": "To je víc, než lze uložit najednou.",
     "hooked": "Kód projektu mění tabulku, kterou vede doplněk, takže do ní při ukládání nelze nic zapsat.",

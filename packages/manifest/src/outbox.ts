@@ -388,6 +388,14 @@ export const outboxProducerSchema = z.union([
             z.object({ memberships: z.literal('renewal'), max: leadMaxSchema, at: leadAtSchema.optional() }).strict(),
           ]),
           where: whereSchema.optional(),
+          /**
+           * When the row was made, or its time last set (the newest of
+           * these): where that is after the reminder's own moment, or within
+           * the hour before it, none is sent. Whoever books the evening
+           * before has just been told "Booked"; "See you tomorrow" in the
+           * next minute tells them nothing.
+           */
+          madeAt: z.array(refSchema).min(1).max(4).optional(),
         })
         .strict(),
     })
@@ -1441,6 +1449,10 @@ export function outboxIssues(
     if ('before' in producer) {
       const before = producer.before;
       col(before.table, before.at, ['timestamptz'], here('before', 'at'), 'a timestamptz');
+      before.madeAt?.forEach((column, c) => {
+        col(before.table, column, ['timestamptz'], here('before', 'madeAt', c), 'a timestamptz');
+        if (column === before.at) out.push({ path: here('before', 'madeAt', c), message: `"${column}" is the moment the reminder leads, not when the row was made` });
+      });
       if ('memberships' in before.lead) {
         // The admin's days before a renewal are kept per member table.
         if (!((m as { memberships?: { members: string }[] }).memberships ?? []).some((one) => one.members === before.table)) {

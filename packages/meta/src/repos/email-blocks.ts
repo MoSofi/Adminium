@@ -17,7 +17,7 @@ import { z } from 'zod';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import type { AdminiumEmailBlocksTable } from '../schema/tables.js';
-import { affected, packJson, readJson } from './util.js';
+import { affected, packJson, readJson, rowsInOrder } from './util.js';
 
 /** A record whose `block` names a kind; the rest is the editor's. */
 export const savedEmailBlockSchema = z
@@ -63,12 +63,15 @@ export function emailBlocksRepo(meta: MetaDb) {
 
     /** Newest first — the picker's "Saved blocks" group shows what was just saved on top. */
     async list(): Promise<SavedEmailBlock[]> {
-      const rows = await db
-        .selectFrom('adminium_email_blocks')
-        .selectAll()
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_email_blocks',
+        db
+          .selectFrom('adminium_email_blocks')
+          .select('id')
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc'),
+      );
       return rows.map(decode);
     },
 

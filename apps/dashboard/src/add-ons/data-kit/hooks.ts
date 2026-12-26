@@ -384,6 +384,8 @@ export function useAccess(): UseAccessResult {
       },
       has: (feature) => kit.reply.has[feature] === true,
       currency: kit.reply.currency ?? null,
+      timeZone: kit.reply.timeZone ?? null,
+      timeZoneGuessed: kit.reply.timeZoneGuessed === true,
     };
   }, [kit]);
 }

@@ -25,6 +25,8 @@ export interface OnboardingState {
   checklist: OnboardingChecklist;
   /** Per-user dismissal of the proactive surface. */
   dismissed: boolean;
+  /** The databases whose time zone is only the server's own. */
+  guessedTimeZones?: { connectionId: string; timeZone: string }[];
 }
 
 export const onboardingApi = {

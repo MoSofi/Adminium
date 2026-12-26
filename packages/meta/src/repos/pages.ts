@@ -28,15 +28,7 @@ import type { Selectable } from 'kysely';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import type { AdminiumPagesTable } from '../schema/tables.js';
-import {
-  MetaValidationError,
-  affected,
-  jsonEquals,
-  packJson,
-  readBool,
-  readJson,
-  writeBool,
-} from './util.js';
+import { affected, jsonEquals, MetaValidationError, packJson, readBool, readJson, rowsInOrder, writeBool } from './util.js';
 
 /**
  * The row group of an installed app's pages: its own sidebar section. The
@@ -969,12 +961,15 @@ export function pagesRepo(meta: MetaDb) {
      */
     /** Every page an installed manifest row wrote, by its id. */
     async listByManifest(manifestId: string): Promise<Page[]> {
-      const rows = await db
-        .selectFrom('adminium_pages')
-        .selectAll()
-        .where('manifestId', '=', manifestId)
-        .orderBy('slug', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_pages',
+        db
+          .selectFrom('adminium_pages')
+          .select('id')
+          .where('manifestId', '=', manifestId)
+          .orderBy('slug', 'asc'),
+      );
       return rows.map(decode);
     },
 
@@ -1102,23 +1097,29 @@ export function pagesRepo(meta: MetaDb) {
 
     /** Every page with its document, all connections, by slug then id. */
     async listDocuments(): Promise<Page[]> {
-      const rows = await db
-        .selectFrom('adminium_pages')
-        .selectAll()
-        .orderBy('slug', 'asc')
-        .orderBy('id', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_pages',
+        db
+          .selectFrom('adminium_pages')
+          .select('id')
+          .orderBy('slug', 'asc')
+          .orderBy('id', 'asc'),
+      );
       return rows.map(decode);
     },
 
     async listForConnection(connectionId: string): Promise<Page[]> {
-      const rows = await db
-        .selectFrom('adminium_pages')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .orderBy('navOrder', 'asc')
-        .orderBy('slug', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_pages',
+        db
+          .selectFrom('adminium_pages')
+          .select('id')
+          .where('connectionId', '=', connectionId)
+          .orderBy('navOrder', 'asc')
+          .orderBy('slug', 'asc'),
+      );
       return rows.map(decode);
     },
 

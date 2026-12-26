@@ -16,7 +16,7 @@ import { sql } from 'kysely';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { MEMBERSHIP_APP_WIDTH, MEMBERSHIP_KEY_WIDTH, MEMBERSHIP_REF_WIDTH, MEMBERSHIP_TABLE_WIDTH } from '../migrations/0186_memberships.js';
-import { affected, isDuplicateKeyError, packJson, readBool, readJson, writeBool } from './util.js';
+import { affected, isDuplicateKeyError, packJson, readBool, readJson, rowsInOrder, writeBool } from './util.js';
 
 export const MEMBERSHIP_WAYS = ['provider', 'link', 'trial'] as const;
 /** The UK subscription rules set by hand; null on the settings is "as the business's country says". */
@@ -1153,16 +1153,19 @@ export function membershipsRepo(meta: MetaDb) {
 
     /** Events due to be tried again, oldest first. */
     async eventsDue(at: number, limit = 50): Promise<MembershipEvent[]> {
-      const rows = await db
-        .selectFrom('adminium_membership_events')
-        .selectAll()
-        .where('processedAt', 'is', null)
-        .where('nextTryAt', 'is not', null)
-        .where('nextTryAt', '<=', at)
-        .orderBy('nextTryAt', 'asc')
-        .orderBy('id', 'asc')
-        .limit(limit)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_membership_events',
+        db
+          .selectFrom('adminium_membership_events')
+          .select('id')
+          .where('processedAt', 'is', null)
+          .where('nextTryAt', 'is not', null)
+          .where('nextTryAt', '<=', at)
+          .orderBy('nextTryAt', 'asc')
+          .orderBy('id', 'asc')
+          .limit(limit),
+      );
       return rows.map((row) => eventOf(row as never));
     },
 

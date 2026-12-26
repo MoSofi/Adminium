@@ -4,7 +4,10 @@
  * (repos serialize/parse JSON and coerce booleans).
  */
 
+import type { Kysely, Selectable } from 'kysely';
+
 import type { MetaDb } from '../connect.js';
+import type { MetaDB } from '../schema/tables.js';
 
 export class MetaValidationError extends Error {
   override name = 'MetaValidationError';
@@ -102,6 +105,17 @@ export function writeBool(meta: MetaDb, value: boolean): boolean | 0 | 1 {
 }
 
 /**
+ * Typed text as a LIKE pattern reads it: `%`, `_` and the mark itself made
+ * plain characters with `!`. The query has to name the mark (`escape '!'`).
+ * A backslash is no mark here: SQLite has none unless told, so a pattern
+ * escaped with one finds nothing there, or everything; and MySQL reads
+ * `escape '\'` as a string with no end.
+ */
+export function escapeLikeBang(text: string): string {
+  return text.replace(/[!%_]/g, (mark) => `!${mark}`);
+}
+
+/**
  * Rows read by id, put back in the order of `ids`; an id with no row (gone
  * between the two reads) is left out.
  *
@@ -118,6 +132,33 @@ export function inIdOrder<R extends { id: string }>(ids: readonly string[], rows
     const row = byId.get(id);
     return row === undefined ? [] : [row];
   });
+}
+
+/** A table of the store whose rows are named by one `id`. */
+type TableWithId = { [T in keyof MetaDB]: MetaDB[T] extends { id: unknown } ? T : never }[keyof MetaDB];
+
+/** How many rows {@link rowsInOrder} fetches at a time. */
+const FETCH_AT_ONCE = 500;
+
+/**
+ * The whole rows of a sorted read, in its order. `ids` is that read selecting
+ * `id` alone: it is sorted by the database, and the rows are fetched after
+ * (why: {@link inIdOrder}). For a table with a JSON column that may be large;
+ * `scripts/check-large-sorts.mjs` finds a sorted read that carries one.
+ */
+export async function rowsInOrder<T extends TableWithId>(db: Pick<Kysely<MetaDB>, 'selectFrom'>, table: T, ids: { execute(): Promise<{ id: string }[]> }): Promise<Selectable<MetaDB[T]>[]> {
+  const order = (await ids.execute()).map((row) => row.id);
+  const rows: { id: string }[] = [];
+  for (let at = 0; at < order.length; at += FETCH_AT_ONCE) {
+    rows.push(
+      ...((await db
+        .selectFrom(table as TableWithId)
+        .selectAll()
+        .where('id' as never, 'in', order.slice(at, at + FETCH_AT_ONCE) as never)
+        .execute()) as { id: string }[]),
+    );
+  }
+  return inIdOrder(order, rows) as unknown as Selectable<MetaDB[T]>[];
 }
 
 /** Affected-row count from Kysely's bigint result. */

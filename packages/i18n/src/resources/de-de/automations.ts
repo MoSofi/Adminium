@@ -521,6 +521,9 @@ export default {
     "copy": "Kopie bearbeiten",
     "readOnly": "Diese Regel kam mit {name}. Schalten Sie sie hier ein oder aus; um zu ändern, was sie tut, bearbeiten Sie eine Kopie."
   },
+  "heldBack": {
+    "note": "Ein Update hat diese Regel ausgeschaltet. Sie hat vorher nie funktioniert, weil sie nach einem Text mit Unterstrich, Prozentzeichen oder Backslash sucht. Beim Ausschalten {count, plural, one {passte # Datensatz} other {passten # Datensätze}}. Schalten Sie sie ein, wenn sie für die passenden Datensätze starten soll."
+  },
   "addOn": {
     "gone": "Das Add-on {name} ist nicht mehr installiert.",
     "goneNote": "Der Schritt behält seine Einstellungen. Kommt das Add-on zurück, funktioniert der Schritt wieder; bis dahin lässt sich die Regel nicht einschalten.",

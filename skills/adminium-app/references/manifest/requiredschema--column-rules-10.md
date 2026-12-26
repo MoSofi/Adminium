@@ -3,6 +3,55 @@
 # Manifest spec: requiredSchema — Column rules
 
 ```json
+{ "ref": "number_code", "type": "text", "maxLength": 16, "nullable": true, "unique": true,
+  "rules": { "formula": { "join": ["number", " "] }, "normalize": "code" } }
+```
+
+The number is taken after the row's other formulas are worked out (a gapless one at the row's
+INSERT, a counted one when it is claimed), so the formulas that read it are worked out again on
+the number taken, in the same statement, and kept as their column's `normalize` says
+(`BR-2291` → `BR2291`). Needs Adminium 0.3.44; before it, such a column stays empty.
+
+#### Shortened names
+
+`shortName` and `initials` make a `text` column from a person's name, worked out as any formula is:
+a learner shown to an open-teaching instructor or to classmates as "Ana S.", a certificate's check
+showing "A. S.".
+
+```json
+{ "ref": "short_name", "type": "text", "maxLength": 80, "nullable": true,
+  "rules": { "formula": { "shortName": "name" } } }
+```
+
+`shortName` keeps the first word and the first letter of the last ("Ana Maria Sousa" is "Ana S.";
+one word stays as it is); `initials` keeps each word's first letter ("A. M. S."). A letter is the
+first character as a person reads it, an accent kept with it, in upper case. Spaces count once;
+an empty name makes an empty column. Each reads one `text` column of the row and is the whole
+formula of its column, never a part of one. The shortened name is not personal data by itself: a
+role that may not read the name may read it, and a `copy` with `follow` puts it on the rows such a
+role reaches (a post's author), kept in step with the name and emptied when the name is erased.
+Needs Adminium 0.4.0-rc.19 (the word `formula.shortName`).
+
+An `if` between two texts chooses one, from Adminium 0.4.0-rc.20 (the word `formula.textIf`): each
+branch is a `text` column of the row, a `join`, a `shortName`, an `initials`, or another such `if`,
+and at least one is not a bare column (`{ "if": [c, "a", "b"] }` stays the number formula it is).
+A certificate's check shows a learner's initials, or their full name where they chose so:
+
+```json
+{ "ref": "shown_name", "type": "text", "maxLength": 120, "nullable": true,
+  "rules": { "formula": { "if": [{ "eq": ["full_name_shown", true] }, "name", { "initials": "name" }] } } }
+```
+
+The condition is any formula condition of the row; it counts with nothing the branches make. A
+branch that is a bare column gives it back as it is held, and an empty one makes an empty column.
+A `copy` of `shown_name` onto the certificate follows the person's choice and their name.
+
+#### Numbers without gaps
+
+A tax office expects an unbroken series of invoice numbers: none twice, none skipped. A
+`sequence` with `"gapless": true` numbers rows that way.
+
+```json
 { "ref": "number_seq", "type": "int", "nullable": true,
   "rules": { "sequence": { "gapless": true,
                            "startSetting": { "addOn": "invoices", "setting": "number_start_invoice" } } } },
@@ -70,53 +119,3 @@ made:
 The same three settings (the last two) are what `sequence.startSetting` and `format.prefixSetting`
 read. A column with a `default` rule is nullable: when there is nothing to read, it stays empty
 rather than taking a made-up value. An update never refills it.
-
-A `{ "table", "column" }` setting, wherever a rule reads one (a default, a limit's size, a move's
-condition, a moment's time), names a table that holds **one row**: the outbox's
-[`settings.table`](https://docs.adminium.dev/reference/manifest/#outbox), or a table that stands alone, with no foreign key of its own, none
-pointing at it, and no states, limits or booking. Adminium reads that row when the rule runs.
-Adminium keeps such a table to its one row: a create there is refused while it holds a row
-(`409 ONE_ROW_TABLE`), whether it comes from a records page, a file brought in, a rule, the
-Designer or an API key, and a second shop is a second install on another database. A table
-that holds more rows anyway (rows made before Adminium 0.3.80, or written straight in the
-database) is read by its row with the lowest primary key, by every rule, email, text and switch,
-and that is the row a Settings page edits.
-
-#### Copies that follow
-
-A plain `copy` is taken when the row is written. With `"follow": true` it keeps in step: when the
-row it copies from changes, every row that copies it takes the new value in the same write. A
-hotel stay's extras copy the stay's nights and guests, so breakfast for two over three nights
-becomes breakfast for three over four the moment the stay changes.
-
-```json
-{ "ref": "nights", "type": "int", "nullable": true,
-  "rules": { "copy": { "via": "stay_id", "from": "nights", "mode": "always", "follow": true } } }
-```
-
-The copy is written, then every formula over it, then the totals it moves are settled into the
-row it follows (the stay's total, tax and balance), before the change commits; if any of that is
-refused, nothing is kept. A paid stay whose balance would fall below zero is refused
-`409` `BALANCE_EXCEEDED`.
-
-A stamp says when something was done, so a follow fires none, with two exceptions. An `addDays`
-stamp that says `"follows"` is worked out again from the followed date. And since Adminium 0.4.11 so
-is a `moment` stamp counted from the row's own columns that fires when a followed one changes
-(`"on": { "columns": ["doors_at"] }`): the evening before a show moves with the show.
-
-The rules that keep a follow sound:
-
-- it always wins (`mode: "always"`), and follows one level: the column it copies does not itself
-  follow another row;
-- it never follows a total, a balance or a stamp, nor a formula over one: those change without a
-  change of the row, so the copy would keep an old value;
-- the row it follows is not worked out from this table's own totals (a loop);
-- a total another table keeps of these rows reads none of what the follow writes, including the
-  link it groups by: a follow that moved rows between another table's totals would leave those
-  totals behind.
-
-Up to 50,000 rows follow one changed row, all in its own save: nobody reads some of them moved and
-others not. When each of them works out a value of its own from what it takes (an amount from its own
-quantity), the most is 10,000, since each is then written by itself. More refuse the whole write,
-`409` `FOLLOW_TOO_MANY` (`details.table`, `details.count`), rather than leave some behind; somebody who may
-not read the followers is told only that they are too many. Before Adminium 0.4.14 the most was 500.

@@ -18,7 +18,8 @@
  *    is open is still given back (when the code can be asked).
  *  - `unavailable` — it should run and cannot be asked: the add-on is switched
  *    off for the app, is being updated, or its code did not load. Never
- *    skipped: what a save does then is the write path's to say.
+ *    skipped: what a save does then is the write path's to say. (`paused`
+ *    beside it: an add-on that lowers prices, switched off by the owner.)
  *
  * Synchronous on purpose: it is asked inside a transaction, where nothing may
  * wait on a pool.
@@ -67,7 +68,14 @@ export type PostingState =
   | { state: 'live' | 'off'; ledger: ResolvedLedger; action: LedgerAction; decider: InstalledDecider }
   /** Switched off while the add-on cannot answer: nothing starts, and a round still open is given back unasked. */
   | { state: 'off'; ledger: ResolvedLedger; action: LedgerAction; decider: null }
-  | { state: 'unavailable'; cause: string; ledger?: ResolvedLedger; action?: LedgerAction };
+  | {
+      state: 'unavailable';
+      cause: string;
+      ledger?: ResolvedLedger;
+      action?: LedgerAction;
+      /** Not a fault: the owner switched an add-on that lowers prices off for the app, and what an app's rows do then is said in `crud/ledger-paused.ts`. */
+      paused?: true;
+    };
 
 /** An installed add-on that answers a price question, with its own tables as they are in this database. */
 export interface ResolvedAdjuster {
@@ -90,8 +98,11 @@ export interface ResolvedAdjuster {
  * `idle` (reads as not there), `off` (the owner switched it off: nothing is
  * asked and nothing refused), `live`, and `unavailable` (it should run and
  * nobody can be asked: money is then never taken at full price in silence).
+ * And a fifth, `paused`: the owner switched the add-on off for the app and
+ * left it connected. Nobody is asked, an order that has something of it keeps
+ * it, and nothing new is put on (`crud/adjust/paused.ts`).
  */
-export type AdjusterState = { state: 'idle' } | { state: 'off' } | { state: 'live'; adjuster: ResolvedAdjuster; decider: InstalledDecider } | { state: 'unavailable'; cause: string };
+export type AdjusterState = { state: 'idle' } | { state: 'off' } | { state: 'live'; adjuster: ResolvedAdjuster; decider: InstalledDecider } | { state: 'paused'; adjuster: ResolvedAdjuster } | { state: 'unavailable'; cause: string };
 
 /** An installed add-on that answers whether a design may be ordered, with its own tables as they are in this database. */
 export interface ResolvedChecker {
@@ -152,6 +163,8 @@ export interface LedgerRuntime {
    * through for holds whose time has passed.
    */
   holdingLedgers?(view: SnapshotView): ResolvedLedger[];
+  /** Whether an add-on that lowers prices is connected to the app that made this table and switched off for it: what a link into it is refused for. */
+  pausedFor?(view: SnapshotView, table: ResolvedTable, addOnKey: string): boolean;
   /** Whether an add-on is installed, attached to this app and switched on for it: what an app's own page may ask it about. */
   onFor?(connectionId: string, addOnKey: string, appKey: string): boolean;
   /** The table a stored name stands for here, or null when it is not there any more. */
@@ -222,6 +235,14 @@ function ruleOwner(installs: AddOnInstalls, view: SnapshotView, table: ResolvedT
   const stored = installs.refOf(view.connectionId, table.id);
   const cut = stored.indexOf(':');
   return stored === table.id || cut <= 0 ? null : stored.slice(0, cut);
+}
+
+/** Whether an add-on lowers prices: what a shop goes on selling without, for as long as its owner switches it off. */
+const lowersPrices = (addOn: { manifest: { addOn: unknown } }): boolean => (addOn.manifest.addOn as { adjuster?: unknown }).adjuster !== undefined;
+
+/** Whether the owner switched an add-on off for an app it is connected to, or the feature of the app a rule belongs to. */
+function switchedOffFor(installs: AddOnInstalls, view: SnapshotView, addOn: { hosts: ReadonlyMap<string, boolean> }, app: string, needs: string | undefined): boolean {
+  return addOn.hosts.get(app) !== true || (needs !== undefined && !installs.featureOn(view.connectionId, app, needs));
 }
 
 /** A ledger with its tables resolved here, or the name of what is missing. */
@@ -407,9 +428,10 @@ export function createLedgerRuntime(deps: LedgerRuntimeDeps): LedgerRuntime {
       // The owner's switch is the way through an add-on that cannot answer: off asks nothing, and refuses nothing.
       if (table.table.switchedOff?.adjust === true) return { state: 'off' };
       const cannot = (cause: string): AdjusterState => ({ state: 'unavailable', cause });
-      if (owner !== null) {
-        if (addOn.hosts.get(owner) !== true) return cannot('switched-off-for-app');
-        if (adjust.needs !== undefined && !installs.featureOn(view.connectionId, owner, adjust.needs)) return cannot('switched-off-for-app');
+      if (owner !== null && switchedOffFor(installs, view, addOn, owner, adjust.needs)) {
+        // Its tables are read for what an order already has; one whose tables are not there can say nothing of it.
+        const kept = resolveAdjuster(installs, view, addOn);
+        return typeof kept === 'string' ? cannot(kept) : { state: 'paused', adjuster: kept };
       }
       if (addOn.status !== 'installed') return cannot(addOn.status);
       const adjuster = resolveAdjuster(installs, view, addOn);
@@ -473,7 +495,7 @@ export function createLedgerRuntime(deps: LedgerRuntimeDeps): LedgerRuntime {
       // The ledger and the action as far as they can be found, whatever stops the add-on answering: a round already open is still given back.
       const found = resolveLedger(installs, view, addOn, posting.into.ledger);
       const known = ledgersOf(addOn.manifest).find((candidate) => candidate.id === posting.into.ledger)?.actions[posting.into.action];
-      const cannot = (cause: string, more: { ledger?: ResolvedLedger; action?: LedgerAction } = {}): PostingState =>
+      const cannot = (cause: string, more: { ledger?: ResolvedLedger; action?: LedgerAction; paused?: true } = {}): PostingState =>
         // The owner's switch is the way through an add-on that cannot answer: off starts nothing, and refuses nothing.
         off
           ? typeof found === 'string' || known === undefined
@@ -486,8 +508,7 @@ export function createLedgerRuntime(deps: LedgerRuntimeDeps): LedgerRuntime {
       if (owner !== null && owner !== posting.into.addOn) {
         // An app's rule for an add-on that is not connected to that app is inert, like the rest of what the app keeps for it.
         if (!addOn.hosts.has(owner)) return { state: 'idle' };
-        if (addOn.hosts.get(owner) !== true) return cannot('switched-off-for-app');
-        if (posting.needs !== undefined && !installs.featureOn(view.connectionId, owner, posting.needs)) return cannot('switched-off-for-app');
+        if (switchedOffFor(installs, view, addOn, owner, posting.needs)) return cannot('switched-off-for-app', lowersPrices(addOn) ? { paused: true } : {});
       }
       if (addOn.status !== 'installed') return cannot(addOn.status);
       const ledger = found;
@@ -527,6 +548,13 @@ export function createLedgerRuntime(deps: LedgerRuntimeDeps): LedgerRuntime {
       return out;
     },
     tableOfRef: (connectionId, tableRef) => deps.installs().tableOfRef(connectionId, tableRef),
+    pausedFor(view, table, addOnKey) {
+      const installs = deps.installs();
+      const stored = installs.refOf(view.connectionId, table.id);
+      const cut = stored.indexOf(':');
+      const addOn = stored === table.id || cut <= 0 ? null : installs.installed(view.connectionId, addOnKey);
+      return addOn !== null && lowersPrices(addOn) && addOn.hosts.get(stored.slice(0, cut)) === false;
+    },
     onFor(connectionId, addOnKey, appKey) {
       const addOn = deps.installs().installed(connectionId, addOnKey);
       return addOn !== null && addOn.status === 'installed' && addOn.hosts.get(appKey) === true;

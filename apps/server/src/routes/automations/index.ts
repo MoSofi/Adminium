@@ -39,6 +39,7 @@ import {
   automationsRepo,
   pagesRepo,
   rolesRepo,
+  settingsRepo,
   workspacesRepo,
   type Automation,
   type EnqueueJobInput,
@@ -61,6 +62,7 @@ import { pkLabel } from '../../crud/records.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import type { Row } from '../../crud/mask.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
+import { heldBackOf } from '../../automations/first-starts.js';
 import { forgetSpellsIfChosenAnew, nextTickFor } from '../../automations/schedule.js';
 import { walkRule, type RunnerDeps } from '../../automations/runner.js';
 import { companiesTablesOn } from '../../leads/companies.js';
@@ -227,10 +229,13 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
     return { name: typeof name === 'string' && name !== '' ? name : key, kind: row.kind === 'app' ? 'app' : 'add-on' };
   }
 
+  const readFirstStarts = () => settingsRepo(meta).get('automations.firstStarts');
+
   async function toView(
     rule: Automation,
     stats: Map<string, { runs: number; succeeded: number; failed: number }>,
     views: ReturnType<typeof quietViews> = quietViews(),
+    firstStarts: ReturnType<typeof readFirstStarts> = readFirstStarts(),
   ): Promise<RuleView> {
     const owner = rule.managedBy === null || rule.templateKey === null ? null : await ownerOf(rule.managedBy);
     const incomplete = firstIncompleteNode(rule.graph, await stepsFor(rule.connectionId));
@@ -259,6 +264,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
         owner === null
           ? null
           : { key: rule.managedBy, name: owner.name, kind: owner.kind, templateKey: rule.templateKey, edited: rule.contentHash === null || automationHashOf(rule) !== rule.contentHash },
+      heldBack: heldBackOf(await firstStarts, rule),
       createdAt: rule.createdAt,
       updatedAt: rule.updatedAt,
     });
@@ -419,7 +425,8 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
         );
         const stats = await runs.perRule(now() - THIRTY_DAYS);
         const views = quietViews();
-        return { rules: await Promise.all(rows.map((row) => toView(row, stats, views))) };
+        const firstStarts = readFirstStarts();
+        return { rules: await Promise.all(rows.map((row) => toView(row, stats, views, firstStarts))) };
       },
     );
 

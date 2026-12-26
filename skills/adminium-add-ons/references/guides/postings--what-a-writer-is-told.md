@@ -10,6 +10,7 @@
 | | `mapped-changed`, `receipt-open` | put it back first |
 | | `one-at-a-time` | this way of writing cannot post: save the row by itself |
 | | `add-on-unavailable` | the add-on cannot be asked now |
+| | `add-on-off`, `add-on-keeps` | the owner switched it off for the app: nothing new of it is put on, and what a row has of it stays |
 | | `planner-failed`, `too-large`, `hooked`, `guarded` | a fault of the add-on or of the setup: an audit row `ledger.refused` says which |
 | | `card-pays-card` | a line of the same order forbids it |
 | `WRITE_CONFLICT` | | something this save stood on moved while it waited: send it again |

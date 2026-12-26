@@ -23,6 +23,15 @@ vi.mock('../assistant/dock/AssistantDock.js', () => ({
   AssistantDock: ({ visible }: { visible: boolean }) => <div data-testid="dock" data-visible={String(visible)} />,
 }));
 
+/** What the watch at the page's foot tells the bubble; its own test has the measuring. */
+let raise: ((lift: number) => void) | null = null;
+vi.mock('../assistant/barAtFoot.js', () => ({
+  watchFoot: (_button: HTMLElement, _own: unknown, told: (lift: number) => void) => {
+    raise = told;
+    return () => void (raise = null);
+  },
+}));
+
 /** As in the shell: the bubble registers its shortcut with the manager. */
 const render = (ui: ReactElement) => renderBare(<ShortcutsProvider>{ui}</ShortcutsProvider>);
 
@@ -97,6 +106,23 @@ describe('the bubble', () => {
     expect(marked()).toBe(true);
     view.unmount();
     expect(marked()).toBe(false);
+  });
+
+  it('rises above an app`s bar at the foot, the toasts with it, and stands in its corner again after the panel', () => {
+    render(<AssistantBubble bootstrap={allowed()} />);
+    const up = () => document.documentElement.style.getPropertyValue('--assistant-lift');
+    // The class that reads it, a phone's safe area with it.
+    expect(screen.getByTestId('assistant-bubble').className).toContain('mb-[calc(var(--assistant-lift,0px)+env(safe-area-inset-bottom,0px))]');
+    expect(up()).toBe('0px');
+    act(() => raise?.(54));
+    expect(up()).toBe('54px');
+    expect(lift()).toBe('114px');
+    act(() => setDockOpen(true));
+    expect(up()).toBe('');
+    expect(raise).toBeNull();
+    act(() => setDockOpen(false));
+    expect(up()).toBe('0px');
+    expect(lift()).toBe('60px');
   });
 
   it('opens and closes from the keyboard, with a shortcut the registry lists', async () => {

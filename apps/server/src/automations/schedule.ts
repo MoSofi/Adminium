@@ -104,7 +104,8 @@ export async function scanDueSchedules(deps: ScheduleScanDeps): Promise<Schedule
   const result: ScheduleTickResult = { rulesDue: 0, runsStarted: 0, capped: 0 };
 
   for (const rule of due) {
-    if (waiting.has(rule.id)) continue;
+    // Not advanced either: it stays due, and is started or not once its database was looked through.
+    if (waiting.has(rule.id) || (await deps.firstStarts?.waits(rule)) === true) continue;
     result.rulesDue += 1;
     try {
       const started = await runOneSchedule({ deps, rule, now });

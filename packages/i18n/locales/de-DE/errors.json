@@ -52,6 +52,8 @@
     "receipt-open": "Hier wird noch etwas festgehalten: Geben Sie es zuerst zurück.",
     "one-at-a-time": "Diese Zeilen werden einzeln gespeichert.",
     "add-on-unavailable": "Das Add-on, von dem dies abhängt, kann gerade nicht gefragt werden. Deshalb kann nicht gespeichert werden.",
+    "add-on-off": "Das Add-on dahinter ist gerade ausgeschaltet. Deshalb kann hier nichts Neues davon verwendet werden.",
+    "add-on-keeps": "Hier bleibt erhalten, was von einem gerade ausgeschalteten Add-on stammt. Bezahlen und Stornieren geht weiterhin, so ändern lässt es sich erst, wenn das Add-on wieder eingeschaltet ist.",
     "planner-failed": "Das Add-on, von dem dies abhängt, hat nicht wie erwartet geantwortet. Es wurde nichts gespeichert.",
     "too-large": "Das ist mehr, als auf einmal gespeichert werden kann.",
     "hooked": "Projektcode ändert eine Tabelle des Add-ons. Deshalb kann dort beim Speichern nichts eingetragen werden.",

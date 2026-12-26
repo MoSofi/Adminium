@@ -530,6 +530,15 @@ export function AutomationRulesPage(): ReactNode {
                 {t('automations:shipped.readOnly', 'This rule came with {name}. Switch it on or off here; to change what it does, edit a copy.', { name: selectedShipped.name })}
               </p>
             )}
+            {selected.heldBack === undefined || selected.heldBack === null ? null : (
+              <p role="status" data-part="rule-held-back" className="border-b border-border bg-warn-soft px-5 py-2.5 text-[12.5px] text-fg">
+                {t(
+                  'automations:heldBack.note',
+                  'An update switched this rule off. It never worked before, because it looks for a text with an underscore, a percent sign or a backslash. When it was switched off, {count, plural, one {# record} other {# records}} matched. Switch it on if it should start for what matches.',
+                  { count: selected.heldBack.matches },
+                )}
+              </p>
+            )}
             {changedByAssistant === null ? null : (
               <div role="status" data-testid="rule-changed-by-assistant" className="flex items-center gap-3 border-b border-border bg-accent-soft px-5 py-2.5">
                 <span className="min-w-0 flex-1 text-[12.5px] font-bold text-accent">{t('automations:assistant.changed', '{name} changed this rule.', { name: assistant })}</span>

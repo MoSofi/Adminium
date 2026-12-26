@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { parseSemverRange, satisfiesSemverRange, validateManifest } from '../src/index.js';
+import { installFloorWords, parseSemverRange, REMINDER_MADE_AT_FLOOR, satisfiesSemverRange, validateManifest, WORD_FLOORS } from '../src/index.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
 const hhmm = (ref: string, nullable = false) => ({ ref, type: 'text', maxLength: 5, ...(nullable ? { nullable: true } : {}) });
@@ -600,6 +600,17 @@ describe('the outbox and its templates', () => {
     const lead = (d: Doc) => (d.outbox.producers[3] as { before: { lead: Record<string, unknown> } }).before.lead;
     expect(issuesOf(changed((d) => (lead(d)['via'] = 'clinician_id')))).toContain('"appointments.clinician_id" does not point at "patients"');
     expect(issuesOf(changed((d) => delete (d.outbox.columns as Record<string, unknown>)['due']))).toContain('records the moment it leads');
+  });
+
+  it('says when the row was made, by moments of the row, and needs the Adminium that reads it', () => {
+    const made = (columns: unknown) => changed((d) => ((d.outbox.producers[3] as unknown as { before: Record<string, unknown> }).before['madeAt'] = columns));
+    expect(installFloorWords(made(['starts_at']))).toContainEqual({ word: 'outbox.beforeMadeAt', path: 'outbox.producers.3.before.madeAt' });
+    expect(WORD_FLOORS['outbox.beforeMadeAt']).toBe(REMINDER_MADE_AT_FLOOR);
+    expect(installFloorWords(clinic()).map((one) => one.word)).not.toContain('outbox.beforeMadeAt');
+    expect(issuesOf(made(['starts_at']))).toContain('is the moment the reminder leads');
+    expect(issuesOf(made(['status']))).toContain('"appointments.status" must be a timestamptz');
+    expect(issuesOf(made(['nowhere']))).toContain('"appointments" has no column "nowhere"');
+    expect(issuesOf(made([]))).not.toBe('');
   });
 
   it('signs with a text column of the settings row, and links only to a path', () => {
