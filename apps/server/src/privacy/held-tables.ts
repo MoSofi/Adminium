@@ -40,8 +40,9 @@ import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { tableOfReal } from '../installs/table-id.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
-import { rowsNaming, whoOnRow, type HeldPerson, type HolderPerson } from './held-who.js';
+import { nameOnRow, rowsNaming, whoOnRow, type HeldPerson, type HolderPerson } from './held-who.js';
 import { isWordless, keptBack, type DeclaredColumn } from './held-columns.js';
+import { withParts } from './held-links.js';
 import { findTrail, type HeldKeys, type TrailCandidate } from './held-trail.js';
 import { addFound, type FoundRow } from './meta-sources.js';
 import { addressIs, exported, NO_SECRETS, PRESENT } from './reading.js';
@@ -137,12 +138,6 @@ export async function heldDatabases(deps: { meta: MetaDb }, apps: AppScope = nul
 
 const filled = (value: unknown): boolean => value !== null && value !== undefined && value !== '';
 
-/** The name a row gives one of its people; a number kept in the place of a name is none. */
-export function nameOnRow(holder: HolderPerson, row: Row): string | null {
-  const name = holder.name === undefined ? null : row[holder.name];
-  return typeof name === 'string' && /\p{L}/u.test(name) ? name.trim() : null;
-}
-
 /** What of a held row is this person's to read, and whether somebody else is on it. */
 export function theirPartOf(held: Pick<HolderTable, 'holders' | 'columns' | 'table'>, row: Row, who: string | HeldPerson, connectionId = ''): { columns: Set<string>; someoneElse: boolean } {
   const { people } = held.holders;
@@ -175,9 +170,9 @@ export interface HeldFound {
   name: string | null;
 }
 
-/** What a person holds on the add-ons' tables, by their address or by the rows that are theirs, and the add-on's mail to them about it. */
-export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, who: HeldPerson, apps: AppScope): Promise<HeldFound> {
-  const address = who.address !== '' ? who.address : (who.known ?? '');
+/** What a person holds on the add-ons' tables, by their address or by the rows that are theirs, with what hangs on those, and the add-on's mail to them about it. */
+export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, asked: HeldPerson, apps: AppScope): Promise<HeldFound> {
+  const address = asked.address !== '' ? asked.address : (asked.known ?? '');
   const out: HeldFound = { sources: [], rows: [], logged: [], name: null };
   const note = (connectionId: string, table: ResolvedTable, key: string, row: Row): void => {
     const subject = table.table.readLog?.subject;
@@ -185,6 +180,7 @@ export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionMan
   };
   for (const one of await heldDatabases(deps, apps)) {
     const { db } = await deps.manager.data(one.connectionId);
+    const who = await withParts(db, one.connectionId, one.tables, asked);
     /** The mail of each add-on, one message once: a voucher's mail may name its owner too. */
     const mails = new Map<string, FoundSource>();
     const told = new Map<string, Set<string>>();

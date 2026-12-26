@@ -20,7 +20,9 @@
  *    else bought for them names them by a typed address alone, so the door
  *    cannot reach it;
  *  - in the staff erasure, by the address, or by the rows that are theirs
- *    (`held-who.ts`), as that erasure finds everything.
+ *    (`held-who.ts`), as that erasure finds everything;
+ *  - on both, what hangs on a row of theirs by a declared link and names
+ *    nobody else (`held-links.ts`).
  *
  * The writes are direct, as the erasure's are (`erase-rows.ts`): no save, no
  * rule, no mail. A table the law keeps is never touched.
@@ -39,8 +41,9 @@ import { rowKeyOf } from '../payments/payables.js';
 import { scrubAuditImages, type ImageTarget } from './erase-meta.js';
 import { blankRow, pkOf } from './erase-rows.js';
 import type { ErasedRole } from './erase-values.js';
-import { heldDatabases, holderTablesOn, nameOnRow, type HolderTable } from './held-tables.js';
-import { rowsNaming, whoOnRow, type HeldPerson, type HolderPerson } from './held-who.js';
+import { partsOf, withParts } from './held-links.js';
+import { heldDatabases, holderTablesOn, type HolderTable } from './held-tables.js';
+import { isBlank, nameOnRow, rowsNaming, whoOnRow, type HeldPerson, type HeldTarget, type HolderPerson } from './held-who.js';
 import { addressIs } from './reading.js';
 import type { AppScope } from './scope.js';
 import { again } from './again.js';
@@ -271,16 +274,18 @@ export async function forgetHeld(db: Kysely<SourceDatabase>, dialect: Dialect, v
   if (tables.length === 0) return { kept: 0, emptied: 0 };
   const kept = new Set<string>();
   const emptied = new Set<string>();
-  for (const held of tables) {
-    for (const holder of held.holders.people) {
-      for (const row of await rowsOf(db, view, index, held, holder, asker)) {
-        const id = `${held.table.id}\u0000${String(row[held.table.primaryKey[0]!])}`;
-        const live = isLive(held.holders.live, row, now);
-        for (const one of withSamePerson(held, holder, row)) await writeRow(db, dialect, held, one, row, !live);
-        (live ? kept : emptied).add(id);
-      }
-    }
-  }
+  const forget = async (held: HolderTable, row: Row, theirs: readonly HolderPerson[]): Promise<void> => {
+    const live = isLive(held.holders.live, row, now);
+    for (const one of theirs) await writeRow(db, dialect, held, one, row, !live);
+    (live ? kept : emptied).add(`${held.table.id}\u0000${String(row[held.table.primaryKey[0]!])}`);
+  };
+  const theirs: { held: HolderTable; holder: HolderPerson; row: Row }[] = [];
+  for (const held of tables) for (const holder of held.holders.people) for (const row of await rowsOf(db, view, index, held, holder, asker)) theirs.push({ held, holder, row });
+  // What hangs on those rows, asked while they still say whose they are.
+  const rows = theirs.map(({ held, holder, row }): HeldTarget => ({ connectionId: '', table: held.table.id, key: rowKeyOf(held.table, row), as: holder.forgotten, holds: typeof row[holder.email] === 'string' ? (row[holder.email] as string) : '' }));
+  const parts = await partsOf(db, '', tables, { address: '', known: normal(asker.address), rows });
+  for (const { held, holder, row } of theirs) await forget(held, row, withSamePerson(held, holder, row));
+  for (const held of parts.length === 0 ? [] : tables) for (const part of await theirRowsOn(db, '', held, { address: '', rows: parts })) await forget(held, part.row, part.theirs);
   for (const id of kept) emptied.delete(id);
   return { kept: kept.size, emptied: emptied.size };
 }
@@ -308,8 +313,9 @@ export async function forgetHeldOf(deps: { meta: MetaDb; manager: Pick<Connectio
       db.transaction().execute(async (trx) => {
         const now = deps.now();
         const count = { kept: 0, emptied: 0, images: [] as ImageTarget[] };
+        const whole = await withParts(trx, one.connectionId, one.tables, who);
         for (const held of one.tables) {
-          for (const found of await theirRowsOn(trx, one.connectionId, held, who)) {
+          for (const found of await theirRowsOn(trx, one.connectionId, held, whole)) {
             const live = isLive(held.holders.live, found.row, now);
             for (const holder of found.theirs) await writeRow(trx, dialect, held, holder, found.row, !live);
             count[live ? 'kept' : 'emptied'] += 1;
@@ -336,15 +342,16 @@ export interface HeldCount {
   readLogged: boolean;
   kept: number;
   emptied: number;
-  /** Each row, and which of its people they are. */
-  rows: { key: string; people: { as: string; address: string | null; number: string | null; name: string | null }[] }[];
+  /** Each row, and which of its people they are. `left`: its value has ended, and it still says who they are. */
+  rows: { key: string; left: boolean; people: { as: string; address: string | null; number: string | null; name: string | null }[] }[];
 }
 
-/** What the staff erasure would keep for this person, and what it would empty, table by table. Writes nothing. */
-export async function countHeldOf(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; now: () => number }, who: HeldPerson, apps: AppScope = null): Promise<HeldCount[]> {
+/** What the staff erasure would keep for this person, and what it would empty, table by table; `only`: of the rows named, not of what hangs on them. Writes nothing. */
+export async function countHeldOf(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; now: () => number }, asked: HeldPerson, apps: AppScope = null, only = false): Promise<HeldCount[]> {
   const out: HeldCount[] = [];
   for (const one of await heldDatabases(deps, apps)) {
     const { db } = await deps.manager.data(one.connectionId);
+    const who = only ? asked : await withParts(db, one.connectionId, one.tables, asked);
     for (const held of one.tables) {
       const found = await theirRowsOn(db, one.connectionId, held, who);
       if (found.length === 0) continue;
@@ -357,7 +364,7 @@ export async function countHeldOf(deps: { meta: MetaDb; manager: Pick<Connection
         readLogged: held.table.table.readLog !== undefined,
         kept,
         emptied: found.length - kept,
-        rows: found.map(({ row, theirs }) => ({ key: rowKeyOf(held.table, row), people: theirs.map((holder) => ({ as: holder.forgotten, address: typeof row[holder.email] === 'string' ? (row[holder.email] as string) : null, number: holder.phone === undefined || !set(row[holder.phone]) ? null : String(row[holder.phone]), name: nameOnRow(holder, row) })) })),
+        rows: found.map(({ row, theirs }) => ({ key: rowKeyOf(held.table, row), left: !isLive(held.holders.live, row, deps.now()) && theirs.some((holder) => !isBlank(holder, row)), people: theirs.map((holder) => ({ as: holder.forgotten, address: typeof row[holder.email] === 'string' ? (row[holder.email] as string) : null, number: holder.phone === undefined || !set(row[holder.phone]) ? null : String(row[holder.phone]), name: nameOnRow(holder, row) })) })),
       });
     }
   }

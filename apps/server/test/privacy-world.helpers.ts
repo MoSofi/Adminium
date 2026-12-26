@@ -3,7 +3,7 @@
  * One business for the privacy tests: a club whose members get letters at one
  * address and sign in with another, a shop on the same database, and an
  * add-on where people hold passes and a programme's members are known by a
- * mobile alone; with the privacy routes of the real server, asked by a Super
+ * mobile alone, with the parts of what they hold; with the privacy routes of the real server, asked by a Super
  * Admin.
  */
 import { rolesRepo, usersRepo } from '@adminium/meta';
@@ -76,7 +76,20 @@ const wallet = (): Doc =>
         {
           ref: 'members',
           holders: { live: { status: 'status', open: ['issued'], left: 'uses_left' }, people: [{ email: 'email', name: 'name', phone: 'mobile', key: 'member_key', forgotten: 'forgotten' }] },
-          columns: [pk, status, left, email('email'), text('member_key', 64, { rules: { customerKey: { of: 'email' } } }), text('name', 80, { rules: { personal: true } }), text('mobile', 24, { rules: { personal: true } }), mark('forgotten')],
+          columns: [pk, status, left, email('email'), text('member_key', 64, { rules: { customerKey: { of: 'email' } } }), text('name', 80, { rules: { personal: true } }), text('mobile', 24, { rules: { personal: true } }), mark('forgotten'), { ref: 'brought_by', type: 'fk', references: 'members', nullable: true }],
+        },
+        // The parts of what a member holds, each on a row of its own with no name: straight off the member, or off a purchase of theirs.
+        { ref: 'buys', columns: [pk, { ref: 'member_id', type: 'fk', references: 'members' }, text('till', 80)] },
+        {
+          ref: 'lots',
+          holders: { live: { status: 'status', open: ['issued'], left: 'uses_left' }, people: [{ email: 'email', key: 'lot_key', forgotten: 'forgotten' }] },
+          columns: [pk, status, left, { ref: 'member_id', type: 'fk', references: 'members', nullable: true }, { ref: 'buy_id', type: 'fk', references: 'buys', nullable: true }, { ref: 'to_member_id', type: 'fk', references: 'members', nullable: true }, email('email'), text('lot_key', 64, { rules: { customerKey: { of: 'email' } } }), mark('forgotten')],
+        },
+        // …and what was given for a part: a link to a link.
+        {
+          ref: 'vouchers',
+          holders: { live: { status: 'status', open: ['issued'], left: 'uses_left' }, people: [{ email: 'holder_email', name: 'holder_name', key: 'holder_key', forgotten: 'forgotten' }] },
+          columns: [pk, status, left, { ref: 'lot_id', type: 'fk', references: 'lots' }, email('holder_email'), text('holder_key', 64, { rules: { customerKey: { of: 'holder_email' } } }), text('holder_name', 80), mark('forgotten')],
         },
         { ref: 'points', columns: [pk, { ref: 'member_id', type: 'fk', references: 'members' }, { ref: 'points', type: 'int' }, text('earned_on', 80)] },
       ],
