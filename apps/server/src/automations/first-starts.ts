@@ -271,12 +271,14 @@ export function createFirstStarts(deps: FirstStartsDeps): FirstStarts {
           off.length > 0
             ? i18n.t('email:firstStarts.offTitle', { count: off.length, defaultValue: '{count, plural, one {An automation that never worked was switched off} other {# automations that never worked were switched off}}' })
             : i18n.t('email:firstStarts.countedTitle', { count: counted.length, defaultValue: '{count, plural, one {An automation counted wrongly until now} other {# automations counted wrongly until now}}' });
+        const offNames = named(off, ({ rule, matches }) => i18n.t('email:firstStarts.rule', { name: rule.name, count: matches, defaultValue: '“{name}” ({count, plural, one {# record matches} other {# records match}})' }));
+        const countedNames = named(counted, (rule) => i18n.t('email:firstStarts.name', { name: rule.name, defaultValue: '“{name}”' }));
         const body = [
           ...(off.length === 0
             ? []
             : [
                 i18n.t('email:firstStarts.offBody', {
-                  rules: named(off, ({ rule, matches }) => i18n.t('email:firstStarts.rule', { name: rule.name, count: matches, defaultValue: '“{name}” ({count, plural, one {# record matches} other {# records match}})' })),
+                  rules: offNames,
                   defaultValue:
                     'An automation that looks for a text with an underscore, a percent sign or a backslash never started on a SQLite database. That is mended now. These would start for every matching record at once, so they were switched off: {rules}. Under Automations you can switch on the ones you still want.',
                 }),
@@ -285,7 +287,7 @@ export function createFirstStarts(deps: FirstStartsDeps): FirstStarts {
             ? []
             : [
                 i18n.t('email:firstStarts.countedBody', {
-                  rules: named(counted, (rule) => i18n.t('email:firstStarts.name', { name: rule.name, defaultValue: '“{name}”' })),
+                  rules: countedNames,
                   defaultValue: 'These stay on, but counted wrongly until now, because their count of related records was always 0: {rules}. Look at what they did.',
                 }),
               ]),
