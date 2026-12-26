@@ -141,6 +141,8 @@ describe('what a card says, worked out from the proposal alone', () => {
     const gone = parsed(open([{ do: 'row.delete', id: 'ALFKI', table: 'main.customers', preview: { kind: 'delete', row: { name: 'Alfreds' }, references: [{ table: 'main.orders', count: 2 }, { table: 'main.notes', count: 1 }] } }]));
     expect(referencesText(gone.actions)).toBe('Other rows refer to this: 2 in orders, 1 in notes. They go or change with it, as on the page’s own delete.');
     expect(referencesText(parsed(open([change('1', 'a', 'b')])).actions)).toBeNull();
+    const unread = parsed(open([{ do: 'row.delete', id: 'ALFKI', table: 'main.customers', preview: { kind: 'delete', row: { name: 'Alfreds' }, references: [], unread: true } }]));
+    expect(referencesText(unread.actions)).toBe('Rows you cannot see refer to this. They go or change with it, as on the page’s own delete.');
     const part = parsed(open([change('1', 'sent', 'paid'), refusedChange('9', 'You may not change total on invoices.')]));
     expect(fixRequest(part, 'Milo')).toBe('Some of that cannot be done. Put these right and propose it again, using the table’s own column names; leave out only what cannot be done at all:\n2. 9: You may not change total on invoices.');
   });

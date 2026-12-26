@@ -508,6 +508,7 @@
     "delete": {
       "reference": "{table} 中 {count} 列",
       "references": "其他列參照了此項：{list}。它們會隨之刪除或變更，與頁面本身的刪除相同。",
+      "unread": "有您看不到的列參照了此項。它們會隨之刪除或變更，與頁面本身的刪除相同。",
       "reason": "原因：{reason}",
       "noReason": "未說明原因"
     },

@@ -59,8 +59,11 @@ export interface ProposalRefusal {
 export type ProposalPreview =
   | { kind: 'create'; after: Record<string, unknown> }
   | { kind: 'change'; before: Record<string, unknown>; after: Record<string, unknown> }
-  /** `reason`: why the row goes, as it will be kept with the removal (a table that asks why); absent where the table asks nothing. */
-  | { kind: 'delete'; row: Record<string, unknown>; references: { table: string; count: number }[]; reason?: string | null }
+  /**
+   * `reason`: why the row goes, as it will be kept with the removal (a table that asks why); absent where the table asks nothing.
+   * `unread`: only rows of tables this person may not read refer to it: said, never named, as the delete itself does.
+   */
+  | { kind: 'delete'; row: Record<string, unknown>; references: { table: string; count: number }[]; unread?: true; reason?: string | null }
   /** A draft saved as a new document of the page it was made on. */
   | { kind: 'doc.save'; what: DocKind | 'invoice' | 'invoice-template'; name: string }
   /** A draft saved over the document open on the page. A rule that is on is saved switched off. */
@@ -524,7 +527,7 @@ async function checkOne(input: CheckOneInput): Promise<{ checked: CheckedAction;
       const references = ((tried.body as { references?: { table?: unknown; count?: unknown }[] }).references ?? [])
         .filter((entry) => typeof entry.count === 'number' && entry.count > 0)
         .map((entry) => ({ table: String(entry.table), count: Number(entry.count) }));
-      return { checked: { ...placed, ...(reason === null ? {} : { reason }), preview: { kind: 'delete', row: before, references, ...(table?.table.removal?.reason === undefined ? {} : { reason }) } } };
+      return { checked: { ...placed, ...(reason === null ? {} : { reason }), preview: { kind: 'delete', row: before, references, ...(references.length === 0 && (tried.body as { requiresConfirm?: unknown }).requiresConfirm === true ? { unread: true as const } : {}), ...(table?.table.removal?.reason === undefined ? {} : { reason }) } } };
     }
     const tried = await through('row.change.try', row, { values: placed.values });
     if (tried.status !== 200) return refusedBy(tried);
@@ -805,9 +808,9 @@ export async function applyProposal(input: ApplyProposalInput): Promise<{ propos
               : action.do === 'row.change'
                 ? await through('row.change', { ...where, recordId: action.id }, { values: action.values, ...(action.seen === undefined || Object.keys(action.seen).length === 0 ? {} : { seen: action.seen }) })
                 : action.do === 'row.delete'
-                  ? // "Yes, with what refers to it" is said only for a row whose references the person was shown.
+                  ? // "Yes, with what refers to it" is said only for a row whose references the person was shown, or was told of.
                     await through(
-                      action.preview?.kind === 'delete' && action.preview.references.length > 0 ? 'row.delete.confirmed' : 'row.delete',
+                      action.preview?.kind === 'delete' && (action.preview.references.length > 0 || action.preview.unread === true) ? 'row.delete.confirmed' : 'row.delete',
                       { ...where, recordId: action.id },
                       // Why it goes, as checked and shown on the card: in the body, as the console's own delete sends it.
                       action.reason === undefined ? undefined : { reason: action.reason },

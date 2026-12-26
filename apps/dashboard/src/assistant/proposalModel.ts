@@ -259,7 +259,11 @@ export function referencesText(actions: readonly AssistantProposalAction[]): str
     if (action.preview?.kind !== 'delete') continue;
     for (const reference of action.preview.references) totals.set(reference.table, (totals.get(reference.table) ?? 0) + reference.count);
   }
-  if (totals.size === 0) return null;
+  if (totals.size === 0) {
+    // Rows of tables the person may not read: told that they are there, never which.
+    const unread = actions.some((action) => action.preview?.kind === 'delete' && action.preview.unread === true);
+    return unread ? t('assistant:proposal.delete.unread', 'Rows you cannot see refer to this. They go or change with it, as on the page’s own delete.') : null;
+  }
   const list = [...totals].map(([table, count]) => t('assistant:proposal.delete.reference', '{count} in {table}', { count, table: tableName(table) })).join(', ');
   return t('assistant:proposal.delete.references', 'Other rows refer to this: {list}. They go or change with it, as on the page’s own delete.', { list });
 }

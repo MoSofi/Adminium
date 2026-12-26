@@ -518,6 +518,7 @@ export default {
     "delete": {
       "reference": "{count} in {table}",
       "references": "Andere Zeilen verweisen darauf: {list}. Sie werden mit entfernt oder geändert, wie beim Löschen auf der Seite selbst.",
+      "unread": "Zeilen, die Sie nicht sehen können, verweisen darauf. Sie werden mit entfernt oder geändert, wie beim Löschen auf der Seite selbst.",
       "reason": "Grund: {reason}",
       "noReason": "Kein Grund angegeben"
     },

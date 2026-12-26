@@ -518,6 +518,7 @@ export default {
     "delete": {
       "reference": "{count} i {table}",
       "references": "Andre rækker henviser til denne: {list}. De forsvinder eller ændres med den, som ved sidens egen sletning.",
+      "unread": "Rækker, du ikke kan se, henviser til denne. De forsvinder eller ændres med den, som ved sidens egen sletning.",
       "reason": "Hvorfor: {reason}",
       "noReason": "Ingen grund angivet"
     },

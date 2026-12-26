@@ -2367,6 +2367,10 @@
     "status": "mt",
     "srcHash": "05ff733785ad"
   },
+  "assistant.proposal.delete.unread": {
+    "status": "mt",
+    "srcHash": "3405e670304a"
+  },
   "assistant.proposal.doc.email": {
     "status": "mt",
     "srcHash": "f72270e21963"

@@ -701,7 +701,7 @@ for (const [dialect, available] of legs) {
     it('shows what a delete would take with it, and asks again when that changed before the confirm', async () => {
       await switches({ delete: true });
       const rooms = `table:${s.connectionId}:${s.table.rooms}`;
-      const keeper = await person(s, 'keeper2@lodge.dev', [], [`${rooms}:read`, `${rooms}:update`, `${rooms}:delete`, 'system:assistant:use']);
+      const keeper = await person(s, 'keeper2@lodge.dev', [], [`${rooms}:read`, `${rooms}:update`, `${rooms}:delete`, `table:${s.connectionId}:${s.table.stays}:read`, 'system:assistant:use']);
       await s.run(`INSERT INTO lodge_rooms (number) VALUES ('601')`);
       const id = (await roomId('601'))!;
       await s.run(`INSERT INTO lodge_stays (room_id, arrive, depart, guest_name, total, status) VALUES (${id}, '2027-03-01', '2027-03-02', 'Eve', 10, 'booked')`);
@@ -727,6 +727,24 @@ for (const [dialect, available] of legs) {
       expect(direct.done.length + direct.failed.length).toBe(1);
       if (direct.done.length === 1) expect(await roomId('601')).toBeNull();
       await s.run(`DELETE FROM lodge_stays WHERE guest_name IN ('Eve', 'Fay')`);
+    });
+
+    it('says that rows of a table they may not read refer to it, never which, and sends the delete as confirmed', async () => {
+      await switches({ delete: true });
+      const rooms = `table:${s.connectionId}:${s.table.rooms}`;
+      const keeper = await person(s, 'keeper3@lodge.dev', [], [`${rooms}:read`, `${rooms}:delete`, 'system:assistant:use']);
+      await s.run(`INSERT INTO lodge_rooms (number) VALUES ('701')`);
+      const id = (await roomId('701'))!;
+      await s.run(`INSERT INTO lodge_stays (room_id, arrive, depart, guest_name, total, status) VALUES (${id}, '2027-03-01', '2027-03-02', 'Gil', 10, 'booked')`);
+      const made = await proposedAtHome(keeper, [room('row.delete', id)]);
+      const shown = await check(keeper, made);
+      expect(shown.proposal.actions![0], shown.body).toMatchObject({ preview: { kind: 'delete', references: [], unread: true } });
+      expect(shown.body).not.toContain('lodge_stays');
+      const done = await apply(keeper, made, shown.proposal.hash);
+      expect(done.status, done.body).toBe(200);
+      // Whatever the database says to the delete, it was not stopped for want of a yes.
+      expect(JSON.stringify(done.proposal.outcome)).not.toContain('retry with');
+      await s.run(`DELETE FROM lodge_stays WHERE guest_name = 'Gil'`);
     });
 
     // ── a workspace document, through its own page's route ───────────────────
