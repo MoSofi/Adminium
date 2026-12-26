@@ -357,12 +357,49 @@ describe('the tablet at the door', () => {
     await waitFor(() => expect(of('queue').flatMap((one) => one.body['items'] as KeptPress[]).map((one) => [one.key, one.act])).toEqual([[of('act')[0]!.body['key'], 'in']]));
   });
 
-  it('offers a start code to everybody where numbers are typed, and only there', async () => {
+  it('opens again without a signal with the names it had, and keeps what is pressed', async () => {
+    let line = true;
+    answer = (path) => (!line ? { status: 502, body: {} } : path === 'names' ? { status: 200, body: { ...NAMES(), keeps: true } } : null);
+    await draw();
+    await screen.findByRole('heading', { name: 'Everybody' });
+    cleanup();
+    line = false;
+    await draw();
+    await olga();
+    expect(screen.getByText('No connection.')).toBeTruthy();
+    await type('2580');
+    await touch('In');
+    expect(await screen.findByText('It is checked when the line is back.')).toBeTruthy();
+    expect(pressesKept().map((one) => [one.person, one.act])).toEqual([['2', 'in']]);
+    expect(JSON.stringify(window.localStorage)).not.toContain('2580');
+    // Older than a day and a half: nobody is sure of these names any more.
+    cleanup();
+    const old = JSON.parse(window.localStorage.getItem('adminium-pin-read')!) as { at: number };
+    window.localStorage.setItem('adminium-pin-read', JSON.stringify({ ...old, at: old.at - 37 * 3_600_000 }));
+    await draw();
+    expect(await screen.findByText('This page could not be reached.')).toBeTruthy();
+  });
+
+  it.each([
+    ['ended', { status: 404, body: { error: 'unconnected' } }],
+    ['switched off', { status: 503, body: { error: 'off' } }],
+    ['told that no page is kept', { status: 200, body: { ...NAMES(), keeps: false } }],
+  ])('keeps no names once it is %s', async (_why, said) => {
+    let first = true;
+    answer = (path) => (path !== 'names' ? null : first ? { status: 200, body: { ...NAMES(), keeps: true } } : said);
+    await draw();
+    await waitFor(() => expect(window.localStorage.getItem('adminium-pin-read')).toContain('Olga P.'));
+    first = false;
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(window.localStorage.getItem('adminium-pin-read')).toBeNull());
+  });
+
+  it('offers a start code to everybody beside the digits', async () => {
     let numbers = false;
     answer = (path) => (path === 'names' ? { status: 200, body: { ...NAMES(), ...(numbers ? { people: null } : {}) } } : path === 'setup' ? { status: 200, body: { state: 'choose' } } : null);
     await draw();
     await olga();
-    expect(screen.queryByRole('button', { name: 'I have a start code' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'I have a start code' })).toBeTruthy();
     cleanup();
     numbers = true;
     await draw();

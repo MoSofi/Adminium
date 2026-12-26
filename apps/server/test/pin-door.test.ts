@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** THE PIN DOOR, on SQLite, PostgreSQL and MySQL: what a shared tablet is told, one press and its row, and the limits on wrong PINs. */
 import { PIN_DOORS_FLOOR } from '@adminium/manifest';
-import { manifestsRepo } from '@adminium/meta';
+import { manifestsRepo, settingsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { LEGS } from './invoicing-install.helpers.js';
@@ -29,6 +29,18 @@ describe.each(LEGS)('the PIN door — %s', (dialect, available) => {
     expect([200, 503]).toContain(page.statusCode);
     expect(page.headers['x-robots-tag']).toContain('noindex');
     expect(String(page.headers['content-security-policy'])).toContain("frame-ancestors 'none'");
+    // It has one worker, at one address, and no other script may be made one.
+    expect(String(page.headers['content-security-policy'])).toMatch(/worker-src \S+\/x\/pin\/sw\.js; .*trusted-types adminium-pin-worker$/);
+    const worker = async () => w.served.composed.app.inject({ method: 'GET', url: '/x/pin/sw.js' });
+    const script = await worker();
+    expect([script.statusCode, script.headers['service-worker-allowed'], script.headers['cache-control']]).toEqual([200, '/x/pin', 'no-cache']);
+    expect(script.headers['content-type']).toContain('text/javascript');
+    expect(script.headers['content-security-policy']).toBe("default-src 'none'; connect-src 'self'");
+    expect(script.body).toContain("addEventListener('fetch'");
+    await settingsRepo(w.h.meta).set('offline.pages', false, { updatedBy: null });
+    expect((await worker()).body).toContain('unregister()');
+    expect((await w.door('names', { device: shelf.token })).json().keeps).toBe(false);
+    await settingsRepo(w.h.meta).set('offline.pages', true, { updatedBy: null });
     await w.sql(`UPDATE rota_members SET clock_state = 'in' WHERE id = 1`);
     const read = await w.door('names', { device: shelf.token });
     expect(read.statusCode, read.body).toBe(200);

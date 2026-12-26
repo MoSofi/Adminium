@@ -78,8 +78,9 @@ by mail when they have an account, by mail to the address on their row, or else 
 says it after each right PIN for a week. Each row says which start code its PIN goes back to (`writes.codeRound`), so
 a tap made with a code somebody else asked for can be found.
 
-Where people type a staff number instead of touching a name, the tablet tells nobody whether a number
-has a PIN yet. So *I have a start code* stands beside the digits there, for everybody.
+*I have a start code* stands beside the digits for everybody, whether they have a PIN or not. Where
+people type a staff number instead of touching a name, the tablet tells nobody whether a number has a
+PIN yet.
 
 Somebody with an account can set their own PIN without a start code. Somebody who works at two
 places has one PIN and stands on both lists.
@@ -135,10 +136,11 @@ A time the server can't be sure of is written and marked, never refused (`writes
 A tap sent later that is older than 60 days or more than a day ahead says an impossible time. It goes to
 the lead at once (`why` is `date`), with the time it arrived, and never counts by itself.
 
-:::note
-A page that is reloaded without a signal doesn't open yet. The kept taps stay on the tablet and are
-sent once it opens again.
-:::
+The page opens again without a signal too, after it was loaded anew or the tablet was started again. It
+shows the names it read last, for up to 36 hours, and keeps every tap. The browser needs https for this,
+and has to keep the site's data. The names go from the tablet as soon as it hears that it was ended or
+switched off. Where the owner lets no page be kept on a device (`offline.pages`), the tablet keeps no names
+and no page either.
 
 ## When a tablet is lost
 

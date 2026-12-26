@@ -41,7 +41,7 @@ import { X_PREFIX } from './prefix.js';
  * on. `framers` are the origins that may frame this answer: none, unless it
  * is a page drawn for a frame and the owner listed websites.
  */
-export function xContentPolicy(origin: string, framers: readonly string[] = [], opts: { siteFonts?: boolean; blobPictures?: boolean } = {}): string {
+export function xContentPolicy(origin: string, framers: readonly string[] = [], opts: { siteFonts?: boolean; blobPictures?: boolean; worker?: XWorker | undefined } = {}): string {
   const assets = `${origin}${X_PREFIX}/assets/`;
   return [
     "default-src 'none'",
@@ -57,10 +57,18 @@ export function xContentPolicy(origin: string, framers: readonly string[] = [], 
     framers.length === 0 ? "frame-ancestors 'none'" : `frame-ancestors ${framers.join(' ')}`,
     "base-uri 'none'",
     "form-action 'none'",
-    // No script may write markup into the page: React draws text, and the bundle makes no policy.
+    // One page has a worker, at one address; no other page may start any.
+    ...(opts.worker === undefined ? [] : [`worker-src ${origin}${opts.worker.path}`]),
+    // No script may write markup into the page: React draws text, and the bundle makes no policy, save the one a worker's address needs.
     "require-trusted-types-for 'script'",
-    "trusted-types 'none'",
+    `trusted-types ${opts.worker?.policy ?? "'none'"}`,
   ].join('; ');
+}
+
+/** The worker of a door's page: its address on this host, and the name of the policy that may make that address. */
+export interface XWorker {
+  path: string;
+  policy: string;
 }
 
 /** What a door tells the shared hook about each of its answers. */
@@ -77,6 +85,8 @@ export interface XDoorHeaderOptions {
   ownHeaders?: ((request: FastifyRequest) => boolean) | undefined;
   /** Whether the door's page draws pictures it fetched itself. */
   blobPictures?: true | undefined;
+  /** The worker of the door's page, where it has one. */
+  worker?: XWorker | undefined;
 }
 
 /**
@@ -102,8 +112,8 @@ function originOf(request: FastifyRequest): string {
  * own files. Shared by every door's hook and by the site branch of the
  * surfaces' page reply, which sets them from its own plugin's hook.
  */
-export function applyXHeaders(request: FastifyRequest, reply: FastifyReply, opts: { own: boolean; framers: readonly string[]; indexable: boolean; siteFonts?: boolean; blobPictures?: boolean }): void {
-  if (!opts.own) void reply.header('content-security-policy', xContentPolicy(originOf(request), opts.framers, { siteFonts: opts.siteFonts === true, blobPictures: opts.blobPictures === true }));
+export function applyXHeaders(request: FastifyRequest, reply: FastifyReply, opts: { own: boolean; framers: readonly string[]; indexable: boolean; siteFonts?: boolean; blobPictures?: boolean; worker?: XWorker | undefined }): void {
+  if (!opts.own) void reply.header('content-security-policy', xContentPolicy(originOf(request), opts.framers, { siteFonts: opts.siteFonts === true, blobPictures: opts.blobPictures === true, worker: opts.worker }));
   void reply.header('cross-origin-opener-policy', 'same-origin');
   void reply.header('referrer-policy', 'no-referrer');
   void reply.header('x-content-type-options', 'nosniff');
@@ -124,7 +134,7 @@ export function xDoorHeaders(app: FastifyInstance, options: XDoorHeaderOptions):
     // A file with its own policy (a picture's: nothing runs, sandboxed) keeps it; every other answer gets the page's.
     // A preview is framed by the builder on this host, and by nobody else.
     const framers = own ? [] : options.previewing(request) ? ["'self'"] : options.framed(request) ? await options.websites() : [];
-    applyXHeaders(request, reply, { own, framers, indexable: options.indexable?.(request) === true, blobPictures: options.blobPictures === true });
+    applyXHeaders(request, reply, { own, framers, indexable: options.indexable?.(request) === true, blobPictures: options.blobPictures === true, worker: options.worker });
     return payload;
   });
 }

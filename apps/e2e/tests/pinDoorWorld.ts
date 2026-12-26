@@ -8,6 +8,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdtempSync, rmSync } from 'node:fs';
+import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -49,6 +50,8 @@ export interface PinDoorWorld {
   addOnIs(status: 'installed' | 'updating'): Promise<void>;
   /** A tablet somebody guessed on: wrong PINs of nobody, straight at the door. */
   guess(token: string, times: number): Promise<void>;
+  /** The line cut, whoever asks: also the page's own worker, which a browser told to be offline may let through. And back. */
+  line(on: boolean): void;
   close(): Promise<void>;
 }
 
@@ -122,6 +125,13 @@ export async function startPinDoorWorld(): Promise<PinDoorWorld> {
   shift(2, 8, 40, 400);
   shift(3, 9, -440, 40);
 
+  let cut = false;
+  const sockets = new Set<Socket>();
+  composed.app.server.prependListener('connection', (socket: Socket) => {
+    if (cut) return void socket.destroy();
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+  });
   await composed.app.listen({ port: PORT, host: '127.0.0.1' });
   return {
     composed,
@@ -142,6 +152,10 @@ export async function startPinDoorWorld(): Promise<PinDoorWorld> {
     },
     async guess(token, times) {
       await Promise.all(Array.from({ length: times }, (_, i) => composed.app.inject({ method: 'POST', url: '/x/pin/api/open', headers: { host: `127.0.0.1:${String(PORT)}`, origin: SERVER }, payload: { device: token, person: `nobody-${String(i)}`, pin: '0000' } })));
+    },
+    line(on) {
+      cut = !on;
+      if (cut) for (const socket of sockets) socket.destroy();
     },
     async close() {
       db.close();

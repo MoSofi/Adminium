@@ -15,6 +15,9 @@
  * server does not take today stays here, is said, and is sent again later; it
  * keeps nobody else from their PIN.
  *
+ * It opens again without a signal, with the names it read last (`keep.ts`,
+ * `store.ts`): what is pressed then is kept like any other.
+ *
  * NOTHING STAYS OPEN. Every screen but the names closes after 20 seconds
  * without a touch, and a PIN is held only while its own screens are open.
  *
@@ -32,11 +35,12 @@ import { Acts } from './Acts.js';
 import * as api from './api.js';
 import { NoLine, NoRoom, SwitchedOff, Unconnected, type PinAct, type PinNames, type PinOpen } from './api.js';
 import { DigitEntry } from './Digits.js';
+import { keepPage, letPageGo } from './keep.js';
 import { lockPin } from './lock.js';
 import { NameList, NumberEntry } from './Names.js';
 import { Brand, NotYou, RunsOut, Strip, type Line } from './parts.js';
 import { clock, longDay, type Say } from './say.js';
-import { dropPresses, keepPress, keepToken, pressesKept, pressKey, tokenKept } from './store.js';
+import { dropPresses, forgetRead, keepPress, keepRead, keepToken, pressesKept, pressKey, readKept, tokenKept } from './store.js';
 import { addPinWords } from './words.js';
 import './pin.css';
 
@@ -117,8 +121,21 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
 
   // ── The line: kept presses first, then the names ───────────────────────
   const syncing = useRef<Promise<void> | null>(null);
+  /** Whether the names were drawn since the page was opened. */
+  const drawn = useRef(false);
   const [sent, setSent] = useState(0);
   const sync = useCallback((): Promise<void> => {
+    const draw = async (answer: PinNames, clockAhead: number): Promise<void> => {
+      ahead.current = clockAhead;
+      await addPinWords(i18n, answer.language);
+      applyDirection(await takeWords(i18n, answer.language, answer.i18n));
+      if (ACCENTS.has(answer.accent)) document.documentElement.dataset['accent'] = answer.accent;
+      document.title = answer.business.name === '' ? answer.title : `${answer.title} · ${answer.business.name}`;
+      drawn.current = true;
+      setRead(answer);
+      setMinute(Date.now() + ahead.current);
+      setStage('ready');
+    };
     const run = async (): Promise<void> => {
       const device = token.current;
       if (device === null) return setStage('connect');
@@ -144,20 +161,22 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
         const answer = await api.names(device, fresh().length, language);
         waitsSince.current = null;
         setStuck(false);
-        ahead.current = Date.parse(answer.now) - Date.now();
-        await addPinWords(i18n, answer.language);
-        applyDirection(await takeWords(i18n, answer.language, answer.i18n));
-        if (ACCENTS.has(answer.accent)) document.documentElement.dataset['accent'] = answer.accent;
-        document.title = answer.business.name === '' ? answer.title : `${answer.title} · ${answer.business.name}`;
-        setRead(answer);
-        setMinute(Date.now() + ahead.current);
+        await draw(answer, Date.parse(answer.now) - Date.now());
         setLine('on');
-        setStage('ready');
+        if (answer.keeps === true) {
+          keepRead({ read: answer, ahead: ahead.current });
+          void keepPage();
+        } else {
+          forgetRead();
+          void letPageGo();
+        }
       } catch (caught) {
         if (caught instanceof Unconnected) {
+          forgetRead();
           setStage((was) => (was === 'connect' ? was : 'gone'));
           home();
         } else if (caught instanceof SwitchedOff) {
+          forgetRead();
           setStage((was) => (was === 'connect' ? was : 'off'));
           home();
         } else {
@@ -167,6 +186,9 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
             waitsSince.current ??= Date.now();
             setStuck(Date.now() - waitsSince.current >= STUCK_MS);
           }
+          // Opened anew without a signal: the names it had stand there, and every press is kept.
+          const held = drawn.current ? null : readKept();
+          if (held !== null) await draw(held.read, held.ahead);
           setStage((was) => (was === 'loading' ? 'unread' : was));
         }
       }
@@ -240,6 +262,7 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
     } catch (caught) {
       if (caught instanceof Unconnected || caught instanceof SwitchedOff) {
         await without(false, 'off');
+        forgetRead();
         setStage(caught instanceof Unconnected ? 'gone' : 'off');
         home();
       } else if (caught instanceof NoRoom) await without(mine === visit.current, 'full');
@@ -494,12 +517,10 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
       {head(false)}
       {view.kind === 'pin' ? (
         <DigitEntry key="pin" who={view.who.name} title={null} body={six ? t('xPin:pin.six', 'Your six digits') : t('xPin:pin.four', 'Your four digits')} length={read.digits} busy={busy} onAll={(pin) => typed(view.who, pin)} onBack={home}>
-          {/* With the names switched off nobody is told that they have no PIN yet: so it stands here for everybody, and tells nothing. */}
-          {read.people === null ? (
-            <button type="button" className="x-pin-button" onClick={() => show({ kind: 'code', who: view.who, old: false })}>
-              {t('xPin:pin.start', 'I have a start code')}
-            </button>
-          ) : null}
+          {/* It stands here for everybody, so it tells nothing of who has no PIN yet: they are asked for digits they never chose. */}
+          <button type="button" className="x-pin-button" onClick={() => show({ kind: 'code', who: view.who, old: false })}>
+            {t('xPin:pin.start', 'I have a start code')}
+          </button>
         </DigitEntry>
       ) : view.kind === 'code' ? (
         <DigitEntry

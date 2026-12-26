@@ -4,6 +4,7 @@
  * nothing (`pin/`).
  *
  *   GET  /x/pin             the page, the same for everybody
+ *   GET  /x/pin/sw.js       its worker: the page opens again without a signal (`pin/worker.ts`)
  *   POST /x/pin/api/pair    a pairing code for the tablet's own token, once
  *   POST /x/pin/api/names   the short names of the tablet's place
  *   POST /x/pin/api/open    who, and a PIN: what fits now, and a ticket for one act
@@ -32,7 +33,9 @@ import { auditExempt } from '../../audit/coverage.js';
 import { mailDoorReach, type MailDoorReachFacts } from '../../email/door-reach.js';
 import { strangerBusiness } from '../../forms/view.js';
 import { offeredLanguages, pickOffered, publicI18n } from '../../i18n/public-words.js';
+import { offlinePagesOn } from '../../offline/switch.js';
 import { PinDoorFull, type PinClosed, type PinDoorService, type PinTablet } from '../../pin/door.js';
+import { PIN_WORKER, PIN_WORKER_LEAVING, PIN_WORKER_PATH, PIN_WORKER_POLICY } from '../../pin/worker.js';
 import { rateAddress } from '../../public-api/limiter.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
@@ -97,7 +100,13 @@ export function pinDoorRoutes(deps: PinDoorRouteDeps): FastifyPluginAsync {
   const routes: FastifyPluginAsyncZod = async (app) => {
     tagRoutes(app, 'public');
     strangerDoor(app);
-    xDoorHeaders(app, { framed: framedPageOf([]), websites: () => Promise.resolve([]), previewing: () => false });
+    xDoorHeaders(app, {
+      framed: framedPageOf([]),
+      websites: () => Promise.resolve([]),
+      previewing: () => false,
+      worker: { path: PIN_WORKER_PATH, policy: PIN_WORKER_POLICY },
+      ownHeaders: (request) => request.url.split('?', 1)[0] === PIN_WORKER_PATH,
+    });
     const { page } = xPages(app, meta, PAGE_WORDS);
     const read = auditExempt('a shared tablet’s read, which changes nothing of the business');
     const pressed = auditExempt('a press on a shared tablet: the row it makes has its own audit entry, and a wrong PIN is a note for the lead');
@@ -121,6 +130,16 @@ export function pinDoorRoutes(deps: PinDoorRouteDeps): FastifyPluginAsync {
 
     app.get(PIN_PATH, { config: { rateLimitBucket: 'pin-door', audit: read }, schema: { hide: true } }, async (request, reply) => page(request, reply, 'live'));
 
+    app.get(PIN_WORKER_PATH, { config: { rateLimitBucket: 'pin-door', audit: read }, schema: { hide: true } }, async (_request, reply) =>
+      reply
+        .header('cache-control', 'no-cache')
+        // It lies below the page's own address, and answers for that one address too.
+        .header('service-worker-allowed', PIN_PATH)
+        .header('content-security-policy', "default-src 'none'; connect-src 'self'")
+        .type('text/javascript; charset=utf-8')
+        .send((await offlinePagesOn(meta)) ? PIN_WORKER : PIN_WORKER_LEAVING),
+    );
+
     app.post(`${PIN_PATH}/api/pair`, { config: { rateLimitBucket: 'pin-pair', csrf: 'exempt', audit: pressed }, schema: { hide: true, body: pairBody } }, async (request, reply) => {
       if (!(await asked(request))) return unconnected(reply);
       const { code, language: wish } = request.body;
@@ -133,7 +152,7 @@ export function pinDoorRoutes(deps: PinDoorRouteDeps): FastifyPluginAsync {
       forTablet(
         request,
         reply,
-        async (found) => ({ ...(await strangerBusiness(meta)), language: found.language, ...(await door.names(found, request.body.kept)), ...(await publicI18n(meta, found.language, ['x', 'xPin'])) }),
+        async (found) => ({ ...(await strangerBusiness(meta)), language: found.language, keeps: await offlinePagesOn(meta), ...(await door.names(found, request.body.kept)), ...(await publicI18n(meta, found.language, ['x', 'xPin'])) }),
         request.body.language,
       ),
     );

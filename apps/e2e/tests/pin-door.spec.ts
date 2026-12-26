@@ -223,6 +223,32 @@ test('keeps every tap while there is no signal, and sends them in order when it 
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('adminium-pin-kept'))).toBe('[]');
 });
 
+test('opens again without a signal, with the names it had, and loses nothing pressed then', async () => {
+  const before = world.taps().length;
+  await page.reload();
+  await home();
+  await expect.poll(() => page.evaluate(async () => (await (await caches.open('adminium-pin:1')).keys()).some((one) => new URL(one.url).pathname === '/x/pin')), { timeout: 20_000 }).toBe(true);
+  world.line(false);
+  try {
+    await page.reload();
+    await home();
+    await expect(page.getByText('No connection.')).toBeVisible();
+    await look('off-opened');
+    await who('Olga').click();
+    await type('2580');
+    await page.getByRole('button', { name: 'In', exact: true }).click();
+    await expect(page.getByText('It is checked when the line is back.')).toBeVisible();
+    // Loaded anew once more: what was pressed is there still.
+    await page.reload();
+    await expect(page.getByText('1 kept')).toBeVisible();
+  } finally {
+    world.line(true);
+  }
+  await expect.poll(() => world.taps().slice(before).map((tap) => [tap['kind'], tap['late']]), { timeout: 30_000 }).toEqual([['in', 1]]);
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('adminium-pin-kept'))).toBe('[]');
+  await home();
+});
+
 test('keeps a press whose answer never came, and it counts once', async () => {
   const before = world.taps().length;
   await page.route('**/x/pin/api/act', async (route) => {

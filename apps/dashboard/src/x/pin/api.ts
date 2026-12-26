@@ -44,6 +44,8 @@ export interface PinNames {
   /** Null where the names are switched off: a person types their number. */
   people: PinName[] | null;
   acts: PinAct[];
+  /** Whether the owner lets a page be kept: this one then opens again without a signal, with the names it had. */
+  keeps?: boolean;
   i18n?: ServerWords;
 }
 export interface PinOpen {
