@@ -3199,6 +3199,10 @@
     "status": "mt",
     "srcHash": "4c76471788a9"
   },
+  "automations.heldBack.note": {
+    "status": "mt",
+    "srcHash": "29175a749f96"
+  },
   "automations.hook.body": {
     "status": "src",
     "srcHash": "718a7e8a582e"
@@ -24830,6 +24834,34 @@
   "email.fields.whenNone": {
     "status": "mt",
     "srcHash": "947ef2398606"
+  },
+  "email.firstStarts.countedBody": {
+    "status": "mt",
+    "srcHash": "625bedfe2717"
+  },
+  "email.firstStarts.countedTitle": {
+    "status": "mt",
+    "srcHash": "433266a85ab1"
+  },
+  "email.firstStarts.more": {
+    "status": "mt",
+    "srcHash": "0549682422b7"
+  },
+  "email.firstStarts.name": {
+    "status": "src",
+    "srcHash": "261fa6bd8fea"
+  },
+  "email.firstStarts.offBody": {
+    "status": "mt",
+    "srcHash": "11354b90d9b4"
+  },
+  "email.firstStarts.offTitle": {
+    "status": "mt",
+    "srcHash": "eaafae031be1"
+  },
+  "email.firstStarts.rule": {
+    "status": "mt",
+    "srcHash": "09f6d1887c30"
   },
   "email.forgetAsked.due.body": {
     "status": "mt",

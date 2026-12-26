@@ -1326,6 +1326,15 @@ export default {
     "foundBody": "« {name} » avait été conservé comme non analysé pendant que l’analyseur ne répondait pas. Analysé maintenant, il contenait {finding} : il a donc été supprimé.",
     "foundBodyUnnamed": "« {name} » avait été conservé comme non analysé pendant que l’analyseur ne répondait pas. Analysé maintenant, quelque chose y a été trouvé : il a donc été supprimé."
   },
+  "firstStarts": {
+    "offTitle": "{count, plural, one {Une automatisation qui n’a jamais fonctionné a été désactivée} other {# automatisations qui n’ont jamais fonctionné ont été désactivées}}",
+    "offBody": "Une automatisation qui cherche un texte contenant un tiret bas, un signe pour cent ou une barre oblique inverse ne démarrait jamais avec une base SQLite. C’est corrigé. Celles-ci démarreraient d’un coup pour tous les enregistrements correspondants ; elles ont donc été désactivées : {rules}. Dans Automatisations, vous pouvez réactiver celles dont vous avez encore besoin.",
+    "rule": "« {name} » ({count, plural, one {# enregistrement correspond} other {# enregistrements correspondent}})",
+    "name": "« {name} »",
+    "more": "{count, plural, one {# autre} other {# autres}}",
+    "countedTitle": "{count, plural, one {Une automatisation comptait mal jusqu’à présent} other {# automatisations comptaient mal jusqu’à présent}}",
+    "countedBody": "Celles-ci restent activées, mais comptaient mal jusqu’à présent, car leur nombre d’enregistrements liés était toujours 0 : {rules}. Vérifiez ce qu’elles ont fait."
+  },
   "deskMails": {
     "common": {
       "footer": "{postal}\nPourquoi vous recevez cet e-mail : {why}",

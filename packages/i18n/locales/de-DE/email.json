@@ -1316,6 +1316,15 @@
     "foundBody": "„{name}“ wurde als nicht gescannt aufbewahrt, solange der Scanner nicht antwortete. Jetzt gescannt, enthielt sie {finding} und wurde deshalb entfernt.",
     "foundBodyUnnamed": "„{name}“ wurde als nicht gescannt aufbewahrt, solange der Scanner nicht antwortete. Jetzt gescannt, wurde darin etwas gefunden, deshalb wurde sie entfernt."
   },
+  "firstStarts": {
+    "offTitle": "{count, plural, one {Eine Automatisierung, die nie funktioniert hat, wurde ausgeschaltet} other {# Automatisierungen, die nie funktioniert haben, wurden ausgeschaltet}}",
+    "offBody": "Eine Automatisierung, die nach einem Text mit Unterstrich, Prozentzeichen oder Backslash sucht, ist bei einer SQLite-Datenbank nie gestartet. Das ist jetzt behoben. Diese würden für alle passenden Datensätze auf einmal starten und wurden deshalb ausgeschaltet: {rules}. Unter Automatisierungen können Sie die einschalten, die Sie noch brauchen.",
+    "rule": "„{name}“ ({count, plural, one {# Datensatz passt} other {# Datensätze passen}})",
+    "name": "„{name}“",
+    "more": "{count, plural, one {# weitere} other {# weitere}}",
+    "countedTitle": "{count, plural, one {Eine Automatisierung hat bis jetzt falsch gezählt} other {# Automatisierungen haben bis jetzt falsch gezählt}}",
+    "countedBody": "Diese bleiben eingeschaltet, haben aber bis jetzt falsch gezählt, weil ihre Zahl verknüpfter Datensätze immer 0 war: {rules}. Sehen Sie nach, was sie getan haben."
+  },
   "deskMails": {
     "common": {
       "footer": "{postal}\nWarum Sie diese E-Mail erhalten: {why}",

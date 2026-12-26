@@ -521,6 +521,9 @@ export default {
     "copy": "Upravit kopii",
     "readOnly": "Toto pravidlo přišlo s {name}. Zde jej zapnete nebo vypnete; chcete-li změnit, co dělá, upravte kopii."
   },
+  "heldBack": {
+    "note": "Aktualizace toto pravidlo vypnula. Nikdy předtím nefungovalo, protože hledá text s podtržítkem, znakem procenta nebo zpětným lomítkem. Při vypnutí {count, plural, one {odpovídal # záznam} few {odpovídaly # záznamy} many {odpovídalo # záznamu} other {odpovídalo # záznamů}}. Zapněte je, pokud se má pro odpovídající záznamy spustit."
+  },
   "addOn": {
     "gone": "Doplněk {name} už není nainstalován.",
     "goneNote": "Krok si ponechá své nastavení. Když se doplněk vrátí, krok bude znovu fungovat; do té doby pravidlo nelze zapnout.",

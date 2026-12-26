@@ -58,6 +58,7 @@ import { pkLabel } from '../crud/records.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { nextRunAtOf } from '../schedule/next-run.js';
 import { scheduleOccurrenceKey, spellRowKey } from './events.js';
+import type { FirstStarts } from './first-starts.js';
 import {
   AUTOMATION_RUN_KIND,
   AUTOMATION_SCAN_CAP,
@@ -98,6 +99,8 @@ export interface ScheduleScanDeps {
   /** Rows per page; the scan reads until the cap or the end. */
   page?: number | undefined;
   cap?: number | undefined;
+  /** Holds back, once, the rules that could never start before (`first-starts.ts`). */
+  firstStarts?: Pick<FirstStarts, 'waits'> | undefined;
 }
 
 export interface ScheduleTickResult {
@@ -114,6 +117,8 @@ export async function scanDueSchedules(deps: ScheduleScanDeps): Promise<Schedule
   const result: ScheduleTickResult = { rulesDue: 0, runsStarted: 0, capped: 0 };
 
   for (const rule of due) {
+    // Not advanced either: it stays due, and is started or not once its database was looked through.
+    if ((await deps.firstStarts?.waits(rule)) === true) continue;
     result.rulesDue += 1;
     try {
       const started = await runOneSchedule({ deps, rule, now });

@@ -1326,6 +1326,15 @@ export default {
     "foundBody": "“{name}” blev gemt som ikke scannet, mens scanneren ikke svarede. Nu er den scannet, og den indeholdt {finding}, så den blev fjernet.",
     "foundBodyUnnamed": "“{name}” blev gemt som ikke scannet, mens scanneren ikke svarede. Nu er den scannet, og der blev fundet noget i den, så den blev fjernet."
   },
+  "firstStarts": {
+    "offTitle": "{count, plural, one {En automatisering, der aldrig har virket, blev slået fra} other {# automatiseringer, der aldrig har virket, blev slået fra}}",
+    "offBody": "En automatisering, der leder efter en tekst med understregning, procenttegn eller omvendt skråstreg, startede aldrig med en SQLite-database. Det er rettet nu. Disse ville starte for alle poster, der passer, på én gang og blev derfor slået fra: {rules}. Under Automatiseringer kan du slå dem til, du stadig vil have.",
+    "rule": "“{name}” ({count, plural, one {# post passer} other {# poster passer}})",
+    "name": "“{name}”",
+    "more": "{count, plural, one {# mere} other {# flere}}",
+    "countedTitle": "{count, plural, one {En automatisering har talt forkert indtil nu} other {# automatiseringer har talt forkert indtil nu}}",
+    "countedBody": "Disse forbliver slået til, men har talt forkert indtil nu, fordi deres antal relaterede poster altid var 0: {rules}. Se efter, hvad de har gjort."
+  },
   "deskMails": {
     "common": {
       "footer": "{postal}\nHvorfor du får denne mail: {why}",

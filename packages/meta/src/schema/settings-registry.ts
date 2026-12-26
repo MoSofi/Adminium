@@ -346,6 +346,13 @@ export const capabilityGrantsSchema = z.array(capabilityGrantSchema);
 /** One consented desktop capability grant. */
 export type CapabilityGrant = z.infer<typeof capabilityGrantSchema>;
 
+const automationFirstStartsSchema = z.object({
+  since: z.number().int(),
+  connections: z.array(z.string()),
+  rules: z.record(z.string(), z.object({ matches: z.number().int(), at: z.number().int(), updatedAt: z.number().int() })),
+  by: z.object({ id: z.string(), at: z.number().int() }).nullable(),
+});
+
 export const SETTINGS_REGISTRY = {
   'appearance.theme': def<z.infer<typeof themeSchema>>(themeSchema, 'system', 'Default UI theme', P),
   'appearance.accent': def<z.infer<typeof accentSchema>>(accentSchema, 'indigo', 'Default accent color', P),
@@ -1335,6 +1342,16 @@ export const SETTINGS_REGISTRY = {
    * Instance state: not portable, and never archived.
    */
   'apps.followedMomentsRight': def<string[]>(z.array(z.string()), [], 'The connections whose times worked out from a followed column were put right'),
+  /**
+   * The scheduled automations that could never start on a SQLite database
+   * before 0.4.17 and were held back once (`automations/first-starts.ts`):
+   * rules changed before `since` are looked at, `connections` are done, `rules`
+   * are those switched off, each with how many records it matched and the
+   * rule's own last change (its page says so while that has not moved), and
+   * `by` is the server at work now. Instance state: not portable. A full
+   * archive keeps it, so what is restored is not looked through again.
+   */
+  'automations.firstStarts': def<z.infer<typeof automationFirstStartsSchema> | null>(automationFirstStartsSchema.nullable(), null, 'Which scheduled automations that could never start were held back'),
 } as const;
 
 export type SettingsRegistry = typeof SETTINGS_REGISTRY;

@@ -511,6 +511,9 @@
     "copy": "Modifier une copie",
     "readOnly": "Cette règle est fournie avec {name}. Activez-la ou désactivez-la ici ; pour changer ce qu'elle fait, modifiez une copie."
   },
+  "heldBack": {
+    "note": "Une mise à jour a désactivé cette règle. Elle n’avait jamais fonctionné, car elle cherche un texte contenant un tiret bas, un signe pour cent ou une barre oblique inverse. Au moment de sa désactivation, {count, plural, one {# enregistrement correspondait} other {# enregistrements correspondaient}}. Activez-la si elle doit démarrer pour ce qui correspond."
+  },
   "addOn": {
     "gone": "Le module {name} n’est plus installé.",
     "goneNote": "L’étape garde ses réglages. Si le module revient, l’étape fonctionne à nouveau ; d’ici là, la règle ne peut pas être activée.",

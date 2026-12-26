@@ -521,6 +521,9 @@ export default {
     "copy": "Rediger en kopi",
     "readOnly": "Denne regel fulgte med {name}. Slå den til eller fra her; rediger en kopi for at ændre, hvad den gør."
   },
+  "heldBack": {
+    "note": "En opdatering slog denne regel fra. Den har aldrig virket før, fordi den leder efter en tekst med understregning, procenttegn eller omvendt skråstreg. Da den blev slået fra, passede {count, plural, one {# post} other {# poster}}. Slå den til, hvis den skal starte for det, der passer."
+  },
   "addOn": {
     "gone": "Tilføjelsen {name} er ikke længere installeret.",
     "goneNote": "Trinnet beholder sine indstillinger. Kommer tilføjelsen tilbage, virker trinnet igen; indtil da kan reglen ikke slås til.",

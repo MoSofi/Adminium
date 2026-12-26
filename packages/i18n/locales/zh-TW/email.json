@@ -1316,6 +1316,15 @@
     "foundBody": "掃描器沒有回應期間，「{name}」被標記為未掃描後儲存。現在掃描後發現其中含有 {finding}，因此已將其移除。",
     "foundBodyUnnamed": "掃描器沒有回應期間，「{name}」被標記為未掃描後儲存。現在掃描後在其中發現了問題，因此已將其移除。"
   },
+  "firstStarts": {
+    "offTitle": "{count, plural, other {已關閉 # 個從未生效的自動化}}",
+    "offBody": "在 SQLite 資料庫中，尋找含有底線、百分號或反斜線之文字的自動化從未啟動過。現在已修正。以下自動化會一次對所有符合的記錄啟動，因此已被關閉：{rules}。您可以在「自動化」中重新開啟仍需要的。",
+    "rule": "「{name}」（{count, plural, other {# 筆記錄符合}}）",
+    "name": "「{name}」",
+    "more": "{count, plural, other {另外 # 個}}",
+    "countedTitle": "{count, plural, other {# 個自動化先前計數有誤}}",
+    "countedBody": "以下自動化仍保持開啟，但先前計數有誤，因為它們統計的相關記錄數始終為 0：{rules}。請檢查它們做過什麼。"
+  },
   "deskMails": {
     "common": {
       "footer": "{postal}\n您收到這封郵件的原因：{why}",

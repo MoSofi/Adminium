@@ -395,6 +395,22 @@ export function automationsRepo(meta: MetaDb) {
         .executeTakeFirst();
       return affected(res.numUpdatedRows) === 1;
     },
+
+    /**
+     * Switches a rule off that nobody changed since `updatedAt`, and leaves
+     * that stamp alone: nobody edited it. False when it is off already or
+     * was changed meanwhile.
+     */
+    async holdBack(id: string, updatedAt: number): Promise<boolean> {
+      const res = await db
+        .updateTable('adminium_automations')
+        .set({ enabled: writeBool(meta, false) })
+        .where('id', '=', id)
+        .where('updatedAt', '=', updatedAt)
+        .where('enabled', '=', writeBool(meta, true))
+        .executeTakeFirst();
+      return affected(res.numUpdatedRows) === 1;
+    },
   };
 }
 

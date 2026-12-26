@@ -1316,6 +1316,15 @@
     "foundBody": "“{name}” was kept as not scanned while the scanner did not answer. Scanned now, it was found to hold {finding}, so it was removed.",
     "foundBodyUnnamed": "“{name}” was kept as not scanned while the scanner did not answer. Scanned now, something was found in it, so it was removed."
   },
+  "firstStarts": {
+    "offTitle": "{count, plural, one {An automation that never worked was switched off} other {# automations that never worked were switched off}}",
+    "offBody": "An automation that looks for a text with an underscore, a percent sign or a backslash never started on a SQLite database. That is mended now. These would start for every matching record at once, so they were switched off: {rules}. Under Automations you can switch on the ones you still want.",
+    "rule": "“{name}” ({count, plural, one {# record matches} other {# records match}})",
+    "name": "“{name}”",
+    "more": "{count, plural, one {# more} other {# more}}",
+    "countedTitle": "{count, plural, one {An automation counted wrongly until now} other {# automations counted wrongly until now}}",
+    "countedBody": "These stay on, but counted wrongly until now, because their count of related records was always 0: {rules}. Look at what they did."
+  },
   "deskMails": {
     "common": {
       "footer": "{postal}\nWhy you got this: {why}",
