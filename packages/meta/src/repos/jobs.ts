@@ -162,7 +162,7 @@ export function jobsRepo(meta: MetaDb) {
 
     /** The jobs of a kind that were not called off, oldest first: to run, running, ended or given up. */
     async keptOfKind(kind: string): Promise<Job[]> {
-      const rows = await db.selectFrom('adminium_jobs').selectAll().where('kind', '=', kind).where('status', '<>', 'cancelled').orderBy('createdAt').execute();
+      const rows = await rowsInOrder(db, 'adminium_jobs', db.selectFrom('adminium_jobs').select('id').where('kind', '=', kind).where('status', '<>', 'cancelled').orderBy('createdAt').orderBy('id'));
       return rows.map(mapJob);
     },
 
