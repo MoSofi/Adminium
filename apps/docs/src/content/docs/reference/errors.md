@@ -331,6 +331,11 @@ one save from outside may (640 KB, far above any order a person fills in) is `40
 one go. Make it smaller, or send it in two parts." (Adminium 0.4.17). A save that waits for rows
 before it (`rows-waiting`) is `PUBLIC_SLOT_BUSY`: the same save a moment later goes through.
 
+A change of a row that an add-on has something on, while it cannot be asked, is
+`PUBLIC_WRITE_REFUSED` with `params: { "reason": "add-on-holds" }` and the message "This cannot be
+changed at the moment. Please try again later, or ask us." Which add-on it is stays with the staff
+(Adminium 0.4.17).
+
 Every other reason a ledger has (`one-at-a-time`,
 `add-on-unavailable`, a fault of the add-on) reaches a guest as the plain
 [refused write](#a-refused-write), with no reason. A dry run answers the same in
@@ -559,6 +564,7 @@ or Adminium on its behalf, said no. Nothing was saved. `details.reason` says why
 | `add-on-unavailable` | the add-on cannot be asked now, or the rule names something it does not have | `ledger`?, `posting`? |
 | `add-on-off` | the add-on lowers prices and its owner switched it off for the app: this would put something new of it on the row | `column`?, `ledger`?, `posting`?, `line`?, `path`? |
 | `add-on-keeps` | the same, and the row has something of the add-on already that this change would need worked out again | `column`?, `posting`? |
+| `add-on-holds` | the add-on cannot be asked now and has something of its own on this row, which the change would have to move ([more](/guides/apps/postings/#a-row-changed-meanwhile), Adminium 0.4.17) | `ledger`, `posting`, `addOn`, `name`: the add-on's name, `cause`: `off`, `away` or `unread` |
 | `card-pays-card` | a line of the same order forbids it | `posting` |
 | `rows-waiting` | a save that needs everything before it worked out first (a stock count, [`settledFirst`](/reference/manifest/#ledgers)) came while rows saved without the add-on's answer still wait. Try again in a moment; **Studio → Add-ons** shows what waits (Adminium 0.4.17) | `ledger`, `posting`, `waiting`: how many |
 | `too-much` | a save by a guest, a customer or a public key would hand an add-on's code more than 640 KB: refused before the code runs (Adminium 0.4.17) | `ledger`?, `posting`? |

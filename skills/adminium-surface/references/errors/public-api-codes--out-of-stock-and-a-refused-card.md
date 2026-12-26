@@ -24,6 +24,11 @@ one save from outside may (640 KB, far above any order a person fills in) is `40
 one go. Make it smaller, or send it in two parts." (Adminium 0.4.17). A save that waits for rows
 before it (`rows-waiting`) is `PUBLIC_SLOT_BUSY`: the same save a moment later goes through.
 
+A change of a row that an add-on has something on, while it cannot be asked, is
+`PUBLIC_WRITE_REFUSED` with `params: { "reason": "add-on-holds" }` and the message "This cannot be
+changed at the moment. Please try again later, or ask us." Which add-on it is stays with the staff
+(Adminium 0.4.17).
+
 Every other reason a ledger has (`one-at-a-time`,
 `add-on-unavailable`, a fault of the add-on) reaches a guest as the plain
 [refused write](https://docs.adminium.dev/reference/errors/#a-refused-write), with no reason. A dry run answers the same in

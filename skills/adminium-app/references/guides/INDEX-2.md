@@ -20,7 +20,7 @@
 | `references/guides/postings--a-posting.md` | A posting | 1971 |
 | `references/guides/postings--the-moment-a-phase-fires.md` | The moment a phase fires | 1040 |
 | `references/guides/postings--the-lines-of-an-order.md` | The lines of an order | 1707 |
-| `references/guides/postings--put-it-back-first.md` | Put it back first | 3442 |
+| `references/guides/postings--put-it-back-first.md` | Put it back first | 3576 |
 | `references/guides/postings--a-hold-has-an-end.md` | A hold has an end | 1103 |
 | `references/guides/postings--hearing-back.md` | Hearing back | 3743 |
 | `references/guides/postings--when-the-row-is-about-a-person.md` | When the row is about a person | 915 |
@@ -28,10 +28,10 @@
 | `references/guides/postings--what-a-rule-cannot-stand-on.md` | What a rule cannot stand on | 749 |
 | `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1794 |
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
-| `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1798 |
+| `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 3462 |
 | `references/guides/postings--worked-out-again.md` | Worked out again | 2402 |
 | `references/guides/postings--what-the-owner-can-change.md` | What the owner can change | 747 |
-| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1952 |
+| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 2083 |
 | `references/guides/discounts-and-codes--overview.md` | Discounts, codes and refunds worked out by Adminium | 879 |
 | `references/guides/discounts-and-codes--a-price-rule.md` | A price rule | 1737 |
 | `references/guides/discounts-and-codes--when-the-price-is-asked.md` | When the price is asked | 1060 |

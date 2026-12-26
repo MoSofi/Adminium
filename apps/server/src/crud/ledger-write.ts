@@ -37,13 +37,14 @@ import { bindWriteValue } from './write-values.js';
 import { judgePlanned } from './ledger-judge.js';
 import type { ClimbStart, HeldBalances } from './climb.js';
 import type { ColumnCode, RollupInto, TableRules } from './column-rules.js';
-import { readDbRefusal, writeConflict } from './db-errors.js';
+import { readDbRefusal, unreadable, writeConflict } from './db-errors.js';
 import { isUniqueViolation } from './decided-columns.js';
 import { outboundKey } from '../documents/compose.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
-import { firedPoints, frozenColumns, lineTaken, ownPoint, postingScope, standsAt, type DeclaredPosting, type FiredPoint, type PostingPhaseName } from './ledger-points.js';
+import { firedPoints, frozenColumns, lineTaken, ownPoint, postingScope, postStands, standsAt, type DeclaredPosting, type FiredPoint, type PostingPhaseName } from './ledger-points.js';
 import { LedgerTooLarge, ledgerSettings, linesOf, lockNames, mapInputs, runReads, type LineInputs, type MappedLine, type ReadContext, type ScalarRow } from './ledger-reads.js';
 import { ADD_ON_KEEPS_WORDS, ADD_ON_OFF_WORDS } from './adjust/paused.js';
+import { heldBack, holdsWords, keepsNothingFor, type HeldBack, type HoldsCause } from './ledger-holds.js';
 import { pausedRow } from './ledger-paused.js';
 import { openRounds, phaseDue, receiptsOfLine, receiptsOfSource, roundOf, roundRows, type Receipt, type RoundState } from './ledger-receipts.js';
 import type { Row } from './mask.js';
@@ -328,6 +329,9 @@ export interface PostingCall {
    * row as it is, in the round after the one given back.
    */
   repost?: 'back' | 'again' | undefined;
+  /** With `repost`: whether the row goes on standing where the rule posts, and whether it stood there before the change (see `ledger-holds.ts`). */
+  goesOn?: boolean | undefined;
+  stood?: boolean | undefined;
 }
 
 /** One row of a create with child rows: the root first. */
@@ -591,10 +595,11 @@ function tableFacts(kit: LedgerKit, target: WriteTarget, ledger: ResolvedLedger,
 const LEAVE_ENDED: readonly string[] = ['closed'];
 
 /** The refusals an operator can act on: each leaves one audit row. An add-on's own "no" (out of stock) leaves none. */
-const AUDITED: ReadonlySet<string> = new Set(['planner-failed', 'too-large', 'add-on-unavailable', 'hooked', 'guarded']);
+const AUDITED: ReadonlySet<string> = new Set(['planner-failed', 'too-large', 'add-on-unavailable', 'add-on-holds', 'hooked', 'guarded']);
 
 const callKey = (call: { posting: { id: string }; phase: string; role?: string; late?: boolean | undefined; repost?: string | undefined }): string =>
   `${call.posting.id}|${call.phase}|${call.role ?? 'source'}${call.late === true ? '|late' : ''}${call.repost === undefined ? '' : `|${call.repost}`}`;
+const isHolds = (error: unknown): boolean => error instanceof PostingRefusedError && (error.details as { reason?: unknown } | undefined)?.reason === 'add-on-holds';
 const NUMBER = /^-?\d+(\.\d+)?$/;
 /** Whether a value sent is the value stored: a number is the same number however many zeros it is written with. */
 const unchanged = (stored: unknown, sent: unknown): boolean =>
@@ -676,6 +681,28 @@ export function createLedgerWriter(kit: LedgerKit) {
     }
   }
 
+  /** The refusal of a change for the sake of an add-on that cannot be asked: which one it is, and what to do. */
+  function holds(target: WriteTarget, posting: DeclaredPosting, cause: HoldsCause, ledger?: ResolvedLedger): PostingRefusedError {
+    const key = posting.into.addOn;
+    const name = String((kit.ledgers?.manifestOf(target.view.connectionId, key) as { name?: unknown } | null | undefined)?.name ?? key);
+    return new PostingRefusedError(holdsWords(name, cause), { reason: 'add-on-holds', ledger: posting.into.ledger, posting: posting.id, ...(ledger === undefined ? {} : { family: ledger.refusal }), addOn: key, name, cause });
+  }
+
+  /**
+   * What a change of what a standing round read does while the add-on cannot
+   * be asked (`ledger-holds.ts`). A round given back to be posted again is
+   * planned on what it read, or not at all: a give-back nobody planned would
+   * be planned later on the row as it is by then, and take back what was
+   * never given. So where the add-on has something here the change waits for
+   * it, and only there. Null for a call that is no such change.
+   */
+  const heldBackOf = (call: PostingCall, gathered: Gathered, receipts: readonly Receipt[]): HeldBack | null => {
+    if (call.repost === undefined || call.decider !== null || call.off) return null;
+    const [line] = gathered.lines;
+    return heldBack({ posting: call.posting.id, repost: call.repost, goesOn: call.goesOn === true, stood: call.stood === true, line: line === undefined ? null : { key: line.key, ref: line.ref }, receipts });
+  };
+  const holdsCause = (call: Pick<PostingCall, 'unavailable'>): HoldsCause => (call.unavailable === 'switched-off-for-app' ? 'off' : 'away');
+
   /** The calls a write of a row fires — as a source, as the parent of lines, as a line — from what is installed as memory holds it now. */
   function callsFor(input: { target: WriteTarget; rules: TableRules | null; action: 'create' | 'update'; before: Row | null; after: Row; only?: OnePhase | undefined; dry?: boolean | undefined }): PostingCall[] {
     const scope = postingScope(input.rules);
@@ -714,7 +741,15 @@ export function createLedgerWriter(kit: LedgerKit) {
       throw refused('add-on-unavailable', null);
     }
     const calls: PostingCall[] = [];
+    const ended = input.rules?.leave === undefined ? [] : LEAVE_ENDED;
+    const stateColumn = input.rules?.states?.column;
     for (const point of fired) {
+      const goesOn = point.repost !== undefined && lineTaken(point.posting, input.after) && fired.some((other) => other.repost === 'again' && other.posting.id === point.posting.id);
+      const stood =
+        point.repost !== undefined &&
+        input.before !== null &&
+        lineTaken(point.posting, input.before) &&
+        (postStands(point.posting, input.before, stateColumn) || (stateColumn !== undefined && ended.some((state) => sameValue(state, input.before![stateColumn]))));
       // A rule lives on the table whose rows are mapped: the lines' table, for a rule through `via`.
       let link: PostingCall['link'];
       let owner = target.table;
@@ -755,13 +790,12 @@ export function createLedgerWriter(kit: LedgerKit) {
         if (state.state === 'unavailable' && state.paused === true) continue;
         // A quote is answered, not failed: there is nothing here to answer with, so it says nothing of this rule.
         if (input.dry === true) continue;
+        // A change of a row the rule had posted before, and nothing to read that by: it may be the add-on's, and nobody can tell.
+        if (point.repost !== undefined && stood) throw holds(target, point.posting, 'unread');
         throw refused('add-on-unavailable', null, { posting: point.posting.id });
       }
       // An off rule starts no round; whether one is open to give back is read under the locks. (A quote says that it is off.)
       if (state.state === 'off' && point.phase !== 'reverse' && input.dry !== true) continue;
-      // A round given back to be posted again is planned on what it read, or not at all: a give-back nobody planned would be planned
-      // later on the row as it is by then, and take back what was never given. The change waits for the add-on.
-      if (point.repost !== undefined && state.state === 'unavailable' && input.dry !== true) throw refused(state.paused === true ? 'add-on-keeps' : 'add-on-unavailable', null, { posting: point.posting.id });
       // A phase the action does not have is asked of nobody.
       if (only !== undefined && !state.action.phases.includes(point.phase)) continue;
       calls.push({
@@ -780,6 +814,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         again: only?.again,
         kept: only?.kept,
         repost: point.repost,
+        ...(point.repost === undefined ? {} : { goesOn, stood }),
       });
     }
     return calls;
@@ -930,12 +965,13 @@ export function createLedgerWriter(kit: LedgerKit) {
     const judged = new Set<string>();
     for (const call of calls) {
       // An action that narrows the ledger's list writes only those tables: the others are not in its way.
+      // (Asked of nobody, a call writes its receipt and nothing else.)
       const narrowed = call.action.writes === undefined ? null : new Set(call.action.writes);
       for (const [tableId, scope] of [...call.ledger.writes, [call.ledger.receipts.id, null] as const]) {
         const written = tables.get(tableId) ?? (await kit.withRights({ ...target, table: target.view.table(tableId) }));
         tables.set(tableId, written);
         const once = `${call.ledger.id}\u0000${tableId}`;
-        if (scope === null || judged.has(once) || (narrowed !== null && !narrowed.has(call.ledger.refOf(tableId)))) continue;
+        if (scope === null || call.decider === null || judged.has(once) || (narrowed !== null && !narrowed.has(call.ledger.refOf(tableId)))) continue;
         judged.add(once);
         await refuseUnwritable(call, written, scope, context);
       }
@@ -1254,6 +1290,27 @@ export function createLedgerWriter(kit: LedgerKit) {
     }
     return outcomes;
 
+    /**
+     * The receipts of a row whose add-on cannot be asked. Its tables may be
+     * gone, or closed to this connection: then nobody can tell what it has. A
+     * row its rule never posted goes through (null); any other is refused.
+     */
+    async function receiptsOrNone(db: Db, call: PostingCall, source: { table: string; row: string }, quoted: boolean): Promise<Receipt[] | null> {
+      const point = sql.raw(`adminium_read_${String((plans = (plans + 1) % 1_000_000))}`);
+      await sql`savepoint ${point}`.execute(db);
+      try {
+        const found = await receiptsOfSource(db, call.ledger, source);
+        await sql`release savepoint ${point}`.execute(db);
+        return found;
+      } catch (error) {
+        if (!unreadable(error)) throw error;
+        await sql`rollback to savepoint ${point}`.execute(db);
+        await sql`release savepoint ${point}`.execute(db);
+        if (call.stood !== true || quoted) return null;
+        throw holds(target, call.posting, 'unread', call.ledger);
+      }
+    }
+
     /** One call: what it did, or null when it had nothing to do. */
     async function runOne(job: Job): Promise<PostedOutcome | null> {
       const { call } = job;
@@ -1280,7 +1337,8 @@ export function createLedgerWriter(kit: LedgerKit) {
       const source = { table: gathered.source.ref, row: gathered.source.key };
       // Receipts first: the first statement on one of the add-on's tables — a change of those tables now waits for this save — and only
       // then is the add-on asked about once more: an update that began in another process before that read is seen here.
-      const receipts = await receiptsOfSource(trx, ledger, source);
+      const receipts = call.repost !== undefined && call.decider === null && !call.off ? await receiptsOrNone(trx, call, source, dry) : await receiptsOfSource(trx, ledger, source);
+      if (receipts === null) return null;
       const now = await ledgers.versionNow(ledger.addOn, target.view.connectionId);
       if (call.decider !== null && (now === null || now.status !== 'installed' || now.version !== call.decider.version)) {
         if (dry) return answer({ state: 'unavailable', reason: 'add-on-unavailable' });
@@ -1288,6 +1346,10 @@ export function createLedgerWriter(kit: LedgerKit) {
       }
       // Switched off: nothing new starts. A round that is open is still given back.
       if (call.off && phase !== 'reverse') return dry ? answer({ state: 'ok', reason: 'switched-off' }) : null;
+      // It cannot be asked, and the row changes under what it was given: refused where it has something here, and nowhere else.
+      const change = heldBackOf(call, gathered, receipts);
+      if (change === 'holds') throw holds(target, posting, holdsCause(call), ledger);
+      if (change === 'leave') return dry ? answer({ state: 'ok' }, { source }) : null;
       const settings = settingsOf.get(ledger.addOn) ?? (await ledgerSettings(ledger, trx));
       settingsOf.set(ledger.addOn, settings);
       const due = dueLines(call, gathered, receipts, settings, target);
@@ -1504,7 +1566,10 @@ export function createLedgerWriter(kit: LedgerKit) {
         // Something new is taken only when every row it would take from says it may be taken unasked.
         if (phase !== 'reverse') {
           if (call.action.unavailable === undefined) throw refused('add-on-unavailable', call);
-          if (!allowed(await readOrRefuse(trx, call, { lines, source, settings, receiptIds: [], ...usesRead(uses) }))) throw refused('add-on-unavailable', call);
+          const reads = await readOrRefuse(trx, call, { lines, source, settings, receiptIds: [], ...usesRead(uses) });
+          // What the row hands over is on none of the add-on's own lists: asked, it would take nothing. Saved as if it were not there.
+          if (asked.every((entry) => entry.round.reserved === null && entry.pending === undefined) && keepsNothingFor(call.action, reads)) return dry ? answer({ state: 'ok' }, { source }) : outcome.lines.length === 0 ? null : outcome;
+          if (!allowed(reads)) throw refused('add-on-unavailable', call);
         }
         // A quote says so: whether the save would go through unasked is the save's to find.
         if (dry) return phase === 'reverse' ? answer({ state: 'ok' }, { source }) : answer({ state: 'unavailable', reason: 'add-on-unavailable' }, { source });
@@ -1950,7 +2015,10 @@ export function createLedgerWriter(kit: LedgerKit) {
     const ledgers = kit.ledgers;
     if (scope === null || ledgers === undefined) return [];
     const { target } = input;
-    const crossed = firedPoints(scope, input.before, input.row, 'update', input.rules?.states?.column).some((point) => point.phase === 'post' && point.role !== 'line');
+    const crossed = firedPoints(scope, input.before, input.row, 'update', input.rules?.states?.column).some(
+      // (Posted again where it stood already: no point is crossed.)
+      (point) => point.phase === 'post' && point.role !== 'line' && !(point.repost === 'again' && postStands(point.posting, input.before, input.rules?.states?.column)),
+    );
     if (!crossed) return [];
     const source = { table: ledgers.refOf(target.view.connectionId, target.table.id), row: keyText(target.table, input.row) };
     const seen = new Set<string>();
@@ -2093,10 +2161,28 @@ export function createLedgerWriter(kit: LedgerKit) {
       try {
         calls = callsFor({ target, rules, action: action === 'create' ? 'create' : 'update', before, after });
       } catch (error) {
+        if (isHolds(error)) throw error;
         if (error instanceof PostingRefusedError) return String((error.details as { posting?: string } | undefined)?.posting ?? '');
         throw error;
       }
       for (const call of calls) {
+        if (call.repost !== undefined && call.decider === null && !call.off && before !== null) {
+          // Nobody to ask: only a row the add-on has something on is in the way, and that is said as what it is.
+          const gathered = await gather(target.db, call, target, postedFrom(call, before, after), false);
+          if (gathered === null || gathered.source.key === '') continue;
+          let receipts: Receipt[];
+          try {
+            receipts = await receiptsOfSource(target.db, call.ledger, { table: gathered.source.ref, row: gathered.source.key });
+          } catch (error) {
+            if (!unreadable(error)) throw error;
+            if (call.stood !== true) continue;
+            throw holds(target, call.posting, 'unread', call.ledger);
+          }
+          const change = heldBackOf(call, gathered, receipts);
+          if (change === 'holds') throw holds(target, call.posting, holdsCause(call), call.ledger);
+          if (change === 'leave' || (call.repost === 'back' && !gathered.lines.some((line) => phaseDue(roundOf(receipts, call.posting.id, line.key, line.ref), 'reverse')))) continue;
+          return call.posting.id;
+        }
         // Given back to be posted again: only a round that is open has anything to give, and nothing posts again without one standing.
         if (call.repost === 'back' && before !== null) {
           const gathered = await gather(target.db, call, target, before, false);
@@ -2131,7 +2217,15 @@ export function createLedgerWriter(kit: LedgerKit) {
         continue;
       }
       if (action === 'update') {
-        const posting = await fires(stored, { ...stored, ...row.values });
+        let posting: string | null;
+        try {
+          posting = await fires(stored, { ...stored, ...row.values });
+        } catch (error) {
+          // (An import leaves that row as it is, says so, and goes on.)
+          if (!isHolds(error) || input.context.origin !== 'import') throw error;
+          out.push({ row: { code: 'add-on-holds' } });
+          continue;
+        }
         if (posting !== null) {
           out.push(stop(posting));
           continue;

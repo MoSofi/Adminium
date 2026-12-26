@@ -28103,6 +28103,18 @@
     "srcHash": "3640a289846c",
     "status": "mt"
   },
+  "errors.POSTING_REASON.add-on-holds": {
+    "status": "mt",
+    "srcHash": "abe188980d42"
+  },
+  "errors.POSTING_REASON.add-on-holds-away": {
+    "status": "mt",
+    "srcHash": "929ad0badafb"
+  },
+  "errors.POSTING_REASON.add-on-holds-unread": {
+    "status": "mt",
+    "srcHash": "ba2e625d2748"
+  },
   "errors.POSTING_REASON.add-on-keeps": {
     "status": "mt",
     "srcHash": "19f849b3bd5c"

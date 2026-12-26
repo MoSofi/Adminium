@@ -12,7 +12,7 @@ import { DECIDER_OUTSIDE_MAX } from '../src/add-ons/decide.js';
 import { PostingRefusedError, TOO_MUCH_WORDS, ValidationFailedError } from '../src/errors.js';
 import { forcedOut, publicLeft } from '../src/crud/ledger-write.js';
 import { cardInputs, guessRung, treeRung, typesCard, writeRung } from '../src/routes/public/code-guesses.js';
-import { cardMiss, publicLedgerRefusal, publicPostings } from '../src/routes/public/ledger-refusals.js';
+import { cardMiss, publicLedgerRefusal, publicPostings, SWITCHED_OFF_WORDS } from '../src/routes/public/ledger-refusals.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { DESK, GUEST, ledgerWorld, refusal, type LedgerWorld } from './ledger.helpers.js';
 
@@ -47,6 +47,13 @@ describe('a ledger\'s refusal, as a customer hears it', () => {
     expect(publicLedgerRefusal(no({ reason: 'out-of-stock' }))).toEqual({ code: null });
     expect(publicLedgerRefusal(new ValidationFailedError('x', {}))).toBeNull();
     expect(publicLedgerRefusal(new Error('x'))).toBeNull();
+  });
+
+  it('a change that waits for an add-on is said as such, and never which add-on', () => {
+    const error = no({ reason: 'add-on-holds', family: 'stock', ledger: 'stops', posting: 'address', addOn: 'parcels', name: 'Parcels', cause: 'off' });
+    expect(publicLedgerRefusal(error)).toEqual({ code: null, params: { reason: 'add-on-holds' } });
+    expect(SWITCHED_OFF_WORDS['add-on-holds']).toBe('This cannot be changed at the moment. Please try again later, or ask us.');
+    expect(JSON.stringify(publicPostings([{ ledger: 'stops', family: 'stock', quote: { state: 'refused', reason: 'add-on-holds' } }]))).not.toMatch(/parcels|off"/i);
   });
 
   it('a quote says of each ledger whether it would go through — refused, only what a save would say', () => {
