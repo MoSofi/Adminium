@@ -1045,8 +1045,8 @@ GET /api/v1/leave/{connectionId}/accountant-report/{id}/download
 GET /api/v1/ledgers/{addOn}/{ledger}/postings
 GET /api/v1/ledgers/{addOn}/{ledger}/sources
 POST /api/v1/ledgers/{addOn}/{ledger}/make-items
-POST /api/v1/ledgers/{addOn}/{ledger}/proofs/lift
 GET /api/v1/ledgers/waiting
+POST /api/v1/ledgers/{addOn}/{ledger}/proofs/lift
 POST /api/v1/ledgers/{addOn}/{ledger}/catch-up
 POST /api/v1/ledgers/{addOn}/{ledger}/close
 POST /api/v1/ledgers/{addOn}/{ledger}/again
