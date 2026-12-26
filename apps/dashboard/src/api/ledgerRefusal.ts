@@ -17,7 +17,7 @@ import { ApiError } from '../app/api.js';
 import { t } from '../i18n/t.js';
 
 /** The sentence for a reason a ledger refused with, or null for a word this build does not know. */
-export function ledgerRefusalText(reason: unknown, details: { waiting?: unknown } = {}): string | null {
+export function ledgerRefusalText(reason: unknown, details: { waiting?: unknown; name?: unknown; cause?: unknown } = {}): string | null {
   switch (reason) {
     case 'out-of-stock':
       return t('errors:POSTING_REASON.out-of-stock', 'There is not enough of this left.');
@@ -55,6 +55,12 @@ export function ledgerRefusalText(reason: unknown, details: { waiting?: unknown 
       return t('errors:POSTING_REASON.add-on-off', 'The add-on behind this is switched off right now, so nothing new of it can be used here.');
     case 'add-on-keeps':
       return t('errors:POSTING_REASON.add-on-keeps', 'This keeps what it has from an add-on that is switched off right now. It can still be paid or cancelled, but not changed like this until the add-on is on again.');
+    case 'add-on-holds': {
+      const name = typeof details.name === 'string' && details.name !== '' ? details.name : 'Add-on';
+      if (details.cause === 'away') return t('errors:POSTING_REASON.add-on-holds-away', 'The add-on “{name}” has something of its own on this row and cannot be asked right now. Add-ons in Studio says what it needs. Save this again after that.', { name });
+      if (details.cause === 'unread') return t('errors:POSTING_REASON.add-on-holds-unread', 'Nobody can tell right now whether the add-on “{name}” has something of its own on this row, so this was not saved. Add-ons in Studio says what it needs. Save this again after that.', { name });
+      return t('errors:POSTING_REASON.add-on-holds', 'The add-on “{name}” has something of its own on this row and is switched off here. Switch it on first, then save this again.', { name });
+    }
     case 'planner-failed':
       return t('errors:POSTING_REASON.planner-failed', 'The add-on this depends on did not answer as it should, so nothing was saved.');
     case 'too-large':
@@ -185,7 +191,7 @@ export function inReadersWords(error: unknown): unknown {
     return new ApiError(error.status, error.code, words, error.requestId, error.details);
   }
   if (!(error instanceof ApiError) || error.code !== 'POSTING_REFUSED') return error;
-  const details = (error.details ?? {}) as { reason?: unknown; waiting?: unknown };
+  const details = (error.details ?? {}) as { reason?: unknown; waiting?: unknown; name?: unknown; cause?: unknown };
   const said = ledgerRefusalText(details.reason, details) ?? t('errors:POSTING_REFUSED', 'This could not be saved: the add-on that keeps its records refused it.');
   return new ApiError(error.status, error.code, said, error.requestId, error.details);
 }

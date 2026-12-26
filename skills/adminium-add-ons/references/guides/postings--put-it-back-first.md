@@ -46,9 +46,10 @@ old group and puts them in the new one.
   on the row as it was, and posts nothing.
 - A change while the row does not stand where the rule posts gives back a round still open, and
   posts nothing.
-- While the add-on cannot answer, such a change is refused
-  `409 POSTING_REFUSED {reason: "add-on-unavailable"}`: a give-back worked out later would be
-  worked out on the new values. A rule switched off by the owner only gives back.
+- While the add-on is switched off or cannot answer, such a change is refused only where the add-on
+  has something of its own on that very row: `409 POSTING_REFUSED {reason: "add-on-holds"}`, with the
+  add-on's name and what to do ([below](https://docs.adminium.dev/guides/apps/postings/#a-row-changed-meanwhile)). A rule switched off by the owner
+  only gives back.
 - A write of many rows is refused `one-at-a-time` when it would post again, as any write that
   posts is.
 

@@ -85,12 +85,22 @@ describe('a save a ledger refused', () => {
   });
 
   it('has a sentence for every reason a ledger or Adminium gives', () => {
-    const reasons = ['out-of-stock', 'expired', 'needs-batch', 'not-valid', 'inactive', 'void', 'empty', 'used-up', 'over-limit', 'needs-customer', 'refund-over', 'not-allowed', 'mapped-changed', 'receipt-open', 'one-at-a-time', 'add-on-unavailable', 'add-on-off', 'add-on-keeps', 'planner-failed', 'too-large', 'too-much', 'rows-waiting', 'hooked', 'guarded', 'card-pays-card', 'too-many-tries'];
+    const reasons = ['out-of-stock', 'expired', 'needs-batch', 'not-valid', 'inactive', 'void', 'empty', 'used-up', 'over-limit', 'needs-customer', 'refund-over', 'not-allowed', 'mapped-changed', 'receipt-open', 'one-at-a-time', 'add-on-unavailable', 'add-on-off', 'add-on-keeps', 'planner-failed', 'too-large', 'too-much', 'rows-waiting', 'hooked', 'guarded', 'card-pays-card', 'too-many-tries', 'add-on-holds'];
     const said = reasons.map((reason) => ledgerRefusalText(reason));
     expect(said.every((text) => typeof text === 'string' && text.length > 0)).toBe(true);
     expect(new Set(said).size).toBe(reasons.length);
     expect(ledgerRefusalText('nothing-known')).toBeNull();
     expect(ledgerRefusalText(undefined)).toBeNull();
+  });
+
+  it('names the add-on that has something on a row, and says what to do about it', () => {
+    const said = ['off', 'away', 'unread'].map((cause) => ledgerRefusalText('add-on-holds', { name: 'Parcels', cause }));
+    expect(said).toEqual([
+      'The add-on “Parcels” has something of its own on this row and is switched off here. Switch it on first, then save this again.',
+      expect.stringMatching(/^The add-on “Parcels” has something .* cannot be asked right now\. Add-ons in Studio says what it needs\./),
+      expect.stringMatching(/^Nobody can tell right now whether the add-on “Parcels” has something/),
+    ]);
+    expect((inReadersWords(new ApiError(409, 'POSTING_REFUSED', 'x', 'r', { reason: 'add-on-holds', name: 'Parcels', cause: 'off' })) as ApiError).message).toBe(said[0]);
   });
 
   it('has a sentence for every reason a price is refused with, naming the figure the server gave', () => {

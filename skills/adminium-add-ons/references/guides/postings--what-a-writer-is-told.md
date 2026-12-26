@@ -10,6 +10,7 @@
 | | `mapped-changed`, `receipt-open` | put it back first |
 | | `one-at-a-time` | this way of writing cannot post: save the row by itself |
 | | `add-on-unavailable` | the add-on cannot be asked now |
+| | `add-on-holds` | the add-on cannot be asked now and has something of its own on this row: `name` says which one, `cause` why |
 | | `add-on-off`, `add-on-keeps` | the owner switched it off for the app: nothing new of it is put on, and what a row has of it stays |
 | | `rows-waiting` | rows saved without the add-on's answer are worked out before this one (a stock count): try again in a moment |
 | | `too-much` | a save from outside hands over more than one save may: make it smaller, or send it in two parts |

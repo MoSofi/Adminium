@@ -155,9 +155,10 @@ old group and puts them in the new one.
   on the row as it was, and posts nothing.
 - A change while the row does not stand where the rule posts gives back a round still open, and
   posts nothing.
-- While the add-on cannot answer, such a change is refused
-  `409 POSTING_REFUSED {reason: "add-on-unavailable"}`: a give-back worked out later would be
-  worked out on the new values. A rule switched off by the owner only gives back.
+- While the add-on is switched off or cannot answer, such a change is refused only where the add-on
+  has something of its own on that very row: `409 POSTING_REFUSED {reason: "add-on-holds"}`, with the
+  add-on's name and what to do ([below](#a-row-changed-meanwhile)). A rule switched off by the owner
+  only gives back.
 - A write of many rows is refused `one-at-a-time` when it would post again, as any write that
   posts is.
 
@@ -361,6 +362,29 @@ A save let through unasked leaves a receipt marked as waiting. Nothing is taken 
 yet. The add-on's rules page says how many wait and offers **Record them now**, which works them
 out oldest first once the add-on can answer.
 
+A row that hands over a thing the add-on keeps nothing for (a product on none of its lists) is saved
+with no receipt, whatever the add-on's state: asked, it would take nothing. Adminium reads that from
+the add-on's own tables, where the action says how it finds the thing by the row handed over.
+
+### A row changed meanwhile
+
+A rule with [`onChange: "repost"`](#posted-again-on-a-change) moves what the add-on has when
+the row changes. While the add-on cannot be asked, nothing can be moved:
+
+| The row | A change of what the rule reads |
+|---|---|
+| is left out by the rule, does not stand where it posts, or stood there and was never posted | saved, with no receipt |
+| was posted without an answer, and its receipt still waits | saved. The receipt waits on and is worked out once, on what the row says by then |
+| has something of the add-on's: rows behind an open round, or a give-back that still waits | refused `add-on-holds`. Nothing else about the row is held up |
+| comes under the rule by this very change | something new: what the table above says |
+
+The refusal names the add-on (`name`) and why it cannot be asked (`cause`): `off`, the owner switched
+it off for the app and can switch it on again; `away`, it is being updated or its files are missing;
+`unread`, its tables cannot be read, so nobody can tell what it has. In the last case a row the rule
+never took is still saved. Removed or disconnected, an add-on is in nobody's way. A guest hears that
+this cannot be changed at the moment, and not which add-on it is. (Adminium 0.4.17. Before, every
+change of a column such a rule reads was refused.)
+
 A rule that names something the add-on does not have — an action or an input from another
 version, a column that is gone — cannot answer either. It is listed as unavailable on the rules
 page and never half-run.
@@ -443,6 +467,7 @@ hour, is not lifted: it ends by itself.
 | | `mapped-changed`, `receipt-open` | put it back first |
 | | `one-at-a-time` | this way of writing cannot post: save the row by itself |
 | | `add-on-unavailable` | the add-on cannot be asked now |
+| | `add-on-holds` | the add-on cannot be asked now and has something of its own on this row: `name` says which one, `cause` why |
 | | `add-on-off`, `add-on-keeps` | the owner switched it off for the app: nothing new of it is put on, and what a row has of it stays |
 | | `rows-waiting` | rows saved without the add-on's answer are worked out before this one (a stock count): try again in a moment |
 | | `too-much` | a save from outside hands over more than one save may: make it smaller, or send it in two parts |

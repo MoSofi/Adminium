@@ -16,7 +16,9 @@
  * And two that are the shop's own choice and give nothing away, whatever was
  * typed: discounts, cards and packs are SWITCHED OFF right now, so nothing
  * new of them is taken (`add-on-off`); or what the row has of them STAYS as
- * it is, so this change has to wait (`add-on-keeps`).
+ * it is, so this change has to wait (`add-on-keeps`). So does a change of
+ * something an add-on follows (a parcel already on a round) while that
+ * add-on cannot be asked (`add-on-holds`): never which add-on.
  *
  * Two more are said, because the customer can act on them: a save that hands
  * over more than one may ({@link TOO_MUCH_WORDS}: smaller, or in two parts),
@@ -40,10 +42,12 @@ export type PublicLedgerRefusal =
   | { code: 'PUBLIC_SLOT_BUSY'; params: Record<string, never> }
   | { code: null; params?: { reason: string } };
 
-/** What a customer is told while the owner has the add-on behind discounts, cards and packs switched off. */
+/** What a customer is told while an add-on is switched off or cannot be asked, and this would need it. */
 export const SWITCHED_OFF_WORDS: Readonly<Record<string, string>> = {
   'add-on-off': 'Discount codes, gift cards and packs are switched off right now, so none can be used or bought here.',
   'add-on-keeps': 'What was taken off here stays as it is right now, so this cannot be changed at the moment. Please try again later.',
+  // (Which add-on it is, is the shop's business.)
+  'add-on-holds': 'This cannot be changed at the moment. Please try again later, or ask us.',
 };
 
 /** A row's place in a create with child rows, as a customer is told it. */

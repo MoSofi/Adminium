@@ -19,6 +19,7 @@ or Adminium on its behalf, said no. Nothing was saved. `details.reason` says why
 | `add-on-unavailable` | the add-on cannot be asked now, or the rule names something it does not have | `ledger`?, `posting`? |
 | `add-on-off` | the add-on lowers prices and its owner switched it off for the app: this would put something new of it on the row | `column`?, `ledger`?, `posting`?, `line`?, `path`? |
 | `add-on-keeps` | the same, and the row has something of the add-on already that this change would need worked out again | `column`?, `posting`? |
+| `add-on-holds` | the add-on cannot be asked now and has something of its own on this row, which the change would have to move ([more](https://docs.adminium.dev/guides/apps/postings/#a-row-changed-meanwhile), Adminium 0.4.17) | `ledger`, `posting`, `addOn`, `name`: the add-on's name, `cause`: `off`, `away` or `unread` |
 | `card-pays-card` | a line of the same order forbids it | `posting` |
 | `rows-waiting` | a save that needs everything before it worked out first (a stock count, [`settledFirst`](https://docs.adminium.dev/reference/manifest/#ledgers)) came while rows saved without the add-on's answer still wait. Try again in a moment; **Studio → Add-ons** shows what waits (Adminium 0.4.17) | `ledger`, `posting`, `waiting`: how many |
 | `too-much` | a save by a guest, a customer or a public key would hand an add-on's code more than 640 KB: refused before the code runs (Adminium 0.4.17) | `ledger`?, `posting`? |

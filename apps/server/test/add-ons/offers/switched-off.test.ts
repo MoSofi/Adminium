@@ -125,4 +125,26 @@ describe.each(LEGS)('gift cards while Offers is switched off — %s', (dialect, 
     await recordNow();
     expect(await balance(card.id)).toBe('40.00');
   });
+
+  it.skipIf(!run)('a member who has a place in a group is not moved while it is off, and the refusal says so by name; one who has none is', async () => {
+    const [gold, silver] = [await w.insert('offers_groups', { name: 'Gold' }), await w.insert('offers_groups', { name: 'Silver' })];
+    const member = async (email: string, group: number | null) => Number((await w.create('shop_members', { email, offers_group: group, counts: 1 }))['id']);
+    const places = async (email: string) => (await w.all('offers_group_members', `email = '${email}'`)).filter((row) => row['active'] === true || Number(row['active']) === 1).map((row) => Number(row['group_id']));
+    const [ivy, cal] = [await member('ivy@example.com', gold), await member('cal@example.com', null)];
+    expect(await places('ivy@example.com')).toEqual([gold]);
+    await whileOff(async () => {
+      const told = await refused(w.update('shop_members', ivy, { email: 'ivy.new@example.com' }));
+      expect(told.details).toMatchObject({ reason: 'add-on-holds', addOn: OFFERS, name: 'Offers & gift cards', cause: 'off' });
+      expect(told.message).toBe('The add-on “Offers & gift cards” has something of its own on this row and is switched off here. Switch it on first, then save this again.');
+      // Another group is a row of the add-on's own picked while it is off: refused before that, as for everyone.
+      expect((await refused(w.update('shop_members', ivy, { offers_group: silver }))).details).toEqual({ reason: 'add-on-off', column: 'offers_group' });
+      await w.update('shop_members', ivy, { note: 'called' });
+      // In no group: nothing of the add-on's.
+      await w.update('shop_members', cal, { email: 'cal.new@example.com' });
+    });
+    expect(await places('ivy@example.com')).toEqual([gold]);
+    await w.update('shop_members', ivy, { email: 'ivy.new@example.com', offers_group: silver });
+    expect(await places('ivy@example.com')).toEqual([]);
+    expect(await places('ivy.new@example.com')).toEqual([silver]);
+  });
 });

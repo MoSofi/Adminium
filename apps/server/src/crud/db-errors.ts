@@ -72,6 +72,13 @@ function columnIn(table: ResolvedTable, name: string | null | undefined): string
   return table.columns.has(name) ? name : null;
 }
 
+const UNREADABLE: ReadonlySet<string> = new Set(['42P01', '42703', '42501', '3F000', 'ER_NO_SUCH_TABLE', 'ER_BAD_TABLE_ERROR', 'ER_BAD_FIELD_ERROR', 'ER_TABLEACCESS_DENIED_ERROR', 'ER_COLUMNACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR']);
+/** Whether a read failed because the table is not there, is not as it was, or is closed to this connection: no wait mends it. */
+export function unreadable(error: unknown): boolean {
+  const { code, message } = (error ?? {}) as DriverError;
+  return UNREADABLE.has(textOf(code)) || (textOf(code) === 'SQLITE_ERROR' && /^no such (table|column)/.test(textOf(message)));
+}
+
 function escapeForRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

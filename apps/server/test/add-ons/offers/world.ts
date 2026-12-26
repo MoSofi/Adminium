@@ -41,7 +41,7 @@ export function shopManifest(): Doc {
     license: 'MIT',
     description: { key: 'mft.shop.desc', fallback: 'A shop that takes offers and gift cards.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.18', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: '0.4.0-rc.15', engines: ['postgres', 'mysql', 'sqlite'] },
     pages: [{ ref: 'shop-orders', template: 'page-crud', title: { key: 'mft.shop.page.orders', fallback: 'Orders' }, nav: { group: 'manage', icon: 'list', order: 1 }, bindings: { main: 'orders' } }],
     frontends: [{ side: 'staff', kind: 'none' }],
     addOns: {
@@ -132,6 +132,14 @@ export function shopManifest(): Doc {
             link('sold_voucher_id', 'vouchers'),
             { ref: 'tax_later', type: 'bool', default: false, nullable: true },
           ],
+        },
+        {
+          // group-member@1: a member is in the group while the membership counts, and moves with it.
+          ref: 'members',
+          postings: [
+            { id: 'member-price', into: into('group-member'), only: { column: 'offers_group', set: true }, post: { on: { column: 'counts', in: [1] } }, reverse: { on: { column: 'counts', in: [0], from: [1] } }, map: { group: 'offers_group', email: 'email' }, onChange: 'repost' },
+          ],
+          columns: [pk, text('email', 200, { nullable: true }), link('offers_group', 'groups'), { ref: 'counts', type: 'int', default: 1 }, text('note', 80, { nullable: true })],
         },
         {
           ref: 'order_codes',

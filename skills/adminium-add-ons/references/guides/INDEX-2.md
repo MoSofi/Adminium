@@ -4,7 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
-| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 2264 |
+| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 2395 |
 | `references/guides/inventory--overview.md` | The Inventory add-on | 667 |
 | `references/guides/inventory--places-stock-and-batches.md` | Places, stock and batches | 1160 |
 | `references/guides/inventory--receiving.md` | Receiving | 1102 |

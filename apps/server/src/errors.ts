@@ -394,6 +394,8 @@ export const POSTING_ENGINE_REASONS = [
   'add-on-off',
   // …and a row that has something of it keeps it, so what only the add-on could work out again is not changed.
   'add-on-keeps',
+  // An add-on that cannot be asked has something of its own on the row, and this change would leave it behind.
+  'add-on-holds',
   // The row's posting is still open: put it back first.
   'receipt-open',
   // A door that writes many rows at once cannot post: change the rows one at a time.
@@ -442,6 +444,10 @@ export class PostingRefusedError extends AppError {
       retryAfterSeconds?: number;
       /** Which public answer the ledger's own refusals become. */
       family?: 'stock' | 'value';
+      /** Which add-on has something on the row, and why it cannot be asked (`add-on-holds`). */
+      addOn?: string;
+      name?: string;
+      cause?: 'off' | 'away' | 'unread';
     },
   ) {
     super(409, 'POSTING_REFUSED', message, details);
