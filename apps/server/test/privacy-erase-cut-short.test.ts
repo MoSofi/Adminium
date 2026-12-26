@@ -70,7 +70,8 @@ describe.each(LEGS)('an erasure cut short — %s', (dialect, available) => {
     // Nothing of them is readable in what was written down.
     const [open, ...more] = await plans();
     expect(more).toEqual([]);
-    expect(JSON.stringify(open!.payload)).not.toMatch(/sam/i);
+    // Sealed text holds any three letters by chance, and never an "@".
+    expect(JSON.stringify(open!.payload)).not.toMatch(/sam@/i);
     // The page says that one is unfinished, by either address.
     for (const address of ['sam@home.example', 'sam@work.example']) expect((await w.post('find', { address })).data['unfinished'], address).toBe(true);
     expect((await w.post('find', { address: 'nobody@home.example' })).data['unfinished']).toBe(false);
