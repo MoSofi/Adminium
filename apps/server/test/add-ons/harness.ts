@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { parseDatabaseModel } from '@adminium/engine';
 import { overridesRepo, snapshotsRepo } from '@adminium/meta';
 
-import { loadDecider } from '../../src/add-ons/decide.js';
+import { loadDecider, type InstalledDecider } from '../../src/add-ons/decide.js';
 import { keepAddOnInstalls } from '../../src/apps/table-ref.js';
 import { applyOverrides } from '../../src/connections/effective-schema.js';
 import { SnapshotView } from '../../src/crud/identifiers.js';
@@ -27,7 +27,8 @@ import type { WriteContext, WriteTarget } from '../../src/crud/write-context.js'
 import { createWriteService } from '../../src/crud/write-service.js';
 import { writeStores } from '../../src/crud/write-stores.js';
 import { normalizeWriteValue } from '../../src/crud/write-values.js';
-import { createLedgerRuntime, type LedgerRefusal, type LedgerRuntimeDeps } from '../../src/ledgers/registry.js';
+import { settleFirst } from '../../src/ledgers/catch-up.js';
+import { createLedgerRuntime, type LedgerRefusal, type LedgerRuntime, type LedgerRuntimeDeps } from '../../src/ledgers/registry.js';
 import { addOnHarness, type Dialect, type Harness, type HarnessOptions } from '../app-add-ons.helpers.js';
 
 type Doc = Record<string, unknown>;
@@ -139,6 +140,9 @@ export interface Writing extends Installed {
   refused: LedgerRefusal[];
   /** The write service itself, for what writes on its own (an automation's step). */
   writes: ReturnType<typeof createWriteService>;
+  target(ref: string): WriteTarget;
+  /** What answers for the add-on here, and the same with other code in its place (null: none loaded). */
+  answering(decider?: InstalledDecider | null): { ledgers: LedgerRuntime; writes: ReturnType<typeof createWriteService> };
 }
 
 /**
@@ -165,6 +169,7 @@ export async function writing(installed: Installed): Promise<Writing> {
   const decider = loadDecider({ key: addOn.key, version: addOn.version, path: server[0], bytes: Buffer.from(server[1], 'utf8') });
   const installs = keepAddOnInstalls(h.meta, async () => model);
   const deps: LedgerRuntimeDeps = {
+    settle: (view, ledger, options) => settleFirst({ meta: h.meta, manager: h.manager, viewFor: async () => view, ledgers: runtime, writes }, view, ledger, options),
     installs: () => installs.current(),
     refresh: () => installs.fresh(),
     decider: (key) => (key === addOn.key ? decider : null),
@@ -189,6 +194,16 @@ export async function writing(installed: Installed): Promise<Writing> {
     one,
     refused,
     writes,
+    target,
+    answering(other = decider) {
+      const ledgers = createLedgerRuntime({
+        ...deps,
+        decider: (key) => (key === addOn.key ? other : null),
+        settle: (view, ledger, options) => settleFirst({ meta: h.meta, manager: h.manager, viewFor: async () => view, ledgers, writes: own }, view, ledger, options),
+      });
+      const own = createWriteService({ ...writeStores(h.meta), ledgers, rolesOf: async () => 'any' });
+      return { ledgers, writes: own };
+    },
     storedName: (ref) => runtime.refOf(h.connectionId, idOf(ref)),
     async create(ref, values, context = DESK) {
       const at = target(ref);

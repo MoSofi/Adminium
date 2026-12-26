@@ -37,8 +37,8 @@
 | `references/guides/add-ons-with-tables--starting-rows.md` | Starting rows | 525 |
 | `references/guides/add-ons-with-tables--updating.md` | Updating | 1469 |
 | `references/guides/add-ons-with-tables--removing.md` | Removing | 691 |
-| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 3757 |
-| `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2313 |
+| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 6918 |
+| `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2331 |
 | `references/guides/add-ons-with-tables--a-panel-on-another-table-s-record.md` | A panel on another table's record | 775 |
 | `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 3613 |
 | `references/guides/add-ons-with-tables--a-table-only-named-roles-read.md` | A table only named roles read | 3098 |

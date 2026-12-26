@@ -6,7 +6,7 @@ An add-on that keeps designs may answer the question an order line asks before i
 does this design stand, and which priced features does it use? It declares
 [`addOn.checker`](https://docs.adminium.dev/reference/manifest/#the-design-question) and provides the contract
 `design-check`, version 1, as one more method of the same kind of file: `module.exports = { check }`,
-pure, at most 250 ms, run only from a package this server can vouch for. An app asks it with a
+pure, at most 250 ms of computing time, run only from a package this server can vouch for. An app asks it with a
 [`check`](https://docs.adminium.dev/reference/manifest/#a-design-an-add-on-checks) rule on its order lines.
 
 `check(input)` is called once for the save's lines (and once for the dry run, the same way):

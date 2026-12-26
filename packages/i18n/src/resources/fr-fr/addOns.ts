@@ -150,5 +150,16 @@ export default {
       "title": "Des saisies ne peuvent plus être envoyées",
       "body": "{count, plural, one {# saisie sur cet appareil vient} many {# saisies sur cet appareil viennent} other {# saisies sur cet appareil viennent}} d’une page qui n’est plus dans votre menu. Rien ne sera plus envoyé de là. Tout est supprimé quand vous vous déconnectez."
     }
+  },
+  "rowsLeft": {
+    "title": "{name} a laissé quelque chose en suspens",
+    "body": "Des lignes enregistrées sans sa réponse l’attendent encore, et Adminium ne redemande plus de lui-même : {rows}. Ouvrez Modules pour les voir, les faire calculer ou les fermer."
+  },
+  "ruleStops": {
+    "title": "{name} ne peut pas être interrogé sur {table}",
+    "switchedOff": "Il est désactivé pour l’application qui tient {table}. Des lignes enregistrées là attendent : {rows}. Activez-le pour cette application et elles seront calculées, ou fermez-les dans Modules.",
+    "notConnected": "Il n’est plus relié à l’application qui tient {table}. Des lignes enregistrées là attendent : {rows}. Reliez-le de nouveau et elles seront calculées, ou fermez-les dans Modules.",
+    "ruleOff": "Sa règle sur {table} est désactivée. Des lignes enregistrées là auparavant attendent : {rows}. Activez la règle et elles seront calculées, ou fermez-les dans Modules.",
+    "invalid": "Sa règle sur {table} nomme quelque chose que le module n’a pas. Des lignes enregistrées là attendent : {rows}. Mettez à jour l’application ou le module, ou modifiez la règle, et elles seront calculées. Vous pouvez aussi les fermer dans Modules."
   }
 } as const;

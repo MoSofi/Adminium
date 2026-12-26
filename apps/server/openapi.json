@@ -26192,6 +26192,16 @@
                   "after": {
                     "type": "string",
                     "maxLength": 64
+                  },
+                  "receipts": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
                   }
                 },
                 "required": [
@@ -181772,134 +181782,6 @@
                                   "exports",
                                   "do-not-email",
                                   "held-values",
-                                  "memberships",
-                                  "other-address",
-                                  "other-number"
-                                ]
-                              },
-                              "reason": {
-                                "type": "string",
-                                "enum": [
-                                  "tax",
-                                  "health",
-                                  "contract",
-                                  "safety",
-                                  "working-time",
-                                  "issued-document",
-                                  "payment-records",
-                                  "carrier-records",
-                                  "kept-a-while",
-                                  "objection",
-                                  "live-balance",
-                                  "live-membership",
-                                  "not-proved"
-                                ]
-                              },
-                              "count": {
-                                "type": [
-                                  "number",
-                                  "null"
-                                ]
-                              },
-                              "keptDays": {
-                                "type": [
-                                  "number",
-                                  "null"
-                                ]
-                              },
-                              "forever": {
-                                "type": "boolean"
-                              },
-                              "table": {
-                                "type": "string"
-                              },
-                              "app": {
-                                "type": "string"
-                              },
-                              "label": {
-                                "type": "string"
-                              },
-                              "source": {
-                                "type": "string",
-                                "enum": [
-                                  "people",
-                                  "copy",
-                                  "outbox",
-                                  "consent",
-                                  "consent-confirmations",
-                                  "stop-list",
-                                  "campaign-mail",
-                                  "campaign-failures",
-                                  "documents",
-                                  "invoices",
-                                  "payments",
-                                  "payment-events",
-                                  "automation-runs",
-                                  "notifications",
-                                  "files",
-                                  "shipping-labels",
-                                  "form-answers",
-                                  "form-invitations",
-                                  "form-files",
-                                  "chat-conversations",
-                                  "chat-messages",
-                                  "chat-choices",
-                                  "page-visits",
-                                  "found-people",
-                                  "found-people-mail",
-                                  "found-people-fields",
-                                  "reviews",
-                                  "text-records",
-                                  "surface-invites",
-                                  "received-mail",
-                                  "status-links",
-                                  "pin-codes",
-                                  "desk"
-                                ]
-                              },
-                              "count": {
-                                "type": "number"
-                              },
-                              "connectionId": {
-                                "type": "string"
-                              },
-                              "table": {
-                                "type": "string"
-                              },
-                              "app": {
-                                "type": "string"
-                              },
-                              "label": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "count"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "stays": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "app-rows",
-                                  "documents",
-                                  "invoices",
-                                  "payments",
-                                  "payment-events",
-                                  "shipping-bookings",
-                                  "automation-runs",
-                                  "notifications",
-                                  "campaign-failures",
-                                  "exports",
-                                  "do-not-email",
-                                  "held-values",
                                   "memberships"
                                 ]
                               },
@@ -272012,7 +271894,8 @@
                             "type": "string",
                             "enum": [
                               "out-of-stock",
-                              "not-valid"
+                              "not-valid",
+                              "too-much"
                             ]
                           },
                           "path": {
@@ -272600,7 +272483,8 @@
                             "type": "string",
                             "enum": [
                               "out-of-stock",
-                              "not-valid"
+                              "not-valid",
+                              "too-much"
                             ]
                           },
                           "path": {
@@ -314188,6 +314072,212 @@
                   },
                   "required": [
                     "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ledgers/waiting": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "connectionId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ledgers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "addOn": {
+                            "type": "string"
+                          },
+                          "ledger": {
+                            "type": "string"
+                          },
+                          "waiting": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "rows": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "receipt": {
+                                  "type": "string"
+                                },
+                                "table": {
+                                  "type": "string"
+                                },
+                                "row": {
+                                  "type": "string"
+                                },
+                                "phase": {
+                                  "type": "string"
+                                },
+                                "since": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "tries": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "next": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "left": {
+                                  "type": "boolean"
+                                },
+                                "closes": {
+                                  "type": "boolean"
+                                },
+                                "reason": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "receipt",
+                                "table",
+                                "phase",
+                                "since",
+                                "tries",
+                                "next",
+                                "left",
+                                "closes",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "addOn",
+                          "ledger",
+                          "waiting",
+                          "rows"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "ledgers"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ledgers/{addOn}/{ledger}/close": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connectionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "receipts": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  }
+                },
+                "required": [
+                  "connectionId",
+                  "receipts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,79}$"
+            },
+            "in": "path",
+            "name": "addOn",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,79}$"
+            },
+            "in": "path",
+            "name": "ledger",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "closed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "left": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "closed",
+                    "left"
                   ],
                   "additionalProperties": false
                 }

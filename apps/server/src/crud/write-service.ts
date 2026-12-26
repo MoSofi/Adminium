@@ -5026,9 +5026,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       await judgeCapacity(db, rows.map((row) => ({ target: row.target, pk: row.pk, row: row.row, before: row.before })), { clock, origin: context.origin, mode: 'save' });
     },
     fetch: (target, key) => fetchByPk(target.db, target.table, key),
-    updateRaw: async (target, set, key) => {
-      await updateRows(target.db, target.dialect, target.table, set as CheckedRow, key);
-    },
+    updateRaw: (target, set, key) => updateRows(target.db, target.dialect, target.table, set as CheckedRow, key),
     hooked: (target, action, context) => current().wants('before', action, target, context),
     refuseUngranted: async (target, action, columns) => {
       refuseUngrantedColumns(target.rights, target.table, action, [...columns]);
@@ -5469,6 +5467,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const limits = (rules?.capacityRules?.length ?? 0) > 0;
       // What the row hands to an add-on's ledger, looked at before any lock: null for a table with no rule that fires now.
       const about = { target, context };
+      // (Inside a transaction somebody else opened nothing can be worked out first: such a row is refused below, and made on its own.)
+      if (!inTransaction(target.db)) await ledgerStep(() => ledgerWriter.settleBefore([{ target, rules, action: 'create', before: null, after: checked }], context), about, input.mapError);
       /** What the rule that records an order's uses is handed before the locks: filled once the price's own look is taken, just below. */
       const usesBefore: UsesFor[] = [];
       let posting = await ledgerStep(() => ledgerWriter.peek({ target: { ...target, timezone: zone }, rules, action: 'create', before: null, after: checked, context, uses: usesBefore }), about, input.mapError);
@@ -5830,6 +5830,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
               const rules = rulesOf(row.target);
               looked.push({ target: { ...row.target, timezone: row.target.timezone ?? root.zone }, rules, row: row === rootRow ? (root.checked as Row) : await previewRow(row.target, peeked.get(row) ?? row.node.values, context, clock), parent: row.parent === null ? null : everyRow.indexOf(row.parent), path: row.node.at });
             }
+            await ledgerWriter.audited(() => ledgerWriter.settleBefore(looked.map((row) => ({ target: row.target, rules: row.rules, action: 'create' as const, before: null, after: row.row })), context), about);
             return ledgerWriter.audited(() => ledgerWriter.treePeek(looked, context, treeUses), about);
           });
 
@@ -6386,6 +6387,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         );
       }
       const posts = dry || nested ? null : watching;
+      if (posts !== null && ledgerWriter.needsSettled(target, rules)) {
+        const stands = before ?? (await storedRow());
+        if (stands !== null) await ledgerStep(() => ledgerWriter.settleBefore([{ target, rules, action: 'update', before: stands, after: { ...stands, ...checkedValues } }], context), about, input.mapError);
+      }
       // Which orders the change moves the price of, and whether their add-on can be asked: before any lock. A quote asks too.
       const pricing = await ledgerStep(() => adjuster.peek({ target: { ...target, timezone: zone }, rules, action: 'update', values: checkedValues, context }), about, input.mapError);
       if (pricing !== null && inTransaction(target.db)) await ledgerStep(() => Promise.reject(pricedAlone()), about, input.mapError);

@@ -444,6 +444,8 @@ hour, is not lifted: it ends by itself.
 | | `one-at-a-time` | this way of writing cannot post: save the row by itself |
 | | `add-on-unavailable` | the add-on cannot be asked now |
 | | `add-on-off`, `add-on-keeps` | the owner switched it off for the app: nothing new of it is put on, and what a row has of it stays |
+| | `rows-waiting` | rows saved without the add-on's answer are worked out before this one (a stock count): try again in a moment |
+| | `too-much` | a save from outside hands over more than one save may: make it smaller, or send it in two parts |
 | | `planner-failed`, `too-large`, `hooked`, `guarded` | a fault of the add-on or of the setup: an audit row `ledger.refused` says which |
 | | `card-pays-card` | a line of the same order forbids it |
 | `WRITE_CONFLICT` | | something this save stood on moved while it waited: send it again |

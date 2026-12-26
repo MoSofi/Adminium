@@ -20,6 +20,8 @@ or Adminium on its behalf, said no. Nothing was saved. `details.reason` says why
 | `add-on-off` | the add-on lowers prices and its owner switched it off for the app: this would put something new of it on the row | `column`?, `ledger`?, `posting`?, `line`?, `path`? |
 | `add-on-keeps` | the same, and the row has something of the add-on already that this change would need worked out again | `column`?, `posting`? |
 | `card-pays-card` | a line of the same order forbids it | `posting` |
+| `rows-waiting` | a save that needs everything before it worked out first (a stock count, [`settledFirst`](https://docs.adminium.dev/reference/manifest/#ledgers)) came while rows saved without the add-on's answer still wait. Try again in a moment; **Studio → Add-ons** shows what waits (Adminium 0.4.17) | `ledger`, `posting`, `waiting`: how many |
+| `too-much` | a save by a guest, a customer or a public key would hand an add-on's code more than 640 KB: refused before the code runs (Adminium 0.4.17) | `ledger`?, `posting`? |
 | `planner-failed`, `too-large`, `hooked`, `guarded` | a fault of the add-on's code or of the setup | `table`? — the cause is in the audit row `ledger.refused`, never in the reply |
 
 `line` is the line's place among the lines handed over, and `path` its place in a create with

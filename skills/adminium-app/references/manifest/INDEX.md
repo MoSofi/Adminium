@@ -50,7 +50,7 @@
 | `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds-2.md` | requiredSchema — A place booked by what a person holds (part 2) | 7207 |
 | `references/manifest/requiredschema--postings.md` | requiredSchema — Postings | 5409 |
 | `references/manifest/requiredschema--a-price-an-add-on-lowers.md` | requiredSchema — A price an add-on lowers | 3110 |
-| `references/manifest/requiredschema--a-design-an-add-on-checks.md` | requiredSchema — A design an add-on checks | 3227 |
+| `references/manifest/requiredschema--a-design-an-add-on-checks.md` | requiredSchema — A design an add-on checks | 3245 |
 | `references/manifest/requiredschema--removed-rows.md` | requiredSchema — Removed rows | 3442 |
 | `references/manifest/requiredschema--who-reads-a-row-s-history.md` | requiredSchema — Who reads a row's history | 3225 |
 | `references/manifest/requiredschema--kept-by-law.md` | requiredSchema — Kept by law | 1325 |

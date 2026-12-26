@@ -33,6 +33,7 @@ export const DEMO_SCHEDULES: ReadonlySet<string> = new Set([
   'app-outbox-sweep',
   'app-outbox-reminders',
   'app-timed-moves',
+  'ledger-catch-up',
   'app-timetable',
   'app-bookings',
   'payments-record-pickup',

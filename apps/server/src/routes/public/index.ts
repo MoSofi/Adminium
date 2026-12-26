@@ -54,7 +54,7 @@ import {
 } from '@adminium/meta';
 
 import { SELF_ORIGIN_SENTINEL, type Env } from '../../config/env.js';
-import { AppError, ConnectionDisabledError, ValidationFailedError } from '../../errors.js';
+import { AppError, ConnectionDisabledError, TOO_MUCH_WORDS, ValidationFailedError } from '../../errors.js';
 import { csrfHeaderMatches, csrfSigningKey, isSameOriginRequest, normalizeHost } from '../../security/csrf.js';
 import { NulInRequest } from '../../security/nul-bytes.js';
 import { availabilityOf } from '../../surfaces/settings.js';
@@ -548,7 +548,8 @@ class PublicWriteRefused extends Error {
     /** What refused it, for the operator's log alone (`logRefused`): the caller is told no more than `params`. */
     readonly why?: unknown,
   ) {
-    super(SWITCHED_OFF_WORDS[String(params?.['reason'])] ?? 'That write was refused.');
+    // One the caller can mend by sending less, and the shop's own choice, are said in words; a page may show them as they are.
+    super(params?.['reason'] === 'too-much' ? TOO_MUCH_WORDS : (SWITCHED_OFF_WORDS[String(params?.['reason'])] ?? 'That write was refused.'));
   }
 }
 
@@ -1037,6 +1038,8 @@ const refuseWrite = (error?: unknown, told?: Told): never => {
   if (error instanceof DesignRefused) throw new PublicWriteRefused({ ...error.refused });
   // A ledger's own no: out of stock, or a refused card — and nothing else of it. Any other refusal of a posting has no name here.
   const ledger = publicLedgerRefusal(error);
+  if (ledger?.code === 'PUBLIC_WRITE_REFUSED') throw new PublicWriteRefused(ledger.params, error);
+  if (ledger?.code === 'PUBLIC_SLOT_BUSY') throw Object.assign(new PublicSlotRefused(ledger.code), { cause: error });
   if (ledger !== null) throw ledger.code === null ? new PublicWriteRefused(ledger.params, error) : new PublicSlotRefused(ledger.code, ledger.params);
   const slot = error instanceof AppError ? SLOT_REFUSALS[error.code] : undefined;
   if (slot !== undefined) throw new PublicSlotRefused(slot);

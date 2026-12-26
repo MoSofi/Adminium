@@ -291,6 +291,32 @@ export default {
     "update": {
       "notFetched": "{name} {version} could not be downloaded, so nothing was updated. Check that this server can reach the internet and press Update again, or upload the package as a file. The server said: {reason}",
       "notOffered": "{name} {version} is not in the catalog now, so nothing was updated. Press “Check for newer” and try again, or upload the package as a file."
+    },
+    "kept": {
+      "notYet": "Adminium asks again in a moment.",
+      "noAnswer": "The add-on was asked and gave no answer that could be used.",
+      "away": "The add-on cannot be asked right now.",
+      "gone": "The row or its rule is not there any more.",
+      "old": "It has waited for more than a week.",
+      "refused": "The add-on said no.",
+      "done": "Worked out: {planned}. Still waiting: {left}.",
+      "count": "Rows saved without this add-on’s answer: {count}. What it writes for them is missing until it answers.",
+      "next": "Adminium asks again by itself, next at {time}.",
+      "left": "Left to you, because Adminium stopped asking: {left}.",
+      "which": "Which rows",
+      "ask": "Ask again now",
+      "failed": "Asking again did not work. Try once more in a moment.",
+      "switchedOff": "The add-on is switched off for the app this row belongs to. Switch it on there and the row is worked out.",
+      "notConnected": "The add-on is not connected any more to the app this row belongs to. Connect it again and the row is worked out.",
+      "ruleOff": "The rule that hands this row over is switched off. Switch it on and the row is worked out.",
+      "ruleInvalid": "The rule that hands this row over names something the add-on does not have. Update the app or the add-on, or change the rule.",
+      "countedSince": "A count was made after it, so Adminium does not work it out by itself.",
+      "explain": "Look at each row left to you. If a count since then, or something you typed in, already has it in it, close it: nothing more is written for it. If not, have it worked out.",
+      "work": "Work it out",
+      "close": "Close it",
+      "workAll": "Work out all shown",
+      "closeAll": "Close all shown",
+      "closed": "Closed: {closed}. Still waiting: {left}."
     }
   },
   "capability": {

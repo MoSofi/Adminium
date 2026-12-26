@@ -56,6 +56,8 @@
     "add-on-keeps": "Hier bleibt erhalten, was von einem gerade ausgeschalteten Add-on stammt. Bezahlen und Stornieren geht weiterhin, so ändern lässt es sich erst, wenn das Add-on wieder eingeschaltet ist.",
     "planner-failed": "Das Add-on, von dem dies abhängt, hat nicht wie erwartet geantwortet. Es wurde nichts gespeichert.",
     "too-large": "Das ist mehr, als auf einmal gespeichert werden kann.",
+    "too-much": "Das ist mehr, als auf einmal angenommen werden kann. Machen Sie es kleiner, oder schicken Sie es in zwei Teilen.",
+    "rows-waiting": "Zeilen, die vorher gespeichert wurden, werden noch verbucht: {waiting}. Sie müssen zuerst fertig sein, deshalb wurde dies nicht gespeichert. Versuchen Sie es gleich noch einmal. Warten sie länger, zeigt „Add-ons“ in Studio, welche es sind und was zu tun ist.",
     "hooked": "Projektcode ändert eine Tabelle des Add-ons. Deshalb kann dort beim Speichern nichts eingetragen werden.",
     "guarded": "Eine Tabelle des Add-ons hat eine eigene Sperre. Deshalb kann dort beim Speichern nichts eingetragen werden.",
     "card-pays-card": "Das kann so nicht bezahlt werden.",

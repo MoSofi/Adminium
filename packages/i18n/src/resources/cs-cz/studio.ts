@@ -291,6 +291,32 @@ export default {
     "update": {
       "notFetched": "{name} {version} se nepodařilo stáhnout, takže se nic neaktualizovalo. Ověřte, že se tento server dostane na internet, a klikněte znovu na „Aktualizovat“, nebo nahrajte balíček jako soubor. Server odpověděl: {reason}",
       "notOffered": "{name} {version} teď není v katalogu, takže se nic neaktualizovalo. Klikněte na „Check for newer“ a zkuste to znovu, nebo nahrajte balíček jako soubor."
+    },
+    "kept": {
+      "notYet": "Adminium se za okamžik zeptá znovu.",
+      "noAnswer": "Doplněk byl dotázán a nedal použitelnou odpověď.",
+      "away": "Doplňku se teď nelze zeptat.",
+      "gone": "Řádek nebo jeho pravidlo už neexistuje.",
+      "old": "Čeká déle než týden.",
+      "refused": "Doplněk odmítl.",
+      "done": "Vyřízeno: {planned}. Stále čeká: {left}.",
+      "count": "Řádky uložené bez odpovědi tohoto doplňku: {count}. Co pro ně zapisuje, chybí, dokud neodpoví.",
+      "next": "Adminium se samo zeptá znovu, příště v {time}.",
+      "left": "Ponecháno na vás, protože Adminium se přestalo ptát: {left}.",
+      "which": "Které řádky",
+      "ask": "Zeptat se znovu",
+      "failed": "Nový dotaz se nezdařil. Zkuste to za okamžik znovu.",
+      "switchedOff": "Doplněk je vypnutý pro aplikaci, ke které řádek patří. Zapněte ho tam a řádek se zpracuje.",
+      "notConnected": "Doplněk už není propojený s aplikací, ke které řádek patří. Znovu ho propojte a řádek se zpracuje.",
+      "ruleOff": "Pravidlo, které řádek předává, je vypnuté. Zapněte ho a řádek se zpracuje.",
+      "ruleInvalid": "Pravidlo, které řádek předává, uvádí něco, co doplněk nemá. Aktualizujte aplikaci nebo doplněk, případně změňte pravidlo.",
+      "countedSince": "Po něm proběhlo sčítání, proto ho Adminium samo nezpracuje.",
+      "explain": "Projděte každý řádek, který je ponechán na vás. Pokud ho už obsahuje pozdější sčítání nebo něco, co jste zapsali ručně, uzavřete ho: nic dalšího se pro něj nezapíše. Pokud ne, nechte ho zpracovat.",
+      "work": "Zpracovat",
+      "close": "Uzavřít",
+      "workAll": "Zpracovat všechny zobrazené",
+      "closeAll": "Uzavřít všechny zobrazené",
+      "closed": "Uzavřeno: {closed}. Stále čeká: {left}."
     }
   },
   "capability": {

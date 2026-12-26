@@ -66,6 +66,8 @@ export default {
     "add-on-keeps": "Zůstává tu to, co pochází z doplňku, který je teď vypnutý. Zaplatit nebo zrušit to jde dál, ale takto změnit až po opětovném zapnutí doplňku.",
     "planner-failed": "Doplněk, na kterém to závisí, neodpověděl tak, jak měl, takže se nic neuložilo.",
     "too-large": "To je víc, než lze uložit najednou.",
+    "too-much": "To je víc, než lze přijmout najednou. Zmenšete to, nebo to pošlete ve dvou částech.",
+    "rows-waiting": "Řádky uložené předtím se ještě zpracovávají: {waiting}. Musí být hotové dřív, proto se toto neuložilo. Zkuste to za chvíli znovu. Pokud čekají dál, Doplňky ve Studiu ukážou, které to jsou a co s nimi.",
     "hooked": "Kód projektu mění tabulku, kterou vede doplněk, takže do ní při ukládání nelze nic zapsat.",
     "guarded": "Tabulka, kterou vede doplněk, má vlastní zámek, takže do ní při ukládání nelze nic zapsat.",
     "card-pays-card": "Toto nelze zaplatit tímto způsobem.",

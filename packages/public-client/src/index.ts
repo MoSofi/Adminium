@@ -1197,12 +1197,13 @@ export interface DecidedPayment {
  * What a quote says of one add-on ledger the rows would hand something to
  * (stock, a gift card): whether the save would go through. Refused, only
  * what the save itself would say: `out-of-stock` (with the line, and how many
- * are left where the venue shows it) or `not-valid` for a card or a code.
+ * are left where the venue shows it), `not-valid` for a card or a code, or
+ * `too-much` for more than one save from outside may hand over.
  */
 export interface QuotePosting {
   ledger: string;
   state: 'ok' | 'refused' | 'unavailable';
-  reason?: 'out-of-stock' | 'not-valid';
+  reason?: 'out-of-stock' | 'not-valid' | 'too-much';
   path?: (string | number)[];
   line?: number;
   left?: string;

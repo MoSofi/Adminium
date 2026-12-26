@@ -17,7 +17,7 @@ import { ApiError } from '../app/api.js';
 import { t } from '../i18n/t.js';
 
 /** The sentence for a reason a ledger refused with, or null for a word this build does not know. */
-export function ledgerRefusalText(reason: unknown): string | null {
+export function ledgerRefusalText(reason: unknown, details: { waiting?: unknown } = {}): string | null {
   switch (reason) {
     case 'out-of-stock':
       return t('errors:POSTING_REASON.out-of-stock', 'There is not enough of this left.');
@@ -59,6 +59,10 @@ export function ledgerRefusalText(reason: unknown): string | null {
       return t('errors:POSTING_REASON.planner-failed', 'The add-on this depends on did not answer as it should, so nothing was saved.');
     case 'too-large':
       return t('errors:POSTING_REASON.too-large', 'This is more than can be saved in one go.');
+    case 'too-much':
+      return t('errors:POSTING_REASON.too-much', 'This is more than can be taken in one go. Make it smaller, or send it in two parts.');
+    case 'rows-waiting':
+      return t('errors:POSTING_REASON.rows-waiting', 'Rows saved before this are still being worked out: {waiting}. This needs them first, so it was not saved. Try again in a moment. If they go on waiting, Add-ons in Studio shows which they are and what to do.', { waiting: typeof details.waiting === 'number' ? details.waiting : 1 });
     case 'hooked':
       return t('errors:POSTING_REASON.hooked', 'Project code changes a table the add-on keeps, so nothing can be recorded there during a save.');
     case 'guarded':
@@ -181,7 +185,7 @@ export function inReadersWords(error: unknown): unknown {
     return new ApiError(error.status, error.code, words, error.requestId, error.details);
   }
   if (!(error instanceof ApiError) || error.code !== 'POSTING_REFUSED') return error;
-  const details = (error.details ?? {}) as { reason?: unknown };
-  const said = ledgerRefusalText(details.reason) ?? t('errors:POSTING_REFUSED', 'This could not be saved: the add-on that keeps its records refused it.');
+  const details = (error.details ?? {}) as { reason?: unknown; waiting?: unknown };
+  const said = ledgerRefusalText(details.reason, details) ?? t('errors:POSTING_REFUSED', 'This could not be saved: the add-on that keeps its records refused it.');
   return new ApiError(error.status, error.code, said, error.requestId, error.details);
 }

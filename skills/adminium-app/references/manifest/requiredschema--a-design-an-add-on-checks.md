@@ -34,7 +34,7 @@ once for the save's lines, and refuses the save when:
 - a design's reads come to more than 400 rows (`design-too-large`), never asked on a part of them;
 - the add-on cannot be asked: not installed as it should be, switched off for the app, or its code
   not loaded because nobody vouches for its package (`check-unavailable`); or its code threw, ran
-  past 250 ms or answered something that is not an answer to the question (`check-failed`).
+  past 250 ms of computing time or answered something that is not an answer to the question (`check-failed`).
 
 A staff save is refused `409 CHECK_REFUSED` with `details.column` (the design link), `reason`, and
 `part`, `feature` or `refusals` where there are some. A public create is refused

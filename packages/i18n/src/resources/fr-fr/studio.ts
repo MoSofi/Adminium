@@ -291,6 +291,32 @@ export default {
     "update": {
       "notFetched": "{name} {version} n’a pas pu être téléchargé : rien n’a été mis à jour. Vérifiez que ce serveur a accès à Internet et cliquez de nouveau sur « Mettre à jour », ou importez le paquet sous forme de fichier. Réponse du serveur : {reason}",
       "notOffered": "{name} {version} ne figure pas dans le catalogue pour l’instant : rien n’a été mis à jour. Cliquez sur « Rechercher des nouveautés » et réessayez, ou importez le paquet sous forme de fichier."
+    },
+    "kept": {
+      "notYet": "Adminium redemande dans un instant.",
+      "noAnswer": "L’extension a été interrogée et n’a donné aucune réponse utilisable.",
+      "away": "L’extension ne peut pas être interrogée pour le moment.",
+      "gone": "La ligne ou sa règle n’existe plus.",
+      "old": "Elle attend depuis plus d’une semaine.",
+      "refused": "L’extension a refusé.",
+      "done": "Traitées : {planned}. En attente : {left}.",
+      "count": "Lignes enregistrées sans la réponse de cette extension : {count}. Ce qu’elle écrit pour elles manque jusqu’à sa réponse.",
+      "next": "Adminium redemande de lui-même, la prochaine fois à {time}.",
+      "left": "Laissées à vos soins, car Adminium ne redemande plus : {left}.",
+      "which": "Quelles lignes",
+      "ask": "Redemander maintenant",
+      "failed": "La nouvelle demande n’a pas abouti. Réessayez dans un instant.",
+      "switchedOff": "Le module est désactivé pour l’application de cette ligne. Activez-le là et la ligne sera calculée.",
+      "notConnected": "Le module n’est plus relié à l’application de cette ligne. Reliez-le de nouveau et la ligne sera calculée.",
+      "ruleOff": "La règle qui transmet cette ligne est désactivée. Activez-la et la ligne sera calculée.",
+      "ruleInvalid": "La règle qui transmet cette ligne nomme quelque chose que le module n’a pas. Mettez à jour l’application ou le module, ou modifiez la règle.",
+      "countedSince": "Un comptage a eu lieu après elle, donc Adminium ne la calcule pas de lui-même.",
+      "explain": "Regardez chaque ligne laissée à vos soins. Si un comptage fait depuis, ou une saisie de votre part, la contient déjà, fermez-la : rien de plus ne sera écrit pour elle. Sinon, faites-la calculer.",
+      "work": "Calculer",
+      "close": "Fermer",
+      "workAll": "Calculer toutes celles affichées",
+      "closeAll": "Fermer toutes celles affichées",
+      "closed": "Fermées : {closed}. Encore en attente : {left}."
     }
   },
   "capability": {

@@ -27,6 +27,7 @@ import { ruleDecidedColumns } from '../crud/decided-columns.js';
 import { ownerHearsIssue } from '../answers/rules.js';
 import { frozenColumns } from '../crud/ledger-points.js';
 import { ConflictError } from '../errors.js';
+import { compareVersions } from '../telemetry/update-check.js';
 
 type Db = Kysely<SourceDatabase>;
 /** A ledger as these counts read one: its id, and where its receipts are. (Said here, not taken from the registry, which reads this file.) */
@@ -155,8 +156,38 @@ export function holdsChanged(before: Posting, after: Posting): boolean {
   return kept(before) !== kept(after);
 }
 
-/** A ledger as an add-on's manifest declares it. */
-export const ledgersOf = (manifest: AddOnManifest): readonly Ledger[] => (manifest.addOn.ledgers ?? []) as unknown as readonly Ledger[];
+/** The version whose words an add-on may say of rows that stand without its answer. */
+const KEPT_WORDS = '0.4.17';
+/**
+ * What Inventory means and could not say before those words: a count needs
+ * every sale before it, and a hold hears the shop's setting. A shop has the
+ * new Adminium first and its Inventory for a day or for months after, and a
+ * sale taken off twice in between is taken off for good.
+ */
+function withLaterWords(manifest: AddOnManifest, ledgers: readonly Ledger[]): readonly Ledger[] {
+  if (manifest.key !== 'inventory' || compareVersions(manifest.compatibility.minAdminiumVersion, KEPT_WORDS) >= 0) return ledgers;
+  return ledgers.map((ledger) => {
+    const { hold, 'count-mark': mark } = ledger.actions;
+    if (ledger.id !== 'stock') return ledger;
+    const allow = hold?.unavailable?.allow;
+    return {
+      ...ledger,
+      actions: {
+        ...ledger.actions,
+        ...(mark === undefined ? {} : { 'count-mark': { ...mark, settledFirst: true as const } }),
+        ...(allow === undefined ? {} : { hold: { ...hold!, unavailable: { ...hold!.unavailable, allow: { ...allow, unless: { setting: 'when_out_staff', is: 'stop', rows: { column: 'when_out', is: 'default' } } } } } }),
+      },
+    };
+  });
+}
+
+const LEDGERS = new WeakMap<AddOnManifest, readonly Ledger[]>();
+/** The ledgers an add-on's manifest declares: checked whole by the validator when it was installed, kept loosely typed on the manifest. */
+export function ledgersOf(manifest: AddOnManifest): readonly Ledger[] {
+  let known = LEDGERS.get(manifest);
+  if (known === undefined) LEDGERS.set(manifest, (known = withLaterWords(manifest, (manifest.addOn.ledgers ?? []) as unknown as readonly Ledger[])));
+  return known;
+}
 
 /** The inputs of an action a rule must map. */
 export const requiredInputs = (action: LedgerAction): string[] =>
