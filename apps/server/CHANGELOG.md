@@ -8,10 +8,10 @@
 - 7c6949b: A new server is lighter and speaks one language first. The setup wizard asks for the language; the dashboard and the email templates start in it, and **Languages** on the Email templates page adds any of the others. The Docker image carries a ready-made database, so a first start no longer runs every migration. Servers already set up keep every template they have.
   
   After too many tries, setup says to wait a minute instead of asking to check the connection.
-- fa3cc1d: A refund that starts by itself is kept together with the change that starts it. Where the record has changed again since, Payments asks a person to look whether it is still owed.
-- f583633: Changes to several rows at once, imports and undo hold each row while they write it, as a single save does.
+- fa3cc1d: A refund that starts by itself is no longer lost when the server stops right after the cancellation. It is written down with the change that starts it, and after a stop the people who manage payments are asked to look at it. In earlier versions such a refund could be missing without a word: if your server ever crashed or was stopped while people were cancelling, compare the cancelled, paid records from around that time with your payment provider.
+- f583633: An amount or a total can no longer be stored wrong when two people save at the same moment. In earlier versions this could happen when one of the saves changed several records at once: a bulk edit, an import, an undo, a form with lines, or a batch from a site. A wrong amount stays until something it is worked out from is changed, a wrong total until one of its lines is changed. If several people work in Adminium at once, look over amounts and totals that seem off. To have one worked out again, change its quantity or price (for a total, one of its lines), save, and change it back.
   
-  A record saved together with its rows holds them the same way. Where someone else moved one of the rows to another record or removed it meanwhile, nothing is saved and the form asks to be loaded again.
+  A form with lines no longer changes or deletes a line that someone else moved to another record while the form was being saved, which could happen on PostgreSQL and MySQL. Nothing is saved then, and the form asks to be loaded again.
   
   An app file that brings a system email writes it in a language this server keeps no email templates in, too.
 - Updated dependencies [7c6949b]

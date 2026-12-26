@@ -8,7 +8,7 @@
 - 7c6949b: A new server is lighter and speaks one language first. The setup wizard asks for the language; the dashboard and the email templates start in it, and **Languages** on the Email templates page adds any of the others. The Docker image carries a ready-made database, so a first start no longer runs every migration. Servers already set up keep every template they have.
   
   After too many tries, setup says to wait a minute instead of asking to check the connection.
-- fa3cc1d: A refund that starts by itself is kept together with the change that starts it. Where the record has changed again since, Payments asks a person to look whether it is still owed.
+- fa3cc1d: A refund that starts by itself is no longer lost when the server stops right after the cancellation. It is written down with the change that starts it, and after a stop the people who manage payments are asked to look at it. In earlier versions such a refund could be missing without a word: if your server ever crashed or was stopped while people were cancelling, compare the cancelled, paid records from around that time with your payment provider.
 - Updated dependencies [7c6949b]
 - Updated dependencies [fa3cc1d]
   - @adminium/i18n@0.4.18
