@@ -37,6 +37,7 @@
 | `references/manifest/health-questions.md` | Health questions | 4247 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
+| `references/manifest/books.md` | Books | 5148 |
 | `references/manifest/points-to-check.md` | Points to check | 3065 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
@@ -79,6 +80,5 @@
 | `references/manifest/automations--the-record-as-it-was.md` | Automations — The record as it was | 1279 |
 | `references/manifest/automations--a-person-s-name-and-the-record-s-address.md` | Automations — A person's name, and the record's address | 1290 |
 | `references/manifest/automations--the-person-on-the-row.md` | Automations — The person on the row | 1887 |
-| `references/manifest/automations--an-amount-of-time-the-business-sets.md` | Automations — An amount of time the business sets | 1643 |
 
 More: `references/manifest/INDEX-3.md`

@@ -279,6 +279,7 @@ is written:
 | `settings.json` | `settings`, as the array |
 | `option-lists.json` | `optionLists`, as the object |
 | `points.json` | `points`, as the object |
+| `books.json` | `books`, as the object |
 | `documents.json` | `documents`, as the array |
 | `automations.json` | `automations`, as the array |
 | `people.json` | `people`, as the array |
