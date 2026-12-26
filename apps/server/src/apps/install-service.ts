@@ -140,6 +140,8 @@ import { PERMISSIONS, type ShippingAction } from '../rbac/permissions.js';
 import {
   type SampleDataDeps,
 } from './sample-data.js';
+import { ownWrite, type OwnWriter } from './sample-ledger.js';
+import { tableOfReal } from '../installs/table-id.js';
 import { removeManifestRules, rulesKeptBack, writeManifestRules, type RulesResult } from './manifest-rules.js';
 import { pagePlanProblems } from './manifest-page-config.js';
 import {
@@ -4544,9 +4546,14 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const view = await loadSnapshotView(deps.meta, connectionId, { lists: true });
     const real = names ?? (await appTablesRepo(deps.meta).realNames(connectionId, manifest.key));
     const currency = async (): Promise<string | null> => (await connectionTenantConfig(deps.meta, connectionId))?.currency ?? null;
+    // The sample's rows are filled with the rest, by nobody's hand (a number without gaps, and the text made from it).
+    const filling = [...new Set(columns.map((column) => real[column.table] ?? column.table))].flatMap((id) => {
+      const found = tableOfReal(view.model, id);
+      return found === undefined ? [] : [{ table: view.table(found.id) }];
+    });
     // One transaction, filled whole or not at all; given up in a lock race with the live app's writes (a deadlock), run again.
     const fill = await retryLockRace(
-      () => source.db.transaction().execute((trx) => fillDerivedColumns({ db: trx, dialect: source.dialect, view, columns, realName: (ref) => real[ref] ?? ref, currency })),
+      () => ownWrite(deps.meta, { connectionId, view, db: source.db, dialect: source.dialect }, filling, (around) => source.db.transaction().execute((trx) => around(trx, () => fillDerivedColumns({ db: trx, dialect: source.dialect, view, columns, realName: (ref) => real[ref] ?? ref, currency })))),
       { onRetry: (attempt, error) => host.log.info({ app: manifest.key, attempt, err: error }, 'the columns this version works out lost a lock race with a write; filling them again') },
     );
     if (fill.skipped.length > 0) host.log.info({ app: manifest.key, skipped: fill.skipped }, 'columns this version works out, left as they were');
@@ -4570,7 +4577,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const source = (await deps.schemaTarget.data(connectionId)) as { db: Parameters<typeof carryPeople>[0]['db']; dialect: Parameters<typeof carryPeople>[0]['dialect'] };
     const view = await loadSnapshotView(deps.meta, connectionId, { lists: true });
     const real = names ?? (await appTablesRepo(deps.meta).realNames(connectionId, manifest.key));
-    const result = await carryPeople({ consent: deps.consent, manifest, steps, connectionId, view, db: source.db, dialect: source.dialect, names: real });
+    const own: OwnWriter = (about, run) => ownWrite(deps.meta, { connectionId, view, db: source.db, dialect: source.dialect }, about, run);
+    const result = await carryPeople({ own, consent: deps.consent, manifest, steps, connectionId, view, db: source.db, dialect: source.dialect, names: real });
     host.log.info({ app: manifest.key, ...result }, 'carried over once: the do-not-email list and the consent columns');
   }
 
@@ -4649,9 +4657,11 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const real = names ?? (await appTablesRepo(deps.meta).realNames(connectionId, manifest.key));
     const superAdmin = await actor.superAdmin();
     const locale = (await userPrefsRepo(deps.meta).resolve(actor.id)).locale;
+    const retiringView = await loadSnapshotView(deps.meta, connectionId, { lists: true });
     const result = await retireColumns({
       steps,
-      view: await loadSnapshotView(deps.meta, connectionId, { lists: true }),
+      view: retiringView,
+      own: (about, run) => ownWrite(deps.meta, { connectionId, view: retiringView, db: source.db, dialect: source.dialect }, about, run),
       db: source.db,
       dialect: source.dialect,
       names: real,

@@ -66,6 +66,8 @@ export interface Followed {
   table: ResolvedTable;
   rules: TableRules | null;
   rows: { record: Row; before: Row }[];
+  /** The dates and times worked out again from a followed copy: by key, as they stood. */
+  times: { pk: Row; before: Row }[];
 }
 
 /** The follows of `rules`, by child table. */
@@ -301,6 +303,7 @@ export async function followChanged(input: {
       throw tooMany(table, Number(all?.n ?? keys.length));
     }
     const written: Followed['rows'] = [];
+    const times: Followed['times'] = [];
     // A save keeps of each row only the links its totals are found by; a quote shows the rows, and keeps them whole.
     const links = (childRules?.rollupsInto ?? []).map((rollup) => rollup.via);
     const kept = (row: Row): Row => (input.hold === false ? row : Object.fromEntries(links.map((column) => [column, row[column]])));
@@ -319,6 +322,8 @@ export async function followChanged(input: {
         // A date counted from a copied one, worked out again when the stamp says so (`stamp.follows`); none without the word.
         Object.assign(next, followedStamps(childRules, table, row, { ...row, ...next }, Object.keys(next)));
         if (timed !== null) Object.assign(next, await followedMoments(childRules, table, row, next, timed));
+        const again = Object.keys(next).filter((column) => !follows.some((follow) => follow.column === column));
+        if (again.length > 0) times.push({ pk: Object.fromEntries(table.primaryKey.map((column) => [column, row[column]])), before: Object.fromEntries(again.map((column) => [column, row[column]])) });
         const formulas = touchedFormulas(childRules?.formulas ?? [], Object.keys(next));
         if (formulas.length > 0) {
           if (currency === undefined) currency = formulas.some((formula) => formula.scale === 'currency') ? await input.currency() : null;
@@ -334,7 +339,7 @@ export async function followChanged(input: {
       if (counted && statements.made > FOLLOW_EACH_MAX) throw tooManyOwn(table, input.statements !== undefined);
       for (const { set, pks } of alike.values()) await input.write(table, pks, set);
     }
-    if (written.length > 0) out.push({ table, rules: childRules, rows: written });
+    if (written.length > 0) out.push({ table, rules: childRules, rows: written, times });
   }
   return out;
 }

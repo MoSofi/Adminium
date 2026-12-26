@@ -38,7 +38,7 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { booleanOf } from '../crud/write-values.js';
 import { rowKeyOf } from '../payments/payables.js';
-import { canonicalJson } from './sample-ledger.js';
+import { canonicalJson, type OwnWriter } from './sample-ledger.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -108,6 +108,8 @@ export async function carryPeople(input: {
   dialect: Dialect;
   /** The app's short table names, mapped to the real ones. */
   names: Readonly<Record<string, string>>;
+  /** Tells the sample lists of the ticks carried over: nobody set them by hand. */
+  own?: OwnWriter | undefined;
 }): Promise<PeopleCarryResult> {
   const out: PeopleCarryResult = { stopListed: 0, consented: 0, skipped: [] };
   const tableOf = (short: string): ResolvedTable | null => {
@@ -179,7 +181,8 @@ export async function carryPeople(input: {
       }
     }
     if (changes.length === 0) continue;
-    await input.db.transaction().execute(async (trx) => {
+    const own: OwnWriter = input.own ?? ((_about, run) => run((_db, work) => work()));
+    await own([{ table, set: new Set([consentColumn]) }], (around) => input.db.transaction().execute((trx) => around(trx, async () => {
       for (const change of changes) {
         // As the column keeps a yes: a boolean on Postgres, 1 or 0 in a number column and on the two engines without one.
         const stored = !numeric && input.dialect === 'postgres' ? change.yes : change.yes ? 1 : 0;
@@ -187,7 +190,7 @@ export async function carryPeople(input: {
         for (const [column, value] of Object.entries(change.pk)) update = update.where(trx.dynamic.ref(column), '=', value as never);
         await update.execute();
       }
-    });
+    })));
     out.consented += changes.length;
   }
   return out;

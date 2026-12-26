@@ -35,7 +35,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
-import { sampleListsNaming } from '../apps/sample-ledger.js';
+import { listRuleMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
 import { afterRecordWrite } from '../crud/after-record-write.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
@@ -307,9 +307,9 @@ export function createQuizDoor(deps: QuizDoorDeps) {
    * in, then to scored unless a question waits for a person's mark. The
    * forms add-on keeps the answers as a row of its own, scored where its
    * answers table has the columns. Twice is once: a go already handed in is
-   * left as it is.
+   * left as it is. `late`: nobody handed it in, its time ran out.
    */
-  const handIn = async (at: QuizAt, row: Row, answers: QuizAnswers): Promise<Row> => {
+  const handIn = async (at: QuizAt, row: Row, answers: QuizAnswers, late = false): Promise<Row> => {
     const word = at.setup.word;
     if (String(row[word.state]) !== 'open') return row;
     const kept = await copyOf(at, row);
@@ -317,6 +317,7 @@ export function createQuizDoor(deps: QuizDoorDeps) {
     const scored = scoreQuiz(copy, answers, kept?.graded ?? {});
     await store.saveAnswers(nameOf(at, row), JSON.stringify(answers), at.now);
     const answerKey = await keepAnswer(at, copy, answers, scored, whole(row[word.number]));
+    if (late && answerKey !== null) await ofTheSample(at, row, answerKey);
     const handed: Row = {
       [word.state]: 'handed_in',
       [word.handedIn]: iso(at.now),
@@ -377,6 +378,18 @@ export function createQuizDoor(deps: QuizDoorDeps) {
     return made === null ? null : rowKeyOf(table, made);
   };
 
+  /** The answers row the clock kept for a sample go, entered in that go's lists: nobody wrote it by hand. */
+  const ofTheSample = async (at: QuizAt, row: Row, answerKey: string): Promise<void> => {
+    const answers = at.setup.forms === null ? null : at.view.linkTable(at.setup.forms.answers);
+    if (answers === null || answers.primaryKey.length !== 1) return;
+    try {
+      const lists = await sampleListsNaming(deps.meta, at.db, at.connectionId, at.setup.attempts, pkOf(at.setup.attempts, row));
+      await listRuleMadeRow(deps.meta, { connectionId: at.connectionId, db: at.db, dialect: at.dialect, table: answers }, { [answers.primaryKey[0]!]: answerKey }, lists, at.now);
+    } catch {
+      // Not entered, it keeps the sample's quiz: never what stops a go from being handed in.
+    }
+  };
+
   /** Every open go past its end and the grace, handed in with what was saved: the next read closes it. */
   const settleLate = async (at: QuizAt, rows: Row[]): Promise<Row[]> => {
     const word = at.setup.word;
@@ -385,7 +398,7 @@ export function createQuizDoor(deps: QuizDoorDeps) {
       const ends = momentOf(row[word.ends]);
       if (String(row[word.state]) === 'open' && ends !== null && at.now > ends + QUIZ_GRACE_MS) {
         const kept = await copyOf(at, row);
-        out.push(await handIn(at, row, kept?.answers ?? {}));
+        out.push(await handIn(at, row, kept?.answers ?? {}, true));
       } else out.push(row);
     }
     return out;

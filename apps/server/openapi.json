@@ -214347,6 +214347,53 @@
                     "kept": {
                       "type": "number"
                     },
+                    "stayed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ref": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "why": {
+                            "type": "string",
+                            "enum": [
+                              "used",
+                              "changed",
+                              "linked"
+                            ]
+                          },
+                          "usedBy": {
+                            "type": "number"
+                          },
+                          "columns": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "label",
+                          "title",
+                          "why"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "byTable": {
                       "type": "object",
                       "propertyNames": {
@@ -214363,6 +214410,7 @@
                   "required": [
                     "removed",
                     "kept",
+                    "stayed",
                     "byTable",
                     "later"
                   ],
@@ -230855,6 +230903,53 @@
                     "kept": {
                       "type": "number"
                     },
+                    "stayed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ref": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "why": {
+                            "type": "string",
+                            "enum": [
+                              "used",
+                              "changed",
+                              "linked"
+                            ]
+                          },
+                          "usedBy": {
+                            "type": "number"
+                          },
+                          "columns": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "label",
+                          "title",
+                          "why"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "byTable": {
                       "type": "object",
                       "propertyNames": {
@@ -230871,6 +230966,7 @@
                   "required": [
                     "removed",
                     "kept",
+                    "stayed",
                     "byTable",
                     "later"
                   ],

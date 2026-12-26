@@ -68,6 +68,7 @@ import type { InboundHandled } from '../inbound/types.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace, type DeskDoorRows } from './door-rows.js';
 import { retryLock, senderLock, ticketLock } from './locks.js';
+import { byItself } from './own-hand.js';
 import type { DeskIntake, DeskIntakeInput } from './mail/inbound.js';
 import { markMailboxOf } from './mail/keys.js';
 import type { DeskTarget } from './mail/rows.js';
@@ -1271,7 +1272,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
         for (const ticket of open) {
           const id = String(ticket['id']);
           const changes: DeskTicketChange[] = [];
-          await withNamedLocks(target, [ticketLock(target.connectionId, id)], async (db) => {
+          await byItself(deps.meta, placeOf(target), id, async (db) => {
             const rows = deskDoorRows(placeOf(target, db));
             const before = await rows.byId('tickets', id);
             // Given to somebody else meanwhile: theirs now.
@@ -1311,7 +1312,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
       for (const found of page) {
         const id = String(found['id']);
         const changes: DeskTicketChange[] = [];
-        await withNamedLocks(target, [ticketLock(target.connectionId, id)], async (trx) => {
+        await byItself(deps.meta, placeOf(target), id, async (trx) => {
           const place = placeOf(target, trx);
           const ticket = await deskDoorRows(place).byId('tickets', id);
           // Confirmed, or moved, meanwhile: theirs to keep.

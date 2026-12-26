@@ -27,6 +27,7 @@ import { settingsRepo, type MetaDb } from '@adminium/meta';
 import type { Moment } from '@adminium/manifest';
 import type { Kysely } from 'kysely';
 
+import { ownWrite } from '../apps/sample-ledger.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { slotInstant } from './capacity-guard.js';
 import { tableRulesFor, type TableRules } from './column-rules.js';
@@ -125,7 +126,8 @@ export async function putFollowedMomentsRight(input: FollowedMomentsInput): Prom
         for (const row of rows) if (Object.keys(await behind(db, row)).length > 0) found.push(row[key]);
         if (found.length === 0) continue;
         // Read again holding them: a save may have moved some meanwhile.
-        put += await db.transaction().execute(async (tx) => {
+        const moving = { table, where: { column: key, values: found }, set: new Set(times) };
+        put += await ownWrite(meta, { connectionId, view, db, dialect }, [moving], (around) => db.transaction().execute((tx) => around(tx, async () => {
           let held = tx.selectFrom(table.id).selectAll().where(key as never, 'in', found as never).orderBy(key as never);
           if (dialect !== 'sqlite') held = dialect === 'postgres' ? held.forNoKeyUpdate() : held.forUpdate();
           const alike = new Map<string, { set: Row; keys: unknown[] }>();
@@ -144,7 +146,7 @@ export async function putFollowedMomentsRight(input: FollowedMomentsInput): Prom
             moved += keys.length;
           }
           return moved;
-        });
+        })));
       }
     }
   }

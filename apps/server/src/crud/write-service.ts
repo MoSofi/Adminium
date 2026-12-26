@@ -167,7 +167,7 @@ import { adjustOrigin, createAdjuster, usesRefusal, type AdjustedOrder, type Adj
 import { checkedAt, createDesignCheck, type FileFact } from './check/step.js';
 import { venueClock } from './venue-time.js';
 import { isOutboxWrite } from '../outbox/context.js';
-import { releaseLinks, restoreLinks, type ReleasedLink } from '../outbox/release.js';
+import { releaseLinks, restoreLinks, type Released, type ReleasedLink } from '../outbox/release.js';
 import {
   claimSequences,
   forgetCopiesThrough,
@@ -197,7 +197,7 @@ import { namesTemplate, withTemplateRows } from './from-template.js';
 import { hasLimits, judgeCapacity } from './capacity/judge.js';
 import { LockMoved, beginOn, heldNames, withNamedLocks, type NamedLock } from './capacity/locks.js';
 import { figureFrom, refusedOn } from './refusal-table.js';
-import type { JudgedRow, LockNameRow, PoolState } from './capacity/types.js';
+import type { JudgedRow, LockNameRow, MovedAside, PoolState } from './capacity/types.js';
 import { bindWriteValue, booleanOf, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
 import type { WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
 import { setsListing } from './row-writes.js';
@@ -699,13 +699,15 @@ export async function deleteRows(
    * when the statement then removes nothing. Only for a row named by its one key.
    */
   released?: readonly ReleasedLink[] | undefined,
+  /** Told of the messages that lost their link with the row. */
+  freed?: ((messages: readonly Released[]) => void) | undefined,
 ): Promise<number> {
   const key = table.primaryKey.length === 1 ? table.primaryKey[0] : undefined;
   const named = key === undefined || Object.keys(match).length !== 1 ? undefined : match[key];
   const links = released === undefined || named === undefined || named === null ? [] : released;
   const lets = links.length > 0;
   const run = async (tx: Db) => {
-    const freed = lets ? await releaseLinks(tx, links, named) : [];
+    const loosed = lets ? await releaseLinks(tx, links, named) : [];
     let query = tx.deleteFrom(table.id) as unknown as AnyDelete;
     for (const [column, value] of Object.entries(match)) {
       query = query.where((eb) => eb(tx.dynamic.ref(column), '=', value));
@@ -714,7 +716,8 @@ export async function deleteRows(
     const result = await query.executeTakeFirst();
     const count = Number(result.numDeletedRows);
     // The row did not go (out of the caller's reach, or gone already): its messages are as they were.
-    if (count === 0 && freed.length > 0) await restoreLinks(tx, freed);
+    if (count === 0 && loosed.length > 0) await restoreLinks(tx, loosed);
+    if (count > 0 && loosed.length > 0) freed?.(loosed);
     return count;
   };
   // The links and the row go together, or neither does.
@@ -2113,6 +2116,15 @@ export interface SettledMove {
 const SETTLED = new WeakMap<WriteContext, SettledMove[]>();
 /** The tables whose rows followed a write's, told once each when it has committed (`WriteServiceOptions.followersMoved`). */
 const FOLLOWED = new WeakMap<WriteContext, Set<string>>();
+/** The rows each write moved beside its own in columns no person set, until it commits and the sample lists are told. */
+const ASIDE = new WeakMap<WriteContext, MovedAside[]>();
+const asideOf =
+  (context: WriteContext) =>
+  (moved: MovedAside): void => {
+    const all = ASIDE.get(context);
+    if (all === undefined) ASIDE.set(context, [moved]);
+    else all.push(moved);
+  };
 const settledBy = (context: WriteContext): SettledMove[] => {
   let moves = SETTLED.get(context);
   if (moves === undefined) {
@@ -2927,9 +2939,18 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     opts.followersMoved?.({ connectionId: target.connectionId, view: target.view, tables: [...tables] });
   };
 
+  /** The rows the write moved beside its own, told to the sample lists now it has committed: nobody changed them by hand. */
+  const tellAside = async (target: WriteTarget, context: WriteContext): Promise<void> => {
+    const aside = ASIDE.get(context);
+    if (aside === undefined) return;
+    ASIDE.delete(context);
+    await tellSamples(target, context, { aside });
+  };
+
   /** What the write's settles moved of an announced figure, told now it has committed — once, then forgotten. */
   const tellSettled = async (target: WriteTarget, context: WriteContext): Promise<void> => {
     tellFollowed(target, context);
+    await tellAside(target, context);
     const moves = SETTLED.get(context);
     if (moves === undefined || moves.length === 0) return;
     SETTLED.delete(context);
@@ -2937,7 +2958,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   };
 
   /** A committed write, told to the sample lists — before anybody else hears of it, so a mail or a rule knows a sample row for one. */
-  const tellSamples = async (target: WriteTarget, context: WriteContext, done: Pick<SampleWrite, 'created' | 'changed' | 'effects' | 'postings'>): Promise<void> => {
+  const tellSamples = async (target: WriteTarget, context: WriteContext, done: Pick<SampleWrite, 'created' | 'changed' | 'effects' | 'postings' | 'aside'>): Promise<void> => {
     if (opts.samples === undefined || target.view === undefined) return;
     await opts.samples.written({ connectionId: target.connectionId, view: target.view, db: target.db, dialect: target.dialect, context, ...done }).catch(() => undefined);
   };
@@ -3698,7 +3719,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (quote) quoteOnly(checked);
       if (keepsLimits(rules)) {
         try {
-          await judgeCapacity(db, [{ target: within, pk, row: { ...before, ...checked }, before, values: checked }], { clock, origin: context.origin, mode: quote ? 'dry' : 'save' });
+          await judgeCapacity(db, [{ target: within, pk, row: { ...before, ...checked }, before, values: checked }], { clock, origin: context.origin, aside: asideOf(context), mode: quote ? 'dry' : 'save' });
         } catch (error) {
           // A write that named no lock for it (a bulk edit, an import) cannot hold the pools this row counts in.
           if (error instanceof LockMoved && guard.effectsNamed !== true) throw new GuardedBatchError(within.table.name);
@@ -4040,6 +4061,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (Object.keys(set).length > 0) {
           const bound = Object.fromEntries(Object.entries(set).map(([column, value]) => [column, bindValue(target.dialect, value)]));
           await target.db.updateTable(table).set(bound as never).where((eb) => eb(target.db.dynamic.ref(keyColumn), '=', key as never)).execute();
+          asideOf(context)({ table: parent.target.table, pk: { [keyColumn]: key }, before: Object.fromEntries(Object.keys(set).map((column) => [column, after[column]])) });
         }
         const now = { ...after, ...set };
         const changed = parent.announced.filter((column) => !sameValue(before[column], now[column]));
@@ -4131,6 +4153,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     }
     // The tables whose rows moved with it.
     const tables = new Set(followed.filter((moved) => moved.rows.length > 0).map((moved) => moved.table.id));
+    if (!dry && context !== undefined) for (const moved of followed) for (const row of moved.times) asideOf(context)({ table: moved.table, ...row });
     if (!dry && context !== undefined && tables.size > 0) FOLLOWED.set(context, new Set([...(FOLLOWED.get(context) ?? []), ...tables]));
     return tables;
   }
@@ -4713,7 +4736,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     limited: (target) => hasLimits(target.table),
     poolNames: async (rows) => (rows.length === 0 ? [] : capacityLockNames(rows[0]!.target.db, rows.map((row) => ({ target: row.target, row: row.row, before: row.before, prepared: row.before !== null })))),
     judge: async (db, rows, context, clock) => {
-      await judgeCapacity(db, rows.map((row) => ({ target: row.target, pk: row.pk, row: row.row, before: row.before })), { clock, origin: context.origin, mode: 'save' });
+      await judgeCapacity(db, rows.map((row) => ({ target: row.target, pk: row.pk, row: row.row, before: row.before })), { clock, origin: context.origin, aside: asideOf(context), mode: 'save' });
     },
     fetch: (target, key) => fetchByPk(target.db, target.table, key),
     updateRaw: async (target, set, key) => {
@@ -5173,7 +5196,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const peeked = posting;
         const within = { ...target, db, timezone: zone, origin: context.origin };
         // The limits this row takes from, judged under their locks (the write's clock is read first, inside).
-        if (limits) await judgeRows(db, [{ target: within, pk: null, row: checked, before: null }], { clock, origin: context.origin, mode: 'save' }, input.mapError);
+        if (limits) await judgeRows(db, [{ target: within, pk: null, row: checked, before: null }], { clock, origin: context.origin, aside: asideOf(context), mode: 'save' }, input.mapError);
         leaveAfter = null;
         const leaveHere: LeaveStep | null = leaveStep === null ? null : { ...leaveStep, target: within };
         // "Anyone" comes back as the person the guard picked, written and reported with the row.
@@ -5712,7 +5735,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         let capacity: PoolState[];
         try {
           // Beside them, the rows the write changes besides its tree as they will stand (a buyer's old hold let go).
-          capacity = await judgeCapacity(trx, [...judged, ...ownRows], { clock, origin: context.origin, mode });
+          capacity = await judgeCapacity(trx, [...judged, ...ownRows], { clock, origin: context.origin, aside: asideOf(context), mode });
         } catch (error) {
           if (error instanceof LockMoved) throw error;
           const index = (error as { details?: { row?: unknown } }).details?.row;
@@ -6084,7 +6107,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             : null;
         if (limits && prior !== null) {
           // A quote of the change counts the same pools, holding none: its own places are left out by its key.
-          await judgeRows(db, [{ target: within, pk, row: { ...prior, ...checkedValues }, before: prior, values: checkedValues }], { clock, origin: context.origin, mode: dry ? 'dry' : 'save' }, input.mapError);
+          await judgeRows(db, [{ target: within, pk, row: { ...prior, ...checkedValues }, before: prior, values: checkedValues }], { clock, origin: context.origin, aside: asideOf(context), mode: dry ? 'dry' : 'save' }, input.mapError);
         }
         let written = checkedValues;
         if (booking !== undefined && prior !== null) {
@@ -6205,7 +6228,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (input.children !== undefined && changed > 0) {
           const after = (await fetchByPk(db, target.table, pk)) ?? null;
           // A quote's rows are judged as they would stand, holding nothing.
-          if (after !== null) await judgeRows(db, await input.children.write(db, after, written), { clock, origin: context.origin, mode: dry ? 'dry' : 'save' }, input.mapError);
+          if (after !== null) await judgeRows(db, await input.children.write(db, after, written), { clock, origin: context.origin, aside: asideOf(context), mode: dry ? 'dry' : 'save' }, input.mapError);
         }
         // What the change hands to a ledger: after the row and its totals, on the same transaction — a refusal undoes the change too.
         if (posts !== null && stood !== null && changed > 0) {
@@ -6475,6 +6498,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       let adjusted: AdjustedOrder[] = [];
       // The messages that name the row let go of it as it goes (an app that writes to people about a removal).
       const released = opts.releases === undefined ? undefined : await opts.releases(target.connectionId, target.table.id);
+      const freed = (messages: readonly Released[]): void => {
+        for (const { link, id, rows } of messages) {
+          const outbox = target.view?.linkTable(link.outbox) ?? null;
+          const reason = link.status === undefined ? undefined : (link.skipReason ?? link.error);
+          if (outbox !== null) for (const row of rows) asideOf(context)({ table: outbox, pk: { [link.key]: row.key }, before: { [link.link]: id, ...(link.status === undefined ? {} : { [link.status]: row.status }), ...(reason === undefined ? {} : { [reason]: row.reason }) } });
+        }
+      };
       const count = rolls || posts !== null || pricing !== null || leaving !== null
         ? await conflicted(() => withDeciders([...new Set([...(pricing?.addOns ?? []), ...(leaving === null ? [] : [leaving.adjuster.addOn])])].sort(), () => atomically(target, async (db) => {
             // The parent the row fed, held first; then the row, read — and held — before it goes.
@@ -6486,14 +6516,14 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             const gone = (await fetchHeld(db, target, pk, false)) ?? null;
             if (posts !== null && gone !== null) await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'delete', stood: gone }), { target, context }, input.mapError);
             const held = await holdParents(rules, within, [{ record: null, before: gone }], currency);
-            const removed = await statement(() => deleteRows(db, target.table, pk, input.refine, judged, released), input.mapError);
+            const removed = await statement(() => deleteRows(db, target.table, pk, input.refine, judged, released, freed), input.mapError);
             // The price, asked once the row is gone and before any total is worked out.
             if (removed > 0 && orders.length > 0) adjusted = await ledgerStep(() => adjustHeld(db, orders, { mode: 'save', context, clock }), { target, context }, input.mapError);
             if (removed > 0 && leaving !== null && gone !== null) await adjuster.forget(db, leaving, gone[leaving.adjust.key]);
             if (removed > 0) await guarded(() => settleRows(rules, within, [{ record: null, before: gone }], currency, held, { context, clock }), input.mapError);
             return removed;
           })), input.mapError)
-        : await conflicted(() => statement(() => deleteRows(target.db, target.table, pk, input.refine, judged, released), input.mapError), input.mapError);
+        : await conflicted(() => statement(() => deleteRows(target.db, target.table, pk, input.refine, judged, released, freed), input.mapError), input.mapError);
       if (count === 0 && input.skipIfNone === true) return 0;
       await input.announce(count, before, adjusted);
       await tellSettled(target, context);
@@ -6720,6 +6750,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (rows.length === 0) return;
       if (afterOpts?.settled !== true) await settle(action, target, rows, { context });
       tellFollowed(target, context);
+      await tellAside(target, context);
       if (action !== 'update') await recountAfter(target, context);
       if (action !== 'delete') for (const row of rows) await toldPeople(action, target, context, row.record, row.before);
       const hooks = current();

@@ -1629,6 +1629,19 @@ export const sampleRemoveBody = z.object({ keepChanged: z.boolean().default(true
 export const sampleRemoveReply = z.object({
   removed: z.number(),
   kept: z.number(),
+  /** Which records stayed (the first hundred), and why. */
+  stayed: z.array(
+    z.object({
+      ref: z.string(),
+      label: z.string().nullable(),
+      title: z.string().nullable(),
+      /** `used`: your own records use it. `changed`: a person changed it since it was added. `linked`: it goes with one of those. */
+      why: z.enum(['used', 'changed', 'linked']),
+      usedBy: z.number().optional(),
+      /** The columns that were changed; none for a record typed while the app's payments were tried out. */
+      columns: z.array(z.string()).optional(),
+    }),
+  ),
   byTable: z.record(z.string(), z.number()),
   /** Adminium was still writing rows of this sample: what is left goes by itself, once it has finished. */
   later: z.boolean(),

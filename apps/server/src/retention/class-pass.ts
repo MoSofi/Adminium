@@ -22,6 +22,7 @@ import type { RecordClass } from '@adminium/manifest';
 import { filesRepo, recordsSaidRepo, removedRowsRepo, saidRow, type MetaDb } from '@adminium/meta';
 import { sql, type Kysely, type RawBuilder, type SelectQueryBuilder } from 'kysely';
 
+import { ownWrite, type OwnRows } from '../apps/sample-ledger.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
 import { isKeyRefusal, readDbRefusal, retryLockRace } from '../crud/db-errors.js';
@@ -414,8 +415,27 @@ interface Took extends Left {
 }
 
 /** One transaction, under the lock that placing a hold takes. */
-const under = <T>(pass: Pass, run: (tx: Db, holds: HoldsNow) => Promise<T>): Promise<T> =>
-  retryLockRace(() => withNamedLocks({ db: pass.db, dialect: pass.dialect }, [holdsLock(pass.connectionId)], async (tx) => run(tx, await pass.holds())));
+const under = <T>(pass: Pass, about: readonly OwnRows[], run: (tx: Db, holds: HoldsNow) => Promise<T>): Promise<T> =>
+  ownWrite(pass.meta, pass, about, (around) =>
+    retryLockRace(() => withNamedLocks({ db: pass.db, dialect: pass.dialect }, [holdsLock(pass.connectionId)], (tx) => around(tx, async () => run(tx, await pass.holds())))),
+  );
+
+/** What letting rows of a table go moves of rows that stay: the links to them, and what a class empties. Without `rows`, looked for among all the sample's. */
+function movedBy(pass: Pass, letting: LettingGo, rows?: readonly Row[]): OwnRows[] {
+  const { table } = letting;
+  const single = singleOf(table);
+  const keys = single === undefined ? undefined : rows?.map((row) => row[single]);
+  const empties = emptiesOf(pass, table);
+  if (empties.length > 0) return [{ table, set: new Set(empties), ...(keys === undefined ? {} : { where: { column: single!, values: keys } }) }];
+  const among = (link: string) => (keys === undefined ? {} : { where: { column: link, values: keys } });
+  return [
+    ...letting.inbound.filter((link) => link.nullable).map((link): OwnRows => ({ table: link.table, set: new Set([link.column]), ...among(link.column) })),
+    ...letting.released.flatMap((link): OwnRows[] => {
+      const outbox = pass.view.linkTable(link.outbox);
+      return outbox === null ? [] : [{ table: outbox, set: new Set([link.link, link.status, link.skipReason, link.error].filter((name): name is string => name !== undefined)), ...among(link.link) }];
+    }),
+  ];
+}
 
 /** Before rows go, or lose what they hold: the copies of a class that leaves none, and their files written down as leaving. Answers the files. */
 async function ahead(pass: Pass, tx: Db, table: ResolvedTable, rows: readonly Row[]): Promise<string[]> {
@@ -461,7 +481,7 @@ async function dueOf(pass: Pass, db: Db, table: ResolvedTable, rows: readonly Ro
 
 /** A portion of a table's due rows: those that may go, gone or emptied, all in one transaction. */
 const take = (pass: Pass, round: Round, letting: LettingGo, rows: readonly Row[]): Promise<Took> =>
-  under(pass, async (tx, holds) => {
+  under(pass, movedBy(pass, letting, rows), async (tx, holds) => {
     const { table } = letting;
     const now = await dueOf(pass, tx, table, rows, columnsOf(pass, holds, table), pass.cutoff);
     const due = now.length;
@@ -649,7 +669,7 @@ async function takeCircles(pass: Pass, round: Round): Promise<void> {
     }
     const began = Date.now();
     try {
-      const done = await under(pass, async (tx, holds) => {
+      const done = await under(pass, pass.order.flatMap((table) => movedBy(pass, lettingOf(pass, table))), async (tx, holds) => {
         const circle = await circleOf(pass, tx, holds, seed);
         if (circle === null) return null;
         const keys = new Map(pass.order.flatMap((table) => (circle.has(table.id) ? [[table.id, circle.get(table.id)!.map((row) => row[singleOf(table)!])] as const] : [])));

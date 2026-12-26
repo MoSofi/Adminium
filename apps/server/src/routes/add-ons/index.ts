@@ -2912,7 +2912,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const target = await sampleOwnerOf(request, request.params.key);
-        if (deps.sampleData === undefined) return { removed: 0, kept: 0, byTable: {}, later: false };
+        if (deps.sampleData === undefined) return { removed: 0, kept: 0, stayed: [], byTable: {}, later: false };
         return removeSampleOrLater(deps.sampleData, target, { keepChanged: request.body.keepChanged, userId: request.user?.id ?? null, userLabel: request.user?.email ?? 'unknown' });
       },
     );

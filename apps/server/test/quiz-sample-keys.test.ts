@@ -68,6 +68,8 @@ function school() {
       tables: [
         { ref: 'forms', rows: [form('quiz-1', 'unit-1'), form('quiz-2', 'unit-2')] },
         { ref: 'assignments', own: true, rows: [assignment('sample-1', 'quiz-1'), assignment('sample-2', 'quiz-2')] },
+        // A go somebody of the sample began and never handed in: its time ran out long ago.
+        { ref: 'attempts', own: true, rows: [{ assignment_id: { '@ref': 'sample-2' }, course_id: { '@ref': 'course' }, person_id: { '@ref': 'ada' }, n: 1, started_at: '2026-01-05T10:00:00.000Z', ends_at: '2026-01-05T10:20:00.000Z', state: 'open' }] },
       ],
     }),
     'seeds/school.quiz-keys.json': JSON.stringify({ format: 'adminium.quiz-keys/1', keys: { 'quiz-1': KEY, 'quiz-2': WRONG } }),
@@ -154,6 +156,14 @@ describe.each(LEGS)('sample quiz keys — %s', (dialect, available) => {
     await quizStoreRepo(h.meta).writeKey({ connectionId: h.connectionId, addOn: 'forms', formKey: form['unit-1']!, key: text, hash: 'c'.repeat(64), sample: false, updatedBy: null });
     expect(await state(900)).toMatchObject({ start: true, why: null });
     await db.deleteFrom(assignmentsTable).where('id' as never, '=', 900 as never).execute();
+  });
+
+  it.skipIf(!available)('leaves the answers the clock handed in to the sample: nobody wrote them', async () => {
+    await state(assignment['sample-2']!);
+    expect(await h.rows(`SELECT state FROM ${await named('school', 'attempts')}`)).toEqual([{ state: 'scored' }]);
+    expect(await h.rows(`SELECT id FROM ${await named('forms', 'answers')}`)).toHaveLength(1);
+    const plan = await createSampleDataService(h.sampleData).removePreview((await findSampleApp(h.meta, 'school'))!);
+    expect({ kept: plan.kept, changed: plan.changed }).toEqual({ kept: [], changed: [] });
   });
 
   it.skipIf(!available)('takes the sample keys with their forms, and leaves a key staff wrote', async () => {

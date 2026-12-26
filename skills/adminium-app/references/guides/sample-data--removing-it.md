@@ -18,6 +18,11 @@ sample records alone (a mark for a sample booking) are sample records too, and g
 row it makes for one of your own records is yours, and so is one that names somebody real only by the
 address, phone number or name written in it: it stays, and the preview names the sample record it is about.
 
+From Adminium 0.4.17 that holds for all of it: what a help desk does by itself on a sample request (a target told at
+risk, a request closed after its days or handed back, a mail it sent and what became of it), a quiz handed in when its
+time ran out, a time that moves because another did, a link the nightly deletion empties, and a column an update of the
+app fills. Where Adminium cannot tell whether a person did something, the record stays.
+
 What somebody makes while they [try the app as a customer](https://docs.adminium.dev/guides/take-payments/#try-an-app-as-a-customer) goes too, whoever they tried it
 for: the membership or the booking, what they signed, a booking they cancelled again, and the messages Adminium
 wrote about them. The person they tried it for stays. What they typed on the app's own staff screens meanwhile
@@ -42,6 +47,8 @@ sample data, never records of yours, and **Add sample data** waits for it.
 
 When it is done:
 
+- **The dialog lists what stayed, and why:** your own records use it, it was changed since it was added (and in which
+  columns), or it belongs to a record that stays. Nothing stayed: the dialog closes (Adminium 0.4.17).
 - **Kept records are yours.** They leave Adminium's list and are never treated as sample data
   again.
 - **The list ends empty,** so the card reads **Not loaded** and **Add sample data** is offered

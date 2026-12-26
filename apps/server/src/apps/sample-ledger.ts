@@ -32,6 +32,7 @@ import { sql, type Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
 import { isUniqueViolation } from '../crud/decided-columns.js';
+import type { MovedAside } from '../crud/capacity/types.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { RECEIPT_LINK, type PostedOutcome } from '../crud/ledger-write.js';
 import type { Row } from '../crud/mask.js';
@@ -268,7 +269,12 @@ export async function sampleListsNaming(meta: MetaDb, db: Kysely<SourceDatabase>
  * first send's review) leaves out, read once rather than asked row by row.
  */
 export async function sampleKeysOf(meta: MetaDb, db: Kysely<SourceDatabase>, connectionId: string, table: ResolvedTable): Promise<Set<string>> {
-  const out = new Set<string>();
+  return new Set((await samplePksOf(meta, db, connectionId, table)).keys());
+}
+
+/** {@link sampleKeysOf} with the keys themselves, as the lists hold them. */
+export async function samplePksOf(meta: MetaDb, db: Kysely<SourceDatabase>, connectionId: string, table: ResolvedTable): Promise<Map<string, Row>> {
+  const out = new Map<string, Row>();
   const records = await appTablesRepo(meta).forConnection(connectionId);
   const defaultSchema = await defaultSchemaOf(meta, connectionId);
   const holders = records.filter((record) => record.role === 'app' && recordIsTable(record, table, defaultSchema) && record.state !== 'dropped' && record.state !== 'pending');
@@ -277,8 +283,9 @@ export async function sampleKeysOf(meta: MetaDb, db: Kysely<SourceDatabase>, con
     const refs = [...new Set(holders.map((holder) => (holder.appKey === ledger.appKey ? holder.ref : `${holder.appKey}:${holder.ref}`)))];
     const found = await sql<Pick<LedgerRow, 'pk'>>`SELECT pk FROM ${sql.table(ledger.tableName)} WHERE table_ref IN (${sql.join(refs)})`.execute(db).catch(() => ({ rows: [] as Pick<LedgerRow, 'pk'>[] }));
     for (const row of found.rows) {
-      const key = keyIdOf(table, entryKey(row as LedgerRow));
-      if (key !== null) out.add(key);
+      const key = entryKey(row as LedgerRow);
+      const id = keyIdOf(table, key);
+      if (key !== null && id !== null) out.set(id, key);
     }
   }
   return out;
@@ -554,6 +561,109 @@ export async function rehashSampleRow(
   return true;
 }
 
+/** Rows a write of Adminium's own may move or make that the write service never sees ({@link ownWrite}). */
+export interface OwnRows {
+  table: ResolvedTable;
+  /** The rows looked at: those with one of these values in this column. Absent: every row of the table a sample list names. */
+  where?: { column: string; values: readonly unknown[] } | undefined;
+  /** The columns the write sets: only these are heard, so what a person writes at the same moment stays theirs. Absent: all of them. */
+  set?: ReadonlySet<string> | undefined;
+  /** The lists a row the write makes here goes on: the caller knows it hangs on their sample rows. Absent: a new row is not heard. */
+  makes?: readonly SampleList[] | undefined;
+}
+
+/** What {@link ownWrite} hands its caller: put around the statements, on the handle (the transaction) that makes them. */
+export type AroundOwnRows = <T>(db: unknown, work: () => Promise<T>) => Promise<T>;
+
+/** {@link ownWrite}, for a connection its holder has bound. */
+export type OwnWriter = <T>(about: readonly OwnRows[], run: (around: AroundOwnRows) => Promise<T>) => Promise<T>;
+
+/**
+ * STATEMENTS OF ADMINIUM'S OWN THAT NO SAVE CARRIES (a desk's sweep, a link a
+ * retention run empties, a column an update fills): the write service never
+ * sees them, so the sample lists would never hear of them, and the rows they
+ * moved would read as changed by a person. Put around such statements, this
+ * reads the rows before and after, on the same handle, and once `run` is done
+ * records what moved ({@link rehashSampleRow}) and lists what was made.
+ *
+ * Only for what no person asked for of these rows. A database with no sample
+ * list costs one read of Adminium's own store. Telling the lists never fails
+ * the write: a row not heard is kept.
+ */
+export async function ownWrite<T>(
+  meta: MetaDb,
+  at: { connectionId: string; view: SnapshotView; db: unknown; dialect: string },
+  about: readonly OwnRows[],
+  run: (around: AroundOwnRows) => Promise<T>,
+): Promise<T> {
+  const records = about.length === 0 ? [] : await appTablesRepo(meta).forConnection(at.connectionId);
+  if (!records.some((record) => record.role === 'sample-ledger' && record.state === 'created')) return run((_db, work) => work());
+  const base = asDb(at.db);
+  return entering(at.connectionId, async () => {
+    // Read before the caller's transaction begins: on SQLite a second read inside it would wait for it for ever.
+    const wanted: { rows: OwnRows; column: string | null; values: readonly unknown[]; keys: readonly Row[] }[] = [];
+    for (const rows of about) {
+      if (rows.table.primaryKey.length === 0) continue;
+      const keys = rows.where === undefined ? [...(await samplePksOf(meta, base, at.connectionId, rows.table)).values()] : [];
+      const single = rows.table.primaryKey.length === 1 ? rows.table.primaryKey[0]! : null;
+      if (rows.where !== undefined) wanted.push({ rows, column: rows.where.column, values: rows.where.values, keys: [] });
+      else if (single !== null) wanted.push({ rows, column: single, values: keys.map((key) => key[single]), keys: [] });
+      else wanted.push({ rows, column: null, values: [], keys });
+    }
+    const images = async (db: Kysely<SourceDatabase>, seenBefore?: readonly Map<string, Row>[]): Promise<Map<string, Row>[]> => {
+      const out: Map<string, Row>[] = [];
+      for (const [index, { rows, column, values, keys }] of wanted.entries()) {
+        const found = new Map<string, Row>();
+        const add = (row: Row): void => {
+          const id = keyIdOf(rows.table, keyOf(rows.table, row));
+          if (id !== null) found.set(id, row);
+        };
+        if (column !== null)
+          for (let from = 0; from < values.length; from += 500) {
+            const page = (await db.selectFrom(rows.table.id as never).selectAll().where(sql.ref(column), 'in', values.slice(from, from + 500) as never).execute()) as Row[];
+            page.forEach(add);
+          }
+        // The write may have moved the very column a row was found by (a link it emptied): that row again, by its key.
+        const again = [...(seenBefore?.[index] ?? [])].filter(([id]) => !found.has(id)).map(([, row]) => keyOf(rows.table, row));
+        for (const key of [...keys, ...again]) {
+          const row = await fetchByPk(db, rows.table, key);
+          if (row !== undefined) add(row);
+        }
+        out.push(found);
+      }
+      return out;
+    };
+    // The last go's: a transaction given up in a lock race runs again, and only what stands was moved.
+    let seen: { before: Map<string, Row>[]; after: Map<string, Row>[] } | null = null as { before: Map<string, Row>[]; after: Map<string, Row>[] } | null;
+    const done = await run(async (db, work) => {
+      const handle = asDb(db);
+      const before = await images(handle);
+      const out = await work();
+      seen = { before, after: await images(handle, before) };
+      return out;
+    });
+    await (async () => {
+      if (seen === null) return;
+      const { before, after } = seen;
+      for (const [index, { rows }] of wanted.entries()) {
+        const place = { connectionId: at.connectionId, db: base, dialect: at.dialect, view: at.view, table: rows.table };
+        for (const [id, row] of after[index]!) {
+          const was = before[index]!.get(id);
+          const pk = keyOf(rows.table, row);
+          if (was === undefined) {
+            if (rows.makes !== undefined && rows.makes.length > 0) await listMadeRow(meta, place, pk, rows.makes, Date.now());
+            continue;
+          }
+          const { rowHash } = hashRow(was, rows.table);
+          if (hashRow(row, rows.table).rowHash === rowHash) continue;
+          if (await rehashSampleRow(meta, place, pk, { before: was, after: row, set: rows.set })) await renewRehearsalRow(meta, at.connectionId, rows.table.id, pk);
+        }
+      }
+    })().catch(() => undefined);
+    return done;
+  });
+}
+
 /** What one write did, once it has committed: told by the write service (`WriteServiceOptions.samples`). */
 export interface SampleWrite {
   connectionId: string;
@@ -565,6 +675,8 @@ export interface SampleWrite {
   changed?: readonly { table: ResolvedTable; pk: Row; before: Row | null; after: Row | null; set: ReadonlySet<string> }[] | undefined;
   /** The rows of other tables the write's own moves moved. */
   effects?: readonly EffectWritten[] | undefined;
+  /** Rows moved beside the write's own, in columns nobody set by hand (a time that follows a time, a kept place let go). */
+  aside?: readonly MovedAside[] | undefined;
   /** What the write handed to an add-on's ledger. */
   postings?: readonly PostedOutcome[] | undefined;
 }
@@ -597,7 +709,8 @@ export function sampleWritesOf(meta: MetaDb): { written(write: SampleWrite): Pro
     // A rule's rows are entered by the row its run came from (`automations/sample-rows.ts`), a membership's by its mode.
     const created = write.context.origin === 'automation' && write.context.actor?.kind === 'system' ? (write.created ?? []) : [];
     const posted = (write.postings ?? []).filter((posting) => posting.record !== undefined && ((posting.receipts ?? []).length > 0 || posting.written.some((row) => row.before === null)));
-    if (changed.length === 0 && theirs.length === 0 && created.length === 0 && posted.length === 0) return;
+    const aside = write.aside ?? [];
+    if (aside.length === 0 && changed.length === 0 && theirs.length === 0 && created.length === 0 && posted.length === 0) return;
     const records = await appTablesRepo(meta).forConnection(write.connectionId);
     if (!records.some((record) => record.role === 'sample-ledger' && record.state === 'created')) return;
     const at = (table: ResolvedTable) => ({ connectionId: write.connectionId, db: write.db, dialect: write.dialect, view: write.view, table });
@@ -605,6 +718,10 @@ export function sampleWritesOf(meta: MetaDb): { written(write: SampleWrite): Pro
       if (before === null || after === null || !(await rehashSampleRow(meta, at(table), pk, { before, after, set }))) continue;
       // Moved on by Adminium, days later as it may be: what is said of it is still the rehearsal's.
       await renewRehearsalRow(meta, write.connectionId, table.id, pk);
+    }
+    for (const { table, pk, before } of aside) {
+      const now = await fetchByPk(asDb(write.db), table, pk);
+      if (now !== undefined) await rehashSampleRow(meta, at(table), pk, { before, after: now, set: new Set(Object.keys(before)) });
     }
     for (const { table, pk, before, after, set } of theirs) if (after !== null) await rehashSampleRow(meta, at(table), pk, { before, after, set });
     for (const { table, row } of created) {
