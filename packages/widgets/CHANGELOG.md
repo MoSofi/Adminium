@@ -1,5 +1,16 @@
 # @adminium/widgets
 
+## 0.4.18
+
+### Patch Changes
+
+- Updated dependencies [7c6949b]
+- Updated dependencies [fa3cc1d]
+  - @adminium/i18n@0.4.18
+  - @adminium/charts@0.4.18
+  - @adminium/tokens@0.4.18
+  - @adminium/ui@0.4.18
+
 ## 0.4.17
 
 ### Patch Changes

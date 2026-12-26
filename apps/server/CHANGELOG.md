@@ -1,5 +1,34 @@
 # @adminium/server
 
+## 0.4.18
+
+### Patch Changes
+
+- 7c6949b: A new server is lighter and speaks one language first. The setup wizard asks for the language; the dashboard and the email templates start in it, and **Languages** on the Email templates page adds any of the others. The Docker image carries a ready-made database, so a first start no longer runs every migration. Servers already set up keep every template they have.
+  
+  After too many tries, setup says to wait a minute instead of asking to check the connection.
+- fa3cc1d: A refund that starts by itself is kept together with the change that starts it. Where the record has changed again since, Payments asks a person to look whether it is still owed.
+- f583633: Changes to several rows at once, imports and undo hold each row while they write it, as a single save does.
+  
+  A record saved together with its rows holds them the same way. Where someone else moved one of the rows to another record or removed it meanwhile, nothing is saved and the form asks to be loaded again.
+  
+  An app file that brings a system email writes it in a language this server keeps no email templates in, too.
+- Updated dependencies [7c6949b]
+- Updated dependencies [fa3cc1d]
+  - @adminium/meta@0.4.18
+  - @adminium/i18n@0.4.18
+  - @adminium/engine@0.4.18
+  - @adminium/llm@0.4.18
+  - @adminium/adapter-mysql@0.4.18
+  - @adminium/adapter-postgres@0.4.18
+  - @adminium/adapter-sqlite@0.4.18
+  - @adminium/schema-import@0.4.18
+  - @adminium/add-on-contracts@0.4.18
+  - @adminium/legal-kit@0.4.18
+  - @adminium/manifest@0.4.18
+  - @adminium/site@0.4.18
+  - @adminium/skin-kit@0.4.18
+
 ## 0.4.17
 
 ### Patch Changes
