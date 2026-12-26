@@ -477,7 +477,8 @@ function PersonRow({ person, ticked, onTick }: { person: PersonLine; ticked: boo
           ) : (
             <ul className="mt-1.5">
               {person.holds.map((source, index) => {
-                const Icon = ICONS[source.kind];
+                // A newer server's kind has no picture here.
+                const Icon = (ICONS as Partial<Record<string, LucideIcon>>)[source.kind] ?? Contact;
                 const label = sourceLabel(source);
                 const count = countOf(source);
                 return (

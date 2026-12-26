@@ -83,3 +83,11 @@ export interface FoundSource {
   csvRows?: Record<string, unknown>[];
 }
 
+
+/** What goes, as the erase dialog counts it: the dashboard has words for each (`privacyWords.ts`). */
+export const GOES_KINDS = ['people', 'special', 'copy', 'outbox', 'consent', 'consent-confirmations', 'campaign-mail', 'files', 'shipping-labels', 'form-answers', 'form-invitations', 'form-files', 'chat-conversations', 'page-visits', 'found-people', 'reviews', 'text-records', 'surface-invites', 'received-mail', 'status-links', 'pin-codes', 'desk'] as const;
+export type GoesKind = (typeof GOES_KINDS)[number];
+
+/** What stays, by kind and by reason: the dashboard has words for each too. */
+export const STAYS_KINDS = ['app-rows', 'documents', 'invoices', 'payments', 'payment-events', 'shipping-bookings', 'automation-runs', 'notifications', 'campaign-failures', 'exports', 'do-not-email', 'held-values', 'memberships', 'other-address', 'other-number'] as const;
+export type StaysKind = (typeof STAYS_KINDS)[number];

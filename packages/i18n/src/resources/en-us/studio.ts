@@ -5922,7 +5922,8 @@ export default {
         "answerFiles": "Files sent with form answers",
         "reviews": "Reviews",
         "shippingLabels": "Parcels and labels",
-        "surfaceInvites": "Invitations to customer surfaces"
+        "surfaceInvites": "Invitations to customer surfaces",
+        "other": "Other entries"
       },
       "onList": "yes",
       "rows": "{count, plural, one {# row} other {# rows}}",
@@ -5982,7 +5983,19 @@ export default {
         "special": "{count, plural, one {# record kept apart, with its file} other {# records kept apart, with their files}}: health answers, proofs",
         "statusLinks": "{count, plural, one {# private link to a status page} other {# private links to status pages}}",
         "pinCodes": "{count, plural, one {# PIN for a shared tablet} other {# PINs for shared tablets}}",
-        "held": "{count, plural, one {# thing they hold} other {# things they hold}} in {label}"
+        "held": "{count, plural, one {# thing they hold} other {# things they hold}} in {label}",
+        "desk": {
+          "addresses": "{count, plural, one {# e-mail address} other {# e-mail addresses}} the help desk keeps",
+          "files": "{count, plural, one {# file} other {# files}} they sent with their requests",
+          "subjects": "{count, plural, one {# request’s subject and text} other {# requests’ subjects and texts}}",
+          "customerMessages": "{count, plural, one {# message} other {# messages}} they wrote in their requests",
+          "chatLines": "{count, plural, one {# chat line of theirs in a request} other {# chat lines of theirs in requests}}",
+          "cc": "their address in copy on {count, plural, one {# request} other {# requests}}",
+          "held": "{count, plural, one {# e-mail from them that the help desk held back} other {# e-mails from them that the help desk held back}}",
+          "ratingComments": "{count, plural, one {# comment they left with a rating} other {# comments they left with a rating}}",
+          "noteFiles": "{count, plural, one {# file of theirs on an internal note} other {# files of theirs on internal notes}}"
+        },
+        "other": "{count, plural, one {# other entry} other {# other entries}}"
       },
       "stays": {
         "forGood": "Kept for good.",
@@ -6011,7 +6024,9 @@ export default {
         "heldMany": "Packs, cards or credits still with a balance, so the holder can use them: {list}.",
         "heldManyKept": "Their name and address go once each is used up or expires.",
         "otherAddress": "Under the address their letters go to: {list}. They never signed in with it, so it isn’t taken. Search for that address too.",
-        "otherNumber": "With a number of theirs and no address: {list}. It may be somebody else, so it isn’t taken. Search for that number too."
+        "otherNumber": "With a number of theirs and no address: {list}. It may be somebody else, so it isn’t taken. Search for that number too.",
+        "other": "{count, plural, =0 {Other entries.} one {# other entry.} other {# other entries.}}",
+        "lawOther": "{count, plural, one {# row} other {# rows}} in {label}, because the law needs them."
       },
       "mismatch": "That isn’t the same address. Type it again.",
       "nameMismatch": "That isn’t the same name. Type it again.",

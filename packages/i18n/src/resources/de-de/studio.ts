@@ -5922,7 +5922,8 @@ export default {
         "answerFiles": "Mit Formularantworten gesendete Dateien",
         "reviews": "Bewertungen",
         "shippingLabels": "Pakete und Etiketten",
-        "surfaceInvites": "Einladungen zu Kundenseiten"
+        "surfaceInvites": "Einladungen zu Kundenseiten",
+        "other": "Weitere Einträge"
       },
       "onList": "ja",
       "rows": "{count, plural, one {# Zeile} other {# Zeilen}}",
@@ -5982,7 +5983,19 @@ export default {
         "special": "{count, plural, one {# getrennt aufbewahrter Eintrag samt Datei} other {# getrennt aufbewahrte Einträge samt Dateien}}: Gesundheitsangaben, Nachweise",
         "statusLinks": "{count, plural, one {# privater Link zu einer Statusseite} other {# private Links zu Statusseiten}}",
         "pinCodes": "{count, plural, one {# PIN für ein gemeinsames Tablet} other {# PINs für gemeinsame Tablets}}",
-        "held": "{count, plural, one {# Sache, die die Person hat,} other {# Sachen, die die Person hat,}} in {label}"
+        "held": "{count, plural, one {# Sache, die die Person hat,} other {# Sachen, die die Person hat,}} in {label}",
+        "desk": {
+          "addresses": "{count, plural, one {# E-Mail-Adresse} other {# E-Mail-Adressen}} im Helpdesk",
+          "files": "{count, plural, one {# Datei} other {# Dateien}} zu ihren Anfragen",
+          "subjects": "Betreff und Text von {count, plural, one {# Anfrage} other {# Anfragen}}",
+          "customerMessages": "{count, plural, one {# Nachricht} other {# Nachrichten}} der Person in ihren Anfragen",
+          "chatLines": "{count, plural, one {# Chat-Zeile der Person in einer Anfrage} other {# Chat-Zeilen der Person in Anfragen}}",
+          "cc": "ihre Adresse in Kopie bei {count, plural, one {# Anfrage} other {# Anfragen}}",
+          "held": "{count, plural, one {# E-Mail der Person, die der Helpdesk zurückgehalten hat} other {# E-Mails der Person, die der Helpdesk zurückgehalten hat}}",
+          "ratingComments": "{count, plural, one {# Kommentar der Person zu einer Bewertung} other {# Kommentare der Person zu Bewertungen}}",
+          "noteFiles": "{count, plural, one {# Datei der Person an einer internen Notiz} other {# Dateien der Person an internen Notizen}}"
+        },
+        "other": "{count, plural, one {# weiterer Eintrag} other {# weitere Einträge}}"
       },
       "stays": {
         "forGood": "Dauerhaft aufbewahrt.",
@@ -6011,7 +6024,9 @@ export default {
         "heldMany": "Pakete, Karten oder Guthaben mit Restguthaben, damit die Person sie nutzen kann: {list}.",
         "heldManyKept": "Name und Adresse werden entfernt, sobald alles jeweils aufgebraucht oder abgelaufen ist.",
         "otherAddress": "Unter der Adresse, an die ihre Post geht: {list}. Damit hat sich diese Person nie angemeldet, darum bleibt es. Suchen Sie auch nach dieser Adresse.",
-        "otherNumber": "Mit einer ihrer Nummern und ohne Adresse: {list}. Das kann jemand anderes sein, darum bleibt es. Suchen Sie auch nach dieser Nummer."
+        "otherNumber": "Mit einer ihrer Nummern und ohne Adresse: {list}. Das kann jemand anderes sein, darum bleibt es. Suchen Sie auch nach dieser Nummer.",
+        "other": "{count, plural, =0 {Weitere Einträge.} one {# weiterer Eintrag.} other {# weitere Einträge.}}",
+        "lawOther": "{count, plural, one {# Zeile} other {# Zeilen}} in {label}, weil das Gesetz sie verlangt."
       },
       "mismatch": "Das ist nicht dieselbe Adresse. Geben Sie sie erneut ein.",
       "nameMismatch": "Das ist nicht derselbe Name. Geben Sie ihn noch einmal ein.",

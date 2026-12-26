@@ -4,10 +4,13 @@
  * when it is read, and an unread one is never swept, so a plain "Kept for 90
  * days" would be untrue for it.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
-import type { StaysItem } from './privacyApi.js';
-import { elsewhereWords, heldStayWords, staysWords } from './privacyWords.js';
+import type { FoundSource, GoesItem, StaysItem } from './privacyApi.js';
+import { elsewhereWords, goesWords, heldStayWords, sourceLabel, staysWords } from './privacyWords.js';
 
 const notifications: StaysItem = { kind: 'notifications', reason: 'kept-a-while', count: 3, keptDays: 90, forever: false };
 
@@ -55,5 +58,67 @@ describe('several lists with a balance left', () => {
   it('leave a single one worded as itself', () => {
     expect(heldStayWords([held('Cards', 2), notifications])).toBeNull();
     expect(staysWords(held('Cards', 2)).line).toBe('2 packs, gift cards or credits in Cards still with a balance, so the holder can use it.');
+  });
+});
+
+/** A part of an answer's schema, by its path. */
+interface Shape {
+  properties?: Record<string, Shape>;
+  items?: Shape;
+  anyOf?: Shape[];
+  propertyNames?: Shape;
+  enum?: string[];
+}
+
+describe('every kind the server can send', () => {
+  // What the server says it answers (`openapi.json`, checked against the server itself by its own gate).
+  const api = JSON.parse(readFileSync(join(process.cwd(), '../server/openapi.json'), 'utf8')) as {
+    paths: Record<string, { post: { responses: Record<string, { content: Record<string, { schema: Shape }> }> } }>;
+  };
+  const at = (path: string, ...steps: string[]): string[] => {
+    let shape: Shape | undefined = api.paths[`/api/v1/privacy/${path}`]?.post.responses['200']?.content['application/json']?.schema.properties?.['data'];
+    for (const step of steps) {
+      const of: Shape | undefined = shape?.anyOf?.find((one) => one.properties !== undefined || one.items !== undefined) ?? shape;
+      shape = step === '[]' ? of?.items : step === 'key()' ? of?.propertyNames : of?.properties?.[step];
+    }
+    const kinds = shape?.enum ?? [];
+    expect(kinds.length, `${path}: ${steps.join('.')}`).toBeGreaterThan(3);
+    return kinds;
+  };
+  const stay = (more: object): StaysItem => ({ kind: 'app-rows', reason: 'tax', count: 2, keptDays: null, forever: false, label: 'Shifts', ...more }) as StaysItem;
+  const goes = (kind: string, more: object = {}): GoesItem => ({ kind, count: 2, label: 'Shifts', ...more }) as GoesItem;
+  const source = (kind: string): FoundSource => ({ kind, label: null, app: null }) as FoundSource;
+  // A key with no words, and what a newer server might send, read as the plain line.
+  const plain = { goes: '2 other entries', stays: '2 other entries.', source: 'Other entries', law: '2 rows in Shifts, because the law needs them.' };
+
+  it('has words among what goes, in a customer’s preview and a staff person’s', () => {
+    for (const path of ['erase/preview', 'staff/erase/preview']) {
+      for (const kind of at(path, 'goes', '[]', 'kind').filter((one) => one !== 'desk')) expect(goesWords(goes(kind)), kind).not.toBe(plain.goes);
+      for (const label of at(path, 'desk', 'items', 'key()')) expect(goesWords(goes('desk', { label })), label).not.toBe(plain.goes);
+    }
+  });
+
+  it('has words among what stays, in the previews and in the answer', () => {
+    for (const [path, list] of [['erase/preview', 'stays'], ['staff/erase/preview', 'stays'], ['erase', 'kept']] as const) {
+      for (const kind of at(path, list, '[]', 'kind')) expect(staysWords(stay({ kind, source: 'copy' })).line, kind).not.toMatch(/^$|^2 other entries\.$/u);
+      for (const kind of at(path, list, '[]', 'source')) expect(sourceLabel(source(kind)), kind).not.toBe(plain.source);
+      // The laws an app may name: the other reasons go with a kind of their own.
+      const own = ['issued-document', 'payment-records', 'carrier-records', 'kept-a-while', 'objection', 'live-balance', 'live-membership', 'not-proved'];
+      for (const reason of at(path, list, '[]', 'reason').filter((one) => !own.includes(one))) expect(staysWords(stay({ reason })).line, reason).not.toBe(plain.law);
+    }
+  });
+
+  it('has words among what was found', () => {
+    for (const kind of at('find', 'people', '[]', 'holds', '[]', 'kind')) expect(sourceLabel(source(kind)), kind).not.toBe(plain.source);
+  });
+
+  it('is a plain line where a newer server sends one this page does not know', () => {
+    expect(goesWords(goes('of-tomorrow'))).toBe(plain.goes);
+    expect(goesWords(goes('desk', { label: 'ofTomorrow' }))).toBe(plain.goes);
+    expect(goesWords(goes('desk', { label: undefined }))).toBe(plain.goes);
+    expect(staysWords(stay({ kind: 'of-tomorrow' })).line).toBe(plain.stays);
+    expect(staysWords(stay({ kind: 'of-tomorrow', count: null })).line).toBe('Other entries.');
+    expect(staysWords(stay({ reason: 'of-tomorrow' })).line).toBe(plain.law);
+    expect(sourceLabel(source('of-tomorrow'))).toBe(plain.source);
   });
 });

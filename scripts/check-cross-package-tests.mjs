@@ -186,6 +186,14 @@ const TESTS = [
     phase: 'dist',
   },
   {
+    // The privacy page has words for every kind the server can send: the
+    // dashboard keeps its own copy of the kinds, the server's are its API file's.
+    dir: 'apps/dashboard',
+    file: 'src/studio/privacy/privacyWords.test.ts',
+    reads: ['apps/server/openapi.json'],
+    phase: 'dist',
+  },
+  {
     // Every JSON example on the IR guide imports through the real parser.
     dir: 'packages/schema-import',
     file: 'test/docs-json-ir.test.ts',

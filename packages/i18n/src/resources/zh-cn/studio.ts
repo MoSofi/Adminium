@@ -5922,7 +5922,8 @@ export default {
         "answerFiles": "随表单回答发送的文件",
         "reviews": "评价",
         "shippingLabels": "包裹和面单",
-        "surfaceInvites": "客户界面邀请"
+        "surfaceInvites": "客户界面邀请",
+        "other": "其他条目"
       },
       "onList": "是",
       "rows": "{count, plural, other {# 行}}",
@@ -5982,7 +5983,19 @@ export default {
         "special": "{count, plural, other {# 条单独保存的记录及其文件}}：健康回答、证明",
         "statusLinks": "{count, plural, other {# 个状态页面的私密链接}}",
         "pinCodes": "{count, plural, other {# 个共用平板电脑的 PIN 码}}",
-        "held": "{label} 中的 {count, plural, other {# 项持有物}}"
+        "held": "{label} 中的 {count, plural, other {# 项持有物}}",
+        "desk": {
+          "addresses": "服务台保存的 {count, plural, other {# 个电子邮件地址}}",
+          "files": "其随请求发来的 {count, plural, other {# 个文件}}",
+          "subjects": "{count, plural, other {# 个请求}}的主题和正文",
+          "customerMessages": "其在请求中写的 {count, plural, other {# 条消息}}",
+          "chatLines": "其在请求中的 {count, plural, other {# 行聊天}}",
+          "cc": "其在 {count, plural, other {# 个请求}}中的抄送地址",
+          "held": "服务台扣留的、其发来的 {count, plural, other {# 封电子邮件}}",
+          "ratingComments": "其随评分留下的 {count, plural, other {# 条评论}}",
+          "noteFiles": "内部备注中其 {count, plural, other {# 个文件}}"
+        },
+        "other": "{count, plural, other {# 个其他条目}}"
       },
       "stays": {
         "forGood": "永久保留。",
@@ -6011,7 +6024,9 @@ export default {
         "heldMany": "仍有余额的套餐、卡或储值，以便持有人使用：{list}。",
         "heldManyKept": "每一项用完或过期后，姓名和地址即被移除。",
         "otherAddress": "在其收信地址下：{list}。此人从未用该地址登录，因此不包括在内。请也搜索该地址。",
-        "otherNumber": "带有此人的号码但没有地址：{list}。可能是其他人，因此不包括在内。请也搜索该号码。"
+        "otherNumber": "带有此人的号码但没有地址：{list}。可能是其他人，因此不包括在内。请也搜索该号码。",
+        "other": "{count, plural, =0 {其他条目。} other {# 个其他条目。}}",
+        "lawOther": "{label} 中的 {count, plural, other {# 行}}，因为法律要求保留。"
       },
       "mismatch": "地址不一致。请重新输入。",
       "nameMismatch": "姓名不一致。请重新输入。",

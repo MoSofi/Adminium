@@ -39,26 +39,9 @@ import type { KeptByLawReason } from '@adminium/manifest';
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 
 import type { PersonFound } from './sources.js';
-import type { SourceKind } from './types.js';
+import type { SourceKind, StaysKind } from './types.js';
 
 export type StaysReason = KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance' | 'live-membership' | 'not-proved';
-
-export type StaysKind =
-  | 'app-rows'
-  | 'documents'
-  | 'invoices'
-  | 'payments'
-  | 'payment-events'
-  | 'shipping-bookings'
-  | 'automation-runs'
-  | 'notifications'
-  | 'campaign-failures'
-  | 'exports'
-  | 'do-not-email'
-  | 'held-values'
-  | 'memberships'
-  | 'other-address'
-  | 'other-number';
 
 export interface StaysItem {
   kind: StaysKind;

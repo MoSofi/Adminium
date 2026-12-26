@@ -51379,6 +51379,42 @@
     "status": "mt",
     "srcHash": "5b66206f09b8"
   },
+  "studio.privacy.erase.goes.desk.addresses": {
+    "status": "mt",
+    "srcHash": "66001c5d4504"
+  },
+  "studio.privacy.erase.goes.desk.cc": {
+    "status": "mt",
+    "srcHash": "946cce3fc99e"
+  },
+  "studio.privacy.erase.goes.desk.chatLines": {
+    "status": "mt",
+    "srcHash": "39cf76e29267"
+  },
+  "studio.privacy.erase.goes.desk.customerMessages": {
+    "status": "mt",
+    "srcHash": "c4560473062b"
+  },
+  "studio.privacy.erase.goes.desk.files": {
+    "status": "mt",
+    "srcHash": "69b261912a21"
+  },
+  "studio.privacy.erase.goes.desk.held": {
+    "status": "mt",
+    "srcHash": "941f868dcef2"
+  },
+  "studio.privacy.erase.goes.desk.noteFiles": {
+    "status": "mt",
+    "srcHash": "81cc708cfb70"
+  },
+  "studio.privacy.erase.goes.desk.ratingComments": {
+    "status": "mt",
+    "srcHash": "641832ac6698"
+  },
+  "studio.privacy.erase.goes.desk.subjects": {
+    "status": "mt",
+    "srcHash": "ae75d896e6b2"
+  },
   "studio.privacy.erase.goes.files": {
     "status": "mt",
     "srcHash": "8a657041aa6b"
@@ -51394,6 +51430,10 @@
   "studio.privacy.erase.goes.invitations": {
     "status": "mt",
     "srcHash": "0d89298149f1"
+  },
+  "studio.privacy.erase.goes.other": {
+    "status": "mt",
+    "srcHash": "a2e622234d52"
   },
   "studio.privacy.erase.goes.outbox": {
     "status": "mt",
@@ -51547,6 +51587,10 @@
     "status": "mt",
     "srcHash": "77ebe0e220a4"
   },
+  "studio.privacy.erase.stays.lawOther": {
+    "status": "mt",
+    "srcHash": "9148d713e1d6"
+  },
   "studio.privacy.erase.stays.lawSafety": {
     "status": "mt",
     "srcHash": "18d6e82e5504"
@@ -51570,6 +51614,10 @@
   "studio.privacy.erase.stays.notifications": {
     "status": "mt",
     "srcHash": "e3928b3d8bc2"
+  },
+  "studio.privacy.erase.stays.other": {
+    "status": "mt",
+    "srcHash": "d01b563af633"
   },
   "studio.privacy.erase.stays.otherAddress": {
     "status": "mt",
@@ -52022,6 +52070,10 @@
   "studio.privacy.person.kind.notifications": {
     "status": "mt",
     "srcHash": "0f5a218f2a8a"
+  },
+  "studio.privacy.person.kind.other": {
+    "status": "mt",
+    "srcHash": "e28b10093dcc"
   },
   "studio.privacy.person.kind.paymentEvents": {
     "status": "mt",

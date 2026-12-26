@@ -11,6 +11,7 @@ import { REACHABILITY_STATES } from '../../payments/reachability.js';
 import { DESK_ERASE_ITEMS } from '../../desk/erase.js';
 import { DESK_WITHHOLD_MAX } from '../../privacy/export.js';
 import { SOURCE_KINDS } from '../../privacy/sources.js';
+import { GOES_KINDS, STAYS_KINDS } from '../../privacy/types.js';
 
 /** An address as typed into the search; checked as an address by the route. */
 const addressField = z.string().trim().min(3).max(320);
@@ -132,7 +133,7 @@ export const privacyFindReply = z.object({
 
 /** One thing an erasure leaves, and why (`privacy/what-stays.ts`). */
 const staysItem = z.object({
-  kind: z.enum(['app-rows', 'documents', 'invoices', 'payments', 'payment-events', 'shipping-bookings', 'automation-runs', 'notifications', 'campaign-failures', 'exports', 'do-not-email', 'held-values', 'memberships', 'other-address', 'other-number']),
+  kind: z.enum(STAYS_KINDS),
   reason: z.enum([...KEPT_BY_LAW_REASONS, 'issued-document', 'payment-records', 'carrier-records', 'kept-a-while', 'objection', 'live-balance', 'live-membership', 'not-proved']),
   count: z.number().nullable(),
   keptDays: z.number().nullable(),
@@ -173,7 +174,7 @@ const erasePreview = z.object({
     /** What goes: their rows, copies of them, their mail, consent entries, campaign sends, files on their rows. */
     goes: z.array(
       z.object({
-        kind: z.enum(['people', 'special', 'copy', 'outbox', 'consent', 'consent-confirmations', 'campaign-mail', 'files', 'shipping-labels', 'form-answers', 'form-invitations', 'form-files', 'chat-conversations', 'page-visits', 'found-people', 'reviews', 'text-records', 'surface-invites', 'received-mail', 'status-links', 'pin-codes', 'desk']),
+        kind: z.enum(GOES_KINDS),
         count: z.number(),
         connectionId: z.string().optional(),
         table: z.string().optional(),

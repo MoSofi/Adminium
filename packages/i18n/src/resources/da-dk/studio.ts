@@ -5922,7 +5922,8 @@ export default {
         "answerFiles": "Filer sendt med formularsvar",
         "reviews": "Anmeldelser",
         "shippingLabels": "Pakker og labels",
-        "surfaceInvites": "Invitationer til kundeflader"
+        "surfaceInvites": "Invitationer til kundeflader",
+        "other": "Andre poster"
       },
       "onList": "ja",
       "rows": "{count, plural, one {# række} other {# rækker}}",
@@ -5982,7 +5983,19 @@ export default {
         "special": "{count, plural, one {# post opbevaret for sig, med sin fil} other {# poster opbevaret for sig, med deres filer}}: helbredssvar, dokumentation",
         "statusLinks": "{count, plural, one {# privat link til en statusside} other {# private links til statussider}}",
         "pinCodes": "{count, plural, one {# PIN-kode til en fælles tablet} other {# PIN-koder til fælles tabletter}}",
-        "held": "{count, plural, one {# ting, personen har,} other {# ting, personen har,}} i {label}"
+        "held": "{count, plural, one {# ting, personen har,} other {# ting, personen har,}} i {label}",
+        "desk": {
+          "addresses": "{count, plural, one {# e-mailadresse} other {# e-mailadresser}}, som helpdesken gemmer",
+          "files": "{count, plural, one {# fil} other {# filer}}, de har sendt med deres henvendelser",
+          "subjects": "emne og tekst i {count, plural, one {# henvendelse} other {# henvendelser}}",
+          "customerMessages": "{count, plural, one {# besked} other {# beskeder}}, de har skrevet i deres henvendelser",
+          "chatLines": "{count, plural, one {# af deres chatlinjer i en henvendelse} other {# af deres chatlinjer i henvendelser}}",
+          "cc": "deres adresse som kopi på {count, plural, one {# henvendelse} other {# henvendelser}}",
+          "held": "{count, plural, one {# e-mail fra dem, som helpdesken har holdt tilbage} other {# e-mails fra dem, som helpdesken har holdt tilbage}}",
+          "ratingComments": "{count, plural, one {# kommentar, de har skrevet til en vurdering} other {# kommentarer, de har skrevet til vurderinger}}",
+          "noteFiles": "{count, plural, one {# af deres filer på en intern note} other {# af deres filer på interne noter}}"
+        },
+        "other": "{count, plural, one {# anden post} other {# andre poster}}"
       },
       "stays": {
         "forGood": "Gemmes for altid.",
@@ -6011,7 +6024,9 @@ export default {
         "heldMany": "Pakker, kort eller tilgodehavender med en saldo, så indehaveren kan bruge dem: {list}.",
         "heldManyKept": "Navn og adresse fjernes, når hver enkelt er brugt op eller udløbet.",
         "otherAddress": "Under adressen, som personens post går til: {list}. Personen har aldrig logget ind med den, så det tages ikke med. Søg også efter den adresse.",
-        "otherNumber": "Med et af personens numre og uden adresse: {list}. Det kan være en anden, så det tages ikke med. Søg også efter det nummer."
+        "otherNumber": "Med et af personens numre og uden adresse: {list}. Det kan være en anden, så det tages ikke med. Søg også efter det nummer.",
+        "other": "{count, plural, =0 {Andre poster.} one {# anden post.} other {# andre poster.}}",
+        "lawOther": "{count, plural, one {# række} other {# rækker}} i {label}, fordi loven kræver dem."
       },
       "mismatch": "Det er ikke den samme adresse. Skriv den igen.",
       "nameMismatch": "Det er ikke det samme navn. Skriv det igen.",

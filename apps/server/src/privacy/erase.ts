@@ -130,6 +130,7 @@ import type { StatusErasure } from '../status/erased.js';
 import { holdersOf, personAt, subjectOf, tablesOf, type Person } from './whose.js';
 import { dropPlan, onList, openPlanFor, personOfPlan, updatePlan, writePlan, type ErasePlan, type OpenPlan, type PlanAsked, type PlannedRow } from './erase-plan.js';
 import { endLinksTo } from './child-links.js';
+import type { GoesKind } from './types.js';
 import type { DeskErasePart, DeskErasure } from '../desk/erase.js';
 
 export interface EraseDeps {
@@ -321,9 +322,6 @@ function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows
   }
   return out;
 }
-
-/** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail' | 'status-links' | 'pin-codes' | 'desk';
 
 export interface GoesItem {
   kind: GoesKind;

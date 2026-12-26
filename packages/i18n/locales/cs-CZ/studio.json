@@ -5912,7 +5912,8 @@
         "answerFiles": "Soubory odeslané s odpověďmi z formulářů",
         "reviews": "Recenze",
         "shippingLabels": "Zásilky a štítky",
-        "surfaceInvites": "Pozvánky do zákaznických prostorů"
+        "surfaceInvites": "Pozvánky do zákaznických prostorů",
+        "other": "Další záznamy"
       },
       "onList": "ano",
       "rows": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}}",
@@ -5972,7 +5973,19 @@
         "special": "{count, plural, one {# odděleně uložený záznam i se souborem} few {# odděleně uložené záznamy i se soubory} many {# odděleně uloženého záznamu i se soubory} other {# odděleně uložených záznamů i se soubory}}: údaje o zdraví, doklady",
         "statusLinks": "{count, plural, one {# soukromý odkaz na stránku stavu} few {# soukromé odkazy na stránky stavu} many {# soukromého odkazu na stránky stavu} other {# soukromých odkazů na stránky stavu}}",
         "pinCodes": "{count, plural, one {# PIN ke sdílenému tabletu} few {# PINy ke sdíleným tabletům} many {# PINu ke sdíleným tabletům} other {# PINů ke sdíleným tabletům}}",
-        "held": "{count, plural, one {# věc, kterou osoba má,} few {# věci, které osoba má,} many {# věci, kterou osoba má,} other {# věcí, které osoba má,}} v {label}"
+        "held": "{count, plural, one {# věc, kterou osoba má,} few {# věci, které osoba má,} many {# věci, kterou osoba má,} other {# věcí, které osoba má,}} v {label}",
+        "desk": {
+          "addresses": "{count, plural, one {# e-mailová adresa} few {# e-mailové adresy} many {# e-mailové adresy} other {# e-mailových adres}} v helpdesku",
+          "files": "{count, plural, one {# soubor} few {# soubory} many {# souboru} other {# souborů}} poslaných s jejich požadavky",
+          "subjects": "předmět a text {count, plural, one {# požadavku} few {# požadavků} many {# požadavku} other {# požadavků}}",
+          "customerMessages": "{count, plural, one {# zpráva} few {# zprávy} many {# zprávy} other {# zpráv}} od této osoby v jejích požadavcích",
+          "chatLines": "{count, plural, one {# řádek chatu} few {# řádky chatu} many {# řádku chatu} other {# řádků chatu}} od této osoby v požadavcích",
+          "cc": "jejich adresa v kopii u {count, plural, one {# požadavku} few {# požadavků} many {# požadavku} other {# požadavků}}",
+          "held": "{count, plural, one {# e-mail} few {# e-maily} many {# e-mailu} other {# e-mailů}} od této osoby, které helpdesk zadržel",
+          "ratingComments": "{count, plural, one {# komentář} few {# komentáře} many {# komentáře} other {# komentářů}} této osoby k hodnocení",
+          "noteFiles": "{count, plural, one {# soubor} few {# soubory} many {# souboru} other {# souborů}} této osoby u interních poznámek"
+        },
+        "other": "{count, plural, one {# další záznam} few {# další záznamy} many {# dalšího záznamu} other {# dalších záznamů}}"
       },
       "stays": {
         "forGood": "Uchováno natrvalo.",
@@ -6001,7 +6014,9 @@
         "heldMany": "Balíčky, karty nebo kredity se zůstatkem, aby je držitel mohl použít: {list}.",
         "heldManyKept": "Jméno a adresa zmizí, jakmile bude každý vyčerpán nebo mu skončí platnost.",
         "otherAddress": "Pod adresou, kam jí chodí pošta: {list}. Nikdy se s ní nepřihlásila, proto to zůstává. Vyhledejte i tuto adresu.",
-        "otherNumber": "S jejím číslem a bez adresy: {list}. Může jít o někoho jiného, proto to zůstává. Vyhledejte i toto číslo."
+        "otherNumber": "S jejím číslem a bez adresy: {list}. Může jít o někoho jiného, proto to zůstává. Vyhledejte i toto číslo.",
+        "other": "{count, plural, =0 {Další záznamy.} one {# další záznam.} few {# další záznamy.} many {# dalšího záznamu.} other {# dalších záznamů.}}",
+        "lawOther": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}} v {label}, protože to vyžaduje zákon."
       },
       "mismatch": "To není stejná adresa. Zadejte ji znovu.",
       "nameMismatch": "To není stejné jméno. Napište ho znovu.",

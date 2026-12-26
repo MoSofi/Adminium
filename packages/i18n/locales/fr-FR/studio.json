@@ -5912,7 +5912,8 @@
         "answerFiles": "Fichiers envoyés avec les réponses aux formulaires",
         "reviews": "Avis",
         "shippingLabels": "Colis et étiquettes",
-        "surfaceInvites": "Invitations aux espaces clients"
+        "surfaceInvites": "Invitations aux espaces clients",
+        "other": "Autres entrées"
       },
       "onList": "oui",
       "rows": "{count, plural, one {# ligne} other {# lignes}}",
@@ -5972,7 +5973,19 @@
         "special": "{count, plural, one {# enregistrement conservé à part, avec son fichier} other {# enregistrements conservés à part, avec leurs fichiers}} : réponses de santé, justificatifs",
         "statusLinks": "{count, plural, one {# lien privé vers une page de suivi} other {# liens privés vers des pages de suivi}}",
         "pinCodes": "{count, plural, one {# code PIN pour une tablette partagée} other {# codes PIN pour des tablettes partagées}}",
-        "held": "{count, plural, one {# élément détenu} other {# éléments détenus}} dans {label}"
+        "held": "{count, plural, one {# élément détenu} other {# éléments détenus}} dans {label}",
+        "desk": {
+          "addresses": "{count, plural, one {# adresse e-mail conservée} other {# adresses e-mail conservées}} par le service d’assistance",
+          "files": "{count, plural, one {# fichier envoyé} other {# fichiers envoyés}} avec ses demandes",
+          "subjects": "l’objet et le texte de {count, plural, one {# demande} other {# demandes}}",
+          "customerMessages": "{count, plural, one {# message écrit} other {# messages écrits}} par la personne dans ses demandes",
+          "chatLines": "{count, plural, one {# ligne de chat de la personne dans une demande} other {# lignes de chat de la personne dans des demandes}}",
+          "cc": "son adresse en copie sur {count, plural, one {# demande} other {# demandes}}",
+          "held": "{count, plural, one {# e-mail de la personne retenu par le service d’assistance} other {# e-mails de la personne retenus par le service d’assistance}}",
+          "ratingComments": "{count, plural, one {# commentaire laissé avec une note} other {# commentaires laissés avec une note}}",
+          "noteFiles": "{count, plural, one {# fichier de la personne dans une note interne} other {# fichiers de la personne dans des notes internes}}"
+        },
+        "other": "{count, plural, one {# autre entrée} other {# autres entrées}}"
       },
       "stays": {
         "forGood": "Conservé pour toujours.",
@@ -6001,7 +6014,9 @@
         "heldMany": "Forfaits, cartes ou avoirs avec un solde restant, pour que leur titulaire puisse les utiliser : {list}.",
         "heldManyKept": "Le nom et l’adresse sont retirés une fois chacun épuisé ou expiré.",
         "otherAddress": "Sous l’adresse où arrive son courrier : {list}. Cette personne ne s’est jamais connectée avec, cela n’est donc pas pris. Cherchez aussi cette adresse.",
-        "otherNumber": "Avec l’un de ses numéros et sans adresse : {list}. Il peut s’agir de quelqu’un d’autre, cela n’est donc pas pris. Cherchez aussi ce numéro."
+        "otherNumber": "Avec l’un de ses numéros et sans adresse : {list}. Il peut s’agir de quelqu’un d’autre, cela n’est donc pas pris. Cherchez aussi ce numéro.",
+        "other": "{count, plural, =0 {D’autres entrées.} one {# autre entrée.} other {# autres entrées.}}",
+        "lawOther": "{count, plural, one {# ligne} other {# lignes}} dans {label}, car la loi l’exige."
       },
       "mismatch": "Ce n’est pas la même adresse. Saisissez-la à nouveau.",
       "nameMismatch": "Ce n’est pas le même nom. Saisissez-le à nouveau.",

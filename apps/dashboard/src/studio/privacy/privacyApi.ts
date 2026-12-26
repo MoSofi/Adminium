@@ -194,7 +194,10 @@ export interface StaysItem {
   source?: SourceKind | undefined;
 }
 
-export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'status-links' | 'pin-codes' | 'received-mail';
+export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'status-links' | 'pin-codes' | 'received-mail' | 'desk';
+
+/** What a support desk loses of a person, by the key the server sends as a `desk` item's label. */
+export type DeskItem = 'addresses' | 'files' | 'subjects' | 'customerMessages' | 'chatLines' | 'cc' | 'held' | 'ratingComments' | 'noteFiles';
 
 export interface GoesItem {
   kind: GoesKind;

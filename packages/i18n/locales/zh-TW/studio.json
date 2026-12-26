@@ -5912,7 +5912,8 @@
         "answerFiles": "隨表單回覆傳送的檔案",
         "reviews": "評價",
         "shippingLabels": "包裹與託運標籤",
-        "surfaceInvites": "客戶介面邀請"
+        "surfaceInvites": "客戶介面邀請",
+        "other": "其他項目"
       },
       "onList": "是",
       "rows": "{count, plural, other {# 列}}",
@@ -5972,7 +5973,19 @@
         "special": "{count, plural, other {# 筆單獨保存的記錄及其檔案}}：健康回答、證明",
         "statusLinks": "{count, plural, other {# 個狀態頁面的私密連結}}",
         "pinCodes": "{count, plural, other {# 個共用平板電腦的 PIN 碼}}",
-        "held": "{label} 中的 {count, plural, other {# 項持有物}}"
+        "held": "{label} 中的 {count, plural, other {# 項持有物}}",
+        "desk": {
+          "addresses": "服務台保存的 {count, plural, other {# 個電子郵件地址}}",
+          "files": "其隨請求寄來的 {count, plural, other {# 個檔案}}",
+          "subjects": "{count, plural, other {# 個請求}}的主旨和內文",
+          "customerMessages": "其在請求中寫的 {count, plural, other {# 則訊息}}",
+          "chatLines": "其在請求中的 {count, plural, other {# 行聊天}}",
+          "cc": "其在 {count, plural, other {# 個請求}}中的副本地址",
+          "held": "服務台扣留的、其寄來的 {count, plural, other {# 封電子郵件}}",
+          "ratingComments": "其隨評分留下的 {count, plural, other {# 則評論}}",
+          "noteFiles": "內部備註中其 {count, plural, other {# 個檔案}}"
+        },
+        "other": "{count, plural, other {# 個其他項目}}"
       },
       "stays": {
         "forGood": "永久保留。",
@@ -6001,7 +6014,9 @@
         "heldMany": "仍有餘額的套餐、卡或儲值，以便持有人使用：{list}。",
         "heldManyKept": "每一項用完或到期後，姓名和地址即被移除。",
         "otherAddress": "在其收信地址下：{list}。此人從未用該地址登入，因此不包括在內。請也搜尋該地址。",
-        "otherNumber": "帶有此人的號碼但沒有地址：{list}。可能是其他人，因此不包括在內。請也搜尋該號碼。"
+        "otherNumber": "帶有此人的號碼但沒有地址：{list}。可能是其他人，因此不包括在內。請也搜尋該號碼。",
+        "other": "{count, plural, =0 {其他項目。} other {# 個其他項目。}}",
+        "lawOther": "{label} 中的 {count, plural, other {# 列}}，因為法律要求保留。"
       },
       "mismatch": "地址不一致。請重新輸入。",
       "nameMismatch": "姓名不一致。請重新輸入。",

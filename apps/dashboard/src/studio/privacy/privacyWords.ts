@@ -6,7 +6,7 @@
  */
 import { ApiError } from '../../app/api.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
-import { isHttpsAddress, type FoundSource, type GoesItem, type StaysItem } from './privacyApi.js';
+import { isHttpsAddress, type DeskItem, type FoundSource, type GoesItem, type StaysItem } from './privacyApi.js';
 
 /** The https check the notice's address field shows as it is typed: blank is not refused here (Save stays off instead). */
 export function noticeUrlError(value: string): string | null {
@@ -126,6 +126,42 @@ export function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app' |
     case 'found-people-mail':
     case 'found-people-fields':
       return t('studio:privacy.person.kind.appRows', 'Rows in an app');
+    default:
+      // A newer server's kind, on a page loaded before the update.
+      source.kind satisfies never;
+      return t('studio:privacy.person.kind.other', 'Other entries');
+  }
+}
+
+/** What goes that this page has no words for (a newer server's, on a page loaded before the update): counted, never a crash. */
+const otherWords = (count: number): string => t('studio:privacy.erase.goes.other', '{count, plural, one {# other entry} other {# other entries}}', { count });
+
+/** What a support desk loses of them: the server names each by a key, never by words. */
+function deskWords(key: string | undefined, count: number): string {
+  const item = key as DeskItem | undefined;
+  switch (item) {
+    case 'addresses':
+      return t('studio:privacy.erase.goes.desk.addresses', '{count, plural, one {# e-mail address} other {# e-mail addresses}} the help desk keeps', { count });
+    case 'files':
+      return t('studio:privacy.erase.goes.desk.files', '{count, plural, one {# file} other {# files}} they sent with their requests', { count });
+    case 'subjects':
+      return t('studio:privacy.erase.goes.desk.subjects', '{count, plural, one {# request’s subject and text} other {# requests’ subjects and texts}}', { count });
+    case 'customerMessages':
+      return t('studio:privacy.erase.goes.desk.customerMessages', '{count, plural, one {# message} other {# messages}} they wrote in their requests', { count });
+    case 'chatLines':
+      return t('studio:privacy.erase.goes.desk.chatLines', '{count, plural, one {# chat line of theirs in a request} other {# chat lines of theirs in requests}}', { count });
+    case 'cc':
+      return t('studio:privacy.erase.goes.desk.cc', 'their address in copy on {count, plural, one {# request} other {# requests}}', { count });
+    case 'held':
+      return t('studio:privacy.erase.goes.desk.held', '{count, plural, one {# e-mail from them that the help desk held back} other {# e-mails from them that the help desk held back}}', { count });
+    case 'ratingComments':
+      return t('studio:privacy.erase.goes.desk.ratingComments', '{count, plural, one {# comment they left with a rating} other {# comments they left with a rating}}', { count });
+    case 'noteFiles':
+      return t('studio:privacy.erase.goes.desk.noteFiles', '{count, plural, one {# file of theirs on an internal note} other {# files of theirs on internal notes}}', { count });
+    case undefined:
+    default:
+      item satisfies undefined;
+      return otherWords(count);
   }
 }
 
@@ -177,6 +213,11 @@ export function goesWords(item: GoesItem): string {
       return t('studio:privacy.erase.goes.receivedMail', '{count, plural, one {# e-mail they sent in} other {# e-mails they sent in}}', { count });
     case 'found-people':
       return t('studio:privacy.erase.goes.foundPeople', '{count, plural, one {# record} other {# records}} of where they were found in {label}, with the mails that told them', { count, label });
+    case 'desk':
+      return deskWords(item.label, count);
+    default:
+      item.kind satisfies never;
+      return otherWords(count);
   }
 }
 
@@ -236,7 +277,9 @@ export function staysWords(item: StaysItem): { line: string; kept: string | null
               ? t('studio:privacy.erase.stays.lawSafety', '{count, plural, one {# row} other {# rows}} in {label}, because safety law needs them.', { count, label })
               : item.reason === 'working-time'
                 ? t('studio:privacy.erase.stays.lawWorkingTime', '{count, plural, one {# row} other {# rows}} in {label}, because working-time law needs them.', { count, label })
-                : t('studio:privacy.erase.stays.lawTax', '{count, plural, one {# row} other {# rows}} in {label}, because tax law needs them.', { count, label });
+                : item.reason === 'tax'
+                  ? t('studio:privacy.erase.stays.lawTax', '{count, plural, one {# row} other {# rows}} in {label}, because tax law needs them.', { count, label })
+                  : t('studio:privacy.erase.stays.lawOther', '{count, plural, one {# row} other {# rows}} in {label}, because the law needs them.', { count, label });
       return { line, kept };
     }
     case 'documents':
@@ -261,5 +304,8 @@ export function staysWords(item: StaysItem): { line: string; kept: string | null
       return { line: t('studio:privacy.erase.stays.campaignFailures', '{count, plural, one {# failed campaign send, kept with the campaign’s send log.} other {# failed campaign sends, kept with the campaign’s send log.}}', { count }), kept };
     case 'exports':
       return { line: t('studio:privacy.erase.stays.exports', 'Data exports staff made of a table may hold them, until each one expires.'), kept };
+    default:
+      item.kind satisfies never;
+      return { line: t('studio:privacy.erase.stays.other', '{count, plural, =0 {Other entries.} one {# other entry.} other {# other entries.}}', { count }), kept };
   }
 }
