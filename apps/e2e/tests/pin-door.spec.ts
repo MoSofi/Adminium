@@ -366,8 +366,11 @@ test('takes a number where the names are switched off, and has letters where the
   await type('3691');
   await expect(page.getByRole('heading', { name: 'Once more, the same' })).toBeVisible();
   await type('3691');
-  await expect(page.getByRole('heading', { name: 'Your PIN is set.' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Type your staff number' })).toBeVisible({ timeout: 25_000 });
+  // They are in at once, and told by what they are found next time.
+  await expect(page.getByText('Your PIN is set.')).toBeVisible();
+  await expect(page.getByText(/Next time: your number, then these digits\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the names' }).click();
+  await expect(page.getByRole('heading', { name: 'Type your staff number' })).toBeVisible();
   world.sql('UPDATE rota_settings SET names = 1');
   for (let i = 0; i < 40; i += 1) {
     world.sql('INSERT INTO rota_persons (id, full_name) VALUES (?, ?)', 100 + i, `More ${String(i)}`);
