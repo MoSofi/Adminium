@@ -23,7 +23,7 @@ import {
 import type { AddOnStep } from '@adminium/add-on-contracts';
 import { z } from 'zod';
 
-import { addOnNeedsIssues, addOnsSchema, namedAddOns, requiresAddOn, type AddOnNeeds } from './add-ons.js';
+import { addOnNeedsIssues, addOnsSchema, addOnSuggestsSchema, namedAddOns, requiresAddOn, type AddOnNeeds } from './add-ons.js';
 import { publicReadIssues, publicReadSchema, publicReadsIssues, publicReadsSchema } from './public-reads.js';
 import { offlinePageIssues, offlineSideIssues, offlineSideSchema } from './offline-pages.js';
 import { NAV_LINK_SCREENS, RECORD_ADDRESS_MESSAGE, SIDE_PATH_MESSAGE, isRecordAddress, isSidePath, railIssues } from './rail.js';
@@ -38,6 +38,7 @@ import { occupiesIssues, occupiesSchema } from './occupies.js';
 import { bookDecidedColumns, bookIssues, bookSchema } from './book.js';
 import { timetableDecidedColumns, timetableIssues, timetableSchema, type Timetable } from './timetable.js';
 import { columnHistorySchema, removalIssues, removalSchema } from './removal.js';
+import { rowHistoryIssues } from './row-history.js';
 import { capacityIssues, capacitySchema, isLegacyCapacity, kindOf, rulesOf, viaIndexIssues, type Capacity } from './capacity.js';
 import { appDocumentIssues, appDocumentSchema, mappingIssues, type AppDocument } from './documents.js';
 import { formulaColumns, formulaExprSchema, tableFormulaIssues } from './formula.js';
@@ -1477,6 +1478,8 @@ export const requiredTableSchema = z
     private: z.literal(true).optional(),
     /** Read only by a role that names this table: a wildcard grant, of any role, reaches nothing here (see `roles.ts`). */
     access: z.literal('named').optional(),
+    /** When, how and by whom a row was changed is read only by a role that names it (`table:@<ref>:history`): see `row-history.ts`. */
+    history: z.literal('named').optional(),
     /** Every open of a row is logged first, and `subject` is the column naming whose record it is (see `roles.ts`). */
     readLog: z.object({ subject: refSchema }).strict().optional(),
     /** What the law protects most: one narrow, logged read, in nothing that is made from rows, and deleted for good (see `special.ts`). */
@@ -3738,6 +3741,7 @@ export function appReferenceIssues(
   out.push(...namedAccessIssues(m.requiredSchema.tables));
   out.push(...privateTableIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables.filter((table) => table.readLog !== undefined).map((table) => table.ref), 'read-logged: every open of it is logged'));
   out.push(...removalIssues(m.requiredSchema.tables));
+  out.push(...rowHistoryIssues(m.requiredSchema.tables, m.roles ?? []));
   out.push(...specialIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables as never, (m.roles ?? []) as never, index));
   // A count of a read-logged table told to its holders: judged against the whole manifest, never an add-on's shape.
   if (shapeOf === undefined) out.push(...expiryNoticeIssues({ ...m, staffAccounts: (m as { staffAccounts?: { table: string } }).staffAccounts }));
@@ -4443,6 +4447,7 @@ export interface RequiredTableShape {
   belongs?: z.infer<typeof belongsSchema> | undefined;
   private?: true | undefined;
   access?: 'named' | undefined;
+  history?: 'named' | undefined;
   readLog?: { subject: string } | undefined;
   special?: Special | undefined;
   fromTemplate?: FromTemplate | undefined;
@@ -4729,7 +4734,7 @@ export const addOnManifestSchema = z
     /** The add-on's pages show maps: its install asks for them as an app's does (see the app's `maps`). */
     maps: z.literal(true).optional(),
     /** Other add-ons this one works with when they are there. Never one it needs. */
-    addOns: addOnsSchema.pick({ suggests: true }).strict().optional(),
+    addOns: addOnSuggestsSchema.optional(),
   })
   .strict()
   .refine(capabilitiesNotContradictory, { ...CAPS_MESSAGE, path: [...CAPS_MESSAGE.path] })

@@ -917,6 +917,15 @@ function tableIdOr(view: SnapshotView, name: string): string {
   }
 }
 
+/** Whether a table tells its history only to who names it. */
+function keepsHistory(view: SnapshotView, name: string): boolean {
+  try {
+    return view.table(name).table.history === 'named';
+  } catch {
+    return false;
+  }
+}
+
 /** The tables a save must prove the AUTHOR can reach, and with which verb. */
 export function requiredGrants(
   trigger: AutomationTrigger,
@@ -939,6 +948,8 @@ export function requiredGrants(
   if (trigger.kind === 'record') {
     subject = trigger.table;
     add(trigger.table, 'read');
+    // It tells of a change: of a table that keeps its history to who names it, to somebody who reads that (`told-changes.ts`).
+    if (view !== null && keepsHistory(view, trigger.table)) add(tableIdOr(view, trigger.table), 'history');
   } else if (trigger.kind === 'figure') {
     // The figure's table is read as the person who saves the rule reads it, at every check too.
     const source = figureSourceName(trigger);

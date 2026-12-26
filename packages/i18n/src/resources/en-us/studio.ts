@@ -4741,6 +4741,7 @@ export default {
         "create": "add rows",
         "update": "change rows",
         "readPii": "see personal details",
+        "history": "see who changed a row",
         "delete": "remove rows"
       },
       "keyShown": "A read also shows each row’s key. A link to another row is shown only where it is listed.",
@@ -4748,6 +4749,7 @@ export default {
       "othersBody": "The add-on’s new version lets these roles do more with its tables. Going ahead allows it.",
       "appRoles": "{app}’s roles",
       "seesPii": "Sees personal details in what it reads",
+      "seesHistory": "Sees when and by whom a row was changed",
       "removes": "Removes rows"
     }
   },

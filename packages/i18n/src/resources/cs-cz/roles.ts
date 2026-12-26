@@ -119,6 +119,7 @@ export default {
     "pagesView": "Vidět všechny stránky",
     "read": "Číst záznamy",
     "readPii": "Vidět osobní údaje v záznamech",
+    "history": "Vidět, kdo záznam změnil, tam, kde to tabulka neukazuje každému",
     "create": "Vytvářet záznamy",
     "update": "Upravovat záznamy",
     "delete": "Mazat záznamy",

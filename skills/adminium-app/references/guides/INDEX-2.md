@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/booking-rules--when-a-limit-refuses-a-write.md` | When a limit refuses a write | 1929 |
 | `references/guides/timed-moves--overview.md` | Timed moves on the venue's clock | 853 |
 | `references/guides/timed-moves--a-timed-move.md` | A timed move | 1877 |
 | `references/guides/timed-moves--moments.md` | Moments | 3425 |
@@ -90,6 +91,5 @@
 | `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
-| `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2070 |
 
 More: `references/guides/INDEX-3.md`

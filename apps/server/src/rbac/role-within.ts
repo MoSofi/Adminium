@@ -103,7 +103,7 @@ function limitedUnder(held: PermissionSet, grant: TableGrant): boolean {
     ...(held.rowLimits?.read ?? []).flatMap((role) => role.limited),
     ...(creates ? (held.createLimits?.limited ?? []) : []),
     ...(action === 'update' ? (held.updateLimits?.limited ?? []) : []),
-    ...(action === 'update' || action === 'delete' ? (held.rowLimits?.[action] ?? []).flatMap((role) => role.limited) : []),
+    ...(action === 'update' || action === 'delete' || action === 'history' ? (held.rowLimits?.[action] ?? []).flatMap((role) => role.limited) : []),
   ];
   return entries.some((entry) => {
     const limited = parseGrant(entry.grant);
@@ -130,6 +130,8 @@ function tableGrantWithin(held: PermissionSet, row: RolePermission, grant: Table
       return writesWithin(held.updateLimits, updateLimitOf(held, connectionId, table), limitOfRow(row), `table:${connectionId}:${table}:update`, held.named) && rowsWithin(held, row, connectionId, table, 'update');
     case 'delete':
       return rowsWithin(held, row, connectionId, table, 'delete');
+    case 'history':
+      return rowsWithin(held, row, connectionId, table, 'history');
   }
 }
 
@@ -162,7 +164,7 @@ export function holdsRole(held: PermissionSet, roleId: string, rows: readonly Gr
   return held.superAdmin || held.roleIds.includes(roleId) || holdsRows(held, rows);
 }
 
-const TABLE_ROW_ACTIONS = ['read', 'create', 'update', 'delete', 'export', 'import', 'read_pii'] as const;
+const TABLE_ROW_ACTIONS = ['read', 'create', 'update', 'delete', 'export', 'import', 'read_pii', 'history'] as const;
 type TableRowAction = (typeof TABLE_ROW_ACTIONS)[number];
 
 /** The limits on a row that bear on one action: a read's, on every action, and the action's own. */

@@ -86,11 +86,14 @@ export function screensOnlyApps(roles: readonly Role[]): string[] | null {
 }
 
 /** Every named table of the install, in both of its spellings: one read of the active `table.access` rules. */
-export async function namedTablesOf(meta: MetaDb): Promise<ReadonlySet<string>> {
+export const namedTablesOf = (meta: MetaDb): Promise<ReadonlySet<string>> => tablesRuledBy(meta, 'table.access');
+
+/** Every table with an active rule of one kind, as `<connection>:<table>` in both of its spellings. */
+export async function tablesRuledBy(meta: MetaDb, op: 'table.access' | 'table.history'): Promise<ReadonlySet<string>> {
   const rows = await meta.db
     .selectFrom('adminium_schema_overrides')
     .select(['connectionId', 'tableName'])
-    .where('op', '=', 'table.access' as never)
+    .where('op', '=', op as never)
     .where('status', '=', 'active')
     .execute();
   const named = new Set<string>();

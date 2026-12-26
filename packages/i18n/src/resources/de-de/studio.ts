@@ -4741,6 +4741,7 @@ export default {
         "create": "Zeilen hinzufügen",
         "update": "Zeilen ändern",
         "readPii": "persönliche Angaben sehen",
+        "history": "sehen, wer eine Zeile geändert hat",
         "delete": "Zeilen entfernen"
       },
       "keyShown": "Beim Lesen wird auch der Schlüssel jeder Zeile angezeigt. Eine Verknüpfung zu einer anderen Zeile wird nur angezeigt, wo sie aufgeführt ist.",
@@ -4748,6 +4749,7 @@ export default {
       "othersBody": "Die neue Version des Add-ons erlaubt diesen Rollen mehr bei seinen Tabellen. Wenn Sie fortfahren, erlauben Sie es.",
       "appRoles": "Rollen von {app}",
       "seesPii": "Sieht persönliche Angaben in dem, was sie liest",
+      "seesHistory": "Sieht, wann und von wem eine Zeile geändert wurde",
       "removes": "Entfernt Zeilen"
     }
   },

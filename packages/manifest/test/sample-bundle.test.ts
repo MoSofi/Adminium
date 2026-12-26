@@ -103,7 +103,7 @@ describe('adminium.sample/1', () => {
     expect(messages).toEqual([
       'The bundle is for "other", not "pos".',
       '"shifts" is not a table this app declares.',
-      '"later" is not an earlier row: a referenced row must come first.',
+      '"later" comes later in the file, and "category_id" cannot wait for it: only a link that may be empty does. List "later" first.',
       '"menu_items" has no column "colour".',
       'The label "a" is used twice.',
       '"img:none" is not one of the bundle’s assets.',

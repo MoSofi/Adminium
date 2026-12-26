@@ -46,6 +46,7 @@ function actionWords(action: string): string {
   if (action === 'create') return t('studio:appAddOns.roleTables.action.create', 'add rows');
   if (action === 'update') return t('studio:appAddOns.roleTables.action.update', 'change rows');
   if (action === 'read_pii') return t('studio:appAddOns.roleTables.action.readPii', 'see personal details');
+  if (action === 'history') return t('studio:appAddOns.roleTables.action.history', 'see who changed a row');
   if (action === 'delete') return t('studio:appAddOns.roleTables.action.delete', 'remove rows');
   return action;
 }
@@ -75,6 +76,7 @@ function holdWords(entry: PlanRoleTable): string[] {
     );
   }
   if (entry.actions.includes('read_pii')) out.push(t('studio:appAddOns.roleTables.seesPii', 'Sees personal details in what it reads'));
+  if (entry.actions.includes('history')) out.push(t('studio:appAddOns.roleTables.seesHistory', 'Sees when and by whom a row was changed'));
   if (entry.actions.includes('delete')) out.push(t('studio:appAddOns.roleTables.removes', 'Removes rows'));
   return out;
 }

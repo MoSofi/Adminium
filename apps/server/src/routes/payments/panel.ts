@@ -743,6 +743,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
           await app.rbac.audit(request, {
             category: 'payments',
             action: 'payments.payment.recorded',
+            connectionId: ref.connectionId,
             changes: { after: { kind: ref.kind, connectionId: ref.connectionId, tableName: ref.tableName, rowKey: ref.rowKey, amount, currency: payable.currency, way: body.way, ...(receipt === null ? {} : { receipt }), paidOn: body.paidOn } },
           });
         }
@@ -790,6 +791,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
         await app.rbac.audit(request, {
           category: 'payments',
           action: 'payments.refund.recorded',
+          connectionId: ref.connectionId,
           changes: { after: { kind: ref.kind, connectionId: ref.connectionId, tableName: ref.tableName, rowKey: ref.rowKey, payment: body.payment, amount: body.amount, refundedOn: body.refundedOn, outside: true, ...(body.way === undefined ? {} : { way: body.way }), ...(receipt === null ? {} : { receipt }) } },
         });
         return { data: done };

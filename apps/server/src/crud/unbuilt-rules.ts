@@ -182,6 +182,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'sampleData.addOns.quizKeys',
   'sampleData.productAssets',
   'sampleData.pdfAssets',
+  // A link that names a row further down the file: written once that row is in (apps/sample-data.ts).
+  'sampleData.pointsAhead',
   // A column a public write fills only with some values of another: asked for then, refused at any other time.
   'publicAccess.requiresWhen',
   'rollup.capUnless',
@@ -364,6 +366,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Reached only by a role that names the table (rbac/permissions.ts grantApplies); every open logged first (crud/read-log-door.ts).
   'table.access',
   'table.readLog',
+  // What happened to a row, told only to a role that names it (rbac/row-history.ts): a record's history, its removed rows', the activity log, who last changed a field.
+  'table.history',
+  'roles.history',
   // The logged door made narrower, and every other way out shut (special/wall.ts); its rows written and deleted by the health and proof doors alone.
   'table.special',
   'health',
@@ -397,6 +402,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.consent',
   // Up to thirty-two rules in one manifest: each is installed as the first twenty-four are.
   'automations.more',
+  // Up to sixteen suggested add-ons: each is resolved, offered and installed as the first eight are.
+  'addOns.manySuggested',
   // An add-on's forms block, stored with its manifest and read by the forms door; a table an app opens to forms, which the
   // public API never serves (no key of that name is made, and the install plans no endpoint for it: apps/manifest-public.ts).
   'addOn.forms',

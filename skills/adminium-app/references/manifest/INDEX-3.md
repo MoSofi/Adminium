@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/automations--a-value-from-the-settings-row-and-a-day-so-many-days-on.md` | Automations — A value from the settings row, and a day so many days on | 3507 |
 | `references/manifest/automations--once-per-spell.md` | Automations — Once per spell | 691 |
 | `references/manifest/automations--quiet-hours-and-urgent.md` | Automations — Quiet hours and urgent | 1412 |
 | `references/manifest/automations--a-summary-for-each-person.md` | Automations — A summary for each person | 7417 |
@@ -12,8 +13,8 @@
 | `references/manifest/sample-data.md` | Sample data | 975 |
 | `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1773 |
 | `references/manifest/sample-data--sample-people.md` | Sample data — Sample people | 5060 |
-| `references/manifest/sample-data--sample-people-2.md` | Sample data — Sample people (part 2) | 7569 |
-| `references/manifest/sample-data--sample-people-3.md` | Sample data — Sample people (part 3) | 1094 |
+| `references/manifest/sample-data--sample-people-2.md` | Sample data — Sample people (part 2) | 7503 |
+| `references/manifest/sample-data--sample-people-3.md` | Sample data — Sample people (part 3) | 2603 |
 | `references/manifest/seeds-and-widgets.md` | seeds and widgets | 2826 |
 | `references/manifest/a-self-made-app.md` | A self-made app | 669 |
 | `references/manifest/a-self-made-app--new-in-0-3-49.md` | A self-made app — New in 0.3.49 | 2847 |
@@ -34,7 +35,7 @@
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own.md` | Add-on manifests — An add-on with tables of its own | 7545 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-2.md` | Add-on manifests — An add-on with tables of its own (part 2) | 7841 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-3.md` | Add-on manifests — An add-on with tables of its own (part 3) | 838 |
-| `references/manifest/add-on-manifests--what-an-app-s-role-may-hold-of-an-add-on-s-table.md` | Add-on manifests — What an app's role may hold of an add-on's table | 4222 |
+| `references/manifest/add-on-manifests--what-an-app-s-role-may-hold-of-an-add-on-s-table.md` | Add-on manifests — What an app's role may hold of an add-on's table | 4400 |
 | `references/manifest/add-on-manifests--ledgers.md` | Add-on manifests — Ledgers | 7689 |
 | `references/manifest/add-on-manifests--ledgers-2.md` | Add-on manifests — Ledgers (part 2) | 2627 |
 | `references/manifest/add-on-manifests--the-price-question.md` | Add-on manifests — The price question | 3548 |

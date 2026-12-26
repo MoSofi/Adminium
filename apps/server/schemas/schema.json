@@ -90,6 +90,7 @@
               "table.belongs",
               "table.private",
               "table.access",
+              "table.history",
               "table.readLog",
               "table.special",
               "table.fromTemplate",

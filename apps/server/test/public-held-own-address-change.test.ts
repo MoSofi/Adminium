@@ -2,7 +2,9 @@
 /**
  * A PERSON WHO CHANGES THEIR OWN ADDRESS, confirmed by a code at the new one,
  * keeps what they hold: a pack held by their key goes with them, so the next
- * owner of the old mailbox cannot prove that address and spend it.
+ * owner of the old mailbox cannot prove that address and spend it. A table
+ * that keeps one row for an address may hold one for the new address already:
+ * that row alone stays, and the pack still goes.
  */
 import { rolesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -37,6 +39,19 @@ const wallet = (): Doc =>
             text('holder_email', 254),
             text('holder_key', 64, { rules: { customerKey: { of: 'holder_email' } } }),
             text('holder_name', 80),
+            { ref: 'holder_forgotten', type: 'bool', default: false },
+          ],
+        },
+        // One card for an address.
+        {
+          ref: 'cards',
+          holders: { live: { status: 'status', open: ['open'], left: 'points' }, people: [{ email: 'holder_email', key: 'holder_key', forgotten: 'holder_forgotten' }] },
+          columns: [
+            pk,
+            { ref: 'status', type: 'enum', enum: ['open', 'closed'], default: 'open' },
+            { ref: 'points', type: 'int', nullable: true },
+            text('holder_email', 254),
+            text('holder_key', 64, { unique: true, rules: { customerKey: { of: 'holder_email' } } }),
             { ref: 'holder_forgotten', type: 'bool', default: false },
           ],
         },
@@ -79,6 +94,10 @@ describe.each(LEGS)('a pack and its holder’s own new address — %s', (dialect
     await h.rows(`insert into shop_customers (id, email, name) values (1, '${OLD}', 'Nell Vale')`);
     const until = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
     await h.rows(`insert into wallet_passes (id, status, uses_left, expires_on, holder_email, holder_key, holder_name) values (1, 'issued', 4, '${until}', '${OLD}', '${installedCustomerKey(h.connectionId, OLD)}', 'Nell Vale')`);
+    // She had opened a card at the new address before she moved to it.
+    for (const [key, address, points] of [[1, OLD, 30], [2, NEW, 5]] as const) {
+      await h.rows(`insert into wallet_cards (id, status, points, holder_email, holder_key) values (${String(key)}, 'open', ${String(points)}, '${address}', '${installedCustomerKey(h.connectionId, address)}')`);
+    }
   }, 300_000);
 
   afterAll(async () => {
@@ -105,5 +124,8 @@ describe.each(LEGS)('a pack and its holder’s own new address — %s', (dialect
     expect(changed.statusCode, changed.body).toBe(200);
     const [row] = await h.rows('select holder_email, holder_key, uses_left from wallet_passes where id = 1');
     expect([row!['holder_email'], row!['holder_key'], Number(row!['uses_left'])]).toEqual([NEW, installedCustomerKey(h.connectionId, NEW), 4]);
+    // Two cards of one person: neither is lost, and the business can join them.
+    const cards = await h.rows('select holder_email, points from wallet_cards order by id');
+    expect(cards.map((card) => [card['holder_email'], Number(card['points'])])).toEqual([[OLD, 30], [NEW, 5]]);
   });
 });

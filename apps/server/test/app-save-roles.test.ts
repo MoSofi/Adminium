@@ -13,6 +13,7 @@ import { manifestsRepo, pagesRepo, permissionsRepo, rolesRepo, usersRepo } from 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ENGINES, type Harness } from './app-install-harness.js';
+import { override } from './app-save-source.js';
 import { afterInstallOf, APP_KEY, expectValid, installFile, leaked, save, sourceDatabase, standIns, target, type Doc, type Source } from './app-save-rules.helpers.js';
 
 const ALL = { read: false, create: false, update: false, delete: false, export: false, import: false };
@@ -119,6 +120,20 @@ for (const [dialect, available] of ENGINES) {
       // Narrower than every table: no wildcard row at all.
       expect(viewerRows.some((row) => row.resourceRef.endsWith('/*') || row.resourceRef === '*')).toBe(false);
       expect(viewerRows.filter((row) => row.resourceKind === 'table')).toHaveLength(2);
+    });
+
+    it('carries the right to a history only on a table that keeps it back', async () => {
+      source = await sourceDatabase(dialect);
+      const { h } = source;
+      await override(h, 'orders', 'table.history', { history: 'named' });
+      const planner = await rolesRepo(h.meta).create({ slug: 'planner', name: 'Planner' });
+      for (const table of ['orders', 'customers']) await permissionsRepo(h.meta).grant(planner.id, 'table', `${h.connectionId}/${source.tableId(table)}`, { ...ALL, read: true, history: true });
+      const historian = await rolesRepo(h.meta).create({ slug: 'historian', name: 'Historian' });
+      await permissionsRepo(h.meta).grant(historian.id, 'table', `${h.connectionId}/*`, { ...ALL, read: true, history: true });
+      const doc = (await save(source, {}, '0.4.17')).manifest as unknown as Doc;
+      expect((doc['requiredSchema'] as { tables: Doc[] }).tables.map((table) => [table['ref'], table['history']]).sort()).toEqual([['customers', undefined], ['orders', 'named']]);
+      expectValid(standIns(doc));
+      for (const role of doc['roles'] as Doc[]) expect([...(role['permissions'] as string[])].sort()).toEqual(['table:@customers:read', 'table:@orders:history', 'table:@orders:read']);
     });
 
     it('leaves out a grant on a table that does not travel, and the settings of an add-on this database lacks', async () => {

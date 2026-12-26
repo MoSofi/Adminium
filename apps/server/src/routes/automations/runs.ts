@@ -39,6 +39,7 @@ import { reachOfRequest, requestReadsWhole } from '../../crud/row-reach-request.
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { NotFoundError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
+import { requestReadsHistory } from '../../rbac/row-history.js';
 import {
   automationRunIdParams,
   automationRunReply,
@@ -106,6 +107,9 @@ export function automationRunsRoutes(deps: AutomationRunsRoutesDeps): FastifyPlu
     const rule = await rules.findById(run.automationId);
     const connectionId = run.triggerEvent.record?.connectionId ?? rule?.connectionId ?? null;
     if (connectionId === null) return true;
+    // Which row set it off, and when, is what happened to that row: told only to who reads the table's history.
+    const record = run.triggerEvent.record;
+    if (record !== null && !(await requestReadsHistory(meta, request, connectionId, record.table))) return false;
     // Nearly everyone: nothing could limit them, and nothing more is read.
     if ((await reachOfRequest(meta, request, connectionId)) === null) return true;
     const tables = new Set<string>();

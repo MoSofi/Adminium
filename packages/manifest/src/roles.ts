@@ -861,11 +861,13 @@ function standInIssues<C extends ColumnShape>(table: BelongsTableShape, way: Ext
 
 /**
  * What a role may do on a table of an add-on: read it, see its personal
- * columns in clear (`read_pii`, beside `read`), add rows, change rows, remove
+ * columns in clear (`read_pii`, beside `read`), read what happened to its
+ * rows where the table keeps that to who names it (`history`, beside
+ * `read`; see `row-history.ts`), add rows, change rows, remove
  * rows. Never export or import. A remove, and an add or a change on a table a
  * ledger's code writes, only where the add-on allows it (`appGrants`).
  */
-export const ROLE_ADD_ON_ACTIONS = ['read', 'create', 'update', 'read_pii', 'delete'] as const;
+export const ROLE_ADD_ON_ACTIONS = ['read', 'create', 'update', 'read_pii', 'delete', 'history'] as const;
 
 /** The actions a grant's column lists narrow: what a read shows, what an update changes, what a new row is given. */
 export const ROLE_ADD_ON_COLUMN_ACTIONS = ['read', 'create', 'update'] as const;
@@ -916,6 +918,7 @@ export function roleAddOnTableIssues(roles: readonly { key: string; tables?: rea
       if (new Set(grant.actions).size !== grant.actions.length) out.push({ path: at('actions'), message: 'an action is listed once' });
       // Personal columns in clear are a way of reading: never without the read itself.
       if (grant.actions.includes('read_pii') && !grant.actions.includes('read')) out.push({ path: at('actions'), message: '"read_pii" shows the personal columns of what the role reads: give it "read" too' });
+      if (grant.actions.includes('history') && !grant.actions.includes('read')) out.push({ path: at('actions'), message: '"history" shows what happened to the rows the role reads: give it "read" too' });
       // A limit narrows what the grant gives: there must be something to narrow.
       const limit = grant.limit;
       if (limit === undefined) return;

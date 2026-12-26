@@ -14075,6 +14075,10 @@
     "status": "mt",
     "srcHash": "9485989ff514"
   },
+  "designer.access.action.history": {
+    "status": "mt",
+    "srcHash": "3d81a7704d8e"
+  },
   "designer.access.action.read": {
     "status": "mt",
     "srcHash": "a7afddb68260"
@@ -33155,6 +33159,10 @@
     "status": "mt",
     "srcHash": "8f6b73c89204"
   },
+  "roles.data.history": {
+    "status": "mt",
+    "srcHash": "845d19f7df31"
+  },
   "roles.data.import": {
     "status": "mt",
     "srcHash": "ab7be91e6608"
@@ -35567,6 +35575,10 @@
     "status": "mt",
     "srcHash": "cd6876539cf9"
   },
+  "studio.appAddOns.roleTables.action.history": {
+    "status": "mt",
+    "srcHash": "60d09e74af50"
+  },
   "studio.appAddOns.roleTables.action.read": {
     "status": "mt",
     "srcHash": "a7afddb68260"
@@ -35646,6 +35658,10 @@
   "studio.appAddOns.roleTables.removes": {
     "status": "mt",
     "srcHash": "164189b89930"
+  },
+  "studio.appAddOns.roleTables.seesHistory": {
+    "status": "mt",
+    "srcHash": "c090d5c202ab"
   },
   "studio.appAddOns.roleTables.seesPii": {
     "status": "mt",

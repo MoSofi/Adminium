@@ -112,6 +112,7 @@ export function paymentLinkEmailRoutes(deps: PaymentLinkEmailDeps): FastifyPlugi
         await app.rbac.audit(request, {
           category: 'payments',
           action: 'payments.link.emailed',
+          connectionId: link.payable.connectionId,
           changes: { after: { linkId: link.id, kind: link.payable.kind, connectionId: link.payable.connectionId, tableName: link.payable.tableName, rowKey: link.payable.rowKey, jobId: outcome.jobId } },
         });
         return { data: { queued: true as const, to: outcome.to } };

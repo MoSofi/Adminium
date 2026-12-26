@@ -4741,6 +4741,7 @@ export default {
         "create": "přidávat řádky",
         "update": "měnit řádky",
         "readPii": "vidět osobní údaje",
+        "history": "vidět, kdo řádek změnil",
         "delete": "odebírat řádky"
       },
       "keyShown": "Čtení zobrazí také klíč každého řádku. Odkaz na jiný řádek se zobrazí jen tam, kde je uveden.",
@@ -4748,6 +4749,7 @@ export default {
       "othersBody": "Nová verze doplňku umožní těmto rolím víc s jeho tabulkami. Pokračováním to povolíte.",
       "appRoles": "Role aplikace {app}",
       "seesPii": "Vidí osobní údaje v tom, co čte",
+      "seesHistory": "Vidí, kdy a kým byl řádek změněn",
       "removes": "Odebírá řádky"
     }
   },

@@ -179,7 +179,7 @@ export function recordClassIssues(classes: readonly RecordClass[] | undefined, s
 }
 
 /** The words a table may carry whose rows go by themselves once nothing holds their person: every other is refused, a later one too until it is listed here. */
-const LOOSE_TABLE_WORDS: ReadonlySet<string> = new Set(['ref', 'label', 'labelPlural', 'columns', 'keyField', 'unique', 'indexes', 'module', 'belongs', 'private', 'access', 'readLog', 'removal', 'exclude']);
+const LOOSE_TABLE_WORDS: ReadonlySet<string> = new Set(['ref', 'label', 'labelPlural', 'columns', 'keyField', 'unique', 'indexes', 'module', 'belongs', 'private', 'access', 'history', 'readLog', 'removal', 'exclude']);
 /** The rules a column of one may not carry: a number without gaps, the texts an order was placed under, and a file, whose bytes would outlive the row. */
 const KEPT_RULES = ['number', 'legalVersion', 'file'] as const;
 /** The blocks that may name one: who sees it, where it is shown, and what an app brings with it. */

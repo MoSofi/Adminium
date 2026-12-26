@@ -227,6 +227,14 @@ describe('an app’s Add-ons card', () => {
     expect(router.state.location.hash).toBe('add-on-invoices');
   });
 
+  it('lists sixteen suggested add-ons, each with its own thing to do', async () => {
+    addOns = Array.from({ length: 16 }, (_, i) => row({ key: `extra-${String(i + 1)}`, name: `Extra ${String(i + 1)}`, state: 'installed', enabled: false, action: 'attach' }));
+    await renderAt('/studio/apps/pos');
+    const card = await screen.findByTestId('app-add-ons');
+    expect(within(card).getAllByRole('button', { name: 'Connect' })).toHaveLength(16);
+    expect(rowOf('extra-16').textContent).toContain('Extra 16');
+  });
+
   it('downloads a catalogue add-on, asks its consent, and installs it connected to this app', async () => {
     await renderAt('/studio/apps/pos');
     await screen.findByTestId('app-add-ons');

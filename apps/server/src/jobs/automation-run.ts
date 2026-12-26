@@ -33,6 +33,7 @@ import {
 
 import { walkRule, type RunnerDeps } from '../automations/runner.js';
 import { AUTOMATION_RUN_KIND } from '../automations/kinds.js';
+import { authorMayTell, HISTORY_NOT_READ } from '../automations/told-changes.js';
 import type { JobHandlerContext, JobRegistry } from './registry.js';
 import type { EnqueueJobInput, Job } from '@adminium/meta';
 
@@ -85,6 +86,14 @@ export function registerAutomationRunHandler(registry: JobRegistry, deps: Automa
           },
           now(),
         );
+        return { runId: run.id, status: 'cancelled' };
+      }
+
+      // Whoever wrote it may have lost the right to what it tells: nothing of this change is read, kept or sent.
+      if (!(await authorMayTell(deps.meta, rule))) {
+        const trace = run.trace ?? { version: 1 as const, steps: [], resume: null };
+        await runs.forgetValues(run.id);
+        await runs.finish(run.id, { status: 'cancelled', trace: { ...trace, resume: null }, error: HISTORY_NOT_READ, durationMs: 0 }, now());
         return { runId: run.id, status: 'cancelled' };
       }
 

@@ -15,7 +15,7 @@
 | `references/guides/manifest-by-task--add-a-dashboard-page.md` | Add a dashboard page | 3320 |
 | `references/guides/manifest-by-task--a-board-with-its-own-columns.md` | A board with its own columns | 5868 |
 | `references/guides/manifest-by-task--buttons-on-a-record-page.md` | Buttons on a record page | 1587 |
-| `references/guides/manifest-by-task--add-a-role.md` | Add a role | 2153 |
+| `references/guides/manifest-by-task--add-a-role.md` | Add a role | 2463 |
 | `references/guides/manifest-by-task--let-customers-read-or-add.md` | Let customers read or add | 3126 |
 | `references/guides/manifest-by-task--let-a-customer-find-their-own-row.md` | Let a customer find their own row | 3024 |
 | `references/guides/manifest-by-task--sample-data.md` | Sample data | 1678 |
@@ -31,6 +31,7 @@
 | `references/guides/manifest-by-task--things-a-manifest-cannot-do.md` | Things a manifest cannot do | 1146 |
 | `references/guides/sample-data--overview.md` | Sample data | 414 |
 | `references/guides/sample-data--adding-it.md` | Adding it | 4035 |
+| `references/guides/sample-data--rows-that-name-each-other.md` | Rows that name each other | 521 |
 | `references/guides/sample-data--sample-times-that-follow-the-calendar.md` | Sample times that follow the calendar | 2543 |
 | `references/guides/sample-data--rows-for-an-add-on-the-app-names.md` | Rows for an add-on the app names | 6385 |
 | `references/guides/sample-data--sample-people.md` | Sample people | 1893 |
@@ -84,6 +85,5 @@
 | `references/guides/booking-rules--holds.md` | Holds | 3868 |
 | `references/guides/booking-rules--locks-and-busy-writers.md` | Locks and busy writers | 2545 |
 | `references/guides/booking-rules--what-a-guest-can-ask.md` | What a guest can ask | 5734 |
-| `references/guides/booking-rules--when-a-limit-refuses-a-write.md` | When a limit refuses a write | 1929 |
 
 More: `references/guides/INDEX-2.md`

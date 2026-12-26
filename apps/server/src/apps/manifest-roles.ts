@@ -7,7 +7,7 @@
  * its pages' ids, so it grants through placeholders, filled in once the
  * tables exist and have been introspected:
  *
- *   `table:@<ref>:<action>`   read | create | update | delete | export | import | read_pii
+ *   `table:@<ref>:<action>`   read | create | update | delete | export | import | read_pii | history
  *   `page:@<pageRef>:<action>` view | edit
  *   `page:@<ref>:view`         a page or record panel of an add-on the app
  *                              requires or suggests (its ref starts with the
@@ -95,7 +95,7 @@ export const SEEDED_APP_ROLE_GRANTS_KEY = 'system.seededAppRoleGrants';
  */
 const ADD_ON_TABLE = /^(?:table|page):@[a-z][a-z0-9-]{1,79}\//;
 
-const TABLE = /^table:@([A-Za-z0-9_]+):(read|create|update|delete|export|import|read_pii)$/;
+const TABLE = /^table:@([A-Za-z0-9_]+):(read|create|update|delete|export|import|read_pii|history)$/;
 const PAGE = /^page:@([a-z][a-z0-9-]*):(view|edit)$/;
 const APP = /^app:@:staff$/;
 const ADD_ON_SETTINGS = /^addOn:([a-z][a-z0-9-]{1,79}):settings$/;

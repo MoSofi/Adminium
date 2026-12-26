@@ -119,6 +119,7 @@ export default {
     "pagesView": "Se alle sider",
     "read": "Læse poster",
     "readPii": "Se persondata i poster",
+    "history": "Se, hvem der har ændret en post, hvor en tabel holder det tilbage",
     "create": "Oprette poster",
     "update": "Redigere poster",
     "delete": "Slette poster",

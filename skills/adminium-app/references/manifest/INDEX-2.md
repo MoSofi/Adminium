@@ -4,6 +4,8 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/emails.md` | Emails | 850 |
+| `references/manifest/emails--outbox.md` | Emails — outbox | 6884 |
 | `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7537 |
 | `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 5521 |
 | `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 7756 |
@@ -78,6 +80,5 @@
 | `references/manifest/automations--a-person-s-name-and-the-record-s-address.md` | Automations — A person's name, and the record's address | 1290 |
 | `references/manifest/automations--the-person-on-the-row.md` | Automations — The person on the row | 1887 |
 | `references/manifest/automations--an-amount-of-time-the-business-sets.md` | Automations — An amount of time the business sets | 1643 |
-| `references/manifest/automations--a-value-from-the-settings-row-and-a-day-so-many-days-on.md` | Automations — A value from the settings row, and a day so many days on | 3507 |
 
 More: `references/manifest/INDEX-3.md`

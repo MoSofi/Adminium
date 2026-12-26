@@ -30,8 +30,14 @@ import { grantApplies, isGranted } from './permissions.js';
 
 export type { RowReach };
 
-/** The actions a row limit narrows. A create makes a new row: it is held by the links and the people it names. */
-export const ROW_ACTIONS = ['read', 'update', 'delete'] as const;
+/**
+ * The actions a row limit narrows. A create makes a new row: it is held by
+ * the links and the people it names. `history` has no limit of its own: a
+ * role reads the history of the rows that very role reads, so whoever leads
+ * one place and works at another reads both rotas, and the history of the
+ * first alone.
+ */
+export const ROW_ACTIONS = ['read', 'update', 'delete', 'history'] as const;
 export type RowAction = (typeof ROW_ACTIONS)[number];
 
 /** One limited grant, as the resolver collected it. */
@@ -81,7 +87,7 @@ export function rowReachOfRow(row: RolePermission, action: RowAction): readonly 
   if (row.resourceKind !== 'table') return null;
   const actions = row.actions as TableActions;
   if (actions[action] !== true) return null;
-  const reaches = rowReachList(actions.rowLimit?.[action]);
+  const reaches = rowReachList(actions.rowLimit?.[action === 'history' ? 'read' : action]);
   return reaches.length === 0 ? null : reaches;
 }
 

@@ -1392,6 +1392,7 @@ export default {
     "action": {
       "read": "číst",
       "readPii": "číst osobní údaje",
+      "history": "vidět, kdo to změnil",
       "create": "přidávat",
       "update": "měnit",
       "delete": "mazat"

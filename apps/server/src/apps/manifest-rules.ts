@@ -132,6 +132,7 @@ export type RuleOp =
   | 'table.belongs'
   | 'table.private'
   | 'table.access'
+  | 'table.history'
   | 'table.readLog'
   | 'table.special'
   | 'table.fromTemplate'
@@ -195,6 +196,7 @@ const TABLE_OPS: ReadonlySet<RuleOp> = new Set([
   'table.belongs',
   'table.private',
   'table.access',
+  'table.history',
   'table.readLog',
   'table.special',
   'table.fromTemplate',
@@ -421,13 +423,14 @@ export function tableOpsFor(table: {
   belongs?: readonly object[] | undefined;
   private?: true | undefined;
   access?: 'named' | undefined;
+  history?: 'named' | undefined;
   readLog?: { subject: string } | undefined;
   special?: Special | undefined;
   columns?: readonly { ref: string; references?: string | undefined }[] | undefined;
   fromTemplate?: object | undefined;
   expiryNotice?: { column: string; days: number } | undefined;
   removal?: object | undefined;
-}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.removal'; value: Record<string, unknown> }[] {
+}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.history' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.removal'; value: Record<string, unknown> }[] {
   const out: ReturnType<typeof tableOpsFor> = [];
   for (const [op, value] of [
     ['table.capacity', table.capacity],
@@ -449,6 +452,7 @@ export function tableOpsFor(table: {
     ['table.private', table.private === true ? { private: true } : undefined],
     // A special table is a read-logged one with a thicker wall: both marks of that are written with its own.
     ['table.access', table.access === 'named' || table.special !== undefined ? { access: 'named' } : undefined],
+    ['table.history', table.history === 'named' ? { history: 'named' } : undefined],
     ['table.readLog', table.special !== undefined ? { subject: table.special.subject } : table.readLog === undefined ? undefined : { subject: table.readLog.subject }],
     ['table.special', table.special === undefined ? undefined : specialValue(table.special, table.columns ?? [])],
     // A row made from a template: its two tables are named under `tasks` and `children`, made real with the rest.
@@ -1175,7 +1179,7 @@ export async function writeManifestRules(input: {
       judged(`"${table.name}" has no column "${String(rule.value['subject'])}".`);
       return;
     }
-    if (rule.op === 'table.private' || rule.op === 'table.access' || rule.op === 'table.readLog' || rule.op === 'table.special' || rule.op === 'table.removal') {
+    if (rule.op === 'table.private' || rule.op === 'table.access' || rule.op === 'table.history' || rule.op === 'table.readLog' || rule.op === 'table.special' || rule.op === 'table.removal') {
       // Says nothing a table could contradict: whose its rows are is `table.belongs`, written beside it.
       // A removal's rule reads the table's links when a row goes; the manifest's check has judged it.
     } else if (rule.op === 'table.expiryNotice') {
@@ -1234,7 +1238,7 @@ export async function writeManifestRules(input: {
       }
     } else if (!NAMING_OPS.has(rule.op) && rule.op !== 'column.enumLabels' && rule.op !== 'column.pii' && rule.op !== 'column.secret' && column !== undefined) {
       const issue = columnRuleIssue(
-        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.answers' | 'table.formsPart' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
+        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.answers' | 'table.formsPart' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.history' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
         rule.value,
         column,
         model,
@@ -1425,8 +1429,8 @@ export async function ownRules(meta: MetaDb, records: readonly AppTableRecord[],
  */
 /** The rules that say whose a table's rows are: kept on a private table that outlives its app. */
 const WHOSE_ROWS_OPS: ReadonlySet<string> = new Set(['table.private', 'table.belongs', 'column.staff']);
-/** Kept on every table that outlives its app: taking them off would open it to every wildcard role, and end its log. */
-const STAYS_NAMED_OPS: ReadonlySet<string> = new Set(['table.access', 'table.readLog', 'table.special']);
+/** Kept on every table that outlives its app: taking them off would open it to every wildcard role, show its history to every reader, and end its log. */
+const STAYS_NAMED_OPS: ReadonlySet<string> = new Set(['table.access', 'table.history', 'table.readLog', 'table.special']);
 
 export async function removeManifestRules(meta: MetaDb, records: readonly AppTableRecord[], connectionId: string): Promise<number> {
   const all = await overridesRepo(meta).listForConnection(connectionId);

@@ -18,13 +18,16 @@
  */
 import { parseDatabaseModel } from '@adminium/engine';
 import { permissionsRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ROW_HISTORY_FLOOR } from '@adminium/manifest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
 import { ledgerKitFiles, ledgerKitManifest } from './fixtures/ledger-kit/index.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
+
+vi.mock('../src/version.js', async (load) => ({ ...(await load<typeof import('../src/version.js')>()), APP_VERSION: '0.4.17' }));
 
 type Doc = Record<string, unknown>;
 const KIT = 'ledger-kit';
@@ -38,7 +41,7 @@ const KIT = 'ledger-kit';
  */
 function kit(overreach = false): Doc {
   const doc = ledgerKitManifest() as Doc & { compatibility: Doc; requiredSchema: { tables: (Doc & { ref: string; columns: Doc[] })[] } };
-  doc.compatibility = { ...doc.compatibility, minAdminiumVersion: '0.3.47' };
+  doc.compatibility = { ...doc.compatibility, minAdminiumVersion: ROW_HISTORY_FLOOR };
   doc.requiredSchema.tables = doc.requiredSchema.tables.map((table) => {
     if (table.ref === 'things') {
       return {
@@ -48,7 +51,7 @@ function kit(overreach = false): Doc {
       };
     }
     if (table.ref === 'holds') return { ...table, appGrants: { actions: ['read', 'create'], creatable: ['account_id', 'amount', ...(overreach ? ['state'] : [])] } };
-    if (table.ref === 'settings') return { ...table, appGrants: { actions: ['read', 'delete'] } };
+    if (table.ref === 'settings') return { ...table, history: 'named', appGrants: { actions: ['read', 'delete', 'history'] } };
     return table;
   });
   if (overreach) (doc as Doc)['version'] = '0.9.0';
@@ -65,7 +68,7 @@ const shop = (): Doc => ({
   license: 'MIT',
   description: { key: 'd', fallback: 'A shop.' },
   categories: ['commerce'],
-  compatibility: { minAdminiumVersion: '0.3.47' },
+  compatibility: { minAdminiumVersion: ROW_HISTORY_FLOOR },
   requiredSchema: { prefixed: true, tables: [{ ref: 'lines', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 80, nullable: true }] }] },
   pages: [{ ref: 'shop-lines', template: 'page-crud', title: { key: 't', fallback: 'Lines' }, nav: { group: 'manage', icon: 'list', order: 1 }, bindings: { main: 'lines' } }],
   frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html' }],
@@ -78,7 +81,7 @@ const shop = (): Doc => ({
       permissions: ['app:@:staff', 'table:@lines:read'],
       tables: [
         { addOn: KIT, table: 'things', actions: ['read', 'read_pii', 'create', 'update'], limit: { creatable: ['name', 'contact', 'memo'], writable: ['memo'] } },
-        { addOn: KIT, table: 'settings', actions: ['read', 'delete'] },
+        { addOn: KIT, table: 'settings', actions: ['read', 'delete', 'history'] },
         // Asks for a hold's state too: what the ledger keeps is cut.
         { addOn: KIT, table: 'holds', actions: ['read', 'create'], limit: { creatable: ['account_id', 'amount', 'state'] } },
       ],
@@ -146,7 +149,7 @@ describe.each(LEGS)("an app's screens-only role: personal columns, removes and a
     const rows = await permissionsRepo(h.meta).listForRole(role.id);
     const on = (id: string) => rows.find((row) => row.resourceRef === `${h.connectionId}/${id}`)?.actions as Doc | undefined;
     expect(on(things)).toMatchObject({ read: true, read_pii: true, create: true, update: true, delete: false, updateLimit: { writable: ['memo'] } });
-    expect(on(settings)).toMatchObject({ read: true, delete: true, create: false, update: false });
+    expect(on(settings)).toMatchObject({ read: true, delete: true, history: true, create: false, update: false });
   });
 
   it.skipIf(!available)('the maker reads the contact in clear; the packer reads it masked', async () => {
@@ -163,6 +166,14 @@ describe.each(LEGS)("an app's screens-only role: personal columns, removes and a
     const removed = await call('maker', 'DELETE', `${settings}/11`);
     expect(removed.statusCode, removed.body).toBeLessThan(300);
     expect((await h.rows('SELECT id FROM ledger_kit_settings ORDER BY id')).map((row) => Number(row['id']))).toEqual([1, 10]);
+  });
+
+  it.skipIf(!available)('the maker reads what happened to a row the add-on keeps back; the packer reads the row alone', async () => {
+    expect((await call('maker', 'GET', `${settings}/10/history`)).statusCode).toBe(200);
+    expect((await call('packer', 'GET', `${settings}/10`)).statusCode).toBe(200);
+    expect((await call('packer', 'GET', `${settings}/10/history`)).statusCode).toBe(403);
+    // A table that says nothing: whoever reads the row reads its history.
+    expect((await call('packer', 'GET', `${things}/1/history`)).statusCode).toBe(200);
   });
 
   it.skipIf(!available)("on the ledger's table the maker adds a row and changes the memo, never the ledger's column", async () => {

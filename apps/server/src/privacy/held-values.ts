@@ -31,6 +31,7 @@ import { sql, type Kysely } from 'kysely';
 
 import { resolveTableRef, tableRefIndex, type TableRefIndex } from '../apps/table-ref.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
+import { isUniqueViolation } from '../crud/decided-columns.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
@@ -249,9 +250,18 @@ async function writeRow(db: Kysely<SourceDatabase>, dialect: Dialect, held: Hold
  * owner could prove that address and spend it, and the person could neither
  * spend it nor have it found when they delete their details. A row that only
  * holds a typed address, with no key, proves nothing and stays as typed.
+ *
+ * Row by row: a table may keep one row for an address (a loyalty member), and
+ * the new address may have its own there already. That row stays where it is,
+ * and is said; everything else they hold still goes with them.
  */
 export async function moveHeldToAddress(
-  deps: { meta: MetaDb; db: Kysely<SourceDatabase>; keyOf: (connectionId: string, address: string) => string },
+  deps: {
+    meta: MetaDb;
+    db: Kysely<SourceDatabase>;
+    keyOf: (connectionId: string, address: string) => string;
+    log?: { warn(details: object, message: string): void } | undefined;
+  },
   connectionId: string,
   view: SnapshotView,
   from: string,
@@ -263,19 +273,30 @@ export async function moveHeldToAddress(
   const fromKey = deps.keyOf(connectionId, from);
   const toKey = deps.keyOf(connectionId, to);
   let moved = 0;
-  await deps.db.transaction().execute(async (trx) => {
-    for (const held of tables) {
-      for (const holder of held.holders.people) {
-        if (holder.key === undefined) continue;
-        const changed = await trx
-          .updateTable(held.table.id as never)
-          .set({ [holder.key]: toKey, [holder.email]: to.trim() } as never)
-          .where(sql.ref(holder.key), '=', fromKey as never)
-          .executeTakeFirst();
-        moved += Number(changed.numUpdatedRows);
+  for (const held of tables) {
+    const pk = held.table.primaryKey[0]!;
+    let stayed = 0;
+    for (const holder of held.holders.people) {
+      if (holder.key === undefined) continue;
+      const theirs = (await deps.db.selectFrom(held.table.id as never).select(sql.ref(pk).as('key') as never).where(sql.ref(holder.key), '=', fromKey as never).execute()) as { key: unknown }[];
+      for (const { key } of theirs) {
+        try {
+          // Still theirs: read a moment ago, outside any transaction.
+          const changed = await deps.db
+            .updateTable(held.table.id as never)
+            .set({ [holder.key]: toKey, [holder.email]: to.trim() } as never)
+            .where(sql.ref(pk), '=', key as never)
+            .where(sql.ref(holder.key), '=', fromKey as never)
+            .executeTakeFirst();
+          moved += Number(changed.numUpdatedRows);
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          stayed += 1;
+        }
       }
     }
-  });
+    if (stayed > 0) deps.log?.warn({ connectionId, table: held.table.id, rows: stayed }, 'what a person holds stayed at their old address: the new one has its own row in this table');
+  }
   return moved;
 }
 

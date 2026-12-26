@@ -152,6 +152,7 @@ export function appGrantsIssues(tables: readonly AppGrantTableShape[], ledgers: 
       return;
     }
     if (grants.actions.includes('read_pii') && !grants.actions.includes('read')) out.push({ path: at('actions'), message: '"read_pii" shows the personal columns of what a role reads: allow "read" too' });
+    if (grants.actions.includes('history') && !grants.actions.includes('read')) out.push({ path: at('actions'), message: '"history" shows what happened to the rows a role reads: allow "read" too' });
     if (grants.appColumn !== undefined) {
       const held = table.columns.find((column) => column.ref === grants.appColumn);
       if (held === undefined) out.push({ path: at('appColumn'), message: `"${table.ref}" has no column "${grants.appColumn}"` });
@@ -373,10 +374,11 @@ export function roleTableHold(entry: RoleAddOnTable, addOn: { tables: readonly A
     lists[action] = fits;
   }
 
-  // Personal columns in clear go with the read: a read cut takes them too.
-  if (actions.includes('read_pii') && !actions.includes('read')) {
-    cutActions.add('read_pii');
-    actions = actions.filter((one) => one !== 'read_pii');
+  // Personal columns in clear, and a row's history, go with the read: a read cut takes them too.
+  for (const beside of ['read_pii', 'history'] as const) {
+    if (!actions.includes(beside) || actions.includes('read')) continue;
+    cutActions.add(beside);
+    actions = actions.filter((one) => one !== beside);
   }
   const has = (action: RoleAddOnAction): boolean => actions.includes(action);
   const writable = has('update') ? lists.update : undefined;

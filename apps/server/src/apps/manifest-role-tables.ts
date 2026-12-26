@@ -92,7 +92,7 @@ export function roleTablesChecked(
   );
 }
 
-const PAIR = /^table:@([a-z][a-z0-9-]{1,79})\/([A-Za-z0-9_]+):(read|create|update|read_pii|delete)$/;
+const PAIR = /^table:@([a-z][a-z0-9-]{1,79})\/([A-Za-z0-9_]+):(read|create|update|read_pii|delete|history)$/;
 /** Whether a ledger pair is a grant on an add-on's table (its `/` cannot occur in a grant on the app's own). */
 export const isAddOnTablePair = (grant: string): boolean => PAIR.test(grant);
 

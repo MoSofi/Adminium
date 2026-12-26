@@ -206,6 +206,7 @@ export function paymentLinksRoutes(deps: PaymentLinksDeps): FastifyPluginAsyncZo
         await app.rbac.audit(request, {
           category: 'payments',
           action: 'payments.link.minted',
+          connectionId: payable.connectionId,
           changes: { after: { linkId: minted.link.id, kind: payable.kind, connectionId: payable.connectionId, tableName: payable.tableName, rowKey: payable.rowKey, mode: minted.link.mode, replaced: minted.replaced } },
         });
         return { data: { link: viewOf(minted.link, address, request), replaced: minted.replaced } };
@@ -236,7 +237,7 @@ export function paymentLinksRoutes(deps: PaymentLinksDeps): FastifyPluginAsyncZo
         if (link === null) throw new NotFoundError('No such pay link.');
         await assertMayLink(request, link.payable);
         await links.revoke(link.id, app.rbac.now());
-        await app.rbac.audit(request, { category: 'payments', action: 'payments.link.revoked', changes: { before: { linkId: link.id, rowKey: link.payable.rowKey } } });
+        await app.rbac.audit(request, { category: 'payments', action: 'payments.link.revoked', connectionId: link.payable.connectionId, changes: { before: { linkId: link.id, tableName: link.payable.tableName, rowKey: link.payable.rowKey } } });
         return reply.status(204).send();
       },
     );

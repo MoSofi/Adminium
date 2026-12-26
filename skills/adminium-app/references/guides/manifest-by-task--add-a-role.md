@@ -20,7 +20,7 @@ writes the short ref after `@` and the install fills in the rest.
 
 | Grant | Actions |
 |---|---|
-| `table:@<table ref>:<action>` | `read`, `create`, `update`, `delete`, `export`, `import`, `read_pii` |
+| `table:@<table ref>:<action>` | `read`, `create`, `update`, `delete`, `export`, `import`, `read_pii`, `history` |
 | `page:@<page ref>:<action>` | `view`, `edit` |
 | `app:@:staff` | Open the app's staff screens. |
 
@@ -30,6 +30,9 @@ writes the short ref after `@` and the install fills in the rest.
   email or address reads as empty to a role that lacks `table:@<table ref>:read_pii` on the table
   the value lives in. A front desk that rings customers needs it. See
   [Personal data](https://docs.adminium.dev/guides/apps/roles-and-staff-access/#personal-data).
+- **A row's history can be kept back.** Whoever reads a row reads who changed it and when, unless
+  its table says `history: "named"`: then only a role with `table:@<table ref>:history` does. See
+  [Who reads a row's history](https://docs.adminium.dev/reference/manifest/#who-reads-a-rows-history).
 - A role may never grant a `system:` permission, a wildcard (`*`), or a table or page the app
   does not declare. `cloneFrom` names another role of the same app.
 - These are refused when the app is installed, not by the manifest check, so run

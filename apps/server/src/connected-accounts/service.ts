@@ -957,6 +957,7 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
           actorLabel: 'connect link',
           category: 'add-on',
           action: 'connected-account.connected',
+          connectionId: target.connectionId,
           changes: { after: { addOn: held.spec.key, table: target.tableName, row: target.rowKey, account: identity.address, reconnect: here !== undefined, ...(tookOver === null ? {} : { before: tookOver.address }) } },
         })
         .catch(() => undefined);
@@ -996,7 +997,7 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
       const ended = await end(accountId);
       if (ended !== null && ended.waiting !== true) {
         await auditRepo(meta)
-          .append({ actorKind: 'system', actorId: null, actorLabel: 'connected accounts', category: 'add-on', action: 'connected-account.ended', changes: { after: { table: account.tableName, row: account.rowKey, ...ended } } })
+          .append({ actorKind: 'system', actorId: null, actorLabel: 'connected accounts', category: 'add-on', action: 'connected-account.ended', connectionId: account.connectionId, changes: { after: { table: account.tableName, row: account.rowKey, ...ended } } })
           .catch(() => undefined);
       }
       return ended;

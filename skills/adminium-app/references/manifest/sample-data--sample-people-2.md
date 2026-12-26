@@ -4,7 +4,7 @@
 
 | Directive | Value |
 |---|---|
-| `{ "@ref": "<label>" }` | The key of an earlier row with that label. In an add-on's sample it may also be the label of one of the add-on's `seeds` rows (a unit the install wrote). In an app's sample, and in the file it ships for an add-on (`sampleData.addOns`), it may also be the label of one of the app's own `seeds` rows (a category the install wrote); a row the operator deleted since is not there, and the row naming it is left out. In a column, and anywhere inside a json value (a funnel's step, a page's link) down to 16 levels, where it is the key as text (`"7"`, not `7`): a json document names a row by a text key. A row whose key has several columns cannot be named inside json. |
+| `{ "@ref": "<label>" }` | The key of an earlier row with that label. A link that may be empty may also name a [row further down the file](https://docs.adminium.dev/reference/manifest/#rows-that-name-each-other). In an add-on's sample it may also be the label of one of the add-on's `seeds` rows (a unit the install wrote). In an app's sample, and in the file it ships for an add-on (`sampleData.addOns`), it may also be the label of one of the app's own `seeds` rows (a category the install wrote); a row the operator deleted since is not there, and the row naming it is left out. In a column, and anywhere inside a json value (a funnel's step, a page's link) down to 16 levels, where it is the key as text (`"7"`, not `7`): a json document names a row by a text key. A row whose key has several columns cannot be named inside json. |
 | `{ "@person": "<key>" }` | One of the manifest's [sample people](https://docs.adminium.dev/reference/manifest/#sample-people): the staff member made for that key. In a [staff column](https://docs.adminium.dev/reference/manifest/#whose-a-row-is) or another text column that holds a staff member's id, and anywhere inside a json value (a saved filter that names a rep). Only in the app's own sample file, not in its rows for an add-on. |
 | `{ "@ago": "PT19M" }` | An ISO 8601 duration before now. |
 | `{ "@in": "PT20M", "@grid": 15 }` | An ISO 8601 duration after now. With `@grid`, rounded up to the next step of that many minutes on the venue's own clock, counted from its midnight (never past the next midnight): the first pickup slot at least 20 minutes away. |
@@ -57,11 +57,12 @@ the adding moment falls against its two times:
 
 A row takes one of `@byClock` and `@byStay`. A later `@ref` to a row a `@skip` left out fails.
 
-Every table that keeps totals is settled once all the sample rows are in, so a sample
-visit's balance is right from the start. The totals so far are also settled before each table's
-rows go in, so a row that copies a total from an earlier table (a stage invoice copying its quote's
-subtotal) reads it worked out.
+#### Rows that name each other
 
-A row may also carry `"@onlyIfEmpty": true`, for a table that holds one row, such as the app's own
-settings. The row is added only when the table is empty. When the operator already has a row there,
-the sample leaves theirs alone, and a `@ref` to the sample row's label points at theirs.
+A member names the mandate they pay by, and the mandate names its member. Whichever comes first in
+the file points at a row that is not there yet:
+
+```json
+{ "ref": "people", "rows": [{ "@label": "ada", "name": "Ada", "mandate_id": { "@ref": "mandate:ada" } }] },
+{ "ref": "mandates", "rows": [{ "@label": "mandate:ada", "person_id": { "@ref": "ada" } }] }
+```

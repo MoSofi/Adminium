@@ -63,6 +63,13 @@ whole add has finished, the samples of the add-ons added with it too:
 however many records are in by then (Adminium 0.3.45 and later). An app's sample data can be loaded
 once at a time: remove it before adding it again.
 
+## Rows that name each other
+
+List tables parents first: a row's `{ "@ref": "…" }` names a row before it. The one exception is a
+link that may be empty. It may name a row further down, so a member can name their mandate and the
+mandate its member. The rules are in the
+[manifest reference](/reference/manifest/#rows-that-name-each-other). Needs Adminium 0.4.17.
+
 ## Sample times that follow the calendar
 
 Sample times are written relative to the moment the data is added, on the venue's clock, so a

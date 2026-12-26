@@ -40,10 +40,18 @@ const rangeSchema = z
 
 const needSchema = z.object({ key: addOnKeySchema, range: rangeSchema, reason: labelsSchema }).strict();
 
+/** The most add-ons an app may suggest, and the most it could before (`addOns.manySuggested`); an add-on still suggests at most that many. */
+export const SUGGESTS_MAX = 16;
+export const SUGGESTS_EARLIER_MAX = 8;
+const suggestsSchema = (most: number) => z.array(needSchema.extend({ checked: z.boolean().optional() }).strict()).min(1).max(most).optional();
+
+/** What an add-on may say of others: the ones it works with, never one it needs. */
+export const addOnSuggestsSchema = z.object({ suggests: suggestsSchema(SUGGESTS_EARLIER_MAX) }).strict();
+
 export const addOnsSchema = z
   .object({
     requires: z.array(needSchema).min(1).max(8).optional(),
-    suggests: z.array(needSchema.extend({ checked: z.boolean().optional() }).strict()).min(1).max(8).optional(),
+    suggests: suggestsSchema(SUGGESTS_MAX),
     features: z
       .array(
         z

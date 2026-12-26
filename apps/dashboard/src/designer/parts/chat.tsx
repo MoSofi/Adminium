@@ -1561,6 +1561,8 @@ function rightAction(name: string): string {
       return t('designer:access.action.read', 'read');
     case 'read_pii':
       return t('designer:access.action.readPii', 'read personal details');
+    case 'history':
+      return t('designer:access.action.history', 'see who changed it');
     case 'create':
       return t('designer:access.action.create', 'add');
     case 'update':

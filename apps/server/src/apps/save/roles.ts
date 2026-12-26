@@ -29,6 +29,7 @@ import {
 } from '@adminium/meta';
 
 import { TABLE_ACTIONS } from '../../rbac/permissions.js';
+import { tablesRuledBy } from '../../rbac/resolver.js';
 import type { ConvertContext, ConvertPart, ManifestPart } from './types.js';
 
 type ManifestRole = {
@@ -41,7 +42,7 @@ type ManifestRole = {
 };
 
 /** The actions a role may hold on an add-on's table. */
-const ADD_ON_TABLE_ACTIONS = ['read', 'create', 'update', 'read_pii', 'delete'] as const;
+const ADD_ON_TABLE_ACTIONS = ['read', 'create', 'update', 'read_pii', 'delete', 'history'] as const;
 /** How the matrix stores one add-on's settings grant (`rbac/permissions.ts`). */
 const ADD_ON_SETTINGS_REF = 'add-on/';
 const ROLE_NAME_MAX = 80;
@@ -139,6 +140,10 @@ export const convertRoles: ConvertPart = async (ctx) => {
   };
   const tableRef = (id: string): string | null => refs.table(id) ?? refs.tableByName(id);
   const allTables = refs.tables().map((table) => table.ref);
+  /** The tables whose history a role reads by name: on any other the right says nothing, and the file does not carry it. */
+  const historyRules = await tablesRuledBy(meta, 'table.history');
+  const historyNamed = new Set(refs.tables().filter((table) => historyRules.has(`${connectionId}:${table.id}`)).map((table) => table.ref));
+  const carried = (ref: string, action: string): boolean => action !== 'history' || historyNamed.has(ref);
   const allPages = refs.pages().map((page) => page.ref);
 
   const out: ManifestRole[] = [];
@@ -163,12 +168,12 @@ export const convertRoles: ConvertPart = async (ctx) => {
         if (split.table === '*') {
           // Every table: the app's own tables, which is narrower.
           widened = true;
-          for (const ref of allTables) for (const action of held) give(`table:@${ref}:${action}`);
+          for (const ref of allTables) for (const action of held) if (carried(ref, action)) give(`table:@${ref}:${action}`);
           continue;
         }
         const ref = tableRef(split.table);
         if (ref !== null) {
-          for (const action of held) give(`table:@${ref}:${action}`);
+          for (const action of held) if (carried(ref, action)) give(`table:@${ref}:${action}`);
           const limit = limitOf(actions, tableRef, (field) => info('LIMIT_TABLE_LEFT_OUT', 'A limit names a table that is not in the app, so that part of the limit is left out.', field));
           if (limit !== undefined) limits[ref] = limit;
           continue;

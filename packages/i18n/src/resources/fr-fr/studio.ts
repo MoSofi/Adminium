@@ -4741,6 +4741,7 @@ export default {
         "create": "ajouter des lignes",
         "update": "modifier des lignes",
         "readPii": "voir les données personnelles",
+        "history": "voir qui a modifié une ligne",
         "delete": "supprimer des lignes"
       },
       "keyShown": "Une lecture montre aussi la clé de chaque ligne. Un lien vers une autre ligne n’est montré que là où il est listé.",
@@ -4748,6 +4749,7 @@ export default {
       "othersBody": "La nouvelle version du module permet à ces rôles d’en faire plus avec ses tables. Continuer l’autorise.",
       "appRoles": "Rôles de {app}",
       "seesPii": "Voit les données personnelles de ce qu’il lit",
+      "seesHistory": "Voit quand et par qui une ligne a été modifiée",
       "removes": "Supprime des lignes"
     }
   },

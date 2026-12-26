@@ -17,13 +17,14 @@
  * TEST_MYSQL_URL (`./app-install-harness.ts`).
  */
 import { parseEnumCheck } from '@adminium/engine';
-import { validateManifest } from '@adminium/manifest';
+import { installFloorWords, validateManifest } from '@adminium/manifest';
 import { optionListsRepo, overridesRepo, permissionsRepo, rolesRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { convertToApp } from '../src/apps/save/convert.js';
 import { findInstanceIds } from '../src/project/instance-ids.js';
 import { ENGINES, installHarness, type Dialect, type Harness } from './app-install-harness.js';
-import { asFile, latestModel, made, override, save, shapeOf, tableId } from './app-save-source.js';
+import { asFile, choicesFor, latestModel, made, override, save, shapeOf, sourceOf, tableId } from './app-save-source.js';
 
 type Doc = Record<string, unknown>;
 type Column = { ref: string; type: string; nullable?: boolean; enum?: string[]; references?: string; relation?: Doc; rules?: Doc; label?: unknown; unique?: boolean; maxLength?: number; hidden?: boolean };
@@ -132,6 +133,18 @@ for (const [dialect, available] of ENGINES) {
       expect(rules).toContainEqual(['relation.add', 'referrer_id', expect.objectContaining({ fromColumn: 'referrer_id', toColumn: 'id' })]);
       expect(rules).toContainEqual(['relation.label', 'customer_id', { fromColumn: 'customer_id', label: 'Buyer' }]);
       expect((await optionListsRepo(target.meta).findByKey('shop-shirt-sizes'))?.items).toEqual([{ value: 'S', label: 'Small' }, { value: 'M', description: 'The usual one' }]);
+    });
+
+    it('says who reads a table\'s history, and asks for the release that reads it', async () => {
+      const h = await harness(dialect);
+      await made(h, shopTables(dialect));
+      await override(h, 'orders', 'table.history', { history: 'named' });
+      // A word is written by a server that reads it.
+      const { manifest } = asFile(await convertToApp({ ...(await sourceOf(h, dialect)), adminiumVersion: '0.4.17' }, choicesFor()));
+      expect(tablesOf(manifest).filter((table) => (table as Doc)['history'] !== undefined).map((table) => [table.ref, (table as Doc)['history']])).toEqual([['orders', 'named']]);
+      expect(installFloorWords(manifest).map((found) => found.word)).toContain('table.history');
+      const valid = validateManifest(manifest, { allowLocalPublisher: true });
+      expect(valid.ok, JSON.stringify(valid.ok ? [] : valid.issues)).toBe(true);
     });
 
     it('plans no change at all installed back onto the database it was saved from, using its tables', async () => {

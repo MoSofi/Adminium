@@ -10,8 +10,9 @@
  * they have none); a rule by its name. Nobody, when the change came from
  * outside Adminium (the database written directly) and the log holds none.
  *
- * Whoever may read the record may read its history (`GET …/history`), so
- * naming the changer to the person refused tells them nothing new. A column
+ * Whoever may read the record's history (`GET …/history`) learns nothing new
+ * from the name; whoever may not, on a table that keeps its history to who
+ * names it, is told none (`routes/leads`). A column
  * whose earlier values only the audit log keeps (`history: "audit"`) is the
  * exception: the record's history shows nothing of its changes, so nobody is
  * named for it either.

@@ -13,7 +13,7 @@
 | `references/manifest/requiredschema.md` | requiredSchema | 720 |
 | `references/manifest/requiredschema--table-names-and-prefixed.md` | requiredSchema — Table names and `prefixed` | 1246 |
 | `references/manifest/requiredschema--what-the-plan-does-with-each-table.md` | requiredSchema — What the plan does with each table | 3104 |
-| `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 6321 |
+| `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 6626 |
 | `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7529 |
 | `references/manifest/requiredschema--columns-2.md` | requiredSchema — Columns (part 2) | 3978 |
 | `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7662 |
@@ -51,6 +51,7 @@
 | `references/manifest/requiredschema--a-price-an-add-on-lowers.md` | requiredSchema — A price an add-on lowers | 3110 |
 | `references/manifest/requiredschema--a-design-an-add-on-checks.md` | requiredSchema — A design an add-on checks | 3227 |
 | `references/manifest/requiredschema--removed-rows.md` | requiredSchema — Removed rows | 3442 |
+| `references/manifest/requiredschema--who-reads-a-row-s-history.md` | requiredSchema — Who reads a row's history | 3225 |
 | `references/manifest/requiredschema--kept-by-law.md` | requiredSchema — Kept by law | 1325 |
 | `references/manifest/requiredschema--a-column-made-optional.md` | requiredSchema — A column made optional | 1200 |
 | `references/manifest/requiredschema--retired-columns.md` | requiredSchema — Retired columns | 4020 |
@@ -73,19 +74,17 @@
 | `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7789 |
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 6299 |
 | `references/manifest/whose-a-row-is--special-data.md` | Whose a row is — Special data | 3943 |
-| `references/manifest/roles.md` | Roles | 7665 |
+| `references/manifest/roles.md` | Roles | 7791 |
 | `references/manifest/roles-2.md` | Roles (part 2) | 5317 |
 | `references/manifest/roles--a-role-that-needs-a-second-factor.md` | Roles — A role that needs a second factor | 1517 |
-| `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 5423 |
+| `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 5508 |
 | `references/manifest/settings.md` | Settings | 1211 |
-| `references/manifest/add-ons.md` | Add-ons | 5863 |
+| `references/manifest/add-ons.md` | Add-ons | 5899 |
 | `references/manifest/documents.md` | Documents | 7662 |
 | `references/manifest/documents-2.md` | Documents (part 2) | 2774 |
 | `references/manifest/documents--a-picture-in-a-document.md` | Documents — A picture in a document | 2690 |
 | `references/manifest/documents--a-kind-the-add-on-does-not-draw-yet.md` | Documents — A kind the add-on does not draw yet | 1187 |
 | `references/manifest/documents--a-list-of-an-add-on-s-rows.md` | Documents — A list of an add-on's rows | 1524 |
 | `references/manifest/documents--documents-that-print-a-money-code.md` | Documents — Documents that print a money code | 987 |
-| `references/manifest/emails.md` | Emails | 850 |
-| `references/manifest/emails--outbox.md` | Emails — outbox | 6884 |
 
 More: `references/manifest/INDEX-2.md`

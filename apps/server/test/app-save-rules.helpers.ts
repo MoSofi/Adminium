@@ -107,14 +107,14 @@ export async function modelOf(meta: MetaDb, connectionId: string) {
 }
 
 /** Runs the converter over the source, with the two pages and two tables chosen. */
-export async function save(source: Source, over: Partial<SaveChoices> = {}): Promise<ConvertResult> {
+export async function save(source: Source, over: Partial<SaveChoices> = {}, adminiumVersion = '0.3.49'): Promise<ConvertResult> {
   return convertToApp(
     {
       meta: source.h.meta,
       connectionId: source.h.connectionId,
       dialect: source.dialect as SaveDialect,
       model: await modelOf(source.h.meta, source.h.connectionId),
-      adminiumVersion: '0.3.49',
+      adminiumVersion,
       readFile: async (fileId: string) => {
         const file = await filesRepo(source.h.meta).findById(fileId);
         const bytes = file === null ? undefined : source.library.kept.get(file.storageKey);

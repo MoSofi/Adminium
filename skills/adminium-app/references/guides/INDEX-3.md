@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2070 |
 | `references/guides/public-access--orders-with-their-lines.md` | Orders with their lines | 592 |
 | `references/guides/public-access--guests-finding-their-own-booking.md` | Guests finding their own booking | 1498 |
 | `references/guides/public-access--a-person-s-own-rows.md` | A person's own rows | 3259 |
@@ -88,6 +89,5 @@
 | `references/guides/package-words--the-parts.md` | The parts | 1545 |
 | `references/guides/package-words--plural-forms.md` | Plural forms | 810 |
 | `references/guides/package-words--check-it.md` | Check it | 440 |
-| `references/guides/package-words--words-changed-on-a-server.md` | Words changed on a server | 1571 |
 
 More: `references/guides/INDEX-4.md`

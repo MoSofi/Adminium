@@ -263,6 +263,10 @@ row. Needs Adminium 0.3.35.
   rights. A column whose earlier values are the audit log's alone (`history: "audit"`, a removed
   message's text) is left out of every row's history; the audit page, the install's owner's, keeps
   it.
+- **A table can keep its history to itself.** With `history: "named"` on the table, a role reads
+  what happened to its rows only when it holds `table:@<ref>:history`, for the rows that role
+  reads. Colleagues see a shift, and not that it was moved. See
+  [Who reads a row's history](/reference/manifest/#who-reads-a-rows-history).
 - **A removed row is read through a row it linked to**, and only where its table keeps them
   (`removal: { history: true }`, never a private table): a deal's removed member is read by
   whoever reads the deal now, if their own read of the members' table would reach that row as it
