@@ -12,13 +12,13 @@
  *  - A screens-only cashier takes a payment at the counter: the card readers,
  *    a charge, a ticket's pay link (the same open link each time it is asked,
  *    with or without a chosen pay address, and closed when it should not be
- *    paid any more) — each still asking the
- *    cashier's own rights on the ticket. A refund still asks the refund
+ *    paid any more), and cash recorded by hand — each still asking the
+ *    cashier's own rights on the ticket, under their row limits. A refund still asks the refund
  *    right; Payments' own settings stay the dashboard's.
  */
 import { readFileSync } from 'node:fs';
 
-import { jobsRepo, payableProfilesRepo, paymentAttemptsRepo, paymentLinksRepo, type PaymentAttempt } from '@adminium/meta';
+import { jobsRepo, payableProfilesRepo, paymentAttemptsRepo, paymentLinksRepo, rolesRepo, type PaymentAttempt } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createWriteService, type WriteContext, type WriteTarget } from '../src/crud/write-service.js';
@@ -26,6 +26,8 @@ import { writeStores } from '../src/crud/write-stores.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { enqueueRecord, recordAttempt } from '../src/payments/record.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
+import { sha512Integrity } from '../src/add-ons/store.js';
+import { packageTarball } from './app-bundle-helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.3.62' }));
@@ -74,6 +76,7 @@ function till(): Record<string, unknown> {
             { ref: 'paid', type: 'money', nullable: true, rules: { rollup: { from: 'payments', via: 'ticket_id', sum: 'amount', balance: { column: 'due', of: 'total' } } } },
             { ref: 'due', type: 'money', nullable: true },
             { ref: 'status', type: 'enum', enum: ['open', 'paid'], default: 'open' },
+            { ref: 'place', type: 'enum', enum: ['bar', 'terrace'], default: 'bar' },
           ],
         },
         {
@@ -111,6 +114,14 @@ function till(): Record<string, unknown> {
       { key: 'cashier', name: 'Cashier', screensOnly: true, permissions: ['app:@:staff', 'table:@tickets:read', 'table:@tickets:update', 'table:@payments:read', 'table:@payments:create'] },
       // Reads tickets only.
       { key: 'runner', name: 'Runner', screensOnly: true, permissions: ['app:@:staff', 'table:@tickets:read'] },
+      // Out on the terrace: the terrace's tickets, and none of the bar's.
+      {
+        key: 'waiter',
+        name: 'Waiter',
+        screensOnly: true,
+        permissions: ['app:@:staff', 'table:@tickets:read', 'table:@tickets:update', 'table:@payments:read'],
+        limits: { tickets: { rows: { read: { reach: 'all', while: { column: 'place', in: ['terrace'] } }, update: { reach: 'all', while: { column: 'place', in: ['terrace'] } } } } },
+      },
     ],
     pages: [{ ref: 'till-tickets', template: 'page-crud', title: { key: 't.tickets', fallback: 'Tickets' }, nav: { group: 'till', icon: 'list', order: 1 }, bindings: { rows: 'tickets' } }],
     outbox: {
@@ -165,7 +176,7 @@ for (const [dialect, available] of LEGS) {
     const system: WriteContext = { origin: 'payment', hops: 0, actor: { kind: 'system', id: null, label: 'Refund' }, request: null };
 
     beforeAll(async () => {
-      s = await wholeServer(dialect, till(), { smtp: true, people: { cara: ['cashier'], rex: ['runner'] } });
+      s = await wholeServer(dialect, till(), { smtp: true, people: { cara: ['cashier'], rex: ['runner'], wim: ['waiter'] } });
       await s.rows(`INSERT INTO ${real('settings')} (id, name) VALUES (1, 'Till')`);
       const [profile] = await payableProfilesRepo(s.meta).list(s.connectionId);
       await payableProfilesRepo(s.meta).update(profile!.id, { enabled: true });
@@ -253,6 +264,70 @@ for (const [dialect, available] of LEGS) {
       for (const url of ['/api/v1/payments/readers', '/api/v1/payments/pay-address', '/api/v1/payments/activity', '/api/v1/payments/ways']) {
         expect(code(await s.get('cara', url)), url).toBe('APP_SCREENS_ONLY');
       }
+    });
+
+    /** Cash taken by hand on a record, as the counter's dialog sends it. */
+    const byHand = (who: string, table: string, recordId: string, key: string, amount = '5.00') =>
+      s.send(who, 'POST', '/api/v1/payments/record-payment', { connectionId: s.connectionId, table, recordId, amount, way: 'cash', paidOn: '2026-11-17', note: null, approvalCode: null, last4: null, key: `counter-${key}`.padEnd(24, 'x') });
+    const paidOn = async (table: string, ticket: number) => (await s.rows(`SELECT amount, method FROM ${table} WHERE ticket_id = ${String(ticket)}`)).map((row) => `${Number(row['amount']).toFixed(2)} ${String(row['method'])}`);
+
+    it('lets the screens-only cashier record cash by hand, once, and never more than is due', async () => {
+      await s.rows(`INSERT INTO ${real('tickets')} (id, number, total, due, status, place) VALUES (4, 'T-4', 9.00, 9.00, 'open', 'bar')`);
+      const first = await byHand('cara', s.t('tickets'), '4', 'four-a');
+      expect(said(first), first.body).toBe('ok');
+      expect((first.json() as { data: unknown }).data).toMatchObject({ already: false, due: '4.00' });
+      // The same press again: the payment that is there, not a second one.
+      const again = await byHand('cara', s.t('tickets'), '4', 'four-a');
+      expect((again.json() as { data: unknown }).data).toMatchObject({ already: true, due: '4.00' });
+      expect(await paidOn(real('payments'), 4)).toEqual(['5.00 cash']);
+      expect((await byHand('cara', s.t('tickets'), '4', 'four-b')).statusCode).toBe(422);
+      const rest = await byHand('cara', s.t('tickets'), '4', 'four-c', '4.00');
+      expect((rest.json() as { data: unknown }).data).toMatchObject({ already: false, due: '0' });
+      expect((await s.rows(`SELECT status FROM ${real('tickets')} WHERE id = 4`))[0]).toMatchObject({ status: 'paid' });
+    });
+
+    it('refuses cash by hand to a role that may not change the ticket, past its row limits, on another app, and to a customer', async () => {
+      await s.rows(`INSERT INTO ${real('tickets')} (id, number, total, due, status, place) VALUES (5, 'T-5', 9.00, 9.00, 'open', 'bar')`);
+      await s.rows(`INSERT INTO ${real('tickets')} (id, number, total, due, status, place) VALUES (6, 'T-6', 9.00, 9.00, 'open', 'terrace')`);
+      // Reads tickets, changes none.
+      expect(said(await byHand('rex', s.t('tickets'), '5', 'five-rex'))).toBe('403 TABLE_FORBIDDEN');
+      // Changes the terrace's tickets: the bar's is not there for them, the terrace's is.
+      const past = await byHand('wim', s.t('tickets'), '5', 'five-wim');
+      expect(past.statusCode, past.body).toBe(404);
+      const own = await byHand('wim', s.t('tickets'), '6', 'six-wim');
+      expect(said(own), own.body).toBe('ok');
+      expect(await paidOn(real('payments'), 6)).toEqual(['5.00 cash']);
+
+      // A second app in the same database, with a ticket that can be paid: its owner's to record on, never this app's cashier's.
+      const kiosk = JSON.parse(JSON.stringify(till()).replaceAll('till-ticket', 'kiosk-ticket')) as Record<string, unknown>;
+      Object.assign(kiosk, { key: 'kiosk', name: 'Kiosk' });
+      const tarball = packageTarball({ 'manifest.json': JSON.stringify(kiosk), 'staff/index.html': '<!doctype html><html><body></body></html>' });
+      const staged = await s.app.inject({ method: 'POST', url: `/api/v1/apps/upload?expectedSha512=${encodeURIComponent(sha512Integrity(tarball))}`, headers: { cookie: s.cookie['owner']!, 'content-type': 'application/octet-stream' }, payload: Buffer.from(tarball) });
+      expect(staged.statusCode, staged.body).toBe(200);
+      const installed = await s.send('owner', 'POST', '/api/v1/apps/install', { key: 'kiosk', version: '0.1.0', connectionId: s.connectionId });
+      expect(installed.statusCode, installed.body).toBe(200);
+      const theirs = s.t('tickets').replace('till_', 'kiosk_');
+      const profile = (await payableProfilesRepo(s.meta).list(s.connectionId)).find((one) => one.tableName === theirs)!;
+      await payableProfilesRepo(s.meta).update(profile.id, { enabled: true });
+      await s.rows(`INSERT INTO ${real('tickets').replace('till_', 'kiosk_')} (id, number, total, due, status) VALUES (5, 'K-5', 9.00, 9.00, 'open')`);
+      expect(said(await byHand('cara', theirs, '5', 'kiosk-cara'))).toBe('403 TABLE_FORBIDDEN');
+      const owners = await byHand('owner', theirs, '5', 'kiosk-owner');
+      expect(said(owners), owners.body).toBe('ok');
+      expect(await paidOn(real('payments').replace('till_', 'kiosk_'), 5)).toEqual(['5.00 cash']);
+
+      // Nobody signed in (a customer on the app's own pages), and a key instead of a person.
+      const payload = { connectionId: s.connectionId, table: s.t('tickets'), recordId: '5', amount: '5.00', way: 'cash', paidOn: '2026-11-17', note: null, approvalCode: null, last4: null, key: 'counter-five-guest-xxxxxx' };
+      expect((await s.app.inject({ method: 'POST', url: '/api/v1/payments/record-payment', payload })).statusCode).toBe(401);
+      const role = (await rolesRepo(s.meta).findBySlug('till-cashier'))!;
+      const made = await s.send('owner', 'POST', '/api/v1/api-keys', { name: 'Counter', roleId: role.id });
+      expect(made.statusCode, made.body).toBe(201);
+      const token = (made.json() as { key: string }).key;
+      expect((await s.app.inject({ method: 'POST', url: '/api/v1/payments/record-payment', headers: { authorization: `Bearer ${token}` }, payload })).statusCode).toBe(403);
+      expect(await paidOn(real('payments'), 5)).toEqual([]);
+      // An invoice of the Invoices page asks for the settings right, and what goes back to a customer by hand stays the dashboard's.
+      const invoice = await s.send('cara', 'POST', '/api/v1/payments/record-payment', { documentId: 'doc_none', amount: '5.00', way: 'cash', paidOn: '2026-11-17', note: null, approvalCode: null, last4: null, key: 'counter-invoice-cara-xxxx' });
+      expect(said(invoice), invoice.body).toBe('403 FORBIDDEN');
+      expect(said(await s.send('cara', 'POST', '/api/v1/payments/record-refund', { connectionId: s.connectionId, table: s.t('tickets'), recordId: '4', payment: 'row:x', amount: '1.00', refundedOn: '2026-11-17' }))).toBe('403 APP_SCREENS_ONLY');
     });
   });
 }

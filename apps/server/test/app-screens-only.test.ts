@@ -307,6 +307,25 @@ describe('someone who opens only an app’s own screens', () => {
     expect(allowed('DELETE', '/api/v1/consent/stop-list/:id')).toBe(false);
   });
 
+  it('may record a payment by hand, and see to one member at their app\'s desk, and not the lists or settings of either', () => {
+    const reach = (method: string, rest: string) => allowedForScreensOnly(method, `/api/v1/payments/${rest}`, {}, new Set(['conn_1']), ['studio']);
+    for (const [method, rest] of [['POST', 'record-payment'], ['GET', 'memberships/member'], ['POST', 'memberships/action']] as const) expect(reach(method, rest), rest).toBe(true);
+    for (const [method, rest] of [
+      ['GET', 'record-payment'],
+      ['POST', 'record-refund'],
+      ['GET', 'hand-ways'],
+      ['PUT', 'hand-ways'],
+      ['GET', 'memberships'],
+      ['GET', 'memberships/members'],
+      ['POST', 'memberships/preview'],
+      ['PATCH', 'memberships/settings'],
+      ['GET', 'memberships/requests'],
+      ['POST', 'memberships/request'],
+      ['POST', 'memberships/end-every'],
+      ['POST', 'memberships/price-offers'],
+    ] as const) expect(reach(method, rest), `${method} ${rest}`).toBe(false);
+  });
+
   it('finds who they are, and their token, in the staff config', async () => {
     const cookie = await person('dan@example.com', [{ screensOnly: true }]);
     const config = await get('/apps/clients/staff/surface-config.json', cookie);
