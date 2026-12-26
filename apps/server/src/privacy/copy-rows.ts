@@ -130,6 +130,8 @@ export interface CopyRowsInput {
   known?: string | undefined;
   /** Only what a link leads to: nothing is found by a number their own rows hold. */
   linksOnly?: true;
+  /** Whether a row is somebody else's though the address stands on it (`others.ts`): it is left out, and nothing is followed from it. */
+  others?: ((tableId: string, key: string) => boolean) | undefined;
 }
 
 /** The fewest digits a number has to share at its end to be the same number written another way. */
@@ -342,7 +344,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
     const rows = new Map<string, TheirCopyRow>();
     for (const row of await rowsWhere(db, table, conditions, limit)) {
       const theirs = judge(table, row, copies, pkSet, address, phones, links);
-      if (theirs === null) continue;
+      if (theirs === null || (theirs.links.length === 0 && input.others?.(table.id, theirs.key) === true)) continue;
       rows.set(theirs.key, theirs);
       for (const copy of copies) if (copy.holds === 'phone' && theirs.columns.has(copy.column)) addPhone(row[copy.column]);
     }
