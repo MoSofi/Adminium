@@ -20,16 +20,3 @@
 | `again` | `{ "table", "may": "create" \| "update" }`: who may ask for a row that produced nothing to be [worked out again](https://docs.adminium.dev/guides/apps/postings/#worked-out-again): whoever holds that right on that table of the add-on, the one its rows are put right in by hand. Left out, nobody may ask. Only on an action with a `post` phase, and never on one that `holds` or `decides`. Needs Adminium 0.4.17. |
 
 Three rules of the add-on's own tables are for ledgers:
-
-- [`capUnless`](https://docs.adminium.dev/reference/manifest/#column-rules) on a capped total.
-- `"announce": true` on a formula column (up to four a table): when a posting's settle changes it
-  (an item that turns low), the change is told to automations, emails and open screens as a
-  change of that row — though no one saved the row. From Adminium 0.4.0-rc.16 an app's own totals
-  are told the same way when a save of rows under it moves the figure (a course turning complete,
-  see [Courses held by enrolments](https://docs.adminium.dev/guides/apps/course-gates/#completion-worked-out-on-the-server)).
-- `"planned": true` on a [state move](https://docs.adminium.dev/reference/manifest/#states): only a row the add-on's own code writes makes it.
-  It is not offered to any person, effect or timed move. A row that code **adds** may start in the
-  state such a move reaches from the first state, where that move asks nothing (`requires`): adding
-  it there is the add and the move in one.
-
-#### The receipt table

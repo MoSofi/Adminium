@@ -248,6 +248,8 @@ export class AutomationMatcher {
 
     if (event.action === 'update') {
       const changed = rule.trigger.changedColumn;
+      // A new row whose own rows moved a figure of it in the save that made it: a new row, and no change of one.
+      if (event.made === true && (changed === null || changed === undefined || changed === '')) return;
       if (changed !== null && changed !== undefined && changed !== '') {
         // No row as it was: nothing shows the column changed, so the rule does
         // not fire — a rule that waits for "status became paid" must not go

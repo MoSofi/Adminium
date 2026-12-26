@@ -4602,6 +4602,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                         context,
                         mode: 'save',
                         placeRoot: true,
+                        tellsMoved: true,
                         checks: async (db, _node, row) => {
                           if (!(await allowed(db, row))) throw new PublicWriteRefused();
                         },
@@ -4620,6 +4621,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                       moved.push(...(outcome.effects ?? []));
                       if (child !== null) await announce(child);
                       await tellPostings(app, { connectionId: ok.key.connectionId, view: found.view, postings: outcome.postings, origin: 'public', actor: { id: null, label: 'Public', kind: 'system' } });
+                      await outcome.tellMoved?.();
                       return outcome.root;
                     }
                     // The write service's own transaction: it holds a series without gaps before it opens.

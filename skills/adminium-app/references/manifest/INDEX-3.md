@@ -37,8 +37,8 @@
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-3.md` | Add-on manifests — An add-on with tables of its own (part 3) | 838 |
 | `references/manifest/add-on-manifests--what-an-app-s-role-may-hold-of-an-add-on-s-table.md` | Add-on manifests — What an app's role may hold of an add-on's table | 4400 |
 | `references/manifest/add-on-manifests--ledgers.md` | Add-on manifests — Ledgers | 2125 |
-| `references/manifest/add-on-manifests--ledgers-2.md` | Add-on manifests — Ledgers (part 2) | 7709 |
-| `references/manifest/add-on-manifests--ledgers-3.md` | Add-on manifests — Ledgers (part 3) | 2627 |
+| `references/manifest/add-on-manifests--ledgers-2.md` | Add-on manifests — Ledgers (part 2) | 6690 |
+| `references/manifest/add-on-manifests--ledgers-3.md` | Add-on manifests — Ledgers (part 3) | 4149 |
 | `references/manifest/add-on-manifests--the-price-question.md` | Add-on manifests — The price question | 3548 |
 | `references/manifest/add-on-manifests--the-design-question.md` | Add-on manifests — The design question | 1816 |
 | `references/manifest/add-on-manifests--shapes.md` | Add-on manifests — Shapes | 2541 |
