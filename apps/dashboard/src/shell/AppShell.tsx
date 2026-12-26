@@ -16,7 +16,7 @@ import { WifiOff } from 'lucide-react';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useCommandK, useTheme, useThemePrefs } from '@adminium/ui';
 
-import { bootstrapQuery, findPageBySlug, flattenNav, holdsSystemAction } from '../app/bootstrap.js';
+import { assistantAllowed, bootstrapQuery, findPageBySlug, flattenNav, holdsSystemAction } from '../app/bootstrap.js';
 import { systemInfoQuery } from '../app/capabilities.js';
 import { TrialMount } from '../trial/TrialMount.js';
 import { openHref } from '../app/openHref.js';
@@ -30,7 +30,7 @@ import { getDesktopApi } from '../lib/desktop-runtime.js';
 import { AppToastProvider } from '../pages/toasts.js';
 import { hasStudioAccess } from '../studio/StudioGuard.js';
 import { PageActionsProvider } from './PageActionsProvider.js';
-import { AssistantBubble } from './AssistantBubble.js';
+import { initDock, setDockAvailable } from '../assistant/dock/dockStore.js';
 import { setStudioAvailable } from '../add-ons/studioAvailable.js';
 /* Lazy: a `?`-triggered help modal is never on the first-paint path, and the
    entry-chunk ratchet (scripts/check-entry-budget.mjs) is the right place to
@@ -67,6 +67,8 @@ import { OTHER_DATABASES, ShownInScopeProvider } from '../shown-in/scope.js';
 import { useCurrentGroup } from './workspaces/current.js';
 import { OTHER_GROUP } from './workspaces/groups.js';
 import { workspacesShown } from './workspaces/shown.js';
+/* Lazy: asked for only where the person may use the assistant, and drawn a moment after the page. */
+const AssistantBubble = lazy(async () => ({ default: (await import('./AssistantBubble.js')).AssistantBubble }));
 /* Lazy: only a server whose menu groups by workspace follows links between them. */
 const WorkspaceFollower = lazy(async () => ({ default: (await import('./workspaces/WorkspaceFollower.js')).WorkspaceFollower }));
 /* Asked only when a sign-out would throw away saves that were never sent. */
@@ -90,6 +92,13 @@ export function AppShell() {
   useEffect(() => {
     setStudioAvailable(studioAllowed);
   }, [studioAllowed]);
+  // Said here and not by the bubble, whose code comes later: the header's Ask button and an add-on's page may ask before it is in.
+  const assistant = assistantAllowed(bootstrap);
+  const userId = bootstrap.user.id;
+  useEffect(() => {
+    setDockAvailable(assistant);
+    if (assistant) initDock(userId);
+  }, [assistant, userId]);
   const shownInWorkspace = tabGroup.current === null ? null : tabGroup.current.id === OTHER_GROUP ? OTHER_DATABASES : tabGroup.current.id;
   // A cached read the capabilities provider already made: no second request.
   const systemInfo = useQuery(systemInfoQuery()).data;
@@ -416,7 +425,11 @@ export function AppShell() {
         </div>
         {/* After the page column, inside the provider: the panel reads the page from the same
             channel the top bar's Ask button does. Docked, it is this row's third column. */}
-        <AssistantBubble bootstrap={bootstrap} />
+        {assistant ? (
+          <Suspense fallback={null}>
+            <AssistantBubble bootstrap={bootstrap} />
+          </Suspense>
+        ) : null}
       </PageActionsProvider>
 
       {paletteMounted ? (

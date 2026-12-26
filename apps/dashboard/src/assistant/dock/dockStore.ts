@@ -2,7 +2,7 @@
 /**
  * Whether the assistant's panel is open, and what its bubble should show.
  *
- * IN THE ENTRY, SO IT IS SMALL. The header's Ask button and the floating
+ * IN THE FIRST LOAD, SO IT IS SMALL. The header's Ask button and the floating
  * bubble must open the same panel, and both are on screen before the panel's
  * own code is loaded; this is the one thing they share. Everything the panel
  * draws is in its own chunk, loaded on the first open.
