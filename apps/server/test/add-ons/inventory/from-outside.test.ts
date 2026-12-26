@@ -137,8 +137,8 @@ describe.each(LEGS)('orders of any size, by every way in — %s', (dialect, avai
           const taken = await said(w.update('shop_orders', id, { status: 'paying' }, context));
           const bytes = handed.reduce((sum, one) => sum + one, 0);
           if (dishes <= 20) largest = Math.max(largest, bytes);
-          // Twenty dishes are never too much to hand over. (A slow computer may run out of time for them all the same.)
-          if (name === 'guest' && dishes <= 20 && taken !== 'saved planned,planned' && taken !== 'refused planner-failed') failed.push(`${about}: ${taken}`);
+          // Twenty dishes are always answered: neither too much to hand over nor, on a slow computer, too much to work out in time.
+          if (dishes <= 20 && taken !== 'saved planned,planned') failed.push(`${about}: ${taken}`);
           // What was taken can be given back, whatever became of it.
           if (taken.startsWith('saved') && !(await said(w.update('shop_orders', id, { status: 'cancelled' }, context))).startsWith('saved')) failed.push(`${about}: taken, cannot be cancelled`);
         }
