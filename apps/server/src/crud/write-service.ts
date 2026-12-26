@@ -111,7 +111,7 @@ import { decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields
 import { judgeChangeGuards } from './change-guards.js';
 import { renewedColumns, withRenewRetry } from './code-renew.js';
 import { isLookupIssue, lookupIssue, reservedIssue, type LookupMiss } from './code-lookup.js';
-import { isStatementCutOff, isWriteConflict } from './db-errors.js';
+import { isStatementCutOff, isWriteConflict, retryLockRace } from './db-errors.js';
 import { renderNow } from './instants.js';
 import {
   attachRequiredGuards,
@@ -2684,6 +2684,8 @@ export interface PeopleWrites {
 
 /** How many times a create whose generated code collided is tried again. */
 const CODE_RETRIES = 4;
+/** How often the totals of rows kept already are added up, where another writer holds them at that moment. */
+const SETTLE_TRIES = 6;
 
 /**
  * The writers the service asks the listing rule of, on the row as it will be
@@ -4836,10 +4838,27 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       await settleRows(rules, within, sides, currency, settleOpts?.cap === true ? 'strict' : undefined, by);
       if (action === 'delete' || (rules?.ownRollups?.length ?? 0) === 0) return;
       const keys = rows.map((row) => row.record[rules!.ownRollups![0]!.parentKey]).filter((key) => key !== null && key !== undefined);
+      if (keys.length === 0) return;
       // Its own totals too, and what they feed: a restored or edited row may carry child rows written beside it.
-      if (keys.length > 0) await settleChain(db, target.dialect, rules!.ownRollups!.map((rollup) => ({ rollup, keys })), currency);
+      const starts = rules!.ownRollups!.map((rollup) => ({ rollup, keys }));
+      // Added up holding the row, by a statement that begins once it is held: one that waited for another save's hold would
+      // add up the rows as they were before that save. A caller's transaction wrote the row, and holds it.
+      if (!inTransaction(target.db)) await holdChainWith(db, target.dialect, starts, NO_CURRENCY, false);
+      await settleChain(db, target.dialect, starts, currency);
     };
-    await (holdsParent(rules) || (rules?.balances?.length ?? 0) > 0 || following ? atomically(target, run) : run(target.db));
+    if (inTransaction(target.db)) return run(target.db);
+    // The rows are kept already, so a total lost to a race for its row is added up again, never left as it was.
+    const told = settleOpts?.context === undefined ? undefined : settledBy(settleOpts.context);
+    const before = { told: told?.length ?? 0, made: settleOpts?.statements?.made ?? 0 };
+    await retryLockRace(() => atomically(target, run), {
+      tries: SETTLE_TRIES,
+      waits: 2,
+      also: (error) => error instanceof ConflictError && error.code === 'WRITE_CONFLICT',
+      onRetry: () => {
+        if (told !== undefined) told.length = before.told;
+        if (settleOpts?.statements !== undefined) settleOpts.statements.made = before.made;
+      },
+    });
   }
 
   /** One transaction for a write and the totals it moves, unless one is open. */

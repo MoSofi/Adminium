@@ -330,12 +330,13 @@ export function isStatementCutOff(error: unknown): boolean {
  * and effects would run twice. `tries` counts every run, the first included;
  * each wait is a little longer than the last. `waits`: the most of them that may
  * end after waiting for somebody's lock ({@link isLockWaitOver}). `stop`: an
- * error not to try again after, whatever it is. Anything but a lost race, and
+ * error not to try again after, whatever it is. `also`: one of its own that is a
+ * lost race too. Anything but a lost race, and
  * the last lost race, is thrown as it came.
  */
 export async function retryLockRace<T>(
   run: () => Promise<T>,
-  options: { tries?: number; waits?: number; stop?: (error: unknown) => boolean; pauseMs?: number; onRetry?: (attempt: number, error: unknown) => void; sleep?: (ms: number) => Promise<void> } = {},
+  options: { tries?: number; waits?: number; stop?: (error: unknown) => boolean; also?: (error: unknown) => boolean; pauseMs?: number; onRetry?: (attempt: number, error: unknown) => void; sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<T> {
   const tries = Math.max(1, options.tries ?? 3);
   const pause = options.pauseMs ?? 100;
@@ -346,7 +347,7 @@ export async function retryLockRace<T>(
       return await run();
     } catch (error) {
       if (isLockWaitOver(error)) waited += 1;
-      if (attempt >= tries || waited >= (options.waits ?? tries) || !isWriteConflict(error) || options.stop?.(error) === true) throw error;
+      if (attempt >= tries || waited >= (options.waits ?? tries) || !(isWriteConflict(error) || options.also?.(error) === true) || options.stop?.(error) === true) throw error;
       options.onRetry?.(attempt, error);
       // A little longer each time, and never in step with the writer it lost to.
       await sleep(pause * attempt + Math.floor(Math.random() * pause));
