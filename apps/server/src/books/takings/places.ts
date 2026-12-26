@@ -8,10 +8,10 @@ import { createHash } from 'node:crypto';
 
 import { booksPayable, booksSchema, shapeBooksSchema, type BooksTakings, type SavedPayable, type ShapeBooks } from '@adminium/manifest';
 import { appTablesRepo, connectionTenantConfig, manifestsRepo, realTableOf, type AppTableRecord, type CredentialCrypto, type MetaDb } from '@adminium/meta';
-import type { Dialect, SourceDatabase } from '@adminium/engine';
+import type { Dialect } from '@adminium/engine';
 import type { Kysely } from 'kysely';
 
-import type { ConnectionManager } from '../../connections/manager.js';
+import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import { keptView } from '../../connections/kept-schema.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { loadAppParts, partIsOn } from '../../rbac/app-parts.js';
@@ -223,7 +223,7 @@ export function createPlaces(deps: PlacesDeps) {
       const mapping = said.parties.find((entry) => entry.table === invoiced!.ref)?.mapping;
       const party: Record<string, { via: string | null; table: ResolvedTable; column: string }> = {};
       for (const [key, at] of Object.entries(mapping ?? {})) {
-        const from = typeof at === 'string' ? { via: null, column: at } : typeof at === 'object' && at !== null && 'column' in at ? { via: typeof (at as { via?: unknown }).via === 'string' ? (at as { via: string }).via : null, column: String((at as { column: unknown }).column) } : null;
+        const from = typeof at === 'string' ? { via: null, column: at } : typeof at === 'object' && at !== null && 'column' in at ? { via: 'via' in at && typeof at.via === 'string' ? at.via : null, column: String(at.column) } : null;
         if (from === null) continue;
         const to = from.via === null ? undefined : wordOf(invoiced!.ref)?.columns.find((column) => column.ref === from.via)?.references;
         const table = from.via === null ? document : to === undefined ? null : tableOf(to);

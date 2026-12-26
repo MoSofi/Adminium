@@ -8,7 +8,7 @@
  * account a line goes to is the owner's to say, and may change.
  */
 import type { AccountingDocumentKind, AccountingParty } from '@adminium/add-on-contracts';
-import type { OutsideChannel, OutsidePart, OutsideSend } from '@adminium/meta';
+import type { OutsideChannel, OutsidePart, OutsideSend, PartFigures } from '@adminium/meta';
 
 import type { NamedRow, SendRow, SourceRef } from '../outside-sends/service.js';
 
@@ -75,6 +75,26 @@ export interface BooksQuestion {
 /** The answers that count now, by question. One without an answer and without a start is not in it. */
 export type BooksAnswers = ReadonlyMap<string, string>;
 
+/** An order the books and its rows do not agree about, with the figures it is about (lines of sales, and of money as `m.cash`). */
+export interface ProvedRow extends NamedRow {
+  currency: string;
+  figures: PartFigures;
+}
+
+/** One app's rows of a time against the books. */
+export interface BooksProof {
+  place: string;
+  app: string;
+  currency: string | null;
+  orders: number;
+  /** What the rows say now less what was booked. */
+  differ: readonly ProvedRow[];
+  /** Taken out by a person, and not gone by itself yet. */
+  apart: readonly ProvedRow[];
+  /** Sold, and yet not all of its money is here: or too much. */
+  open: readonly ProvedRow[];
+}
+
 export interface BooksSources {
   /** The switches there are: invoices, one for each app's days, corrections. */
   rules(channel: OutsideChannel): Promise<readonly { rule: string; words: { key: string; app: string | null } }[]>;
@@ -91,6 +111,8 @@ export interface BooksSources {
   /** The source that one row of a day is, alone. Its document must hold that row, and the day's from then on must not. */
   apart?(channel: OutsideChannel, send: OutsideSend, row: SendRow): Promise<SourceRef | null>;
   changedHere?(channel: OutsideChannel, send: OutsideSend): Promise<boolean>;
+  /** The rows of a time against the books, app by app. */
+  proof?(channel: OutsideChannel, span: { from: string; to: string }): Promise<readonly BooksProof[]>;
 }
 
 /** The kinds of source: every document kind, and what was open at the start. */

@@ -6,11 +6,11 @@
  */
 import { currencyScale, ratioText, toRatio } from '@adminium/manifest';
 import { paymentAttemptsRepo, refundsRepo, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
-import type { SourceDatabase } from '@adminium/engine';
 import type { Kysely } from 'kysely';
 
 import { sampleKeyOf, sampleKeysOf } from '../../apps/sample-ledger.js';
 import { asInstant } from '../../automations/conditions.js';
+import type { SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
 import { venueClock, venueDay, wallTimeToInstant } from '../../crud/venue-time.js';

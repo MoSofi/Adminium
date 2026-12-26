@@ -143,6 +143,12 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       return place === null ? null : days.apart(place, send, row);
     },
 
+    async proof(channel, span) {
+      const answers = await answersOf(channel);
+      const on = new Set((await store.rules(channel.id)).filter((one) => one.gear !== 'off').map((one) => one.rule));
+      return each(async (place) => (place.takings.length > 0 && on.has(`days:${place.place}`) ? [await days.proof(channel, place, span, answers)] : []));
+    },
+
     async changedHere(channel, send) {
       const place = await open(send.source.split('~')[0]!);
       if (place === null) return false;

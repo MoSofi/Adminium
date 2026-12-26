@@ -9,10 +9,10 @@ import { createHash } from 'node:crypto';
 import type { AccountingParty } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
 import { booksRepo, outsideSendsRepo, paymentAttemptsRepo, refundsRepo, type MetaDb, type OutsideChannel, type OutsidePart, type OutsideSend, type PartFigures } from '@adminium/meta';
-import type { SourceDatabase } from '@adminium/engine';
 import type { Kysely } from 'kysely';
 
 import { sampleKeyOf, sampleKeysOf } from '../../apps/sample-ledger.js';
+import type { SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
@@ -321,7 +321,8 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     if (said === null) return GONE;
     const theirs = said.day < start && mine ? { never: OLD_INVOICE } : {};
     const head = { due: null, currency: said.currency, decimals: said.decimals, party: await partyOf(place, entry, doc) };
-    const word = `${channel.mark}-${hash(`${what.of}~${place.place}~${what.key}${what.of === 'refund' ? `~${String(what.nth)}` : ''}`)}`;
+    const nth = what.of === 'refund' ? what.nth : 1;
+    const word = `${channel.mark}-${hash(`${what.of}~${place.place}~${what.key}${what.of === 'refund' ? `~${String(nth)}` : ''}`)}`;
 
     if (what.of === 'credit') {
       const { said: columns } = creditParts(entry)!;
@@ -352,7 +353,7 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     const moved = taken?.moved.filter((one) => one.way === 'back').map((one) => dayAt(one.at, clockOf(place))).sort().at(-1);
     const seen = send?.day ?? moved ?? today;
     if (seen < start) return GONE;
-    return make(amount, seen, what.nth === 1 ? 'back' : `back.${String(what.nth)}`, { back: amount }, day !== null && day < start ? base(docKey) : { kind: 'payment', source: `${place.place}~${what.key}` });
+    return make(amount, seen, nth === 1 ? 'back' : `back.${String(nth)}`, { back: amount }, day !== null && day < start ? base(docKey) : { kind: 'payment', source: `${place.place}~${what.key}` });
   }
 
   /**

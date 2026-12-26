@@ -12,7 +12,7 @@ import { currencyScale } from '@adminium/manifest';
 import { booksRepo, outsideSendsRepo, type BookedPart, type MetaDb, type OutsideChannel, type OutsidePart, type OutsideSend, type PartFigures } from '@adminium/meta';
 
 import type { NamedRow, SendRow, SourceRef } from '../../outside-sends/service.js';
-import type { AppDocument, AppDocumentAnswer, BooksAnswers, BooksLine } from '../sources.js';
+import type { AppDocument, AppDocumentAnswer, BooksAnswers, BooksLine, BooksProof, ProvedRow } from '../sources.js';
 import { bookDay, unbookedOf, type BookedFigures, type DayBooked, type DayRules, type DrawerState, type FamilyState, type Unbooked } from './day.js';
 import { drawerFigures, eventsOf, leftOpen, minus, openSplit, plus, tidy, type FigureRules, type Figures, type RowKind } from './figures.js';
 import type { AppPlace, TakingsEntry } from './places.js';
@@ -209,7 +209,7 @@ export function createDays(deps: DaysDeps) {
   const currenciesOf = (place: AppPlace, found: Iterable<string>): string[] => [...new Set([...(place.currency === null ? [] : [place.currency]), ...found])].filter((one) => /^[A-Z]{3}$/.test(one));
 
   const isLive = (one: LoadedFamily): boolean => !one.tried;
-  const figuresOf = (left: Unbooked): boolean => Object.keys(tidy(left.figures)).length > 0;
+  const differs = (left: Unbooked): boolean => Object.keys(tidy(left.figures)).length > 0;
 
   /** The days of one app that have something for the books and no send that takes it. */
   async function* collect(channel: OutsideChannel, place: AppPlace, answers: BooksAnswers, fresh: (kind: string, sources: readonly string[]) => Promise<string[]>): AsyncGenerator<SourceRef> {
@@ -249,7 +249,7 @@ export function createDays(deps: DaysDeps) {
           if (one.apart) continue;
           const mine = one.state.booked.some((part) => part.dead !== true) || (one.family?.payments ?? []).some((row) => row.day !== null && row.day >= start);
           for (const left of unbookedOf(one.state)) {
-            if (!figuresOf(left)) continue;
+            if (!differs(left)) continue;
             if (!left.again && left.event.when === 'own') {
               if (left.event.day !== null && left.event.day >= start && over(left.event.day)) want(left.event.day, one.currency);
             } else if (left.again ? wishes.corrections && !one.waits : mine) seen.push({ entry: entry.word.id, rowKey: one.key });
@@ -454,24 +454,64 @@ export function createDays(deps: DaysDeps) {
     return null;
   }
 
-  /** What differs from the books of these orders, and goes nowhere by itself. */
+  /** Whether rows of an entry that went say something else now, and no other entry will take the difference. */
   async function changed(channel: OutsideChannel, place: AppPlace, send: OutsideSend, answers: BooksAnswers): Promise<boolean> {
     const wishes = await wishesOf(channel, place, answers);
-    if (wishes.corrections) return false;
     const own = await repo.partsOf(send.id);
     for (const entry of place.takings) {
       const rows = createRows(meta, place, entry, wishes.clock);
-      const mine = rowsOf(entry, own);
+      const mine = rowsOf(entry, own).filter((one) => !shared(place, entry, one.row));
       const keys = await rows.ordersOf(mine);
       const held = new Set(mine.map((one) => `${one.row} ${one.key}`));
       for (let at = 0; at < keys.length; at += BATCH) {
-        const loaded = (await rows.families(keys.slice(at, at + BATCH))).filter(isLive);
-        for (const one of await standings(channel, place, entry, wishes, loaded, null, new Set())) {
-          if (unbookedOf(one.state).some((left) => left.again && figuresOf(left) && held.has(`${left.event.row} ${left.event.key}`))) return true;
+        const loaded = await rows.families(keys.slice(at, at + BATCH));
+        for (const one of loaded) if (one.family !== null) for (const { row, key } of partsOfFamily(one)) held.delete(`${row} ${key}`);
+        if (wishes.corrections) continue;
+        for (const one of await standings(channel, place, entry, wishes, loaded.filter(isLive), null, new Set())) {
+          if (unbookedOf(one.state).some((left) => left.again && differs(left) && mine.some((part) => part.row === left.event.row && part.key === left.event.key))) return true;
+        }
+      }
+      // A row that is not there any more is noticed by nobody else.
+      if (held.size > 0) return true;
+    }
+    return false;
+  }
+
+  /** A table two kinds of takings share: whose row it was cannot be told once it is gone. */
+  const shared = (place: AppPlace, entry: TakingsEntry, row: RowKind): boolean => place.takings.some((other) => other !== entry && (row === 'moved' || tableNameOf(other, row) === tableNameOf(entry, row)));
+
+  /**
+   * The books against the rows as they are now, order by order: what stands in
+   * neither of the days that went, what differs, and what a sale left open.
+   */
+  async function proof(channel: OutsideChannel, place: AppPlace, span: Span, answers: BooksAnswers): Promise<BooksProof> {
+    const wishes = await wishesOf(channel, place, answers);
+    const { clock, start } = wishes;
+    const found: Record<'differ' | 'apart' | 'open', ProvedRow[]> = { differ: [], apart: [], open: [] };
+    const out = { place: place.place, app: place.appName, currency: place.currency, orders: 0, ...found };
+    const real: Span = { from: span.from < start ? start : span.from, to: span.to };
+    if (real.to < real.from) return out;
+    for (const entry of place.takings) {
+      const rows = createRows(meta, place, entry, clock);
+      const keys = await rows.touched(real);
+      for (let at = 0; at < keys.length; at += BATCH) {
+        for (const one of await standings(channel, place, entry, wishes, (await rows.families(keys.slice(at, at + BATCH))).filter(isLive), null, new Set())) {
+          out.orders += 1;
+          const label = one.family?.order.label ?? one.key;
+          const named = (figures: Figures): ProvedRow => ({ connectionId: place.connectionId, tableName: entry.orders.id, rowKey: one.key, label, currency: one.currency, figures: figures as PartFigures });
+          const left = unbookedOf(one.state)
+            .filter((event) => event.again || (event.event.when === 'own' ? event.event.day !== null && event.event.day >= start && event.event.day <= real.to : one.state.booked.length > 0))
+            .reduce<Figures>((sum, event) => plus(sum, event.figures), {});
+          if (one.apart) found.apart.push(named(left));
+          else if (Object.keys(tidy(left)).length > 0) found.differ.push(named(left));
+          else if (one.family?.order.is === 'sold') {
+            const open = one.state.booked.filter((part) => part.dead !== true && part.aspect.startsWith('open')).reduce<Figures>((sum, part) => plus(sum, part.figures), {});
+            if (Object.keys(tidy(open)).length > 0) found.open.push(named(open));
+          }
         }
       }
     }
-    return false;
+    return out;
   }
 
   /** The lines an app's days can have, so they are matched before they occur. */
@@ -511,6 +551,6 @@ export function createDays(deps: DaysDeps) {
     return [...out.values()];
   }
 
-  return { collect, document, opening, apart, changed, lines, wishesOf, standings, unbookedOf };
+  return { collect, document, opening, apart, changed, proof, lines };
 }
 export type Days = ReturnType<typeof createDays>;

@@ -69,5 +69,132 @@ for (const [dialect, available] of LEGS) {
       expect(await days()).toHaveLength(1);
       expect(both(await shop.document('2026-03-03'))).toEqual({ sales: { 'seller:sales.1900': [1681, 319], 'open.1900': [-1681, -319] }, money: {}, both: 0 });
     });
+
+    it('Tuesday: the order from last night closes, a gift card is used, coffee comes back and its card does not', async () => {
+      const sold = await ticket({ number: 'T6', net: '10.00', tax: '1.90', cards_sold: '50.00', total: '61.90', paid: '61.90', closed_at: '2026-03-03T09:00:00.000Z' });
+      const paid = await shop.put('till_payments', cash(sold, '61.90', '2026-03-03T09:00:00.000Z'));
+      await shop.put('till_refunds', { payment_id: paid, method: 'cash', amount: '11.90', tax: '1.90', made_at: '2026-03-03T10:00:00.000Z' });
+      const used = await ticket({ number: 'T7', net: '50.00', tax: '9.50', total: '59.50', paid: '59.50', closed_at: '2026-03-03T11:00:00.000Z' });
+      await shop.put('till_payments', cash(used, '50.00', '2026-03-03T11:00:00.000Z', { method: 'gift_card' }));
+      await shop.put('till_payments', cash(used, '9.50', '2026-03-03T11:00:00.000Z'));
+      // 8c: tax on top, delivery without; and the goods come back the day after.
+      const order = await shop.put('orders', { number: 'S1', status: 'shipped', net: '100.00', tax: '8.25', delivery: '10.00', total: '118.25', paid: '118.25', books_rate: '8.25', state_code: 'TX', paid_at: '2026-03-03T15:00:00.000Z' });
+      const online = await shop.put('shop_payments', cash(order, '118.25', '2026-03-03T15:00:00.000Z', { method: 'online', provider: 'stripe' }));
+      // 11: paid online and picked up, with nothing left to pay at the door; and another where there was.
+      const meal = await shop.put('pickups', { number: 'K1', status: 'picked_up', net: '25.21', tax: '4.79', total: '30.00', paid: '30.00', tax_rate: '19', picked_up_at: '2026-03-03T18:00:00.000Z' });
+      const mealPaid = await shop.put('kitchen_payments', cash(meal, '30.00', '2026-03-03T17:00:00.000Z', { method: 'online', provider: 'stripe' }));
+      await shop.put('pickups', { number: 'K2', status: 'picked_up', net: '8.40', tax: '1.60', total: '10.00', paid: '0.00', rest_taken: '10.00', rest_paid_by: 'card', tax_rate: '19', picked_up_at: '2026-03-03T18:30:00.000Z' });
+      // 12: a month of 40.00, tax inside.
+      const month = await shop.put('visits', { number: 'M1', status: 'done', total: '40.00', paid: '40.00', done_at: '2026-03-03T19:00:00.000Z' });
+      const monthPaid = await shop.put('desk_payments', cash(month, '40.00', '2026-03-03T19:00:00.000Z', { method: 'online', provider: 'stripe' }));
+      await shop.at('2026-03-04T03:10:00Z');
+      expect(await shop.booked((await shop.day('2026-03-03'))!)).toEqual({
+        'sales.1900': [1681 + 5000 + 2521 + 840, 319 + 950 + 479 + 160],
+        cards: [5000, 0],
+        'open.1900': [-1681, -319],
+        'sales.825.tx': [10000, 825],
+        delivery: [1000, 0],
+        memberships: [3361, 639],
+        'm.cash': 6190 - 1190 + 950,
+        'm.cards': 5000,
+        'm.card': 1000,
+        'm.online:stripe': 11825 + 3000 + 4000,
+      });
+
+      const back = await shop.put('shop_returns', { goods_back: '108.25', delivery_back: '0' });
+      await shop.put('shop_refunds', { payment_id: online, back_id: back, method: 'online', amount: '108.25', refund_state: 'done', made_at: '2026-03-04T09:00:00.000Z' });
+      await shop.set('orders', order, { paid: '10.00' });
+      await shop.put('kitchen_refunds', { payment_id: mealPaid, method: 'online', amount: '10.00', refund_state: 'done', made_at: '2026-03-04T10:00:00.000Z' });
+      await shop.set('pickups', meal, { paid: '20.00' });
+      await shop.put('desk_refunds', { payment_id: monthPaid, method: 'online', amount: '40.00', refund_state: 'done', made_at: '2026-03-04T11:00:00.000Z' });
+      // One that is only asked for has not gone.
+      const asked = await ticket({ number: 'T8', net: '84.03', tax: '15.97', total: '100.00', paid: '100.00', closed_at: '2026-03-04T12:00:00.000Z' });
+      const askedPaid = await shop.put('till_payments', cash(asked, '100.00', '2026-03-04T12:00:00.000Z', { method: 'online', provider: 'stripe' }));
+      await shop.put('till_refunds', { payment_id: askedPaid, method: 'online', amount: '50.00', tax: '7.98', refund_state: 'asked', made_at: '2026-03-04T12:30:00.000Z' });
+      await shop.at('2026-03-05T03:10:00Z');
+      expect(await shop.booked((await shop.day('2026-03-04'))!)).toEqual({
+        'sales.825.tx': [-10000, -825],
+        'sales.1900': [8403 - 840, 1597 - 160],
+        memberships: [-3361, -639],
+        'm.online:stripe': 10000 - 10825 - 1000 - 4000,
+      });
+      expect((await days()).every(([, state]) => state === 'sent')).toBe(true);
+    });
+
+    it('4 and 6: a deposit taxed as it comes, and an order paid by gift card that is cancelled', async () => {
+      const visit = await shop.put('orders', { number: 'S2', status: 'paying', net: '42.02', tax: '7.98', total: '50.00', paid: '20.00', books_rate: '19' });
+      await shop.put('shop_payments', cash(visit, '20.00', '2026-03-05T10:00:00.000Z', { method: 'online' }));
+      const gone = await shop.put('orders', { number: 'S3', status: 'paying', net: '25.21', tax: '4.79', total: '30.00', paid: '30.00', books_rate: '19' });
+      await shop.put('shop_payments', cash(gone, '30.00', '2026-03-05T11:00:00.000Z', { method: 'gift_card' }));
+      await shop.at('2026-03-06T03:10:00Z');
+      expect(await shop.booked((await shop.day('2026-03-05'))!)).toEqual({ 'open.1900': [1681 + 2521, 319 + 479], 'm.online': 2000, 'm.cards': 3000 });
+
+      // Nothing of a cancelled order has a day: it goes on the one it is seen, and only as a correction.
+      await shop.set('orders', gone, { status: 'cancelled' });
+      await shop.gear('corrections', 'self');
+      await shop.set('orders', visit, { status: 'paid', paid: '50.00', paid_at: '2026-03-06T14:00:00.000Z' });
+      await shop.put('shop_payments', cash(visit, '30.00', '2026-03-06T14:00:00.000Z'));
+      await shop.at('2026-03-06T15:00:00Z');
+      await shop.at('2026-03-07T03:10:00Z');
+      expect(await shop.booked((await shop.day('2026-03-06'))!)).toEqual({ 'sales.1900': [4202, 798], 'open.1900': [-1681 - 2521, -319 - 479], 'm.cash': 3000, 'm.cards': -3000 });
+    });
+
+    it('5: a tip that grows a day later, and a ticket typed in late for a day that went', async () => {
+      const meal = await ticket({ number: 'T9', net: '38.66', tax: '7.34', total: '46.00', paid: '46.00', tip: '4.00', closed_at: '2026-03-07T20:00:00.000Z' });
+      const paid = await shop.put('till_payments', cash(meal, '50.00', '2026-03-07T20:00:00.000Z', { method: 'card', took: '46.00', tip: '4.00' }));
+      await shop.at('2026-03-08T03:10:00Z');
+      await shop.set('tickets', meal, { tip: '6.00' });
+      await shop.set('till_payments', paid, { amount: '52.00', tip: '6.00' });
+      const late = await ticket({ number: 'T10', net: '10.00', tax: '1.90', total: '11.90', paid: '11.90', closed_at: '2026-03-07T21:00:00.000Z' });
+      await shop.put('till_payments', cash(late, '11.90', '2026-03-07T21:00:00.000Z'));
+      await shop.at('2026-03-08T12:00:00Z');
+      expect(await shop.booked((await shop.day('2026-03-07'))!)).toEqual({ 'sales.1900': [3866, 734], tips: [400, 0], 'm.card': 5000 });
+      expect(await shop.booked((await shop.day('2026-03-07', 2))!)).toEqual({ 'sales.1900': [1000, 190], 'm.cash': 1190 });
+      await shop.at('2026-03-09T03:10:00Z');
+      expect(await shop.booked((await shop.day('2026-03-08'))!)).toEqual({ tips: [200, 0], 'm.card': 200 });
+    });
+
+    it('takes an order that does not add up out of its day, and sends it once it does', async () => {
+      const fine = await ticket({ number: 'T11', net: '10.00', tax: '1.90', total: '11.90', paid: '11.90', closed_at: '2026-03-09T12:00:00.000Z' });
+      await shop.put('till_payments', cash(fine, '11.90', '2026-03-09T12:00:00.000Z'));
+      const wrong = await ticket({ number: 'T12', net: '20.00', tax: '3.80', total: '25.00', paid: '25.00', closed_at: '2026-03-09T13:00:00.000Z' });
+      const paid = await shop.put('till_payments', cash(wrong, '25.00', '2026-03-09T13:00:00.000Z'));
+      await shop.at('2026-03-10T03:10:00Z');
+      const day = (await shop.day('2026-03-09'))!;
+      expect([day.state, day.code, day.ref]).toEqual(['needs-you', 'does-not-add-up', 'order-total']);
+      const entry = await shop.s.books.desk.entry(day.id);
+      const blamed = (entry as { now: { rows: { tableName: string; rowKey: string; label: string }[] } | null }).now ?? (entry as never as { rightNow: { rows: { tableName: string; rowKey: string; label: string }[] } }).rightNow;
+      expect(blamed!.rows.map((row) => row.label)).toEqual(['T12']);
+      const [row] = blamed!.rows;
+      // Its payment is the same order: both go out together, once.
+      const rows = [row!, { ...row!, tableName: shop.s.t('till_payments'), rowKey: String(paid) }].map(({ tableName, rowKey }) => ({ connectionId: shop.s.connectionId, tableName, rowKey }));
+      expect(await shop.s.books.sends.without(day.id, rows, 'the total is wrong', shop.s.ids['owner']!)).toBe('done');
+      await shop.at('2026-03-10T04:20:00Z');
+      expect((await shop.day('2026-03-09'))!.state).toBe('sent');
+      expect(await shop.booked((await shop.day('2026-03-09'))!)).toEqual({ 'sales.1900': [1000, 190], 'm.cash': 1190 });
+      const alone = (await shop.sends()).find((send) => send.source.includes('~tickets~'))!;
+      expect([alone.state, alone.reason, alone.total]).toEqual(['left-out', 'the total is wrong', 2500]);
+      // Put right: nothing of it goes on any day by itself.
+      await shop.set('tickets', wrong, { total: '23.80', paid: '23.80' });
+      await shop.set('till_payments', paid, { amount: '23.80', took: '23.80' });
+      await shop.at('2026-03-10T12:00:00Z');
+      await shop.at('2026-03-11T03:10:00Z');
+      expect(await shop.day('2026-03-10')).toBeUndefined();
+    });
+
+    it('proves itself: every order is in the books as its rows say today, and what is not is named', async () => {
+      const [proof] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
+      expect({ differ: proof!.differ.map((one) => one.label), apart: proof!.apart.map((one) => [one.label, one.figures]), open: proof!.open }).toEqual({ differ: [], apart: [['T12', { 'm.cash': -120 }]], open: [] });
+      expect(proof!.orders).toBe(18);
+
+      // One figure of an order changes while corrections are off: named here, and its entry shown as changed.
+      await shop.gear('corrections', 'off');
+      const [first] = await shop.s.rows(`select id from ${shop.s.t('tickets').split('.').at(-1)!} where number = 'T1'`);
+      await shop.set('tickets', Number(first!['id']), { net: '250.50', total: '300.00' });
+      const [again] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
+      expect(again!.differ.map((one) => [one.label, one.figures])).toEqual([['T1', { 'sales.1900': [-1000, 0] }]]);
+      expect(await shop.sources.changedHere!(shop.channel, (await shop.day('2026-03-02'))!)).toBe(true);
+      expect(await shop.sources.changedHere!(shop.channel, (await shop.day('2026-03-09'))!)).toBe(false);
+    });
   });
 }

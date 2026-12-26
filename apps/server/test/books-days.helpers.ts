@@ -6,6 +6,7 @@
  */
 import { BOOKS_FLOOR } from '@adminium/manifest';
 import { booksRepo, outsideSendsRepo, type OutsideChannel, type OutsideSend } from '@adminium/meta';
+import { sql } from 'kysely';
 import { expect, vi } from 'vitest';
 
 import type { AppDocument, BooksSources } from '../src/books/sources.js';
@@ -205,10 +206,17 @@ export async function openShop(dialect: Dialect, start: string, manifest: Record
       await s.jobs();
     },
     async put(ref, values) {
-      const made = await s.make('owner', ref, values);
+      // Where an online refund stands is Adminium's to write: here it is written as Adminium would.
+      const { refund_state: stands, ...rest } = values;
+      const made = await s.make('owner', ref, rest);
       expect(made.statusCode, made.body).toBeLessThan(300);
       const body = made.json() as { row?: { id: number }; data?: { id: number }; id?: number };
-      return (body.row?.id ?? body.data?.id ?? body.id)!;
+      const key = (body.row?.id ?? body.data?.id ?? body.id)!;
+      if (stands === undefined) return key;
+      // Its own answer comes first: nothing was taken online here, so it would say that nothing was sent.
+      await s.jobs();
+      await sql`update ${sql.table(s.t(ref))} set refund_state = ${stands} where id = ${key}`.execute((await s.manager.data(s.connectionId)).db);
+      return key;
     },
     async set(ref, rowKey, values) {
       const res = await s.change('owner', ref, rowKey, values);
