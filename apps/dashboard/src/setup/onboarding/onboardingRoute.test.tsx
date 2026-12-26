@@ -300,6 +300,21 @@ describe('the six-step wizard, on the route', () => {
     expect(setupCalls[0]?.body.consent).toEqual({ telemetry: false, updateCheck: false });
   });
 
+  it('offers the language from the first screen, sends the one picked, and stops offering it once the account exists', async () => {
+    const user = userEvent.setup();
+    const { setupCalls } = await renderAt('/setup', { required: true });
+    const language = await screen.findByRole('combobox', { name: 'Language' });
+    expect((language as HTMLSelectElement).value).toBe('en_US');
+    await user.selectOptions(language, 'de_DE');
+    // Back to English before the account: the last one picked is the one that counts.
+    await user.selectOptions(screen.getByRole('combobox', { name: /Language|Sprache/ }), 'en_US');
+    await walkToAccount(user);
+    await createAccount(user);
+    await screen.findByRole('heading', { name: 'Where Adminium keeps its own data' });
+    expect(setupCalls[0]?.body.locale).toBe('en_US');
+    expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull();
+  });
+
   it('writes the consent answers on the way out, and lands in the app', async () => {
     const user = userEvent.setup();
     const { telemetryCalls, router } = await renderAt('/setup', { required: true });
@@ -378,6 +393,18 @@ describe('the six-step wizard, on the route', () => {
 
     expect(await screen.findByRole('alert')).toBeDefined();
     expect(screen.getByRole('alert').textContent ?? '').toContain('already been set up');
+    // Still on the account step: there is nothing to advance to.
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeDefined();
+  });
+
+  it('says to wait after too many tries, and does not blame the connection', async () => {
+    const user = userEvent.setup();
+    await renderAt('/setup', { required: true, postStatus: 429 });
+    await walkToAccount(user);
+    await createAccount(user);
+
+    expect(await screen.findByRole('alert')).toBeDefined();
+    expect(screen.getByRole('alert').textContent ?? '').toContain('Wait a minute');
     // Still on the account step: there is nothing to advance to.
     expect(screen.getByRole('heading', { name: 'Create your account' })).toBeDefined();
   });

@@ -55,6 +55,8 @@ export interface OnboardingWizardProps {
   notice?: string | null | undefined;
   /** A second way on, beside the main button (the start prompt's "Continue without it"). */
   secondary?: { label: string; onClick: () => void } | undefined;
+  /** Beside the theme switch in the corner: the language, until the account exists. */
+  corner?: ReactNode;
   /** The step's own body. */
   children: ReactNode;
 }
@@ -72,6 +74,7 @@ export function OnboardingWizard({
   error = null,
   notice = null,
   secondary,
+  corner,
   children,
 }: OnboardingWizardProps) {
   // The product name alone — see the module note.
@@ -171,11 +174,13 @@ export function OnboardingWizard({
       </div>
 
       <div className="relative flex min-w-0 flex-1 flex-col">
-        <div className="absolute end-6 top-6 z-[2]">
+        <div className="absolute end-6 top-6 z-[2] flex items-center gap-2">
+          {corner}
           <ThemeToggleButton className="size-[38px] rounded-[10px] [&_svg]:size-[17px]" />
         </div>
 
-        <div className="flex flex-1 items-center justify-center overflow-auto p-10">
+        {/* On a narrow screen the language reaches over the step's first line, so the step starts under it. */}
+        <div className={cn('flex flex-1 items-center justify-center overflow-auto p-10', corner !== undefined && 'max-lg:pt-20')}>
           {/* Keyed on the step so each screen fades in as the comp's does. */}
           <div
             key={step}

@@ -123,6 +123,21 @@ describe('first-run super-admin bootstrap', () => {
     expect((state.json() as { data: { required: boolean } }).data.required).toBe(false);
   });
 
+  it('the language picked is the workspace\'s, and the one the email templates start in', async () => {
+    expect((await postSetup({ ...GOOD, locale: 'de_DE' })).statusCode).toBe(201);
+    const settings = settingsRepo(t.meta);
+    expect(await settings.get('locale.default')).toBe('de_DE');
+    expect(await settings.get('email.templateLanguages')).toEqual(['de_DE']);
+    const rows = await t.meta.db.selectFrom('adminium_email_templates').select('locale').distinct().execute();
+    expect(rows).toEqual([{ locale: 'de_DE' }]);
+  });
+
+  it('no language picked is English, and one Adminium does not ship is refused', async () => {
+    expect((await postSetup({ ...GOOD, locale: 'xx_XX' })).statusCode).toBe(422);
+    expect((await postSetup(GOOD)).statusCode).toBe(201);
+    expect(await settingsRepo(t.meta).get('email.templateLanguages')).toEqual(['en_US']);
+  });
+
   it('a SECOND call is 409 and never creates a second super admin', async () => {
     expect((await postSetup(GOOD)).statusCode).toBe(201);
 

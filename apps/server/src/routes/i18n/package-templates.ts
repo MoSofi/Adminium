@@ -12,7 +12,7 @@
  */
 import { BARE_SLUG, emailTemplatesRepo, textTemplatesRepo, type MetaDb } from '@adminium/meta';
 
-import { contentHashOf } from '../../apps/manifest-outbox.js';
+import { contentHashOf } from '../../email/content-hash.js';
 import { hashOf } from '../../apps/manifest-text-templates.js';
 import { INSTALL_SLUG_SEPARATOR } from '../../installs/resolve.js';
 

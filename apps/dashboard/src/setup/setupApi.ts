@@ -5,6 +5,8 @@
  * src/routes/setup/schema.ts (type-only copy per the matrix — the dashboard
  * may not import server runtime code). Change both together.
  */
+import type { BuiltinLocaleId } from '@adminium/i18n';
+
 import { api, setCsrfToken } from '../app/api.js';
 
 // The state query lives on its own so the router (on the first paint) does not pull in the wizard's calls.
@@ -21,6 +23,8 @@ export interface SetupSuperAdminInput {
   password: string;
   name?: string | undefined;
   consent: SetupConsent;
+  /** The language picked during setup: the workspace's default, and the one its email templates start in. */
+  locale?: BuiltinLocaleId | undefined;
 }
 
 export interface SetupUser {
@@ -144,6 +148,7 @@ export async function createSuperAdmin(input: SetupSuperAdminInput): Promise<Set
       password: input.password,
       ...(input.name === undefined || input.name.length === 0 ? {} : { name: input.name }),
       consent: input.consent,
+      ...(input.locale === undefined ? {} : { locale: input.locale }),
     }),
   );
   heldSetupToken = null;

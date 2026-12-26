@@ -193,11 +193,12 @@ afterEach(() => {
 });
 
 describe('EmailManager — shell', () => {
-  it('publishes the actions menu with the six items in the comp order and a divider before Email settings', async () => {
+  it('publishes the actions menu: Languages (shown on a phone only), then the six items in the comp order and a divider before Email settings', async () => {
     const { user } = await renderPage({ templates: [doc()] });
     await user.click(screen.getByRole('button', { name: 'More actions' }));
     const menu = await screen.findByRole('menu');
-    expect(menuRows(menu)).toEqual(['Import template', 'Manage senders', 'Do-not-email list', 'Export all', '—', 'Email settings', 'Archived']);
+    expect(within(menu).getByRole('menuitem', { name: 'Languages' }).className).toContain('sm:hidden');
+    expect(menuRows(menu)).toEqual(['Languages', 'Import template', 'Manage senders', 'Do-not-email list', 'Export all', '—', 'Email settings', 'Archived']);
     expect(within(menu).getByText('Actions')).toBeDefined();
   });
 

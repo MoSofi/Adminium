@@ -23079,6 +23079,10 @@
     "status": "mt",
     "srcHash": "759fbe951859"
   },
+  "email.actions.languages": {
+    "status": "mt",
+    "srcHash": "db07be184479"
+  },
   "email.actions.menu": {
     "status": "mt",
     "srcHash": "a1e34f91579d"
@@ -25458,6 +25462,46 @@
   "email.inspector.workspaceDocuments": {
     "status": "mt",
     "srcHash": "3e0500ae0641"
+  },
+  "email.languages.all": {
+    "status": "mt",
+    "srcHash": "913afff1faf7"
+  },
+  "email.languages.default": {
+    "status": "mt",
+    "srcHash": "18bef151543b"
+  },
+  "email.languages.edited": {
+    "status": "mt",
+    "srcHash": "6603df0731d3"
+  },
+  "email.languages.failed": {
+    "status": "mt",
+    "srcHash": "d6097f6edaa4"
+  },
+  "email.languages.note": {
+    "status": "mt",
+    "srcHash": "863c4ee98a78"
+  },
+  "email.languages.one": {
+    "status": "mt",
+    "srcHash": "9a092faff64e"
+  },
+  "email.languages.save": {
+    "status": "mt",
+    "srcHash": "f9beb5989cff"
+  },
+  "email.languages.saved": {
+    "status": "mt",
+    "srcHash": "5321c601d310"
+  },
+  "email.languages.subtitle": {
+    "status": "mt",
+    "srcHash": "2256cff3b466"
+  },
+  "email.languages.title": {
+    "status": "mt",
+    "srcHash": "fde4ab4d9d6d"
   },
   "email.layout.gallery": {
     "status": "mt",
@@ -29374,6 +29418,10 @@
   "onboarding.kicker": {
     "status": "mt",
     "srcHash": "78cee4b898d5"
+  },
+  "onboarding.language": {
+    "status": "mt",
+    "srcHash": "89b86ab0e66f"
   },
   "onboarding.meta.body": {
     "status": "mt",

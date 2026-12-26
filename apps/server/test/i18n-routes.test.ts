@@ -32,7 +32,7 @@ import { buildServer, type AdminiumServer } from '../src/app.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
 import { RealtimeHub, type RealtimeEvent } from '../src/realtime/hub.js';
 import { i18nRoutes, I18N_CHANGED } from '../src/routes/i18n/index.js';
-import { contentHashOf } from '../src/apps/manifest-outbox.js';
+import { contentHashOf } from '../src/email/content-hash.js';
 import type { TranslationsFolder } from '../src/translations/folder.js';
 import { KIT_ENGLISH, kitWords } from '@adminium/legal-kit';
 import { makeEnv, type InjectPayload } from './helpers.js';

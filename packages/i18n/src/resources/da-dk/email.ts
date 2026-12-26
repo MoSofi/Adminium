@@ -17,7 +17,8 @@ export default {
     "exportAll": "Eksportér alle",
     "settings": "E-mailindstillinger",
     "archived": "Arkiverede",
-    "doNotEmail": "Listen „Ingen e-mails“"
+    "doNotEmail": "Listen „Ingen e-mails“",
+    "languages": "Sprog"
   },
   "archivedChip": {
     "field": "Viser",
@@ -1673,5 +1674,17 @@ export default {
     "tabletBody": "Der er tastet en forkert PIN 30 gange inden for en time. Tabletten tager stadig imod alle registreringer, men siger ikke længere, om en PIN var rigtig. Se efter, hvem der står der. Når du trykker “Det er i orden igen”, tæller registreringerne med den rigtige PIN af sig selv.",
     "codeTitle": "Du har en ny startkode",
     "codeBody": "{by} har lavet en ny startkode til dig til tabletten på arbejdet. Din gamle PIN virker ikke længere. Hvis du ikke har bedt om den, så tal med {by}."
+  },
+  "languages": {
+    "title": "E-mailsprog",
+    "subtitle": "Vælg de sprog, du har e-mailskabeloner på.",
+    "note": "En person, der læser et andet sprog, får stadig Adminiums egen tekst på det sprog, så længe e-mailen er slået til.",
+    "all": "Vælg alle",
+    "default": "Din servers sprog",
+    "edited": "Skabeloner, du har redigeret på dette sprog, bliver, når du fjerner det.",
+    "one": "Behold mindst ét sprog.",
+    "save": "Gem sprog",
+    "saved": "E-mailsprog gemt",
+    "failed": "Sprogene kunne ikke gemmes"
   }
 } as const;

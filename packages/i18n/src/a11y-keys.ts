@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4978 entries. */
+/** `namespace:key` — 4982 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:kept.elsewhere.title',
@@ -1676,6 +1676,9 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'email:inspector.subjectLine',
   'email:inspector.tabs',
   'email:inspector.titles.subject',
+  'email:languages.saved',
+  'email:languages.subtitle',
+  'email:languages.title',
   'email:layout.gallery',
   'email:layout.label',
   'email:layout.list',
@@ -1822,6 +1825,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'onboarding:done.startPrompt.retry',
   'onboarding:done.startPrompt.skip',
   'onboarding:done.title',
+  'onboarding:language',
   'onboarding:meta.label',
   'onboarding:meta.local.title',
   'onboarding:meta.moving.copying',

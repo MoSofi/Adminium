@@ -137,6 +137,14 @@ RUN node scripts/release/strip-image-comments.mjs /app
 # every built file of every Adminium package in it still carries its SPDX line.
 RUN node scripts/check-dist-spdx.mjs /app
 
+# The starter store: the embedded meta store with every migration applied and
+# nothing else in it. A first start copies it to the data folder instead of
+# running the migrations, which was most of that start's time and memory. Each
+# instance still writes its own roles, settings, instance id and setup token.
+# After the stripping, because the migration ledger holds a hash of each
+# migration's source text as the image runs it. See meta/starter.ts.
+RUN node scripts/release/make-starter-store.mjs /app
+
 # The bundled add-on set: the six first-party add-on tarballs plus their
 # `.integrity` sidecars, fetched from downloads.adminium.dev and verified against
 # the exact sha512 pins in scripts/release/add-ons-bundle.json before a byte lands.

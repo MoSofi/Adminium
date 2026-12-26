@@ -48,6 +48,7 @@ import {
   settingsRepo,
   TEMPLATE_SEND_AS_SERVER,
   workspacesRepo,
+  writeBool,
   type EmailAttachment,
   type EmailDocumentKind,
   type EmailRun,
@@ -56,7 +57,7 @@ import {
   type EmailTemplate,
   type MetaDb,
 } from '@adminium/meta';
-import { allLocales, dirForLocale, isLocaleId, localeEntry } from '@adminium/i18n';
+import { allLocales, BUILTIN_LOCALE_IDS, dirForLocale, isLocaleId, localeEntry } from '@adminium/i18n';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import { campaignUnfilled, listedPlaceholders, resolveCampaignAudience } from '../../email/audience.js';
@@ -65,7 +66,16 @@ import { AudienceRefusedError, audienceVariableNames, openTableAudience, type Au
 import { registerEmailAudienceRoutes, tableAudiencePreview, type EmailAudienceRoutesDeps } from './audience.js';
 import { EXPORT_BOM, serializeCsvRow } from '../../data-io/csv.js';
 import { EMAIL_CAMPAIGN_RUN_KIND, EMAIL_CAMPAIGN_RUN_MAX_ATTEMPTS, estimateMinutes } from '../../jobs/email-campaign-run.js';
-import { resetBuiltinEmailTemplate, translatorForLocale } from '../../email/builtins.js';
+import {
+  BUILTIN_EMAIL_TEMPLATE_KEYS,
+  emailTemplateLanguages,
+  ensureBuiltinEmailTemplate,
+  listedInLanguages,
+  resetBuiltinEmailTemplate,
+  seedBuiltinEmailTemplates,
+  setEmailTemplateLanguages,
+  translatorForLocale,
+} from '../../email/builtins.js';
 import {
   bareAddress,
   documentColumns,
@@ -138,6 +148,9 @@ import {
   type EmailDocumentSummaryView,
   type EmailRunView,
   type EmailSendLogRowView,
+  emailTemplateLanguagesBody,
+  emailTemplateLanguagesReply,
+  type EmailTemplateLanguagesReply,
 } from './schema.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
@@ -630,24 +643,81 @@ export function emailTemplatesRoutes(deps: EmailTemplatesRoutesDeps): FastifyPlu
         const { kind, archived, q, app: appKey, workspaceId } = request.query;
         const inWorkspace = await shownInFilter(meta, request, 'email-template', workspaceId);
         // One app's documents, and those shown in one workspace: cuts of the rows the list answers anyway, made after the read, so they can only narrow.
+        const languages = await templateLanguages();
+        const gone = await templates.list({ archived: true });
         const ofApp = (list: EmailTemplate[]): EmailTemplate[] =>
-          list.filter((row) => (appKey === undefined || row.managedBy === appKey) && (inWorkspace === null || inWorkspace(row)));
-        const rows = ofApp(await templates.list({ kind, archived: archived ?? false, q }));
+          (archived === true ? list : listedInLanguages(list, languages, [...list, ...gone])).filter((row) => (appKey === undefined || row.managedBy === appKey) && (inWorkspace === null || inWorkspace(row)));
         // Topic labels come from the whole family, not the filtered page: a
         // search that matches only the German variant still labels the topic
-        // with the English name.
-        const familyRows = q === undefined || q === '' ? rows : ofApp(await templates.list({ kind, archived: archived ?? false }));
+        // with the English name. And which languages are listed is a question
+        // about the family too, so a search is cut to the family's rows.
+        const familyRows = ofApp(await templates.list({ kind, archived: archived ?? false }));
+        const listed = new Set(familyRows.map((row) => row.id));
+        const rows = q === undefined || q === '' ? familyRows : (await templates.list({ kind, archived: archived ?? false, q })).filter((row) => listed.has(row.id));
         const labels = topicLabels(familyRows);
         const latest = await runs.latestByTemplates(rows.filter((r) => r.kind === 'campaign').map((r) => r.id));
         const items = [];
         const sight = failureSight(request);
         const links = await shownLinks();
         for (const row of rows) items.push(await summaryOf(row, labels, latest, sight, links));
-        if (appKey === undefined && inWorkspace === null) return { items, counts: await templates.counts(archived ?? false) };
-        // The badges count the same cut: this app's (or this workspace's) documents of each kind, and its archived ones.
+        // The badges count the same cut: the listed languages, this app's (or this workspace's) documents of each kind, and the archived ones.
         const shown = ofApp(await templates.list({ archived: archived ?? false }));
-        const gone = archived === true ? shown : ofApp(await templates.list({ archived: true }));
-        return { items, counts: { template: shown.filter((row) => row.kind === 'template').length, campaign: shown.filter((row) => row.kind === 'campaign').length, archived: gone.length } };
+        return { items, counts: { template: shown.filter((row) => row.kind === 'template').length, campaign: shown.filter((row) => row.kind === 'campaign').length, archived: gone.filter((row) => (appKey === undefined || row.managedBy === appKey) && (inWorkspace === null || inWorkspace(row))).length } };
+      },
+    );
+
+    /** The template languages; the first read after setup writes the rows of an install whose account no wizard made. */
+    async function templateLanguages(): Promise<string[]> {
+      const held = await settings.get('email.templateLanguages');
+      if (held !== null) return held;
+      const at = app.rbac.now();
+      const languages = await emailTemplateLanguages(meta, at);
+      if (languages.length > 0) await seedBuiltinEmailTemplates(meta, at, languages);
+      return languages;
+    }
+
+    async function languagesView(): Promise<EmailTemplateLanguagesReply> {
+      const kept = await templateLanguages();
+      const edited = await meta.db
+        .selectFrom('adminium_email_templates')
+        .select(['locale', ({ fn }) => fn.countAll<number>().as('n')])
+        .where('key', 'in', [...BUILTIN_EMAIL_TEMPLATE_KEYS])
+        .where('isBuiltinCopy', '=', writeBool(meta, false))
+        .where('archivedAt', 'is', null)
+        .groupBy('locale')
+        .execute();
+      const editedIn = new Map(edited.map((row) => [row.locale, Number(row.n)]));
+      return {
+        languages: BUILTIN_LOCALE_IDS.map((locale) => ({ locale, kept: kept.includes(locale), edited: editedIn.get(locale) ?? 0 })),
+        defaultLocale: await settings.get('locale.default'),
+      };
+    }
+
+    app.get('/email-templates/languages', { schema: { response: { 200: emailTemplateLanguagesReply } } }, async (request) => {
+      requireUserId(request);
+      return await languagesView();
+    });
+
+    app.put(
+      '/email-templates/languages',
+      {
+        config: { audit: audited('rbac') },
+        schema: { body: emailTemplateLanguagesBody, response: { 200: emailTemplateLanguagesReply } },
+      },
+      async (request) => {
+        const userId = requireUserId(request);
+        await requireSettingsManage(request, 'choose the languages of the email templates');
+        const { locales } = request.body;
+        const unknown = locales.find((locale) => !(BUILTIN_LOCALE_IDS as readonly string[]).includes(locale));
+        if (unknown !== undefined) throw new ValidationFailedError(`Adminium ships no email text in ${unknown}.`, { locale: unknown });
+        const before = await templateLanguages();
+        const after = await setEmailTemplateLanguages(meta, locales, { at: app.rbac.now(), updatedBy: userId });
+        await app.rbac.audit(request, {
+          category: 'settings',
+          action: 'email-template.languages',
+          changes: { before: { languages: before }, after: { languages: after } },
+        });
+        return await languagesView();
       },
     );
 
@@ -745,7 +815,8 @@ export function emailTemplatesRoutes(deps: EmailTemplatesRoutesDeps): FastifyPlu
         const userId = requireUserId(request);
         await requireSettingsManage(request, 'create email templates');
         const { kind } = request.body;
-        const locale = request.body.locale ?? 'en_US';
+        const own = await settings.get('locale.default');
+        const locale = request.body.locale ?? ((await knownLocale(own)) ? own : 'en_US');
         if (!(await knownLocale(locale))) {
           throw new ValidationFailedError(`${locale} is not a locale this server knows.`, { locale });
         }
@@ -1049,6 +1120,16 @@ export function emailTemplatesRoutes(deps: EmailTemplatesRoutesDeps): FastifyPlu
         if (existing !== null) {
           // The client opens it instead.
           throw new ConflictError(`${row.key} already has a ${locale} variation.`, 'CONFLICT', { existingId: existing.id });
+        }
+        // A built-in: the text Adminium ships in that language, as the languages dialog adds it.
+        const shipped = await ensureBuiltinEmailTemplate(meta, row.key, locale, app.rbac.now());
+        if (shipped !== null) {
+          await app.rbac.audit(request, {
+            category: 'settings',
+            action: 'email-template.language.add',
+            changes: { after: { id: shipped.id, key: row.key, locale, needsTranslation: false } },
+          });
+          return await reply.status(201).send(await detailOf(shipped, failureSight(request)));
         }
         const siblings = await templates.siblings(row.key, { localeOrder: localeOrder() });
         const topicLabel = topicLabels(siblings).get(row.key) ?? row.name;
@@ -1672,9 +1753,11 @@ export function emailTemplatesRoutes(deps: EmailTemplatesRoutesDeps): FastifyPlu
               brand: document.brand,
               attachments,
             });
-            const existing = await templates.findByKeyLocale(document.key, document.locale);
+            const found = await templates.findByKeyLocale(document.key, document.locale);
+            // A built-in in a language the templates are not kept in: its row is made from the shipped text, then written over.
+            const existing = found ?? (await ensureBuiltinEmailTemplate(meta, document.key, document.locale, at));
             if (existing !== null) {
-              if (mode === 'skip') {
+              if (found !== null && mode === 'skip') {
                 skipped += 1;
                 continue;
               }
@@ -1690,11 +1773,12 @@ export function emailTemplatesRoutes(deps: EmailTemplatesRoutesDeps): FastifyPlu
                 },
                 at,
               );
-              replaced += 1;
+              if (found === null) created += 1;
+              else replaced += 1;
               continue;
             }
             if (isBuiltinEmailKey(document.key)) {
-              // A built-in pair that does not exist is one the seed has not run for; it is never minted here.
+              // A built-in in a language Adminium does not ship is never minted here.
               errors.push({ key: document.key, locale: document.locale, reason: 'built-in keys can only replace an existing row' });
               continue;
             }

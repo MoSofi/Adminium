@@ -22,6 +22,7 @@
  * cheap, non-consuming read the wizard's first screen and the two store routes
  * use; it is never what lets an account be created.
  */
+import { BUILTIN_LOCALE_IDS, type BuiltinLocaleId } from '@adminium/i18n';
 import {
   FirstUserExistsError,
   SetupTokenError,
@@ -36,6 +37,7 @@ import {
   type User,
 } from '@adminium/meta';
 
+import { setEmailTemplateLanguages } from '../email/builtins.js';
 import { effectiveValue, settingLock } from '../trial/operator-lock.js';
 import { ORDINARY_POLICY, type TrialPolicy } from '../trial/policy.js';
 
@@ -53,6 +55,11 @@ export interface CreateSuperAdminInput {
   name?: string | undefined;
   /** Omitted ⇒ both stay at their registry defaults (false). */
   consent?: SetupConsent | undefined;
+  /**
+   * The language picked in the wizard: `locale.default`, and the language the
+   * e-mail templates start in. Omitted ⇒ the default stands (English).
+   */
+  locale?: BuiltinLocaleId | undefined;
   /** What the wizard's first screen collected; checked only when this server asks for one. */
   setupToken?: string | undefined;
 }
@@ -237,6 +244,16 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
           updatedBy: user.id,
           at,
         });
+      }
+
+      // After the claim too, for the same reason. The templates are best effort: a mail with no row is sent in the text
+      // Adminium ships, and the first look at the list writes the rows.
+      if (input.locale !== undefined) await settings.set('locale.default', input.locale, { updatedBy: user.id, at });
+      try {
+        const own = await settings.get('locale.default');
+        await setEmailTemplateLanguages(meta, [(BUILTIN_LOCALE_IDS as readonly string[]).includes(own) ? own : 'en_US'], { at, updatedBy: user.id });
+      } catch {
+        // See above.
       }
 
       // Told after the account exists: work that waits for an owner (the schema assistant's first run on the user's

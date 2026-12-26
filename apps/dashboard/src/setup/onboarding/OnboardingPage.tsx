@@ -40,6 +40,7 @@ import {
 } from '../accountValidation.js';
 import type { SetupConsent } from '../setupApi.js';
 import { OnboardingWizard } from './OnboardingWizard.js';
+import { SetupLanguage, useSetupLocale } from '../SetupLanguage.js';
 import { AccountStep } from './steps/AccountStep.js';
 import { ConnectStep, connectDsnError } from './steps/ConnectStep.js';
 import { StartStep } from './steps/StartStep.js';
@@ -103,6 +104,7 @@ export function OnboardingPage({
   /** Everything after step 3 runs signed in; before it, nothing has been sent. */
   const signedIn = connection !== null || step === 'meta' || step === 'team' || step === 'done';
   const [busy, setBusy] = useState(false);
+  const locale = useSetupLocale();
   const [error, setError] = useState<string | null>(null);
   const [storage, setStorage] = useState<StorageChoice>('local');
   const [separateDsn, setSeparateDsn] = useState('');
@@ -248,7 +250,7 @@ export function OnboardingPage({
     // step 6, three screens after this runs. Creating the account with both
     // answers off is what keeps "nothing is sent until you say so" true for the
     // window in between.
-    void submitHeldAnswers({ account, consent: NO_CONSENT, held, accountExists: accountCreated })
+    void submitHeldAnswers({ account, consent: NO_CONSENT, held, locale, accountExists: accountCreated })
       .then((outcome) => {
         setBusy(false);
         if (outcome.kind === 'ok') {
@@ -537,6 +539,7 @@ export function OnboardingPage({
       onBack={() => goto(stepBefore(step, steps))}
       onSkip={() => goto(stepAfter(step, steps))}
       onNext={onNext}
+      {...(accountCreated ? {} : { corner: <SetupLanguage /> })}
       notice={
         step === 'done' && prompt?.kind === 'waiting'
           ? t('onboarding:done.startPrompt.waiting', 'The AI included with this server is busy for now. Your build starts by itself at {time}.', {
@@ -650,6 +653,9 @@ function accountErrorCopy(cause: unknown): string {
       'onboarding:error.rejected',
       'The server rejected those details. Check the email and password and try again.',
     );
+  }
+  if (cause instanceof ApiError && cause.status === 429) {
+    return t('onboarding:token.rateLimited', 'Too many tries. Wait a minute, then try again.');
   }
   return t(
     'onboarding:error.failed',

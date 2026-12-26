@@ -17,7 +17,8 @@ export default {
     "exportAll": "Tout exporter",
     "settings": "Paramètres e-mail",
     "archived": "Archivés",
-    "doNotEmail": "Liste « Pas d’e-mail »"
+    "doNotEmail": "Liste « Pas d’e-mail »",
+    "languages": "Langues"
   },
   "archivedChip": {
     "field": "Affichage",
@@ -1673,5 +1674,17 @@ export default {
     "tabletBody": "Un code PIN erroné a été tapé 30 fois en une heure. La tablette accepte toujours chaque pointage, mais ne dit plus si un code était juste. Regardez qui s’y trouve. Dès que vous appuyez sur « Tout va bien », les pointages avec le bon code comptent d’eux-mêmes.",
     "codeTitle": "Vous avez un nouveau code de départ",
     "codeBody": "{by} vous a créé un nouveau code de départ pour la tablette au travail. Votre ancien code PIN ne fonctionne plus. Si vous ne l’avez pas demandé, parlez-en à {by}."
+  },
+  "languages": {
+    "title": "Langues des e-mails",
+    "subtitle": "Choisissez les langues dans lesquelles vous gardez des modèles d’e-mail.",
+    "note": "Une personne qui lit une autre langue reçoit quand même le texte d’Adminium dans cette langue, tant que l’e-mail est activé.",
+    "all": "Tout sélectionner",
+    "default": "La langue de votre serveur",
+    "edited": "Les modèles que vous avez modifiés dans cette langue restent si vous la retirez.",
+    "one": "Gardez au moins une langue.",
+    "save": "Enregistrer les langues",
+    "saved": "Langues des e-mails enregistrées",
+    "failed": "Impossible d’enregistrer les langues"
   }
 } as const;

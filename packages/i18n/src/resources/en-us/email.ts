@@ -17,7 +17,8 @@ export default {
     "exportAll": "Export all",
     "settings": "Email settings",
     "archived": "Archived",
-    "doNotEmail": "Do-not-email list"
+    "doNotEmail": "Do-not-email list",
+    "languages": "Languages"
   },
   "archivedChip": {
     "field": "Showing",
@@ -1673,5 +1674,17 @@ export default {
     "tabletBody": "Somebody typed a wrong PIN 30 times within an hour. The tablet still takes every tap, and no longer says whether a PIN was right. Look at who stands there. Once you press “It is fine again”, the taps with the right PIN count by themselves.",
     "codeTitle": "You have a new start code",
     "codeBody": "{by} made you a new start code for the tablet at work. Your old PIN no longer works. If you did not ask for it, speak to {by}."
+  },
+  "languages": {
+    "title": "Email languages",
+    "subtitle": "Choose the languages you keep email templates in.",
+    "note": "A person who reads another language still gets Adminium’s own text in that language, as long as the email is switched on.",
+    "all": "Select all",
+    "default": "Your server’s language",
+    "edited": "Templates you edited in this language stay when you remove it.",
+    "one": "Keep at least one language.",
+    "save": "Save languages",
+    "saved": "Email languages saved",
+    "failed": "Could not save the languages"
   }
 } as const;

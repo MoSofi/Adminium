@@ -17,7 +17,7 @@
 import { blocksShownFor, requiredNamesOfEmail, showWhenNames } from '@adminium/manifest';
 import { emailTemplatesRepo, type EmailTemplate, type MetaDb } from '@adminium/meta';
 
-import { resolveEmailTemplate } from '../email/builtins.js';
+import { listedRows, resolveEmailTemplate } from '../email/builtins.js';
 import { placeholders, requiredPlaceholders } from '../outbox/sender.js';
 
 /**
@@ -84,7 +84,7 @@ function face(rows: readonly EmailTemplate[]): EmailTemplate | null {
  * in every language (so the list can say that they exist and are not shown).
  */
 export async function templateFamilies(meta: MetaDb): Promise<{ live: TemplateFamily[]; off: number }> {
-  const rows = await emailTemplatesRepo(meta).list({ kind: 'template', archived: false });
+  const rows = await listedRows(meta, await emailTemplatesRepo(meta).list({ kind: 'template', archived: false }));
   const byKey = new Map<string, EmailTemplate[]>();
   for (const row of rows) byKey.set(row.key, [...(byKey.get(row.key) ?? []), row]);
   const live: TemplateFamily[] = [];
@@ -117,6 +117,6 @@ export async function liveTemplateKeySet(meta: MetaDb): Promise<Set<string>> {
 export async function resolveRuleTemplate(meta: MetaDb, key: string, locale: string): Promise<EmailTemplate | null> {
   const direct = await resolveEmailTemplate(meta, key, locale);
   if (direct !== null) return direct;
-  const family = (await emailTemplatesRepo(meta).list({ kind: 'template', archived: false })).filter((row) => row.key === key);
-  return face(family);
+  const family = (await emailTemplatesRepo(meta).siblings(key)).filter((row) => row.kind === 'template' && row.archivedAt === null);
+  return face(await listedRows(meta, family));
 }

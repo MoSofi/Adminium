@@ -214,5 +214,6 @@ export default {
     "submit": "Fortsæt",
     "title": "Indtast dit opsætningstoken",
     "wrong": "Det er ikke denne servers opsætningstoken. Kopiér det igen fra loggen."
-  }
+  },
+  "language": "Sprog"
 } as const;

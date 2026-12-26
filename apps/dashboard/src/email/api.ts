@@ -341,6 +341,13 @@ export interface EmailDocumentDetail extends EmailDocumentSummary {
   sendAs?: string | null;
 }
 
+/** The languages the templates are kept in, of those Adminium ships its emails in. */
+export interface EmailTemplateLanguages {
+  languages: { locale: string; kept: boolean; edited: number }[];
+  /** The workspace's default language. */
+  defaultLocale: string;
+}
+
 export interface EmailStarterCard {
   key: string;
   name: string;
@@ -465,6 +472,8 @@ export const emailApi = {
    * gone (204 → null). */
   remove: (id: string) => api.delete<EmailDocumentDetail | null>(`${BASE}/${encodeURIComponent(id)}`),
   duplicate: (id: string) => api.post<EmailDocumentDetail>(`${BASE}/${encodeURIComponent(id)}/duplicate`),
+  languages: () => api.get<EmailTemplateLanguages>(`${BASE}/languages`),
+  setLanguages: (locales: string[]) => api.put<EmailTemplateLanguages>(`${BASE}/languages`, { locales }),
   addLanguage: (id: string, locale: string) =>
     api.post<EmailDocumentDetail>(`${BASE}/${encodeURIComponent(id)}/languages`, { locale }),
   /** `id` is the TEMPLATE; the campaign takes its name unless one is given. */

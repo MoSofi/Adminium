@@ -17,7 +17,8 @@ export default {
     "exportAll": "全部匯出",
     "settings": "電子郵件設定",
     "archived": "已封存",
-    "doNotEmail": "禁止寄送郵件名單"
+    "doNotEmail": "禁止寄送郵件名單",
+    "languages": "語言"
   },
   "archivedChip": {
     "field": "顯示中",
@@ -1673,5 +1674,17 @@ export default {
     "tabletBody": "一小時內有人輸入了 30 次錯誤的 PIN 碼。平板電腦仍會接受每次打卡，但不再提示 PIN 碼是否正確。請查看是誰在那裡。您按下「已恢復正常」後，PIN 碼正確的打卡會自動計入。",
     "codeTitle": "您有新的初始碼",
     "codeBody": "{by} 為您產生了工作平板電腦的新初始碼。您的舊 PIN 碼已失效。如果這不是您要求的，請與 {by} 溝通。"
+  },
+  "languages": {
+    "title": "郵件語言",
+    "subtitle": "選擇以哪些語言保存郵件範本。",
+    "note": "只要郵件處於開啟狀態，使用其他語言的人仍會收到 Adminium 內建的該語言文字。",
+    "all": "全選",
+    "default": "您的伺服器語言",
+    "edited": "移除該語言時，您在該語言中編輯過的範本會保留。",
+    "one": "請至少保留一種語言。",
+    "save": "儲存語言",
+    "saved": "郵件語言已儲存",
+    "failed": "無法儲存語言"
   }
 } as const;

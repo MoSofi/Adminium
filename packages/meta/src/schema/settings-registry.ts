@@ -717,6 +717,14 @@ export const SETTINGS_REGISTRY = {
    * state, so not portable.
    */
   'email.builtinsSeededFor': def<string | null>(z.string().max(200).nullable(), null, 'What the built-in email templates were last seeded from'),
+  /**
+   * The languages the e-mail templates are kept in, one row per template and
+   * language. Null until the first account is made (then: the language chosen
+   * there), and on an install from before the setting (then: the languages its
+   * rows are in). A mail to a person who reads another language uses the
+   * shipped text of that language, with no row.
+   */
+  'email.templateLanguages': def<string[] | null>(z.array(z.string().max(35)).min(1).max(100).nullable(), null, 'Languages the e-mail templates are kept in', P),
   'llm.provider': def<z.infer<typeof llmProviderSchema>>(llmProviderSchema, null, 'LLM provider', P),
   'llm.apiKey': def<string | null>(z.string().nullable(), null, 'LLM provider API key', { secret: true, portable: true }),
   'llm.model': def<string | null>(z.string().nullable(), null, 'LLM model override (null = provider default)', P),

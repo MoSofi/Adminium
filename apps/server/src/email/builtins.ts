@@ -31,10 +31,10 @@
  * lifts it on read, so the change detection below compares like with like and
  * rewrites a pristine legacy row exactly once.
  *
- * LOCALE. Rows are keyed `(key, locale)`, so the seed writes one row per
- * COMPILED locale and the copy comes from `createServerI18n` — this module is
- * that function's first consumer. Send-time lookup falls back to `en_US`
- * (see {@link resolveEmailTemplate}).
+ * LOCALE. Rows are keyed `(key, locale)`, and the seed writes one row per
+ * TEMPLATE LANGUAGE ({@link emailTemplateLanguages}): one on a new install,
+ * more when somebody adds them. A person who reads another language is sent
+ * the shipped text of theirs, with no row (see {@link resolveEmailTemplate}).
  *
  * ICU → `{{var}}`. The locale bundles hold ordinary ICU messages with ordinary
  * `{name}` arguments, which is what translators and the message validator
@@ -60,15 +60,20 @@ import { BUILTIN_LOCALE_IDS, type BuiltinLocaleId } from '@adminium/i18n';
 import { createServerI18n, type I18nInstance } from '@adminium/i18n/server';
 import {
   emailTemplatesRepo,
+  isBootstrapRequired,
   readI18nVersion,
   settingsRepo,
+  workspacesRepo,
+  writeBool,
   type EmailAttachment,
   type EmailCategory,
   type EmailTemplate,
   type MetaDb,
+  type UpsertEmailTemplateInput,
 } from '@adminium/meta';
 
 import { loadOverrideMap } from '../i18n/server-i18n.js';
+import { contentHashOf } from './content-hash.js';
 
 /** One stored block, in the `{ block, id?, label?, data? }` shape holds. */
 export type EmailTemplateBlock = Record<string, unknown>;
@@ -2266,54 +2271,202 @@ function sameContent(row: EmailTemplate, def: BuiltinEmailTemplate): boolean {
   );
 }
 
+/** The one namespace {@link builtinEmailTemplates} reads. Each other one would stay in memory for nothing. */
+async function templateWords(meta: MetaDb, locale: string): Promise<I18nInstance> {
+  return createServerI18n({ locale, overrides: await loadOverrideMap(meta, locale), namespaces: ['email'] });
+}
+
+/** A row as the seed writes it. */
+function builtinRow(def: BuiltinEmailTemplate, enabled: boolean): UpsertEmailTemplateInput {
+  return {
+    name: def.name,
+    subject: def.subject,
+    ...(def.preheader === undefined ? {} : { preheader: def.preheader }),
+    blocks: def.blocks,
+    footer: def.footer,
+    category: def.category,
+    // Not optional the way `preheader` and `brand` are: an omitted
+    // attachment list is an empty one, and a built-in whose whole point
+    // is the file it carries would seed with nothing attached.
+    attachments: def.attachments ?? [],
+    enabled,
+    isBuiltinCopy: true,
+    updatedBy: null,
+  };
+}
+
+function isLive(row: Pick<EmailTemplate, 'enabled' | 'archivedAt'>): boolean {
+  return row.enabled && row.archivedAt === null;
+}
+
 /**
- * Seed (and keep current) the built-in templates for every compiled locale.
- * Safe at every boot; never overwrites a row an admin has edited or archived.
+ * A new language of a built-in: on, unless the family is switched off in every
+ * language it has, and listed in the workspaces its family is.
  */
-export async function seedBuiltinEmailTemplates(meta: MetaDb, at: number = Date.now()): Promise<void> {
+async function addBuiltinRow(meta: MetaDb, def: BuiltinEmailTemplate, locale: string, at: number): Promise<EmailTemplate> {
   const repo = emailTemplatesRepo(meta);
+  const family = await repo.siblings(def.key);
+  const row = await repo.upsert(def.key, locale, builtinRow(def, family.length === 0 || family.some(isLive)), at);
+  const like = family.find((one) => one.shownIn === 'chosen');
+  if (like === undefined) return row;
+  const workspaces = workspacesRepo(meta);
+  const shown = await workspaces.shownIn('email-template', like.id);
+  if (shown === null || shown.mode === 'all') return row;
+  await workspaces.setShownIn('email-template', row.id, shown.workspaceIds);
+  return (await repo.findById(row.id)) ?? row;
+}
+
+/**
+ * Seed (and keep current) the built-in templates in `locales`: the template
+ * languages at a start, every compiled one when none is given. A row in
+ * another language is kept current and never added. Never overwrites a row an
+ * admin has edited or archived.
+ */
+export async function seedBuiltinEmailTemplates(meta: MetaDb, at: number = Date.now(), locales: readonly string[] = BUILTIN_LOCALE_IDS): Promise<void> {
+  const repo = emailTemplatesRepo(meta);
+  const refresh = await pristineLocales(meta);
 
   for (const locale of BUILTIN_LOCALE_IDS) {
+    const wanted = locales.includes(locale);
+    if (!wanted && !refresh.has(locale)) continue;
     // i18next binds `t` to its translator during init, so destructuring is safe.
-    const { t } = await translatorForLocale(meta, locale);
+    const { t } = await templateWords(meta, locale);
     for (const def of builtinEmailTemplates(t)) {
       const existing = await repo.findByKeyLocale(def.key, locale);
-
+      if (existing === null) {
+        if (wanted) await addBuiltinRow(meta, def, locale, at);
+        continue;
+      }
       // Human-owned — edited or archived. Their decision wins, forever.
-      if (existing !== null && (!existing.isBuiltinCopy || existing.archivedAt !== null)) continue;
+      if (!existing.isBuiltinCopy || existing.archivedAt !== null) continue;
       // Unchanged built-in copy: skip the write so `updatedAt` does not churn
       // on every restart (the templates list sorts and displays it).
-      if (existing !== null && sameContent(existing, def)) continue;
-
-      await repo.upsert(
-        def.key,
-        locale,
-        {
-          name: def.name,
-          subject: def.subject,
-          ...(def.preheader === undefined ? {} : { preheader: def.preheader }),
-          blocks: def.blocks,
-          footer: def.footer,
-          category: def.category,
-          // Not optional the way `preheader` and `brand` are: an omitted
-          // attachment list is an empty one, and a built-in whose whole point
-          // is the file it carries would seed with nothing attached.
-          attachments: def.attachments ?? [],
-          enabled: existing?.enabled ?? true,
-          isBuiltinCopy: true,
-          updatedBy: null,
-        },
-        at,
-      );
+      if (sameContent(existing, def)) continue;
+      await repo.upsert(def.key, locale, builtinRow(def, existing.enabled), at);
     }
   }
+}
+
+/** The compiled languages that hold a built-in row nobody has edited. */
+async function pristineLocales(meta: MetaDb): Promise<Set<string>> {
+  const rows = await meta.db
+    .selectFrom('adminium_email_templates')
+    .select('locale')
+    .distinct()
+    .where('key', 'in', [...BUILTIN_EMAIL_TEMPLATE_KEYS])
+    .where('isBuiltinCopy', '=', writeBool(meta, true))
+    .execute();
+  return new Set(rows.map((row) => row.locale));
+}
+
+// ─── The languages the templates are kept in ─────────────────────────────────
+
+/** The compiled languages of `locales`, in the picker's order, each once. */
+function compiledOf(locales: readonly string[]): BuiltinLocaleId[] {
+  return BUILTIN_LOCALE_IDS.filter((id) => locales.includes(id));
+}
+
+/**
+ * The languages this install keeps its e-mail templates in
+ * (`email.templateLanguages`). Decided once when unset: the languages an older
+ * install's built-in rows are in, so an update takes nothing away; else the
+ * workspace's default language. Empty while the first account is still to be
+ * made: its language is chosen there, and until then the shipped text is sent.
+ */
+export async function emailTemplateLanguages(meta: MetaDb, at: number = Date.now()): Promise<string[]> {
+  const settings = settingsRepo(meta);
+  const held = await settings.get('email.templateLanguages');
+  if (held !== null) return held;
+  const rows = await meta.db
+    .selectFrom('adminium_email_templates')
+    .select('locale')
+    .distinct()
+    .where('key', 'in', [...BUILTIN_EMAIL_TEMPLATE_KEYS])
+    .execute();
+  const inRows = compiledOf(rows.map((row) => row.locale));
+  if (inRows.length === 0 && (await isBootstrapRequired(meta))) return [];
+  const own = await settings.get('locale.default');
+  const languages = inRows.length > 0 ? inRows : [isBuiltinLocale(own) ? own : 'en_US'];
+  await settings.set('email.templateLanguages', languages, { at });
+  return languages;
+}
+
+/**
+ * Keep the templates in exactly these languages. A language that is new gets
+ * the shipped text of every built-in. One that is gone loses the built-in rows
+ * nobody touched (the shipped text is still sent to a person who reads it);
+ * a row somebody edited, archived, switched off or gave a sender stays.
+ */
+export async function setEmailTemplateLanguages(meta: MetaDb, locales: readonly string[], opts: { at?: number; updatedBy?: string | null } = {}): Promise<string[]> {
+  const at = opts.at ?? Date.now();
+  const languages = compiledOf(locales);
+  if (languages.length === 0) throw new RangeError('at least one language Adminium ships is needed');
+  // The new rows first: a family is never without a row, and one takes its workspaces from another.
+  await seedBuiltinEmailTemplates(meta, at, languages);
+  await meta.db
+    .deleteFrom('adminium_email_templates')
+    .where('key', 'in', [...BUILTIN_EMAIL_TEMPLATE_KEYS])
+    .where('locale', 'in', [...BUILTIN_LOCALE_IDS])
+    .where('locale', 'not in', languages)
+    .where('isBuiltinCopy', '=', writeBool(meta, true))
+    .where('enabled', '=', writeBool(meta, true))
+    .where('archivedAt', 'is', null)
+    .where('sendAs', 'is', null)
+    .where('shownIn', '=', 'all')
+    .execute();
+  await settingsRepo(meta).set('email.templateLanguages', languages, { at, updatedBy: opts.updatedBy ?? null });
+  return languages;
+}
+
+/** One built-in in one language, added from the shipped text when it has no row; null for a key or a language Adminium does not ship. */
+export async function ensureBuiltinEmailTemplate(meta: MetaDb, key: string, locale: string, at: number = Date.now()): Promise<EmailTemplate | null> {
+  if (!(BUILTIN_EMAIL_TEMPLATE_KEYS as readonly string[]).includes(key) || !isBuiltinLocale(locale)) return null;
+  const existing = await emailTemplatesRepo(meta).findByKeyLocale(key, locale);
+  if (existing !== null) return existing;
+  const def = builtinEmailTemplates((await templateWords(meta, locale)).t).find((d) => d.key === key);
+  return def === undefined ? null : await addBuiltinRow(meta, def, locale, at);
+}
+
+/** The shipped text as a template with no row behind it: what a language nobody keeps a template in is sent. */
+async function shippedRow(meta: MetaDb, key: string, locale: BuiltinLocaleId): Promise<EmailTemplate | null> {
+  const def = builtinEmailTemplates((await templateWords(meta, locale)).t).find((d) => d.key === key);
+  if (def === undefined) return null;
+  return {
+    id: `shipped:${key}/${locale}`,
+    key,
+    locale,
+    name: def.name,
+    subject: def.subject,
+    blocks: def.blocks,
+    enabled: true,
+    isBuiltinCopy: true,
+    updatedBy: null,
+    createdAt: 0,
+    updatedAt: 0,
+    kind: 'template',
+    category: def.category,
+    starter: null,
+    needsTranslation: false,
+    assistantWroteAt: null,
+    archivedAt: null,
+    preheader: def.preheader ?? '',
+    footer: def.footer,
+    brand: null,
+    attachments: def.attachments ?? [],
+    createdBy: null,
+    managedBy: null,
+    installId: null,
+    shownIn: 'all',
+    contentHash: null,
+    sendAs: null,
+  };
 }
 
 /**
  * The seed, skipped when nothing it reads has changed since it last ran.
  *
- * The seed builds a translator for every compiled locale, and the words it
- * loads stay in memory for the life of the process: about 20 MB and half a
+ * The seed builds a translator for every template language, and the words it
+ * loads stay in memory for the life of the process: up to 20 MB and half a
  * second on every start, for rows that are already there. So a seed that ran
  * to the end records what it ran from: `build` (the release) and the
  * translation stamp, which every change to an override or a locale moves. A
@@ -2325,16 +2478,19 @@ export async function seedBuiltinEmailTemplates(meta: MetaDb, at: number = Date.
  * Returns whether it seeded.
  */
 export async function seedBuiltinEmailTemplatesIfChanged(meta: MetaDb, build: string | null, at: number = Date.now()): Promise<boolean> {
+  const languages = await emailTemplateLanguages(meta, at);
+  // Nobody has chosen a language yet: no row is written, and no language's words are loaded.
+  if (languages.length === 0) return false;
   if (build === null) {
-    await seedBuiltinEmailTemplates(meta, at);
+    await seedBuiltinEmailTemplates(meta, at, languages);
     return true;
   }
   const settings = settingsRepo(meta);
   const stamp = `${build}+${String(await readI18nVersion(meta.db))}`;
-  if ((await settings.get('email.builtinsSeededFor')) === stamp && (await builtinRowCount(meta)) === BUILTIN_EMAIL_TEMPLATE_KEYS.length * BUILTIN_LOCALE_IDS.length) {
+  if ((await settings.get('email.builtinsSeededFor')) === stamp && (await builtinRowCount(meta, languages)) === BUILTIN_EMAIL_TEMPLATE_KEYS.length * languages.length) {
     return false;
   }
-  await seedBuiltinEmailTemplates(meta, at);
+  await seedBuiltinEmailTemplates(meta, at, languages);
   await settings.set('email.builtinsSeededFor', stamp, { at });
   return true;
 }
@@ -2383,13 +2539,13 @@ export function builtinEmailReseeder(
   };
 }
 
-/** How many `(built-in key, compiled locale)` rows exist, archived or edited ones included. */
-async function builtinRowCount(meta: MetaDb): Promise<number> {
+/** How many built-in rows exist in `locales`, archived or edited ones included. */
+async function builtinRowCount(meta: MetaDb, locales: readonly string[]): Promise<number> {
   const row = await meta.db
     .selectFrom('adminium_email_templates')
     .select((eb) => eb.fn.countAll<number>().as('n'))
     .where('key', 'in', [...BUILTIN_EMAIL_TEMPLATE_KEYS])
-    .where('locale', 'in', [...BUILTIN_LOCALE_IDS])
+    .where('locale', 'in', [...locales])
     .executeTakeFirst();
   return Number(row?.n ?? 0);
 }
@@ -2412,7 +2568,7 @@ export async function resetBuiltinEmailTemplate(
   at: number = Date.now(),
 ): Promise<EmailTemplate | null> {
   if (!(BUILTIN_EMAIL_TEMPLATE_KEYS as readonly string[]).includes(key)) return null;
-  const { t } = await translatorForLocale(meta, isBuiltinLocale(locale) ? locale : 'en_US');
+  const { t } = await templateWords(meta, isBuiltinLocale(locale) ? locale : 'en_US');
   const def = builtinEmailTemplates(t).find((d) => d.key === key);
   if (def === undefined) return null;
   const repo = emailTemplatesRepo(meta);
@@ -2446,12 +2602,20 @@ function isBuiltinLocale(locale: string): locale is BuiltinLocaleId {
 /**
  * The template a message to a `locale` recipient should render from.
  *
- * Falls back to `en_US` when the locale has no row — a partially seeded
- * install still sends a complete email rather than none. A row that EXISTS but
- * is disabled returns null with no fallback: disabling `password-reset/de_DE`
- * is an explicit choice, and quietly sending the English one instead would
- * override it. An archived row is treated as absent for the fallback and as
- * disabled otherwise — it left the manager, so it left the sender too.
+ * The row in their language, when there is one. A row that EXISTS but is
+ * disabled returns null with no fallback: disabling `password-reset/de_DE` is
+ * an explicit choice, and quietly sending another one instead would override
+ * it. An archived row counts as disabled: it left the manager, so it left the
+ * sender too.
+ *
+ * With no row, a built-in is sent in the text Adminium ships for that
+ * language: the templates are kept only in the languages the workspace chose
+ * (`email.templateLanguages`), and a person who reads another still gets their
+ * own. Unless the mail is switched off in every language it is kept in: the
+ * manager shows those rows and no other, so that is what "off" says.
+ *
+ * Everything else (an operator's or an app's template, a language Adminium
+ * does not ship) falls back to `en_US`, then to the workspace's own language.
  */
 export async function resolveEmailTemplate(
   meta: MetaDb,
@@ -2460,8 +2624,62 @@ export async function resolveEmailTemplate(
 ): Promise<EmailTemplate | null> {
   const repo = emailTemplatesRepo(meta);
   const row = await repo.findByKeyLocale(key, locale);
-  if (row !== null) return row.enabled && row.archivedAt === null ? row : null;
-  if (locale === 'en_US') return null;
-  const fallback = await repo.findByKeyLocale(key, 'en_US');
-  return fallback !== null && fallback.enabled && fallback.archivedAt === null ? fallback : null;
+  if (row !== null) return isLive(row) && !(await offWhereShown(meta, row)) ? row : null;
+  const builtin = (BUILTIN_EMAIL_TEMPLATE_KEYS as readonly string[]).includes(key);
+  if (builtin) {
+    const family = await repo.siblings(key);
+    if (family.length > 0 && !family.some(isLive)) return null;
+    if (isBuiltinLocale(locale)) return await shippedRow(meta, key, locale);
+  }
+  const own = await settingsRepo(meta).get('locale.default');
+  for (const other of new Set(['en_US', own])) {
+    if (other === locale) continue;
+    const fallback = await repo.findByKeyLocale(key, other);
+    if (fallback !== null) return isLive(fallback) ? fallback : null;
+  }
+  return builtin ? await shippedRow(meta, key, 'en_US') : null;
+}
+
+/**
+ * An app's row in a language the manager does not list
+ * ({@link listedInLanguages}), whose listed rows are all switched off: the
+ * person switched the mail off where they could see it.
+ */
+async function offWhereShown(meta: MetaDb, row: EmailTemplate): Promise<boolean> {
+  if (row.managedBy === null) return false;
+  const listed = await listedRows(meta, await emailTemplatesRepo(meta).siblings(row.key));
+  return !listed.some((one) => one.id === row.id) && !listed.some(isLive);
+}
+
+/** {@link listedInLanguages}, for the languages this install keeps; every row while none is decided. */
+export async function listedRows(meta: MetaDb, rows: readonly EmailTemplate[]): Promise<EmailTemplate[]> {
+  const languages = await settingsRepo(meta).get('email.templateLanguages');
+  return languages === null ? [...rows] : listedInLanguages(rows, languages);
+}
+
+/** Whether a mail is switched off in every language the manager lists it in. A built-in with no row is on: its shipped text is sent. */
+export async function emailSwitchedOff(meta: MetaDb, key: string): Promise<boolean> {
+  const rows = await listedRows(meta, await emailTemplatesRepo(meta).siblings(key));
+  if (rows.length === 0) return !(BUILTIN_EMAIL_TEMPLATE_KEYS as readonly string[]).includes(key);
+  return !rows.some(isLive);
+}
+
+/** Every template key a mail can be sent from now: the ones with a row that is on, and the built-ins nobody has a row of yet. */
+export async function sendableTemplateKeys(meta: MetaDb): Promise<Set<string>> {
+  const rows = await emailTemplatesRepo(meta).list({ kind: 'template' });
+  // Archived ones too: a built-in somebody archived everywhere is off, not missing.
+  const kept = new Set((await meta.db.selectFrom('adminium_email_templates').select('key').distinct().execute()).map((row) => row.key));
+  return new Set([...rows.filter(isLive).map((row) => row.key), ...BUILTIN_EMAIL_TEMPLATE_KEYS.filter((key) => !kept.has(key))]);
+}
+
+/**
+ * The rows the manager lists: an app brings its mails in every language it
+ * speaks, and the ones nobody edited are left out in a language the templates
+ * are not kept in, while the mail has a row in one that they are. `families`
+ * is every row of the same mails, where `rows` are only some (an archived row
+ * still says that its mail is kept in that language).
+ */
+export function listedInLanguages(rows: readonly EmailTemplate[], languages: readonly string[], families: readonly EmailTemplate[] = rows): EmailTemplate[] {
+  const kept = new Set(families.filter((row) => languages.includes(row.locale)).map((row) => row.key));
+  return rows.filter((row) => row.managedBy === null || languages.includes(row.locale) || !kept.has(row.key) || row.contentHash !== contentHashOf(row));
 }

@@ -31,6 +31,7 @@
  * until step 3, so step 2 collects a CHOICE and step 4 executes it.
  */
 
+import { BUILTIN_LOCALE_IDS, type BuiltinLocaleId } from '@adminium/i18n';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -259,6 +260,7 @@ export function DesktopSetupHost(): ReactNode {
         // lives in Settings → About, and `config.telemetryOptIn` defaults
         // off. Both OFF here is that default, stated rather than implied.
         consent: { telemetry: false, updateCheck: false },
+        ...((BUILTIN_LOCALE_IDS as readonly string[]).includes(locale) ? { locale: locale as BuiltinLocaleId } : {}),
       }),
     onSuccess: () => {
       // A fresh session: every cached query predates the account that now

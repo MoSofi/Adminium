@@ -7,7 +7,8 @@
     "exportAll": "Alle herunterladen",
     "settings": "E-Mail-Einstellungen",
     "archived": "Archiviert",
-    "doNotEmail": "Liste „Keine E-Mails“"
+    "doNotEmail": "Liste „Keine E-Mails“",
+    "languages": "Sprachen"
   },
   "archivedChip": {
     "field": "Angezeigt",
@@ -1663,5 +1664,17 @@
     "tabletBody": "Innerhalb einer Stunde wurde 30-mal eine falsche PIN eingegeben. Das Tablet nimmt weiter jede Buchung an, sagt aber nicht mehr, ob eine PIN richtig war. Sehen Sie nach, wer dort steht. Sobald Sie „Es ist wieder in Ordnung“ drücken, zählen die Buchungen mit der richtigen PIN von selbst.",
     "codeTitle": "Sie haben einen neuen Startcode",
     "codeBody": "{by} hat Ihnen einen neuen Startcode für das Tablet bei der Arbeit erstellt. Ihre alte PIN gilt nicht mehr. Wenn Sie nicht darum gebeten haben, sprechen Sie mit {by}."
+  },
+  "languages": {
+    "title": "E-Mail-Sprachen",
+    "subtitle": "Wählen Sie, in welchen Sprachen Sie E-Mail-Vorlagen führen.",
+    "note": "Wer eine andere Sprache liest, bekommt trotzdem den Text von Adminium in dieser Sprache, solange die E-Mail eingeschaltet ist.",
+    "all": "Alle auswählen",
+    "default": "Die Sprache Ihres Servers",
+    "edited": "Vorlagen, die Sie in dieser Sprache bearbeitet haben, bleiben, wenn Sie sie entfernen.",
+    "one": "Behalten Sie mindestens eine Sprache.",
+    "save": "Sprachen speichern",
+    "saved": "E-Mail-Sprachen gespeichert",
+    "failed": "Die Sprachen konnten nicht gespeichert werden"
   }
 }

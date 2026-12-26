@@ -575,6 +575,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/email-templates/:id/duplicate': noRows('Email designs and their sends to the server\'s users; a picture or attachment is opened as a file.'),
   'POST /api/v1/email-templates/:id/from-template': noRows('Email designs and their sends to the server\'s users; a picture or attachment is opened as a file.'),
   'POST /api/v1/email-templates/:id/languages': noRows('Email designs and their sends to the server\'s users; a picture or attachment is opened as a file.'),
+  'GET /api/v1/email-templates/languages': noRows('Which languages the server keeps its e-mail templates in: a setting and counts of template rows, no source row.'),
+  'PUT /api/v1/email-templates/languages': noRows('Which languages the server keeps its e-mail templates in: the setting and the shipped template rows, no source row.'),
   'GET /api/v1/email-templates/send-as-options': noRows('The server\'s From and each workspace the person sees, its From only to those who manage senders; no source row.'),
   'PUT /api/v1/email-templates/:id/send-as': noRows('Which sender a template goes as: the template rows and a workspace\'s name, no source row.'),
   'GET /api/v1/email-templates/:id/runs': noRows('Email designs and their sends to the server\'s users; a picture or attachment is opened as a file.'),

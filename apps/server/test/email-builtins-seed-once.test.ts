@@ -43,6 +43,8 @@ describe.each(META_ENGINES)('the built-in email templates seed once — $name', 
     await handle.meta.db.deleteFrom('adminium_email_templates').execute();
     await handle.meta.db.deleteFrom('adminium_translations').execute();
     await handle.meta.db.deleteFrom('adminium_settings').where('key', 'in', ['email.builtinsSeededFor', 'i18n.version']).execute();
+    // Every language, as an install that asked for them all: which ones is `email-template-languages.test.ts`.
+    await settingsRepo(handle.meta).set('email.templateLanguages', [...BUILTIN_LOCALE_IDS]);
   });
 
   const count = async (): Promise<number> => (await emailTemplatesRepo(handle.meta).list()).length;

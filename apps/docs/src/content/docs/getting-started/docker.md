@@ -39,6 +39,10 @@ The command above runs in the foreground, so it is right there in the
 terminal; started with `-d`, `docker logs <container>` shows it.
 [Why it asks](/self-hosting/security/#the-setup-token).
 
+The wizard opens in your browser's language. Pick another at the top of the
+page: the dashboard and the [email templates](/guides/email/#languages) then
+start in it.
+
 :::caution[This is a look, not a deployment]
 With no `ADMINIUM_META_URL`, Adminium falls back to an **embedded SQLite meta
 store** under `/data` and says so at boot. That fallback is legitimate — it is

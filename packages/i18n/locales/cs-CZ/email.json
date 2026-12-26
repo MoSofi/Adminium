@@ -7,7 +7,8 @@
     "exportAll": "Exportovat vše",
     "settings": "Nastavení e-mailu",
     "archived": "Archivované",
-    "doNotEmail": "Seznam „Neposílat e-maily“"
+    "doNotEmail": "Seznam „Neposílat e-maily“",
+    "languages": "Jazyky"
   },
   "archivedChip": {
     "field": "Zobrazeno",
@@ -1663,5 +1664,17 @@
     "tabletBody": "Během hodiny někdo 30krát zadal chybný PIN. Tablet dál přijímá každý záznam, ale už neříká, zda byl PIN správný. Podívejte se, kdo u něj stojí. Jakmile stisknete „Už je to v pořádku“, záznamy se správným PINem se započítají samy.",
     "codeTitle": "Máte nový startovací kód",
     "codeBody": "{by} vám vytvořil(a) nový startovací kód pro tablet v práci. Váš starý PIN už neplatí. Pokud jste o něj nežádali, promluvte si s touto osobou: {by}."
+  },
+  "languages": {
+    "title": "Jazyky e-mailů",
+    "subtitle": "Vyberte jazyky, ve kterých vedete šablony e-mailů.",
+    "note": "Kdo čte jiný jazyk, dostane i tak text Adminium v tomto jazyce, pokud je e-mail zapnutý.",
+    "all": "Vybrat vše",
+    "default": "Jazyk vašeho serveru",
+    "edited": "Šablony, které jste v tomto jazyce upravili, po odebrání jazyka zůstanou.",
+    "one": "Ponechte alespoň jeden jazyk.",
+    "save": "Uložit jazyky",
+    "saved": "Jazyky e-mailů uloženy",
+    "failed": "Jazyky se nepodařilo uložit"
   }
 }

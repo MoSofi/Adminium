@@ -163,6 +163,33 @@ describe('email document routes', () => {
     return res.json() as EmailDocumentDetailView;
   }
 
+  it('the languages: who may change them, what the list shows then, and what is written down', async () => {
+    const read = await app.inject({ method: 'GET', url: '/email-templates/languages', headers: as(viewer) });
+    expect(read.statusCode, read.body).toBe(200);
+    // Every language is there already: an install from before the setting.
+    expect((read.json() as { languages: { kept: boolean }[] }).languages.every((language) => language.kept)).toBe(true);
+
+    const put = (user: User, locales: string[]) => app.inject({ method: 'PUT', url: '/email-templates/languages', headers: as(user), payload: { locales } });
+    expect((await put(viewer, ['de_DE'])).statusCode).toBe(403);
+    expect((await put(manager, [])).statusCode).toBe(422);
+    expect((await put(manager, ['xx_XX'])).statusCode).toBe(422);
+
+    const kept = await put(manager, ['de_DE']);
+    expect(kept.statusCode, kept.body).toBe(200);
+    expect((kept.json() as { languages: { locale: string; kept: boolean }[] }).languages.filter((language) => language.kept).map((language) => language.locale)).toEqual(['de_DE']);
+    const list = (await app.inject({ method: 'GET', url: '/email-templates?kind=template', headers: as(viewer) })).json() as { items: { id: string; key: string; locale: string }[]; counts: { template: number } };
+    expect(new Set(list.items.map((item) => item.locale))).toEqual(new Set(['de_DE']));
+    expect(list.counts.template).toBe(43);
+    const audited = await meta.db.selectFrom('adminium_audit_log').select('action').where('action', '=', 'email-template.languages').execute();
+    expect(audited).toHaveLength(1);
+
+    // One template in one more language, from its editor: the shipped text, not a copy to translate.
+    const reset = list.items.find((item) => item.key === 'password-reset');
+    const added = await app.inject({ method: 'POST', url: `/email-templates/${reset?.id ?? ''}/languages`, headers: as(manager), payload: { locale: 'fr_FR' } });
+    expect(added.statusCode, added.body).toBe(201);
+    expect(added.json()).toMatchObject({ locale: 'fr_FR', needsTranslation: false, isBuiltinCopy: true });
+  });
+
   it('lists the seeded built-ins with counts, topic labels and the read alias', async () => {
     const res = await app.inject({ method: 'GET', url: '/email-templates?kind=template', headers: as(viewer) });
     expect(res.statusCode).toBe(200);

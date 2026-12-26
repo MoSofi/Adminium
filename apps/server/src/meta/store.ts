@@ -398,6 +398,11 @@ export interface ConnectMetaStoreOptions {
   lookup?: HostLookup | undefined;
   /** A public demo: each request's connection comes from its visitor's database (`demo/routing.ts`). */
   demo?: { routing: Pick<DemoRouting, 'dialect'>; setup: SetupReads } | undefined;
+  /**
+   * Called with the embedded store's file before it is opened, to put a
+   * ready-made one there on a first start (`meta/starter.ts`). True when it did.
+   */
+  placeStarter?: ((file: string) => boolean) | undefined;
 }
 
 /** How long a visitor's connection waits unused: there may be hundreds of visitors, each here for a few minutes. */
@@ -427,6 +432,7 @@ export async function connectMetaStore(
   const poolSize = opts.poolSize ?? 10;
   const dialLookup = (): ReturnType<typeof metaDialLookup> => metaDialLookup(opts.checked ?? new Map(), opts.lookup);
   let meta: MetaDb;
+  let fromStarter = false;
 
   switch (resolved.engine) {
     case 'postgres': {
@@ -469,6 +475,7 @@ export async function connectMetaStore(
         // A first `adminium start` points at <dataDir>/meta.db before <dataDir>
         // exists; better-sqlite3 will not create the parent directory itself.
         mkdirSync(dirname(resolve(file)), { recursive: true });
+        if (resolved.source === 'embedded') fromStarter = opts.placeStarter?.(resolve(file)) ?? false;
         // The open is inside the try on purpose: when <dataDir> already exists
         // but is not writable, the recursive mkdir succeeds as a no-op and the
         // failure moves here, as `unable to open database file`.
@@ -483,6 +490,8 @@ export async function connectMetaStore(
   }
 
   await initMetaDb(meta);
+  // The ledger says when THIS store got its tables, not when the image was built.
+  if (fromStarter) await meta.db.updateTable('adminium_migrations').set({ appliedAt: Date.now(), durationMs: 0 }).execute();
 
   let closed = false;
   return {
@@ -575,5 +584,5 @@ export async function openMetaStore(opts: OpenMetaStoreOptions): Promise<MetaSto
   const resolved = await resolveMetaUrl(opts);
   const checked = await guardBootMetaUrl(resolved, { lookup: opts.lookup });
   await opts.guard?.(resolved);
-  return connectMetaStore(resolved, { poolSize: opts.poolSize, checked, lookup: opts.lookup, demo: opts.demo });
+  return connectMetaStore(resolved, { poolSize: opts.poolSize, checked, lookup: opts.lookup, demo: opts.demo, placeStarter: opts.placeStarter });
 }

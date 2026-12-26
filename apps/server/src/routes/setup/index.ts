@@ -166,6 +166,7 @@ export function setupRoutes(deps: SetupRoutesDeps): FastifyPluginAsyncZod {
             password: body.password,
             name: body.name,
             consent: body.consent,
+            locale: body.locale,
             setupToken: body.setupToken,
           });
         } catch (error) {
@@ -203,7 +204,7 @@ export function setupRoutes(deps: SetupRoutesDeps): FastifyPluginAsyncZod {
           action: 'setup_super_admin_created',
           actorId: user.id,
           actorLabel: user.name,
-          changes: { after: { userId: user.id, email: user.email, consent: body.consent ?? null } },
+          changes: { after: { userId: user.id, email: user.email, consent: body.consent ?? null, ...(body.locale === undefined ? {} : { locale: body.locale }) } },
         });
 
         // Land the wizard signed in — re-typing the credentials you just chose

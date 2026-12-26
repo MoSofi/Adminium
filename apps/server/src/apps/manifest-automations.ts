@@ -46,11 +46,12 @@ import type { RuleSteps } from '../automations/validate.js';
 import { createHash } from 'node:crypto';
 
 import { placeholdersIn, type ManifestAutomation, type ManifestCondition, type ManifestNode, type ManifestWriteValue, type Manifest } from '@adminium/manifest';
-import { appAfterInstallRepo, auditRepo, automationsRepo, documentProfilesRepo, emailTemplatesRepo, rolesRepo, settingsRepo, type Automation, type AutomationGraph, type AutomationTrigger, type MetaDb } from '@adminium/meta';
+import { appAfterInstallRepo, auditRepo, automationsRepo, documentProfilesRepo, rolesRepo, settingsRepo, type Automation, type AutomationGraph, type AutomationTrigger, type MetaDb } from '@adminium/meta';
 
 import { forgetSpellsIfChosenAnew, nextTickFor } from '../automations/schedule.js';
 import { firstIncompleteNode, resolveRule } from '../automations/validate.js';
 import type { SnapshotView } from '../crud/identifiers.js';
+import { sendableTemplateKeys } from '../email/builtins.js';
 import { emailLinks } from '../email/link-hosts.js';
 import { installTemplateKey, type InstallAddress } from '../installs/resolve.js';
 import type { AfterInstallItem } from './after-install.js';
@@ -650,7 +651,7 @@ export async function installAutomations(input: InstallAutomationsInput): Promis
   }
   const connection = await meta.db.selectFrom('adminium_connections').select('timezone').where('id', '=', connectionId).executeTakeFirst();
   const stored = await settingsRepo(meta).get('locale.default');
-  const templateKeys = new Set((await emailTemplatesRepo(meta).list({ kind: 'template', archived: false })).filter((row) => row.enabled).map((row) => row.key));
+  const templateKeys = await sendableTemplateKeys(meta);
   const result: AutomationsResult = { written: [], kept: [], removed: [], afterInstall: [] };
   // The app's own document profiles here, made before its rules: what a document step draws.
   const profiles = await documentProfilesRepo(meta).listOwnedBy(connectionId, manifest.key);
