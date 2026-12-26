@@ -2,6 +2,7 @@
 /** The one shape of a leave run, with a kind made up here, on SQLite, Postgres and MySQL. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { withNamedLocks } from '../src/crud/capacity/locks.js';
 import { createPeriods, hashLine } from '../src/leave/periods/run.js';
 import type { Periods, PlannedLine, RunKind } from '../src/leave/periods/types.js';
 import { leaveAccounts } from '../src/leave/runtime.js';
@@ -34,7 +35,7 @@ for (const [dialect, available] of LEGS) {
 
     beforeAll(async () => {
       w = await leaveWorld(dialect);
-      periods = createPeriods({ accounts: (connection, id) => leaveAccounts(w.meta, connection, id), isSamplePerson: () => Promise.resolve(false), now: () => LEAVE_NOW, settleOn: () => () => Promise.resolve() }, { test: kind });
+      periods = createPeriods({ accounts: (connection, id) => leaveAccounts(w.meta, connection, id), isSamplePerson: () => Promise.resolve(false), now: () => LEAVE_NOW, settleOn: () => () => Promise.resolve(), handOver: ({ target, locks, run }) => withNamedLocks(target, locks, (db) => run(db, { changing: () => Promise.resolve(), removing: () => Promise.resolve() })) }, { test: kind });
     }, 120_000);
     afterAll(async () => {
       await w?.close();

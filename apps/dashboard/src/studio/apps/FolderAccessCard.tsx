@@ -10,7 +10,14 @@
  * same words the install check uses, and takes the yes: "Allow this public
  * access". Once it is open the card says what is allowed and can take it
  * back. When the app later asks for more, the more waits here for another
- * yes, and what was allowed goes on as it was.
+ * yes, and what was allowed goes on as it was. Where the more takes the place
+ * of an entry the app has no more, the card names the old one: it goes on
+ * until the yes, or is closed until then because the app no longer has the
+ * sign-in it was opened with.
+ *
+ * On a server whose config file allows the app's access, the config's yes is
+ * for the app as it was first given access. What a later version adds waits
+ * on the same card, and can be allowed there.
  *
  * The list is the server's reading of the installed app, never the app's own
  * words for itself, and the yes is sent with the list's checksum: if the app
@@ -19,14 +26,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, MonoText } from '@adminium/ui';
-import { Dot, Globe } from 'lucide-react';
+import { Globe } from 'lucide-react';
 
 import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
 import { answerFolderAccess, folderAccessKey, folderAccessQuery, type FolderAccessView } from './appsApi.js';
 import { CARD, CardTitle } from './appPageParts.js';
 import { PublicAccessAsks, PublicAccessWarnings, publicAccessBlocked } from './PublicAccessInstallCard.js';
-import { gainOf } from './PublicWiderCard.js';
+import { PublicWiderList } from './PublicWiderCard.js';
 
 type Access = NonNullable<FolderAccessView['publicAccess']>;
 
@@ -69,12 +76,21 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
 
   const view = data?.publicAccess ?? null;
   // Somewhere a person does not decide, or an app that asks for nothing: no card.
-  if (data === undefined || data.decides !== 'person' || view === null) return null;
+  if (data === undefined || view === null) return null;
+  // Where the config decides, its yes was for the app's first version: only what a later one adds is asked here, and nothing is taken back.
+  const closed = view.replaced?.closed ?? [];
+  const later = data.decides === 'config' && data.mayAllow === true && (view.waiting > 0 || closed.length > 0);
+  if (data.decides !== 'person' && !later) return null;
 
   const { open, waiting } = splitAccess(view);
   const asksMore = view.waiting > 0;
   const blocked = publicAccessBlocked(waiting);
   const busy = answer.isPending;
+  const closedLists = [
+    { why: 'sign-in' as const, intro: t('studio:folderAccess.closedUntil', 'These are closed until someone allows the new ones, because the app no longer has the sign-in or the list they were opened through:') },
+    { why: 'doubt' as const, intro: t('studio:folderAccess.closedDoubt', 'These are closed. The app no longer asks for them, and it cannot be told which new one takes their place:') },
+    { why: 'taken-out' as const, intro: t('studio:folderAccess.closedTakenOut', 'These are closed, because the app no longer asks for them:') },
+  ].filter(({ why }) => closed.some((entry) => entry.why === why));
 
   return (
     <section className={CARD} aria-labelledby="app-folder-access-title" data-testid="app-folder-access" data-state={view.open ? (asksMore ? 'more' : 'open') : 'closed'}>
@@ -104,19 +120,26 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
               <p className="mb-2 text-[12.5px] leading-[1.5] text-fg-muted">
                 {t('studio:folderAccess.widerIntro', 'And where they already can, they would see or do more:')}
               </p>
-              <ul className="mb-[13px] flex flex-col gap-[7px]">
-                {view.wider.map((row) => (
-                  <li key={row.ref} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] leading-[1.45]" data-endpoint={row.ref}>
-                    <Dot aria-hidden className="size-3.5 shrink-0 self-center text-warn" />
-                    <MonoText className="font-bold">{row.ref}</MonoText>
-                    <span className="text-fg-muted">{gainOf(row)}</span>
-                  </li>
-                ))}
-              </ul>
+              <PublicWiderList rows={view.wider} />
+            </div>
+          ) : null}
+          {(view.replaced?.open ?? []).length > 0 ? (
+            <div data-role="folder-access-until-then">
+              <p className="mb-2.5 text-[12.5px] leading-[1.5] text-fg-muted">
+                {t('studio:folderAccess.untilThen', 'Until then these go on as before, and what is allowed takes their place:')}
+              </p>
+              <PublicAccessAsks access={{ ...view.access, endpoints: view.replaced?.open ?? [], opensWithoutStaff: [], phoneKey: 'held' }} />
             </div>
           ) : null}
         </div>
       ) : null}
+
+      {closedLists.map(({ why, intro }) => (
+        <div key={why} data-role="folder-access-closed" data-why={why}>
+          <p className="mb-2.5 text-[12.5px] leading-[1.5] text-warn">{intro}</p>
+          <PublicAccessAsks access={{ ...view.access, endpoints: closed.filter((entry) => entry.why === why), opensWithoutStaff: [], phoneKey: 'held' }} />
+        </div>
+      ))}
 
       {error === null ? null : (
         <div className="mb-3">
@@ -145,19 +168,21 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
             {t('studio:appPublicAccess.allow', 'Allow this public access')}
           </Button>
         ) : null}
-        {view.open ? (
+        {view.open && !later ? (
           <Button variant="secondary" disabled={busy || !view.access.canGrant} onClick={() => answer.mutate(false)} data-role="folder-access-take-back">
             {t('studio:folderAccess.takeBack', 'Take it back')}
           </Button>
         ) : null}
       </div>
-      <p className="mt-[9px] text-[11.5px] leading-[1.45] text-fg-subtle">
+      {later && !asksMore ? null : <p className="mt-[9px] text-[11.5px] leading-[1.45] text-fg-subtle">
         {!view.access.canGrant
           ? t('studio:publicWider.notYours', 'Only someone who may manage API keys can allow this.')
+          : later
+            ? t('studio:folderAccess.laterHelp', 'adminium.config.ts allowed what the app first asked for. A later version asks for more, and that waits here. Allowed now, it stays allowed.')
           : view.open
             ? t('studio:folderAccess.takeBackHelp', 'Taking it back closes the app’s customer screens to everyone at once. You can allow it again here.')
             : t('studio:folderAccess.allowHelp', 'Anyone who can open the app’s customer screens can then do this, with no sign-in. You can take it back here.')}
-      </p>
+      </p>}
       <PublicAccessWarnings access={view.access} />
     </section>
   );

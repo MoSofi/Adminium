@@ -23,10 +23,13 @@
 | `references/guides/postings--put-it-back-first.md` | Put it back first | 3442 |
 | `references/guides/postings--a-hold-has-an-end.md` | A hold has an end | 1103 |
 | `references/guides/postings--hearing-back.md` | Hearing back | 3743 |
+| `references/guides/postings--when-the-row-is-about-a-person.md` | When the row is about a person | 915 |
+| `references/guides/postings--when-the-row-is-somebody-s-leave.md` | When the row is somebody's leave | 1485 |
 | `references/guides/postings--what-a-rule-cannot-stand-on.md` | What a rule cannot stand on | 749 |
-| `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1718 |
+| `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1794 |
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
 | `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1366 |
+| `references/guides/postings--worked-out-again.md` | Worked out again | 2402 |
 | `references/guides/postings--what-the-owner-can-change.md` | What the owner can change | 747 |
 | `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1569 |
 | `references/guides/discounts-and-codes--overview.md` | Discounts, codes and refunds worked out by Adminium | 879 |
@@ -87,8 +90,5 @@
 | `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2070 |
 | `references/guides/public-access--orders-with-their-lines.md` | Orders with their lines | 592 |
 | `references/guides/public-access--guests-finding-their-own-booking.md` | Guests finding their own booking | 1498 |
-| `references/guides/public-access--a-person-s-own-rows.md` | A person's own rows | 3259 |
-| `references/guides/public-access--the-emailed-code.md` | The emailed code | 4456 |
-| `references/guides/public-access--signing-in-with-an-emailed-link.md` | Signing in with an emailed link | 1993 |
 
 More: `references/guides/INDEX-3.md`

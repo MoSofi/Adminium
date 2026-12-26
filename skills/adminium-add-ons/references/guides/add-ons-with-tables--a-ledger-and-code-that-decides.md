@@ -15,6 +15,12 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
 - **It is pure.** No clock, no randomness, no network, no timers: `Date`, `Intl`, `Math.random`,
   `fetch`, `setTimeout`, `eval` and `Function` are not there. The same input gives the same
   answer.
+- **A moment is text in UTC**, `2026-05-01T06:00:00.000Z`, whichever database the rows are read from
+  and whatever zone the server runs in: `now` and a date with its time in `reads`, `settings`,
+  `written` or an input are spelled the same way, so the one can be taken from the other. A day is
+  `2026-05-01`. (Before Adminium 0.4.17, SQLite's moments came as the server's own clock time with no
+  zone.) MySQL and SQLite keep a moment as the server's clock shows it, which says the hour from two
+  to three twice on one night in autumn: a server whose clock is UTC has no such night.
 - **It is quick.** A call is stopped at 250 ms and the save refused; a call over 50 ms is logged.
   The server waits on it, so a slow answer slows every request.
 - **It is checked.** Every row it answers must be for a table and column the ledger's `writes`

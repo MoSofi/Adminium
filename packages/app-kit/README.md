@@ -18,6 +18,7 @@ npm install --save-dev --save-exact @adminiumjs/app-kit@next
 | `@adminiumjs/app-kit/url` | `attachUrlSync` and the path helpers; the `SurfaceNavEntry` and `SurfaceParamEntry` types |
 | `@adminiumjs/app-kit/embed` | `isEmbedded` and `connectToHost`, the bridge to a page that shows the app in a frame |
 | `@adminiumjs/app-kit/offline` | `openQueue`: a save a phone makes with no signal is kept on it, with its files and its retry key, and sent once, in order, when the signal is back; `phoneStore` and `queueName` (where it is kept, one store per app, connection and person), `queueView` for a pill and a list |
+| `@adminiumjs/app-kit/screens` | `catchScreens`, the boundary around a screen whose file is gone since the app was updated, in eight languages; `isMissingFile` and `loadAnew` for a page that draws it its own way |
 | `@adminiumjs/app-kit/vite` | `adminiumApp()`: the build flags, the dev proxy, and the `surface.json` and `demo.json` the build ships |
 | `@adminiumjs/app-kit/demo` | the demo contract's types; `demo-types.app.ts` is the same file, byte for byte, for apps that keep a copy |
 | `@adminiumjs/app-kit/words` | the translations folder read and written, the converter, the review status, the folder check |
@@ -60,7 +61,34 @@ The page draws the pill and the list from `queueView(queue.lines())`, in its own
   holds customers' photos needs a screen lock.
 - It does not open a page that has no signal. That needs a service worker, which the kit does not bring.
 
-Nothing in the kit reads `import.meta.env` or `location`: the app passes what it baked (`import.meta.env.BASE_URL`,
+## A page left open while the app is updated
+
+A screen loaded with `lazy` is a file of its own. An update takes the old files away, so a page that was open asks for
+one that is gone, and React then draws a white page. Put the kit's boundary around the screen:
+
+```tsx
+import { Component, createElement, Suspense } from "react";
+import { catchScreens } from "@adminiumjs/app-kit/screens";
+
+const Catch = catchScreens({ Component, createElement }); // your own React; the kit brings none
+
+<Catch key={view} language={tag}>
+  <Suspense fallback={<Loading />}>
+    <Screen />
+  </Suspense>
+</Catch>;
+```
+
+It says in a sentence what happened, with "Load again", and loads the page anew by itself at most once in ten minutes.
+Without a connection it waits for the press. Three props change that:
+
+- `instead` draws it in your own look: it is given the sentence, the button's label and what the button does.
+- `byItself={false}` never loads the page unasked, for a page that holds something nobody saved yet.
+- `onCaught` is told the error.
+
+A screen that breaks while it draws is caught too, with a sentence of its own, and never loads the page by itself.
+
+Nothing in the kit reads `import.meta.env`, and only that boundary touches `location`, to load the page: the app passes what it baked (`import.meta.env.BASE_URL`,
 its keys) and the kit does the rest.
 
 ## The command

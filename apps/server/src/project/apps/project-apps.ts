@@ -24,7 +24,11 @@
  * is added once. Under `adminium start` the server may be the real one: it
  * adds what the committed files say and nothing else — no add-on installed,
  * no table of somebody else's changed, and no public access unless
- * `adminium.config.ts` says so for that app.
+ * `adminium.config.ts` says so for that app. That yes (`publicAccess: true`)
+ * is for what the app asks for when it is first given access. What a later
+ * version adds is applied without the more: the start log lists it, and it
+ * opens on another yes, a person's on the app's page or the config's own
+ * with the code the log prints for exactly that list (`publicAccessCode`).
  *
  * An operator project (a trial, or the hosted installation it became) has no
  * config file to say so, and the folder is written by the Designer for a
@@ -45,7 +49,8 @@
 import type { Manifest } from '@adminium/manifest';
 import { projectAppsRepo, publicKeysRepo, type MetaDb } from '@adminium/meta';
 
-import { FOLDER_SOURCE, type AppInstallService, type InstallActor, type InstallHost, type Unattended } from '../../apps/install-service.js';
+import { wideningWords } from '../../add-ons/public-wider.js';
+import { FOLDER_SOURCE, type AppInstallService, type FolderAccess, type InstallActor, type InstallHost, type Unattended } from '../../apps/install-service.js';
 import { diffRemovals, removalInWords } from '../../apps/removal.js';
 import { AppError } from '../../errors.js';
 import type { ProjectConfig } from '../config.js';
@@ -70,8 +75,9 @@ export interface AppliedApp {
   /** Public access the server left as it was, each with why. */
   accessWarnings?: string[];
   /**
-   * Where a person allows public access (`accessBy: 'person'`): the app asks
-   * for access nobody has allowed yet. Nothing in the folder changes that, so
+   * The app asks for public access nobody has allowed yet: all of it where a
+   * person allows it (`accessBy: 'person'`), what a later version added where
+   * the config said yes to the first. Nothing in the folder changes that, so
    * it is kept apart from `accessWarnings`, which a change to the folder mends.
    */
   accessWaits?: true;
@@ -159,6 +165,9 @@ export interface ProjectAppsOptions {
   refreshServed?: (() => Promise<unknown>) | undefined;
 }
 
+/** Ends what is recorded as applied, where the config allowed the app its public access. */
+const PUBLIC_MARK = '+public';
+
 /** The hash a build problem is recorded under: no manifest was built to have one. */
 const NOT_BUILT = 'not-built';
 
@@ -210,7 +219,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
    * have its public access. The switch is part of what was applied, so
    * turning it on (or off) is a change even when `app.json` is the same.
    */
-  const markOf = (key: string, hash: string): string => (opts.apps?.[key]?.publicAccess === true ? `${hash}+public` : hash);
+  const markOf = (key: string, hash: string): string => (opts.apps?.[key]?.publicAccess === true ? `${hash}${PUBLIC_MARK}` : hash);
 
   const unattended: Unattended =
     opts.mode === 'dev' ? { installAddOns: true, adaptForeignTables: true } : { installAddOns: false, adaptForeignTables: false };
@@ -227,6 +236,96 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     return { allowed, refusal: `adminium.config.ts does not allow it: set apps.${key}.publicAccess to true` };
   }
 
+  /** Whether the config's yes was for the app as it was first given access, and what is asked for now waits for another. */
+  const byConfig = (key: string): boolean => opts.mode !== 'dev' && !byPerson && opts.apps?.[key]?.publicAccess === true;
+  /** Why an apply here leaves out what a later version adds, where the config said yes to the first. */
+  const LATER_REFUSAL = 'a version after the one the config said yes to asks for it, and it waits for a yes of its own';
+
+  /**
+   * What an apply over an installed app may open. The config's yes counts
+   * once: when the switch is new here (what was applied before was applied
+   * without it) and the app was never given a key of its own, not even one
+   * that was taken back.
+   */
+  async function accessNow(key: string, appliedHash: string | null): Promise<{ allowed: boolean; refusal: string }> {
+    const access = publicAccessFor(key);
+    if (!byConfig(key)) return access;
+    const switchedOn = appliedHash !== null && !appliedHash.endsWith(PUBLIC_MARK);
+    if (switchedOn && (await publicKeysRepo(opts.meta).listManagedBy(key)).length === 0) return access;
+    return { allowed: false, refusal: LATER_REFUSAL };
+  }
+
+  /** An entry as the start log says it: `GET requests (id, message)`. */
+  function entryInWords(entry: FolderAccess['access']['endpoints'][number]): string {
+    const does = [
+      ...(entry.select.length === 0 ? [] : [`shows ${entry.select.join(', ')}`]),
+      ...(entry.writable.length === 0 ? [] : [`takes ${entry.writable.join(', ')}`]),
+      ...(entry.claim === null ? [] : [`opened with ${entry.claim.join(', ')}`]),
+    ];
+    return `${entry.methods.join(', ')} ${entry.table}${does.length === 0 ? '' : ` (${does.join('; ')})`}`;
+  }
+
+  /** What waits for a yes, a line each. */
+  function waitingInWords(view: FolderAccess): string[] {
+    const fresh = view.access.endpoints.filter((entry) => !entry.pending && entry.onUpdate !== 'held' && !view.wider.some((other) => other.ref === entry.ref));
+    return [
+      ...fresh.map((entry) => `new: ${entryInWords(entry)}`),
+      ...view.wider.map((entry) => `more: ${wideningWords(entry)}`),
+      ...(view.access.opensWithoutStaff ?? []).map((purpose) => `the "${purpose}" key would open to anyone who holds its link`),
+      ...(view.access.phoneKey === 'made' ? ['a key for the phone app'] : []),
+    ];
+  }
+
+  /** What became of the entries of an earlier version that this one has no more, each closed one with why. */
+  function replacedInWords({ open, closed }: FolderAccess['replaced']): string {
+    const lines = (entries: typeof open) => entries.map((entry) => `\n  - ${entryInWords(entry)}`).join('');
+    return (
+      (open.length === 0 ? '' : `\nUntil then these go on as before, and a yes puts the new ones in their place:${lines(open)}`) +
+      closedInWords(closed)
+    );
+  }
+
+  const CLOSED_WHY = {
+    'sign-in': 'These are CLOSED until then, because this version no longer has the sign-in or the list they were opened through:',
+    doubt: 'These are CLOSED, because this version has them no more and it cannot be told which new one takes their place:',
+    'taken-out': 'These are CLOSED, because this version has them no more:',
+  } as const;
+  function closedInWords(closed: FolderAccess['replaced']['closed']): string {
+    return (['sign-in', 'doubt', 'taken-out'] as const)
+      .map((why) => closed.filter((entry) => entry.why === why).map((entry) => `\n  - ${entryInWords(entry)}`))
+      .map((lines, i) => (lines.length === 0 ? '' : `\n${Object.values(CLOSED_WHY)[i]!}${lines.join('')}`))
+      .join('');
+  }
+
+  /**
+   * What a later version asks for beyond the config's yes: opened when the
+   * config carries the code for exactly this list, else listed with the code.
+   * Said once by each start, while it waits.
+   */
+  const lookedAt = new Set<string>();
+  async function settleLater(key: string): Promise<void> {
+    if (!byConfig(key)) return;
+    const view = await service.folderAccess.view(PROJECT_FOLDER_ACTOR, key).catch(() => null);
+    if (view === null) return;
+    if (view.waiting === 0) {
+      if (view.replaced.closed.length > 0) opts.log(`App "${key}":${closedInWords(view.replaced.closed)}`);
+      return;
+    }
+    const given = opts.apps?.[key]?.publicAccessCode;
+    const lines = waitingInWords(view);
+    if (given === view.code) {
+      const now = await service.folderAccess.allow(PROJECT_FOLDER_ACTOR, opts.host, { key, checksum: view.checksum });
+      opts.log(`App "${key}": opened what waited for a yes, as apps.${key}.publicAccessCode in adminium.config.ts says for this list:\n${lines.map((line) => `  - ${line}`).join('\n')}`);
+      for (const left of now.skipped) opts.warn(`App "${key}": the public access of "${left.ref}" was left as it was (${left.reason}).`);
+      return;
+    }
+    opts.log(
+      `App "${key}" asks for more public access than was allowed, and it is NOT open. What was allowed goes on as it was${view.replaced.closed.length === 0 ? '' : ', apart from what is listed as closed'}. It waits for a yes:\n${lines.map((line) => `  - ${line}`).join('\n')}${replacedInWords(view.replaced)}\n` +
+        `  To allow exactly this: on the app's page (Admin → Apps → Public access), or with apps.${key}.publicAccessCode: '${view.code}' in adminium.config.ts and a restart.` +
+        (given === undefined ? '' : ` The code there now ('${given}') stands for another list.`),
+    );
+  }
+
   /**
    * Where a person allows it: what of the app's public access waits for their
    * yes now, by endpoint, as its settings page lists it. An entry left out
@@ -234,7 +333,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
    * out with (a new entry, or one its key holds that would show more).
    */
   async function waitingFor(key: string): Promise<{ any: boolean; refs: ReadonlySet<string> }> {
-    if (!byPerson) return { any: false, refs: new Set() };
+    if (!byPerson && !byConfig(key)) return { any: false, refs: new Set() };
     const view = await service.folderAccess.view(PROJECT_FOLDER_ACTOR, key).catch(() => null);
     if (view === null) return { any: false, refs: new Set() };
     return {
@@ -249,7 +348,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     reply: { publicAccess?: { skipped: readonly { ref: string; reason: string }[] } | undefined },
     waiting: { any: boolean; refs: ReadonlySet<string> },
   ): { accessWarnings?: string[]; accessWaits?: true } {
-    const skipped = (reply.publicAccess?.skipped ?? []).filter((entry) => entry.reason !== PERSON_REFUSAL && !waiting.refs.has(entry.ref));
+    const skipped = (reply.publicAccess?.skipped ?? []).filter((entry) => entry.reason !== PERSON_REFUSAL && entry.reason !== LATER_REFUSAL && !waiting.refs.has(entry.ref));
     return { ...accessWarningsOf({ publicAccess: { skipped } }), ...(waiting.any ? { accessWaits: true as const } : {}) };
   }
 
@@ -382,6 +481,11 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     const made = reply.schema === undefined ? '' : ` Tables made: ${reply.schema.created.join(', ') || 'none'}.`;
     opts.log(`App "${app.key}" installed from apps/${app.key}.${made}`);
     sayAddOns(app.key, reply.addOns);
+    // What the config's yes opened, said once: nobody was shown a list.
+    if (declaresAccess && byConfig(app.key)) {
+      const opened = (await service.folderAccess.view(PROJECT_FOLDER_ACTOR, app.key).catch(() => null))?.access.endpoints.filter((entry) => entry.onUpdate === 'held') ?? [];
+      if (opened.length > 0) opts.log(`App "${app.key}": open to visitors, as adminium.config.ts allows:\n${opened.map((entry) => `  - ${entryInWords(entry)}`).join('\n')}`);
+    }
     if (declaresAccess && !access.allowed) {
       opts.log(
         byPerson
@@ -404,8 +508,9 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
   async function applyChanged(
     app: BuiltProjectApp & { hash: string; version: string },
     owed: readonly { table: string; column: string }[],
+    appliedHash: string | null,
   ): Promise<AppliedApp> {
-    const access = publicAccessFor(app.key);
+    const access = await accessNow(app.key, appliedHash);
     const reply = await service.applyInPlace(PROJECT_FOLDER_ACTOR, opts.host, {
       key: app.key,
       version: app.version,
@@ -418,13 +523,15 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     const made = reply.schema?.created ?? [];
     opts.log(`App "${app.key}" applied from apps/${app.key}${made.length === 0 ? '' : ` (new tables: ${made.join(', ')})`}.`);
     // Public access the server did not take: never in silence, or a screen goes on being refused what its manifest grants.
+    lookedAt.add(app.key);
+    await settleLater(app.key);
     const waiting = await waitingFor(app.key);
     for (const skipped of reply.publicAccess?.skipped ?? []) {
       // Waiting for a person's yes is how it goes here, not a fault of the folder: said below, not as a warning.
-      if (skipped.reason === PERSON_REFUSAL || waiting.refs.has(skipped.ref)) continue;
+      if (skipped.reason === PERSON_REFUSAL || skipped.reason === LATER_REFUSAL || waiting.refs.has(skipped.ref)) continue;
       opts.warn(`App "${app.key}": the public access of "${skipped.ref}" was left as it was (${skipped.reason}).`);
     }
-    if (waiting.any) opts.log(`App "${app.key}" asks for public access that is not open: ${PERSON_REFUSAL}.`);
+    if (waiting.any && byPerson) opts.log(`App "${app.key}" asks for public access that is not open: ${PERSON_REFUSAL}.`);
     sayAddOns(app.key, reply.addOns);
     /*
      * A column the folder now lets be empty stays NOT NULL on a table the app
@@ -464,7 +571,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     }
     // Only now is it applied in full: a stop above is tried again, and loses nothing.
     await repo.setApplied(app.key, markOf(app.key, app.hash));
-    await publicApiFor(app.key, reply.manifest.kind === 'app' && (reply.manifest.publicAccess ?? []).length > 0, access.allowed);
+    await publicApiFor(app.key, reply.manifest.kind === 'app' && (reply.manifest.publicAccess ?? []).length > 0, access.allowed || byConfig(app.key));
     // Sample rows the app did not bring at its first install (they were written afterwards) are added when it first names them.
     // An apply that stopped half-way (its pages, its public access) already keeps the manifest that names them, and added no row: so
     // "it named them before" is not "they were added". What decides is whether they ever were.
@@ -531,9 +638,14 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
         // Nothing to apply, and its customer side still needs the public API: a server started without it says so again.
         const declared = (row.document as { publicAccess?: unknown } | null)?.publicAccess;
         await publicApiFor(app.key, Array.isArray(declared) && declared.length > 0, publicAccessFor(app.key).allowed);
+        // What still waits is said by each start, and a code put in the config since is a yes.
+        if (byConfig(app.key) && !lookedAt.has(app.key)) {
+          lookedAt.add(app.key);
+          await settleLater(app.key);
+        }
         return { key: app.key, state: 'unchanged', hash: app.hash };
       }
-      return await applyChanged(built, state?.failure?.owed ?? []);
+      return await applyChanged(built, state?.failure?.owed ?? [], state?.appliedHash ?? null);
     } catch (error) {
       return failed(built, error, row === undefined ? undefined : { document: (row.document as Manifest | null) ?? null });
     }

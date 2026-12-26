@@ -30,10 +30,12 @@
  * meta store once; `resolveDeclaredPeople` does the rest and is what the
  * tests drive.
  */
-import { FIRST_WORD_OF_NAME, LINK_PATH, copyChain, isAddOnCopy, optOutMarkColumn, peopleSchema, type PeopleCopy, type PeopleEntry, type PeopleLead } from '@adminium/manifest';
+import { FIRST_WORD_OF_NAME, LINK_PATH, columnCopies, copyChain, isAddOnCopy, optOutMarkColumn, peopleSchema, type PeopleCopy, type PeopleEntry, type PeopleLead } from '@adminium/manifest';
 import { appTablesRepo, manifestsRepo, overridesRepo, realTableOf, type AppTableRecord, type MetaDb, type SchemaOverride } from '@adminium/meta';
 
+import { storedTableRef, type TableRefIndex } from '../apps/table-ref.js';
 import { tableIdModelOf, tableIdOrNull } from '../installs/table-id.js';
+import { resolvePosted, type PostedPeople, type PostedResolve } from '../ledgers/copies-by-receipt.js';
 
 /** A column on another table that holds a copy of the person's address or name. */
 export interface DeclaredCopy {
@@ -110,6 +112,8 @@ export interface DeclaredPeopleTable {
   company: string | null;
   consent: { column: string; purpose: NonNullable<PeopleEntry['consent']>['purpose'] } | null;
   copies: DeclaredCopy[];
+  /** The postings that hand the person to an add-on, whose rows then hold them (`ledgers/copies-by-receipt.ts`). Absent when none does. */
+  posted?: PostedPeople[];
   /** A yes/no or number column that says the person is a customer. */
   customer: string | null;
   /** The strict stamp the app's screens set where they show the opt-out line. */
@@ -144,7 +148,7 @@ export interface PeopleSource {
   /** Installed apps: their key, the database they were installed on, their status and the manifest they stored. */
   apps: readonly { appKey: string; connectionId: string | null; status: string; document: unknown }[];
   /** Installed add-ons and the manifests they stored: what their tables' columns are, for the copies kept on them. */
-  addOns?: readonly { key: string; document: unknown }[];
+  addOns?: readonly { key: string; document: unknown; connectionId?: string | null }[];
   /** The apps' records of their tables, on every database. */
   records: readonly Pick<AppTableRecord, 'appKey' | 'connectionId' | 'ref' | 'tableName' | 'schemaName' | 'owned' | 'state'>[];
   /** Each database's snapshot, by connection id. */
@@ -180,6 +184,7 @@ function peopleOf(document: unknown): {
   addOnLinks: Map<string, Map<string, { addOn: string; table: string }>>;
   requires: Set<string>;
   declaredColumns: Map<string, Map<string, { staff: boolean; maxLength: number | null }>>;
+  tables: PostedResolve['tables'];
 } {
   const doc = typeof document === 'object' && document !== null ? (document as { people?: unknown; requiredSchema?: { tables?: unknown }; addOns?: { requires?: unknown } }) : {};
   const parsed = peopleSchema.safeParse(doc.people);
@@ -225,7 +230,7 @@ function peopleOf(document: unknown): {
     }
     declaredColumns.set(one.ref, byColumn);
   }
-  return { entries: parsed.success ? parsed.data : [], keyFields, links, addOnLinks, requires, declaredColumns };
+  return { entries: parsed.success ? parsed.data : [], keyFields, links, addOnLinks, requires, declaredColumns, tables: tables.filter((table) => typeof (table as { ref?: unknown } | null)?.ref === 'string') as PostedResolve['tables'] };
 }
 
 /** Every people table of the install, resolved against its database and the owner's word. */
@@ -243,7 +248,7 @@ export function resolveDeclaredPeople(source: PeopleSource): DeclaredPeopleTable
     const model = source.models.get(connectionId);
     if (model === undefined) continue;
     const named = tableIdModelOf(model);
-    const { entries, keyFields, links, addOnLinks, requires, declaredColumns } = peopleOf(app.document);
+    const { entries, keyFields, links, addOnLinks, requires, declaredColumns, tables: declaredTables } = peopleOf(app.document);
     const appJson = jsonColumnsOf(app.document);
     /** Whether a copy's column keeps JSON: its manifest says so, or the database does. */
     const keepsJson = (declared: Map<string, Set<string>> | undefined, ref: string, column: string, real: PeopleModel['tables'][number]): boolean =>
@@ -316,8 +321,8 @@ export function resolveDeclaredPeople(source: PeopleSource): DeclaredPeopleTable
       }
 
       /** The app's tables that reach the person: their own, and each copy table of the app's own. */
-      const reaching = new Set([entry.table, ...(entry.copies ?? []).filter((copy) => !isAddOnCopy(copy)).map((copy) => copy.table)]);
-      const copies: DeclaredCopy[] = (entry.copies ?? []).flatMap((copy) => {
+      const reaching = new Set([entry.table, ...columnCopies(entry).filter((copy) => !isAddOnCopy(copy)).map((copy) => copy.table)]);
+      const copies: DeclaredCopy[] = columnCopies(entry).flatMap((copy) => {
         if (isAddOnCopy(copy)) {
           // On an add-on's table, through the app's link into it: only an add-on the app requires, while both hold their tables here.
           const path = LINK_PATH.exec(copy.via);
@@ -369,6 +374,21 @@ export function resolveDeclaredPeople(source: PeopleSource): DeclaredPeopleTable
         const own: DeclaredCopy = { table: held.table.id, ref: copy.table, column: copy.column, holds: copy.holds, via, ...flags };
         return [own];
       });
+      const posted = resolvePosted({
+        entry,
+        tables: declaredTables,
+        reaching,
+        // Of the add-on installed on this database; one kept for the whole server names none.
+        addOn: (key) => {
+          const all = (source.addOns ?? []).filter((one) => one.key === key);
+          return (all.find((one) => one.connectionId === connectionId) ?? all.find((one) => (one.connectionId ?? null) === null))?.document ?? null;
+        },
+        tableOf: (ref, of) => {
+          const held = tableOf(ref, of);
+          return held === undefined ? null : { id: held.table.id, columns: held.table.columns };
+        },
+        storedRef: (tableId) => storedTableRef({ records: source.records.filter((record) => record.connectionId === connectionId), ...named } as unknown as TableRefIndex, tableId),
+      });
       const firstName = entry.firstName === undefined ? null : typeof entry.firstName === 'object' ? (column(entry.firstName.column) === null ? null : { column: entry.firstName.column }) : FIRST_WORD_OF_NAME;
       const consentColumn = entry.consent === undefined ? null : column(entry.consent.column);
       const carried = typeof entry.optOutMark === 'object' ? entry.optOutMark.carryFrom : undefined;
@@ -389,6 +409,7 @@ export function resolveDeclaredPeople(source: PeopleSource): DeclaredPeopleTable
         company: column(entry.company),
         consent: entry.consent === undefined || consentColumn === null ? null : { column: consentColumn, purpose: entry.consent.purpose },
         copies,
+        ...(posted.length === 0 ? {} : { posted }),
         customer: column(entry.customer),
         optOutMark: column(optOutMarkColumn(entry)),
         optOutMarkFrom: markFrom,
@@ -429,7 +450,7 @@ const NO_SECRETS = {
 export async function declaredPeople(meta: MetaDb, models: (connectionId: string) => Promise<PeopleModel | null>): Promise<DeclaredPeopleTable[]> {
   const installed = await manifestsRepo(meta, NO_SECRETS).list('app');
   const apps = installed.map((entry) => ({ appKey: entry.row.manifestKey, connectionId: entry.row.connectionId, status: entry.row.status, document: entry.document }));
-  const addOns = (await manifestsRepo(meta, NO_SECRETS).list('add-on')).map((entry) => ({ key: entry.row.manifestKey, document: entry.document }));
+  const addOns = (await manifestsRepo(meta, NO_SECRETS).list('add-on')).map((entry) => ({ key: entry.row.manifestKey, document: entry.document, connectionId: entry.row.connectionId }));
   const connectionIds = [...new Set(apps.flatMap((app) => (app.connectionId === null ? [] : [app.connectionId])))];
   const records: AppTableRecord[] = [];
   const overrides: SchemaOverride[] = [];

@@ -12,7 +12,8 @@
  *    for a while, or the class or its period was changed.
  *
  * Beside them, for a person to look at: files of rows an earlier version
- * deleted without them (`leaving-files.ts`). They are counted, nothing more.
+ * deleted without them (`leaving-files.ts`), and what add-ons hold of rows that
+ * are gone and may be somebody's who is on hold. They are counted, nothing more.
  */
 import { isDeepStrictEqual } from 'node:util';
 
@@ -55,7 +56,8 @@ export async function sayStays(deps: { meta: MetaDb; hub?: NotifyOptions['hub'];
   const settings = settingsRepo(deps.meta);
   const all = await settings.get(SETTING);
   const said = all[one.name];
-  if (one.rows === 0 && one.waits === 0 && one.files === 0) {
+  const copies = said?.copies;
+  if (one.rows === 0 && one.waits === 0 && one.files === 0 && copies === undefined) {
     if (said === undefined) return;
     const { [one.name]: _gone, ...rest } = all;
     await settings.set(SETTING, rest, { updatedBy: null, at });
@@ -63,10 +65,28 @@ export async function sayStays(deps: { meta: MetaDb; hub?: NotifyOptions['hub'];
   }
   // Told before of rows that would stay for ever, and some have stayed since.
   const told = one.rows > 0 && said?.print === one.print ? said.since : null;
-  const next: RecordClassStays = { print: one.print, since: one.rows > 0 ? (told ?? at) : null, rows: one.rows, by: [...one.by], waits: one.waits, waitsFor: [...one.waitsFor], files: one.files };
+  const next: RecordClassStays = { print: one.print, since: one.rows > 0 ? (told ?? at) : null, rows: one.rows, by: [...one.by], waits: one.waits, waitsFor: [...one.waitsFor], files: one.files, ...(copies === undefined ? {} : { copies }) };
   if (isDeepStrictEqual(said, next)) return;
   await settings.set(SETTING, { ...all, [one.name]: next }, { updatedBy: null, at });
   if (one.rows > 0 && told === null) await tell(deps, one, at);
+}
+
+/**
+ * Keeps how many rows at add-ons stay because they may be somebody's who is on
+ * hold (`left-behind.ts`). Shown, never told: they go by themselves once the
+ * hold is lifted.
+ */
+export async function sayCopiesStay(meta: MetaDb, one: { name: string; print: string; rows: number; by: readonly string[] }, at: number): Promise<void> {
+  const settings = settingsRepo(meta);
+  const all = await settings.get(SETTING);
+  const said = all[one.name];
+  if (one.rows === 0 && said?.copies === undefined) return;
+  const { copies: _before, ...kept } = said ?? { print: one.print, since: null, rows: 0, by: [], waits: 0, waitsFor: [], files: 0 };
+  const next: RecordClassStays = one.rows === 0 ? kept : { ...kept, copies: { rows: one.rows, by: [...one.by].sort() } };
+  if (isDeepStrictEqual(said, next)) return;
+  const { [one.name]: _gone, ...rest } = all;
+  const nothing = next.rows === 0 && next.waits === 0 && next.files === 0 && next.copies === undefined;
+  await settings.set(SETTING, nothing ? rest : { ...rest, [one.name]: next }, { updatedBy: null, at });
 }
 
 /** Tells whoever may change the period. A notice that cannot be written changes nothing about the pass. */

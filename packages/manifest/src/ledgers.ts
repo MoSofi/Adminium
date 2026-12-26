@@ -25,6 +25,7 @@
 import { z } from 'zod';
 
 import { hearingIssues, hearsIssues, hearsSchema, tellsIssues, tellsSchema } from './answers.js';
+import { holdsPeopleIssues, holdsPeopleSchema } from './posted-people.js';
 import { refSchema, scalarSchema, type ReferenceIssue } from './refs.js';
 
 const kebab = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'a kebab-case id');
@@ -50,8 +51,8 @@ export const POSTINGS_PER_TABLE = 6;
 
 // ── the ledger ───────────────────────────────────────────────────────────────
 
-/** What an action's input is: a link, a number, text, a date, a yes/no, a table's stored name, or a row of any table. */
-export const LEDGER_INPUT_TYPES = ['link', 'link?', 'number', 'number?', 'decimal', 'decimal?', 'text', 'text?', 'date?', 'bool?', 'tableRef', 'rowRef'] as const;
+/** What an action's input is: a link, a number, text, a day, a moment, a yes/no, a table's stored name, or a row of any table. */
+export const LEDGER_INPUT_TYPES = ['link', 'link?', 'number', 'number?', 'decimal', 'decimal?', 'text', 'text?', 'date?', 'timestamp?', 'bool?', 'tableRef', 'rowRef'] as const;
 export type LedgerInputType = (typeof LEDGER_INPUT_TYPES)[number];
 
 /** Whether a posting may leave the input unmapped. */
@@ -125,6 +126,13 @@ export const ledgerActionSchema = z
     sample: z.literal(true).optional(),
     /** What a posting into this action may hear of the row it wrote (`answers.ts`). */
     tells: tellsSchema.optional(),
+    /** Which of the add-on's rows hold the person a posting is about, and what of them is theirs (`posted-people.ts`). */
+    holdsPeople: holdsPeopleSchema.optional(),
+    /**
+     * A person may ask for a row that produced nothing to be worked out again, when they hold this right on
+     * this table of the add-on: whoever may put its rows right by hand. Absent, nobody is asked for.
+     */
+    again: z.object({ table: refSchema, may: z.enum(['create', 'update']) }).strict().optional(),
   })
   .strict()
   .refine((a) => new Set(a.phases).size === a.phases.length, { message: 'a phase is listed once', path: ['phases'] })
@@ -472,7 +480,7 @@ export function postingIssues(
       const ledger = ctx.ledgers.find((candidate) => candidate.id === posting.into.ledger);
       if (ledger === undefined) out.push({ path: here('into', 'ledger'), message: `this add-on declares no ledger "${posting.into.ledger}"` });
       else {
-        out.push(...postingFitIssues(posting, ledger, { timed: parentTimed(posting, table, parent) }).map((issue) => ({ path: here(...issue.path), message: issue.message })));
+        out.push(...postingFitIssues(posting, ledger, { timed: parentTimed(posting, table, parent), typeOf: (mapping) => (typeof mapping === 'string' ? has(mapping)?.type : 'parent' in mapping && parent !== undefined ? has(mapping.parent, parent)?.type : undefined) }).map((issue) => ({ path: here(...issue.path), message: issue.message })));
         const action = ledger.actions[posting.into.action];
         if (action !== undefined && posting.hears !== undefined) {
           const side = (of: LedgerTableShape | undefined) => (ref: string) => {
@@ -494,6 +502,20 @@ export function postingIssues(
   return out;
 }
 
+/** A moment as text, with its zone. */
+const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/** What a `timestamp?` input takes, for the refusal of anything else. */
+export const MOMENT_WANTED = 'takes a moment: a column that keeps a date and a time, or {"value": …} with its time zone ("2026-05-01T08:00:00Z")';
+
+/** Whether a mapping gives a moment, as far as the caller can say what its column keeps. */
+export function givesMoment(mapping: PostingMapping, typeOf: ((mapping: PostingMapping) => string | undefined) | undefined): boolean {
+  if (typeof mapping === 'object' && 'row' in mapping) return false;
+  if (typeof mapping === 'object' && 'value' in mapping) return typeof mapping.value === 'string' && MOMENT.test(mapping.value) && !Number.isNaN(Date.parse(mapping.value));
+  const type = typeOf?.(mapping);
+  return type === undefined || type === 'timestamptz' || type === 'timestamp';
+}
+
 /** Whether the row a posting's points are judged on moves by itself in time (`states.timed`). */
 function parentTimed(posting: Posting, table: LedgerTableShape, parent: LedgerTableShape | undefined): boolean {
   const judged = posting.via === undefined ? table : parent;
@@ -507,8 +529,10 @@ function parentTimed(posting: Posting, table: LedgerTableShape, parent: LedgerTa
  *
  * `timed`: whether the judged row's table moves by itself in time — a round
  * that Adminium decides at the create must be given back by something.
+ * `typeOf`: the type of the column a mapping names, where the caller has the
+ * tables at hand; a moment is read of a column that keeps one.
  */
-export function postingFitIssues(posting: Posting, ledger: Ledger, facts: { timed: boolean }): ReferenceIssue[] {
+export function postingFitIssues(posting: Posting, ledger: Ledger, facts: { timed: boolean; typeOf?: (mapping: PostingMapping) => string | undefined }): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
   const action = ledger.actions[posting.into.action];
   if (action === undefined) {
@@ -519,6 +543,11 @@ export function postingFitIssues(posting: Posting, ledger: Ledger, facts: { time
     const decided = (action.decides ?? []).some((rule) => rule.input === input);
     if (posting.map[input] === undefined && !optionalInput(type) && !decided) {
       out.push({ path: ['map'], message: `the action "${posting.into.action}" needs "${input}" (${type}): map it to a column, {"row": true}, {"parent": …}, {"setting": …} or {"value": …}` });
+    }
+  }
+  for (const [at, map] of [[['map'], posting.map], [['reverse', 'map'], posting.reverse?.map ?? {}]] as const) {
+    for (const [input, mapping] of Object.entries(map)) {
+      if (action.inputs[input] === 'timestamp?' && !givesMoment(mapping, facts.typeOf)) out.push({ path: [...at, input], message: `"${input}" ${MOMENT_WANTED}` });
     }
   }
   for (const input of Object.keys(posting.map)) {
@@ -646,6 +675,8 @@ export const LEDGER_ISSUE_CODES = [
   'LEDGER_DECIDES_TYPE',
   'LEDGER_SAMPLE',
   'LEDGER_TELLS',
+  'LEDGER_HOLDS_PEOPLE',
+  'LEDGER_AGAIN',
 ] as const;
 export type LedgerIssueCode = (typeof LEDGER_ISSUE_CODES)[number];
 
@@ -844,6 +875,23 @@ export function ledgerIssues(m: { tables: readonly LedgerScopeTable[]; ledgers: 
       if (action.tells !== undefined) {
         for (const issue of tellsIssues(action.tells, { action: name, tables: tables as unknown as Parameters<typeof tellsIssues>[1]['tables'], written, inserts: (ref) => ledger.writes[ref]?.insert !== undefined })) {
           out.push({ code: 'LEDGER_TELLS', path: here('tells', ...issue.path), message: issue.message });
+        }
+      }
+
+      // Which of its rows hold a person: an erasure finds them by the receipts, and by the links between them.
+      if (action.again !== undefined) {
+        const { table: right } = action.again;
+        if (!outside(right, here('again', 'table'), 'the table whose right "again" asks for') && right === ledger.receipts) {
+          out.push({ code: 'LEDGER_AGAIN', path: here('again', 'table'), message: `"${right}" is the receipt table, which nobody writes by hand: name the table whoever corrects the rows writes` });
+        }
+        // Only what is taken, plainly: a hold runs out by itself, and an amount once decided is not decided anew.
+        if (!action.phases.includes('post')) out.push({ code: 'LEDGER_AGAIN', path: here('again'), message: `the action "${name}" has no "post" phase, the only one that is worked out again` });
+        if (action.decides !== undefined) out.push({ code: 'LEDGER_AGAIN', path: here('again'), message: `the action "${name}" decides an amount, which is decided once: it cannot be worked out again` });
+        if (action.holds === true) out.push({ code: 'LEDGER_AGAIN', path: here('again'), message: `the action "${name}" holds until a time: a hold that ran out is not worked out again` });
+      }
+      if (action.holdsPeople !== undefined) {
+        for (const issue of holdsPeopleIssues(action.holdsPeople, { action: name, tables: tables as unknown as Parameters<typeof holdsPeopleIssues>[1]['tables'], receipts: ledger.receipts, inserts: (ref) => written.includes(ref) && ledger.writes[ref]?.insert !== undefined })) {
+          out.push({ code: 'LEDGER_HOLDS_PEOPLE', path: here('holdsPeople', ...issue.path), message: issue.message });
         }
       }
 

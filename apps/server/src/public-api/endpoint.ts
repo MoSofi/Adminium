@@ -518,7 +518,7 @@ export const publicEndpointDefinitionSchema = z
      * served nothing of it.
      */
     app_column: columnSchema.optional(),
-    /** Only the rows whose address column holds the address this session proved (`publicAccess.heldBy`). */
+    /** Only the rows whose address column holds the address this session proved, or on a create that address written into it (`publicAccess.heldBy`). */
     held_by: columnSchema.optional(),
     /** A date column: until that day a held row is not shown yet. */
     held_from: columnSchema.optional(),
@@ -967,6 +967,9 @@ function visibleColumns(table: ResolvedTable): Set<string> {
   for (const column of table.columns.values()) if (!column.secret) out.add(column.name);
   return out;
 }
+
+/** A create for the address a session proved (`held_by`), and nothing else. */
+const heldCreate = (def: PublicEndpointDefinition): boolean => def.held_by !== undefined && def.methods.length === 1 && def.methods[0] === 'POST';
 
 /**
  * Whether every session that may read this endpoint proved the mailbox of
@@ -2061,11 +2064,18 @@ function treeAndPersonIssues(
     const column = table.columns.get(def.held_by);
     if (column === undefined) push('ENDPOINT_HELD_BY', `"${def.held_by}" is not a column of ${def.source}`, 'held_by');
     else if (column.logicalType !== 'text' && column.logicalType !== 'varchar') push('ENDPOINT_HELD_BY', `${def.source}.${def.held_by} is not a text column, so it cannot hold an address`, 'held_by');
-    if (def.session_only !== true) push('ENDPOINT_HELD_BY', 'the rows a person holds are read by the holder of a session alone', 'held_by');
+    if (def.session_only !== true) push('ENDPOINT_HELD_BY', 'the rows a person holds are read or added by the holder of a session alone', 'held_by');
+    // A create writes the address the session proved: at that level only, and never a value, or a limit on one, of anybody else's.
+    if (heldCreate(def)) {
+      if (def.level !== 'verified') push('ENDPOINT_HELD_BY', 'a row is added for the address a session proved: level "verified"', 'held_by');
+      if (def.held_from !== undefined) push('ENDPOINT_HELD_BY', 'held_from is for reading', 'held_from');
+      const named = [def.select, def.writable, Object.keys(def.writable_values ?? {}), Object.keys(def.defaults ?? {})].some((list) => (list ?? []).includes(def.held_by!));
+      if (named) push('ENDPOINT_HELD_BY', `"${def.held_by}" is written by Adminium from the sign-in: it is neither shown nor written here`, 'held_by');
+    }
     if (def.held_from !== undefined && table.columns.get(def.held_from)?.logicalType !== 'date') push('ENDPOINT_HELD_BY', `${def.source}.${def.held_from} is not a date column`, 'held_from');
   }
   if (def.session_only === true) {
-    if (def.methods.some((m) => m !== 'GET') || def.claim !== undefined || def.identity !== undefined || def.visible_with !== undefined || def.auth.role !== 'authenticated') {
+    if ((def.methods.some((m) => m !== 'GET') && !heldCreate(def)) || def.claim !== undefined || def.identity !== undefined || def.visible_with !== undefined || def.auth.role !== 'authenticated') {
       push('ENDPOINT_SESSION_ONLY_READS', 'a read for a session\'s holder alone is an authenticated GET with no claim of its own');
     }
   }

@@ -11,7 +11,8 @@
 ```
 
 `law` is one of `tax` (invoices, receipts, payments), `health` (a patient's records), `contract`
-(a signed agreement) and `safety` (a certificate, an incident). When a person's data is erased,
+(a signed agreement), `safety` (a certificate, an incident) and `working-time` (the hours people
+worked, which needs Adminium 0.4.17). When a person's data is erased,
 the rows of such a table are left as they are, a [copy of the person](https://docs.adminium.dev/reference/manifest/#people) on them included,
 and the erasure lists them under "What stays" with the reason, in the reader's language. Their
 copies are still found and exported with the person. A copy declared `"evenIfKept": true` goes

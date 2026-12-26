@@ -10,7 +10,7 @@
 import { z } from 'zod';
 
 import { packageReviewDto } from '../add-ons/schema.js';
-import { publicApiMissing } from '../public-admin/schema.js';
+import { publicApiMissing, publicWideningChange } from '../public-admin/schema.js';
 import { planReply } from '../schema-ddl/schema.js';
 
 /**
@@ -732,8 +732,14 @@ export const appInstallPlanDto = z.object({
         columns: z.array(z.string()),
         /** Methods it would newly take. */
         methods: z.array(z.string()),
+        /** Columns visitors could newly fill or change. Absent: none. */
+        writes: z.array(z.string()).optional(),
         /** A filter, or a limit on what may be written, loosened. */
         rows: z.boolean(),
+        /** Everything else that would be wider, a change at a time. Absent: nothing. */
+        changes: z.array(publicWideningChange).optional(),
+        /** The table it serves, by its manifest's short name. Absent for a status page. */
+        table: z.string().optional(),
         /** Each widening in words. */
         reasons: z.array(z.string()),
       }),
@@ -968,6 +974,12 @@ const folderAccess = z.object({
   access: appInstallPlanDto.shape.publicAccess.unwrap(),
   /** Entries open now that the app would show or take more through: part of what a yes allows. */
   wider: appInstallPlanDto.shape.publicWider.unwrap(),
+  /**
+   * Entries of an earlier version that this one has no more: `open` ones go on as they were until the yes for the one
+   * that takes their place. `closed` ones are closed, and `why` says for what reason: the app no longer has what they were
+   * opened through (`sign-in`), which new one takes their place cannot be told (`doubt`), or none does (`taken-out`).
+   */
+  replaced: z.object({ open: appInstallPlanDto.shape.publicAccess.unwrap().shape.endpoints, closed: z.array(appInstallPlanDto.shape.publicAccess.unwrap().shape.endpoints.element.extend({ why: z.enum(['sign-in', 'doubt', 'taken-out']) })) }).optional(),
   /** Names this list. Sent back with the yes, which is refused (409) when the app changed in between. */
   checksum: z.string(),
   /** After a yes: what the server still left out, each with why. */
@@ -978,6 +990,8 @@ export const folderAccessReply = z.object({
   key: appKey,
   /** Who allows it on this server (see the settings reply's `publicAccess.decides`). */
   decides: z.enum(['person', 'config', 'dev']),
+  /** Whether what waits may be allowed here by someone who may manage API keys: always where a `person` decides, and where the config allows the app's access and a later version asks for more. */
+  mayAllow: z.boolean(),
   /** Null for an app that asks the public API for nothing. */
   publicAccess: folderAccess.nullable(),
 });

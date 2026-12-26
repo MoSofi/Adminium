@@ -62,7 +62,7 @@
  */
 import { sql, type Kysely } from 'kysely';
 import type { Dialect } from '@adminium/engine';
-import { isChangeEffect, type Moment, type MoveEffect } from '@adminium/manifest';
+import { giveVias, isChangeEffect, isGiveEffect, isMoveEffect, type Moment } from '@adminium/manifest';
 
 import type { StateLink, StateMoveRule, StateParent, TableStatesRule } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
@@ -155,6 +155,8 @@ export interface StateGuard {
   declared?: { from?: string | undefined; to: string; at?: Moment | undefined; sets?: readonly string[] | undefined } | undefined;
   /** Moves the row a link points at (an effect), by the write service's own statement, inside this transaction. */
   effect?: EffectWriter | undefined;
+  /** Hands a value over to the rows a move is about (`exchange`, `hand`), by the write service's own statements, inside this transaction. */
+  giving?: GivingWriter | undefined;
   /** The rows this write's effects moved, for the write to announce once it commits. */
   effected?: EffectWritten[] | undefined;
   /**
@@ -239,6 +241,14 @@ export interface EffectWritten {
  * null when it is already there.
  */
 export type EffectWriter = (db: Db, link: StateLink, key: unknown, column: string, state: string, guard: StateGuard, held?: Row) => Promise<EffectWritten | null>;
+
+/**
+ * Changes the rows a move hands a value over to (`crud/exchange.ts`): `row` is
+ * the moving row as the save leaves it, `to` the state it moves to, `rowOf`
+ * a linked row as held. Answers the rows changed; throws whatever refuses
+ * one, and with it the whole save.
+ */
+export type GivingWriter = (db: Db, row: Row, to: string, rowOf: (link: StateLink, key: unknown) => Row | null, guard: StateGuard) => Promise<EffectWritten[]>;
 
 const GUARD = Symbol('adminium.state-guard');
 
@@ -1033,7 +1043,9 @@ function updateReads(table: ResolvedTable, values: Row, windows: readonly StateW
     if (!guard.history) {
       // A late moment is the stored row's: read through the link as stored.
       for (const rule of (states.late ?? []).filter((late) => late.to === to)) for (const via of momentVias(rule.moment)) out.push({ via, forUpdate: false, stored: true });
-      for (const effect of (states.effects ?? []).filter((e): e is MoveEffect => !isChangeEffect(e) && e.on.to === to)) out.push({ via: effect.via, forUpdate: true, stored: false });
+      for (const effect of (states.effects ?? []).filter(isMoveEffect).filter((e) => e.on.to === to)) out.push({ via: effect.via, forUpdate: true, stored: false });
+      // Every row a value could be handed over to: whether it is, is judged on the row as held.
+      for (const effect of (states.effects ?? []).filter(isGiveEffect).filter((e) => e.on.to === to)) for (const via of giveVias(effect)) out.push({ via, forUpdate: true, stored: false });
     }
   }
   // A link the write changes: the row it pointed at (as stored) and the row it will point at, each moved by its side of the effect.
@@ -1224,6 +1236,7 @@ export async function guardedUpdate(
     }
     const count = await run(tx);
     if (count > 0 && tied) await runEffects(tx, table, values, moved, guard, held);
+    if (count > 0 && tied) await runGiving(tx, table, values, moved, guard, held);
     if (count > 0 && tied) await runLinkEffects(tx, table, values, relinked, guard, held);
     return count;
   });
@@ -1313,7 +1326,7 @@ function keyOf(table: ResolvedTable, row: Row): string {
  * nothing; a row already in the state is left as it is.
  */
 async function runEffects(db: Db, table: ResolvedTable, values: Row, moved: readonly { stored: Row; to: string }[], guard: StateGuard, held: HeldLinks): Promise<void> {
-  const effects = (table.table?.states?.effects ?? []).filter((e): e is MoveEffect => !isChangeEffect(e));
+  const effects = (table.table?.states?.effects ?? []).filter(isMoveEffect);
   if (effects.length === 0) return;
   for (const { stored, to } of moved) {
     const next = { ...stored, ...values };
@@ -1338,6 +1351,25 @@ async function runEffects(db: Db, table: ResolvedTable, values: Row, moved: read
       });
       if (written !== null) (guard.effected ??= []).push(written);
     }
+  }
+}
+
+/**
+ * What the moves just made hand over (`exchange`, `hand`): the rows their
+ * links point at, held for update before this write's own rows, in the order
+ * of their keys. A row an earlier part of this write changed is read as that
+ * left it.
+ */
+async function runGiving(db: Db, table: ResolvedTable, values: Row, moved: readonly { stored: Row; to: string }[], guard: StateGuard, held: HeldLinks): Promise<void> {
+  if (!(table.table?.states?.effects ?? []).some(isGiveEffect)) return;
+  for (const { stored, to } of moved) {
+    const next = { ...stored, ...values };
+    const rowOf = (link: StateLink, key: unknown): Row | null =>
+      (guard.effected ?? []).filter((e) => e.table === link.table && sameValue(e.pk[link.key], key)).at(-1)?.after ?? held.of(link, { [link.via]: key });
+    if (guard.giving === undefined) {
+      throw new RecordLocked(`A move of ${table.name} changes other rows too, and this write cannot change them.`, { column: table.table!.states!.column });
+    }
+    (guard.effected ??= []).push(...(await guard.giving(db, next, to, rowOf, guard)));
   }
 }
 

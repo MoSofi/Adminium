@@ -367,6 +367,11 @@ export default {
     "partsOff": {
       "title": "Nic pro vás není zapnuto",
       "body": "Každá vaše role patří k části aplikace, která je právě vypnutá. Nic nebylo smazáno. Požádejte správce, aby tuto část zapnul nebo vám přidělil jinou roli."
+    },
+    "outdated": {
+      "title": "Tato stránka je zastaralá",
+      "body": "Adminium se pravděpodobně aktualizovalo, zatímco byla stránka otevřená, a část stránky už neexistuje. Chcete-li pokračovat, načtěte stránku znovu.",
+      "primary": "Načíst znovu"
     }
   },
   "notFound": {

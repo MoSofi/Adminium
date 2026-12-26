@@ -909,6 +909,8 @@ export const publicAccessSchema = z
      * of the person signed in on the app's key, the one they proved by reading
      * mail. A row an add-on keeps for a person (a pack, a gift card) names them
      * by address, never by a key of the app's table, so `claimedBy` cannot.
+     * On an add-on's create (`["POST"]` alone): Adminium writes that address
+     * into the column of every row the entry adds, and no browser sends it.
      */
     heldBy: z
       .object({
@@ -1635,11 +1637,23 @@ function appColumnIssues(entries: readonly PublicAccess[], index: TableIndex): R
 }
 
 /**
- * A read of the rows a signed-in person holds (`heldBy`): a plain read at
- * `verified`, listing what it shows, on the app's key, by a column that keeps
- * an address in one spelling. Anything else could show one person another's.
+ * What may stand beside `heldBy` on a create. A row added for a proved address is as good as signed by that person, so
+ * the entry is a plain create: every other word opens a second way to say who the person is, or makes rows and files
+ * the address does not stand on. A word not listed here is refused, a new one too.
  */
-function heldByIssues(entries: readonly PublicAccess[], index: TableIndex): ReferenceIssue[] {
+const WITH_A_HELD_CREATE: ReadonlySet<string> = new Set([
+  'table', 'name', 'key', 'methods', 'level', 'heldBy', 'select', 'writable', 'writableValues', 'defaults', 'requires', 'requiresWhen',
+  'appColumn', 'clientKey', 'perPerson', 'requireSetting', 'requirePayments', 'agrees', 'module', 'reason', 'sensitive',
+]);
+
+/**
+ * The rows a signed-in person holds (`heldBy`): a plain read of them, or a
+ * plain create that adds one, at `verified`, listing what it shows, on the
+ * app's key, by a column that keeps an address in one spelling. Anything else
+ * could show one person another's, or add a row in another's name.
+ */
+function heldByIssues(entries: readonly PublicAccess[], ctx: PublicAccessContext): ReferenceIssue[] {
+  const { index } = ctx;
   const out: ReferenceIssue[] = [];
   entries.forEach((entry, i) => {
     if (entry.heldBy === undefined) return;
@@ -1648,11 +1662,61 @@ function heldByIssues(entries: readonly PublicAccess[], index: TableIndex): Refe
     if (found === undefined) out.push({ path: at, message: `"${entry.table}" has no column "${entry.heldBy.address}"` });
     else if (found.type !== 'text' || found.rules?.normalize !== 'email') out.push({ path: at, message: `"${entry.table}.${entry.heldBy.address}" does not keep an address in one spelling (a text column with normalize "email")` });
     if (entry.heldBy.from !== undefined && index.column(entry.table, entry.heldBy.from)?.type !== 'date') out.push({ path: at, message: `"${entry.table}.${entry.heldBy.from}" is not a date column` });
-    if (entry.methods.length !== 1 || entry.methods[0] !== 'GET') out.push({ path: at, message: 'the rows a person holds are read, never written, through this entry' });
-    if (entry.level !== 'verified') out.push({ path: at, message: 'the rows a person holds are read at level "verified"' });
-    if (entry.select === undefined) out.push({ path: at, message: 'a read of the rows a person holds lists what it shows' });
+    const adds = entry.methods.length === 1 && entry.methods[0] === 'POST';
+    if (!adds && (entry.methods.length !== 1 || entry.methods[0] !== 'GET')) out.push({ path: at, message: 'the rows a person holds are read or added through this entry, each in an entry of its own (methods ["GET"] or ["POST"])' });
+    if (entry.level !== 'verified') out.push({ path: at, message: entry.methods.includes('POST') ? 'a row is added for the address a session proved: level "verified"' : 'the rows a person holds are read at level "verified"' });
+    if (entry.select === undefined) out.push({ path: at, message: adds ? 'a create for the address a session proved lists what it answers (select)' : 'a read of the rows a person holds lists what it shows' });
     if (entry.claim !== undefined || entry.claimedBy !== undefined || entry.visibleWith !== undefined || entry.unlockBy !== undefined) out.push({ path: at, message: 'an entry is read by the address a session proved, or by a claim, never both' });
     if ((entry.key ?? CUSTOMER_KEY) !== CUSTOMER_KEY) out.push({ path: at, message: `an entry on "${String(entry.key)}" has no signed-in customer` });
+    if (entry.methods.includes('POST')) out.push(...heldCreateIssues(entries, i, entry.heldBy, ctx));
+  });
+  return out;
+}
+
+/** Every column a writer sets, and those of the rows it makes below, on `table`. */
+function setsColumn(writer: { writable?: readonly string[] | undefined; writableValues?: object | undefined; defaults?: object | undefined; children?: object | undefined }, on: string, table: string, column: string): boolean {
+  if (on === table && ((writer.writable ?? []).includes(column) || Object.hasOwn(writer.writableValues ?? {}, column) || Object.hasOwn(writer.defaults ?? {}, column))) return true;
+  return Object.entries(writer.children ?? {}).some(([name, child]) => setsColumn(child as Parameters<typeof setsColumn>[0], name, table, column));
+}
+
+/**
+ * A create for the address a session proved. Adminium writes the column, so
+ * nothing in the file may write or answer it, on this entry or on another:
+ * whoever reads the row later takes the address as proved.
+ */
+function heldCreateIssues(entries: readonly PublicAccess[], i: number, heldBy: NonNullable<PublicAccess['heldBy']>, { index, publicKeys }: PublicAccessContext): ReferenceIssue[] {
+  const out: ReferenceIssue[] = [];
+  const entry = entries[i]!;
+  const { address } = heldBy;
+  const at = (...rest: (string | number)[]) => ['publicAccess', i, ...rest];
+  for (const list of ['writable', 'writableValues', 'select', 'defaults', 'requires', 'requiresWhen'] as const) {
+    const named = entry[list];
+    if (named === undefined) continue;
+    if (Array.isArray(named) ? (named as string[]).includes(address) : Object.hasOwn(named, address)) out.push({ path: at(list), message: `"${address}" is written by Adminium from the sign-in: take it out` });
+  }
+  if (heldBy.from !== undefined) out.push({ path: at('heldBy', 'from'), message: '"from" is for reading' });
+  if (entry.writable === undefined) out.push({ path: at('writable'), message: 'a create for the address a session proved names what it may write' });
+  for (const word of Object.keys(entry) as (keyof PublicAccess)[]) {
+    if (entry[word] === undefined || WITH_A_HELD_CREATE.has(word)) continue;
+    // Said above, as a read's.
+    if (word === 'claim' || word === 'claimedBy' || word === 'visibleWith' || word === 'unlockBy') continue;
+    out.push({ path: at(word), message: `a create for the address a session proved is a plain one: ${word} does not go with heldBy` });
+  }
+  // What the row counts for is taken or given once a row: a press sent twice on a weak line is told by its key alone.
+  if (((index.table(entry.table) as { postings?: readonly unknown[] } | undefined)?.postings ?? []).length > 0 && (entry.clientKey === undefined || !(entry.requires ?? []).includes(entry.clientKey))) {
+    out.push({ path: at('clientKey'), message: `a row of "${entry.table}" counts for something (postings), and a press sent twice would count twice: name a clientKey, and ask for it in requires` });
+  }
+  entries.forEach((other, j) => {
+    if (j === i) return;
+    // Whatever browser key it is on: only a screen a staff member signs in, and a row's own link, show it to nobody else.
+    const apart = publicKeys?.[other.key ?? CUSTOMER_KEY]?.requiresStaff !== undefined || (other.claim !== undefined && 'by' in other.claim);
+    if (other.table === entry.table && !apart && readsRows(other) && other.heldBy?.address !== address) {
+      out.push({ path: ['publicAccess', j], message: `anyone may read what a person adds here: this entry reads "${entry.table}" without heldBy { "address": "${address}" }, and publicAccess ${String(i)} adds rows to it for the address a session proved` });
+    }
+    // A typed address beside a proved one: nobody could tell the two rows apart.
+    if (other.methods.some((method) => method !== 'GET') && setsColumn(other, other.table, entry.table, address)) {
+      out.push({ path: ['publicAccess', j, 'writable'], message: `"${entry.table}.${address}" holds the address a session proved (publicAccess ${String(i)}), so no other entry writes it` });
+    }
   });
   return out;
 }
@@ -2051,7 +2115,7 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
   const { index } = ctx;
   const has = index.has;
   out.push(...appColumnIssues(entries, index));
-  out.push(...heldByIssues(entries, index));
+  out.push(...heldByIssues(entries, ctx));
   out.push(...shopperListIssues(entries, ctx));
   out.push(...holdsSourceIssues(entries, ctx));
   out.push(...guardianIssues(entries, index));
@@ -2517,13 +2581,23 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
         if (entry.level !== 'verified') out.push({ path: at('level'), message: 'rows seen with a parent open only to holders are read at level "verified"' });
         if (entry.documents !== undefined) out.push({ path: at('documents'), message: 'documents are not listed for rows seen with a parent open only to holders' });
       }
+      if (above?.heldBy !== undefined) {
+        // Rows that hang on a row held in the proved address: one step from it, read only, at the parent's level.
+        if (entry.methods.length !== 1 || entry.methods[0] !== 'GET') out.push({ path: at('methods'), message: 'rows seen with a row a person holds (heldBy) are read, never written: GET only' });
+        if (entry.level !== 'verified') out.push({ path: at('level'), message: 'rows seen with a row a person holds (heldBy) are read at level "verified"' });
+        if (entry.select === undefined) out.push({ path: at('select'), message: 'a read of rows seen with a row a person holds (heldBy) lists what it shows' });
+        if (entries.some((other, j) => other.visibleWith !== undefined && parentEntryIndex(entries, j) === i)) out.push({ path: at('visibleWith'), message: 'rows seen with a row a person holds (heldBy) are one step from it: no entry is seen with this one' });
+        for (const word of ['files', 'documents', 'media'] as const) {
+          if (entry[word] !== undefined) out.push({ path: at(word), message: `rows seen with a row a person holds (heldBy) serve no file (${word})` });
+        }
+      }
       if (hops(entries, i) > 2) out.push({ path: at('visibleWith'), message: 'an entry is at most two steps from the entry its person claims' });
       if (open) {
         // Under a list anyone reads (LA24): read by anyone, so it only reads, asks no session and serves no file.
         if (entry.methods.some((method) => method !== 'GET')) out.push({ path: at('methods'), message: 'a child of a list anyone reads is read, never written: GET only' });
         if (entry.level !== undefined) out.push({ path: at('level'), message: 'a child of a list anyone reads asks no session: it is read as its parent is' });
         if (entry.files !== undefined || entry.documents !== undefined) out.push({ path: at(entry.files !== undefined ? 'files' : 'documents'), message: 'a child of a list anyone reads serves no file: files are a signed-in person\'s own' });
-      } else if (root === undefined) {
+      } else if (root === undefined && above?.heldBy === undefined) {
         out.push({
           path: at('visibleWith'),
           message:
@@ -4050,7 +4124,9 @@ function personIssues(
 
     // A read for the holder of a session alone (no claim of its own): the settings a signed-in guest may see.
     if (entry.level !== undefined && entry.claim === undefined && entry.claimedBy === undefined && entry.visibleWith === undefined) {
-      if (entry.methods.length !== 1 || entry.methods[0] !== 'GET') out.push({ path: at('methods'), message: 'a read for a signed-in guest alone only reads' });
+      // A create for the address the session proved (`heldBy`) is the one write such an entry makes.
+      const adds = entry.heldBy !== undefined && entry.methods.length === 1 && entry.methods[0] === 'POST';
+      if (!adds && (entry.methods.length !== 1 || entry.methods[0] !== 'GET')) out.push({ path: at('methods'), message: 'a read for a signed-in guest alone only reads' });
       // An add-on's entry on an app's key is read with a session the app's own sign-in opened (a guest who found their order).
       const appSignsIn = ctx.ridesAppKeys === true && key === CUSTOMER_KEY;
       if (!identities.has(key) && !appSignsIn) out.push({ path: at('level'), message: `the "${key}" key signs nobody in, so no session could read this` });

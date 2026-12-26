@@ -232,6 +232,18 @@ export const SYSTEM_STATES: Record<SystemStateId, SystemStateSpec> = {
     secondary: { key: 'states.appDisabled.secondary', en: 'Go back' },
   },
   /* A part of an app switched off in the app's settings: the app-disabled reasoning, for one part of it. */
+  /** The page is older than its server (an update while it was open): a file of it is gone. */
+  outdated: {
+    id: 'outdated',
+    icon: RefreshCw,
+    tone: 'accent',
+    title: { key: 'states.outdated.title', en: 'This page is out of date' },
+    body: {
+      key: 'states.outdated.body',
+      en: 'Adminium was probably updated while this page was open, and a part of the page is no longer there. Load the page again to go on.',
+    },
+    primary: { label: { key: 'states.outdated.primary', en: 'Load again' }, icon: RefreshCw },
+  },
   'part-off': {
     id: 'part-off',
     icon: PauseCircle,

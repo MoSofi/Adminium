@@ -44,15 +44,28 @@ function renderInRouter(ui: ReactNode, bootstrap = makeBootstrap()) {
 describe('TemplateMount', () => {
   it('shows the render-error card when a template does not load, and loads it again on Retry', async () => {
     resolvePageTemplate
-      .mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module: /assets/PageCrudBinding.js'))
+      .mockRejectedValueOnce(new Error('The template broke.'))
       .mockResolvedValueOnce(() => <p>the template</p>);
     renderInRouter(<TemplateMount page={makeCrudEnvelope()} slug="customers" />);
     expect(await screen.findByText('This page failed to render')).toBeTruthy();
-    expect(screen.getByText(/Failed to fetch dynamically imported module/)).toBeTruthy();
+    expect(screen.getByText('The template broke.')).toBeTruthy();
     expect(screen.queryByTestId('page-skeleton')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('the template')).toBeTruthy();
     expect(resolvePageTemplate).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the page is out of date when the template\'s file is gone, and loads it anew once by itself', async () => {
+    sessionStorage.clear();
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => undefined);
+    resolvePageTemplate.mockRejectedValue(new TypeError('Failed to fetch dynamically imported module: /assets/PageCrudBinding.js'));
+    renderInRouter(<TemplateMount page={makeCrudEnvelope()} slug="customers" />);
+    expect(await screen.findByText('This page is out of date')).toBeTruthy();
+    expect(screen.queryByText(/dynamically imported/)).toBeNull();
+    expect(reload).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Load again' }));
+    expect(reload).toHaveBeenCalledTimes(2);
+    reload.mockRestore();
   });
 
   it('turns a non-error rejection into a message', async () => {

@@ -7,6 +7,7 @@ import type { WriteTarget } from '../../crud/write-context.js';
 import type { LeavePerson, LeaveSetup } from '../facts.js';
 import type { KeptRows } from '../rows.js';
 import type { ExpiryWords } from '../expiry-words.js';
+import type { LeaveHandOver } from '../hand-over.js';
 import type { LeaveDb, LeaveDeps, LeaveSettle } from '../types.js';
 import type { RunRequest } from './api.js';
 
@@ -83,6 +84,8 @@ export interface ProofInput {
 }
 
 export type PeriodDeps = LeaveDeps & {
+  /** One person's step on one transaction, with what its requests hand to an add-on (`hand-over.ts`): the write service's own. */
+  handOver: LeaveHandOver;
   /** The write service's own settle, on this transaction. */
   settleOn: (db: LeaveDb, dialect: WriteTarget['dialect']) => LeaveSettle;
   /** A notice's words in the language of the person it is for. Left out, US English. */

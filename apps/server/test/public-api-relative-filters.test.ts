@@ -242,7 +242,7 @@ describe('the rules that come with them', () => {
       // A window that reaches further, or none at all where there was one.
       { ...pinned, writableWhen: { status: ['booked'], starts_at: { within: 120 } } },
     ]) {
-      expect(wideningOf(doc(pinned), doc(looser))).toEqual([{ ref: 'visits', methods: [], columns: [], rows: true }]);
+      expect(wideningOf(doc(pinned), doc(looser))).toEqual([{ ref: 'visits', methods: [], columns: [], rows: true, changes: [expect.objectContaining({ kind: expect.stringMatching(/^(set|any|when)$/) })] }]);
     }
   });
 

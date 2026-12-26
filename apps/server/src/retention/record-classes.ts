@@ -49,6 +49,9 @@
  * a night that ends (`pace.ts`); the links that are followed for each row get
  * an index (`link-indexes.ts`).
  *
+ * WHAT AN ADD-ON WAS HANDED OF A ROW THAT IS GONE goes by the same period, where
+ * the app says the posting carries its people (`left-behind.ts`).
+ *
  * What a class took or emptied is in the audit log: how many rows of which
  * tables, how many links it emptied in which others, and never whose.
  */
@@ -63,16 +66,18 @@ import type { FileReconciler } from '../files/reconcile.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import type { NotifyOptions } from '../notifications/notify.js';
 import type { ReleasedLink } from '../outbox/release.js';
+import { peopleTablesOf } from '../people/tables-of.js';
 import { countDue, countedOf, countToSay, newTally, rowsOf, sayUnsaid, sweepClass, type Db, type GoesBy, type Pass, type Query } from './class-pass.js';
 import { forgetOthers, isFree, lookAt, printOf, saidIsDone, sayAhead, startsNow, stoppedAt, tablesOf, tooMany, WAIT_DAYS, wasSeen, type CountedClass, type Look, type Place, type Starts } from './counted-first.js';
 import { peopleHeld, type HeldClock } from './held.js';
 import { holdsNow } from './hold-now.js';
 import { filesWithoutRow, settleLeaving } from './leaving-files.js';
 import { childrenFirst, inboundOf, keptLinks, walkedLinks } from './let-go.js';
+import { clearLeftBehind } from './left-behind.js';
 import { indexLinks } from './link-indexes.js';
 import { NIGHT_MS, paceUntil, shareOf, type Pace } from './pace.js';
 import { addPeriod, cutoffDay, periodInForce, type Period } from './period.js';
-import { sayStays } from './stays.js';
+import { sayCopiesStay, sayStays } from './stays.js';
 import { totalsOf, type Totals } from './totals.js';
 
 export interface BundleInput {
@@ -310,7 +315,7 @@ async function keptThere(meta: MetaDb, connectionId: string, installs: readonly 
 }
 
 /** The line a class leaves for what it did, or did since its last line: how many rows, and never whose or which. `more`: the night ended before it did. */
-async function auditSweep(meta: MetaDb, input: { connectionId: string; app: string; entry: RecordClass; rows: number; tables?: Record<string, number>; emptied?: Record<string, number>; more?: boolean }, at: number): Promise<void> {
+async function auditSweep(meta: MetaDb, input: { connectionId: string; app: string; entry: RecordClass; rows: number; tables?: Record<string, number>; emptied?: Record<string, number>; copies?: Record<string, number>; more?: boolean }, at: number): Promise<void> {
   await auditRepo(meta).append(
     {
       actorKind: 'system',
@@ -328,6 +333,7 @@ async function auditSweep(meta: MetaDb, input: { connectionId: string; app: stri
           rows: input.rows,
           ...(input.tables === undefined ? {} : { tables: input.tables }),
           ...(input.emptied === undefined || Object.keys(input.emptied).length === 0 ? {} : { emptiedLinks: input.emptied }),
+          ...(input.copies === undefined ? {} : { copiesAtAddOns: input.copies }),
           ...(input.more === true ? { more: true } : {}),
         },
       },
@@ -500,8 +506,21 @@ async function sweepOne(deps: ClassSweepDeps, one: OneClass, at: number, held: H
     // Until its first week is over, a class says everything that will have fallen due by then.
     const sayUntil = look.fresh && !look.free ? cutoffDay(at + WAIT_DAYS * 86_400_000, period.n, period.unit) : cutoff;
 
+    /** What the rows of the class that are gone left at an add-on goes by the same period (`left-behind.ts`). */
+    const clearCopies = async (): Promise<void> => {
+      if (entry.then === 'empty' || !look.free || pace.late()) return;
+      const everybody = await peopleTablesOf(deps.meta).all(connectionId, view.model);
+      const people = everybody.filter((one) => one.appKey === app && one.posted !== undefined);
+      if (people.length === 0) return;
+      const { gone: copies, doubt, whole } = await clearLeftBehind({ meta: deps.meta, manager: deps.manager, db, dialect: dialect as Dialect, view, connectionId, people, everybody, tables: own, cutoff, pace, at, failed: (error, what) => deps.log?.warn({ err: error, class: name, what }, 'retention sweep: what an add-on held of rows that are gone could not all be let go of') });
+      if (copies.size > 0) await auditSweep(deps.meta, { connectionId, app, entry, rows: 0, copies: countsOf(copies) }, at);
+      // Only a night that looked at all of them knows how many stay.
+      if (whole) await sayCopiesStay(deps.meta, { name, print, rows: [...doubt.values()].reduce((sum, rows) => sum + rows, 0), by: [...doubt.keys()] }, at);
+    };
+
     if (entry.then === 'bundle') {
       result = await sweepYears(deps, { connectionId, app, kept, keptOn, held, pace, half, look, counted, sayUntil, anySaid }, at);
+      if (!result.failed) await clearCopies();
       return result;
     }
 
@@ -620,6 +639,7 @@ async function sweepOne(deps: ClassSweepDeps, one: OneClass, at: number, held: H
     // Then what is late is said, with the rows that went out of the way.
     if (plain) await tellLate(all);
     if (done.error !== undefined) throw done.error;
+    await clearCopies();
     result = { action: entry.then, count: done.count, failed: false };
   } catch (error) {
     // What went before it failed is gone, and is said.

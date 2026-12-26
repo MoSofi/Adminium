@@ -33,7 +33,7 @@ may change a class's period on the install; how it ends stays the app's.
 | `keep` | yes | `{ "n", "unit", "from", "while"? }`: `n` (1–1200) `days`, `months` or `years` from `from`, a path of 1–4 steps read from a row: links (`fk`), and last a `date` or `timestamptz` column. A row whose date is empty is never due. |
 | `then` | yes | `delete` (the row goes), `empty` (the `empties` columns are blanked and the row stays) or `bundle` (the class is one unit, judged from its first table, such as a leave year and what was counted in it, and removed whole). |
 | `empties` | for `empty` | 1–64 columns to blank, each allowing no value on every table of the class. Only with `"then": "empty"`. |
-| `law` | no | `tax`, `health`, `contract` or `safety`: the law keeps these rows, so an erasure leaves them until the period ends. See [Kept by law](https://docs.adminium.dev/reference/manifest/#kept-by-law). |
+| `law` | no | `tax`, `health`, `contract`, `safety` or `working-time` (since 0.4.17): the law keeps these rows, so an erasure leaves them until the period ends. See [Kept by law](https://docs.adminium.dev/reference/manifest/#kept-by-law). |
 
 A `delete` or `empty` class is swept table by table, so `from` must lead to a date from each of its
 tables. Needs Adminium 0.3.80.

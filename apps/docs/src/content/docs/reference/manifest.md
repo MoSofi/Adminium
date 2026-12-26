@@ -258,7 +258,7 @@ the database.
 | `unique` | no | 1–8 sets of 2–4 columns no two rows may hold the same values in together; see [Columns unique together](#columns-unique-together). |
 | `module` | no | The [part](#parts) of the app the table belongs to. Needs Adminium 0.3.28. |
 | `removal` | no | `{ "reason"?: true \| "required", "history"?: true }`: a removal of a row takes a reason, and the removed row stays readable through a row it linked to; see [Removed rows](#removed-rows). Needs Adminium 0.3.35. |
-| `keep` | no | `{ "law": "tax" \| "health" \| "contract" \| "safety" }`: the law makes the business keep the table's rows; see [Kept by law](#kept-by-law). Needs Adminium 0.3.38. |
+| `keep` | no | `{ "law": "tax" \| "health" \| "contract" \| "safety" \| "working-time" }`: the law makes the business keep the table's rows; see [Kept by law](#kept-by-law). Needs Adminium 0.3.38. |
 | `exclude` | no | `true`: the table is left out of Adminium. No list, form or link shows it, and no page may be bound to it. Installed as the table's exclude mark, which the operator may change. Needs Adminium 0.3.49. |
 | `existingCustomers` | no | `true`, on a table listed in [`people`](#people): the source let existing customers get marketing mail. An install never switches it on; it says so, for someone who sends campaigns to tick. Needs Adminium 0.3.49. |
 | `switchedOff` | no | `{ "postings"?: [1–6 posting ids], "adjust"?: true }`: the table's [postings](#postings) and its [price rule](#a-price-an-add-on-lowers), installed but kept switched off. Each posting must be one of the table's own, and `adjust` needs the table's `adjust`. Needs Adminium 0.3.49. |
@@ -2061,7 +2061,7 @@ lines are locked and payments may be recorded against it.
 | `strict` | no | `true`, or `{ "show": [1–4 columns] }`: a write naming the state the row already holds is refused rather than passing silently (a ticket let in once). See [Once means once](#once-means-once). |
 | `late` | no | 1–4 moves judged late when made close to a moment; see [Late moves](#late-moves). |
 | `timed` | no | 1–8 moves Adminium makes by itself once a moment has passed; see [Timed moves](#timed-moves). |
-| `effects` | no | 1–8 moves of the row a link points at, set off by this row's move or by a change of the link; see [Effects](#effects). |
+| `effects` | no | 1–8 moves of the row a link points at, set off by this row's move or by a change of the link, or values handed over to it; see [Effects](#effects). |
 | `create` | no | `{ "requires" }`: what a new row must meet to be created; see [Conditions on a new row](#conditions-on-a-new-row). |
 | `supersedes` | no | `{ "by", "from", "to" }`: a new row moves the earlier rows sharing its link `by` that are still in one of `from` to `to` (a proof sent again). Needs Adminium 0.3.50. See [A new row supersedes the earlier ones](#a-new-row-supersedes-the-earlier-ones). |
 
@@ -2334,7 +2334,8 @@ turns the room to cleaning.
 ]
 ```
 
-There are two kinds, up to 8 effects a table:
+There are two kinds that move a row, up to 8 effects a table (and two that hand a value over to
+it, [below](#a-move-that-hands-a-value-over)):
 
 - **On a move** (`on.to`): when this row moves to the state, the row `via` points at moves to the
   state `set` names. At most one such effect per state and link.
@@ -2365,6 +2366,60 @@ replaces); and the move it makes may not wait for another row, be an
 undo, or be judged late by another row's time. A table a project hook watches is refused at run
 time. History (an import, sample data) sets off no effect. A move that set off an effect offers no
 Undo.
+
+#### A move that hands a value over
+
+Two people swap their shifts, somebody takes a free one, somebody lets one go: a request is
+approved, and in the same save the shifts change their people (Adminium 0.4.17).
+
+```json
+"effects": [
+  { "on": { "to": "approved" }, "where": [{ "column": "kind", "eq": "swap" }],
+    "exchange": { "column": "member_id", "while": ["assigned"],
+      "between": [{ "via": "shift_id", "holds": "from_member" },
+                  { "via": "other_shift_id", "holds": "to_member" }] } },
+  { "on": { "to": "approved" }, "where": [{ "column": "kind", "eq": "take" }],
+    "hand": { "via": "shift_id", "column": "member_id", "holds": null, "gives": "from_member",
+      "while": ["open"], "set": { "state": "assigned" } } },
+  { "on": { "to": "approved" }, "where": [{ "column": "kind", "eq": "drop" }],
+    "hand": { "via": "shift_id", "column": "member_id", "holds": "from_member", "gives": null,
+      "while": ["assigned"], "set": { "state": "open" } } }
+]
+```
+
+| Field | Rule |
+|---|---|
+| `on.to` | The state this row moves to. |
+| `where` | 1–4 conditions on this row, as the save leaves it. The effect is made only while all hold. Two effects over one link and one state each need a `where`. |
+| `exchange` | Two rows of one other table change what they hold in `column`. `between` names each by a link of this row (`via`) and says what it holds (`holds`, a column of this row). |
+| `hand` | One row gets a value in `column`: what this row holds in `gives`, or nothing (`gives: null`). `holds` is the column of this row that says what the other row holds now, or `null`: it holds nothing. |
+| `column` | A column both rows have: not the key, not the state, not one another rule writes, and for an `exchange` not part of a unique key. `holds` and `gives` hold the same kind of value: a link to the same table, or the same type. |
+| `while` | The states the other rows may be in. |
+| `set` | `hand` only: a listed move the row makes with it, as an effect's `set`. |
+
+- **What the rows hold is read again.** Every row is held, and compared with what this row says it
+  holds. One that holds something else by now, that is in another state, or that is gone refuses the
+  whole save: `409` `EXCHANGE_STALE`, and neither the request nor a row changes. So an approval on an
+  old screen moves nobody, and of two approvals for one free shift one goes through. A request that
+  names nobody, or one row twice, is refused in the same way (`details.reason`).
+- **Whoever makes the move needs the change of every row it makes**, unlike an effect that only moves
+  a row to a state: the update of that table, the rows their role reaches, and the columns and values
+  it writes. A lead of one place cannot approve a swap into another. The refusal is `403`
+  `EXCHANGE_FORBIDDEN`, or `COLUMN_FORBIDDEN` for a column their role does not write. Through the
+  public API it is always refused. A move Adminium makes by itself (a timed one, a rule's) asks nobody.
+- **Each row is a save of its own**: its rules, its totals, its history, and the emails and rules that
+  run on it. A limit, and [a resource taken for a time](#a-resource-and-a-time), are judged for
+  all rows of the effect together, so two people who swap the same day are not in each other's way,
+  while one who works that day elsewhere refuses it (`409` `BOOKING_TAKEN`). Where the rows' table
+  keeps either, many requests cannot be approved in one bulk edit.
+- **Who may ask, agree and approve** is not said here. Say it with the column's own
+  [`changes`](#who-may-change-a-column): an approval not by one of the two, an agreement only
+  by the other person.
+
+The other table may not be this one, nor one whose rows are changed through a page of their own
+(leave requests, tickets, booked places) or that books people, and it may not set off effects of its
+own from what it is given. A value an add-on's [`check`](#a-design-an-add-on-checks) stands on is not handed over
+either: the add-on could not be asked.
 
 #### A new child moves its parent
 
@@ -2919,7 +2974,8 @@ rep cannot read a contact the admin removed, through anything.
 ```
 
 `law` is one of `tax` (invoices, receipts, payments), `health` (a patient's records), `contract`
-(a signed agreement) and `safety` (a certificate, an incident). When a person's data is erased,
+(a signed agreement), `safety` (a certificate, an incident) and `working-time` (the hours people
+worked, which needs Adminium 0.4.17). When a person's data is erased,
 the rows of such a table are left as they are, a [copy of the person](#people) on them included,
 and the erasure lists them under "What stays" with the reason, in the reader's language. Their
 copies are still found and exported with the person. A copy declared `"evenIfKept": true` goes
@@ -5583,7 +5639,7 @@ consent log for the column it keeps in step. One entry per table, up to eight:
 | `language` | no | A `text` column of the table with the language the person is written to in. An app that keeps the language only on an order adds one, filled when the person is made (`identity.fill`); rows without one read the install's language. |
 | `firstName` | no | `{ "column" }`, a `text` column, or `"firstWordOfName"`: what a mail's `{{first_name}}` reads. |
 | `consent` | no | `{ "column", "purpose" }`: a `bool` column that mirrors one purpose of the consent log, `newsletter` or `surveys`. With none, the consent log alone holds consent. The two stay in step: a save that changes the column adds a row to the log in the same write (a staff member's tick in their name, a file brought in as an import, a rule or an API key as the system), and a change that starts in the log (an unsubscribe, "Record consent", a [public tick](#a-consent-tick)) writes the column and its stamps without a save, so no rule runs on it. "Delete my details" that empties the column first records the person's withdrawal. |
-| `copies` | no | Up to 32 columns on **other** tables that hold a copy of the person's address, name or phone number: `{ "table", "column", "holds": "email" \| "name" \| "phone", "via"? }`. `column` is `text`; `via`, when there is one, is that table's link (`fk`) back to this table. A copy is found and exported with the person and blanked when they are erased, except on a table [kept by law](#kept-by-law). A row is the person's when one of their copies on it links to them, holds their address, or holds one of their phone numbers (the phone columns of their own rows, a leading 0 or a country code aside); on a row theirs by a link or the address, every copy of theirs on it with no link goes too, and, when no copy links to somebody else, every column of the row marked `personal`. A row found by a phone number alone loses that number and nothing else, since a number may be shared. Needs Adminium 0.3.39 for a phone copy with no link, and for the personal columns. A copy may sit on a table of an add-on the app [requires](#add-ons): `{ "addOn", "table", "column", "holds", "via" }`, where `via` is the app's own link into that table as `"table.column"` (`"order_lines.design_id"`), on a table that reaches the person: this table, one of the entry's own copy tables, or a table with a link (`fk`) to one of those (a line to its order). The add-on's rows that the person's rows name through it are theirs: the copy is found, exported and blanked with them, and nothing else of such a row. Needs Adminium 0.3.43. A copy may also hold other details of theirs (`"holds": "details"`), in a `text` or a `json` column (the words of a design they made, `{"line1": "Mum & Dad 1985"}`): it finds nobody, and goes with a row that is theirs. A `json` column holds only details; its value is downloaded as it is held, on every engine, and erased to `null`, or to an empty `{}` or `[]` where the column may not be empty. Needs Adminium 0.3.43. A copy on an add-on's table may reach rows one or two links further into the add-on with `"from"`: the copy table's own links (`fk`), followed back to the table the app's `via` names. A design's versions are the person's because their design is (`{ "addOn": "customiser", "table": "design_versions", "column": "values", "holds": "details", "via": "order_lines.design_id", "from": ["design_id"] }`), and a version's files because their version is (`"table": "version_files", "column": "file", "from": ["version_id", "design_id"]`). Links that do not lead there find nothing. A copy column that holds files (`rules.file`), on any table, is emptied and the files it named are deleted with the person. Needs Adminium 0.3.44. A file such a column held before and let go (a proof made again: the one it replaced, in the bin) goes too, when the audit log shows it in that column; a file attached to the row and removed, never in a column, and a file the column names that another row or the Files library holds, stay. Needs Adminium 0.3.50. A copy declared `"evenIfKept": true` is erased with the person even on a table [kept by law](#kept-by-law): a detail the record does not need (a phone number kept for the carrier); the rest of the kept row stays. Needs Adminium 0.3.74. On a table of the app's own, `via` may be a chain of two or three links instead of one, read in order: the copy table's link to its parent row, then that row's link onward, the last to this table. `"via": ["order_id", "customer_id"]` makes an order line the person's because its order is; `["return_id", "order_id", "customer_id"]` reaches a return's line through the return and its order. Each is a link (`fk`) of the table the one before points at; a table is passed once, and this table only at the end. A row is theirs when its chain leads to one of their rows: a parent link that is empty (a guest's order, a line with no order) or that names somebody else's row finds nothing. Such a row names nobody by itself, so only the chained copies on it go, never its other columns, those marked `personal` included. The search, the download, the erasure's preview and the erasure read the chain alike; a row removed while its parent was theirs loses the copy in the removed-row history too, and "delete my details" reaches it as it reaches a copy with a link of its own. Needs Adminium 0.3.83. |
+| `copies` | no | Up to 32 columns on **other** tables that hold a copy of the person's address, name or phone number: `{ "table", "column", "holds": "email" \| "name" \| "phone", "via"? }`. `column` is `text`; `via`, when there is one, is that table's link (`fk`) back to this table. A copy is found and exported with the person and blanked when they are erased, except on a table [kept by law](#kept-by-law). A row is the person's when one of their copies on it links to them, holds their address, or holds one of their phone numbers (the phone columns of their own rows, a leading 0 or a country code aside); on a row theirs by a link or the address, every copy of theirs on it with no link goes too, and, when no copy links to somebody else, every column of the row marked `personal`. A row found by a phone number alone loses that number and nothing else, since a number may be shared. Needs Adminium 0.3.39 for a phone copy with no link, and for the personal columns. A copy may sit on a table of an add-on the app [requires](#add-ons): `{ "addOn", "table", "column", "holds", "via" }`, where `via` is the app's own link into that table as `"table.column"` (`"order_lines.design_id"`), on a table that reaches the person: this table, one of the entry's own copy tables, or a table with a link (`fk`) to one of those (a line to its order). The add-on's rows that the person's rows name through it are theirs: the copy is found, exported and blanked with them, and nothing else of such a row. Needs Adminium 0.3.43. A copy may also hold other details of theirs (`"holds": "details"`), in a `text` or a `json` column (the words of a design they made, `{"line1": "Mum & Dad 1985"}`): it finds nobody, and goes with a row that is theirs. A `json` column holds only details; its value is downloaded as it is held, on every engine, and erased to `null`, or to an empty `{}` or `[]` where the column may not be empty. Needs Adminium 0.3.43. A copy on an add-on's table may reach rows one or two links further into the add-on with `"from"`: the copy table's own links (`fk`), followed back to the table the app's `via` names. A design's versions are the person's because their design is (`{ "addOn": "customiser", "table": "design_versions", "column": "values", "holds": "details", "via": "order_lines.design_id", "from": ["design_id"] }`), and a version's files because their version is (`"table": "version_files", "column": "file", "from": ["version_id", "design_id"]`). Links that do not lead there find nothing. A copy column that holds files (`rules.file`), on any table, is emptied and the files it named are deleted with the person. Needs Adminium 0.3.44. A file such a column held before and let go (a proof made again: the one it replaced, in the bin) goes too, when the audit log shows it in that column; a file attached to the row and removed, never in a column, and a file the column names that another row or the Files library holds, stay. Needs Adminium 0.3.50. A copy declared `"evenIfKept": true` is erased with the person even on a table [kept by law](#kept-by-law): a detail the record does not need (a phone number kept for the carrier); the rest of the kept row stays. Needs Adminium 0.3.74. On a table of the app's own, `via` may be a chain of two or three links instead of one, read in order: the copy table's link to its parent row, then that row's link onward, the last to this table. `"via": ["order_id", "customer_id"]` makes an order line the person's because its order is; `["return_id", "order_id", "customer_id"]` reaches a return's line through the return and its order. Each is a link (`fk`) of the table the one before points at; a table is passed once, and this table only at the end. A row is theirs when its chain leads to one of their rows: a parent link that is empty (a guest's order, a line with no order) or that names somebody else's row finds nothing. Such a row names nobody by itself, so only the chained copies on it go, never its other columns, those marked `personal` included. The search, the download, the erasure's preview and the erasure read the chain alike; a row removed while its parent was theirs loses the copy in the removed-row history too, and "delete my details" reaches it as it reaches a copy with a link of its own. Needs Adminium 0.3.83. `{ "posting" }` names one of the app's [postings](#postings) instead of a column: see [below](#people-handed-to-an-add-on). Needs Adminium 0.4.17. |
 | `customer` | no | A `bool` or number column that says the person is a customer (a count of won deals): "existing customers" counts them. |
 | `optOutMark` | no | A `timestamptz` column that is a strict [stamp](#stamps) (`"strict": true`). Declaring it says the app's staff screens show the line "you can say no to our mail" where they take the address. Only a signed-in staff member's save on such a screen sets it (or a carry, below); never a public page, an import, a rule, an add-on, an API key or sample data. Only marked rows may be mailed as existing customers. The screen says it showed the line with `"optOut": { "shown": true }` beside the row's values (the [data API](/reference/rest-api/)'s create or change): the mark is set to now on a create, or on a change of the address, when the row has an address. The stamp's own `on` is never fired; write `{ "set": "now", "on": { "columns": ["email"] }, "strict": true }`. `{ "column", "carryFrom": { "table", "column" } }` also names the mark of the row a person is made from (a claimed enquiry's, itself a strict stamp on another table): the save that makes them sends `"optOut": { "from": "<that row's key>" }`, and the mark comes with them when that row's address is theirs. |
 | `carry` | no | Up to 4 things an app update carries over once: `{ "stopList": { "column" } }` puts the address of every row whose column holds a value on the do-not-email list (an old "unsubscribed" mark); `{ "consent": { "from", "via", "column", "latest" } }` writes each person's newest answer on a linked table (`via` links it to this table, `column` is its `bool`, `latest` a date, moment or number that orders the answers) into the `consent` column, as a yes with no record that the first send's review asks about (an answer with no `latest`, an order never confirmed, is none; a person the consent log already holds an answer from keeps it; a person with no address is left alone). It runs on the update that brings it. A carried column is declared in the same manifest: keep it one more release, and drop it in the next. A second update adds nothing. |
@@ -5592,6 +5648,76 @@ consent log for the column it keeps in step. One entry per table, up to eight:
 with no `email` names none of them. The `consent` column is not the outbox's `recipient.optIn`:
 that is a switch for service mail (a reminder), and the two may differ. A [part](#parts) left out takes its tables' entries and the copies
 kept on them with it. Needs Adminium 0.3.38.
+
+### People handed to an add-on
+
+A [posting](#postings) may hand a person over: an order becomes a stop on a van's round, and the
+add-on's row then holds the customer's name and address. Two lines say so, one on each side.
+
+The app names the posting among the copies of the person:
+
+```json
+"people": [{ "table": "customers", "kind": "people", "email": "email", "name": "name",
+  "copies": [
+    { "table": "orders", "column": "email", "holds": "email", "via": "customer_id" },
+    { "posting": "van" }
+  ] }]
+```
+
+The add-on says, on the [action](#ledgers), which of its rows hold them:
+
+```json
+"holdsPeople": {
+  "stops": ["name", "email", "phone", "line1", "postcode", "town", "note"],
+  "handovers": ["to_name", "left_where"],
+  "tries": [],
+  "proofs": "delete"
+}
+```
+
+- The posting's table is this entry's table, one of its copy tables, or a table that links (`fk`) to
+  one of those. `"table"` is added only when two tables have a posting of that id.
+- Adminium finds the add-on's rows by the receipts of the person's own rows, of every round, and
+  from there by the add-on's own links. Among the rows this posting made, it also finds those that
+  hold the person's address, or name the person's row (`"<name>_table"`, `"<name>_row"`), so a copy is
+  found when the order behind it was deleted. A stop typed in by hand is not found this way: whoever
+  keeps the add-on's rows empties that one.
+- Somebody else may be on the row: Ben's order with Lea's address on it. Then only what came from
+  her columns, or holds her address, is Lea's. Ben's name, door and photos stay, and Lea's download
+  holds none of them. Where the order is gone and the name on the row is not hers, an erasure empties
+  the row, and a download holds only what is surely hers.
+- An add-on may put a second customer's order into a row it already has. The row is found for both,
+  and let go of with the last of its orders. While the other order is there, an erasure takes only the
+  person's own name, address and number off the row, and the door stays for the other delivery. What
+  else the add-on wrote on it about them, in words of its own, stays until the last order goes, so a
+  row for each is better.
+- A search and a download hold those rows; an erasure empties the columns and leaves the rest of the
+  row, or deletes the row where the table says `"delete"`. It does so while the add-on is switched
+  off for the app too, and when the law keeps the app's own row.
+- A listed table is one the action adds rows to, or links to a listed table that is reached. One
+  with nothing of the person on it is listed with no column (`[]`) when another is reached through it.
+- A column is one an erasure can empty: never a key, a link, the row's state or a worked-out value;
+  a date is nullable. A column of a listed table that is marked `personal` has to be listed.
+- A table that says `"delete"` is one nothing links to and nothing adds up.
+- When the app's row is gone, by its [record class](#what-an-app-keeps-and-for-how-long) or because somebody deleted it,
+  what the add-on lists goes by the period of a class of that table whose rows are deleted
+  (`"then": "delete"` or `"bundle"`), counted from the day the row was last handed over. Nothing is
+  announced beforehand: the audit log says how many went (`copiesAtAddOns`). While the app's row is
+  there, the add-on's stays as it is, and so does a row that is linked to one that goes but was made
+  of an order that is still there.
+- While somebody is on hold, such a row goes only when it is certainly somebody else's. The person is
+  looked for by the key of their row, by their address and their number, and by whom the deleted row
+  had named, as the audit log and the removed-row history kept it. A row nobody can place stays until
+  the hold is lifted: **Record keeping** says how many there are and in which tables, and never whose.
+
+An app whose posting carries people is not installed, connected or updated together with an add-on
+whose action says nothing of them (`PEOPLE_NOT_REACHED`): erasing somebody would leave their details
+there. The add-on is updated first.
+
+Two limits. "Delete my details" on the app's own pages reaches the add-on's rows where the entry
+says `"forget": { "copies": true }`, by the receipts of the rows linked to the person. Without it the app
+keeps its copies and so does the add-on. And an add-on that was removed with its tables kept is not
+reached until it is installed again.
 
 The owner can switch campaigns off for a table, or name another column for the address or the
 name, on the table's e-mail sheet. That is the owner's word and stays theirs across updates.
@@ -5704,7 +5830,7 @@ may change a class's period on the install; how it ends stays the app's.
 | `keep` | yes | `{ "n", "unit", "from", "while"? }`: `n` (1–1200) `days`, `months` or `years` from `from`, a path of 1–4 steps read from a row: links (`fk`), and last a `date` or `timestamptz` column. A row whose date is empty is never due. |
 | `then` | yes | `delete` (the row goes), `empty` (the `empties` columns are blanked and the row stays) or `bundle` (the class is one unit, judged from its first table, such as a leave year and what was counted in it, and removed whole). |
 | `empties` | for `empty` | 1–64 columns to blank, each allowing no value on every table of the class. Only with `"then": "empty"`. |
-| `law` | no | `tax`, `health`, `contract` or `safety`: the law keeps these rows, so an erasure leaves them until the period ends. See [Kept by law](#kept-by-law). |
+| `law` | no | `tax`, `health`, `contract`, `safety` or `working-time` (since 0.4.17): the law keeps these rows, so an erasure leaves them until the period ends. See [Kept by law](#kept-by-law). |
 
 A `delete` or `empty` class is swept table by table, so `from` must lead to a date from each of its
 tables. Needs Adminium 0.3.80.
@@ -8577,18 +8703,64 @@ address the session **proved by reading mail**:
   "select": ["id", "public_name", "uses_left", "expires_on", "code_last4"] }
 ```
 
-The entry is an add-on's, on the app's `customer` key, `GET` only, at level `verified`, with a
+The entry is an add-on's, on the app's `customer` key, `GET` alone, at level `verified`, with a
 `select`. Its column keeps an address in one spelling (`normalize: "email"`). A session that only
 found the person, a row's own link, and no session at all are answered as an unknown ref. The address
 is what chooses the rows, compared byte for byte on every engine, and is not shown unless the entry
 selects it. `from` names a date column: a row dated for a later day is not listed before that day.
 Needs 0.3.71.
 
+**A row added for that address.** From 0.4.17 on, `heldBy` also stands on a create, in an entry of its
+own with `POST` alone. Adminium writes the address the session proved into the column of every row the
+entry adds. A browser can neither send the address nor choose it, so what an add-on does with the row
+is done for that person: somebody joins a points programme, or swaps points for a voucher.
+
+```json
+{ "table": "requests", "methods": ["POST"], "level": "verified",
+  "heldBy": { "address": "email" },
+  "writable": ["kind", "reward_id", "client_key"],
+  "writableValues": { "kind": ["join", "swap", "leave"] },
+  "select": ["id", "kind"], "appColumn": "app",
+  "clientKey": "client_key", "requires": ["client_key"], "perPerson": { "day": 20 } }
+```
+
+- The install refuses the address column in `writable`, `writableValues`, `defaults`, `requires` or
+  `select`, a level other than `verified`, `from`, and every word that says in another way who the
+  person is or makes more than the one row (`claimedBy`, `identity`, `shareLink`, `children`,
+  `anonymous`, `humanCheck` and others). What may stand beside it: `writable`, `writableValues`,
+  `defaults`, `requires`, `requiresWhen`, `select`, `agrees`, `appColumn`, `clientKey`, `perPerson`,
+  `requireSetting`, `requirePayments` and `module`.
+- No other entry reads the table without the same `heldBy`, on whatever browser key (a screen a staff
+  member signs in and a row's own link may), and no other entry writes the address column: nobody
+  could tell a typed address from a proved one.
+- Somebody with no session, with a session that only found them, or with a row's own link gets the
+  answer of an unknown ref. A body that names the address column is refused with `400`.
+- A retry key (`clientKey`) replays the row to the person who added it, and to nobody else. Where the
+  table has `postings`, so that a row takes or gives something, the entry names one and asks for it in
+  `requires`: a press sent twice then counts once.
+- The server puts no limit on it by itself: say one with `perPerson`.
+- An owner who allowed the add-on's public entries before is asked again: until they say yes, no key
+  gains the create.
+
+**Rows seen with a held row.** From 0.4.17 on, a read may hang on an entry with `heldBy`, so a member
+sees the months their points came from:
+
+```json
+{ "table": "lots", "methods": ["GET"], "level": "verified",
+  "visibleWith": { "table": "members", "via": "member_id" },
+  "select": ["id", "month", "points_left"] }
+```
+
+It is one step from the held row, `GET` alone, at level `verified`, with a `select`, and serves no
+files. Where the held row still waits for its day (`from`), so do the rows below it.
+
 **Spending what you hold, with no code in the browser.** A read like this shows only a code's last
 characters. The holder names a row instead, by typing `held:<key>` where a code goes:
 
 - on a price rule's codes, when the add-on's `adjuster.vouchers.held` names the voucher's holder
-  column. Only a row with a holder is found, and the add-on holds it to the proved customer;
+  column. Only a row with a holder is found, and the add-on holds it to the proved customer. At the
+  desk, a row with no holder may be named too, where the add-on says so (`vouchers.unheld`, see
+  [the price question](#the-price-question));
 - on a `lookup` that names `held`, the address column of the codes table. The row is found only when
   that column holds the address this session proved.
 
@@ -8776,7 +8948,7 @@ An **action**:
 
 | Field | Rule |
 |---|---|
-| `inputs` | What a posting maps: each `link`, `number`, `decimal`, `text`, `date`, `bool` (with `?` when it may be empty), `tableRef` or `rowRef` (a row of any table: `{ "row": true }` in a posting for the row itself, or a link column for the row it points at). |
+| `inputs` | What a posting maps: each `link`, `number`, `decimal`, `text`, `date?`, `timestamp?`, `bool?` (the first four also with `?` when they may be empty), `tableRef` or `rowRef` (a row of any table: `{ "row": true }` in a posting for the row itself, or a link column for the row it points at). A `date?` is handed the day at the venue, `2026-05-01`. A `timestamp?` (from 0.4.17 on: a delivery window, a tap) is handed the moment as text in UTC, `2026-05-01T06:00:00.000Z`; it is mapped from a column that keeps a date and a time, or spelled with its zone. |
 | `phases` | Which of `reserve`, `post`, `reverse` it has. |
 | `reads` | Up to six `{ "as", "table", "by", "where"?, "limit"? }`: the rows Adminium reads for the code, from the add-on's own tables only. `by` is 1–3 `{ "column", "from" }`; `from` is `input.<name>`, `<an earlier read>.<column>`, `receipt.id`, `setting.<column>`, or a list of up to three of them. Up to 1,000 rows a read, 3,000 a call. |
 | `locks` | 1–4 `{ "read", "column", "table" }`: the rows a save stands on. Two saves that would take from the same row wait for one another. Every table in `writes` that feeds a capped balance has that balance's table (or the table it stands for) here. |
@@ -8786,6 +8958,8 @@ An **action**:
 | `tells` | `{ "table", "columns", "only"? }`: what a posting may [hear](/guides/apps/postings/#hearing-back) of the row this action made for it. `table` is one the action inserts into; `columns` are 1–12 of it, each a text, a number, a yes or no, a date or a time (never the key, a link, a file, a secret, personal data, the code a shared link opens with, or a total no change of which is announced). `only` picks out which of several rows counts: `{ "column", "set": true \| false }`, by a column that may be empty. Needs Adminium 0.4.15. |
 | `unavailable` | `{ "allow": { "read", "column" } }`: while the code cannot be asked, a save may still go through when every row of that read has the yes/no column on. It leaves a receipt to be worked out later. |
 | `sample` | `true`: an app's [sample rows](#sample-data) post into this action as real rows would. A sample row is written as history and hands nothing to a ledger, so without it a sample sale has none of the rows a real one makes (a payee's share) and a check that compares the two finds a difference that is not there. Once the app's rows for the add-on (`sampleData.addOns`) are in, each of the app's own sample rows that a rule of its table posts into this action on the row's create (`"post": { "on": { "create": true } }`, no `via`) has that rule's `post` phase run, by the write service: the add-on's own code works out what it writes, and every lock, cap and check of a real save holds. What the ledger wrote is listed as the app's sample and leaves with it; adding again posts nothing twice. A posting the add-on refuses takes out what was posted and the app's rows for the add-on, and says so (`SAMPLE_POST_REFUSED`). An app's rows for the add-on still bring none of the ledger's own tables or receipts. Never on an action that `holds` or `decides`, and only on one with a `post` phase. Needs Adminium 0.4.2. |
+| `holdsPeople` | `{ "<table>": ["<column>", …] \| "delete" }`, 1–8 tables of the add-on: what the rows this action leads to hold of the person an app hands over. The columns are emptied when that person is erased; a table that says `"delete"` has its rows deleted, their files with them (a photo at the door). See [People handed to an add-on](#people-handed-to-an-add-on). Needs Adminium 0.4.17. |
+| `again` | `{ "table", "may": "create" \| "update" }`: who may ask for a row that produced nothing to be [worked out again](/guides/apps/postings/#worked-out-again): whoever holds that right on that table of the add-on, the one its rows are put right in by hand. Left out, nobody may ask. Only on an action with a `post` phase, and never on one that `holds` or `decides`. Needs Adminium 0.4.17. |
 
 Three rules of the add-on's own tables are for ledgers:
 
@@ -8857,7 +9031,7 @@ reads what the adjuster names, asks the add-on's code, and writes the answer. Fr
 |---|---|
 | `offers` | Up to 6 reads of the add-on's own tables, in order: `{ "as", "table", "by": [{ "column", "from" }], "where"?, "limit"? }`. `from` is `now`, `input.codes` (the keys of the code rows the typed codes found), `setting.<name>` or `<as>.<column>` of an earlier read. The first read's table is the table of offers. |
 | `codes` | `{ "table", "column", "where"?, "reserved"? }`: discount codes. `reserved`: 1–8 words of 2–4 capital letters no discount code may start with (a voucher's and a gift card's routing words). |
-| `vouchers` | `{ "table", "column", "prefixes" }`: vouchers and packs, found by the typed text with its prefix cut (`VC-`). |
+| `vouchers` | `{ "table", "column", "prefixes", "held"?, "unheld"? }`: vouchers and packs, found by the typed text with its prefix cut (`VC-`). `held`: the column that names a voucher's holder, who may type `held:<key>` instead of the code (0.3.71). `unheld`: the vouchers with no holder that staff may name the same way (0.4.17), see below. |
 | `applied` | Where Adminium keeps what was applied: `table`, `source` (`table`, `row`, `line`), `columns` (`offer`, `code`, `voucher`, `name`, `kind`, `amount`, `reason`, `typed`, `at`). |
 | `person` | Optional, read only for a proved customer: `groups` (`table`, `member`, `group`, and `active?`: a yes/no column; a row whose `active` says no keeps a person who left the group out of it — needs Adminium 0.4.0), `uses` (`table`, `customer`, `offer`, `state`, `counted`), `orders?`. |
 | `ceilings` | Optional: `{ "table", "role", "maxPercent", "maxAmount", "comp"? }` — what each role may take off by hand. |
@@ -8866,6 +9040,26 @@ reads what the adjuster names, asks the add-on's code, and writes the answer. Fr
 The codes and the vouchers are two tables. A discount code written with a reserved start is refused
 (`VALIDATION_FAILED`, the code column `reserved`), whichever way it is written; a code Adminium
 makes for that column never has one.
+
+**A voucher with no holder, at the desk.** A guest who gave a phone number alone holds a voucher that
+names no address, and a till that never shows a code has nothing to type. `unheld` says which of
+those vouchers staff may name by their key:
+
+```json
+"vouchers": { "table": "vouchers", "column": "code", "prefixes": ["VC-"], "held": "holder_key",
+  "unheld": { "where": [
+    { "column": "points_member_id", "set": true },
+    { "column": "holder_forgotten", "eq": false } ] } }
+```
+
+`where` takes 1–4 conditions, and a row meets all of them: a column equal to a value (`eq`), one of
+several (`in`), or filled in (`"set": true`). It works for a signed-in member of staff whose role
+reads that very row of the vouchers table; the code itself may stay hidden from them (`readable`).
+A visitor, an API key and an automation never can, and a voucher that has a holder keeps its rules.
+Every other case is the answer an unknown code gets, so trying keys says nothing. A voucher an
+order already took stays on it, whoever changes the order next; a code moved to another order is
+judged again, for whoever moves it. Left out, no voucher without a
+holder is found by its key. Needs Adminium 0.4.17.
 
 ### The design question
 

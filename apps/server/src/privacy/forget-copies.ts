@@ -18,6 +18,9 @@
  * order) is found the same way: by the chain of links from its row to their
  * key, checked against the database's foreign keys, and only its own columns.
  *
+ * What an add-on was handed of them goes with it, where the app says a posting
+ * carries its people ({@link handedOverRows}).
+ *
  * The writes are direct, inside the transaction that empties the person's own
  * row: all of it happens or none does. Not a save: a save would judge the
  * booking again, move or lock on a state, stamp, mail and fire the app's rules.
@@ -37,7 +40,7 @@ import type { DeclaredCopy } from '../people/declared.js';
 import { fileColumnsOf } from '../files/column-judge.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { rowKeyOf } from '../payments/payables.js';
-import { chainLeadsTo, chainOf, linkColumnsOf, type ChainStep } from './copy-rows.js';
+import { chainLeadsTo, chainOf, linkColumnsOf, theirCopyRows, type ChainStep } from './copy-rows.js';
 import { blankRow, pkOf } from './erase-rows.js';
 import type { ErasedRole } from './erase-values.js';
 import type { ForgottenRow } from './forget-choice.js';
@@ -125,6 +128,54 @@ export async function blankOwnCopies(db: Kysely<SourceDatabase>, dialect: Dialec
     }
   }
   return changed;
+}
+
+/** A row an add-on was handed of this person, as it stands: emptied, or deleted where the add-on says so (`whole`). */
+export type HandedOverRow = ForgottenRow & { values: Row; whole: boolean };
+
+/**
+ * The rows an add-on made of what the app handed over of this person
+ * (`people.copies` that name a posting): by the receipts of the rows linked to
+ * them, and by the key of their own. Never by their address or number: what
+ * they typed on their row last proves nothing about rows made before.
+ */
+export async function handedOverRows(input: { meta: MetaDb; connectionId: string; db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; person: ResolvedTable; row: Row; erasedName: string }): Promise<HandedOverRow[]> {
+  const { meta, connectionId, db, view, person } = input;
+  const entries = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => entry.posted !== undefined && tableOf(view, entry.table)?.id === person.id);
+  if (entries.length === 0) return [];
+  const kept = await keptOn(meta, connectionId, view);
+  const out: HandedOverRow[] = [];
+  for (const entry of entries) {
+    const added = new Set(entry.posted!.flatMap((posted) => posted.tables.map((held) => held.table)));
+    const found = await theirCopyRows({ db, view, shared: { meta, connectionId }, copies: entry.copies, posted: entry.posted, address: '', pks: [input.row[person.primaryKey[0]!]], ownRows: [input.row], ownTable: person, tableOf: (id) => tableOf(view, id) });
+    for (const { table, rows, whole } of found) {
+      if (!added.has(table.id) || kept.has(table.id)) continue;
+      for (const theirs of rows) {
+        const { values } = blankRow(table, theirs.row, theirs.columns, input.dialect, input.erasedName, new Map());
+        if (whole !== true && Object.keys(values).length === 0) continue;
+        out.push({ table, key: theirs.key, before: theirs.row, emptied: whole === true ? [...theirs.columns.keys()] : Object.keys(values), values, whole: whole === true });
+      }
+    }
+  }
+  return out;
+}
+
+/** Empties them, or deletes them, inside the caller's transaction. */
+export async function clearHandedOver(db: Kysely<SourceDatabase>, rows: readonly HandedOverRow[]): Promise<ForgottenRow[]> {
+  // What links to another goes first: a photo, then the handover it was taken at.
+  for (const { table, before, values, whole } of [...rows].sort((a, b) => Number(b.whole) - Number(a.whole))) {
+    const pk = Object.entries(pkOf(table, before));
+    if (whole) {
+      let remove = db.deleteFrom(table.id as never);
+      for (const [column, value] of pk) remove = remove.where(sql.ref(column), '=', value as never);
+      await remove.execute();
+    } else {
+      let update = db.updateTable(table.id as never).set(values as never);
+      for (const [column, value] of pk) update = update.where(sql.ref(column), '=', value as never);
+      await update.execute();
+    }
+  }
+  return rows.map(({ table, key, before, emptied }) => ({ table, key, before, emptied }));
 }
 
 /**

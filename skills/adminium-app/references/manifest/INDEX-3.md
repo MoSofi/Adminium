@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/automations--a-summary-for-each-person.md` | Automations — A summary for each person | 7417 |
 | `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1837 |
 | `references/manifest/automations--a-row-a-step-makes.md` | Automations — A row a step makes | 3179 |
 | `references/manifest/sample-data.md` | Sample data | 975 |
@@ -28,12 +29,13 @@
 | `references/manifest/a-self-made-app--lookup.md` | A self-made app — `lookUp` | 2024 |
 | `references/manifest/a-self-made-app--a-buyer-s-withdrawal.md` | A self-made app — A buyer's withdrawal | 5619 |
 | `references/manifest/add-on-manifests.md` | Add-on manifests | 5803 |
-| `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own.md` | Add-on manifests — An add-on with tables of its own | 7768 |
-| `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-2.md` | Add-on manifests — An add-on with tables of its own (part 2) | 5356 |
+| `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own.md` | Add-on manifests — An add-on with tables of its own | 7545 |
+| `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-2.md` | Add-on manifests — An add-on with tables of its own (part 2) | 7841 |
+| `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-3.md` | Add-on manifests — An add-on with tables of its own (part 3) | 838 |
 | `references/manifest/add-on-manifests--what-an-app-s-role-may-hold-of-an-add-on-s-table.md` | Add-on manifests — What an app's role may hold of an add-on's table | 4222 |
-| `references/manifest/add-on-manifests--ledgers.md` | Add-on manifests — Ledgers | 7800 |
-| `references/manifest/add-on-manifests--ledgers-2.md` | Add-on manifests — Ledgers (part 2) | 1345 |
-| `references/manifest/add-on-manifests--the-price-question.md` | Add-on manifests — The price question | 2135 |
+| `references/manifest/add-on-manifests--ledgers.md` | Add-on manifests — Ledgers | 7689 |
+| `references/manifest/add-on-manifests--ledgers-2.md` | Add-on manifests — Ledgers (part 2) | 2627 |
+| `references/manifest/add-on-manifests--the-price-question.md` | Add-on manifests — The price question | 3548 |
 | `references/manifest/add-on-manifests--the-design-question.md` | Add-on manifests — The design question | 1816 |
 | `references/manifest/add-on-manifests--shapes.md` | Add-on manifests — Shapes | 2541 |
 | `references/manifest/add-on-manifests--steps-for-automations.md` | Add-on manifests — Steps for Automations | 5011 |

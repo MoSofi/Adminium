@@ -44,6 +44,8 @@ export interface Receipt {
   /** `unplanned`: let through while the add-on could not answer, to be caught up. */
   state: 'planned' | 'unplanned';
   heldUntil: unknown;
+  /** How many rows its answer wrote. */
+  rows: number;
 }
 
 export function receiptOf(row: Row): Receipt {
@@ -60,6 +62,7 @@ export function receiptOf(row: Row): Receipt {
     round: Number(row['round']),
     state: row['state'] === 'unplanned' ? 'unplanned' : 'planned',
     heldUntil: row['held_until'] ?? null,
+    rows: Number(row['rows'] ?? 0),
   };
 }
 

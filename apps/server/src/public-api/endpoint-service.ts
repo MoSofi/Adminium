@@ -59,11 +59,10 @@ import {
   introducedIssues,
   keyApp,
   parseAccess,
-  wideningOf,
   type DeriveEndpoint,
   type PublicKeyKind,
-  type Widening,
 } from './derive.js';
+import { countsAsRows, eachOnce, elsewhere, wideningOf, withDefinition, type Widening, type WideningChange } from './widening.js';
 import {
   canonicalMethods,
   effectiveEndpoints,
@@ -77,6 +76,7 @@ import {
   type PublicEndpointDefinition,
   type PublicMethod,
 } from './endpoint.js';
+import { entryMoves, movedDocument, movedRows, type EntryMoves, type StoredEntry, type WantedEntry } from './entry-moves.js';
 import { ruleDecidedColumns } from '../crud/decided-columns.js';
 import { DECIDED_COLUMN_OPS, managedEditIssues, managedGrantIssues } from './managed-key.js';
 import {
@@ -247,14 +247,17 @@ export interface SaveEndpointInput {
  * What saving a definition over a stored endpoint would widen for an app's
  * own key that holds it: the edits a save refuses unless the operator
  * allows them (`operatorAllowed`). `columns` and `methods` are what the
- * endpoint itself would newly show and take; `rows` says a filter or a limit
- * on writes was loosened; `reasons` says each in words.
+ * endpoint itself would newly show and take; `writes` those a caller may newly
+ * fill; `rows` says a filter or a limit on writes was loosened; `changes`,
+ * every other thing that would be wider; `reasons` says each in words.
  */
 export interface ManagedWidening {
   ref: string;
   columns: string[];
   methods: string[];
+  writes?: string[];
   rows: boolean;
+  changes?: WideningChange[];
   reasons: string[];
 }
 
@@ -478,6 +481,10 @@ export function createEndpointService(deps: EndpointServiceDeps) {
     const widened: (KeyRef & { gains: Widening[] })[] = [];
     const writes: { key: AffectedKey; document: PublicScopeDocument }[] = [];
 
+    // Edited by hand, and not by a new version of somebody's: what may be filled, and under which check, is the operator's own say.
+    const byHand = input.managedBy === undefined || input.managedBy === null;
+    const heldByHand = ({ writes: _, changes, ...gain }: Widening): Widening => ({ ...gain, ...(changes === undefined ? {} : { changes: changes.filter(countsAsRows) }) });
+
     for (const key of affected) {
       const old = deriveScopeDocument({ kind: key.kind, access: key.access, app: key.app }, before, view);
       const next = deriveScopeDocument({ kind: key.kind, access: key.access, app: key.app }, after, view);
@@ -490,13 +497,13 @@ export function createEndpointService(deps: EndpointServiceDeps) {
         continue;
       }
       if (newIssues.length > 0) stillBroken.push(key.ref);
-      const gains = hasVisitorReach(key.kind) ? wideningOf(key.storedDocument, next.document) : [];
+      const gains = hasVisitorReach(key.kind) ? wideningOf(key.storedDocument, next.document, old.document) : [];
       if (gains.length > 0) widened.push({ ...key.ref, gains });
       if (managed.includes(key)) {
         const held = (key.access[endpointId] ?? []).filter((m) => definition.methods.includes(m));
         const unsafe = [
           ...managedGrantIssues(ref, definition, held, decided, { wider: await widerFor(key.managedBy) }),
-          ...(input.operatorAllowed === true ? [] : managedEditIssues(ref, priorDefinition?.ok === true ? priorDefinition.definition : null, definition, gains)),
+          ...(input.operatorAllowed === true ? [] : managedEditIssues(ref, priorDefinition?.ok === true ? priorDefinition.definition : null, definition, byHand ? gains.map(heldByHand) : hasVisitorReach(key.kind) ? withDefinition(gains, ref, priorDefinition?.ok === true ? priorDefinition.definition : null, definition) : [])),
         ];
         if (unsafe.length > 0) {
           introduced.push(...unsafe);
@@ -543,8 +550,15 @@ export function createEndpointService(deps: EndpointServiceDeps) {
    * the definitions alone and never checked against the live tables, so an
    * update can ask before it adds the columns its endpoints will show.
    */
-  async function managedWidening(input: { connectionId: string; ref: string; definition: PublicEndpointDefinition }): Promise<ManagedWidening | null> {
-    const stored = await endpoints.listByConnection(input.connectionId);
+  async function managedWidening(input: {
+    connectionId: string;
+    ref: string;
+    definition: PublicEndpointDefinition;
+    /** The names the version gives the endpoints here first (`movesFor`): compared as they stand after that. */
+    moves?: EntryMoves | undefined;
+  }): Promise<ManagedWidening | null> {
+    const moves: EntryMoves = input.moves ?? new Map<string, string>();
+    const stored = movedRows(await endpoints.listByConnection(input.connectionId), moves);
     const existing = stored.find((e) => e.ref === input.ref);
     if (existing === undefined) return null;
     const view = await deps.viewFor(input.connectionId);
@@ -554,30 +568,42 @@ export function createEndpointService(deps: EndpointServiceDeps) {
     const before = prior.ok ? prior.definition : null;
     const reasons: ScopeIssue[] = [];
     const columns = new Set<string>();
+    const written = new Set<string>();
     const methods = new Set<string>(before === null ? [] : input.definition.methods.filter((m) => !before.methods.includes(m)));
+    const changes: WideningChange[] = [];
     let rows = false;
-    let heldByApp = false;
     for (const key of await affectedKeys(input.connectionId, existing.id, input.ref, now())) {
       if (key.managedBy === null || !hasOwn(key.access, existing.id)) continue;
-      heldByApp = heldByApp || hasVisitorReach(key.kind);
-      const next = deriveScopeDocument({ kind: key.kind, access: key.access, app: key.app }, after, view);
+      const grant = { kind: key.kind, access: key.access, app: key.app };
       // Against the document the key serves now, as a save compares them.
-      const gains = hasVisitorReach(key.kind) ? wideningOf(key.storedDocument, next.document) : [];
+      const gains = hasVisitorReach(key.kind) 
+        ? withDefinition(wideningOf(movedDocument(key.storedDocument, moves), deriveScopeDocument(grant, after, view).document, deriveScopeDocument(grant, endpointMap(stored), view).document), input.ref, before, input.definition)
+        : [];
       const issues = managedEditIssues(input.ref, before, input.definition, gains);
       if (issues.length === 0) continue;
       reasons.push(...issues);
-      for (const gain of gains.filter((g) => g.ref === input.ref)) {
+      for (const gain of gains) {
+        if (gain.ref !== input.ref) {
+          changes.push(...elsewhere(gain));
+          continue;
+        }
         for (const column of gain.columns) columns.add(column);
         for (const method of gain.methods) methods.add(method);
+        for (const column of gain.writes ?? []) written.add(column);
+        changes.push(...(gain.changes ?? []));
         rows = rows || gain.rows;
       }
     }
-    // An entry that newly answers a pay link lets a stranger reach a checkout: a widening, asked like the others.
-    const payGained = heldByApp && before !== null && before.pay !== true && input.definition.pay === true;
-    if (reasons.length === 0 && !payGained) return null;
-    const words = [...new Set(dedupeIssues(reasons).map((issue) => issue.message))];
-    if (payGained) words.push(`"${input.ref}" now answers a pay link: a visitor who makes a row here is sent to pay for it.`);
-    return { ref: input.ref, columns: [...columns], methods: [...methods].filter((m) => before === null || !before.methods.includes(m as PublicMethod)), rows, reasons: words };
+    if (reasons.length === 0) return null;
+    return {
+      ref: input.ref,
+      columns: [...columns],
+      methods: [...methods].filter((m) => before === null || !before.methods.includes(m as PublicMethod)),
+      ...(written.size === 0 ? {} : { writes: [...written] }),
+      rows,
+      ...(changes.length === 0 ? {} : { changes: eachOnce(changes) }),
+      reasons: [...new Set(reasons.map((issue) => issue.message))],
+    };
   }
 
   /** The builder's Apply and Save: what a save would refuse, break and widen (the `/check` route). */
@@ -1003,6 +1029,88 @@ export function createEndpointService(deps: EndpointServiceDeps) {
   }
 
   /**
+   * The names a new version gives the endpoints that are here, each found by
+   * what it says (`entry-moves.ts`): what is called now → what it is called
+   * next. Nothing is written. A sign-in keeps its name, which the sessions
+   * open now were made under, and so does an endpoint a key the owner made by
+   * hand holds, whose page calls it by that name.
+   */
+  async function movesFor(input: { connectionId: string; planned: readonly { ref: string; owner: string; key: string; definition: PublicEndpointDefinition | null }[] }): Promise<EntryMoves> {
+    return Object.assign(await namesFor(input), { again: () => namesFor(input) });
+  }
+
+  async function namesFor(input: Parameters<typeof movesFor>[0]): Promise<Map<string, string>> {
+    const { connectionId } = input;
+    const signsIn = (definition: PublicEndpointDefinition) => definition.identity !== undefined;
+    // An add-on updated with its app is planned twice, as it is here and as it is brought: the last one counts, once.
+    const last = new Map(input.planned.map((one) => [one.ref, one]));
+    const wanted = [...last.values()].filter((one): one is WantedEntry => one.definition !== null && !signsIn(one.definition));
+    const owners = new Set(wanted.map((one) => one.owner));
+    const rows = await endpoints.listByConnection(connectionId);
+    if (!rows.some((row) => row.managedBy !== null && owners.has(row.managedBy))) return new Map();
+    const live = (await keys.listLiveDerived(connectionId, now())).map((key) => ({ managedBy: key.managedBy, purpose: key.purpose, access: parseAccess(key.access) }));
+    const stored: StoredEntry[] = [];
+    const [reserved, idle] = [new Set<string>(), new Set<string>()];
+    const waiting: { owner: string; definition: PublicEndpointDefinition }[] = [];
+    for (const row of rows) {
+      const holding = live.filter((key) => hasOwn(key.access, row.id));
+      const parsed = parseDefinition(row.definition);
+      if (row.managedBy === null || !owners.has(row.managedBy) || !parsed.ok || signsIn(parsed.definition) || holding.some((key) => key.managedBy === null)) reserved.add(row.ref.toLowerCase());
+      else if (holding.length === 0) {
+        idle.add(row.ref);
+        waiting.push({ owner: row.managedBy, definition: parsed.definition });
+      } else stored.push({ ref: row.ref, owner: row.managedBy, definition: parsed.definition, purposes: new Set(holding.map((key) => key.purpose)) });
+    }
+    return entryMoves({
+      stored,
+      wanted,
+      reserved,
+      idle,
+      waiting,
+      narrower: async (one, moves) => (await managedWidening({ connectionId, ref: one.ref, definition: one.definition, moves })) === null,
+    });
+  }
+
+  /**
+   * Call the endpoints as `moves` says, at once: in every definition and in
+   * every key's document that names one. Only names change, so no key gains
+   * or loses anything by it. Names that were worked out before (`movesFor`)
+   * are worked out again from the rows changed here, under the one revision
+   * this commits by: two servers that start with one version change them once.
+   */
+  async function moveEndpoints(input: { connectionId: string; moves: EntryMoves }): Promise<void> {
+    const { connectionId } = input;
+    if (input.moves.size === 0) return;
+    await state.ensure(now());
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const revision = await state.read();
+      const at = now();
+      const moves = input.moves.again === undefined ? input.moves : await input.moves.again();
+      if (moves.size === 0) return;
+      const rows = await endpoints.listByConnection(connectionId);
+      const next = movedRows(rows, moves);
+      const changed = next.filter((row, i) => row !== rows[i]);
+      const documents = (await keys.listLiveDerived(connectionId, at)).flatMap((key) => {
+        const before = parseJson(key.scopeDocument);
+        const document = JSON.stringify(movedDocument(before, moves));
+        return document === JSON.stringify(before) ? [] : [{ id: key.id, scopeId: key.scopeId, document }];
+      });
+      const committed = await meta.db.transaction().execute(async (trx) => {
+        if (!(await state.advanceFrom(revision, at, trx))) return false;
+        // Two of them may change places, and a name is held once at every moment: out of the way first.
+        for (const [i, row] of changed.entries()) await endpoints.update(row.id, { ref: `moving-${String(i)}` }, at, trx);
+        for (const row of changed) await endpoints.update(row.id, { ref: row.ref, definition: row.definition }, at, trx);
+        for (const one of documents) await scopes.update(one.scopeId, { document: one.document }, at, trx);
+        return true;
+      });
+      if (!committed) continue;
+      for (const one of documents) deps.invalidate?.(one.id);
+      return;
+    }
+    throw new PublicApiContended('the public API changed under this change of names too many times; try again');
+  }
+
+  /**
    * ENDPOINTS THAT ARE GOING WITH WHAT MADE THEM (an app or an add-on being
    * uninstalled): every live key that grants one loses that grant, and the
    * document it serves is derived again from what is left — a key the owner
@@ -1057,7 +1165,7 @@ export function createEndpointService(deps: EndpointServiceDeps) {
     return out;
   }
 
-  return { checkEndpoint, managedWidening, saveEndpoint, removeEndpoint, renameEndpoint, createKey, scopeLinkIssues, setManagedAccess, narrowManagedAccess, dropEndpointGrants, heldByKey };
+  return { checkEndpoint, managedWidening, movesFor, moveEndpoints, saveEndpoint, removeEndpoint, renameEndpoint, createKey, scopeLinkIssues, setManagedAccess, narrowManagedAccess, dropEndpointGrants, heldByKey };
 }
 
 export type EndpointService = ReturnType<typeof createEndpointService>;

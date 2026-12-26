@@ -37,6 +37,7 @@
  * Pure: no I/O, no import of the schema at run time.
  */
 import type { ColumnRules } from './schema.js';
+import { giveVias, isGiveEffect } from './state-exchange.js';
 import { isChangeEffect, type StateChild, type StateEffect, type States } from './states.js';
 
 /** A column as a shape and an app both declare it. */
@@ -419,8 +420,8 @@ function statesDifferences(want: States, have: States, ownColumns: (childRef: st
   const shapeEffects = (want.effects ?? []).map((effect) => canonical(effect));
   const ownEffects = (have.effects ?? []).filter((effect) => !shapeEffects.includes(canonical(effect)));
   if (!same(want.effects ?? [], (have.effects ?? []).filter((effect) => shapeEffects.includes(canonical(effect))))) out.push('effects is the shape\'s');
-  const through = (effect: StateEffect): string => (isChangeEffect(effect) ? effect.on.change : effect.via);
-  const theirs = ownEffects.filter((effect) => !added.has(through(effect)));
-  if (theirs.length > 0) out.push(`an effect an app adds to a shape's table runs through a link the app added, never ${theirs.map(through).join(', ')}`);
+  const through = (effect: StateEffect): string[] => (isChangeEffect(effect) ? [effect.on.change] : isGiveEffect(effect) ? giveVias(effect) : [effect.via]);
+  const theirs = ownEffects.filter((effect) => through(effect).some((via) => !added.has(via)));
+  if (theirs.length > 0) out.push(`an effect an app adds to a shape's table runs through a link the app added, never ${theirs.flatMap(through).join(', ')}`);
   return out;
 }

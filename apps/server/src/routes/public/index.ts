@@ -70,7 +70,7 @@ import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../priv
 import { forgetChoice, ForgetStepGone, type ForgetChoice, type ForgottenRow } from '../../privacy/forget-choice.js';
 import { filesOf, LET_GO_JOB, letGoOf, noteLetGo, registerLetGoJob, type LetGoDeps } from '../../privacy/let-go.js';
 import { askedToForget, holdsOver, type TouchedRow } from '../../privacy/forget-later.js';
-import { blankOwnCopies, keptOn, ownCopyRows, ownCopyTables, rowsWithFiles } from '../../privacy/forget-copies.js';
+import { blankOwnCopies, clearHandedOver, handedOverRows, keptOn, ownCopyRows, ownCopyTables, rowsWithFiles } from '../../privacy/forget-copies.js';
 import { parcelRowsOfPerson } from '../../privacy/forget-labels.js';
 import { eraseLabelsOfRows } from '../../shipping/labels.js';
 import type { StatusErasure } from '../../status/erased.js';
@@ -136,6 +136,7 @@ import { publicWindows, withPublicWindows } from '../../public-api/moment-window
 import { timedRefusal } from '../../public-api/timed-refusals.js';
 import { announceEffects, effectsOf } from '../../states/effects.js';
 import { tellPostings } from '../../ledgers/announce.js';
+import { forgetNotesOf } from '../../ledgers/shared-notes.js';
 import { publicLedgerRefusal, publicPostings, cardMiss } from './ledger-refusals.js';
 import { askedFor, prepareValues } from '../../public-api/values.js';
 import { publishPublicWrite } from '../../public-api/publish.js';
@@ -2586,6 +2587,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * the page then starts the code step. Nothing about any row is said.
      */
     if (resource.level === 'verified' && ok.session !== null && ok.session.level !== 'verified' && opts.bypassClaimGate !== true) {
+      // A create for a proved address says nothing to anybody who proved none, not even that it is there.
+      if (resource.heldBy !== undefined && action !== 'read') {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return null;
+      }
       fail(reply, 403, 'PUBLIC_CLAIM_LEVEL', 'Confirm the code we emailed you first.');
       return null;
     }
@@ -2595,7 +2601,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * answer an unknown ref gets, and never every row.
      */
     let provedAddress: string | null = null;
-    if (resource.heldBy !== undefined) {
+    // Or the rows that hang on one of them: the parent is read by that address, and so are they.
+    const heldParent = parentOf(resource) === null ? undefined : ok.key.scope.byRef.get(parentOf(resource)!.ref);
+    if (resource.heldBy !== undefined || heldParent?.heldBy !== undefined) {
       const address = provedAddressOf(ok.key.scope, ok.session, await claimedRowOf(ok), addressSecret);
       if (address === null) {
         fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
@@ -2616,7 +2624,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'The resource is unavailable.');
       return null;
     }
-    const held = provedAddress === null ? null : rowsOfAddress(resource, table, provedAddress, ok.key.scope.timezone);
+    const held = provedAddress === null || resource.heldBy === undefined ? null : rowsOfAddress(resource, table, provedAddress, ok.key.scope.timezone);
+    let addressed: RecordFilter | null = null;
+    if (provedAddress !== null && heldParent?.heldBy !== undefined) {
+      try {
+        addressed = rowsOfAddress(heldParent, view.table(heldParent.table), provedAddress, ok.key.scope.timezone);
+      } catch {
+        // The parent's table is gone: nothing is reached below, and the answer is the one 404.
+      }
+    }
     /*
      * Rows visible with a parent: reachable only while every parent up the
      * chain is, for this session — else the one 404, the same answer as an
@@ -2624,7 +2640,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      */
     // Whether the parent's own gate lets the person in is asked below, once the database answers: until then, only the way there.
     const parentGate = parentOf(resource)?.holds === true ? ok.key.scope.byRef.get(parentOf(resource)!.ref) : undefined;
-    let visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view, ...(parentGate === undefined ? {} : { held: { kind: 'full' } }) });
+    let visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view, addressed, ...(parentGate === undefined ? {} : { held: { kind: 'full' } }) });
     if (!visibility.reachable) {
       fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
       return null;
@@ -2652,7 +2668,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      */
     let switchedOff = false;
     if (action !== 'read') {
-      const unsigned = ok.session === null || resource.claim === null;
+      const unsigned = ok.session === null || (resource.claim === null && resource.heldBy === undefined);
       for (const setting of resource.requireSetting) {
         if (setting.when === 'anonymous' && !(unsigned && (action === 'create' || action === 'batch'))) continue;
         if (!(await switches.isOn(ok.key.connectionId, setting.table, setting.column, setting.in))) {
@@ -2721,7 +2737,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
         return null;
       }
-      visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view, held: parentHolding });
+      visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view, addressed, held: parentHolding });
       if (!visibility.reachable) {
         fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         return null;
@@ -2743,6 +2759,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       dialect,
       /** What the person holds, on an entry open only to holders: a create's row must be one of it. */
       holding,
+      /** The address this session proved, on an entry read by it or that adds rows for it (`heldBy`). */
+      provedAddress,
       /** What gave the person these rows: a membership's first access is told by it. */
       gave: holding ?? parentHolding,
       holdsOf,
@@ -3816,7 +3834,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const place = (at: TreePath) => at.join('\u0000');
 
       // The root: the columns the guest may write, the entry's defaults, the claim.
-      const values = prepareValues(resource, body.values, ok.session, 'create', dialect, table.columns);
+      const values = prepareValues(resource, body.values, ok.session, 'create', dialect, table.columns, found.provedAddress);
       if (values === null) return refused();
       // On an entry open only to holders, the row made is one of theirs (a class their plan covers).
       if (found.holding !== null && !holdingRow(found.holding, values)) return fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
@@ -3967,9 +3985,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       /** The rows a create under the same retry key stored, read on `db`, or null. */
       const replay = async (db: Kysely<SourceDatabase>): Promise<TreeReplay | null> => {
         if (retryKey === null || keyColumn === null) return null;
-        const found = (await db.selectFrom(table.id).selectAll().where(db.dynamic.ref(keyColumn), '=', retryKey as never).limit(1).executeTakeFirst()) as Row | undefined;
-        if (found === undefined) return null;
-        const rows: TreeWritten[] = [{ node: { ...root, children: [] }, record: found }];
+        const made = (await db.selectFrom(table.id).selectAll().where(db.dynamic.ref(keyColumn), '=', retryKey as never).limit(1).executeTakeFirst()) as Row | undefined;
+        if (made === undefined) return null;
+        // A row added for a proved address replays to that address alone: another person's key finds nothing of theirs.
+        if (resource.heldBy !== undefined && made[resource.heldBy] !== found.provedAddress) return null;
+        const rows: TreeWritten[] = [{ node: { ...root, children: [] }, record: made }];
         const below = async (declared: Readonly<Record<string, Omit<ScopeChild, 'children'> & { children?: ScopeChild['children'] }>>, parent: Row, parentTable: ResolvedTable, prefix: TreePath) => {
           for (const [name, child] of Object.entries(declared)) {
             const childTable = tableOf(child.table);
@@ -3986,8 +4006,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             }
           }
         };
-        await below(Object.fromEntries(lists), found, table, []);
-        return { root: found, rows };
+        await below(Object.fromEntries(lists), made, table, []);
+        return { root: made, rows };
       };
 
       /**
@@ -4446,6 +4466,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           'create',
           found.dialect,
           found.table.columns,
+          found.provedAddress,
         );
         if (values === null) {
           return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That column is not writable here.');
@@ -9227,7 +9248,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         await deps.peopleConsent?.withdrawOnForget({ connectionId: ok.key.connectionId, view: found.view, table: found.table, row, columns: forget.columns });
         // The app's word: their copies on the rows linked to them go in the same transaction as their own row. Without it, only a copy marked to go in any case.
         const ownCopies = found.table.primaryKey.length === 1 ? await ownCopyTables(meta, ok.key.connectionId, found.view, found.table, forget.copies === true) : [];
-        const erasedName = ownCopies.length === 0 ? '' : await erasedNameOf(meta);
+        // …and what an add-on was handed of them, by the same word.
+        const handing = forget.copies === true && found.table.primaryKey.length === 1;
+        const erasedName = ownCopies.length === 0 && !handing ? '' : await erasedNameOf(meta);
+        const handedOver = async (db: Kysely<SourceDatabase>) => (handing ? handedOverRows({ meta, connectionId: ok.key.connectionId, db, dialect: found.dialect, view: found.view, person: found.table, row, erasedName }) : []);
         // What they still hold on an add-on's table (a pack, a gift card): emptied if its value has ended, kept and marked if not (`privacy/held-values.ts`).
         const heldTables = found.table.primaryKey.length === 1 ? await holderTablesOn(meta, ok.key.connectionId, found.view) : [];
         const heldAddress = heldTables.length === 0 ? null : provedAddressOf(ok.key.scope, session, row, addressSecret);
@@ -9235,20 +9259,24 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         let heldKept = 0;
         // Their files on those rows, and on their own: written down before the write stands, as a choice's are.
         const own: ForgottenRow = { table: found.table, key: rowKeyOf(found.table, row), before: row, emptied: [...forget.columns] };
-        const noted = rowsWithFiles([own, ...(await ownCopyRows(found.db, found.dialect, ownCopies, personKey, erasedName))]);
+        const noted = rowsWithFiles([own, ...(await ownCopyRows(found.db, found.dialect, ownCopies, personKey, erasedName)), ...(await handedOver(found.db))]);
         if (noted.length > 0) await coming(noted);
         let blanked: ForgottenRow[] = [];
         let left: ForgottenRow[] = [];
+        let gone: { table: ResolvedTable; row: Row }[] = [];
         try {
           await writes.update({
             target: { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone },
             pk,
             values,
-            ...(ownCopies.length === 0 && heldNames === null && chosen === null
+            ...(ownCopies.length === 0 && heldNames === null && chosen === null && !handing
               ? {}
               : {
                   inside: async (db: Kysely<SourceDatabase>) => {
-                    blanked = await blankOwnCopies(db, found.dialect, ownCopies, personKey, erasedName);
+                    // Read before their own copies are emptied, which say whose each row is.
+                    const handed = await handedOver(db);
+                    gone = handed.flatMap((one) => (one.whole ? [{ table: one.table, row: one.before }] : []));
+                    blanked = [...(await blankOwnCopies(db, found.dialect, ownCopies, personKey, erasedName)), ...(await clearHandedOver(db, handed))];
                     if (chosen !== null) left = await chosen.inside(db);
                     if (heldAddress !== null && heldNames !== null) {
                       const asker = { address: heldAddress, key: installedCustomerKey(ok.key.connectionId, heldAddress), person: { table: found.table, key: row[found.table.primaryKey[0]!] } };
@@ -9283,6 +9311,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
          */
         await sessions.endBySubject(person.subject, 'forgotten', now);
         await letGo(left);
+        await forgetNotesOf(meta, ok.key.connectionId, gone, (fields, message) => request.log.warn(fields, message));
         // The files alone: the calendars and the log hear of these rows below.
         const filed = rowsWithFiles([own, ...blanked]);
         await letGoOf({ ...letGone, calendars: undefined }, ok.key.connectionId, filed, await filesOf(meta, ok.key.connectionId, filed));

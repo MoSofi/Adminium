@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { NO_CURRENCY, settleChain } from '../src/crud/write-service.js';
 import { applyReplay, openYears } from '../src/leave/apply.js';
+import { withNamedLocks } from '../src/crud/capacity/locks.js';
 import { createLeaveRuntime } from '../src/leave/runtime.js';
 import type { LeaveDb, LeaveRuntime } from '../src/leave/types.js';
 import { LEGS, said, type Reply } from './whole-server.helpers.js';
@@ -67,6 +68,7 @@ for (const [dialect, available] of LEGS) {
         queueIn: (db, input) => box.queueKindIn(db, input),
         settleOn: (db, d) => (starts) => settleChain(db as LeaveDb, d, starts, NO_CURRENCY, { cap: 'strict' }),
         now: () => now,
+        handOver: ({ target, locks, run }) => withNamedLocks(target, locks, (db) => run(db, { changing: () => Promise.resolve(), removing: () => Promise.resolve() })),
       });
     }, 120_000);
     afterAll(async () => {

@@ -97,7 +97,7 @@ export type SourceKind =
   /** The customer surfaces their address was invited to. */
   | 'surface-invites';
 
-export type KeptByLawReason = 'tax' | 'health' | 'contract' | 'safety';
+export type KeptByLawReason = 'tax' | 'health' | 'contract' | 'safety' | 'working-time';
 
 export interface FoundSource {
   id: string;

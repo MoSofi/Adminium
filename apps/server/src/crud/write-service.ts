@@ -89,7 +89,7 @@ import { sql, type DeleteQueryBuilder, type DeleteResult, type Kysely, type Upda
 import type { Dialect } from '@adminium/engine';
 import type { TablePrivileges } from '@adminium/engine/adapter';
 
-import { isChangeEffect, normalizedText, rollupValue, type MoveEffect } from '@adminium/manifest';
+import { giveVias, givingOf, isChangeEffect, isGiveEffect, isMoveEffect, normalizedText, rollupValue, type GiveEffect } from '@adminium/manifest';
 
 import { AppError, ConflictError, ForbiddenError, ValidationFailedError, PostingRefusedError } from '../errors.js';
 import type { StateLink } from '../connections/effective-schema.js';
@@ -103,7 +103,9 @@ import { applyTotals, engineReviewValues, hiddenHasReason, recountTotals, refuse
 import { capacityLockNames, touchesCapacity } from './capacity/judge.js';
 import { batchNeedsGuard, judgeRows, withLimitLocks } from './capacity/door.js';
 import { isKeptBusyTable } from './booking-busy.js';
-import { bookingColumn, bookingCounts, lockDays, bookingLockName, bookingLocks, bookingNeed, bookingRefusal, checkBooking, sameDays, touchesBooking, withBookingLock } from './booking-guard.js';
+import { ExchangeForbidden, givenChanges, givesFor, handsOver } from './exchange.js';
+import type { MoverMayChange, PersonReads } from './mover.js';
+import { bookingColumn, bookingCounts, isPlain, lockDays, bookingLockName, bookingLocks, bookingNeed, bookingRefusal, checkBooking, sameDays, touchesBooking, withBookingLock } from './booking-guard.js';
 import { mayRaiseRevision, raisedRevision } from './booking-revision.js';
 import { decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields, stampsAfterFormulas, stampsAfterSettle, type DecideContext } from './decide.js';
 import { judgeChangeGuards } from './change-guards.js';
@@ -143,7 +145,7 @@ import { withoutMatched } from './link-by.js';
 import { claimsNumbers, insertNumbered, numberLockName, prepareNumbers, seriesOf, withSeriesLocks } from './gapless.js';
 import { defaultOfColumn, fillFromElsewhere, fillLinksFromElsewhere, settingsReaderOn, type RuleSettingsStore } from './rule-settings.js';
 import { attachSeals, sealRows, sealsOf, type WriteSeals } from './seal.js';
-import { attachExpect, attachGuard, createdBy, dayOf, deleteRefusal, expectOf, guardOf, guardedDelete, holdLinkedFirst, holdParentsFirst, instantOf, guardedInsert, guardedUpdate, movesParentsOnCreate, rowMoved, StateMoveRefused, supersedesOnCreate, tiedToStates, type ClearColumns, type EffectWriter, type EffectWritten } from './states.js';
+import { attachExpect, attachGuard, createdBy, dayOf, deleteRefusal, expectOf, guardOf, guardedDelete, holdLinkedFirst, holdParentsFirst, instantOf, guardedInsert, guardedUpdate, movesParentsOnCreate, rowMoved, StateMoveRefused, supersedesOnCreate, tiedToStates, type ClearColumns, type EffectWriter, type EffectWritten, type GivingWriter, type StateGuard } from './states.js';
 import { attachWindows, holds, statesReadClock, waitVias, type StateWindow } from './state-conditions.js';
 import { momentVias } from './moments.js';
 import { refuseUnbuiltTable, RuleNotBuiltError } from './unbuilt-rules.js';
@@ -1738,10 +1740,25 @@ export interface PostRecordInput {
   mapError?: ((error: unknown) => never) | undefined;
   /** Plan what a receipt nobody planned stands for (a save let through while the add-on could not answer), rather than start anything. */
   catchUp?: boolean | undefined;
+  /** A person asks for what produced nothing to be worked out again: `post` alone, and only while the row stands at its point. */
+  again?: boolean | undefined;
   /** Give back only what these receipts (by id) still keep until a time: the timed release, which read them a moment before. */
   kept?: readonly (string | number)[] | undefined;
   /** What the phase did, with the row it was run for — once it committed. Not called when there was nothing to do. */
   announce: (row: Row, postings: PostedOutcome[]) => Promise<void>;
+}
+
+/** Work whose changes of one table hand something on: see `handOver` of the service. */
+export interface HandOverInput<T> {
+  /** The table whose rows are changed. */
+  target: WriteTarget;
+  context: WriteContext;
+  /** The names the work itself stands on, taken with the add-on's in one call. */
+  locks: readonly NamedLock[];
+  /** Tells of each row by its key before it is changed or removed. May be run again: an undone try leaves nothing. */
+  run: (db: Kysely<SourceDatabase>, touched: { changing: (pk: Row) => Promise<void>; removing: (pk: Row) => Promise<void> }) => Promise<T>;
+  /** What was handed on, once it committed. */
+  announce: (postings: PostedOutcome[]) => Promise<void>;
 }
 
 export interface DeleteRecordInput {
@@ -1940,6 +1957,12 @@ export interface RecordWriteService {
    * has already seen writes nothing. Answers what it did.
    */
   post(input: PostRecordInput): Promise<PostedOutcome[]>;
+  /**
+   * Work on rows of one table by statements that are no save of this service
+   * (a leave run), with what each changed row hands to an add-on run on the
+   * same transaction, under the same locks, as a save of that row would.
+   */
+  handOver<T>(input: HandOverInput<T>): Promise<T>;
   /**
    * The rules of a table's code columns as a write makes codes by them: with
    * the words a made code may not start with, read from what is installed now.
@@ -2204,6 +2227,14 @@ export interface WriteServiceOptions {
    * shown to hold the role.
    */
   rolesOf?: ((actor: WriteActor | null) => Promise<ReadonlySet<string> | 'any'>) | undefined;
+  /**
+   * Whether whoever writes could change a row of another table themselves,
+   * for a move that hands a value over to it (`crud/mover.ts`). Without it,
+   * such a move is refused: nobody can be shown to have the right.
+   */
+  moverMayChange?: MoverMayChange | undefined;
+  /** Whether a signed-in person may read a row (`mover.ts`): who may name a voucher that has no holder. Absent, nobody may. */
+  personReads?: PersonReads | undefined;
   /**
    * Whether something after the write compares a table's rows before and
    * after (an app's email queued when a column changes to a value): an
@@ -3452,6 +3483,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           (action === 'update' && (rules.states?.effects?.length ?? 0) > 0) || (action === 'create' && !history && movesOnCreate(target.table))
             ? effectWriter(target, context, clock)
             : undefined,
+        ...(action === 'update' && !history && handsOver(target.table) ? { giving: givingWriter(target, context, clock) } : {}),
         ...(renewing === undefined ? {} : { renewing }),
         // A move that waits for no payment on its way asks, on the row as held.
         ...(action === 'update' && opts.paymentInFlight !== undefined && waitsForNoPayment(rules)
@@ -3491,18 +3523,29 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     link: StateLink,
     key: unknown,
     column: string,
-    state: string,
+    /** The state it moves to; none, for a row that is handed a value and stays where it is. */
+    state: string | undefined,
     /** The row as the caller holds it: read past a snapshot that may not see it (see `EffectWriter`). */
     held?: Row,
+    /** What it is handed (`exchange`, `hand`): the column, and every value it gets, its new state among them. */
+    given?: { column: string; values: Row },
   ): Promise<PreparedEffect | null> {
+    const sets: Row = given?.values ?? { [column]: state };
     const moved = await withRights({ ...from, table: from.view.table(link.table), db, rights: undefined });
     const rules = rulesOf(moved);
     const effective = moved.table.table;
+    // An add-on is asked about a save that names what it checks, and cannot be asked within another row's write.
+    const gives = given === undefined ? [] : Object.keys(given.values);
     const kept =
-      rules?.booking !== undefined ||
+      (rules?.check !== undefined && gives.includes(rules.check.design)) ||
+      (rules?.checkParents ?? []).some((parent) => gives.includes(parent.via) || gives.includes(parent.feature)) ||
+      // (A plain rule's lock, one resource at a time, is named by a write that hands a value over: `givenRows`.)
+      (rules?.booking !== undefined && (given === undefined || !isPlain(rules.booking))) ||
+      // Rows changed through a door of their own alone.
+      (given !== undefined && [effective?.leave, effective?.desk, effective?.book].some((word) => word !== undefined)) ||
       (effective?.stateParents?.length ?? 0) > 0 ||
       // A chain: the state this sets is one the moved row's own effects start from. (A table with effects is still moved to any other state.)
-      (effective?.states?.effects ?? []).some((their) => !isChangeEffect(their) && their.on.to === state) ||
+      (effective?.states?.effects ?? []).some((their) => (isChangeEffect(their) ? given !== undefined && their.on.change === given.column : their.on.to === state)) ||
       // Its move may wait only for its own row: the rows it would read are taken after this write's own.
       Object.values(effective?.states?.moves ?? {}).some((list) =>
         list.some((move) => typeof move === 'object' && move.to === state && waitVias(move.requires).length > 0),
@@ -3510,13 +3553,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // Nor be judged late by a time read through another row, for the same reason.
       (effective?.states?.late ?? []).some((late) => late.to === state && momentVias(late.moment).length > 0);
     if (kept) {
-      throw new StateMoveRefused(`A move of ${from.table.name} cannot move a ${moved.table.name} row too: that table keeps a booking guard or a parent, or its move waits for another row.`, {
+      throw new StateMoveRefused(`A move of ${from.table.name} cannot move a ${moved.table.name} row too: that table keeps a booking guard or a parent, an add-on checks what it is given, or its move waits for another row.`, {
         column,
         to: state,
         effect: moved.table.name,
       });
     }
-    const declared: WriteContext = { ...context, declared: { to: state } };
+    const declared: WriteContext = { ...context, declared: state === undefined ? undefined : { to: state } };
     // A table a hook watches is not moved this way: its hooks could not run inside this write.
     const hooks = current();
     if ((await hooks.wants('before', 'update', moved, declared)) || (await hooks.wants('after', 'update', moved, declared))) {
@@ -3531,9 +3574,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const before = held ?? (await fetchByPk(db, moved.table, pk)) ?? null;
     if (before === null) return null;
     // A row moved by another row's move posts nothing: a move that would is made on its own.
-    await refuseBatch({ target: { ...moved, db }, rules, action: 'update', context: { ...context, origin: context.origin === 'import' ? 'bulk' : context.origin }, rows: [{ values: { [column]: state }, record: before }], effect: moved.table.name });
+    await refuseBatch({ target: { ...moved, db }, rules, action: 'update', context: { ...context, origin: context.origin === 'import' ? 'bulk' : context.origin }, rows: [{ values: sets, record: before }], effect: moved.table.name });
     const zone = await zoneFor(rules, moved);
-    let values = await prepareValues(rules, 'update', moved, declared, { [column]: state }, clock.startedAt);
+    let values = await prepareValues(rules, 'update', moved, declared, sets, clock.startedAt);
     values = await decideRow(rules, 'update', values, before, decideContext(moved, declared, stampNow(clock), zone, await peopleDecide(rules, moved, declared)));
     values = await formulate(rules, 'update', moved, values, before, declared.origin);
     values = await daysAfterFormulas(rules, 'update', moved, declared, values, before, clock, zone);
@@ -3553,7 +3596,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     // A move's effects, and a changed link's (the rows on both sides of it).
     const vias = [
       ...(Object.prototype.hasOwnProperty.call(values, states.column)
-        ? (states.effects ?? []).flatMap((e) => (!isChangeEffect(e) && sameValue(values[states.column], e.on.to) ? [e.via] : []))
+        ? (states.effects ?? []).flatMap((e) => (isChangeEffect(e) || !sameValue(values[states.column], e.on.to) ? [] : isGiveEffect(e) ? giveVias(e) : [e.via]))
         : []),
       ...(states.effects ?? []).flatMap((e) => (isChangeEffect(e) && Object.prototype.hasOwnProperty.call(values, e.on.change) ? [e.on.change] : [])),
     ];
@@ -3605,13 +3648,57 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
     }
     if (!Object.prototype.hasOwnProperty.call(values, states.column)) return out;
-    for (const effect of (states.effects ?? []).filter((e): e is MoveEffect => !isChangeEffect(e) && sameValue(to, e.on.to))) {
+    for (const effect of (states.effects ?? []).filter(isMoveEffect).filter((e) => sameValue(to, e.on.to))) {
       const link = (target.table.table?.stateLinks ?? []).find((candidate) => candidate.via === effect.via);
       const key = { ...stored, ...values }[effect.via];
       if (link === undefined || key === null || key === undefined) continue;
       const [column, state] = Object.entries(effect.set)[0]!;
       const prepared = await prepareEffect(db, target, context, clock, link, key, column, String(state));
       if (prepared !== null && !sameValue(prepared.before[column], state)) out.push(prepared);
+    }
+    // The rows it hands a value over to, as they would stand.
+    if (!sameValue(to, stored[states.column])) {
+      const next = { ...stored, ...values };
+      for (const effect of givesFor(target.table, next, to)) out.push(...(await givenRows(db, target, context, clock, effect, next, async (link, key) => (await fetchByPk(db, target.view.table(link.table), { [link.key]: key })) ?? null)));
+    }
+    return out;
+  }
+
+  /** Whether an effect's row needs a lock named before the write: a limit it counts in, or a resource it takes for a time. */
+  const needsNamedLock = (rules: TableRules | null): boolean => keepsLimits(rules) || rules?.booking !== undefined;
+
+  /**
+   * The rows one give effect changes, prepared as an effect's row is, once
+   * each is found to hold what the moving row says and whoever makes the move
+   * could make the change themselves (`crud/exchange.ts`, `crud/mover.ts`).
+   */
+  async function givenRows(db: Db, target: WriteTarget, context: WriteContext, clock: WriteClock, effect: GiveEffect, row: Row, rowOf: (link: StateLink, key: unknown) => Promise<Row | null> | Row | null): Promise<PreparedEffect[]> {
+    const { column } = givingOf(effect);
+    const about = (link: StateLink, key: unknown) => (error: unknown) => {
+      throw refusedOn(error, link.table, { column: link.key, value: key });
+    };
+    const refines = new Map<string, PreparedEffect['refine']>();
+    const changes = await givenChanges(
+      target.table,
+      effect,
+      row,
+      rowOf,
+      async ({ link, key, before, values }) => {
+        const theirs: WriteTarget = { ...target, table: target.view.table(link.table), db };
+        // A service built with nobody to ask knows of no right: refused, as a role's move is. So is a visitor's write,
+        // whoever it is written down as.
+        const answer = opts.moverMayChange === undefined ? { refused: 'no-update' as const } : await opts.moverMayChange(theirs, context.origin === 'public' ? null : context.actor, { pk: { [link.key]: key }, before, values }).catch(about(link, key));
+        if (answer.refused !== null) {
+          throw new ExchangeForbidden(`This move changes a ${theirs.table.name} row too, and that one is not yours to change.`, { column: link.via, reason: answer.refused });
+        }
+        refines.set(link.via, answer.refine as PreparedEffect['refine']);
+      },
+      (link) => target.view.table(link.table).table?.states?.column,
+    );
+    const out: PreparedEffect[] = [];
+    for (const { link, key, before, values, state } of changes) {
+      const prepared = await prepareEffect(db, target, context, clock, link, key, column, state, before, { column, values }).catch(about(link, key));
+      if (prepared !== null) out.push({ ...prepared, via: link.via, refine: refines.get(link.via) });
     }
     return out;
   }
@@ -3692,52 +3779,113 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     return async (db, link, key, column, state, guard, stored) => {
       const prepared = await prepareEffect(db, target, context, clock, link, key, column, state, stored);
       if (prepared === null) return null;
-      const { rules, pk, before, checked } = prepared;
-      const within: WriteTarget = { ...prepared.target, db };
-      const quote = guard.quote === true;
-      if (quote) quoteOnly(checked);
-      if (keepsLimits(rules)) {
-        try {
-          await judgeCapacity(db, [{ target: within, pk, row: { ...before, ...checked }, before, values: checked }], { clock, origin: context.origin, mode: quote ? 'dry' : 'save' });
-        } catch (error) {
-          // A write that named no lock for it (a bulk edit, an import) cannot hold the pools this row counts in.
-          if (error instanceof LockMoved && guard.effectsNamed !== true) throw new GuardedBatchError(within.table.name);
-          throw error;
-        }
-      }
-      // Rows that follow what it moves (a room's tasks, its state copied in): brought into step in the same write,
-      // taken after the row itself as a single change takes them; refused by name first when the role may not write them.
-      const following = followsFrom(rules, checked) && movedFollows(rules, { ...before, ...checked }, before).length > 0;
-      if (quote) {
-        // Judged as its statement judges it — its move, its lock — and written nowhere.
-        await guardedUpdate(db, within.dialect, within.table, checked, pk, async () => 1);
-        if (following) await followAndSettle(within, rules, before, { ...before, ...checked }, currencyFor(within), 'dry');
-        return { table: link.table, pk, before, after: { ...before, ...checked } };
-      }
-      if (following) await refuseUngrantedFollow(within, rules);
-      const currency = currencyFor(within);
-      // The totals it climbs into move only when it writes what they read; its own balances when it writes theirs.
-      const rolls = movesTotal(rules, rules?.rollupsInto ?? [], checked);
-      if (rolls) await refuseUngrantedChain(within, rules?.rollupsInto ?? []);
-      const held = rolls ? await holdParents(rules, within, [{ record: { ...before, ...checked }, before }], currency) : undefined;
-      const ownMoved = movedBalances(rules, checked, before);
-      const ownBefore = ownMoved.some((balance) => balance.cappedBy.length > 0) ? await holdOwn(rules, within, pk, ownMoved, currency) : undefined;
-      const count = await updateRows(db, within.dialect, within.table, checked, pk);
-      if (count === 0) return null;
-      let after = (await fetchByPk(db, within.table, pk)) ?? null;
-      if (following && after !== null) {
-        await followAndSettle(within, rules, before, after, currency, 'save', true, undefined, context);
-        after = (await fetchByPk(db, within.table, pk)) ?? null;
-      }
-      if (rolls || ownMoved.length > 0) {
-        if (rolls) await settleRows(rules, within, [{ record: after, before }], currency, held, { context, clock });
-        if (ownMoved.length > 0) await settleOwn(rules, within, 'update', after, checked, currency, ownBefore);
-        const sealing = sealsOf(checked);
-        if (sealing !== undefined) await sealRows(db, within.table, pk, sealing, writeSeals);
-        after = (await fetchByPk(db, within.table, pk)) ?? null;
-      }
-      return { table: link.table, pk, before, after };
+      return (await writeEffects(db, [prepared], guard, context, clock))[0] ?? null;
     };
+  }
+
+  /** Changes the rows a move hands a value over to, all judged before the first is written (see `GivingWriter`). */
+  function givingWriter(target: WriteTarget, context: WriteContext, clock: WriteClock): GivingWriter {
+    return async (db, row, to, rowOf, guard) => {
+      const out: EffectWritten[] = [];
+      for (const effect of givesFor(target.table, row, to)) {
+        out.push(...(await writeEffects(db, await givenRows(db, target, context, clock, effect, row, (link, key) => out.filter((e) => e.table === link.table && sameValue(e.pk[link.key], key)).at(-1)?.after ?? rowOf(link, key)), guard, context, clock)));
+      }
+      return out;
+    };
+  }
+
+  /**
+   * The rows one effect moves, all of one table, judged and written: what
+   * needs a lock (a limit, a resource taken for a time) is judged for all of
+   * them before the first statement, as they will stand together — two people
+   * who exchange their shifts never clash with each other — and the totals
+   * they climb into are settled once all are in.
+   */
+  async function writeEffects(db: Db, prepared: readonly PreparedEffect[], guard: StateGuard, context: WriteContext, clock: WriteClock): Promise<EffectWritten[]> {
+    const [first] = prepared;
+    if (first === undefined) return [];
+    const { rules } = first;
+    const within: WriteTarget = { ...first.target, db };
+    const table = within.table.id;
+    const quote = guard.quote === true;
+    const about = (one: PreparedEffect) => (error: unknown): never => {
+      // A row that moves by itself is named by whoever set the effect off (`states.ts`).
+      throw one.via === undefined ? error : refusedOn(error, table, { column: Object.keys(one.pk)[0]!, value: Object.values(one.pk)[0] });
+    };
+    if (quote) for (const one of prepared) quoteOnly(one.checked);
+    const merged = (one: PreparedEffect): Row => ({ ...one.before, ...one.checked });
+    if (keepsLimits(rules)) {
+      try {
+        await judgeCapacity(db, prepared.map((one) => ({ target: within, pk: one.pk, row: merged(one), before: one.before, values: one.checked })), { clock, origin: context.origin, mode: quote ? 'dry' : 'save' });
+      } catch (error) {
+        // A write that named no lock for it (a bulk edit, an import) cannot hold the pools this row counts in.
+        if (error instanceof LockMoved && guard.effectsNamed !== true) throw new GuardedBatchError(within.table.name);
+        throw error;
+      }
+    }
+    const booking = rules?.booking;
+    if (booking !== undefined) {
+      for (const one of prepared) {
+        const need = bookingNeed(booking, one.checked, one.before);
+        if (need === null) continue;
+        if (!quote) {
+          const held = heldNames(db);
+          if (!lockDays(booking, merged(one), within.timezone ?? 'UTC').every((day) => held.has(bookingLockName(within, day)))) {
+            if (guard.effectsNamed !== true) throw new GuardedBatchError(within.table.name);
+            throw new LockMoved('booking day');
+          }
+        }
+        // The other rows of the same exchange are left out: they let go of the time this one takes.
+        const apart = prepared.filter((other) => other !== one).map((other) => other.before);
+        await checkBooking(booking, { ...within, origin: context.origin }, { row: merged(one), before: one.before, need, now: new Date(), apart }).catch(about(one));
+      }
+    }
+    // Rows that follow what it moves (a room's tasks, its state copied in): brought into step in the same write,
+    // taken after the row itself as a single change takes them; refused by name first when the role may not write them.
+    const following = new Set(prepared.filter((one) => followsFrom(rules, one.checked) && movedFollows(rules, merged(one), one.before).length > 0));
+    if (quote) {
+      const out: EffectWritten[] = [];
+      for (const one of prepared) {
+        // Judged as its statement judges it — its move, its lock — and written nowhere.
+        await guardedUpdate(db, within.dialect, within.table, one.checked, one.pk, async () => 1).catch(about(one));
+        if (following.has(one)) await followAndSettle(within, rules, one.before, merged(one), currencyFor(within), 'dry');
+        out.push({ table, pk: one.pk, before: one.before, after: merged(one) });
+      }
+      return out;
+    }
+    if (following.size > 0) await refuseUngrantedFollow(within, rules);
+    const currency = currencyFor(within);
+    // The totals it climbs into move only when it writes what they read; its own balances when it writes theirs.
+    const rolling = prepared.filter((one) => movesTotal(rules, rules?.rollupsInto ?? [], one.checked));
+    if (rolling.length > 0) await refuseUngrantedChain(within, rules?.rollupsInto ?? []);
+    const held = rolling.length > 0 ? await holdParents(rules, within, rolling.map((one) => ({ record: merged(one), before: one.before })), currency) : undefined;
+    const written: { one: PreparedEffect; ownMoved: ReturnType<typeof movedBalances>; ownBefore: Row | undefined; after: Row | null }[] = [];
+    for (const one of prepared) {
+      const ownMoved = movedBalances(rules, one.checked, one.before);
+      const ownBefore = ownMoved.some((balance) => balance.cappedBy.length > 0) ? await holdOwn(rules, within, one.pk, ownMoved, currency) : undefined;
+      const count = await updateRows(db, within.dialect, within.table, one.checked, one.pk, one.refine).catch(about(one));
+      if (count === 0) {
+        if (one.via === undefined) continue;
+        // Out of the mover's reach since it was looked at, or gone: a hand-over is all of its rows or none.
+        throw new ExchangeForbidden(`This move changes a ${within.table.name} row too, and that one is not yours to change.`, { column: one.via, reason: 'not-reached' });
+      }
+      written.push({ one, ownMoved, ownBefore, after: (await fetchByPk(db, within.table, one.pk)) ?? null });
+    }
+    for (const row of written) {
+      if (!following.has(row.one) || row.after === null) continue;
+      await followAndSettle(within, rules, row.one.before, row.after, currency, 'save', true, undefined, context);
+      row.after = (await fetchByPk(db, within.table, row.one.pk)) ?? null;
+    }
+    const settling = written.filter((row) => rolling.includes(row.one));
+    if (settling.length > 0) await settleRows(rules, within, settling.map((row) => ({ record: row.after, before: row.one.before })), currency, held, { context, clock });
+    for (const row of written) {
+      if (!settling.includes(row) && row.ownMoved.length === 0) continue;
+      if (row.ownMoved.length > 0) await settleOwn(rules, within, 'update', row.after, row.one.checked, currency, row.ownBefore);
+      const sealing = sealsOf(row.one.checked);
+      if (sealing !== undefined) await sealRows(db, within.table, row.one.pk, sealing, writeSeals);
+      row.after = (await fetchByPk(db, within.table, row.one.pk)) ?? null;
+    }
+    return written.map((row) => ({ table, pk: row.one.pk, before: row.one.before, after: row.after }));
   }
 
   /**
@@ -4394,6 +4542,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     /** The row as read: held, inside the write. */
     before: Row;
     checked: CheckedRow;
+    /** The link it was handed a value through (`givenRows`), and the mover's reach its statement still holds it to. */
+    via?: string | undefined;
+    refine?: ((query: AnyUpdate) => AnyUpdate) | undefined;
   }
 
   interface PreparedCreate {
@@ -4762,6 +4913,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     zone: async (target) => target.timezone ?? (await opts.timezoneOf?.(target.connectionId)) ?? 'UTC',
     customerKey: opts.customerKey,
     rolesOf: opts.rolesOf,
+    personReads: opts.personReads,
   });
 
   /*
@@ -4789,6 +4941,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     changes?: 'uses' | 'lines' | undefined;
     /** The row is money given back from the order: its price is not moved — what the refund comes to is decided. */
     refund?: boolean | undefined;
+    /** The typed code this save moves here from another order, or from none, by its key: what it holds, this order never took. */
+    came?: { column: string; key: string } | undefined;
   }
 
   /**
@@ -4869,7 +5023,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (input.quote !== true && key !== null && key !== undefined && !names.has(`${parent.order}|${String(key)}`)) throw new LockMoved('order');
       }
       // A change that repeats what the row holds moves no price: nobody is asked, and an order whose price stands refuses nothing.
-      if (moving.length > 0) out.push({ for: one.order, key: one.key, stood: one.stood, touches: true, settled: one.settled, changes: changes(moving), refund: givesBack(moving) });
+      const pk = input.target.table.primaryKey[0];
+      const came = pk !== undefined && now !== null && moving.some((parent) => parent.as === 'codes' && String(now[parent.via] ?? '') !== String(one.key)) ? { column: pk, key: String(now[pk]) } : undefined;
+      if (moving.length > 0) out.push({ for: one.order, key: one.key, stood: one.stood, touches: true, settled: one.settled, changes: changes(moving), refund: givesBack(moving), came });
     }
     return out;
   }
@@ -4892,7 +5048,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const result =
         one.refund === true
           ? await adjuster.refund(db, { for: one.for, key: one.key, stood: one.stood, mode: input.mode, context: input.context, clock: input.clock, made: input.made ?? [] })
-          : await adjuster.run(db, { for: one.for, key: one.key, order: one.order, stood: one.stood, touches: one.touches, mode: input.mode, context: input.context, clock: input.clock, expects: input.expects, point: one.point, changes: one.changes });
+          : await adjuster.run(db, { for: one.for, key: one.key, order: one.order, stood: one.stood, touches: one.touches, mode: input.mode, context: input.context, clock: input.clock, expects: input.expects, point: one.point, changes: one.changes, came: one.came });
       if (result === null) continue;
       out.push({ ...result, table: one.for.target.table.id, key: one.key });
       if (one.settled || (Object.keys(result.wrote).length === 0 && result.changedLines === 0)) continue;
@@ -6002,7 +6158,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (dry) quoteOnly(checkedValues);
       // The rows this move's effects move (a room, an order): their limits are named with this row's, the totals they climb into held with its own.
       const effectTables = effectTablesOf(target, checkedValues);
-      const effectLimits = !dry && effectTables.some((rules) => keepsLimits(rules));
+      const effectLimits = !dry && effectTables.some((rules) => needsNamedLock(rules));
       const effectTotals = !dry && effectTables.some((rules) => (rules?.rollupsInto?.length ?? 0) > 0);
       if (effectLimits) {
         const guard = guardOf(checkedValues);
@@ -6044,6 +6200,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       /** What the change hands to a ledger, from the look each attempt takes before its locks. */
       let posting: Awaited<ReturnType<typeof ledgerWriter.peek>> = null;
       let posted: PostedOutcome[] = [];
+      /** A leave request as its verb left it in the last try: the state and the dates are the verb's to set, so no look before the locks sees them. */
+      let asDecided: Row | null = null;
       const writeRow = async (db: Db) => {
         // A try that is run again starts from nothing: what an undone try posted was undone with it.
         posted = [];
@@ -6212,6 +6370,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           const after = (await fetchByPk(db, target.table, pk)) ?? null;
           const peeked = posting;
           if (after !== null) {
+            if (leaveStep !== null) {
+              // What the verb wrote is judged as what a person writes is, and named before the next try when this one did not foresee it.
+              asDecided = after;
+              await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'update', stood, values: after }), about, input.mapError);
+            }
             posted = await ledgerStep(() => ledgerWriter.postStep(db, peeked, { target: { ...target, timezone: zone }, rules, action: 'update', before: stood, row: after, context, clock, uses: usesRecorded(adjusted) }).catch(usesRefused(adjusted, context)), about, input.mapError);
             // A payment kept until a time stands, once its row reaches a posting state.
             await ledgerWriter.closeHeld(db, { target, rules, before: stood, row: after });
@@ -6253,11 +6416,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                   const current = posts !== null && input.load !== undefined ? await input.load() : posts !== null || pricing !== null || booking !== undefined || limits || effectLimits || leaveStep !== null ? ((await fetchByPk(target.db, target.table, pk)) ?? null) : null;
                   const below = input.children === undefined ? [] : await input.children.names();
                   // The rows its effects move, as they will stand: their pools, and the rows they own.
-                  const moved = effectLimits ? (await statement(() => effectRows(target.db, { ...target, timezone: zone }, context, clock, checkedValues, Promise.resolve(current)), input.mapError)).filter((effect) => keepsLimits(effect.rules)) : [];
+                  const moved = effectLimits ? (await statement(() => effectRows(target.db, { ...target, timezone: zone }, context, clock, checkedValues, Promise.resolve(current)), input.mapError)).filter((effect) => needsNamedLock(effect.rules)) : [];
                   // A new child row's running number without gaps: its series held with the pools, as a form's rows always held it.
                   const series = below.filter((row) => row.before === null).flatMap((row) => seriesOf(rulesOf(row.target), row.target.table, row.row).map((name) => ({ name, busy: 'NUMBER_BUSY' as const })));
                   // A changed child row of a table that takes a resource for a time (a hand-over's carried visit): the day it will hold, held with the rest.
-                  const bookedDays = await bookingLockNames(below);
+                  const bookedDays = await bookingLockNames([...below, ...moved.map((effect) => ({ target: effect.target, row: { ...effect.before, ...effect.checked }, before: effect.before, prepared: true }))]);
                   const merged = { ...(current ?? before ?? {}), ...checkedValues };
                   const ledger: NamedLock[] = [];
                   // The day (or the resources) a booked row will hold, named with the rest: a class whose places are a limit's takes its room here too.
@@ -6267,8 +6430,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                     posting = await ledgerStep(
                       async () => {
                         // (Every row a use of this order could be of, looked up now: the rule that records uses names its locks from them.)
-                        const peeked = current === null ? null : await ledgerWriter.peek({ target: { ...target, timezone: zone }, rules, action: 'update', before: current, after: merged, context, uses: await usesNamed(ownPricing, { key: pk[ownPricing?.adjust.key ?? ''] }) });
-                        if (peeked !== null) ledger.push(...(await peeked.names(merged)));
+                        const peeked = current === null ? null : await ledgerWriter.peek({ target: { ...target, timezone: zone }, rules, action: 'update', before: current, after: asDecided ?? merged, context, uses: await usesNamed(ownPricing, { key: pk[ownPricing?.adjust.key ?? ''] }) });
+                        if (peeked !== null) ledger.push(...(await peeked.names(asDecided ?? merged)));
                         return peeked;
                       },
                       about,
@@ -6279,7 +6442,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                     ...(await capacityLockNames(target.db, [
                       ...(current === null || !limits ? [] : [{ target: { ...target, timezone: zone }, row: merged, before: current, prepared: true }]),
                       ...below,
-                      ...moved.map((effect) => ({ target: effect.target, row: { ...effect.before, ...effect.checked }, before: effect.before, prepared: true })),
+                      ...moved.filter((effect) => keepsLimits(effect.rules)).map((effect) => ({ target: effect.target, row: { ...effect.before, ...effect.checked }, before: effect.before, prepared: true })),
                     ])),
                     ...series,
                     ...ledger,
@@ -6392,7 +6555,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const zone = await zoneFor(rules, target);
       const clock = writeClock(context);
       const about = { target, context };
-      const only = { posting: input.posting, phase: input.phase, ...(input.catchUp === true ? { catchUp: true } : {}), ...(input.kept === undefined ? {} : { kept: new Set(input.kept.map(String)) }) };
+      const only = { posting: input.posting, phase: input.phase, ...(input.catchUp === true ? { catchUp: true } : {}), ...(input.again === true ? { again: true } : {}), ...(input.kept === undefined ? {} : { kept: new Set(input.kept.map(String)) }) };
       const at = { ...target, timezone: zone };
       const posts = await ledgerStep(() => ledgerWriter.watched(target, rules), about, input.mapError);
       if (posts === null) return [];
@@ -6436,6 +6599,75 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         await input.announce(stored, posted);
       }
       return posted;
+    },
+
+    async handOver<T>(input: HandOverInput<T>): Promise<T> {
+      const { context } = input;
+      const target = freshReads(await withRights(input.target));
+      const rules = rulesOf(target);
+      const about = { target, context };
+      const posts = await ledgerStep(() => ledgerWriter.watched(target, rules), about, undefined);
+      const nobody = async () => undefined;
+      if (posts === null) return await withNamedLocks(input.target, input.locks, (db) => input.run(db, { changing: nobody, removing: nobody }));
+      const zone = await zoneFor(rules, target);
+      const clock = writeClock(context);
+      const at = { ...target, timezone: zone };
+      const keyOf = (pk: Row): string => JSON.stringify(target.table.primaryKey.map((column) => String(pk[column])));
+      /** What the last try changed: its names are taken before the next one. The first try has nothing to go by. */
+      let foreseen = new Map<string, { before: Row; row: Row }>();
+      let looks = new Map<string, Awaited<ReturnType<typeof ledgerWriter.peek>>>();
+      let posted: PostedOutcome[] = [];
+      const result = await conflicted(
+        () =>
+          withDeciders(posts, () =>
+            withLimitLocks(
+              target,
+              async () => {
+                looks = new Map();
+                const names = [...input.locks];
+                for (const [key, { before, row }] of foreseen) {
+                  const look = await ledgerStep(() => ledgerWriter.peek({ target: at, rules, action: 'update', before, after: row, context }), about, undefined);
+                  looks.set(key, look);
+                  if (look !== null) names.push(...(await look.names(row)));
+                }
+                return names;
+              },
+              async (db) => {
+                posted = [];
+                const stood = new Map<string, { pk: Row; before: Row }>();
+                const done = await input.run(db, {
+                  changing: async (pk) => {
+                    if (stood.has(keyOf(pk))) return;
+                    const before = await fetchHeld(db, target, pk, true);
+                    if (before !== undefined) stood.set(keyOf(pk), { pk, before });
+                  },
+                  removing: async (pk) => {
+                    const row = await fetchHeld(db, target, pk, true);
+                    if (row !== undefined) await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'delete', stood: row }), about, undefined);
+                  },
+                });
+                foreseen = new Map();
+                for (const [key, { pk, before }] of stood) {
+                  const row = await fetchByPk(db, target.table, pk);
+                  if (row !== undefined) foreseen.set(key, { before, row });
+                }
+                for (const [key, { before, row }] of foreseen) {
+                  await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'update', stood: before, values: row }), about, undefined);
+                  posted.push(...(await ledgerStep(() => ledgerWriter.postStep(db, looks.get(key) ?? null, { target: at, rules, action: 'update', before, row, context, clock }), about, undefined)));
+                  await ledgerWriter.closeHeld(db, { target, rules, before, row });
+                }
+                return done;
+              },
+              clock,
+            ),
+          ),
+        undefined,
+      );
+      if (posted.length > 0) {
+        await tellSamples(target, context, { postings: posted });
+        await input.announce(posted);
+      }
+      return result;
     },
 
     async delete(input) {

@@ -46,7 +46,7 @@ An **action**:
 
 | Field | Rule |
 |---|---|
-| `inputs` | What a posting maps: each `link`, `number`, `decimal`, `text`, `date`, `bool` (with `?` when it may be empty), `tableRef` or `rowRef` (a row of any table: `{ "row": true }` in a posting for the row itself, or a link column for the row it points at). |
+| `inputs` | What a posting maps: each `link`, `number`, `decimal`, `text`, `date?`, `timestamp?`, `bool?` (the first four also with `?` when they may be empty), `tableRef` or `rowRef` (a row of any table: `{ "row": true }` in a posting for the row itself, or a link column for the row it points at). A `date?` is handed the day at the venue, `2026-05-01`. A `timestamp?` (from 0.4.17 on: a delivery window, a tap) is handed the moment as text in UTC, `2026-05-01T06:00:00.000Z`; it is mapped from a column that keeps a date and a time, or spelled with its zone. |
 | `phases` | Which of `reserve`, `post`, `reverse` it has. |
 | `reads` | Up to six `{ "as", "table", "by", "where"?, "limit"? }`: the rows Adminium reads for the code, from the add-on's own tables only. `by` is 1–3 `{ "column", "from" }`; `from` is `input.<name>`, `<an earlier read>.<column>`, `receipt.id`, `setting.<column>`, or a list of up to three of them. Up to 1,000 rows a read, 3,000 a call. |
 | `locks` | 1–4 `{ "read", "column", "table" }`: the rows a save stands on. Two saves that would take from the same row wait for one another. Every table in `writes` that feeds a capped balance has that balance's table (or the table it stands for) here. |
@@ -56,6 +56,8 @@ An **action**:
 | `tells` | `{ "table", "columns", "only"? }`: what a posting may [hear](https://docs.adminium.dev/guides/apps/postings/#hearing-back) of the row this action made for it. `table` is one the action inserts into; `columns` are 1–12 of it, each a text, a number, a yes or no, a date or a time (never the key, a link, a file, a secret, personal data, the code a shared link opens with, or a total no change of which is announced). `only` picks out which of several rows counts: `{ "column", "set": true \| false }`, by a column that may be empty. Needs Adminium 0.4.15. |
 | `unavailable` | `{ "allow": { "read", "column" } }`: while the code cannot be asked, a save may still go through when every row of that read has the yes/no column on. It leaves a receipt to be worked out later. |
 | `sample` | `true`: an app's [sample rows](https://docs.adminium.dev/reference/manifest/#sample-data) post into this action as real rows would. A sample row is written as history and hands nothing to a ledger, so without it a sample sale has none of the rows a real one makes (a payee's share) and a check that compares the two finds a difference that is not there. Once the app's rows for the add-on (`sampleData.addOns`) are in, each of the app's own sample rows that a rule of its table posts into this action on the row's create (`"post": { "on": { "create": true } }`, no `via`) has that rule's `post` phase run, by the write service: the add-on's own code works out what it writes, and every lock, cap and check of a real save holds. What the ledger wrote is listed as the app's sample and leaves with it; adding again posts nothing twice. A posting the add-on refuses takes out what was posted and the app's rows for the add-on, and says so (`SAMPLE_POST_REFUSED`). An app's rows for the add-on still bring none of the ledger's own tables or receipts. Never on an action that `holds` or `decides`, and only on one with a `post` phase. Needs Adminium 0.4.2. |
+| `holdsPeople` | `{ "<table>": ["<column>", …] \| "delete" }`, 1–8 tables of the add-on: what the rows this action leads to hold of the person an app hands over. The columns are emptied when that person is erased; a table that says `"delete"` has its rows deleted, their files with them (a photo at the door). See [People handed to an add-on](https://docs.adminium.dev/reference/manifest/#people-handed-to-an-add-on). Needs Adminium 0.4.17. |
+| `again` | `{ "table", "may": "create" \| "update" }`: who may ask for a row that produced nothing to be [worked out again](https://docs.adminium.dev/guides/apps/postings/#worked-out-again): whoever holds that right on that table of the add-on, the one its rows are put right in by hand. Left out, nobody may ask. Only on an action with a `post` phase, and never on one that `holds` or `decides`. Needs Adminium 0.4.17. |
 
 Three rules of the add-on's own tables are for ledgers:
 
@@ -71,29 +73,3 @@ Three rules of the add-on's own tables are for ledgers:
   it there is the add and the move in one.
 
 #### The receipt table
-
-One row a phase, written by Adminium: `id`, `source_table` and `line_table` (text, with
-`"rules": { "tableRef": true }`), `source_row`, `source_line`, `ledger`, `action`, `posting` (text),
-`phase` (`reserve`, `post`, `reverse`), `round` (a whole number), `state` (`planned`, `unplanned`),
-`rows` (a whole number), `add_on_version`, `origin` (`staff`, `public`, `system`), `by` (text), `at`
-(a date and time) and `held_until` (a date and time that may be empty). Adminium makes its unique
-key and its indexes itself.
-
-
-#### An add-on's own page in a sandbox (`addOn.framedPage`)
-
-Some services can only be used by loading their script in the visitor's browser. Such a script must
-never run in an app's page, which holds a guest's session and whose policy allows its own host alone.
-The add-on names one script of its package, and the outside hosts that page may reach:
-
-```json
-"framedPage": {
-  "script": "dist/frame.js",
-  "title": "Google reviews",
-  "evalScripts": true,
-  "hosts": { "script": ["https://maps.googleapis.com"], "connect": ["https://*.googleapis.com"] }
-}
-```
-
-Adminium serves it at `/x/add-on-frame/<key>`, and its script at `…/frame.js`, while the add-on is
-attached to an installed app and switched on there; otherwise both are a 404. The page's own policy:

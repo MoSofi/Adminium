@@ -13,7 +13,8 @@
  * Every function here only reads, on whatever handle it is given: the pool
  * before a transaction, the transaction inside one. Values are handed the
  * same on every engine: a decimal as text, a json column as text, a date as
- * text, a yes/no as a boolean.
+ * text, a moment as the instant in UTC (`2026-05-01T06:00:00.000Z`), a yes/no
+ * as a boolean.
  */
 import type { LedgerAction as ManifestAction, LedgerRead } from '@adminium/manifest';
 import type { Kysely } from 'kysely';
@@ -26,7 +27,7 @@ import type { DeclaredPosting } from './ledger-points.js';
 import type { Row } from './mask.js';
 import { readDay, readInstant } from './moments.js';
 import { venueDay } from './venue-time.js';
-import { booleanOf } from './write-values.js';
+import { booleanOf, normalizeWriteValue } from './write-values.js';
 
 type Db = Kysely<SourceDatabase>;
 export type Scalar = string | number | boolean;
@@ -46,6 +47,10 @@ export class LedgerTooLarge extends Error {
     super(`a posting reads at most so many rows, and "${what}" has more`);
   }
 }
+
+const MOMENT_TYPES: ReadonlySet<string | undefined> = new Set(['timestamp', 'timestamptz']);
+/** A day with a time after it, however it says its zone. */
+const WITH_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/;
 
 const empty = (value: unknown): boolean => value === null || value === undefined || value === '';
 
@@ -75,6 +80,8 @@ export function scalarOf(column: Pick<ResolvedColumn, 'logicalType'> | undefined
   }
   if (type === 'boolean') return booleanOf(value);
   if (value instanceof Date) return type === 'date' ? value.toISOString().slice(0, 10) : value.toISOString();
+  // A moment kept as text (SQLite) says no zone: it is this server's wall clock, as Postgres's and MySQL's drivers read theirs.
+  if (MOMENT_TYPES.has(type) && typeof value === 'string' && WITH_TIME.test(value)) return readInstant(value)?.toISOString() ?? value;
   // A date kept as text with a time after it (SQLite) is its day.
   if (type === 'date' && typeof value === 'string') return value.slice(0, 10);
   // Money is never a float on its way to a planner.
@@ -115,7 +122,6 @@ export async function ledgerSettings(ledger: Pick<ResolvedLedger, 'settings'> & 
 type InputType = ManifestAction['inputs'][string];
 const optional = (type: InputType): boolean => type.endsWith('?');
 
-const MOMENT_TYPES: ReadonlySet<string | undefined> = new Set(['timestamp', 'timestamptz']);
 /** A moment spelled as text with its zone (`Z` or an offset). */
 const ZONED = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)$/i;
 
@@ -135,6 +141,17 @@ function dayInput(column: Pick<ResolvedColumn, 'logicalType'> | undefined, store
     if (instant !== null) return venueDay(instant, timezone);
   }
   return String(scalarOf(column, stored));
+}
+
+/**
+ * A stored value as a `timestamp` input takes it: the instant, as text in UTC
+ * (`2026-05-01T06:00:00.000Z`) on every engine. A window or a tap is a moment,
+ * and a day would lose it. Anything that is no moment is handed empty.
+ */
+function momentInput(column: Pick<ResolvedColumn, 'logicalType'> | undefined, stored: unknown): string | null {
+  if (empty(stored)) return null;
+  if (!(stored instanceof Date) && !MOMENT_TYPES.has(column?.logicalType) && !(typeof stored === 'string' && ZONED.test(stored.trim()))) return null;
+  return readInstant(stored)?.toISOString() ?? null;
 }
 
 /** A mapped value as the input's type takes it: a decimal and a text as text, a number as a number. (A day: `dayInput`.) */
@@ -165,7 +182,8 @@ export interface MappedLine {
  * link's table by its stored name, and the key the column holds. An optional
  * input left empty is handed empty; a needed one left empty is named in `missing`, and the caller
  * refuses the save on that column. An input that takes a day is handed the
- * day at the venue (`timezone`), whatever the column keeps.
+ * day at the venue (`timezone`), whatever the column keeps; one that takes a
+ * moment is handed the instant.
  */
 export function mapInputs(input: {
   posting: Pick<DeclaredPosting, 'map' | 'multipliers'>;
@@ -216,6 +234,9 @@ export function mapInputs(input: {
     } else if (type === 'date?') {
       const day = mapping === undefined ? null : stored(mapping);
       value = day === null ? null : dayInput(day.of, day.value, input.timezone ?? 'UTC');
+    } else if (type === 'timestamp?') {
+      const moment = mapping === undefined ? null : stored(mapping);
+      value = moment === null ? null : momentInput(moment.of, moment.value);
     } else if (found.value !== null && typeof found.value === 'object') {
       // The row itself, mapped to a plain input: its key.
       value = asInput(type, found.value.row);
@@ -274,6 +295,9 @@ function sourceValues(from: string, context: ReadContext, done: Readonly<Record<
  */
 const asked = (value: unknown): unknown => (typeof value === 'boolean' ? sql.lit(value) : value);
 
+/** A value looked for in a column, as the column keeps it: a moment handed over as an instant is found where no zone is kept too. */
+const keptAs = (column: ResolvedColumn | undefined, value: unknown): unknown => (column === undefined ? value : normalizeWriteValue(column, value));
+
 /**
  * The action's reads, in the order it declares them, each a plain select of
  * one of the add-on's own tables: `where <key> in (…)` for each key (a key
@@ -290,17 +314,25 @@ export async function runReads(db: Db, context: ReadContext): Promise<Record<str
     const limit = read.limit ?? LEDGER_READ_ROWS;
     let query = db.selectFrom(table.id as never).selectAll();
     let nothing = false;
+    // Text is the same only letter for letter. MySQL's own rules take an accent or a capital for the same: whoever else they found is left out.
+    const same: ((row: Row) => boolean)[] = [];
     for (const by of read.by) {
       const values = [...new Set((Array.isArray(by.from) ? by.from : [by.from]).flatMap((from) => sourceValues(from, context, out)).filter((value) => !empty(value)))];
       if (values.length === 0) nothing = true;
-      else query = query.where(sql.ref(by.column), 'in', values as never);
+      else {
+        const column = table.columns.get(by.column);
+        const kept = values.map((value) => keptAs(column, value));
+        query = query.where(sql.ref(by.column), 'in', kept as never);
+        if (column?.logicalType === 'text' || column?.logicalType === 'varchar') same.push((row) => kept.some((value) => String(value) === String(row[by.column])));
+      }
     }
     for (const where of read.where ?? []) {
       query = where.eq !== undefined ? query.where(sql.ref(where.column), '=', asked(where.eq) as never) : query.where(sql.ref(where.column), 'in', (where.in ?? []).map(asked) as never);
     }
     for (const column of table.primaryKey) query = query.orderBy(sql.ref(column));
-    const rows = nothing ? [] : ((await query.limit(limit + 1).execute()) as Row[]);
-    if (rows.length > limit) throw new LedgerTooLarge(read.as);
+    const found = nothing ? [] : ((await query.limit(limit + 1).execute()) as Row[]);
+    if (found.length > limit) throw new LedgerTooLarge(read.as);
+    const rows = found.filter((row) => same.every((one) => one(row)));
     total += rows.length;
     if (total > LEDGER_READ_ROWS_ALL) throw new LedgerTooLarge('reads');
     const declared = context.ledger.typesOf?.(table.id);

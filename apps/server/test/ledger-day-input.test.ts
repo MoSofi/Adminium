@@ -28,6 +28,9 @@ const PAY = { id: 'pay', into: INTO, map: MAP, post: { on: { column: 'status', i
 /** Posted as it is made, given back and posted again when its time moves. */
 const AGAIN = { id: 'again', into: INTO, map: MAP, post: { on: { create: true } }, reverse: { on: { column: 'status', in: ['off'] } }, onChange: 'repost' };
 const PLAIN = { id: 'plain', into: INTO, map: { ...MAP, on: 'day' }, post: { on: { create: true } } };
+/** A window: the moment itself, not its day. */
+const WINDOW = { id: 'window', into: INTO, map: { ...MAP, on: 'day', from: 'starts_at' }, post: { on: { create: true } }, reverse: { on: { column: 'status', in: ['off'] } }, onChange: 'repost' };
+const SPELLED = { id: 'spelled', into: INTO, map: { ...MAP, on: 'day', from: { value: '2026-05-01T08:00:00+02:00' } }, post: { on: { create: true } } };
 const FIXED = { id: 'fixed', into: INTO, map: { ...MAP, on: { value: '2026-03-01' } }, post: { on: { create: true } } };
 const WRITTEN = { id: 'written', into: INTO, map: { ...MAP, on: 'typed' }, post: { on: { create: true } } };
 
@@ -37,13 +40,15 @@ const TELLS_THE_DAY = `module.exports = { rows: function (input) {
   var sign = input.phase === 'reverse' ? '-1' : '1';
   return {
     rows: input.lines.map(function (one) { return { op: 'insert', table: 'entries', line: one.line, values: { account_id: one.inputs.account, amount: sign, kind: 'count' } }; }),
-    notes: line === undefined ? [] : [{ line: line.line, note: 'to-check', item: input.phase + ' ' + String(line.inputs.on) }],
+    notes: line === undefined ? [] : [{ line: line.line, note: 'to-check', item: input.phase + ' ' + String(line.inputs.on) + (line.inputs.from === null ? '' : ' ' + typeof line.inputs.from + ' ' + line.inputs.from) }],
   };
 } };`;
 
 function manifest() {
   const kit = ledgerKitManifest() as ReturnType<typeof ledgerKitManifest> & { addOn: { ledgers: [{ actions: Record<string, { inputs: Record<string, string> }> }] } };
   kit.addOn.ledgers[0].actions['count']!.inputs['on'] = 'date?';
+  kit.addOn.ledgers[0].actions['count']!.inputs['from'] = 'timestamp?';
+  (kit as unknown as { compatibility: { minAdminiumVersion: string } }).compatibility.minAdminiumVersion = '0.4.17';
   return kit;
 }
 
@@ -79,6 +84,8 @@ describe.each(LEGS)('a moment handed to an add-on as a day — %s', (dialect, av
         days: { columns, postings: [PLAIN] },
         fixed: { columns, postings: [FIXED] },
         notes: { columns, postings: [WRITTEN] },
+        windows: { columns, postings: [WINDOW] },
+        spelled: { columns, postings: [SPELLED] },
         people: { columns: 'name VARCHAR(40) NULL', postings: [] },
         sales: { columns: `person_id INT NULL, sold_at ${moment} NULL, total DECIMAL(12,2) NULL`, postings: [] },
         payments: { columns: `person_id INT NULL, paid_at ${moment} NULL, amount DECIMAL(12,2) NULL`, postings: [] },
@@ -104,6 +111,18 @@ describe.each(LEGS)('a moment handed to an add-on as a day — %s', (dialect, av
     const later = await made('Europe/Berlin', 'classes', { starts_at: '2026-02-28T23:30:00.000Z', status: 'on' });
     expect(later.said).toEqual([]);
     expect(await changed('Europe/Berlin', 'classes', later.id, { status: 'over' })).toEqual(['post 2026-03-01']);
+  });
+
+  it.skipIf(!available)('a moment asked for as a moment is handed as the instant in text, the same on every engine and in every zone', async () => {
+    for (const zone of ['Europe/Berlin', 'America/Los_Angeles']) {
+      const { id, said } = await made(zone, 'windows', { starts_at: '2026-02-28T23:30:00.000Z' });
+      expect(said).toEqual(['post null string 2026-02-28T23:30:00.000Z']);
+      // Moved by an hour on the same day: given back as it was read, and posted with the new one.
+      expect(await changed(zone, 'windows', id, { starts_at: '2026-02-28T22:30:00.000Z' })).toEqual(['reverse null string 2026-02-28T23:30:00.000Z', 'post null string 2026-02-28T22:30:00.000Z']);
+      expect((await made(zone, 'spelled', {})).said).toEqual(['post null string 2026-05-01T06:00:00.000Z']);
+      // None on the row: handed empty, and the save goes through.
+      expect((await made(zone, 'windows', {})).said).toEqual(['post null']);
+    }
   });
 
   it.skipIf(!available)('a day is handed as it is, whatever the zone', async () => {

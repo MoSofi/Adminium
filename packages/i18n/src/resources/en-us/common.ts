@@ -322,6 +322,11 @@ export default {
     "partsOff": {
       "title": "Nothing is switched on for you",
       "body": "Every role you hold belongs to a part of an app that is switched off right now. Nothing was deleted. Ask an administrator to switch that part on, or to give you another role."
+    },
+    "outdated": {
+      "title": "This page is out of date",
+      "body": "Adminium was probably updated while this page was open, and a part of the page is no longer there. Load the page again to go on.",
+      "primary": "Load again"
     }
   },
   "notFound": {

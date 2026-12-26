@@ -173,6 +173,7 @@ describe('a project’s apps in a running server', { timeout: 120_000 }, () => {
 });
 
 interface AccessView {
+  mayAllow: boolean;
   decides: string;
   publicAccess: { open: boolean; waiting: number; checksum: string; access: { canGrant: boolean; endpoints: { table: string; methods: string[]; onUpdate?: string }[] } } | null;
 }
@@ -258,6 +259,35 @@ describe('a folder app’s public access on a server with no config file to say 
     expect(refused.status).toBe(422);
     expect(refused.body).toContain('set apps.repairs.publicAccess to true');
     expect(await publicEndpointsRepo(install.meta).listByConnection(install.mainId)).toEqual([]);
+    expect(shown.mayAllow).toBe(false);
+  });
+
+  it('lets a person allow what a later version adds where the config said yes to the first, and take nothing back', async () => {
+    install = await makeInstall();
+    asProject(install.dir);
+    await newApp(install.dir, 'repairs');
+    const url = '/api/v1/project/apps/repairs/public-access';
+    const allowedBefore = { mode: 'server' as const, apps: { repairs: { publicAccess: true } } };
+    writeFileSync(join(install.dir, 'apps/repairs/manifest/access.json'), JSON.stringify(ITEMS));
+    await buildApps(install.dir);
+    const first = await boot(allowedBefore);
+    expect((await first.get(url)).json<AccessView>()).toMatchObject({ decides: 'config', mayAllow: true, publicAccess: { open: true, waiting: 0 } });
+
+    writeFileSync(join(install.dir, 'apps/repairs/manifest/access.json'), JSON.stringify({ publicAccess: [{ ...ITEMS.publicAccess[0], select: ['id', 'title', 'status', 'notes'] }] }));
+    await buildApps(install.dir);
+    await composed?.app.close();
+    const server = await boot(allowedBefore);
+    const select = async () => (await publicEndpointsRepo(install!.meta).listByConnection(install!.mainId)).map((one) => (JSON.parse(one.definition) as { select: string[] }).select);
+    expect(await select()).toEqual([['id', 'title', 'status']]);
+    const shown = (await server.get(url)).json<AccessView>();
+    expect(shown).toMatchObject({ mayAllow: true, publicAccess: { open: true, waiting: 1 } });
+
+    const refused = await server.post(url, { allow: false });
+    expect(refused.status).toBe(422);
+    const allowed = await server.post(url, { allow: true, checksum: shown.publicAccess?.checksum });
+    expect(allowed.status, allowed.body).toBe(200);
+    expect(allowed.json<AccessView>()).toMatchObject({ decides: 'config', mayAllow: true, publicAccess: { open: true, waiting: 0 } });
+    expect(await select()).toEqual([['id', 'title', 'status', 'notes']]);
   });
 });
 

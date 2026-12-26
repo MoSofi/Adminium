@@ -315,7 +315,8 @@
       "tax": "Le droit fiscal impose de les garder : un effacement les laisse en place jusqu’à la fin de la durée.",
       "health": "Le droit de la santé impose de les garder : un effacement les laisse en place jusqu’à la fin de la durée.",
       "contract": "Le droit des contrats impose de les garder : un effacement les laisse en place jusqu’à la fin de la durée.",
-      "safety": "Le droit de la sécurité impose de les garder : un effacement les laisse en place jusqu’à la fin de la durée."
+      "safety": "Le droit de la sécurité impose de les garder : un effacement les laisse en place jusqu’à la fin de la durée.",
+      "workingTime": "Le droit du temps de travail impose de les garder : un effacement les laisse en place jusqu’à la fin de la durée."
     },
     "readers": {
       "qualified": "{role} ({limits})",

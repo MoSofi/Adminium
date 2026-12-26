@@ -4,6 +4,9 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-access--a-person-s-own-rows.md` | A person's own rows | 3259 |
+| `references/guides/public-access--the-emailed-code.md` | The emailed code | 4456 |
+| `references/guides/public-access--signing-in-with-an-emailed-link.md` | Signing in with an emailed link | 1993 |
 | `references/guides/public-access--a-link-that-opens-one-row.md` | A link that opens one row | 1800 |
 | `references/guides/public-access--rows-reached-through-their-parent.md` | Rows reached through their parent | 846 |
 | `references/guides/public-access--files-and-documents.md` | Files and documents | 1904 |
@@ -86,4 +89,5 @@
 | `references/guides/package-words--words-changed-on-a-server.md` | Words changed on a server | 1571 |
 | `references/guides/package-words--locked-words.md` | Locked words | 642 |
 | `references/guides/package-words--pull-the-words-people-changed.md` | Pull the words people changed | 636 |
-| `references/guides/package-words--accept-a-file-sent-back.md` | Accept a file sent back | 1203 |
+
+More: `references/guides/INDEX-4.md`

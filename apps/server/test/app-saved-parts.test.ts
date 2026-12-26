@@ -172,7 +172,7 @@ for (const [dialect, available] of ENGINES) {
       next['scheduledReports'][0].schedule.time = '09:30';
       next['reports'].push({ key: 'monthly', name: 'Monthly', kind: 'template', body: report });
       delete next['payments'].payPage;
-      next['publicAccess'][0].rateLimit = { requests: 30, window: '1h' };
+      next['publicAccess'][0].rateLimit = { requests: 20, window: '1h' };
       await h.stageApp(next);
       const updated = await h.inject({ method: 'POST', url: '/apps/corner-shop/update', payload: {} });
       expect(updated.statusCode, updated.body).toBe(200);
@@ -185,12 +185,13 @@ for (const [dialect, available] of ENGINES) {
       expect(after!.nextRunAt).toEqual(expect.any(Number));
       // The endpoint follows the new version's rate.
       const [endpoint] = (await publicEndpointsRepo(h.meta).listByConnection(h.connectionId)).filter((one) => one.managedBy === 'corner-shop');
-      expect(JSON.parse(endpoint!.definition)).toMatchObject({ rate_limit: { requests: 30, window: '1h' }, methods: ['GET', 'PUT', 'DELETE', 'BATCH'] });
+      expect(JSON.parse(endpoint!.definition)).toMatchObject({ rate_limit: { requests: 20, window: '1h' }, methods: ['GET', 'PUT', 'DELETE', 'BATCH'] });
       // Its recipients were chosen: nothing is left to fill in of it.
       expect(seam.calls.at(-1)!.items).toEqual([{ kind: 'bank-account', item: 'manual/bank-transfer', field: 'details.accounts' }]);
 
       // A version that carries no schedule and no payable: the unchanged schedule goes even though it is switched on, and so does the payable table.
       const fewer = shop('1.0.2');
+      fewer['publicAccess'][0].rateLimit = { requests: 20, window: '1h' };
       delete fewer['scheduledReports'];
       fewer['payments'] = { ways: fewer['payments'].ways };
       fewer['reports'] = [fewer['reports'][0]];

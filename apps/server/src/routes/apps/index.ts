@@ -1462,9 +1462,13 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
      * back, from the app's settings page. The list is the server's reading
      * of the installed manifest; the yes names that list (`checksum`) and
      * needs `system:api-keys:manage`, as allowing it at an install does.
+     * Where the config allows the app's access, its yes is for the first
+     * install, and what a later version adds is allowed here the same way.
      * Anywhere else the answer says who decides, and a POST is refused.
      */
     const accessDecidedBy = (): 'person' | 'config' | 'dev' => deps.folderAccess?.decides ?? 'config';
+    // Where the config decides, its yes covers the first install: what a later version adds, a person may allow too.
+    const mayAllowHere = (key: string): boolean => accessDecidedBy() === 'person' || (accessDecidedBy() === 'config' && deps.folderAccess?.allowedByConfig?.(key) === true);
 
     app.get(
       '/project/apps/:key/public-access',
@@ -1474,7 +1478,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         await installedRow(request, request.params.key);
-        return { key: request.params.key, decides: accessDecidedBy(), publicAccess: await service.folderAccess.view(actorOf(request), request.params.key) };
+        return { key: request.params.key, decides: accessDecidedBy(), mayAllow: mayAllowHere(request.params.key), publicAccess: await service.folderAccess.view(actorOf(request), request.params.key) };
       },
     );
 
@@ -1489,7 +1493,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         const { key } = request.params;
         await installedRow(request, key);
         const decides = accessDecidedBy();
-        if (decides !== 'person') {
+        if (decides !== 'person' && !(request.body.allow && mayAllowHere(key))) {
           throw new ValidationFailedError(
             decides === 'dev'
               ? `Under \`adminium dev\` "${key}" has the public access its folder declares: change apps/${key}/manifest/access.json.`
@@ -1508,7 +1512,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         );
         // The customer side answers differently now: open screens and dashboards read it again.
         await surfacesChanged(request);
-        return { key, decides, publicAccess };
+        return { key, decides, mayAllow: mayAllowHere(key), publicAccess };
       },
     );
 

@@ -314,6 +314,8 @@ export interface PostingCall {
   late?: boolean | undefined;
   /** Planning what an unplanned receipt of this phase stands for (see `OnePhase.catchUp`). */
   catchUp?: boolean | undefined;
+  /** Working out again what produced nothing (see `OnePhase.again`). */
+  again?: boolean | undefined;
   /** Giving back only what these receipts still keep until a time (see `OnePhase.kept`). */
   kept?: ReadonlySet<string> | undefined;
   /**
@@ -388,7 +390,8 @@ export interface PostedOutcome {
   /** The lines this call wrote a receipt for (`''`: the source row itself). */
   lines: string[];
   notes: { line: string; note: string; item?: string | undefined }[];
-  written: { table: ResolvedTable; row: Row; before: Row | null }[];
+  /** `also`: the row holds people, another source made it, and this one is on it from now on. */
+  written: { table: ResolvedTable; row: Row; before: Row | null; also?: { table: string; key: string } }[];
   /** The receipts this call wrote. */
   receipts?: { table: ResolvedTable; pk: Row }[] | undefined;
   /** Each amount Adminium decided, and the column of the source row it was written to. */
@@ -426,6 +429,14 @@ export interface OnePhase {
    * receipt and its round — nothing new is started.
    */
   catchUp?: boolean | undefined;
+  /**
+   * A person asks for a row that produced nothing to be worked out again: a
+   * taking whose receipt wrote no row is planned against that same receipt,
+   * one with no receipt at all as it would have been when the row crossed
+   * its point — while the row still stands there. What wrote a row is left
+   * alone, so asking twice writes once.
+   */
+  again?: boolean | undefined;
   /**
    * The timed release: a giving back of only what THESE receipts (by id)
    * still keep until a time. A line whose hold was taken for good or given
@@ -566,6 +577,9 @@ function tableFacts(kit: LedgerKit, target: WriteTarget, ledger: ResolvedLedger,
   return out;
 }
 
+/** Where a leave request ends with its days standing: a sickness that is over, leave closed as its person left. */
+const LEAVE_ENDED: readonly string[] = ['closed'];
+
 /** The refusals an operator can act on: each leaves one audit row. An add-on's own "no" (out of stock) leaves none. */
 const AUDITED: ReadonlySet<string> = new Set(['planner-failed', 'too-large', 'add-on-unavailable', 'hooked', 'guarded']);
 
@@ -656,7 +670,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         ...scope.linePostings.filter((line) => line.posting.id === only.posting).map((line) => ({ posting: line.posting, phase: only.phase, role: 'parent' as const, lines: { child: line.child, via: line.via, parentKey: line.parentKey } })),
       ];
     } else {
-      fired = firedPoints(scope, input.before, input.after, input.action, input.rules?.states?.column);
+      fired = firedPoints(scope, input.before, input.after, input.action, input.rules?.states?.column, input.rules?.leave === undefined ? [] : LEAVE_ENDED);
       // A line made later: the phases its parent's points fire are run for it when its siblings' round has reached them (judged on their receipts, under the locks).
       for (const posting of scope.asLine) {
         // …and so is one that joins its siblings by a change: moved under another parent, or no longer left out (un-voided).
@@ -741,6 +755,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         link,
         late: point.late,
         catchUp: only?.catchUp,
+        again: only?.again,
         kept: only?.kept,
         repost: point.repost,
       });
@@ -804,11 +819,33 @@ export function createLedgerWriter(kit: LedgerKit) {
     return point !== undefined && !ownPoint(point) && standsAt(point, gathered.source.row, gathered.source.table.table?.states?.column);
   }
 
+  /** Whether a row stands where its rule takes, now: its own point is read off the line, any other off the row the line hangs under. */
+  function standsAtPost(call: PostingCall, gathered: Gathered, line: CallLine): boolean {
+    const at = (point: Parameters<typeof standsAt>[0]): boolean => {
+      const own = ownPoint(point);
+      const table = own ? line.table : gathered.source.table;
+      return standsAt(point, own ? line.row : gathered.source.row, table.table?.states?.column);
+    };
+    const post = call.posting.post?.on;
+    const reverse = call.posting.reverse?.on;
+    if (post === undefined || (reverse !== undefined && at(reverse))) return false;
+    // A leave that ended gave back what it took, whatever its rule names.
+    const { table, row } = gathered.source;
+    const state = table.table?.states?.column;
+    if (table.table?.leave !== undefined && state !== undefined && LEAVE_ENDED.some((ended) => ended === row[state])) return false;
+    return 'create' in post || at(post);
+  }
+
   type Due = { line: CallLine; round: RoundState; mapped: MappedLine; pending?: Receipt | undefined; overtaken?: boolean | undefined };
 
   /** The lines of a call this phase is still owed for, each with its round and the inputs the rule maps. */
   function dueLines(call: PostingCall, gathered: Gathered, receipts: readonly Receipt[], settings: ScalarRow, target: WriteTarget): Due[] {
     const out: Due[] = [];
+    // Worked out again only where the receipts say that nothing ever came of it, for the whole source: a row given back stays given
+    // back, wherever it stands now, and one row an add-on wrote may be for every line. What nobody planned yet is the catch-up's.
+    const touched =
+      call.again === true &&
+      receipts.some((receipt) => receipt.posting === call.posting.id && gathered.lines.some((line) => line.ref === receipt.lineTable) && (receipt.phase === 'reverse' || receipt.state === 'unplanned' || (receipt.phase === 'post' && receipt.rows > 0)));
     for (const line of gathered.lines) {
       if (call.catchUp === true) {
         // The oldest receipt of this phase nobody planned, with the round it belongs to as it stood before it.
@@ -824,6 +861,12 @@ export function createLedgerWriter(kit: LedgerKit) {
         continue;
       }
       let round = roundOf(receipts, call.posting.id, line.key, line.ref);
+      if (call.again === true) {
+        if (touched || !standsAtPost(call, gathered, line)) continue;
+        if (round.posted === null) out.push({ line, round, mapped: mapOrRefuse(call, target, line, settings) });
+        else out.push({ line, pending: round.posted, round: { ...round, posted: null }, mapped: mapOrRefuse(call, target, line, settings) });
+        continue;
+      }
       // Posted again after its round is given back in the same save: in the next round (the look before the locks sees it still open).
       if (call.repost === 'again' && (round.reserved !== null || round.posted !== null)) round = { round: round.round + 1, reserved: null, posted: null };
       if (!phaseDue(round, call.phase)) continue;
@@ -1442,7 +1485,8 @@ export function createLedgerWriter(kit: LedgerKit) {
       // The plan's rows, written as Adminium's own: the tables' own defaults, formulas and checks apply.
       const labels = new Map<string, unknown>();
       const inserts: { target: WriteTarget; rules: TableRules | null; values: Row; label: string | undefined }[] = [];
-      const updates: { target: WriteTarget; rules: TableRules | null; key: Row; set: Row; before: Row }[] = [];
+      const updates: { target: WriteTarget; rules: TableRules | null; key: Row; set: Row; before: Row; also?: { table: string; key: string } }[] = [];
+      const ownReceipts = new Set([...receipts.map((receipt) => receipt.id), ...receiptIds.values()].map(String));
       for (const planRow of plan.rows) {
         const table = ledger.table(planRow.table)!;
         // As the peek resolved it: nothing waits on the pool from inside the transaction.
@@ -1453,7 +1497,10 @@ export function createLedgerWriter(kit: LedgerKit) {
         }
         const before = (await kit.fetchHeld(rowTarget, planRow.key)) ?? null;
         if (before === null) throw new PlanFailed(call, 'scope-row', `a row of "${planRow.table}" the plan changes is not there`);
-        updates.push({ target: rowTarget, rules: kit.rulesOf(rowTarget), key: planRow.key, set: planRow.set, before });
+        // A row that holds people and that another source made: whose it is as well is kept beside it (`retention/left-behind.ts`).
+        const others = call.action.holdsPeople?.[planRow.table] !== undefined && before[RECEIPT_LINK] != null && !ownReceipts.has(String(before[RECEIPT_LINK]));
+        const by = byLine.get(planRow.line)!.line;
+        updates.push({ target: rowTarget, rules: kit.rulesOf(rowTarget), key: planRow.key, set: planRow.set, before, ...(others ? { also: { table: by.table.id, key: keyText(by.table, by.row) } } : {}) });
       }
       // Every total the plan's rows climb into, held top-down before any of them is written.
       // The saving call's actor stamps a planned row — but a guest is nobody: no row of a ledger is ever signed with a browser key's name.
@@ -1478,7 +1525,7 @@ export function createLedgerWriter(kit: LedgerKit) {
           writing = item.target.table;
           const after = (await kit.change(item.target, item.set, item.key, item.before, ledgerContext, clock)) ?? { ...item.before, ...item.set };
           writtenRows.push({ rules: item.rules, record: after, before: item.before });
-          outcome.written.push({ table: item.target.table, row: after, before: item.before });
+          outcome.written.push({ table: item.target.table, row: after, before: item.before, ...(item.also === undefined ? {} : { also: item.also }) });
           await kit.follow(item.target, item.rules, item.before, after);
         }
       } catch (error) {

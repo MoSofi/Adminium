@@ -109,6 +109,8 @@ export function visibilityOf(input: {
   now?: Date;
   /** What the person holds for the parent, where the resource asks (`visibleWith.holds`). Absent: it was not asked, so nothing is reached. */
   held?: HoldsAnswer | undefined;
+  /** The rows of the parent held in the address this session proved, where the parent is read by it (`heldBy`). Absent or null: nothing is reached. */
+  addressed?: RecordFilter | null | undefined;
 }): Visibility {
   const { scope, session, view } = input;
   const asks = parentOf(input.resource)?.holds === true;
@@ -138,7 +140,17 @@ export function visibilityOf(input: {
     }
     // What a row asks beyond holding (an address on it, a code) is asked by a read of that table itself.
     if (link.holds === true && (parent.holds === undefined || parent.heldBy !== undefined || (parent.unlockBy ?? null) !== null)) return UNREACHABLE;
-    const own = combinePredicates(mandatoryAt(parent.where, table, scope.timezone, input.now), claim.predicate);
+    /*
+     * A parent read by the address a session proved has no claim to narrow it: its rows are that address's alone. So
+     * the filter is asked for here, for a read one step below it, and with none given nothing is reached.
+     */
+    let mine = claim.predicate;
+    if (parent.heldBy !== undefined) {
+      if (steps.length > 0 || session === null || session.level !== 'verified' || (input.addressed ?? null) === null || parentOf(parent) !== null) return UNREACHABLE;
+      if ([...input.resource.actions].some((action) => action !== 'read')) return UNREACHABLE;
+      mine = combinePredicates(mine, input.addressed!);
+    }
+    const own = combinePredicates(mandatoryAt(parent.where, table, scope.timezone, input.now), mine);
     steps.push({ link, parent, table, predicate: link.holds === true && input.held?.kind === 'only' ? combinePredicates(own, input.held.filter) : own });
     at = parent;
   }
@@ -149,6 +161,8 @@ export function visibilityOf(input: {
   if (readByAnyone(at)) return [...input.resource.actions].every((action) => action === 'read') ? { reachable: true, steps } : UNREACHABLE;
   // Its parent's rows are a person's by what they hold, not by a claim.
   if (asks && at.claim === null) return { reachable: true, steps };
+  // Or by the address they proved, asked above.
+  if (at.heldBy !== undefined && at.claim === null) return { reachable: true, steps };
   if (session === null || at.claim === null || at.claim.optional === true) return UNREACHABLE;
   return { reachable: true, steps };
 }
@@ -160,11 +174,16 @@ export interface HoldsOf {
   byAddress?: ((resource: CompiledResource) => Promise<RecordFilter | null>) | undefined;
 }
 
-/** {@link visibilityOf}, with what the person holds for a parent that is asked for it worked out first. */
-export async function visibilityHeld(input: Omit<Parameters<typeof visibilityOf>[0], 'held'>, holdsOf: HoldsOf | undefined): Promise<Visibility> {
+/** {@link visibilityOf}, with what the person holds for a parent that is asked for it, or that is read by their address, worked out first. */
+export async function visibilityHeld(input: Omit<Parameters<typeof visibilityOf>[0], 'held' | 'addressed'>, holdsOf: HoldsOf | undefined): Promise<Visibility> {
   const link = parentOf(input.resource);
-  const parent = link?.holds === true ? input.scope.byRef.get(link.ref) : undefined;
-  return visibilityOf({ ...input, held: parent?.holds === undefined || holdsOf === undefined ? undefined : await holdsOf(parent) });
+  const above = link === null ? undefined : input.scope.byRef.get(link.ref);
+  const parent = link?.holds === true ? above : undefined;
+  return visibilityOf({
+    ...input,
+    held: parent?.holds === undefined || holdsOf === undefined ? undefined : await holdsOf(parent),
+    ...(above?.heldBy === undefined ? {} : { addressed: (await holdsOf?.byAddress?.(above)) ?? null }),
+  });
 }
 
 /**
@@ -201,7 +220,7 @@ export async function heldForNaming(reader: CompiledResource, holdsOf: HoldsOf |
 
 /**
  * The readers a new row's references are asked of that are open only to holders or read by a proved address, or seen with
- * a parent that is open only to holders: those of the tables the row, and the rows made with it, point at. Asked before the write opens its transaction, since what a person holds is read outside
+ * a parent that is either: those of the tables the row, and the rows made with it, point at. Asked before the write opens its transaction, since what a person holds is read outside
  * it, and a database of one connection would wait for itself.
  */
 export function gatesNamedBy(scope: CompiledScope, view: SnapshotView, resource: Pick<CompiledResource, 'table' | 'children'>): CompiledResource[] {
@@ -217,8 +236,12 @@ export function gatesNamedBy(scope: CompiledScope, view: SnapshotView, resource:
   }
   const named = new Set(view.model.relations.filter((relation) => relation.through === null && makes.has(relation.from.tableId)).map((relation) => relation.to.tableId));
   const readers = [...scope.byRef.values()].filter((reader) => reader.kind === 'records' && reader.actions.has('read') && named.has(tableIdOf(view, reader.table) ?? ''));
-  // And the parent a reader is seen with, where that is open only to holders.
-  const gates = readers.flatMap((reader) => [reader, ...(parentOf(reader)?.holds === true ? [scope.byRef.get(parentOf(reader)!.ref)] : [])]);
+  // And the parent a reader is seen with, where that is open only to holders or read by a proved address.
+  const gates = readers.flatMap((reader) => {
+    const link = parentOf(reader);
+    const above = link === null ? undefined : scope.byRef.get(link.ref);
+    return [reader, ...(link?.holds === true || above?.heldBy !== undefined ? [above] : [])];
+  });
   return [...new Set(gates)].filter((one): one is CompiledResource => one?.holds !== undefined || one?.heldBy !== undefined);
 }
 
@@ -383,7 +406,8 @@ export async function referencesAllowed(input: {
    * the database knows the column as a foreign key.
    */
   const declared = scope.byRef.get(link.ref);
-  if (declared === undefined) return false;
+  // Nothing is made below a row held by address: such a parent's children are only read.
+  if (declared === undefined || declared.heldBy !== undefined) return false;
   const parentTable = view.linkTable(tableIdOf(view, declared.table) ?? '');
   if (parentTable === null) return false;
   const parentVisibility = visibilityOf({ scope, resource: declared, session, view, ...(input.now === undefined ? {} : { now: input.now }) });

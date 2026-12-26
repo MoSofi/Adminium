@@ -25098,6 +25098,104 @@
         }
       }
     },
+    "/api/v1/ledgers/{addOn}/{ledger}/again": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connectionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "table": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "row": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "posting": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,79}$"
+                  }
+                },
+                "required": [
+                  "connectionId",
+                  "table",
+                  "row",
+                  "posting"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,79}$"
+            },
+            "in": "path",
+            "name": "addOn",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,79}$"
+            },
+            "in": "path",
+            "name": "ledger",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "made",
+                        "nothing",
+                        "not-due",
+                        "refused"
+                      ]
+                    },
+                    "rows": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "rows"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/{id}/tables/{table}/adjust": {
       "put": {
         "requestBody": {
@@ -174729,6 +174827,32 @@
                                     "filesLeft": {
                                       "type": "number"
                                     },
+                                    "copiesHeld": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "rows": {
+                                              "type": "number"
+                                            },
+                                            "by": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "rows",
+                                            "by"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
                                     "lawKept": {
                                       "type": "boolean"
                                     }
@@ -174750,6 +174874,7 @@
                                     "stays",
                                     "together",
                                     "filesLeft",
+                                    "copiesHeld",
                                     "lawKept"
                                   ],
                                   "additionalProperties": false
@@ -178142,7 +178267,8 @@
                                       "tax",
                                       "health",
                                       "contract",
-                                      "safety"
+                                      "safety",
+                                      "working-time"
                                     ]
                                   },
                                   {
@@ -178304,6 +178430,7 @@
                                   "health",
                                   "contract",
                                   "safety",
+                                  "working-time",
                                   "issued-document",
                                   "payment-records",
                                   "carrier-records",
@@ -179524,6 +179651,7 @@
                                   "health",
                                   "contract",
                                   "safety",
+                                  "working-time",
                                   "issued-document",
                                   "payment-records",
                                   "carrier-records",
@@ -179962,6 +180090,7 @@
                                   "health",
                                   "contract",
                                   "safety",
+                                  "working-time",
                                   "issued-document",
                                   "payment-records",
                                   "carrier-records",
@@ -180532,6 +180661,7 @@
                                   "health",
                                   "contract",
                                   "safety",
+                                  "working-time",
                                   "issued-document",
                                   "payment-records",
                                   "carrier-records",
@@ -181123,6 +181253,7 @@
                                   "health",
                                   "contract",
                                   "safety",
+                                  "working-time",
                                   "issued-document",
                                   "payment-records",
                                   "carrier-records",
@@ -200981,6 +201112,46 @@
                                 },
                                 "rows": {
                                   "type": "boolean"
+                                },
+                                "writes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "changes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string"
+                                      },
+                                      "word": {
+                                        "type": "string"
+                                      },
+                                      "columns": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "values": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "in": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "word"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": [
@@ -201221,6 +201392,46 @@
                                 },
                                 "rows": {
                                   "type": "boolean"
+                                },
+                                "writes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "changes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string"
+                                      },
+                                      "word": {
+                                        "type": "string"
+                                      },
+                                      "columns": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "values": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "in": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "word"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": [
@@ -201515,6 +201726,46 @@
                                 },
                                 "rows": {
                                   "type": "boolean"
+                                },
+                                "writes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "changes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string"
+                                      },
+                                      "word": {
+                                        "type": "string"
+                                      },
+                                      "columns": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "values": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "in": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "word"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": [
@@ -208988,8 +209239,51 @@
                                   "type": "string"
                                 }
                               },
+                              "writes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
                               "rows": {
                                 "type": "boolean"
+                              },
+                              "changes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string"
+                                    },
+                                    "word": {
+                                      "type": "string"
+                                    },
+                                    "columns": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "values": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "in": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "word"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "table": {
+                                "type": "string"
                               },
                               "reasons": {
                                 "type": "array",
@@ -213328,6 +213622,9 @@
                         "dev"
                       ]
                     },
+                    "mayAllow": {
+                      "type": "boolean"
+                    },
                     "publicAccess": {
                       "anyOf": [
                         {
@@ -213503,8 +213800,51 @@
                                       "type": "string"
                                     }
                                   },
+                                  "writes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
                                   "rows": {
                                     "type": "boolean"
+                                  },
+                                  "changes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string"
+                                        },
+                                        "word": {
+                                          "type": "string"
+                                        },
+                                        "columns": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "in": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "word"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "table": {
+                                    "type": "string"
                                   },
                                   "reasons": {
                                     "type": "array",
@@ -213523,6 +213863,203 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "replaced": {
+                              "type": "object",
+                              "properties": {
+                                "open": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ref": {
+                                        "type": "string"
+                                      },
+                                      "table": {
+                                        "type": "string"
+                                      },
+                                      "methods": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "select": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "writable": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "claim": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "records",
+                                          "availability"
+                                        ]
+                                      },
+                                      "confirms": {
+                                        "type": "boolean"
+                                      },
+                                      "pending": {
+                                        "type": "boolean"
+                                      },
+                                      "issues": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "owner": {
+                                        "type": "string"
+                                      },
+                                      "onUpdate": {
+                                        "type": "string",
+                                        "enum": [
+                                          "held",
+                                          "granted",
+                                          "kept",
+                                          "withheld"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "ref",
+                                      "table",
+                                      "methods",
+                                      "select",
+                                      "writable",
+                                      "claim",
+                                      "kind",
+                                      "confirms",
+                                      "pending",
+                                      "issues"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "closed": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ref": {
+                                        "type": "string"
+                                      },
+                                      "table": {
+                                        "type": "string"
+                                      },
+                                      "methods": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "select": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "writable": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "claim": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "records",
+                                          "availability"
+                                        ]
+                                      },
+                                      "confirms": {
+                                        "type": "boolean"
+                                      },
+                                      "pending": {
+                                        "type": "boolean"
+                                      },
+                                      "issues": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "owner": {
+                                        "type": "string"
+                                      },
+                                      "onUpdate": {
+                                        "type": "string",
+                                        "enum": [
+                                          "held",
+                                          "granted",
+                                          "kept",
+                                          "withheld"
+                                        ]
+                                      },
+                                      "why": {
+                                        "type": "string",
+                                        "enum": [
+                                          "sign-in",
+                                          "doubt",
+                                          "taken-out"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "ref",
+                                      "table",
+                                      "methods",
+                                      "select",
+                                      "writable",
+                                      "claim",
+                                      "kind",
+                                      "confirms",
+                                      "pending",
+                                      "issues",
+                                      "why"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "open",
+                                "closed"
+                              ],
+                              "additionalProperties": false
                             },
                             "checksum": {
                               "type": "string"
@@ -213565,6 +214102,7 @@
                   "required": [
                     "key",
                     "decides",
+                    "mayAllow",
                     "publicAccess"
                   ],
                   "additionalProperties": false
@@ -213651,6 +214189,9 @@
                         "dev"
                       ]
                     },
+                    "mayAllow": {
+                      "type": "boolean"
+                    },
                     "publicAccess": {
                       "anyOf": [
                         {
@@ -213826,8 +214367,51 @@
                                       "type": "string"
                                     }
                                   },
+                                  "writes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
                                   "rows": {
                                     "type": "boolean"
+                                  },
+                                  "changes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string"
+                                        },
+                                        "word": {
+                                          "type": "string"
+                                        },
+                                        "columns": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "in": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "word"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "table": {
+                                    "type": "string"
                                   },
                                   "reasons": {
                                     "type": "array",
@@ -213846,6 +214430,203 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "replaced": {
+                              "type": "object",
+                              "properties": {
+                                "open": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ref": {
+                                        "type": "string"
+                                      },
+                                      "table": {
+                                        "type": "string"
+                                      },
+                                      "methods": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "select": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "writable": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "claim": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "records",
+                                          "availability"
+                                        ]
+                                      },
+                                      "confirms": {
+                                        "type": "boolean"
+                                      },
+                                      "pending": {
+                                        "type": "boolean"
+                                      },
+                                      "issues": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "owner": {
+                                        "type": "string"
+                                      },
+                                      "onUpdate": {
+                                        "type": "string",
+                                        "enum": [
+                                          "held",
+                                          "granted",
+                                          "kept",
+                                          "withheld"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "ref",
+                                      "table",
+                                      "methods",
+                                      "select",
+                                      "writable",
+                                      "claim",
+                                      "kind",
+                                      "confirms",
+                                      "pending",
+                                      "issues"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "closed": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ref": {
+                                        "type": "string"
+                                      },
+                                      "table": {
+                                        "type": "string"
+                                      },
+                                      "methods": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "select": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "writable": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "claim": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "records",
+                                          "availability"
+                                        ]
+                                      },
+                                      "confirms": {
+                                        "type": "boolean"
+                                      },
+                                      "pending": {
+                                        "type": "boolean"
+                                      },
+                                      "issues": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "owner": {
+                                        "type": "string"
+                                      },
+                                      "onUpdate": {
+                                        "type": "string",
+                                        "enum": [
+                                          "held",
+                                          "granted",
+                                          "kept",
+                                          "withheld"
+                                        ]
+                                      },
+                                      "why": {
+                                        "type": "string",
+                                        "enum": [
+                                          "sign-in",
+                                          "doubt",
+                                          "taken-out"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "ref",
+                                      "table",
+                                      "methods",
+                                      "select",
+                                      "writable",
+                                      "claim",
+                                      "kind",
+                                      "confirms",
+                                      "pending",
+                                      "issues",
+                                      "why"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "open",
+                                "closed"
+                              ],
+                              "additionalProperties": false
                             },
                             "checksum": {
                               "type": "string"
@@ -213888,6 +214669,7 @@
                   "required": [
                     "key",
                     "decides",
+                    "mayAllow",
                     "publicAccess"
                   ],
                   "additionalProperties": false
@@ -223782,8 +224564,51 @@
                               "type": "string"
                             }
                           },
+                          "writes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "rows": {
                             "type": "boolean"
+                          },
+                          "changes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string"
+                                },
+                                "word": {
+                                  "type": "string"
+                                },
+                                "columns": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "values": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "in": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "word"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "table": {
+                            "type": "string"
                           },
                           "reasons": {
                             "type": "array",

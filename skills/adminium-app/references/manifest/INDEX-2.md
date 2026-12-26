@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/emails--outbox-5.md` | Emails — outbox (part 5) | 3750 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
 | `references/manifest/emails--marketing-or-service.md` | Emails — Marketing or service | 1710 |
 | `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |
@@ -18,10 +19,11 @@
 | `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
 | `references/manifest/status-pages.md` | Status pages | 7230 |
 | `references/manifest/people.md` | People | 979 |
-| `references/manifest/people-2.md` | People (part 2) | 7098 |
-| `references/manifest/people-3.md` | People (part 3) | 2802 |
+| `references/manifest/people-2.md` | People (part 2) | 7335 |
+| `references/manifest/people-3.md` | People (part 3) | 2614 |
+| `references/manifest/people--people-handed-to-an-add-on.md` | People — People handed to an add-on | 4965 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
-| `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2533 |
+| `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2564 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 4115 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--what-waits-a-week.md` | What an app keeps, and for how long — What waits a week | 1742 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--what-the-nightly-deletion-costs.md` | What an app keeps, and for how long — What the nightly deletion costs | 1007 |
@@ -76,6 +78,5 @@
 | `references/manifest/automations--a-value-from-the-settings-row-and-a-day-so-many-days-on.md` | Automations — A value from the settings row, and a day so many days on | 3507 |
 | `references/manifest/automations--once-per-spell.md` | Automations — Once per spell | 691 |
 | `references/manifest/automations--quiet-hours-and-urgent.md` | Automations — Quiet hours and urgent | 1412 |
-| `references/manifest/automations--a-summary-for-each-person.md` | Automations — A summary for each person | 7417 |
 
 More: `references/manifest/INDEX-3.md`

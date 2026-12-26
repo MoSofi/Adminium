@@ -37,6 +37,7 @@ export * from './surface-members.js';
 export * from './legal-texts.js';
 export * from './outbox-day-counts.js';
 export * from './row-surfaces.js';
+export * from './shared-rows.js';
 export * from './notification-prefs.js';
 export * from './scheduled-reports.js';
 export * from './email-templates.js';

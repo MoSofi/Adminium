@@ -11,7 +11,8 @@
 ]
 ```
 
-There are two kinds, up to 8 effects a table:
+There are two kinds that move a row, up to 8 effects a table (and two that hand a value over to
+it, [below](https://docs.adminium.dev/reference/manifest/#a-move-that-hands-a-value-over)):
 
 - **On a move** (`on.to`): when this row moves to the state, the row `via` points at moves to the
   state `set` names. At most one such effect per state and link.
@@ -43,6 +44,60 @@ undo, or be judged late by another row's time. A table a project hook watches is
 time. History (an import, sample data) sets off no effect. A move that set off an effect offers no
 Undo.
 
+#### A move that hands a value over
+
+Two people swap their shifts, somebody takes a free one, somebody lets one go: a request is
+approved, and in the same save the shifts change their people (Adminium 0.4.17).
+
+```json
+"effects": [
+  { "on": { "to": "approved" }, "where": [{ "column": "kind", "eq": "swap" }],
+    "exchange": { "column": "member_id", "while": ["assigned"],
+      "between": [{ "via": "shift_id", "holds": "from_member" },
+                  { "via": "other_shift_id", "holds": "to_member" }] } },
+  { "on": { "to": "approved" }, "where": [{ "column": "kind", "eq": "take" }],
+    "hand": { "via": "shift_id", "column": "member_id", "holds": null, "gives": "from_member",
+      "while": ["open"], "set": { "state": "assigned" } } },
+  { "on": { "to": "approved" }, "where": [{ "column": "kind", "eq": "drop" }],
+    "hand": { "via": "shift_id", "column": "member_id", "holds": "from_member", "gives": null,
+      "while": ["assigned"], "set": { "state": "open" } } }
+]
+```
+
+| Field | Rule |
+|---|---|
+| `on.to` | The state this row moves to. |
+| `where` | 1–4 conditions on this row, as the save leaves it. The effect is made only while all hold. Two effects over one link and one state each need a `where`. |
+| `exchange` | Two rows of one other table change what they hold in `column`. `between` names each by a link of this row (`via`) and says what it holds (`holds`, a column of this row). |
+| `hand` | One row gets a value in `column`: what this row holds in `gives`, or nothing (`gives: null`). `holds` is the column of this row that says what the other row holds now, or `null`: it holds nothing. |
+| `column` | A column both rows have: not the key, not the state, not one another rule writes, and for an `exchange` not part of a unique key. `holds` and `gives` hold the same kind of value: a link to the same table, or the same type. |
+| `while` | The states the other rows may be in. |
+| `set` | `hand` only: a listed move the row makes with it, as an effect's `set`. |
+
+- **What the rows hold is read again.** Every row is held, and compared with what this row says it
+  holds. One that holds something else by now, that is in another state, or that is gone refuses the
+  whole save: `409` `EXCHANGE_STALE`, and neither the request nor a row changes. So an approval on an
+  old screen moves nobody, and of two approvals for one free shift one goes through. A request that
+  names nobody, or one row twice, is refused in the same way (`details.reason`).
+- **Whoever makes the move needs the change of every row it makes**, unlike an effect that only moves
+  a row to a state: the update of that table, the rows their role reaches, and the columns and values
+  it writes. A lead of one place cannot approve a swap into another. The refusal is `403`
+  `EXCHANGE_FORBIDDEN`, or `COLUMN_FORBIDDEN` for a column their role does not write. Through the
+  public API it is always refused. A move Adminium makes by itself (a timed one, a rule's) asks nobody.
+- **Each row is a save of its own**: its rules, its totals, its history, and the emails and rules that
+  run on it. A limit, and [a resource taken for a time](https://docs.adminium.dev/reference/manifest/#a-resource-and-a-time), are judged for
+  all rows of the effect together, so two people who swap the same day are not in each other's way,
+  while one who works that day elsewhere refuses it (`409` `BOOKING_TAKEN`). Where the rows' table
+  keeps either, many requests cannot be approved in one bulk edit.
+- **Who may ask, agree and approve** is not said here. Say it with the column's own
+  [`changes`](https://docs.adminium.dev/reference/manifest/#who-may-change-a-column): an approval not by one of the two, an agreement only
+  by the other person.
+
+The other table may not be this one, nor one whose rows are changed through a page of their own
+(leave requests, tickets, booked places) or that books people, and it may not set off effects of its
+own from what it is given. A value an add-on's [`check`](https://docs.adminium.dev/reference/manifest/#a-design-an-add-on-checks) stands on is not handed over
+either: the add-on could not be asked.
+
 #### A new child moves its parent
 
 A child row may move the row it belongs to, in the same write: the crew's sign-off, made on a
@@ -63,62 +118,3 @@ run on a job signed off follow. Say it on the child, under the parent's `childre
   }
 }
 ```
-
-When a `sign_offs` row is created, its job moves to `signed-off` by the job's own listed move,
-once the new row is in: that move's conditions are judged on the job as held, with the new row
-already counted (`children: { "sign_offs": 1 }` passes on the first sign-off), and its stamps,
-totals and limits are written as for any move of the job. It is announced as a change of the job
-by the same person: the job's screens refresh, its audit names the sign-off's maker, and a rule
-that runs on the job's move to `signed-off` runs.
-
-- A job **already** `signed-off` is left as it is, and the row is made: a correction, a new
-  sign-off that names the one it corrects, moves nothing.
-- A job in a state with **no listed move** to `signed-off` (still `open` above), or whose move's
-  conditions do not hold (a snag still blocking), refuses the whole write: `409`
-  `STATE_MOVE_REFUSED`, and no row is made. List `"open": ["installed", "signed-off"]` and a
-  sign-off made on an open job signs it off too.
-- **Whoever may create the child moves the parent.** The move is the app's own declared move, as an
-  [effect](https://docs.adminium.dev/reference/manifest/#effects)'s is: the roles a move is kept for do not stop it, and the person needs no
-  right to read or change the parent. A refusal about the parent is told as that person reads the
-  parent's table. Give `moveOnCreate` only to a child whose rows belong with the parent they move.
-- Only a create moves the parent. A change of the child, its move to another parent, or its delete
-  moves nothing. Importing rows and loading sample data are history: they move nothing either. A
-  save that moved its parent offers no Undo.
-
-The move is made as an effect's is, so the same tables are refused: the state must be one a listed
-move goes to, from a state the child is added in (`createIn` or `parentIn`, when given); not only
-by an undo, nor only by an add-on's ledger (`planned`); not one that waits for another row or is
-judged late by another row's time; not one that sets off this table's own [effects](https://docs.adminium.dev/reference/manifest/#effects) (an
-effect moves one row, never a chain). The parent may not be a line of another table's states, book
-people by the day, keep a [limit](https://docs.adminium.dev/reference/manifest/#capacity) of its own, be private, be the app's outbox, or be
-watched by a project hook (refused when the row is made). An add-on's shape keeps its children's
-`moveOnCreate` as it wrote it.
-
-#### A new row supersedes the earlier ones
-
-A new row may move the earlier rows of its own table that share one of its links, in the same
-write: a proof sent again for an order line moves the line's earlier proof, still waiting for the
-shopper's answer, to "sent again". Say it with `supersedes` (Adminium 0.3.50):
-
-```json
-"states": {
-  "column": "state", "initial": "sent",
-  "moves": {
-    "sent": ["approved", "change_asked", "superseded"],
-    "change_asked": ["superseded"]
-  },
-  "supersedes": { "by": "line_id", "from": ["sent", "change_asked"], "to": "superseded" }
-}
-```
-
-| Field | Rule |
-|---|---|
-| `by` | A foreign key of this table (a `fk` column, not the key). The earlier rows are those pointing at the same row. |
-| `from` | 1–16 states, each named once. Only rows in one of them move. |
-| `to` | The state they move to: not one of `from`, and every state in `from` has a listed move to it. |
-
-When a row is created, every other row of the table with the same `by` value and a state in
-`from` moves to `to`, once the new row is in. Each moves by this table's own listed move from its
-state, judged as that move: its conditions on the row, its lock, its stamps, the totals and limits
-it moves. Each is announced as a change of that row by whoever made the new one: its screens
-refresh, its audit names them, and a rule that runs on the move runs.

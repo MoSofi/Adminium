@@ -159,6 +159,7 @@ const WORDS = {
   'law.health': 'dataio:recordsStatement.law.health',
   'law.contract': 'dataio:recordsStatement.law.contract',
   'law.safety': 'dataio:recordsStatement.law.safety',
+  'law.working-time': 'dataio:recordsStatement.law.workingTime',
   'readers.qualified': 'dataio:recordsStatement.readers.qualified',
   'readers.none': 'dataio:recordsStatement.readers.none',
   'readers.private': 'dataio:recordsStatement.readers.private',
@@ -187,8 +188,8 @@ const WORDS = {
 } as const;
 export type StatementWord = keyof typeof WORDS;
 
-/** The keys of {@link WORDS}: what the tests check in each language. */
-export const STATEMENT_WORDS = Object.keys(WORDS) as readonly StatementWord[];
+/** The message each of {@link WORDS} is written with: what the tests check in each language. */
+export const STATEMENT_WORDS = Object.values(WORDS);
 
 /** The words a manifest gives in several languages, or one string, in the reader's language: the edit people made first. */
 function wordsOf(value: unknown, locale: string, edits: LabelEdits): string | undefined {

@@ -89,6 +89,7 @@ import {
   shippingBookingsRepo,
   shippingRepo,
   packageReviewsRepo,
+  usersRepo,
 } from '@adminium/meta';
 
 import { z } from 'zod';
@@ -390,6 +391,7 @@ import { createPayableSources, resolvePayable } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
 import { giveBackHeld } from './ledgers/give-back.js';
+import { forgetNotesOnTables } from './ledgers/shared-notes.js';
 import { createOldReceiptLooks, dropReceiptsOf } from './ledgers/old-receipts.js';
 import { createAnswerChecks, createAnswerWatch, registerAnswerHandlers } from './answers/watch.js';
 import { createLinkFillWatch, registerLinkFillHandler } from './link-fill/watch.js';
@@ -1910,6 +1912,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId),
     // A leave run posts on its own transaction, and adds the totals up the way a save does.
     settleOn: (db, dialect) => (starts) => settleChain(db, dialect, starts, NO_CURRENCY, { cap: 'strict' }),
+    // What a run changes of the requests goes to the add-on that hears of leave, by the person who runs it.
+    handOver: async ({ target, by, locks, run }) => {
+      const user = await usersRepo(meta).findById(by);
+      const actor = { kind: 'user' as const, id: by, label: user?.name ?? user?.email ?? by };
+      return recordWrites.handOver({
+        target,
+        context: { origin: 'leave', hops: 0, actor, request: null },
+        locks,
+        run: (db, touched) => run(db, { changing: (id) => touched.changing({ id }), removing: (id) => touched.removing({ id }) }),
+        announce: (postings) => tellPostings(app, { connectionId: target.connectionId, view: target.view, postings, origin: 'action', actor }),
+      });
+    },
     // A leaver's access ends through the app's people door, reading their row on the run's own transaction.
     leaverAccess: (db, input) => leaverAccess({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }, db, input),
     // The weekly note's "Open the queue": the app's staff side on its own host, as the outbox's links.
@@ -4760,7 +4774,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       const appDeps: AppRoutesDeps = {
         meta,
         packageReviews: app.packageReviews,
-        retireShippingTables: (connectionId, tableNames) => retireDroppedTables({ meta, storage }, connectionId, tableNames, Date.now()),
+        retireShippingTables: async (connectionId, tableNames) => {
+          await forgetNotesOnTables({ meta, manager, viewFor: (id) => factsViewFor(meta, id), warn: (fields, message) => app.log.warn(fields, message) }, connectionId, tableNames);
+          await retireDroppedTables({ meta, storage }, connectionId, tableNames, Date.now());
+        },
         giveBackHeld: (connectionId, tableRefs) =>
           giveBackHeld(
             {
@@ -4824,6 +4841,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           : {
               folderAccess: {
                 decides: opts.project.mode === 'dev' ? ('dev' as const) : opts.project.operator === true ? ('person' as const) : ('config' as const),
+                allowedByConfig: (key) => opts.project?.apps?.[key]?.publicAccess === true,
                 inTurn: (work) => (projectApps === null ? work() : projectApps.inTurn(work)),
               },
             }),

@@ -66,6 +66,8 @@ export function answerAppRemoval(key: string, accept: boolean) {
 export interface FolderAccessView {
   key: string;
   decides: 'person' | 'config' | 'dev';
+  /** Whether what waits may be allowed here: where a person decides, and where the config said yes to an earlier version. Absent from an older server. */
+  mayAllow?: boolean;
   /** Null for an app that asks the public API for nothing. */
   publicAccess: {
     /** A live key of the app's own serves it now. */
@@ -76,6 +78,11 @@ export interface FolderAccessView {
     access: NonNullable<AppInstallPlan['publicAccess']>;
     /** Entries open now that the app would show or take more through. */
     wider: PublicWideningRow[];
+    /** Entries of an earlier version that this one has no more: open as they were until the yes, or closed, with why. Absent from an older server. */
+    replaced?: {
+      open: NonNullable<AppInstallPlan['publicAccess']>['endpoints'];
+      closed: (NonNullable<AppInstallPlan['publicAccess']>['endpoints'][number] & { why: 'sign-in' | 'doubt' | 'taken-out' })[];
+    };
     /** Names this list: sent back with the yes. */
     checksum: string;
     /** After a yes: what the server still left out, each with why. */
@@ -456,6 +463,18 @@ export interface DocumentsWaiting {
 }
 
 /** What the install body says about one add-on: install or connect it at `version`, and update it when ticked. */
+/** One thing an entry would newly let a visitor do, beside columns and methods. Mirrors the server's `changes[]`. */
+export interface PublicWideningChange {
+  /** `set`, `signin`, `limits`, `open`…: a kind this dashboard does not know is said as something new. */
+  kind: string;
+  /** The word of the entry that changed. */
+  word: string;
+  columns?: string[];
+  values?: string[];
+  /** Where it changed, when not on the entry itself. */
+  in?: string;
+}
+
 /** One public endpoint an update would widen for the visitors already using it. Mirrors the server's `publicWider[]`. */
 export interface PublicWideningRow {
   ref: string;
@@ -465,8 +484,14 @@ export interface PublicWideningRow {
   columns: string[];
   /** Methods it would newly take. */
   methods: string[];
+  /** Columns visitors could newly fill or change. Absent: none, and from an older server. */
+  writes?: string[];
   /** A filter, or a limit on what may be written, loosened. */
   rows: boolean;
+  /** Everything else that would be wider, a change at a time. Absent: nothing, and from an older server. */
+  changes?: PublicWideningChange[];
+  /** The table it serves, by its manifest's short name. Absent for a status page, and from an older server. */
+  table?: string;
   /** Each widening in words. */
   reasons: string[];
 }

@@ -764,6 +764,37 @@ const statesTiming = {
             new: z.object({ set: z.record(ruleColumn, stateName) }).strict().optional(),
           })
           .strict(),
+        // Two linked rows change what they hold in a column, each found to hold what this row says.
+        z
+          .object({
+            on: z.object({ to: stateName }).strict(),
+            where: z.array(stateCondition.strict()).min(1).max(4).optional(),
+            exchange: z
+              .object({
+                column: ruleColumn,
+                between: z.tuple([z.object({ via: ruleColumn, holds: ruleColumn }).strict(), z.object({ via: ruleColumn, holds: ruleColumn }).strict()]),
+                while: z.array(stateName).min(1).max(16).optional(),
+              })
+              .strict(),
+          })
+          .strict(),
+        // One linked row gets a value of this row, or loses the one it has (`null`: nothing).
+        z
+          .object({
+            on: z.object({ to: stateName }).strict(),
+            where: z.array(stateCondition.strict()).min(1).max(4).optional(),
+            hand: z
+              .object({
+                via: ruleColumn,
+                column: ruleColumn,
+                holds: ruleColumn.nullable(),
+                gives: ruleColumn.nullable(),
+                while: z.array(stateName).min(1).max(16).optional(),
+                set: z.record(ruleColumn, stateName).optional(),
+              })
+              .strict(),
+          })
+          .strict(),
       ]),
     )
     .min(1)

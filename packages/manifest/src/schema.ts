@@ -51,6 +51,7 @@ import { reachWider, appGrantsIssues, appGrantsSchema, roleTableHold, type AppGr
 import { personImportIssues, personImportSchema } from './person-import.js';
 import { PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema } from './staff-accounts.js';
 import { belongsIssues, belongsSchema, namedAccessIssues, privateTableIssues, roleAddOnTableIssues, roleAddOnTablesSchema, type RoleAddOnTable, roleLimitIssues, roleLimitsSchema, rowTablesOf, type RoleShape, privateShapeIssues, storedTotalIssues } from './roles.js';
+import { givenDecidedIssues } from './state-exchange.js';
 import { conditionIssues, stateConditionSchema, statesIssues, statesSchema, type States } from './states.js';
 import { embedIssues, frontendEmbedSchema } from './embed.js';
 import { MOMENT_LIMITS, clockTimeSchema, momentIssues, momentSchema, settingRefSchema } from './refs.js';
@@ -3623,6 +3624,9 @@ export function appReferenceIssues(
             bookingCancel: table.booking?.cancel === undefined ? undefined : table.booking.cancel.when,
             statesOf: (ref) => tables.get(ref)?.states,
             bookedOf: (ref) => tables.get(ref)?.booking !== undefined || tables.get(ref)?.occupies !== undefined,
+            occupiedOf: (ref) => tables.get(ref)?.booking === undefined && tables.get(ref)?.occupies !== undefined,
+            doorOf: (ref) => [tables.get(ref)?.leave, tables.get(ref)?.desk, tables.get(ref)?.book].some((word) => word !== undefined),
+            uniqueOn: (ref, name) => (tables.get(ref)?.unique ?? []).some((set) => set.includes(name)) || tables.get(ref)?.columns.some((c) => c.ref === name && c.unique === true) === true,
             lineOf: (ref) => [...tables.values()].find((other) => other.states?.children?.[ref] !== undefined)?.ref,
             outboxTable: m.outbox?.table,
             limitedOf: (ref) => tables.get(ref)?.capacity !== undefined,
@@ -3804,6 +3808,7 @@ export function appReferenceIssues(
       }),
     );
   }
+  out.push(...givenDecidedIssues(m.requiredSchema?.tables ?? [], (table, column) => decided.get(table)?.has(column) === true));
   if (sink !== undefined) sink.decided = new Map(decided);
   return out;
 }

@@ -112,8 +112,12 @@ const byRule = (a: FiredPoint, b: FiredPoint): number =>
  * back before what is taken (`reverse`, `reserve`, `post`), then by add-on,
  * ledger and rule. A delete reaches none: a row that still has an open
  * receipt is not deleted at all, which the guard says.
+ *
+ * `ended`: the states a row ends in with what it posted standing (a leave
+ * request that is over, `closed`): moved there from where its rule posts, a
+ * change made in the same save is posted again, not only given back.
  */
-export function firedPoints(scope: PostingScope, before: Row | null, after: Row | null, action: 'create' | 'update' | 'delete', stateColumn?: string): FiredPoint[] {
+export function firedPoints(scope: PostingScope, before: Row | null, after: Row | null, action: 'create' | 'update' | 'delete', stateColumn?: string, ended: readonly string[] = []): FiredPoint[] {
   if (action === 'delete' || after === null) return [];
   const out: FiredPoint[] = [];
   const phasesOf = (posting: DeclaredPosting, judged: (point: Point) => boolean, role: FiredPoint['role'], lines?: FiredPoint['lines']): void => {
@@ -124,7 +128,7 @@ export function firedPoints(scope: PostingScope, before: Row | null, after: Row 
     }
   };
   for (const posting of scope.postings) {
-    if (repostOn(posting, before, after, action)) out.push(...reposted(posting, before!, after, stateColumn));
+    if (repostOn(posting, before, after, action)) out.push(...reposted(posting, before!, after, stateColumn, ended));
     else phasesOf(posting, () => true, 'source');
   }
   // A line answers for its own create and its `own` points; its parent for the rest.
@@ -147,11 +151,12 @@ function repostOn(posting: DeclaredPosting, before: Row | null, after: Row, acti
  * the row stands where it posts: a round that was not open (a member who had
  * no group yet) is simply posted now.
  */
-function reposted(posting: DeclaredPosting, before: Row, after: Row, stateColumn: string | undefined): FiredPoint[] {
+function reposted(posting: DeclaredPosting, before: Row, after: Row, stateColumn: string | undefined, ended: readonly string[]): FiredPoint[] {
   const back: FiredPoint = { posting, phase: 'reverse', role: 'source', repost: 'back' };
   const reverse = posting.reverse?.on;
   if (reverse !== undefined && pointReached(reverse, before, after, stateColumn)) return [back];
-  return postStands(posting, after, stateColumn) ? [back, { posting, phase: 'post', role: 'source', repost: 'again' }] : [back];
+  const over = stateColumn !== undefined && among(after[stateColumn], ended) && postStands(posting, before, stateColumn);
+  return over || postStands(posting, after, stateColumn) ? [back, { posting, phase: 'post', role: 'source', repost: 'again' }] : [back];
 }
 
 /** Whether a row stands where its rule posts: at its post point — or, for a rule that posts at the create, anywhere short of its reverse point. */

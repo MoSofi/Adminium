@@ -254,6 +254,49 @@ the reason `answer-refused`, and the owner is told once a day for each rule.
 If hearing makes the row post again, and that moves the add-on's row, which is heard again, Adminium
 stops after three rounds.
 
+## When the row is about a person
+
+A posting that maps a name, an address or a number puts them on the add-on's rows. So that
+[erasing a person](/guides/email/privacy/#erasing-a-person) reaches them there, the app adds the
+posting to the copies of its `people` entry, and the add-on says on the action which of its columns
+hold them (`holdsPeople`):
+
+```json
+"copies": [{ "table": "orders", "column": "email", "holds": "email", "via": "customer_id" }, { "posting": "van" }]
+```
+
+The rows are found by their receipts, and by the address or the person that stands in them. [People handed to an add-on](/reference/manifest/#people-handed-to-an-add-on)
+has both sides and their rules. Needs Adminium 0.4.17.
+
+## When the row is somebody's leave
+
+A table with the `leave` word is saved like any other, so its rows can post: a request decided,
+moved or withdrawn, a sick report made, extended or ended. The state and the days reach the add-on
+as the leave rules decided them.
+
+```json
+{
+  "id": "away",
+  "into": { "addOn": "rota", "ledger": "days", "action": "away" },
+  "post": { "on": { "to": ["approved", "reported", "recorded"] } },
+  "reverse": { "on": { "to": ["withdrawn", "cancelled"] } },
+  "onChange": "repost",
+  "map": { "person": "employee_id", "first_day": "first_day", "last_day": "last_day" }
+}
+```
+
+- Leave ends as `closed` with its days standing: a sickness that is over, leave cut short because
+  the person left. Its new last day is posted again, and nothing is given back for good. So `closed`
+  belongs in neither list.
+- A leave run posts what it changes of a request, on each person's own line: an add-on that says no,
+  or cannot answer, leaves that line with the reason and the rest goes on. A recount, which moves
+  neither the days nor the state, posts nothing.
+- Leave brought over by an opening run is history, like an import: nothing is posted for it.
+- Hand over the person and the days, never the kind of leave or the state: whoever reads the plan
+  would learn who was ill.
+
+Needs Adminium 0.4.17.
+
 ## What a rule cannot stand on
 
 Two things change a row with no save of it, so nothing would tell the ledger. A rule that depends
@@ -276,6 +319,7 @@ round read, or delete a row with an open round — rather than write rows the le
 | A guest's create or change through an app's [public access](/guides/apps/public-access/) | yes |
 | A [timed move](/guides/apps/timed-moves/), an automation's step, project code | yes |
 | `POST /data/:connection/:table/one-by-one` | yes, one save a row |
+| A move of a leave request, and a leave run | yes, one request at a time |
 | A bulk edit, an [undo](/guides/apps/undo-a-status-move/), a form's child rows, a public batch, a [state's effect](/reference/manifest/#states) on another row | no: `409 POSTING_REFUSED {reason: "one-at-a-time"}` when it would |
 | An import, sample data | a new row is history: nothing is posted and nothing refused. A change of a stored row that would post is that row's own refusal, and the import goes on |
 | A row the add-on's own code writes | never: its tables' own rules do not fire on it |
@@ -319,6 +363,42 @@ out oldest first once the add-on can answer.
 A rule that names something the add-on does not have — an action or an input from another
 version, a column that is gone — cannot answer either. It is listed as unavailable on the rules
 page and never half-run.
+
+## Worked out again
+
+The add-on's code may answer with no row at all: it had nothing to go by, or it caught a fault of its
+own so that the save would not be lost (somebody clocks in at the door, and the hours can wait). The
+row is saved, and nothing stands behind it.
+
+An action can let such a row be asked for again. It says whose right that takes, by a table of the
+add-on where rows are put right by hand:
+
+```json
+"tap": { "phases": ["post"], "again": { "table": "corrections", "may": "update" }, … }
+```
+
+The add-on's page then asks with
+[`useWorkOutAgain`](/guides/add-ons-with-tables/#the-data-kit), or anything with a session or an API
+key asks with `POST /api/v1/ledgers/{addOn}/{ledger}/again` and
+`{ "connectionId", "table", "row", "posting" }`.
+
+- **Only what produced nothing.** A row whose posting wrote something is left alone, so asking twice,
+  or two people asking at once, writes once. Of the lines under a row, all are asked for or none: when
+  one of them got something, that may have been for all of them. A row let through while the add-on
+  could not be asked is worked out by the same call.
+- **Never what was given back.** A sale that was cancelled takes nothing a second time, whatever state
+  it is moved to later. The receipts say so, not the state.
+- **Keep a rule's `id`.** Receipts name the rule by it. A row that has a receipt of a rule that is not
+  there any more is not worked out again: that rule may be this one under its old id.
+- **Only where the rule takes.** The row must stand at the rule's `post` point now, and not at its
+  `reverse` point. A draft is never posted this way.
+- **Only with the right, and only rows the person can see.** The person needs the right the action
+  names, and reads the row under their own role's limits. Someone who may correct only some rows (or
+  adds corrections and reads only some of them), but reads all of the rows asked about, is refused:
+  which of them are theirs to correct cannot be told.
+- **As things are now.** The code is handed the row, its reads and the clock of this moment. A row
+  from before the rule was there can be asked for too, and is then taken as the rule takes it.
+- An action without `again` is worked out again for nobody.
 
 ## What the owner can change
 
