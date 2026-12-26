@@ -7,7 +7,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { outsideSendsRepo, type OutsideChannel, type OutsideFigures, type OutsideRewrite, type PrepareInput } from '../src/index.js';
+import { booksRepo, outsideSendsRepo, type OutsideChannel, type OutsideFigures, type OutsideRewrite, type PrepareInput } from '../src/index.js';
 import { TEST_DIALECTS, migrateOnly, useMetaDb } from './helpers/db.js';
 
 const T0 = 1_750_000_000_000;
@@ -40,6 +40,65 @@ for (const dialect of TEST_DIALECTS) {
     };
     const claimed = async (token = 'me', at = T0) => (await repo.claimNext(channel.id, token, at, at + 3 * MIN))!;
     const state = async (id: string) => (await repo.send(id))!.state;
+
+    describe('a file', () => {
+      const file = { service: 'practice', name: 'march.csv', fromDay: '2026-03-01', toDay: '2026-03-31', kinds: 'invoice,credit', part: 1, bytes: new Uint8Array([0, 255, 10, 195]), lineCount: 2, madeBy: 'usr' };
+      const claim = async (id: string, token = 'me') => repo.claimForFile(id, token, T0, T0 + 3 * MIN);
+
+      it('and what stands in it are kept together, with its bytes as they were', async () => {
+        await repo.takeLease(channel.id, 'me', T0, T0 + MIN);
+        const [a, b] = [await made('1'), await made('2', { day: '2026-03-15' })];
+        await made('3', { day: '2026-04-01' });
+        expect((await repo.forFile(channel.id, ['invoice'], '2026-03-01', '2026-03-31')).map((one) => one.id)).toEqual([a, b]);
+        await claim(a);
+        // The second was never claimed: neither the file nor the first one stands.
+        const all = [{ id: a, line: 3 }, { id: b, line: 4 }];
+        expect(await repo.intoFile({ ...file, channelId: channel.id }, all, 'me', T0)).toBeNull();
+        expect([await state(a), await booksRepo(meta()).files(channel.id)]).toEqual(['looking', []]);
+        await claim(b);
+        expect(await repo.intoFile({ ...file, channelId: channel.id }, all, 'other', T0)).toBeNull();
+        const id = (await repo.intoFile({ ...file, channelId: channel.id }, all, 'me', T0))!;
+        expect(await repo.send(b)).toMatchObject({ state: 'sent', how: 'file', remoteId: `${id}:4`, claim: null });
+        const kept = (await booksRepo(meta()).file(id))!;
+        expect([[...kept.bytes], kept.part, kept.lineCount, kept.handedAt]).toEqual([[0, 255, 10, 195], 1, 2, null]);
+      });
+
+      it('is taken back only until somebody has it', async () => {
+        await repo.takeLease(channel.id, 'me', T0, T0 + MIN);
+        const [a, other] = [await made('1'), await made('2')];
+        await yes(other);
+        await claim(a);
+        const id = (await repo.intoFile({ ...file, channelId: channel.id }, [{ id: a, line: 3 }], 'me', T0))!;
+        expect(await repo.unfile(id, T0 + 1)).toBe(true);
+        expect(await repo.send(a)).toMatchObject({ state: 'approved', how: null, remoteId: null, sentAt: null });
+        await claim(a);
+        const again = (await repo.intoFile({ ...file, channelId: channel.id }, [{ id: a, line: 3 }], 'me', T0))!;
+        const store = booksRepo(meta());
+        expect(await store.handFile(again, 'usr', T0 + 2)).toBe(true);
+        expect(await store.handFile(again, 'usr2', T0 + 3)).toBe(false);
+        expect(await repo.unfile(again, T0 + 4)).toBe(false);
+        expect([await state(a), (await store.files(channel.id)).map((one) => [one.id, one.handedBy])]).toEqual(['sent', [[again, 'usr']]]);
+      });
+
+      it('is not made on a line that a person holds, nor of one whose base has not gone', async () => {
+        await repo.takeLease(channel.id, 'me', T0, T0 + MIN);
+        const base = await made('1');
+        const paid = await made('2', { needsId: base });
+        expect(await claim(paid)).toBeNull();
+        expect(await repo.claimForFile(paid, 'me', T0, T0 + 3 * MIN, true)).not.toBeNull();
+        await claim(base);
+        await repo.hold(channel.id, 'paused', T0);
+        expect(await repo.intoFile({ ...file, channelId: channel.id }, [{ id: base, line: 3 }], 'me', T0)).toBeNull();
+      });
+
+      it('counts what still needs a person in its days', async () => {
+        await made('1', { as: 'prepared' });
+        await made('2', { as: { code: 'no-match' } });
+        await made('3');
+        await made('4', { as: 'prepared', day: '2026-04-01' });
+        expect(await repo.openIn(channel.id, '2026-03-01', '2026-03-31')).toBe(2);
+      });
+    });
 
     it('a place has one channel for ever, whose mark and start day stay', async () => {
       await made('1');

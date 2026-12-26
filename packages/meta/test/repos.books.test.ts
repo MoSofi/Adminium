@@ -23,11 +23,20 @@ for (const dialect of TEST_DIALECTS) {
       const store = booksRepo(meta());
       await store.setMatch(id, { line: 'sales.1900', account: '4400', taxCode: 'USt19' }, 'usr', T0);
       await store.setMatch(id, { line: 'cash', account: '1000', taxCode: null }, 'usr', T0);
-      await store.setMatch(id, { line: 'sales.1900', account: '4401', taxCode: null }, 'usr', T0 + 1);
-      expect(await store.matches(id)).toEqual([{ line: 'cash', account: '1000', taxCode: null }, { line: 'sales.1900', account: '4401', taxCode: null }]);
+      await store.setMatch(id, { line: 'sales.1900', account: '4401', taxCode: 'USt7', rateBp: 700 }, 'usr', T0 + 1);
+      expect(await store.matches(id)).toEqual([{ line: 'cash', account: '1000', taxCode: null, rateBp: null }, { line: 'sales.1900', account: '4401', taxCode: 'USt7', rateBp: 700 }]);
       expect(await store.matches(other)).toEqual([]);
       await store.dropMatch(id, 'cash');
       expect(await store.matches(id)).toHaveLength(1);
+    });
+
+    it('notes an order for a day once, and gives a day its own', async () => {
+      const store = booksRepo(meta());
+      await store.note(id, 'till.1', '2026-03-02', [{ entry: 'tickets', rowKey: '7' }, { entry: 'tickets', rowKey: '8' }], T0);
+      await store.note(id, 'till.1', '2026-03-02', [{ entry: 'tickets', rowKey: '7' }], T0 + 1);
+      await store.note(id, 'till.1', '2026-03-03', [{ entry: 'tickets', rowKey: '7' }], T0);
+      expect((await store.notesOn(id, 'till.1', '2026-03-02')).map((one) => one.rowKey).sort()).toEqual(['7', '8']);
+      expect(await store.notesOn(other, 'till.1', '2026-03-02')).toEqual([]);
     });
 
     it('keeps a switch with who turned it, also when two turn it at once', async () => {
