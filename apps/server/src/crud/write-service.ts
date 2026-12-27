@@ -1350,6 +1350,13 @@ function climbsOf(level: ChainLevel): RollupInto[] {
 }
 
 /** A write-conflict refusal: a row moved between being found and being held. */
+/** A race lost by a transaction that had written nothing yet: it may begin again. */
+class NothingWritten extends Error {
+  constructor(readonly lost: unknown) {
+    super('A race was lost before anything was written.');
+  }
+}
+
 function climbMoved(table: string): ConflictError {
   return new ConflictError('A row these totals climb through moved at the same moment. Try again.', 'WRITE_CONFLICT', { retry: true, table });
 }
@@ -2362,7 +2369,9 @@ export interface RecordWriteService {
   /**
    * The rows above `rows`, held on the transaction's handle (`target.db`)
    * before any of them is written: a write that settles inside
-   * {@link transaction} calls it first, as {@link inBatch} does itself.
+   * {@link transaction} calls it first, before anything else is read or
+   * done, as {@link inBatch} does itself: lost to another save there, the
+   * whole transaction begins again.
    * The rows below a record held already are asked for by their own table
    * once more, before the first of them is written: the rest is held then.
    */
@@ -4646,6 +4655,33 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    */
   async function holdAbove(target: WriteTarget, rows: readonly RowAbout[], context: WriteContext, below: readonly RowsBelow[] = []): Promise<void> {
     if (target.dialect === 'sqlite') return;
+    if (!unwritten.delete(target.db)) return holdRowsAbove(target, rows, context, below);
+    try {
+      await holdRowsAbove(target, rows, context, below);
+    } catch (error) {
+      if (isWriteConflict(error) || (error instanceof ConflictError && error.code === 'WRITE_CONFLICT')) throw new NothingWritten(error);
+      throw error;
+    }
+  }
+
+  /**
+   * A transaction whose first statement holds the rows above ({@link holdAbove}), begun again when that lost a race: a
+   * row it climbs through moved meanwhile, or two waited for each other. Nothing was written, judged or told by then,
+   * so it is as if the save had come a moment later. Anything lost after that is the caller's to answer.
+   */
+  async function beginning<T>(target: WriteTarget, begin: (first: (db: Db) => void) => Promise<T>): Promise<T> {
+    if (target.dialect === 'sqlite' || inTransaction(target.db)) return begin(() => undefined);
+    try {
+      return await retryLockRace(() => begin((db) => void unwritten.add(db)), { tries: SETTLE_TRIES, waits: 2, also: (error) => error instanceof NothingWritten, stop: (error) => !(error instanceof NothingWritten) });
+    } catch (error) {
+      throw error instanceof NothingWritten ? error.lost : error;
+    }
+  }
+
+  /** The transactions in which nothing is written yet, and whose begin is watched ({@link beginning}). */
+  const unwritten = new WeakSet<Db>();
+
+  async function holdRowsAbove(target: WriteTarget, rows: readonly RowAbout[], context: WriteContext, below: readonly RowsBelow[]): Promise<void> {
     const starts = await startsOf(target, rows);
     if (context.origin !== 'import' && context.origin !== 'undo') {
       const clock = writeClock(context);
@@ -5140,11 +5176,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * A table whose rows post into a ledger (as a source, a line, or the parent of lines) is saved reading what is committed
    * (`WriteTarget.committedReads`). So is a table whose rows are orders an add-on prices, or part of one: such a save
    * waits for the order's row, then reads the order's lines and codes — which another save may have written while it waited.
+   * So is a table with totals, its own or above it: adding one up would otherwise lock the gaps between the rows it
+   * reads, where another save's new row waits while holding what this one asks for next (a deadlock).
    */
   function freshReads<T extends WriteTarget>(target: T, posts?: boolean): T {
     if (target.dialect !== 'mysql' || target.committedReads === true) return target;
     const rules = rulesOf(target);
-    return posts === true || postingScope(rules) !== null || rules?.adjust !== undefined || (rules?.adjustParents?.length ?? 0) > 0 ? { ...target, committedReads: true } : target;
+    return posts === true || holdsParent(rules) || keepsOwnTotals(rules) || postingScope(rules) !== null || rules?.adjust !== undefined || (rules?.adjustParents?.length ?? 0) > 0 ? { ...target, committedReads: true } : target;
   }
 
   /**
@@ -7169,7 +7207,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         }
         if (changed > 0) await readLeft(db, context, posted);
         // What the save left is read while it holds the row: read once it has let go, it may be what another save made of it.
-        if (changed > 0) leftAs = (await fetchHeld(db, target, at, true)) ?? null;
+        // (Counted as none and there all the same: a trigger kept it, and it is told as it stands.)
+        if (changed > 0 || (prior !== null && input.refine === undefined)) leftAs = (await fetchHeld(db, target, at, true)) ?? null;
         return changed;
       };
       // A page published at an address: written under that address's lock, judged again there (`landing/seal.ts`).
@@ -7254,7 +7293,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // The row is gone, or the caller does not reach it: nothing changed, and nobody is told of a change.
       if (count === 0 && (input.skipIfNone === true || heldAs === null)) return { before, after: null, values, count };
       const after = leftAs;
-      if (count > 0) before = heldAs;
+      // (A trigger may keep the row and have the database count none: it is there, and answered as saved.)
+      before = heldAs;
       (leaveAfter as (() => void) | null)?.();
       const effects = guardOf(checkedValues)?.effected;
       const outcome: UpdateOutcome = { before, after, values, count, ...(effects === undefined || effects.length === 0 ? {} : { effects }), ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
@@ -7521,8 +7561,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             return removed;
           })), input.mapError);
       // Nothing went — somebody else's delete landed first, or the caller does not reach the row: nobody is told of one.
-      if (count === 0) return 0;
-      before = heldAs;
+      // (A row still there was kept by a trigger, which may have marked it instead: told, unless the caller asks not to be.)
+      if (count === 0 && (input.skipIfNone === true || (await fetchByPk(target.db, target.table, pk)) === undefined)) return 0;
+      before = heldAs ?? before;
       await input.announce(count, before, adjusted);
       await tellSettled(target, context);
       if (count > 0 && before !== null && (await hooks.wants('after', 'delete', target, context))) {
@@ -7731,7 +7772,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const names = series === true && target.dialect === 'mysql' ? rows.flatMap((row) => (row.pk === undefined && row.values !== undefined ? (numberLockName(target.table, row.values) ?? []) : [])) : [];
       // MySQL: a total is added up from the rows as they are once their parent is held, and a row is told as it stands once it is held, not as either was when the batch began.
       const own = target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target;
-      const done = await withNamedLocks(own, names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), async (db) => {
+      const done = await beginning(target, (first) => withNamedLocks(own, names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), async (db) => {
+        first(db);
         await holdAbove({ ...target, db }, rows, context, below);
         const out = await run(db);
         const parts = written(out);
@@ -7742,7 +7784,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         for (const row of told) row.left!(now.get(row) ?? row.record);
         await readLeft(db, context);
         return out;
-      });
+      }));
       // A file's rows are announced to nobody, so nobody's telling comes after them: what they moved is told here.
       if (context.origin === 'import' && !inTransaction(target.db)) await tellSettled(target, context);
       return done;
@@ -7803,15 +7845,18 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     },
 
     transaction: (target, rows, run, children = []) =>
-      withSeriesLocks(
+      beginning(target, (first) => withSeriesLocks(
         // MySQL: a row changed here, and the rows under it, are read as they stand once they are held.
         target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target,
         [
           ...rows.flatMap((row) => numberLockName(target.table, row) ?? []),
           ...children.flatMap((child) => seriesOf(rulesOf(child.target), child.target.table, child.row)),
         ],
-        run,
-      ),
+        (db) => {
+          first(db);
+          return run(db);
+        },
+      )),
 
     async stored(target, rows) {
       if (!keepsOwnTotals(rulesOf(target))) return [...rows];

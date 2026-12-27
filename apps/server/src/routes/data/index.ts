@@ -601,9 +601,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       const refine = rowRefinement(ctx.rows, ctx.db, ctx.table, action);
       return refine === undefined ? {} : { refine: refine as never, skipIfNone: true };
     };
-    /** The row a limited write was to change is no longer theirs: the answer of a row that is not there. */
-    const stillThere = (ctx: DataContext, count: number, pk: Row): void => {
-      if (count === 0) throw new NotFoundError('Record not found.', { pk });
+    /**
+     * The row a write was to change is not there any more, or no longer the limited caller's: the answer of a row that is
+     * not there. The count alone does not say it: a trigger may keep a row (or mark it) and have the database count none.
+     */
+    const stillThere = (ctx: DataContext, { count, after }: { count: number; after?: Row | null | undefined }, pk: Row): void => {
+      if (count === 0 && (ctx.rows !== null || (after ?? null) === null)) throw new NotFoundError('Record not found.', { pk });
     };
 
     async function contextFor(request: FastifyRequest, action: TableAction, otherTable?: string): Promise<DataContext> {
@@ -2327,7 +2330,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: result.effects, origin: 'dashboard', request });
         },
       });
-      if (outcome.count === 0) throw new ConflictError('Rows changed since the mutation — undo aborted.', 'CONFLICT', { code: 'UNDO_CONFLICT' });
+      if (outcome.count === 0 && outcome.after === null) throw new ConflictError('Rows changed since the mutation — undo aborted.', 'CONFLICT', { code: 'UNDO_CONFLICT' });
       invalidateWidgetData(app, entry.connectionId, entry.tableId);
       await app.rbac.audit(request, {
         category: 'data',
@@ -2764,7 +2767,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                   await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: result.postings, origin: 'dashboard', request });
                 },
               });
-              stillThere(ctx, outcome.count, pk);
+              stillThere(ctx, outcome, pk);
               const told = postingAnswers(outcome.postings);
               results.push({ id, ok: true, ...(told === undefined ? {} : { postings: told }) });
             } catch (error) {
@@ -2909,7 +2912,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               if (action === 'delete') {
                 let gone = before;
                 const count = await deleteRows(tdb, ctx.table, pk, undefined, { dialect: ctx.dialect, prepared: prepared[i]!.values }, released, undefined, (row) => void (gone = row));
-                if (count === 0) {
+                if (count === 0 && (await fetchByPk(tdb, ctx.table, pk)) === undefined) {
                   results.push({ id, ok: false, error: 'NOT_FOUND' });
                   continue;
                 }
@@ -3510,7 +3513,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 await afterMutation(request, ctx, 'update', recordRef(ctx, pk), result.before, result.after);
               },
             });
-            stillThere(ctx, outcome.count, pk);
+            stillThere(ctx, outcome, pk);
             const data = staffRow(ctx.dialect, outcome.after ?? before, ctx.readTable, ctx.unmasked);
             // The new code goes back only to a caller who may read the table: one who may only
             // change it made a new link, and is not handed it (nor any other code of the row).
@@ -4469,7 +4472,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: result.postings, origin: 'dashboard', request });
           },
         });
-        stillThere(ctx, outcome.count, pk);
+        stillThere(ctx, outcome, pk);
         // Masked columns may be written but are never echoed back.
         const told = postingAnswers(outcome.postings);
         return { data: await unreadCodesOut(request, ctx, staffRow(ctx.dialect, outcome.after ?? before, ctx.readTable, ctx.unmasked), before, outcome.after), undoToken, ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings)) };
@@ -4562,7 +4565,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: result.postings, origin: 'dashboard', request });
             },
           });
-          stillThere(ctx, outcome.count, pk);
+          stillThere(ctx, outcome, pk);
           const stored = outcome.after ?? before;
           const told = postingAnswers(outcome.postings);
           return { data: await unreadCodesOut(request, ctx, staffRow(ctx.dialect, stored, ctx.readTable, ctx.unmasked), before, stored), undoToken, ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings)) };
@@ -4601,17 +4604,19 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         let at = pk;
         if (Object.keys(prepared.values).length > 0) {
           let count = 0;
+          let held: Row | undefined;
           try {
             // Read again holding it, and what the change works out worked out from it: another save may have been in between.
             const turn = await heldRow(ctx, tdb, { action: 'update', pk, values: prepared.values, context });
-            stood = turn.before ?? before;
+            held = turn.before;
+            stood = held ?? before;
             count = await updateRows(tdb, ctx.dialect, ctx.table, turn.values, pk, rowRefinement(ctx.rows, ctx.db, ctx.table, 'update') as never);
-            at = keyAfter(pk, turn.values);
+            if (count > 0) at = keyAfter(pk, turn.values);
           } catch (error) {
             mapDbError(error, ctx.table);
           }
           // Gone, or handed to somebody else, since it was read: nothing was written, and nothing below is.
-          stillThere(ctx, count, pk);
+          stillThere(ctx, { count, after: held }, pk);
           effected.push(...effectsOf(prepared.values));
         } else {
           // Only links or child rows change: the record itself is asked again, inside the transaction that changes them.
@@ -4795,7 +4800,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             await afterMutation(request, ctx, 'delete', entity, gone, null, reason);
           },
         });
-        stillThere(ctx, removed, pk);
+        if (removed === 0) stillThere(ctx, { count: 0, after: await fetchByPk(ctx.db, ctx.table, pk) }, pk);
         return { data: staffRow(ctx.dialect, before, ctx.readTable, ctx.unmasked), undoToken, ...(await pricedAs(request, ctx, asked)) };
       },
     );

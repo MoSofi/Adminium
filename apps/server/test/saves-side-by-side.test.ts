@@ -8,6 +8,7 @@
  */
 import { parseDatabaseModel } from '@adminium/engine';
 import { snapshotsRepo } from '@adminium/meta';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runIntrospection } from '../src/connections/introspect.js';
@@ -193,4 +194,42 @@ describe.each(LEGS.flatMap(([dialect, available]) => ['buyers', 'visitors'].map(
       expect([await together(1, () => tokens.map((token) => s.send('owner', 'POST', `/api/v1/data/undo/${token}`, {}))), await right()]).toEqual([{ ok: 2 }, []]);
     }
   }, 120_000);
+});
+
+// Three records above each other: a line adds to its order, the order to its client.
+describe.each(LEGS)('a form whose order changes hands just as it is saved — %s', (dialect, available) => {
+  let s: WholeServer;
+  beforeAll(async () => {
+    if (!available) return;
+    const pk = { ref: 'id', type: 'int', role: 'pk' };
+    const sum = (from: string, via: string, of: string) => ({ type: 'decimal', nullable: true, rules: { rollup: { from, via, sum: of } } });
+    const out = gigs();
+    (out['requiredSchema'] as { tables: Row[] }).tables = [
+      { ref: 'clients', columns: [pk, { ref: 'name', type: 'text', maxLength: 80 }, { ref: 'spent', ...sum('orders', 'client_id', 'total') }] },
+      { ref: 'orders', columns: [pk, { ref: 'client_id', type: 'fk', references: 'clients' }, { ref: 'total', ...sum('lines', 'order_id', 'due') }] },
+      { ref: 'lines', columns: [pk, { ref: 'order_id', type: 'fk', references: 'orders' }, { ref: 'places', type: 'int', default: 1 }, { ref: 'due', type: 'decimal', nullable: true, rules: { formula: { mul: ['places', 10] } } }] },
+    ];
+    (out['pages'] as Row[])[0]!['bindings'] = { rows: 'orders' };
+    s = await wholeServer(dialect, out, NO_LIMIT);
+    await s.rows(`INSERT INTO gig_clients (id, name, spent) VALUES (1, 'A', 0), (2, 'B', 0)`);
+    await s.rows('INSERT INTO gig_orders (id, client_id, total) VALUES (901, 1, 0)');
+  }, 180_000);
+  afterAll(async () => {
+    if (available) await s.close();
+  });
+
+  // The form has read whose order it is, and waits for it, when it goes to somebody else: it begins again, and nobody sees it.
+  it.skipIf(!available || dialect === 'sqlite')('it is saved under the client the order has now', async () => {
+    const { db } = await s.manager.data(s.connectionId);
+    const saved = await db.transaction().execute(async (trx) => {
+      await sql`update gig_orders set client_id = 2 where id = 901`.execute(trx);
+      const form = s.send('owner', 'POST', `/api/v1/data/${s.connectionId}/${s.t('lines')}`, { values: { order_id: 901 }, repeat: { column: 'places', values: ['1', '2'] } });
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      return { form };
+    });
+    const res = await saved.form;
+    expect(said(res), res.body).toBe('ok');
+    expect((await s.rows('SELECT spent FROM gig_clients ORDER BY id')).map((row) => Number(row['spent']))).toEqual([0, 30]);
+    expect(Number((await s.rows('SELECT total FROM gig_orders'))[0]!['total'])).toBe(30);
+  });
 });

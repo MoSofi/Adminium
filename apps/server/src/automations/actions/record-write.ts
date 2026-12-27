@@ -401,7 +401,7 @@ export async function runUpdateAction(
 export async function updateRecordAsRule(ctx: ActionContext, values: Row): Promise<Row> {
   const source = sourceOf(ctx);
   const before = source.row;
-  const { count } = await asStep(() =>
+  const { count, after } = await asStep(() =>
     writesOf(ctx).update({
       target: source,
       pk: source.record.pk as Row,
@@ -443,7 +443,7 @@ export async function updateRecordAsRule(ctx: ActionContext, values: Row): Promi
       },
     }),
   );
-  if (count === 0) throw new ActionFailure('The record was removed meanwhile, so nothing was changed.');
+  if (count === 0 && after === null) throw new ActionFailure('The record was removed meanwhile, so nothing was changed.');
   return source.row;
 }
 
