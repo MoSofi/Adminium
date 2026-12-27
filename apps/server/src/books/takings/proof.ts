@@ -53,6 +53,21 @@ class Missing {
 const UNDATED_MOST = 500;
 const UNDATED_LOOKED = 10_000;
 
+/** What counts as entered by hand, by row and matter: told apart from what was before the start, which nobody entered here. */
+function handOf(marks: readonly BooksSeen[]): Map<string, BooksSeenPart> {
+  const out = new Map<string, BooksSeenPart>();
+  for (const part of marks.flatMap((mark) => mark.parts ?? [])) {
+    const at = `${part.row} ${part.key} ${part.aspect}`;
+    out.set(at, { ...part, figures: plus((out.get(at)?.figures ?? {}) as Figures, part.figures as Figures) as PartFigures });
+  }
+  return out;
+}
+/** Nothing of it is in an entry, and somebody has entered it by hand: no month comes by it. */
+const onlyByHand = (one: Pick<Standing, 'byHand'>, booked: readonly Held[]): boolean => one.byHand.length > 0 && !booked.some((part) => part.part !== null && part.dead !== true);
+/** Whether a month looks at this order: one of its rows has a day since the start. */
+const inAMonth = ({ family }: Standing, start: string): boolean =>
+  family !== null && [family.order.soldDay, family.order.rest?.day, ...family.payments.map((row) => row.day), ...family.refunds.map((row) => row.day)].some((day) => day != null && day >= start);
+
 /** Whether the rows of an order leave a day unsaid. */
 const lacksDay = (one: Standing): boolean => one.family !== null && ((one.family.order.is === 'sold' && one.family.order.soldDay === null) || [...one.family.payments, ...one.family.refunds].some((row) => row.day === null));
 
@@ -65,7 +80,10 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
   function missingOf(one: Standing, wishes: Wishes, today: string, to: string, undated = false): Missing {
     const out = new Missing();
     const held = one.state.booked.filter(arrived);
+    // Somebody entered it by hand, and it is in no month: a change of it is said here or nowhere.
+    const hand = undated && onlyByHand(one, one.state.booked) && !inAMonth(one, wishes.start) ? handOf(one.byHand) : null;
     if (one.tried || one.family === null) {
+      for (const part of hand?.values() ?? []) out.add('by-hand', null, minus({}, part.figures as Figures), { part: part as Pick<Held, 'row' | 'key' | 'aspect'> });
       // Nothing goes on by itself, so a person has to know.
       if (!undated) out.add(one.tried ? 'sample' : 'row-gone', null, minus({}, sumOf(held.filter((part) => !part.aspect.startsWith('open')))));
       return out;
@@ -91,7 +109,11 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     const own = joined || one.state.booked.some((part) => (undated ? part.part !== null && part.dead !== true : true));
     for (const { event, again, figures } of unbookedOf({ ...one.state, booked: held })) {
       if (undated) {
-        if (!own && !again && event.when !== 'own' && event.day === null) out.add('incomplete', null, figures, { part: event });
+        if (own || event.when === 'own' || event.day !== null) continue;
+        // A figure on a payment that says money went back is a change of that payment.
+        const entered = hand?.has(`${event.row} ${event.key} ${event.aspect}`) === true || (event.row === 'payment' && hand?.has(`payment ${event.key} money`) === true);
+        if (!again) out.add('incomplete', null, figures, { part: event });
+        else if (entered) out.add('by-hand', null, figures, { part: event });
         continue;
       }
       // Before the first day it is the owner's own matter; after the time asked about it is not asked about, also where it is written down already.
@@ -116,6 +138,7 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
   function missingOfDrawer(one: StandingDrawer, wishes: Wishes, today: string, to: string, undated = false): Missing {
     const out = new Missing();
     if (one.is !== 'there') {
+      if (undated && onlyByHand(one, one.booked)) out.add('by-hand', null, drawerLeft({ over: 0, booked: one.booked }, arrived), { part: { row: 'drawer', key: one.key, aspect: 'drawer' } });
       if (!undated) out.add(one.is === 'sample' ? 'sample' : 'row-gone', null, drawerLeft({ over: 0, booked: one.booked }, arrived));
       return out;
     }
@@ -123,7 +146,7 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     const at = { day: one.day, part: { row: 'drawer' as const, key: one.key, aspect: 'drawer' } };
     const there = one.booked.find((part) => !arrived(part) && part.dead !== true)?.part;
     if (undated) {
-      if (one.day === null && !one.booked.some((part) => part.part !== null && part.dead !== true)) out.add('incomplete', null, figures, at);
+      if (one.day === null && !one.booked.some((part) => part.part !== null && part.dead !== true)) out.add(one.byHand.length > 0 ? 'by-hand' : 'incomplete', null, figures, at);
     } else if (there != null) out.add(whyOfEntry(there.state), there.sendId, figures, { day: daySourceOf(there.source)?.day ?? null });
     else if (one.booked.some(arrived)) {
       const why = !wishes.corrections ? 'corrections-off' : one.day !== null && one.day >= shiftDay(today, -FAR_DAYS) ? 'next-day' : 'too-old';
@@ -144,6 +167,25 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     if (said !== undefined) lists.real.push({ ...row, figures: triedFigures(one, one.family!.order.soldDay) as PartFigures, why: 'real-sale', entry: null, day: one.family?.order.soldDay ?? null, seen: '', id: said.id, by: said.by, at: said.at, note: null });
   }
 
+  const enteredOf = (marks: readonly BooksSeen[]): Figures => sumOf(marks.flatMap((mark) => (mark.parts ?? []).map((part) => ({ figures: part.figures as Figures }))));
+  const looseRow = (place: AppPlace, table: string, key: string, figures: Figures, why: BooksWhy, day: string | null): Unseen => ({ ...rowOf(place, table, key, key, place.currency ?? ''), figures: figures as PartFigures, why, entry: null, day, byHand: { owner: null, parts: [{ row: 'payment', key, aspect: 'money', figures: figures as PartFigures }] } });
+
+  /** Money without an order that somebody entered by hand, and that is not there any more. */
+  async function looseGone(place: AppPlace, wishes: Wishes, entry: AppPlace['takings'][number], lists: ProofLists): Promise<void> {
+    const { payments, pay } = entry;
+    const entered = [...wishes.seen.ofRow.values()].filter((marks) => marks[0]!.tableName === payments.id && marks.some((mark) => mark.owner === null && mark.parts !== null));
+    if (entered.length === 0) return;
+    const rows = createRows(meta, place, entry, wishes.clock);
+    const there = new Map((await rows.byKeys(payments, entered.map((marks) => marks[0]!.rowKey), [pay.amount, ...pay.links])).map((row) => [rows.keyOf(payments, row), row]));
+    for (const marks of entered) {
+      const key = marks[0]!.rowKey;
+      const row = there.get(key);
+      if (row !== undefined && (Number(row[pay.amount]) !== 0 || pay.links.some((link) => row[link] !== null))) continue;
+      const left = tidy(minus({}, enteredOf(marks)));
+      if (Object.keys(left).length > 0) put(lists, looseRow(place, payments.id, key, left, 'by-hand', null), marks);
+    }
+  }
+
   /** Money that names no order. */
   async function looseOf(place: AppPlace, wishes: Wishes, span: Span | null, lists: ProofLists, only?: ReadonlySet<string>): Promise<boolean> {
     for (const entry of paymentTables(place)) {
@@ -152,11 +194,14 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
         for (const { key, day, figures } of some) {
           if (only !== undefined && !only.has(key)) continue;
           const marks = marksOf(wishes, entry.payments.id, key);
-          const row = rowOf(place, entry.payments.id, key, key, place.currency ?? '');
-          put(lists, { ...row, figures: figures as PartFigures, why: 'no-order', entry: null, day, byHand: { owner: null, parts: [{ row: 'payment', key, aspect: 'money', figures: figures as PartFigures }] } }, marks, false);
+          // Only what is new since somebody saw to it: the figures add up once it names its order.
+          const left = tidy(minus(figures, enteredOf(marks)));
+          if (Object.keys(left).length > 0) put(lists, looseRow(place, entry.payments.id, key, left, marks.some((mark) => mark.parts !== null) ? 'by-hand' : 'no-order', day), marks);
+          if (span !== null) for (const mark of marks) if (mark.scope === 'month' && mark.parts !== null) lists.seen.push(seenRow(mark, day));
         }
         if (span === null && (found += some.length) >= UNDATED_MOST) return true;
       }
+      if (span === null) await looseGone(place, wishes, entry, lists);
     }
     return false;
   }
@@ -170,7 +215,16 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     for (const entry of place.takings) {
       const rows = createRows(meta, place, entry, wishes.clock, wishes.real);
       const known = new Set<string>();
-      for await (const page of rows.undated(wishes.start)) {
+      // What somebody entered by hand is looked at whatever became of it: it may be no sale any more, or gone.
+      const entered = [...wishes.seen.ofOrder].flatMap(([owner, marks]) => {
+        const of = orderOf(owner);
+        return of !== null && of.entry === entry.word.id && marks.some((mark) => mark.parts !== null) ? [of.key] : [];
+      });
+      const pages = async function* (): AsyncGenerator<string[]> {
+        if (entered.length > 0) yield entered;
+        yield* rows.undated(wishes.start);
+      };
+      for await (const page of pages()) {
         const keys = page.filter((key) => !known.has(key));
         for (const key of keys) known.add(key);
         for (let at = 0; at < keys.length; at += 200) {
@@ -190,7 +244,10 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     if (first !== undefined && place.drawers.length > 0) {
       const rows = createRows(meta, place, first, wishes.clock);
       const keys = new Map<string, readonly string[]>();
-      for (const drawer of place.drawers) keys.set(drawer.table.id, await rows.undatedOf(drawer.table, drawer.amount, drawer.at));
+      for (const drawer of place.drawers) {
+        const entered = [...wishes.seen.ofRow.values()].filter((marks) => marks[0]!.tableName === drawer.table.id && marks.some((mark) => mark.parts !== null)).map((marks) => marks[0]!.rowKey);
+        keys.set(drawer.table.id, [...new Set([...(await rows.undatedOf(drawer.table, drawer.amount, drawer.at)), ...entered])]);
+      }
       for (const one of await drawersOf(channel, place, rows, wishes, { span: null, keys }, null, new Set())) {
         missingOfDrawer(one, wishes, today, today, true).into(lists, rowOf(place, one.table, one.key, one.key, place.currency ?? ''), null, marksOf(wishes, one.table, one.key));
       }
