@@ -67,6 +67,24 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.20',
+    date: '2026-12-28',
+    title: 'Every save says what it did',
+    summary:
+      'When several people save the same record at once, the log, Undo, emails and automations go by what each save really changed. Removing a person now also clears what was worked out from their details.',
+    changes: [
+      { tag: 'Fixed', text: 'The activity log, Undo, emails, automations and live screens could name an amount that somebody else had changed a moment before. Now each save tells exactly what it found and what it left.' },
+      { tag: 'Fixed', text: 'Changing a record somebody else has just deleted says that it is gone, instead of answering as if it had worked.' },
+      { tag: 'Fixed', text: 'After a person is removed, texts worked out from their details, such as a short name or an address in one line, are worked out again, so nothing of them stays there.' },
+      { tag: 'Fixed', text: 'Forms whose lines also count towards another record can be saved by several people at once without “Someone else changed this at the same moment”.' },
+      { tag: 'New', text: 'A person’s download holds their pictures and papers themselves, not only the names.' },
+      { tag: 'New', text: 'An app can say which roles may record a payment by hand. Apps that say nothing work as before.' },
+      { tag: 'Improved', text: 'When an app can’t be updated yet, the update window says why. An add-on you only downloaded no longer stops an update.' },
+      { tag: 'Improved', text: 'Before somebody with a running membership is erased, the Privacy page says what goes at once and what stays until the membership has ended.' },
+      { tag: 'Improved', text: 'In Studio on a phone, the page of your installed apps, its update window and the document mappings fit the screen.' },
+    ],
+  },
+  {
     version: '0.4.19',
     date: '2026-12-27',
     title: 'Refunds and currencies, put right',
