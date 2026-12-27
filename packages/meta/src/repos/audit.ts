@@ -153,6 +153,20 @@ export function auditRepo(meta: MetaDb) {
       return out;
     },
 
+    /** Every change of these rows since a moment, oldest first, as the entry has them before and after. */
+    async changesSince(connectionId: string, entityTable: string, entityIds: readonly string[], since: number): Promise<{ entityId: string; at: number; before: Record<string, unknown> | null; after: Record<string, unknown> | null }[]> {
+      const out: { entityId: string; at: number; before: Record<string, unknown> | null; after: Record<string, unknown> | null }[] = [];
+      const keys = entityIds.map(auditEntityKeyPart);
+      for (let from = 0; from < keys.length; from += 200) {
+        const rows = await db.selectFrom('adminium_audit_log').select(['entityId', 'createdAt', 'changes']).where('connectionId', '=', connectionId).where('entityTable', '=', auditEntityKeyPart(entityTable)).where('entityId', 'in', keys.slice(from, from + 200)).where('createdAt', '>=', since).orderBy('createdAt').orderBy('id').execute();
+        for (const row of rows) {
+          const changes = readJsonOrNull<AuditChanges>(row.changes);
+          out.push({ entityId: row.entityId ?? '', at: Number(row.createdAt), before: changes?.before ?? null, after: changes?.after ?? null });
+        }
+      }
+      return out;
+    },
+
     /** Every entry of some actions, oldest first, read a page at a time: `categories` are the ones they are logged under. */
     async *actsNamed(actions: readonly string[], categories: readonly AuditCategory[], page = 500): AsyncGenerator<AuditEntry> {
       let last: { createdAt: number; id: string } | null = null;

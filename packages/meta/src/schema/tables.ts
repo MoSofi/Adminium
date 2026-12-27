@@ -2191,6 +2191,8 @@ export interface AdminiumOutsidePartsTable {
   aspect: string;
   /** What of the row was booked: whole minor units by line. */
   figures: JsonColumn | null;
+  /** Whose matter the row was when it went: an app's order (wave 0291). */
+  owner: string | null;
 }
 
 /** Where a line goes in one company's books (wave 0281). */
@@ -2216,6 +2218,18 @@ export interface AdminiumBooksNotesTable {
   entry: string;
   rowKey: string;
   createdAt: Ts;
+}
+
+/** An order that only a test payment stands for, and a person says it is a real sale (wave 0291). */
+export interface AdminiumBooksRealTable {
+  id: string;
+  channelId: Id;
+  place: string;
+  entry: string;
+  rowKey: string;
+  setBy: Id;
+  setName: string;
+  setAt: Ts;
 }
 
 /** A file made for an adviser, as it was made (wave 0291). */
@@ -2247,6 +2261,8 @@ export interface AdminiumBooksRulesTable {
   rule: string;
   gear: string;
   sinceDay: string;
+  /** The last day up to which this app's days were put together, without a gap (wave 0291). */
+  doneTo: string | null;
   setBy: string | null;
   setAt: Ts;
 }
@@ -4486,6 +4502,7 @@ export interface MetaDB {
   adminium_books_answers: AdminiumBooksAnswersTable;
   adminium_books_notes: AdminiumBooksNotesTable;
   adminium_books_files: AdminiumBooksFilesTable;
+  adminium_books_real: AdminiumBooksRealTable;
   adminium_records_said: AdminiumRecordsSaidTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
@@ -4813,5 +4830,6 @@ export const META_TABLE_NAMES = [
   'adminium_books_answers',
   'adminium_books_notes',
   'adminium_books_files',
+  'adminium_books_real',
   'adminium_records_said',
 ] as const satisfies readonly (keyof MetaDB)[];

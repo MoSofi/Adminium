@@ -9,16 +9,50 @@
  *    `id` is what it says, by its digest: the same thing is noted once.
  *  - `books_files`: a file made for an adviser, kept as it was made. Its bytes
  *    never change: a second download is the same file.
+ *  - `outside_parts.owner`: the order whose matter a row was when it went:
+ *    the app, its kind of takings and the order's key. A payment that is moved
+ *    to another order, or deleted, is still known as that one's.
+ *  - `books_rules.done_to`: the last day up to which an app's days were put
+ *    together, without a gap.
+ *  - `books_real`: an order whose only money is a test payment, and somebody
+ *    says that it is a real sale.
  */
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 
 import type { ColumnHelpers } from '../columns.js';
 import { metaTable } from '../prefix.js';
 import { columnExists, createIndexUnlessMade } from './probe.js';
 
+/** An app on its database, a kind of its takings, and an order's key. */
+export const OUTSIDE_OWNER_WIDTH = 400;
+
 export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
   const matches = metaTable('books_matches');
   if (!(await columnExists(db, c.dialect, matches, 'rate_bp'))) await db.schema.alterTable(matches).addColumn('rate_bp', c.int).execute();
+
+  const rules = metaTable('books_rules');
+  if (!(await columnExists(db, c.dialect, rules, 'done_to'))) await db.schema.alterTable(rules).addColumn('done_to', c.str(10)).execute();
+
+  const parts = metaTable('outside_parts');
+  const owner = c.dialect === 'mysql' ? sql.raw(`varchar(${String(OUTSIDE_OWNER_WIDTH)}) character set utf8mb4 collate utf8mb4_bin`) : c.str(OUTSIDE_OWNER_WIDTH);
+  if (!(await columnExists(db, c.dialect, parts, 'owner'))) await db.schema.alterTable(parts).addColumn('owner', owner as never).execute();
+  await createIndexUnlessMade(db, c.dialect, 'ix_adminium_outside_parts_owner', parts, ['channel_id', 'owner']);
+
+  await db.schema
+    .createTable(metaTable('books_real'))
+    .ifNotExists()
+    .addColumn('id', c.str(64), (col) => col.primaryKey())
+    .addColumn('channel_id', c.id, (col) => col.notNull())
+    .addColumn('place', c.str(64), (col) => col.notNull())
+    .addColumn('entry', c.str(64), (col) => col.notNull())
+    .addColumn('row_key', c.str(255), (col) => col.notNull())
+    .addColumn('set_by', c.id, (col) => col.notNull())
+    /** Kept beside the id: who said it stays readable when that person is gone. */
+    .addColumn('set_name', c.str(200), (col) => col.notNull())
+    .addColumn('set_at', c.ts, (col) => col.notNull())
+    .addForeignKeyConstraint('fk_adminium_books_real_channel', ['channel_id'], metaTable('outside_channels'), ['id'], (cb) => cb.onDelete('cascade'))
+    .execute();
+  await createIndexUnlessMade(db, c.dialect, 'ix_adminium_books_real_place', metaTable('books_real'), ['channel_id', 'place']);
 
   await db.schema
     .createTable(metaTable('books_notes'))

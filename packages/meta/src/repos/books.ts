@@ -22,6 +22,8 @@ export interface BooksRuleRow {
   gear: BooksGear;
   /** Nothing of this rule before it. */
   sinceDay: string;
+  /** The last day up to which its days were put together, without a gap. Null: none yet. */
+  doneTo: string | null;
   setBy: string | null;
   setAt: number;
 }
@@ -91,7 +93,7 @@ export function booksRepo(meta: MetaDb) {
     },
 
     async rules(channelId: string): Promise<BooksRuleRow[]> {
-      const rows = await db.selectFrom('adminium_books_rules').select(['rule', 'gear', 'sinceDay', 'setBy', 'setAt']).where('channelId', '=', channelId).orderBy('rule').execute();
+      const rows = await db.selectFrom('adminium_books_rules').select(['rule', 'gear', 'sinceDay', 'doneTo', 'setBy', 'setAt']).where('channelId', '=', channelId).orderBy('rule').execute();
       return rows.map((row) => ({ ...row, gear: row.gear as BooksGear, setAt: Number(row.setAt) }));
     },
 
@@ -99,8 +101,34 @@ export function booksRepo(meta: MetaDb) {
       const to = { gear: rule.gear, sinceDay: rule.sinceDay, setBy: by, setAt: at };
       await put(
         () => db.updateTable('adminium_books_rules').set(to).where('channelId', '=', channelId).where('rule', '=', rule.rule).executeTakeFirst(),
-        () => db.insertInto('adminium_books_rules').values({ id: newId('bkr'), channelId, rule: rule.rule, ...to }).execute(),
+        () => db.insertInto('adminium_books_rules').values({ id: newId('bkr'), channelId, rule: rule.rule, doneTo: null, ...to }).execute(),
       );
+    },
+
+    /** The days of a rule are put together up to this one. Null: none is, and they begin anew. */
+    async doneTo(channelId: string, rule: string, day: string | null): Promise<void> {
+      const change = db.updateTable('adminium_books_rules').set({ doneTo: day }).where('channelId', '=', channelId).where('rule', '=', rule);
+      await (day === null ? change : change.where((eb) => eb.or([eb('doneTo', 'is', null), eb('doneTo', '<', day)]))).execute();
+    },
+
+    /** Another first day for everything: no day is put together yet, and nothing was noticed. */
+    async beginAnew(channelId: string): Promise<void> {
+      await db.updateTable('adminium_books_rules').set({ doneTo: null }).where('channelId', '=', channelId).execute();
+      await db.deleteFrom('adminium_books_notes').where('channelId', '=', channelId).execute();
+    },
+
+    /** Somebody says that an order whose only money is a test payment is a real sale. Said twice is said once. */
+    async sayReal(channelId: string, order: { place: string; entry: string; rowKey: string }, by: { id: string; name: string }, at: number): Promise<void> {
+      const id = createHash('sha256').update(JSON.stringify([channelId, order.place, order.entry, order.rowKey])).digest('hex');
+      const row = { id, channelId, ...order, setBy: by.id, setName: by.name.slice(0, 200), setAt: at };
+      await db.insertInto('adminium_books_real').values(row).execute().catch((error: unknown) => {
+        if (!isDuplicateKeyError(error)) throw error;
+      });
+    },
+
+    async realSales(channelId: string, place: string): Promise<{ entry: string; rowKey: string; setBy: string; setName: string; setAt: number }[]> {
+      const rows = await db.selectFrom('adminium_books_real').select(['entry', 'rowKey', 'setBy', 'setName', 'setAt']).where('channelId', '=', channelId).where('place', '=', place).orderBy('id').execute();
+      return rows.map((row) => ({ ...row, setAt: Number(row.setAt) }));
     },
 
     async answers(channelId: string): Promise<BooksAnswerRow[]> {
@@ -133,6 +161,11 @@ export function booksRepo(meta: MetaDb) {
             });
         }
       }
+    },
+
+    /** The days of a place begin anew. */
+    async forgetNotes(channelId: string, place: string): Promise<void> {
+      await db.deleteFrom('adminium_books_notes').where('channelId', '=', channelId).where('place', '=', place).execute();
     },
 
     async notesOn(channelId: string, place: string, day: string): Promise<{ entry: string; rowKey: string }[]> {

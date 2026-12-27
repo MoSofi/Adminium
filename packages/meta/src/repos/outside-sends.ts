@@ -23,7 +23,7 @@ import { z } from 'zod';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
-import type { AdminiumOutsideChannelsTable, AdminiumOutsideSendsTable } from '../schema/tables.js';
+import type { AdminiumBooksFilesTable, AdminiumOutsideChannelsTable, AdminiumOutsideSendsTable } from '../schema/tables.js';
 import { affected, isDuplicateKeyError, packJson, readJsonOrNull } from './util.js';
 
 export const OUTSIDE_SEND_STATES = ['prepared', 'approved', 'looking', 'putting', 'unsure', 'sent', 'needs-you', 'closed-month', 'left-out'] as const;
@@ -123,6 +123,8 @@ export interface OutsidePart {
   aspect?: string;
   /** What of the row it books, so a later change can be booked as a difference. */
   figures?: PartFigures | null;
+  /** Whose matter the row is: a payment stays that order's in here, also once it is moved or deleted. */
+  owner?: string | null;
 }
 
 /** Whole minor units by line. The names are the rules' own (`sales`, `cards`), never a person's. */
@@ -136,6 +138,8 @@ export interface BookedPart extends Required<OutsidePart> {
   source: string;
   state: OutsideSendState;
   code: string | null;
+  /** A person's own words, where one left it out. */
+  reason: string | null;
 }
 
 /** Why a send waits for a person. `ref`: the id of an account, a tax code or a document outside. */
@@ -257,7 +261,10 @@ function sendOf(row: Selectable<AdminiumOutsideSendsTable>): OutsideSend {
   };
 }
 
-const partRow = (channelId: string, sendId: string, part: OutsidePart) => ({ id: newId('oup'), channelId, sendId, connectionId: part.connectionId, tableName: part.tableName, rowKey: part.rowKey, aspect: part.aspect ?? 'whole', figures: part.figures == null ? null : packJson(partFiguresSchema.parse(part.figures)) });
+const partRow = (channelId: string, sendId: string, part: OutsidePart) => ({ id: newId('oup'), channelId, sendId, connectionId: part.connectionId, tableName: part.tableName, rowKey: part.rowKey, aspect: part.aspect ?? 'whole', figures: part.figures == null ? null : packJson(partFiguresSchema.parse(part.figures)), owner: part.owner ?? null });
+
+const BOOKED = ['p.connectionId', 'p.tableName', 'p.rowKey', 'p.aspect', 'p.figures', 'p.owner', 'p.sendId', 's.source', 's.state', 's.code', 's.reason'] as const;
+const bookedPartOf = <T extends { state: string; figures: unknown }>(row: T) => ({ ...row, state: row.state as OutsideSendState, figures: readJsonOrNull<PartFigures>(row.figures as never) });
 
 const NO_CODE = { code: null, part: null, ref: null } as const;
 
@@ -297,6 +304,20 @@ function newRow({ parts: _parts, as, code, needsId, correctsId, ...rest }: Prepa
     createdAt: at,
     updatedAt: at,
   };
+}
+
+/** A file that was taken back, and what stood in it. */
+export interface FileTakenBack {
+  file: Selectable<AdminiumBooksFilesTable>;
+  stood: readonly { id: string; remoteId: string | null; bodyHash: string; sentAt: number | null; lookedAt: number | null; drift: string | null; driftAt: number | null; toldAt: number | null }[];
+}
+
+/** A day has thousands of rows: many in one statement, and everything else has a turn between two. */
+async function writeParts(trx: MetaDb['db'], channelId: string, id: string, parts: readonly OutsidePart[]): Promise<void> {
+  for (let at = 0; at < parts.length; at += 200) {
+    await trx.insertInto('adminium_outside_parts').values(parts.slice(at, at + 200).map((part) => partRow(channelId, id, part))).execute();
+    await new Promise((resolve) => setImmediate(resolve));
+  }
 }
 
 const NO_HOLD = { hold: null, holdSince: null, holdToldAt: null, holdAbout: null } as const;
@@ -342,7 +363,7 @@ export function outsideSendsRepo(meta: MetaDb) {
           .executeTakeFirst();
         if (affected(done.numUpdatedRows) !== 1) return 'moved-on';
         await trx.deleteFrom('adminium_outside_parts').where('sendId', '=', id).execute();
-        for (const part of to.parts) await trx.insertInto('adminium_outside_parts').values(partRow(channelId, id, part)).execute();
+        await writeParts(trx, channelId, id, to.parts);
         return 'done';
       });
     } catch (error) {
@@ -636,7 +657,7 @@ export function outsideSendsRepo(meta: MetaDb) {
       try {
         await db.transaction().execute(async (trx) => {
           await trx.insertInto('adminium_outside_sends').values(row).execute();
-          for (const part of parts) await trx.insertInto('adminium_outside_parts').values(partRow(input.channelId, id, part)).execute();
+          await writeParts(trx, input.channelId, id, parts);
         });
         return { made: true, id };
       } catch (error) {
@@ -722,7 +743,7 @@ export function outsideSendsRepo(meta: MetaDb) {
     },
 
     async partsOf(sendId: string): Promise<Required<OutsidePart>[]> {
-      const rows = await db.selectFrom('adminium_outside_parts').select(['connectionId', 'tableName', 'rowKey', 'aspect', 'figures']).where('sendId', '=', sendId).orderBy('id').execute();
+      const rows = await db.selectFrom('adminium_outside_parts').select(['connectionId', 'tableName', 'rowKey', 'aspect', 'figures', 'owner']).where('sendId', '=', sendId).orderBy('id').execute();
       return rows.map((row) => ({ ...row, figures: readJsonOrNull<PartFigures>(row.figures) }));
     },
 
@@ -733,16 +754,115 @@ export function outsideSendsRepo(meta: MetaDb) {
         const rows = await db
           .selectFrom('adminium_outside_parts as p')
           .innerJoin('adminium_outside_sends as s', 's.id', 'p.sendId')
-          .select(['p.connectionId', 'p.tableName', 'p.rowKey', 'p.aspect', 'p.figures', 'p.sendId', 's.source', 's.state', 's.code'])
+          .select([...BOOKED])
           .where('p.channelId', '=', channelId)
           .where('p.connectionId', '=', connectionId)
           .where('p.tableName', '=', tableName)
           .where('p.rowKey', 'in', rowKeys.slice(at, at + 200))
           .orderBy('p.id')
           .execute();
-        found.push(...rows.map((row) => ({ ...row, state: row.state as OutsideSendState, figures: readJsonOrNull<PartFigures>(row.figures) })));
+        found.push(...rows.map(bookedPartOf));
       }
       return found;
+    },
+
+    /** Every part that went, or is to go, as the matter of these orders: also of rows that are another's by now, or nobody's. */
+    async bookedOf(channelId: string, owners: readonly string[]): Promise<BookedPart[]> {
+      const found: BookedPart[] = [];
+      for (let at = 0; at < owners.length; at += 200) {
+        const rows = await db
+          .selectFrom('adminium_outside_parts as p')
+          .innerJoin('adminium_outside_sends as s', 's.id', 'p.sendId')
+          .select([...BOOKED])
+          .where('p.channelId', '=', channelId)
+          .where('p.owner', 'in', owners.slice(at, at + 200))
+          .orderBy('p.id')
+          .execute();
+        found.push(...rows.map(bookedPartOf));
+      }
+      return found;
+    },
+
+    /** Whose rows are in the sends of these days whose source begins so. A row that is no order's is named itself. */
+    async inDays(channelId: string, kind: string, prefix: string, from: string, to: string): Promise<{ owners: string[]; rows: { tableName: string; rowKey: string }[] }> {
+      const some = () =>
+        db
+          .selectFrom('adminium_outside_parts as p')
+          .innerJoin('adminium_outside_sends as s', 's.id', 'p.sendId')
+          .where('s.channelId', '=', channelId)
+          .where('s.kind', '=', kind)
+          .where('s.source', 'like', `${prefix}%`)
+          .where('s.day', '>=', from)
+          .where('s.day', '<=', to);
+      const owners = await some().select('p.owner').distinct().where('p.owner', 'is not', null).execute();
+      const rows = await some().select(['p.tableName', 'p.rowKey']).distinct().where('p.owner', 'is', null).execute();
+      return { owners: owners.map((one) => one.owner!), rows };
+    },
+
+    /** The sends of these kinds and days whose source begins so. */
+    async entriesIn(channelId: string, kinds: readonly string[], prefix: string, from: string, to: string): Promise<OutsideSend[]> {
+      return (await sends(channelId).where('kind', 'in', [...kinds]).where('source', 'like', `${prefix}%`).where('day', '>=', from).where('day', '<=', to).orderBy('day').orderBy('id').execute()).map(sendOf);
+    },
+
+    /** What of these days is written down and is not there: it waits, it is on its way, or a person left it out. What was only noted for a reason of the sender's own is none. */
+    async notThere(channelId: string, from: string, to: string): Promise<string[]> {
+      const rows = await db
+        .selectFrom('adminium_outside_sends')
+        .select('id')
+        .where('channelId', '=', channelId)
+        .where('day', '>=', from)
+        .where('day', '<=', to)
+        .where((eb) => eb.or([eb('state', 'in', ['prepared', 'approved', 'looking', 'putting', 'unsure', 'needs-you', 'closed-month']), eb.and([eb('state', '=', 'left-out'), eb('reason', 'is not', null)])]))
+        .execute();
+      return rows.map((row) => row.id);
+    },
+
+    /** Whether a part of something that went, or is on its way, has a figure under this line. */
+    async hasLine(channelId: string, prefix: string, line: string): Promise<boolean> {
+      const text = meta.dialect === 'mysql' ? sql`cast(p.figures as char)` : sql`cast(p.figures as text)`;
+      const row = await db
+        .selectFrom('adminium_outside_parts as p')
+        .innerJoin('adminium_outside_sends as s', 's.id', 'p.sendId')
+        .select('p.id')
+        .where('s.channelId', '=', channelId)
+        .where('s.source', 'like', `${prefix}%`)
+        .where('s.state', 'in', ['looking', 'putting', 'unsure', 'sent'])
+        .where(sql<boolean>`${text} like ${`%"${line}"%`}`)
+        .limit(1)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
+    /**
+     * Forgets what was only written down of these sources, so that they are
+     * collected anew from another day. False: one of them went, or a person
+     * has decided about one, and then none is forgotten.
+     */
+    async forgetUnsent(channelId: string, of: { kinds: readonly string[]; prefix: string }): Promise<boolean> {
+      const lost = new Error('one of them went');
+      try {
+        await db.transaction().execute(async (trx) => {
+          await trx
+            .deleteFrom('adminium_outside_sends')
+            .where('channelId', '=', channelId)
+            .where('kind', 'in', [...of.kinds])
+            .where('source', 'like', `${of.prefix}%`)
+            .where('state', 'in', ['prepared', 'approved', 'needs-you', 'left-out', 'closed-month'])
+            .where('approvedBy', 'is', null)
+            .where('remoteId', 'is', null)
+            .where('putAt', 'is', null)
+            .where('puts', '=', 0)
+            .where('reason', 'is', null)
+            .where('settledBy', 'is', null)
+            .execute();
+          const left = await trx.selectFrom('adminium_outside_sends').select('id').where('channelId', '=', channelId).where('kind', 'in', [...of.kinds]).where('source', 'like', `${of.prefix}%`).limit(1).executeTakeFirst();
+          if (left !== undefined) throw lost;
+        });
+        return true;
+      } catch (error) {
+        if (error === lost) return false;
+        throw error;
+      }
     },
 
     /**
@@ -968,11 +1088,13 @@ export function outsideSendsRepo(meta: MetaDb) {
       }
     },
 
-    /** Takes back a file nobody has given away: it is gone, and what stood in it waits for the next one with the yes it had. */
-    async unfile(id: string, at: number): Promise<boolean> {
+    /** Takes back a file nobody has given away: it is gone, and what stood in it waits for the next one with the yes it had. Answers what it was, for {@link refile}. Null: it was given away meanwhile. */
+    async unfile(id: string, at: number): Promise<FileTakenBack | null> {
       return db.transaction().execute(async (trx) => {
+        const file = await trx.selectFrom('adminium_books_files').selectAll().where('id', '=', id).executeTakeFirst();
+        const stood = await trx.selectFrom('adminium_outside_sends').select(['id', 'remoteId', 'bodyHash', 'sentAt', 'lookedAt', 'drift', 'driftAt', 'toldAt']).where('state', '=', 'sent').where('how', '=', 'file').where('remoteId', 'like', `${id}:%`).execute();
         const done = await trx.deleteFrom('adminium_books_files').where('id', '=', id).where('handedAt', 'is', null).executeTakeFirst();
-        if (affected(done.numDeletedRows) !== 1) return false;
+        if (file === undefined || affected(done.numDeletedRows) !== 1) return null;
         await trx
           .updateTable('adminium_outside_sends')
           .set({ state: 'approved', how: null, remoteId: null, sentAt: null, drift: null, driftAt: null, lookedAt: null, toldAt: null, nextAt: at, updatedAt: at })
@@ -980,8 +1102,34 @@ export function outsideSendsRepo(meta: MetaDb) {
           .where('how', '=', 'file')
           .where('remoteId', 'like', `${id}:%`)
           .execute();
-        return true;
+        return { file, stood };
       });
+    },
+
+    /** Puts such a file back as it was, where no other took its place: every entry of it still waits, and still says what stands in it. */
+    async refile({ file, stood }: FileTakenBack, at: number): Promise<boolean> {
+      const moved = new Error('not as it was');
+      try {
+        await db.transaction().execute(async (trx) => {
+          await trx.insertInto('adminium_books_files').values(file).execute();
+          for (const { id, bodyHash, ...was } of stood) {
+            const done = await trx
+              .updateTable('adminium_outside_sends')
+              .set({ ...was, state: 'sent', how: 'file', updatedAt: at })
+              .where('id', '=', id)
+              .where('state', '=', 'approved')
+              .where('remoteId', 'is', null)
+              .where('putAt', 'is', null)
+              .where('bodyHash', '=', bodyHash)
+              .executeTakeFirst();
+            if (affected(done.numUpdatedRows) !== 1) throw moved;
+          }
+        });
+        return true;
+      } catch (error) {
+        if (error === moved) return false;
+        throw error;
+      }
     },
 
     /** Whether anything would be claimed at `at`. */
@@ -1097,6 +1245,11 @@ export function outsideSendsRepo(meta: MetaDb) {
     /** Sent since `since` and last looked at before `before`, longest ago first. */
     async lookedBefore(channelId: string, since: number, before: number, limit: number): Promise<OutsideSend[]> {
       return (await sends(channelId).where('state', '=', 'sent').where('sentAt', '>=', since).where('lookedAt', '<', before).orderBy('lookedAt').orderBy('id').limit(limit).execute()).map(sendOf);
+    },
+
+    /** Sent from `from` until `to`, and not looked at since `before`. */
+    async longAgo(channelId: string, from: number, to: number, before: number, limit: number): Promise<OutsideSend[]> {
+      return (await sends(channelId).where('state', '=', 'sent').where('sentAt', '>=', from).where('sentAt', '<', to).where((eb) => eb.or([eb('lookedAt', 'is', null), eb('lookedAt', '<', before)])).orderBy('sentAt').orderBy('id').limit(limit).execute()).map(sendOf);
     },
 
     /** What the look saw. A drift that is new is told; one that stays is not told again; one that went is cleared. */
