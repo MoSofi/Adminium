@@ -466,6 +466,8 @@ export function createDays(deps: DaysDeps) {
       for (let at = 0; at < keys.length; at += BATCH) {
         const loaded = await rows.families(keys.slice(at, at + BATCH));
         for (const one of loaded) if (one.family !== null) for (const { row, key } of partsOfFamily(one)) held.delete(`${row} ${key}`);
+        // It went as a sale and reads as a trial now, by a test payment somebody made for it: no other entry says so.
+        if (loaded.some((one) => one.tried)) return true;
         if (wishes.corrections) continue;
         for (const one of await standings(channel, place, entry, wishes, loaded.filter(isLive), null, new Set())) {
           if (unbookedOf(one.state).some((left) => left.again && differs(left) && mine.some((part) => part.row === left.event.row && part.key === left.event.key))) return true;
@@ -495,10 +497,16 @@ export function createDays(deps: DaysDeps) {
       const rows = createRows(meta, place, entry, clock);
       const keys = await rows.touched(real);
       for (let at = 0; at < keys.length; at += BATCH) {
-        for (const one of await standings(channel, place, entry, wishes, (await rows.families(keys.slice(at, at + BATCH))).filter(isLive), null, new Set())) {
-          out.orders += 1;
+        for (const one of await standings(channel, place, entry, wishes, await rows.families(keys.slice(at, at + BATCH)), null, new Set())) {
           const label = one.family?.order.label ?? one.key;
           const named = (figures: Figures): ProvedRow => ({ connectionId: place.connectionId, tableName: entry.orders.id, rowKey: one.key, label, currency: one.currency, figures: figures as PartFigures });
+          if (one.tried) {
+            // In the books, and a trial by now: nothing goes on by itself, so a person has to know.
+            const held = tidy(one.state.booked.filter((part) => part.dead !== true).reduce<Figures>((sum, part) => plus(sum, part.figures), {}));
+            if (Object.keys(held).length > 0) found.differ.push(named(minus({}, held)));
+            continue;
+          }
+          out.orders += 1;
           const left = unbookedOf(one.state).filter((event) => event.again || (event.event.when === 'own' ? event.event.day !== null && event.event.day >= start && event.event.day <= real.to : one.state.booked.length > 0));
           const sumOf = (events: typeof left): Figures => tidy(events.reduce<Figures>((sum, event) => plus(sum, event.figures), {}));
           // What the next day takes by itself: something that has no day of its own, and a change where those may go.

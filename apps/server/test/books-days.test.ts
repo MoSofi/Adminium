@@ -5,6 +5,8 @@
  * cases are the ones of `books-figures.test.ts`, here from the rows up, on
  * each database.
  */
+import { paymentAttemptsRepo } from '@adminium/meta';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { both, openShop, type Shop } from './books-days.helpers.js';
@@ -252,6 +254,31 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-04T12:00:00Z');
       await shop.at('2026-03-05T03:10:00Z');
       expect(await shop.booked((await shop.day('2026-03-04'))!)).toEqual({ 'open.1900': [-840, -160], memberships: [840, 160] });
+    });
+
+    it('names a sale that went and that somebody tried a payment on afterwards, and takes nothing back by itself', async () => {
+      const visit = await shop.put('visits', { number: 'V3', status: 'done', total: '40.00', paid: '40.00', done_at: '2026-03-04T10:00:00.000Z' });
+      await shop.put('desk_payments', cash(visit, '40.00', '2026-03-04T10:00:00.000Z'));
+      await shop.at('2026-03-05T03:20:00Z');
+      const went = (await shop.sends()).find((one) => one.kind === 'takings' && one.source.includes('2026-03-04') && one.state === 'sent' && one.total === 4000)!;
+      const parts = (await shop.sends()).length;
+      expect(await shop.sources.changedHere!(shop.channel, went)).toBe(false);
+      const trial = await shop.put('desk_payments', cash(visit, '1.00', '2026-03-04T11:00:00.000Z', { method: 'online' }));
+      const attempts = paymentAttemptsRepo(shop.s.meta);
+      const made = (await attempts.create({ provider: 'stripe', mode: 'test', accountId: 'acct', payable: { kind: 'profile', connectionId: shop.s.connectionId, tableName: shop.s.t('visits'), rowKey: String(visit) }, payableLabel: 'V3', amount: '1.00', currency: 'EUR', linkId: null, nonce: 'trial'.padEnd(22, 'x'), createdBy: null }))!;
+      // Only Adminium names a payment taken online: written here as it would.
+      const paidIn = shop.s.t('desk_payments').split('.').at(-1)!;
+      await sql`update ${sql.table(paidIn)} set payment_ref = ${made.id}, provider = 'stripe' where id = ${trial}`.execute((await shop.s.manager.data(shop.s.connectionId)).db);
+      await attempts.move(made.id, 'open', { providerRef: 'cs_trial' });
+      await attempts.move(made.id, 'succeeded', { takenAmount: '1.00', takenCurrency: 'EUR', paymentRef: 'pi_trial', paidWith: { method: 'card', label: 'Visa', delayed: false } });
+      await attempts.move(made.id, 'recording', {});
+      await attempts.move(made.id, 'recorded', { recordedKey: `row:${shop.s.t('desk_payments')}:${String(trial)}`, recordedAt: Date.now() });
+      const [proof] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
+      expect(proof!.differ.map((one) => [one.label, one.figures['m.cash']])).toEqual([['V3', -4000]]);
+      expect(await shop.sources.changedHere!(shop.channel, went)).toBe(true);
+      await shop.at('2026-03-05T03:40:00Z');
+      expect((await shop.sends()).length).toBe(parts);
+      await sql`delete from ${sql.table(paidIn)} where id = ${trial}`.execute((await shop.s.manager.data(shop.s.connectionId)).db);
     });
 
     it('holds the days once a second rate turns up within a week, and goes on with the owner\'s word', async () => {
