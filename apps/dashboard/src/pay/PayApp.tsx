@@ -278,7 +278,9 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
   // A shop that gave no name (and has no pay address to go by) is "the shop" in every sentence.
   const shopWord = shop.name.trim() === '' ? t('pay:shopFallback', 'the shop') : shop.name;
   const shopWordStart = shop.name.trim() === '' ? t('pay:shopFallbackStart', 'The shop') : shop.name;
-  const amount = payable === null ? '' : money(payable.due, payable.currency, tag);
+  // What the customer paid is told in the currency they paid in: the record may not be shown any more, or be due in another by now.
+  const paidBack = route.kind === 'back' && page?.attempt != null ? money(page.attempt.amount, page.attempt.currency, tag) : null;
+  const amount = (page?.state === 'processing' ? paidBack : null) ?? (payable === null ? '' : money(payable.due, payable.currency, tag));
   const providerSource = phase.kind === 'redirecting' || phase.kind === 'getting-ready' ? phase.source : (page?.attempt?.provider ?? null);
   const kind = providerKind(providerSource);
   const providerName = { stripe: t('pay:provider.stripe', 'Stripe'), paypal: t('pay:provider.paypal', 'PayPal'), gocardless: 'GoCardless', demo: t('pay:provider.demo', 'the demo service'), other: t('pay:provider.other', 'the payment service') }[kind];
@@ -372,11 +374,10 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
         };
       }
       case 'paid': {
-        if (route.kind === 'link' || page.attempt === null) return { tone: 'positive', icon: CircleCheck, title: t('pay:paid.already', 'This is paid. Thank you.'), paras: [] };
-        const paid = money(page.attempt.amount, payable?.currency ?? 'EUR', tag);
+        if (paidBack === null || page.attempt === null) return { tone: 'positive', icon: CircleCheck, title: t('pay:paid.already', 'This is paid. Thank you.'), paras: [] };
         // Not known yet: nothing is said of a receipt, rather than sending the customer to ask for one already on its way.
         const receipt = page.attempt.receiptSent === null ? [] : [page.attempt.receiptSent ? t('pay:paid.receiptSent', 'A receipt is on its way to your email.') : t('pay:paid.receiptAsk', 'Ask {shop} if you need a receipt.', { shop: shopWord })];
-        return { tone: 'positive', icon: CircleCheck, title: t('pay:paid.title', 'Thank you. Your payment of {amount} arrived.', { amount: paid }), paras: receipt };
+        return { tone: 'positive', icon: CircleCheck, title: t('pay:paid.title', 'Thank you. Your payment of {amount} arrived.', { amount: paidBack }), paras: receipt };
       }
       case 'processing': {
         const date = page.processing === null ? '' : shortDate(page.processing.startedAt, tag);
@@ -582,7 +583,7 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
 
   const heroLabel =
     state === 'paid' && route.kind === 'back' ? t('pay:hero.paid', 'Paid') : state === 'processing' ? t('pay:hero.started', 'Payment started') : t('pay:hero.due', 'Amount due');
-  const heroAmount = state === 'paid' && route.kind === 'back' && page?.attempt != null && payable !== null ? money(page.attempt.amount, payable.currency, tag) : amount;
+  const heroAmount = state === 'paid' && paidBack !== null ? paidBack : amount;
   const heroSubs: ReactNode[] = [];
   if (payable !== null) {
     if (state === 'paid' && route.kind === 'back' && page?.attempt != null) {

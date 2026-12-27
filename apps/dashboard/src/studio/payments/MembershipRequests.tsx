@@ -72,7 +72,7 @@ function DecideDialog({ deciding, onClose }: { deciding: Deciding; onClose: () =
       onClose();
     },
   });
-  const money = (sum: string): string => formatMoney(sum, request.currency ?? 'EUR', locale());
+  const money = (sum: string): string => formatMoney(sum, request.currency ?? '', locale());
   const title =
     mode === 'refuse'
       ? t('studio:payments.memberships.requests.refuseTitle', 'Refuse the serious reason')

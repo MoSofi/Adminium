@@ -113,7 +113,7 @@ export default function RefundDialog({ open, onOpenChange, attemptId, number, on
   const wrong = view === undefined ? 'invalid' : amountProblem(amount, view);
   const noteHoldsCard = holdsCardNumber(note);
   const cannot = view === undefined || view.refusal !== null || wrong !== null || noteHoldsCard;
-  const money = (value: string): string => formatMoney(value, view?.currency ?? 'EUR', locale, decimalsOf(view?.refundable ?? value));
+  const money = (value: string): string => formatMoney(value, view?.currency ?? '', locale, decimalsOf(view?.refundable ?? value));
   const subtitle = useMemo(() => {
     if (view === undefined) return null;
     return [number ?? view.label, formatMoney(view.taken, view.currency, locale), view.paidWith].filter((part): part is string => part !== null && part !== '').join(' · ');
