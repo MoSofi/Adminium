@@ -133,7 +133,7 @@ export function createDemoPages({ outbox, about, customer, now = Date.now }: Dem
       .code(status)
       .type('text/html; charset=utf-8')
       .header('cache-control', 'no-store')
-      .header('content-security-policy', POLICY)
+      .header('content-security-policy', wide ? `${POLICY}; script-src 'self'; connect-src 'self'` : POLICY)
       .send(
         `<!doctype html><html lang="${bcp47(locale)}" dir="${dirForLocale(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title(say))}</title><style>${STYLE}</style></head><body><main${wide ? ' class="wide"' : ''}>${body(say, locale)}</main></body></html>`,
       );

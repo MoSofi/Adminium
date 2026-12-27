@@ -211,6 +211,9 @@ describe.skipIf(DEMO_TEST_URL === undefined)('a demo of a shop with skins, and o
     const page = await visitor().raw('GET', '/x/demo', undefined, { 'accept-language': 'de' });
     expect(page.statusCode).toBe(200);
     expect(page.headers['content-security-policy']).toContain("default-src 'none'");
+    // The Demo tab runs there too.
+    expect(page.headers['content-security-policy']).toContain("script-src 'self'; connect-src 'self'");
+    expect(page.body).toContain('/x/demo/mark.js');
     expect(page.body).toContain('Corner Cafe');
     expect(page.body).toContain('Coffee on the corner.');
     expect(page.body).toContain('href="/apps/corner-cafe/customer/"');
