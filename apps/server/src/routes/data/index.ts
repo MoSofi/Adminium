@@ -4683,7 +4683,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const changed = (await fetchByPk(tdb, ctx.table, at)) ?? row;
         if (agrees !== null) await agrees(tdb, changed);
         return changed;
-      }, numbered);
+      }, numbered, [{ pk, values: prepared.values }]);
 
       // A hand-over that carried rows has no undo: no move back would take them back.
       undoToken =

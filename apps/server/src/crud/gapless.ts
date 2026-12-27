@@ -55,7 +55,7 @@ import type { Dialect } from '@adminium/engine';
 import type { SourceDatabase } from '../connections/manager.js';
 import { AppError } from '../errors.js';
 import { inTransaction, withNamedLock } from './capacity-guard.js';
-import { advisoryLocks, heldNames, withNamedLocks } from './capacity/locks.js';
+import { advisoryLocks, heldNames, withNamedLocks, type NamedLock } from './capacity/locks.js';
 import type { GaplessSequence, TableRules } from './column-rules.js';
 import { isUniqueViolation } from './decided-columns.js';
 import type { ResolvedTable } from './identifiers.js';
@@ -198,11 +198,12 @@ export function numberLockName(table: ResolvedTable, row: Row): string | null {
  * the named locks are taken BEFORE the transaction opens, on the connection
  * that then runs it — a named lock cannot be held until a commit somebody
  * else makes (`withNamedLocks`). On Postgres each INSERT takes its series'
- * transaction lock itself; SQLite has one writer.
+ * transaction lock itself; SQLite has one writer. `also` are locks the write
+ * takes beside them, on every database.
  */
-export async function withSeriesLocks<T>(target: { db: Db; dialect: Dialect; committedReads?: true | undefined }, series: readonly string[], run: (db: Db) => Promise<T>): Promise<T> {
+export async function withSeriesLocks<T>(target: { db: Db; dialect: Dialect; committedReads?: true | undefined }, series: readonly string[], run: (db: Db) => Promise<T>, also: readonly NamedLock[] = []): Promise<T> {
   // Held by name, sorted, so two writers holding the same two series never wait on each other crosswise.
-  const locks = target.dialect === 'mysql' ? series.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })) : [];
+  const locks: NamedLock[] = [...(target.dialect === 'mysql' ? series.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })) : []), ...also];
   return withNamedLocks(target, locks, run, { openTransaction: 'run' });
 }
 

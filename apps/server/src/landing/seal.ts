@@ -31,11 +31,12 @@
  * through: it publishes nothing. Pure but for the reads it is handed.
  *
  * The address is judged twice: here, before the write (a quick refusal), and
- * again inside the write's own transaction under a named lock on the
- * database, table and slug ({@link landingSlugLockName}, held until it
- * commits; the write service's `slugLocked`), so two editors publishing the
- * same address at the same moment cannot both go live. A bulk change judges
- * it here only.
+ * again inside the write's own transaction, the page read as it stands by
+ * then. Every write that sets a slug or a state, of one page or of many, a
+ * draft's too, holds one named lock of the pages table until it commits
+ * ({@link landingAddressLockName}; the write service's `movesPages`), so a
+ * publish and a rename at the same moment cannot leave two pages live at one
+ * address.
  */
 import { hasMiloMarks, isLandingSlug, parseLandingPage } from '@adminium/add-on-contracts/landing';
 import { landingOf } from '@adminium/manifest';
@@ -221,14 +222,30 @@ function refused(reason: Exclude<LandingSealReason, 'landing-assistant'>, column
   throw new ValidationFailedError(message, { reason, table, fields: { [column]: { code: reason } } });
 }
 
+/** The refusal of an address no page may have. */
+function slugRefusal(table: string): never {
+  refused('landing-slug', 'slug', 'This page cannot be published at that address: use lower-case letters, digits and dashes, and not a word the addresses use.', table);
+}
+
 /** The refusal of an address another page of the table holds. */
 export function slugTakenRefusal(table: string): never {
   refused('landing-slug', 'slug', 'Another page already has this address.', table);
 }
 
-/** The name of the lock a publish holds its address under, with its write: one per database, table and slug. */
-export function landingSlugLockName(connectionId: string, table: string, slug: string): string {
-  return `landing-slug|${connectionId}|${table}|${slug}`;
+/** The name of the lock a write that can move a live page's address is made under: one per database and table of pages. */
+export function landingAddressLockName(connectionId: string, table: string): string {
+  return `landing-slug|${connectionId}|${table}`;
+}
+
+/** Whether a write says where a page stands, or whether it is live. */
+export const movesAddress = (values: Row): boolean => has(values, 'slug') || has(values, 'state');
+
+/** The address a page is live at once `values` are written over `stored`, null when it is not live; one no page may have is refused. */
+export function liveAddressOf(table: string, values: Row, stored: Row | null): string | null {
+  const after: Row = { ...(stored ?? {}), ...values };
+  if (after['state'] !== 'live') return null;
+  if (!isLandingSlug(after['slug'])) slugRefusal(table);
+  return after['slug'] as string;
 }
 
 /** The values a write of a page may make, sealed: `published_at` set by the engine, or a refusal. */
@@ -260,7 +277,7 @@ export async function sealLandingWrite(input: LandingSealInput): Promise<Row> {
   if (!parsed.ok) refused('landing-unparsable', 'published', 'This page cannot be published: its published copy is not a page Adminium can draw.', table);
   if (hasMiloMarks(parsed.page)) refused('landing-marked', 'published', 'This page cannot be published while a section still carries Milo’s mark. Look at each one first.', table);
   const slug = after['slug'];
-  if (!isLandingSlug(slug)) refused('landing-slug', 'slug', 'This page cannot be published at that address: use lower-case letters, digits and dashes, and not a word the addresses use.', table);
+  if (!isLandingSlug(slug)) slugRefusal(table);
   if (await input.slugTaken(slug, stored)) slugTakenRefusal(table);
 
   if (writesPublished && (stored === null || canonical(stored['published']) !== canonical(values['published']))) out['published_at'] = input.now();
@@ -307,7 +324,7 @@ async function sealSiteWrite(input: LandingSealInput): Promise<Row> {
   if (parsed === null) refused('landing-unparsable', 'published', 'This page cannot be published: its published copy is not a page Adminium can draw.', table);
   if (storedHasMarks(parsed)) refused('landing-marked', 'published', 'This page cannot be published while a section still carries Milo’s mark. Look at each one first.', table);
   const slug = after['slug'];
-  if (!isLandingSlug(slug)) refused('landing-slug', 'slug', 'This page cannot be published at that address: use lower-case letters, digits and dashes, and not a word the addresses use.', table);
+  if (!isLandingSlug(slug)) slugRefusal(table);
   if (await input.slugTaken(slug, before)) slugTakenRefusal(table);
 
   if (writesPublished && (before === null || canonical(before['published']) !== canonical(values['published']))) out['published_at'] = input.now();

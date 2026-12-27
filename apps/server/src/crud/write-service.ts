@@ -98,7 +98,7 @@ import { columnGranted, refuseUngrantedColumns } from '../connections/privileges
 import { getPrincipal } from '../rbac/principal.js';
 import { negotiateLocale } from '../plugins/surfaces.js';
 import type { LandingFormat } from '../landing/format.js';
-import { landingSlugLockName, sealLandingWrite, slugTakenRefusal } from '../landing/seal.js';
+import { landingAddressLockName, liveAddressOf, movesAddress, sealLandingWrite, slugTakenRefusal } from '../landing/seal.js';
 import { applyTotals, engineReviewValues, hiddenHasReason, recountTotals, refusePersonReviewWrite, staffReviewValues, type ReviewTables } from '../reviews/tables.js';
 import { capacityLockNames, touchesCapacity } from './capacity/judge.js';
 import { batchNeedsGuard, judgeRows, withLimitLocks } from './capacity/door.js';
@@ -2430,6 +2430,8 @@ export interface RecordWriteService {
     run: (db: Kysely<SourceDatabase>) => Promise<T>,
     /** Child rows the transaction will add, each with what it already knows (its parent's key, on an edit). */
     children?: readonly { target: WriteTarget; row: Row }[],
+    /** Stored rows of the table the transaction will change, and to what: a page that goes live or moves is judged in it. */
+    changes?: readonly { pk: Row; values: Row }[],
   ): Promise<T>;
   /**
    * Created or updated rows as their own totals left them, once `afterEach`
@@ -3169,8 +3171,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const values = await holdTick(action, target, context, given, stored);
     if (action === 'delete' || !(seals ?? (await sealsLanding(action, target, context)))) return values;
     const column = target.table.columns.get('published_at');
-    let judged: { slug: string; own: Row | null } | null = null;
-    const sealed = await sealLandingWrite({
+    // Where the page stands is judged again with the write, under its lock ({@link movesPages}).
+    return sealLandingWrite({
       action,
       table: target.table.id,
       values,
@@ -3178,14 +3180,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       assistant: context.request?.assistantVia != null,
       format: (await opts.landingFormat?.(target.connectionId, target.table.id)) ?? 1,
       now: () => (column === undefined ? new Date().toISOString() : renderNow(column, new Date())),
-      slugTaken: async (slug, own) => {
-        judged = { slug, own };
-        return landingSlugHeld(target.db, target.table, slug, own);
-      },
+      slugTaken: (slug, own) => landingSlugHeld(target.db, target.table, slug, own),
     });
-    // Judged again with the write, under the address's lock ({@link slugLocked}).
-    if (judged !== null) judgedSlugs.set(sealed, judged);
-    return sealed;
   };
 
   /**
@@ -3210,27 +3206,43 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     return holders.some((holder) => own === null || !keys.every((key) => String(holder[key]) === String(own[key])));
   };
 
-  /** The address a sealed page write judged free, by the values the seal handed back. */
-  const judgedSlugs = new WeakMap<Row, { slug: string; own: Row | null }>();
-
   /**
-   * A single row's write of a page that publishes at an address: run inside a
-   * transaction holding the address's named lock (`landing/seal.ts`), the
-   * address judged once more there, before the row is written. Two publishes
-   * of one address at one moment then go one after the other, and the second
-   * is refused. Any other write is run as it is. Inside a transaction already
-   * open on MySQL the name cannot be held until it commits: there it is
-   * judged again without it.
+   * A write that moves a page's address, or puts one live or takes one off, is made under a named lock of its pages
+   * table (`landing/seal.ts`), and judged once more there, each page as it stands by then: whoever comes second finds
+   * what the first left. Null for any other write. Two pages of one write cannot take one address either.
    */
-  const slugLocked = <T>(target: Pick<WriteTarget, 'connectionId' | 'table' | 'dialect' | 'committedReads'>, given: Row, write: (db: Db) => Promise<T>): ((db: Db) => Promise<T>) => {
-    const judged = judgedSlugs.get(given);
-    if (judged === undefined) return write;
+  const movesPages = async (target: Pick<WriteTarget, 'connectionId' | 'table' | 'db' | 'dialect'>, rows: readonly { pk?: Row | undefined; values?: Row | undefined }[]): Promise<{ locks: NamedLock[]; judge: (db: Db) => Promise<void> } | null> => {
+    const { table } = target;
+    if (opts.landingPages === undefined || !table.columns.has('slug') || !table.columns.has('published')) return null;
+    const moving = rows.flatMap(({ pk, values }) => (values !== undefined && movesAddress(values) ? [{ pk, values }] : []));
+    if (moving.length === 0 || !(await opts.landingPages(target.connectionId, table.id, true))) return null;
+    return {
+      // MySQL takes a name only before a transaction opens: inside somebody else's the pages are judged without it.
+      locks: target.dialect === 'mysql' && inTransaction(target.db) ? [] : [{ name: landingAddressLockName(target.connectionId, table.id), busy: 'WRITE_CONFLICT' }],
+      judge: async (db) => {
+        const taken = new Set<string>();
+        for (const { pk, values } of moving) {
+          const stored = pk === undefined ? null : ((await fetchByPk(db, table, pk)) ?? null);
+          // Gone meanwhile: nothing is written, and the write says so itself.
+          if (pk !== undefined && stored === null) continue;
+          const slug = liveAddressOf(table.id, values, stored);
+          if (slug === null) continue;
+          if (taken.has(slug) || (await landingSlugHeld(db, table, slug, stored))) slugTakenRefusal(table.id);
+          taken.add(slug);
+        }
+      },
+    };
+  };
+
+  /** A single row's write, under the lock {@link movesPages} names. A quote judges and waits for nobody. */
+  const addressLocked = <T>(target: Pick<WriteTarget, 'dialect' | 'committedReads'>, pages: Awaited<ReturnType<typeof movesPages>>, write: (db: Db) => Promise<T>, quote = false): ((db: Db) => Promise<T>) => {
+    if (pages === null) return write;
     return (db) =>
       withNamedLocks(
         { db, dialect: target.dialect, ...(target.committedReads === true ? { committedReads: true as const } : {}) },
-        [{ name: landingSlugLockName(target.connectionId, target.table.id, judged.slug), busy: 'WRITE_CONFLICT' }],
+        quote ? [] : pages.locks,
         async (trx) => {
-          if (await landingSlugHeld(trx, target.table, judged.slug, judged.own)) slugTakenRefusal(target.table.id);
+          await pages.judge(trx);
           return write(trx);
         },
         { openTransaction: 'run' },
@@ -5328,8 +5340,6 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     checked: CheckedRow;
     /** The codes generated here, and left alone by the hooks: made again when one collides. */
     codes: ColumnCode[];
-    /** The values as the landing seal handed them back: a page published at an address is written under its lock. */
-    given: Row;
   }
 
   /**
@@ -5396,7 +5406,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     if (input.grants === true) refuseUngrantedColumns(target.rights, target.table, 'create', Object.keys(checked));
     // Only the codes generated here, and left alone by the hooks, are made again.
     const codes = generatedCodes(rules, filled, context.origin === 'undo').filter((code) => values[code.column] === resolved[code.column]);
-    return { rules, zone, values, checked, codes, given };
+    return { rules, zone, values, checked, codes };
   }
 
   /**
@@ -6055,7 +6065,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const hooks = current();
       // One clock for the write: its start for what is prepared here, its locked instant for what is judged under the locks.
       const clock = writeClock(context);
-      const { rules, zone, checked, codes, given } = await prepareOne({
+      const { rules, zone, checked, codes } = await prepareOne({
         target,
         values: input.values,
         context,
@@ -6176,8 +6186,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // …or as the price left it.
         return keepsOwnTotals(rules) || posted.some((call) => call.decided.length > 0) || adjusted.length > 0 ? { ...out, row: await readAgain(db, target.table, out.row) } : out;
       };
-      // A page published at an address: written under that address's lock, judged again there (`landing/seal.ts`).
-      const write = slugLocked(target, given, writeRow);
+      // A page that goes live, or moves: written under its table's lock, judged again there (`landing/seal.ts`).
+      const pages = await movesPages(target, [{ values: checked }]);
+      const write = addressLocked(target, pages, writeRow);
       let days: readonly string[] = [];
       if (booking !== undefined && need !== null) {
         days = lockDays(booking, checked, zone ?? 'UTC');
@@ -6196,6 +6207,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                   async () => [
                     ...(limits ? await capacityLockNames(target.db, [{ target: { ...target, timezone: zone }, row: checked, before: null, prepared: true }]) : []),
                     ...bookingLocks(target, days),
+                    ...(pages?.locks ?? []),
                     ...(series === null ? [] : seriesOf(rules, target.table, checked).map((name) => ({ name, busy: 'NUMBER_BUSY' as const }))),
                     ...(leaveStep === null ? [] : await guardedValue(() => leave!.names(leaveStep, null), input.mapError)),
                     // (Every row a use could be of, looked up again at each attempt: an offer switched on a moment ago is in the next one.)
@@ -6220,6 +6232,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 target,
                 async () => [
                   ...(await capacityLockNames(target.db, [{ target: { ...target, timezone: zone }, row: checked, before: null, prepared: true }])),
+                  ...(pages?.locks ?? []),
                   ...(series === null ? [] : seriesOf(rules, target.table, checked).map((name) => ({ name, busy: 'NUMBER_BUSY' as const }))),
                 ],
                 write,
@@ -6229,12 +6242,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
               ? withBookingLock({ ...target, timezone: zone }, days, write)
               : series !== null && !inTransaction(target.db)
                 ? withNamedLock(target, series, 'NUMBER_BUSY', write)
-                : settles(rules) || series !== null || postingScope(rules) !== null || movesParent || checks.length > 0
+                : pages === null && (settles(rules) || series !== null || postingScope(rules) !== null || movesParent || checks.length > 0)
                   ? // A table with a posting rule too: a row stored that turns out to post must be one that can be taken back.
                     // A row that moves its parent too: the totals that move climbs into are held for the whole write.
                     // A line whose design is asked about too: a refused design takes the row back with it.
                     atomically(target, write)
-                  : write(target.db)),
+                  : // (A page's lock is taken before its transaction opens.)
+                    write(target.db)),
         input.mapError,
       );
       const { row, values: written } = await save(posting).catch(async (error: unknown) => {
@@ -7211,9 +7225,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (changed > 0 || (prior !== null && input.refine === undefined)) leftAs = (await fetchHeld(db, target, at, true)) ?? null;
         return changed;
       };
-      // A page published at an address: written under that address's lock, judged again there (`landing/seal.ts`).
+      // A page that goes live, or moves: written under its table's lock, judged again there (`landing/seal.ts`).
+      const pages = await movesPages(target, [{ pk, values: checkedValues }]);
       // A review: written with the totals it moves (`reviews/tables.ts`).
-      const write = reviewTotalled(target, reviewed, pk, slugLocked(target, given, writeRow));
+      const write = reviewTotalled(target, reviewed, pk, addressLocked(target, pages, writeRow, dry));
       let count: number;
       try {
         count = await conflicted(async () => {
@@ -7261,6 +7276,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                     ...series,
                     ...ledger,
                     ...bookedDays,
+                    ...(pages?.locks ?? []),
                     ...(input.locks ?? []),
                     ...(leaveStep === null ? [] : await guardedValue(() => leave!.names(leaveStep, current), input.mapError)),
                   ];
@@ -7284,8 +7300,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             }, write, input.mapError));
           }
           // One transaction, whatever it changes: the row is held, changed and read again in it.
-          // (A page's address is held by a name taken before the transaction opens: MySQL takes none once one is open.)
-          return await withDeciders(checks, () => (judgedSlugs.has(given) ? write(target.db) : atomically(target, write)));
+          // (A page's lock is taken before its transaction opens: MySQL takes none once one is open.)
+          return await withDeciders(checks, () => (pages === null ? atomically(target, write) : write(target.db)));
         }, input.mapError);
       } catch (error) {
         if (!(error instanceof UpdateQuoted)) throw error;
@@ -7773,8 +7789,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const names = series === true && target.dialect === 'mysql' ? rows.flatMap((row) => (row.pk === undefined && row.values !== undefined ? (numberLockName(target.table, row.values) ?? []) : [])) : [];
       // MySQL: a total is added up from the rows as they are once their parent is held, and a row is told as it stands once it is held, not as either was when the batch began.
       const own = target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target;
-      const done = await beginning(target, (first) => withNamedLocks(own, names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), async (db) => {
+      const pages = await movesPages(target, rows);
+      const done = await beginning(target, (first) => withNamedLocks(own, [...names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), ...(pages?.locks ?? [])], async (db) => {
         first(db);
+        await pages?.judge(db);
         await holdAbove({ ...target, db }, rows, context, below);
         const out = await run(db);
         const parts = written(out);
@@ -7845,19 +7863,23 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       return (fresh === values ? values : brand(fresh)) as typeof values;
     },
 
-    transaction: (target, rows, run, children = []) =>
-      beginning(target, (first) => withSeriesLocks(
+    transaction: async (target, rows, run, children = [], changes = []) => {
+      const pages = await movesPages(target, [...rows.map((values) => ({ values })), ...changes]);
+      return beginning(target, (first) => withSeriesLocks(
         // MySQL: a row changed here, and the rows under it, are read as they stand once they are held.
         target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target,
         [
           ...rows.flatMap((row) => numberLockName(target.table, row) ?? []),
           ...children.flatMap((child) => seriesOf(rulesOf(child.target), child.target.table, child.row)),
         ],
-        (db) => {
+        async (db) => {
           first(db);
+          await pages?.judge(db);
           return run(db);
         },
-      )),
+        pages?.locks,
+      ));
+    },
 
     async stored(target, rows) {
       if (!keepsOwnTotals(rulesOf(target))) return [...rows];
