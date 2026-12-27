@@ -125,6 +125,8 @@ function world(meta: MetaDb, traits: Partial<AccountingTraits> = {}) {
       meta: over.meta ?? meta,
       kinds: [
         createBooksKind({
+          // No line of these is by file.
+          files: { of: async () => null, write: async () => null },
           accounts,
           runtime: () => null,
           demo,

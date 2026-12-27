@@ -6295,7 +6295,7 @@ rows and a copy that found nothing was never tried again.
 `books` says which rows of an app are sales and which are money, for a business that keeps its books in another
 service. Adminium reads the columns the app names, adds up each day and sends the day there as **one entry**. The app
 names columns and nothing else: which account and which tax code a line goes to is matched by the business, and nothing
-is sent before the owner switches it on. In an app folder it is its own part, `books.json`. Needs Adminium 0.4.19 (the
+is sent before the owner switches it on. In an app folder it is its own part, `books.json`. Needs Adminium 0.4.20 (the
 word `books`).
 
 An app whose invoices are built on an add-on's shape says nothing for them: [the shape does](#books-in-a-shape).
@@ -6367,7 +6367,7 @@ invoice document.
 ```
 
 `document` has one `rate`, or `lines` with a rate each. `note` and a line's `exempt` say why there is no tax. An add-on
-that says `books` in a shape needs Adminium 0.4.19 too.
+that says `books` in a shape needs Adminium 0.4.20 too.
 
 ## Points to check
 
