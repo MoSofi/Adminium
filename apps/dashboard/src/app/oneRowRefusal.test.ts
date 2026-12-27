@@ -42,6 +42,15 @@ describe('the one-row refusal', () => {
     }
   });
 
+  it('and so does a save MySQL refuses for how it keeps its log, with the setting and its value', () => {
+    for (const tag of ['ar-EG', 'cs-CZ', 'da-DK', 'de-DE', 'en-US', 'fr-FR', 'zh-CN', 'zh-TW']) {
+      const errors = installCatalogue(tag);
+      const { message } = new ApiError(409, 'BINLOG_STATEMENT', 'The MySQL server …', null, { setting: 'binlog_format' });
+      expect(message, tag).toBe(errors['BINLOG_STATEMENT']);
+      for (const word of ['binlog_format=STATEMENT', 'ROW', 'SET GLOBAL']) expect(message, tag).toContain(word);
+    }
+  });
+
   it("leaves any other refusal in the server's words", () => {
     installCatalogue('de-DE');
     expect(new ApiError(409, 'CONFLICT', 'The row changed.', null).message).toBe('The row changed.');

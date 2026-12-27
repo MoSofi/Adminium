@@ -6,6 +6,7 @@
   "NOT_FOUND": "That resource doesn’t exist or was removed.",
   "CONFLICT": "That change conflicts with the current state. Refresh and try again.",
   "ONE_ROW_TABLE": "This table holds the app’s settings: it has one row. Edit that row.",
+  "BINLOG_STATEMENT": "The MySQL server keeps its binary log by statement (binlog_format=STATEMENT), and this save cannot run that way, so nothing was saved. Whoever looks after the database can set binlog_format to ROW, in the server’s settings file or with SET GLOBAL. Then restart Adminium.",
   "UNIQUE_VIOLATION": "That value is already in use.",
   "VALIDATION_FAILED": "Some fields need attention before this can be saved.",
   "RATE_LIMITED": "Too many requests — wait a moment and try again.",

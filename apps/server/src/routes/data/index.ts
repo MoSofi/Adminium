@@ -79,7 +79,7 @@ import {
   referenceCounts,
   type ReferenceCount,
 } from '../../crud/records.js';
-import { isStatementCutOff, isWriteConflict, ranOutOfTime, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
+import { binlogRefusal, isBinlogRefusal, isStatementCutOff, isWriteConflict, ranOutOfTime, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
 import { optOutContext } from './opt-out.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import { numbersWithoutGaps, tableRulesFor } from '../../crud/column-rules.js';
@@ -372,6 +372,7 @@ const GIVEN_UP: ReadonlySet<string> = new Set(['WRITE_CONFLICT', 'CAPACITY_BUSY'
 export function mapDbError(error: unknown, table?: ResolvedTable): never {
   if (isWriteConflict(error)) throw writeConflict();
   if (isStatementCutOff(error)) throw writeOutOfTime();
+  if (isBinlogRefusal(error)) throw binlogRefusal();
   const dbError = error as { code?: string; detail?: string; constraint?: string; message?: string };
   const message = typeof dbError.message === 'string' ? dbError.message : '';
   if (

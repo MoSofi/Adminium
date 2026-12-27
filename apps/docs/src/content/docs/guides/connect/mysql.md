@@ -127,6 +127,11 @@ while they waited. MySQL allows that with `binlog_format` set to `ROW` (MySQL 8'
 SELECT @@GLOBAL.binlog_format;
 ```
 
+With `STATEMENT` such a save answers `409 BINLOG_STATEMENT` and nothing is saved, and Adminium says it
+in its log when it starts. Set `binlog_format=ROW` under `[mysqld]` in the server's settings file, or
+run `SET GLOBAL binlog_format = 'ROW'` for a server that must not restart, then restart Adminium so
+that it connects again.
+
 **Case sensitivity depends on the host filesystem.** `lower_case_table_names`
 differs between a Linux server and a macOS one; a schema that introspects on one
 may not on the other. This bites during migrations more than during

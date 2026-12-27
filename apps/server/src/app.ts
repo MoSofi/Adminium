@@ -41,7 +41,7 @@ import { registerDemoVisitors } from './demo/visitors.js';
 import { AppError, errorEnvelope } from './errors.js';
 import { hideLedgerFigures } from './ledgers/tell.js';
 import { wholeTableReader } from './crud/row-reach-request.js';
-import { isWriteConflict, readHeldUp, writeConflict } from './crud/db-errors.js';
+import { binlogRefusal, isBinlogRefusal, isWriteConflict, readHeldUp, writeConflict } from './crud/db-errors.js';
 import { isPrivilegeRefusal, privilegeRefusal, readRefusal } from './connections/privileges.js';
 import { scrubUrlForLog } from './log-scrub.js';
 import { refuseNulInRequest } from './security/nul-bytes.js';
@@ -570,6 +570,16 @@ export async function buildServer(opts: BuildServerOptions = {}) {
       void reply
         .status(conflict.statusCode)
         .send(errorEnvelope(conflict.code, conflict.message, requestId, conflict.details));
+      return;
+    }
+
+    // MySQL keeping its binary log by statement, on a path no `mapDbError`
+    // watched (a form with its lines, a total that moves): what to change and
+    // where, never a 500 with MySQL's own words.
+    if (isBinlogRefusal(error)) {
+      const refusal = binlogRefusal();
+      request.log.warn({ err: error }, 'a save was refused: the MySQL server keeps its binary log by statement (binlog_format)');
+      void reply.status(refusal.statusCode).send(errorEnvelope(refusal.code, refusal.message, requestId, refusal.details));
       return;
     }
 

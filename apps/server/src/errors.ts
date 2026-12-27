@@ -275,6 +275,8 @@ export class ConflictError extends AppError {
       | 'FOLLOW_TOO_MANY'
       // A create in a table an app keeps to one row (its settings) that already holds it (`details.table`).
       | 'ONE_ROW_TABLE'
+      // MySQL keeps its binary log by statement and refuses the kind of transaction this save runs in (`details.setting`).
+      | 'BINLOG_STATEMENT'
       // A desk's save came to another figure than the price it showed (`details.column`, `total`): nothing kept.
       | 'PRICE_CHANGED'
       // An add-on with tables, several databases, and none named: `details.connections` lists them.

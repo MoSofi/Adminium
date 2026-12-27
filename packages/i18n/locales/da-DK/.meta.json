@@ -28175,6 +28175,10 @@
     "status": "mt",
     "srcHash": "2ece85d745f0"
   },
+  "errors.BINLOG_STATEMENT": {
+    "status": "mt",
+    "srcHash": "c56924d31dab"
+  },
   "errors.CHECK_REASON.check-failed": {
     "status": "mt",
     "srcHash": "31acaf34df58"

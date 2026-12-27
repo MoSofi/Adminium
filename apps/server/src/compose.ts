@@ -426,6 +426,7 @@ import {
 import { pollWatchedTables } from './automations/watch.js';
 import { noteOldMatches } from './automations/old-matches.js';
 import { createFirstStarts } from './automations/first-starts.js';
+import { warnOfBinlogs } from './connections/binlog.js';
 import { createWorkedOutAgain } from './privacy/worked-out-again.js';
 import { scanDueSchedules } from './automations/schedule.js';
 import { INSIGHTS_JOB_KIND, INSIGHTS_SCHEDULE_NAME, insightsCron, registerInsightsHandler } from './jobs/insights.js';
@@ -3835,6 +3836,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       void workedOutAgain.settle();
     });
     jobs.scheduler.registerSchedule('privacy.worked-out-again', '23 * * * *', () => workedOutAgain.settle(), { jitterMs: 60_000 });
+      void warnOfBinlogs({ manager, logger: app.log });
   }
   jobs.scheduler.registerSchedule(
     AUTOMATION_SCHEDULE_SCAN_NAME,

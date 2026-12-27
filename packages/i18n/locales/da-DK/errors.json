@@ -6,6 +6,7 @@
   "NOT_FOUND": "Ressourcen findes ikke eller er blevet fjernet.",
   "CONFLICT": "Ændringen er i konflikt med den aktuelle tilstand. Genindlæs, og prøv igen.",
   "ONE_ROW_TABLE": "Denne tabel indeholder appens indstillinger: Den har én række. Redigér den række.",
+  "BINLOG_STATEMENT": "MySQL-serveren fører sin binære log pr. sætning (binlog_format=STATEMENT), og sådan kan denne ændring ikke gemmes. Intet blev gemt. Den, der passer databasen, kan sætte binlog_format til ROW i serverens konfigurationsfil eller med SET GLOBAL. Genstart derefter Adminium.",
   "UNIQUE_VIOLATION": "Værdien er allerede i brug.",
   "VALIDATION_FAILED": "Nogle felter kræver opmærksomhed, før dette kan gemmes.",
   "RATE_LIMITED": "For mange anmodninger — vent et øjeblik, og prøv igen.",
