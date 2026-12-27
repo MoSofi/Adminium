@@ -113,12 +113,13 @@ export function refundNoteOf(meta: MetaDb): (target: MoveTarget, context: WriteC
     const profile = profiles.find((one) => one.tableName === table.id);
     const mapping = profile?.mapping;
     const status = mapping?.status?.column;
-    if (profile === undefined || mapping?.refundOn === undefined || status === undefined || !sets(status)) return null;
+    if (profile === undefined || mapping?.refundOn === undefined || status === undefined) return null;
     const { moves, before, amount } = mapping.refundOn;
-    const to = String(values[status] ?? '');
     const anew = (row: Row): InSave => {
       const asRead: Row = { [status]: row[status] ?? null };
       const from = String(asRead[status] ?? '');
+      // A change of something else leaves the state as it is, and says which that was: somebody else's move is never told as its own.
+      const to = sets(status) ? String(values[status] ?? '') : from;
       if (from === to) return { asRead, run: null, anew };
       const of = { connectionId, tableName: table.id, rowKey: rowKeyOf(table, row) };
       const start = moves.filter((one) => one.from === undefined || one.from.includes(from));

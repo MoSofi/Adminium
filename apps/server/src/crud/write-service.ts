@@ -6815,9 +6815,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       let posted: PostedOutcome[] = [];
       /** A leave request as its verb left it in the last try: the state and the dates are the verb's to set, so no look before the locks sees them. */
       let asDecided: Row | null = null;
+      /** A change judged on the state it found (`in-save.ts`) says which state it left: read in its own transaction. */
+      const tellsItsState = (): boolean => inSaveOf(checkedValues) !== undefined;
+      let leftAs = null as Row | null;
       const writeRow = async (db: Db) => {
         // A try that is run again starts from nothing: what an undone try posted was undone with it.
         posted = [];
+        leftAs = null;
         leaveAfter = null;
         // (An attempt that is made again starts with nothing priced: what an earlier one asked was rolled back with it.)
         adjusted = [];
@@ -6984,6 +6988,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (dry) throw new UpdateQuoted(after, changed);
         }
         if (changed > 0) await effectsAgain(db, context);
+        // What the save left is read while it holds the row: read once it has let go, it may be what another save made of it.
+        if (changed > 0 && tellsItsState()) leftAs = (await fetchHeld(db, target, pk, true)) ?? null;
         return changed;
       };
       // A page published at an address: written under that address's lock, judged again there (`landing/seal.ts`).
@@ -7056,17 +7062,17 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (booking !== undefined) {
             return await withDeciders(checks, () => bookedUpdate(booking, target, zone, pk, checkedValues, (days) => {
               lockedDays = days;
-            }, write, rolls || quoted || checks.length > 0, input.mapError));
+            }, write, rolls || quoted || checks.length > 0 || tellsItsState(), input.mapError));
           }
           // A change whose design is asked about is one transaction: a refused design takes the change back with it.
-          return await withDeciders(checks, () => (rolls || quoted || effectTotals || checks.length > 0 ? atomically(target, write) : write(target.db)));
+          return await withDeciders(checks, () => (rolls || quoted || effectTotals || checks.length > 0 || tellsItsState() ? atomically(target, write) : write(target.db)));
         }, input.mapError);
       } catch (error) {
         if (!(error instanceof UpdateQuoted)) throw error;
         return { before, after: error.after, values, count: error.count, ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
       }
       if (count === 0 && input.skipIfNone === true) return { before, after: null, values, count };
-      const after = (await fetchByPk(target.db, target.table, pk)) ?? null;
+      const after = leftAs ?? (await fetchByPk(target.db, target.table, pk)) ?? null;
       if (count > 0) leftFrom(after, checkedValues);
       (leaveAfter as (() => void) | null)?.();
       const effects = guardOf(checkedValues)?.effected;
