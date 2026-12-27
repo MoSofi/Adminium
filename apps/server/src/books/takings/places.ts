@@ -35,7 +35,8 @@ export interface TakingsEntry {
   word: BooksTakings;
   orders: ResolvedTable;
   payments: ResolvedTable;
-  pay: { link: string; amount: string; minor: boolean; at: string; method: string; online: ReadonlySet<string>; provider: string | null; reference: string; currency: string | null };
+  /** `links`: every column by which a payment of this table names what it is for, also what is no takings. */
+  pay: { link: string; links: readonly string[]; amount: string; minor: boolean; at: string; method: string; online: ReadonlySet<string>; provider: string | null; reference: string; currency: string | null };
   refunds: {
     table: ResolvedTable;
     payment: string;
@@ -196,7 +197,7 @@ export function createPlaces(deps: PlacesDeps) {
           word,
           orders,
           payments,
-          pay: { link: paid.link, amount: word.money?.amount ?? paid.amount, minor: word.money?.amount === undefined && paid.amountUnit === 'minor', at, method: paid.method.column, online: new Set(Object.values(paid.method.values)), provider: paid.provider ?? null, reference: paid.reference, currency: paid.currency ?? null },
+          pay: { link: paid.link, links: [...new Set(said.payables.payables.flatMap((other) => (other.payments.kind === 'table' && other.payments.table === paid.table && payments.columns.has(other.payments.link) ? [other.payments.link] : [])))], amount: word.money?.amount ?? paid.amount, minor: word.money?.amount === undefined && paid.amountUnit === 'minor', at, method: paid.method.column, online: new Set(Object.values(paid.method.values)), provider: paid.provider ?? null, reference: paid.reference, currency: paid.currency ?? null },
           refunds:
             rows === null || table === null || back?.at === undefined
               ? null

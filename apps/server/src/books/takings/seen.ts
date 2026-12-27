@@ -68,10 +68,14 @@ export const seenRow = (mark: BooksSeen, day: string | null = null): SeenRow => 
   note: mark.note,
 });
 
-/** Puts a line into its list; into `seen`, where somebody saw to this very one. `marks`: of the same row. */
-export function put(lists: ProofLists, row: Unseen, marks: readonly BooksSeen[] = []): void {
+/**
+ * Puts a line into its list; into `seen`, where somebody saw to this very one.
+ * `marks`: of the same row. One whose figures count as entered already
+ * (`counted`) says nothing of the same figures coming up once more.
+ */
+export function put(lists: ProofLists, row: Unseen, marks: readonly BooksSeen[] = [], counted = true): void {
   const seen = digestOf(row);
-  const mark = marks.findLast((one) => one.seen === seen);
+  const mark = marks.findLast((one) => one.seen === seen && !(counted && one.parts !== null));
   if (mark !== undefined) lists.seen.push({ ...seenRow(mark, row.day), entry: row.entry });
   else if (row.why !== 'real-sale') lists[LIST[row.why]].push({ ...row, seen });
 }

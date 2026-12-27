@@ -357,12 +357,14 @@ for (const [dialect, available] of LEGS) {
       await days(shop, '2026-03-04', 2);
       expect((await shop.allBooked())['m.cash']).toBe(1190);
       const [proof] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
-      expect([proof!.equal, proof!.differ.map((one) => [one.label, one.why, one.figures]), proof!.waiting]).toEqual([false, [['N1', 'incomplete', { 'sales.1900': [1000, 190], 'm.cash': 1190 }]], []]);
+      expect([proof!.differ, proof!.waiting]).toEqual([[], []]);
+      const [undated] = await shop.sources.undated!(shop.channel);
+      expect(undated!.rows.map((one) => [one.label, one.why, one.figures])).toEqual([['N1', 'incomplete', { 'sales.1900': [1000, 190], 'm.cash': 1190 }]]);
       await shop.set('tickets', sale.key, { closed_at: '2026-03-04T10:00:00.000Z' });
       await shop.set('till_payments', sale.payment, { paid_at: '2026-03-04T10:00:00.000Z' });
       await days(shop, '2026-03-06', 2);
       expect((await shop.allBooked())['m.cash']).toBe(2380);
-      expect(named(await proofOf(shop))).toEqual([]);
+      expect([named(await proofOf(shop)), (await shop.sources.undated!(shop.channel))[0]!.rows]).toEqual([[], []]);
     }));
 
     it('summer time, a day that ends at two, and a place that moves: every sale once', using('2026-03-26', async (shop) => {

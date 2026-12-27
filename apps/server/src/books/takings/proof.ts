@@ -132,8 +132,6 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     return out;
   }
 
-  /** The columns by which a payment of this table names what it is for, in any kind of takings. */
-  const linksInto = (place: AppPlace, table: string): string[] => [...new Set(place.takings.flatMap((entry) => (entry.payments.id === table ? [entry.pay.link] : [])))];
   /** Each table of payments once, with one kind of takings that reads it. */
   const paymentTables = (place: AppPlace) => [...new Map(place.takings.map((entry) => [entry.payments.id, entry])).values()];
 
@@ -150,12 +148,12 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
   async function looseOf(place: AppPlace, wishes: Wishes, span: Span | null, lists: ProofLists, only?: ReadonlySet<string>): Promise<boolean> {
     for (const entry of paymentTables(place)) {
       let found = 0;
-      for await (const some of createRows(meta, place, entry, wishes.clock).loose(linksInto(place, entry.payments.id), span)) {
+      for await (const some of createRows(meta, place, entry, wishes.clock).loose(span)) {
         for (const { key, day, figures } of some) {
           if (only !== undefined && !only.has(key)) continue;
           const marks = marksOf(wishes, entry.payments.id, key);
           const row = rowOf(place, entry.payments.id, key, key, place.currency ?? '');
-          put(lists, { ...row, figures: figures as PartFigures, why: 'no-order', entry: null, day, byHand: { owner: null, parts: [{ row: 'payment', key, aspect: 'money', figures: figures as PartFigures }] } }, marks);
+          put(lists, { ...row, figures: figures as PartFigures, why: 'no-order', entry: null, day, byHand: { owner: null, parts: [{ row: 'payment', key, aspect: 'money', figures: figures as PartFigures }] } }, marks, false);
         }
         if (span === null && (found += some.length) >= UNDATED_MOST) return true;
       }

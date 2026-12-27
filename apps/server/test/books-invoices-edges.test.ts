@@ -85,13 +85,14 @@ for (const [dialect, available] of LEGS) {
       const note = await shop.put('bill_credits', { document_id: dated, number: 'C-1', issued_on: null, amount: '11.90' });
       for (const at of ['2026-03-04T10:00:00Z', '2026-03-04T11:10:00Z']) await shop.at(at);
       const proof = async () => (await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' })).find((one) => one.of === 'invoices')!;
-      const before = await proof();
-      expect([before.equal, before.differ.map((one) => [one.label, one.why, one.figures])]).toEqual([false, [['A-2', 'incomplete', { invoice: 11_900 }], ['A-1', 'incomplete', { payment: 5000 }], ['A-1', 'incomplete', { credit: 1190 }]]]);
+      const undatedRows = async () => (await shop.sources.undated!(shop.channel)).flatMap((one) => one.rows);
+      expect((await undatedRows()).map((one) => [one.label, one.why, one.figures])).toEqual([['A-2', 'incomplete', { invoice: 11_900 }], ['A-1', 'incomplete', { payment: 5000 }], ['A-1', 'incomplete', { credit: 1190 }]]);
       await shop.set('bills', undated, { issued_on: '2026-03-03' });
       await shop.set('bill_payments', payment, { paid_on: '2026-03-03' });
       await shop.set('bill_credits', note, { issued_on: '2026-03-03' });
       for (const at of ['2026-03-05T10:00:00Z', '2026-03-05T11:10:00Z', '2026-03-05T12:20:00Z']) await shop.at(at);
       expect(await proof()).toMatchObject({ equal: true, differ: [], waiting: [] });
+      expect(await undatedRows()).toEqual([]);
     }));
 
     const make = (shop: Shop) => shop.s.send('owner', 'POST', `/api/v1/books/company/${shop.channel.id}/files`, { month: '2026-03' });

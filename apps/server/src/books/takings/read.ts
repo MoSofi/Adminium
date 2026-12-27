@@ -280,9 +280,9 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     }
   }
 
-  /** Money that names no order of any kind (`links`: every column of the payments that could). `span: null`: and says no day either. */
-  async function* loose(links: readonly string[], span: Span | null): AsyncGenerator<{ key: string; day: string | null; figures: Record<string, number | [number, number]> }[]> {
-    const none = (query: Asked): Asked => links.reduce((asked, link) => asked.where(ref(`o.${link}`) as never, 'is', null as never), query.where(ref(`o.${pay.amount}`) as never, '<>', 0 as never));
+  /** Money that names no order of any kind. `span: null`: and says no day either. */
+  async function* loose(span: Span | null): AsyncGenerator<{ key: string; day: string | null; figures: Record<string, number | [number, number]> }[]> {
+    const none = (query: Asked): Asked => pay.links.reduce((asked, link) => asked.where(ref(`o.${link}`) as never, 'is', null as never), query.where(ref(`o.${pay.amount}`) as never, '<>', 0 as never));
     const inSpan = (query: Asked): Asked => (span === null ? query.where(ref(`o.${pay.at}`) as never, 'is', null as never) : query.where(ref(`o.${pay.at}`) as never, '>=', boundOf(payments, pay.at, span.from) as never).where(ref(`o.${pay.at}`) as never, '<', boundOf(payments, pay.at, shiftDay(span.to, 1)) as never));
     const { money } = word;
     const columns = [pay.amount, pay.at, pay.method, pay.reference, ...(pay.provider === null ? [] : [pay.provider]), ...[money?.tips, money?.minus?.column].filter((one): one is string => one !== undefined && payments.columns.has(one))];
