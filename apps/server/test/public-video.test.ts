@@ -197,9 +197,9 @@ describe.each(LEGS)('a film on the video service — %s', (dialect, available) =
     expect(claims.exp - claims.iat).toBeLessThanOrEqual(90 + MEDIA_TOKEN_SLACK_MS / 1000);
     expect(data.expiresAt).toBeGreaterThan(before);
     expect(data.expiresAt).toBeLessThanOrEqual(Date.now() + 90_000 + MEDIA_TOKEN_SLACK_MS);
-    // The viewer is a keyed hash: nothing of Ada.
+    // The viewer is a keyed hash: nothing of Ada. Her whole address and name, for a hash may spell three letters by chance.
     expect(claims.viewer).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(JSON.stringify(claims)).not.toMatch(/ada/i);
+    expect(JSON.stringify(claims)).not.toMatch(/ada@example|"ada"/i);
 
     // A second link: the same key, no second ask; its private half is kept sealed.
     expect((await link(1, ada)).statusCode).toBe(200);

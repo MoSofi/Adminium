@@ -46,7 +46,7 @@ describe.each(LEGS)('sign out everywhere, with a video service — %s', (dialect
     expect(fake.revocations).toHaveLength(1);
     const viewer = fake.revocations[0]!;
     expect(viewer).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(viewer).not.toMatch(/kai/i);
+    expect(Buffer.from(viewer, 'base64url').toString('latin1')).not.toMatch(/kai@example/i);
     // Ana signs out everywhere too: another viewer.
     expect((await g.request('POST', '/session/revoke-all', { session: ana })).statusCode).toBe(200);
     for (let i = 0; i < 50 && fake.revocations.length === 1; i += 1) await new Promise((done) => setTimeout(done, 20));
