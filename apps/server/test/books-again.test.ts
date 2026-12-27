@@ -71,7 +71,7 @@ const betweenSlices = (on: (nth: number) => Promise<void> | void): (() => void) 
 };
 
 for (const [dialect, available] of LEGS) {
-  describe.skipIf(!available)(`the reader again, on ${dialect}`, () => {
+  describe.skipIf(!available)(`when much goes wrong at once, on ${dialect}`, () => {
     const using = (start: string, run: (shop: Shop) => Promise<void>, more: { byFile?: boolean; corrections?: 'self' | 'off'; gear?: 'self' | 'first' } = {}) => async () => {
       const shop = await openShop(dialect, start, undefined, more.byFile === true ? { byFile: true } : {});
       try {
@@ -193,6 +193,7 @@ for (const [dialect, available] of LEGS) {
       const res = await call(shop, 'owner', 'POST', `/company/${shop.channel.id}/files`, { month: '2026-03' });
       expect(res.statusCode, res.body).toBe(200);
       expect((res.json() as { left: number }).left, JSON.stringify(await proofOf(shop))).toBe(0);
+      expect((await proofOf(shop)).waiting).toEqual([]);
     }, { byFile: true }));
 
     // ─── Next steps that end ───────────────────────────────────────────────

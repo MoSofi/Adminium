@@ -180,6 +180,23 @@ for (const [dialect, available] of LEGS) {
       expect([(await shop.allBooked())['m.cash'], await listed(shop), (await undated(shop)).rows]).toEqual([5190, [], []]);
     }));
 
+    it('more without a day than one list holds: the newest are named, it says that there are more, and it is never equal', using(async (shop) => {
+      const { db } = await shop.s.manager.data(shop.s.connectionId);
+      const visits = sql.table(shop.s.t('visits'));
+      const more = async (rows: number, total: string): Promise<void> => {
+        await sql`insert into ${visits} (number, status, total, paid, due) values ('X', 'done', ${total}, 0, 0)`.execute(db);
+        for (let have = 1; have < rows; have *= 2) await sql`insert into ${visits} (number, status, total, paid, due) select number, status, total, paid, due from ${visits} order by id desc limit ${sql.lit(Math.min(have, rows - have))}`.execute(db);
+      };
+      await shop.put('visits', { number: 'FIRST', status: 'done', total: '80.00', paid: '0.00' });
+      // Newer ones that come to nothing fill the first look, and hide none behind them.
+      await more(520, '0');
+      expect((await undated(shop)).rows.map((one) => one.label)).toEqual(['FIRST']);
+      await more(520, '1');
+      const answer = await proof(shop);
+      expect([answer.equal, answer.undated, answer.say]).toEqual([false, { count: 500, seen: 0, more: true }, 'Equal: the books hold everything that the app says. More than 500 lines have no date. The newest of them stand beside the months.']);
+      expect((await undated(shop)).rows.length).toBe(100);
+    }));
+
     it('a payment that names no order: named in its month; seen to, and linked later, it counts as entered', using(async (shop) => {
       const loose = await shop.put('till_payments', paid(null, '11.90', '2026-03-02T12:00:00.000Z'));
       const lost = await shop.put('till_payments', paid(null, '5.00', null));
@@ -220,6 +237,18 @@ for (const [dialect, available] of LEGS) {
       expect([await listed(shop), await make()]).toMatchObject([[], { left: 0, undated: 0 }]);
     }, { byFile: true }));
 
+    it('a file holds its month when what was changed since goes with a day of the next', using(async (shop) => {
+      const one = await ticket(shop, 'T1', '2026-03-30T12:00:00.000Z');
+      await days(shop, '2026-03-31', 2);
+      const made = (await call(shop, 'POST', '/files', { month: '2026-03' })).json() as { files: string[]; left: number };
+      expect([made.files.length, made.left]).toEqual([1, 0]);
+      expect((await shop.s.send('owner', 'POST', `/api/v1/books/files/${made.files[0]!}/handed`)).statusCode).toBe(200);
+      await raise(shop, one, '20.00', '3.80', '23.80');
+      expect(await listed(shop)).toEqual(['T1:next-day']);
+      const again = await call(shop, 'POST', '/files', { month: '2026-03' });
+      expect([why(again), (again.json() as { error: { details: { left: number } } }).error.details.left]).toEqual(['nothing-to-write', 0]);
+    }, { byFile: true, start: '2026-03-29' }));
+
     it('days in another currency than the rows have now are named, and closed by hand', using(async (shop) => {
       await ticket(shop, 'T1', '2026-03-02T12:00:00.000Z');
       await days(shop, '2026-03-03', 1);
@@ -253,8 +282,15 @@ for (const [dialect, available] of LEGS) {
         expect(await shop.allBooked()).toEqual({ open: [-11_900, 0], 'sales.1900': [10_000, 1900] });
         expect((await takeBack(shop, [(await proof(shop)).apps[0]!.real[0]!.id])).statusCode).toBe(200);
         await days(shop, '2026-03-05', 2);
-        if (corrections === 'self') expect([await shop.allBooked(), await listed(shop)]).toEqual([{}, ['TRY:test-payment']]);
-        else expect(await listed(shop)).toEqual(['TRY:corrections-off', 'TRY:test-payment']);
+        if (corrections === 'self') {
+          expect([await shop.allBooked(), await listed(shop)]).toEqual([{}, ['TRY:test-payment']]);
+          // Whoever changes their mind once more can say so.
+          await real(shop);
+          await days(shop, '2026-03-07', 2);
+          expect([await shop.allBooked(), await listed(shop)]).toEqual([{ open: [-11_900, 0], 'sales.1900': [10_000, 1900] }, []]);
+          return;
+        }
+        expect(await listed(shop)).toEqual(['TRY:corrections-off', 'TRY:test-payment']);
         await see(shop);
         expect([await listed(shop), (await proof(shop)).equal]).toEqual([[], true]);
       }, { corrections })());

@@ -61,6 +61,12 @@ export function lastOver(wishes: Pick<Wishes, 'clock'>, now: number): string {
   return day;
 }
 
+/** Whether the books hold nothing of an order: it never went, or all of it was taken back, by an entry or by hand. */
+const holdsNothing = (one: Standing): boolean => {
+  const byHand = one.byHand.flatMap((mark) => mark.parts!.map((part) => ({ figures: part.figures as Figures })));
+  return Object.keys(tidy(sumOf([...one.state.booked.filter((part) => part.dead !== true && part.past !== true), ...byHand]))).length === 0;
+};
+
 /** What an order would have been as a sale, had its payment been a real one. */
 export function triedFigures(one: Standing, day: string | null): Figures {
   const order = { ...one.state.family!.order, is: 'sold' as const, soldDay: day };
@@ -172,7 +178,7 @@ export function createDays(deps: DaysDeps) {
           if (onlyTried === null) {
             // Real money came, or somebody handed it over: it is no longer among what was left out.
             if (one.noSale.length > 0) await repo.forgetWritten(channel.id, ONLY_TRIED, one.noSale.map((part) => part.source));
-          } else if (one.noSale.length === 0 && !one.state.booked.some((part) => part.part !== null && part.dead !== true)) {
+          } else if (one.noSale.length === 0 && holdsNothing(one)) {
             // Where no row says a day, it is the day it is seen on: it must stand in the list to be taken in.
             const day = onlyTried.day ?? today;
             if (day >= start && (onlyTried.day === null || over(day))) yield { kind: 'takings', source: ownerOf(dayName(place.place, day, one.currency, 1), entry.word.id, one.key) };
@@ -316,7 +322,7 @@ export function createDays(deps: DaysDeps) {
       // Each order by itself: two kinds of takings may both have an order 7.
       for (const one of await standings(channel, place, entry, rows, wishes, ours, what.id, noted)) {
         if (one.apart && alone === null) continue;
-        if (alone !== null && one.onlyTried !== null && one.family !== null && !one.state.booked.some((part) => part.dead !== true && part.past !== true)) return { ok: true, document: noSale(channel, place, entry, what, one) };
+        if (alone !== null && one.onlyTried !== null && one.family !== null && holdsNothing(one)) return { ok: true, document: noSale(channel, place, entry, what, one) };
         const its = bookDay([one.state], [], rules, taken);
         if (its.parts.length === 0) continue;
         add(its, (row) => tableNameOf(entry, row), ownerOf(place.place, entry.word.id, one.key));
