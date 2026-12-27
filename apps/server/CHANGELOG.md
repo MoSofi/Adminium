@@ -1,5 +1,37 @@
 # @adminium/server
 
+## 0.4.19
+
+### Patch Changes
+
+- 423170d: The thank-you page after an online payment shows the amount in the currency it was paid in, also when the record itself is no longer shown. Where no currency is known, staff pages show the number alone.
+- 63599a9: Before a person is erased, the page says what of theirs still runs, such as a membership nobody ended, and what is left at the help desk: open requests, copies in a connected mailbox and internal notes. "What stays" also names the records an app keeps by law that only point at them.
+- 643f04e: - An invoice, a receipt or a statement is in the currency its record is paid in, as the app says it, and no longer only in the one of a column called `currency`. A receipt takes the currency of the record it is for. Where nothing names one, a payment already made for the record does.
+  - **Changed:** where no currency is known at all, a document shows its amounts as plain numbers with two decimals, and no longer in US dollars. If your documents showed `$` only because no currency was set, set the connection's currency once after the update: Data connections, then Regional settings. The record page, the preview of a mapping and the Documents page say so where it is missing.
+  - A document that cannot be made without a currency is not made, and gives that as the reason.
+- 07a51da: The Privacy and Add-ons pages name an app by its name instead of its key. Rows saved while an add-on was switched off are worked out as soon as it is on again. A visitor who leaves in the middle of a request no longer writes an error to the log.
+- 968d071: - A refund no longer starts by itself for a cancellation that owes none. In earlier versions this could happen when somebody saved a record at the same moment another person cancelled it, or put it on hold and cancelled it: the save took the cancellation for its own. It concerns apps that give money back by themselves on a cancellation: Bookings, Clinic Desk, Online Shop, Event Ticketing, Hotel Reservations and Online Ordering. If several people work on the same bookings or orders, look through the refunds that say "started by itself after a cancellation" under Payments → Activity, and compare each with what your rules give back for that cancellation.
+  - Where a change of one record cancels another and only a part goes back, the refund goes by the totals as the save leaves them.
+  - A price that depends on a number (from 10 pieces, from 7 nights) is picked by the number as it is saved, also when another save changed the record in between.
+- 89b5439: Adding the sample data says what was added and what was not when only a part of it could be written, instead of saying nothing was added. Adding it again beside records you kept works. A setting typed while the sample is being added stays as typed.
+- Updated dependencies [63599a9]
+- Updated dependencies [643f04e]
+- Updated dependencies [07a51da]
+- Updated dependencies [89b5439]
+  - @adminium/i18n@0.4.19
+  - @adminium/engine@0.4.19
+  - @adminium/llm@0.4.19
+  - @adminium/adapter-mysql@0.4.19
+  - @adminium/adapter-postgres@0.4.19
+  - @adminium/adapter-sqlite@0.4.19
+  - @adminium/schema-import@0.4.19
+  - @adminium/add-on-contracts@0.4.19
+  - @adminium/legal-kit@0.4.19
+  - @adminium/manifest@0.4.19
+  - @adminium/meta@0.4.19
+  - @adminium/site@0.4.19
+  - @adminium/skin-kit@0.4.19
+
 ## 0.4.18
 
 ### Patch Changes
