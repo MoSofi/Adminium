@@ -153,7 +153,8 @@ for (const dialect of TEST_DIALECTS) {
       const id = await made('1');
       expect(await repo.unanswered(channel.id)).toBe(0);
       const one = await claimed();
-      await repo.startPut(id, 'me', { ...one, bodyHash: one.bodyHash }, T0, T0 + MIN, T0 + 60 * MIN);
+      const { number, day, currency, total, tax, bodyHash } = one;
+      await repo.startPut(id, 'me', { number, day, currency, total, tax, bodyHash }, T0, T0 + MIN, T0 + 60 * MIN);
       expect(await repo.unanswered(channel.id)).toBe(1);
       // Found dead long before the service's own time is over: it is not looked for until then.
       await repo.freeDead(channel.id, T0 + 5 * MIN);

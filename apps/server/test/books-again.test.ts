@@ -460,6 +460,8 @@ for (const [dialect, available] of LEGS) {
         ['POST', `/entries/${entry}/seen`, { seen: 'changed:0' }],
         ...['put-back', 'real-sale', 'same', 'look-again'].map((path): ['POST', string] => ['POST', `/entries/${entry}/${path}`]),
       ];
+      // Whoever compares the month leaves what it came to on the start page: nothing else changes by looking.
+      await call(shop, 'owner', 'GET', reads[2]!);
       const before = JSON.stringify([await shop.sends(), (await call(shop, 'owner', 'GET', '')).json()]);
       const wrong: string[] = [];
       const want = (who: string, what: string, got: number, should: number) => void (got === should || wrong.push(`${who} ${what}: ${String(got)}, not ${String(should)}`));

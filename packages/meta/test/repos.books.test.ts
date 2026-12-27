@@ -24,7 +24,10 @@ for (const dialect of TEST_DIALECTS) {
       await store.setMatch(id, { line: 'sales.1900', account: '4400', taxCode: 'USt19' }, 'usr', T0);
       await store.setMatch(id, { line: 'cash', account: '1000', taxCode: null }, 'usr', T0);
       await store.setMatch(id, { line: 'sales.1900', account: '4401', taxCode: 'USt7', rateBp: 700 }, 'usr', T0 + 1);
-      expect(await store.matches(id)).toEqual([{ line: 'cash', account: '1000', taxCode: null, rateBp: null }, { line: 'sales.1900', account: '4401', taxCode: 'USt7', rateBp: 700 }]);
+      expect(await store.matches(id)).toEqual([{ line: 'cash', account: '1000', taxCode: null, rateBp: null, setAt: T0 }, { line: 'sales.1900', account: '4401', taxCode: 'USt7', rateBp: 700, setAt: T0 + 1 }]);
+      // Said again as it was, it is as old as before: what went in the meantime went there.
+      await store.setMatch(id, { line: 'cash', account: '1000', taxCode: null }, 'usr', T0 + 5);
+      expect((await store.matches(id))[0]!.setAt).toBe(T0);
       expect(await store.matches(other)).toEqual([]);
       await store.dropMatch(id, 'cash');
       expect(await store.matches(id)).toHaveLength(1);
