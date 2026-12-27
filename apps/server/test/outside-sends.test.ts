@@ -581,7 +581,7 @@ for (const dialect of META_ENGINES) {
       w.next({ how: 'lost', saved: false });
       await w.run();
       w.pass(7 * HOUR);
-      w.next({ how: 'refuse', error: accountingError('BUSY') });
+      w.next({ how: 'refuse', error: accountingError('RATE_LIMITED') });
       await w.run();
       w.pass(HOUR);
       expect(await turn()).toBe(0);

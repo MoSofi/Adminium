@@ -147732,6 +147732,25 @@
                         "boolean",
                         "null"
                       ]
+                    },
+                    "byHand": {
+                      "type": "object",
+                      "properties": {
+                        "service": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "service",
+                        "url"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [

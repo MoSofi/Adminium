@@ -1391,6 +1391,7 @@ describe('the pieces', () => {
     authorizeUrl: 'https://login.example/{tenant}/authorize',
     tokenUrl: 'https://login.example/{tenant}/token',
     revokeUrl: null,
+    accessUrl: null,
     scopes: [],
     requiredScopes: [],
     authorizeParams: {},

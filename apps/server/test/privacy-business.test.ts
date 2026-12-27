@@ -10,6 +10,7 @@
 import { legalTextsRepo, manifestsRepo, paymentSettingsRepo, settingsRepo, type MetaDb } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
 import { businessNameOf, postalAddressOf } from '../src/email/sender/marketing-settings.js';
 import { shopFace } from '../src/payments/emails.js';
 import { businessName, ownBusinessName, pickBusinessName, PAY_PAGE_SETTINGS_DOC, privacyNoticeOf, privacyNoticeReady } from '../src/privacy/business.js';
@@ -91,7 +92,7 @@ for (const engine of META_ENGINES) {
 
       // One app that knows the business gives it its name; two that disagree give none.
       const install = async (manifestKey: string, name: string | null) => {
-        const { row } = await manifestsRepo(meta).install({ manifestKey, version: '1.0.0', kind: 'app', source: 'upload', document: { name: manifestKey } });
+        const { row } = await manifestsRepo(meta, addOnCredentialCryptoFromSecret('a test secret of enough length')).install({ manifestKey, version: '1.0.0', kind: 'app', source: 'upload', document: { name: manifestKey } });
         if (name === null) return;
         const legal = legalTextsRepo(meta);
         await legal.ensureInstall({ installId: row.id, appKey: manifestKey, address: manifestKey, connectionId: null });
