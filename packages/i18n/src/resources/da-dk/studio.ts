@@ -230,7 +230,9 @@ export default {
       "worn": "{shop} bruger dette skin.",
       "off": "Slået fra for {shop}: butikken viser sit eget udseende.",
       "refused": "Vises ikke i {shop}: butikken viser sit eget udseende, indtil skinnet er rettet og uploadet igen.",
-      "more": "og {n} mere"
+      "more": "og {n} mere",
+      "use": "Brug på {shop}",
+      "useFailed": "Det kunne ikke bruges på den butik: {reason}"
     },
     "skins": {
       "fits": "Passer til {app} på denne server",

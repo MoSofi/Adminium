@@ -220,7 +220,9 @@
       "worn": "{shop} wears this skin.",
       "off": "Switched off for {shop}: it shows the shop’s own look.",
       "refused": "Not shown on {shop}: it shows the shop’s own look until the skin is fixed and uploaded again.",
-      "more": "and {n} more"
+      "more": "and {n} more",
+      "use": "Use on {shop}",
+      "useFailed": "It could not be put on that shop: {reason}"
     },
     "skins": {
       "fits": "Fits {app} on this server",

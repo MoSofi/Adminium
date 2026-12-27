@@ -230,7 +230,9 @@ export default {
       "worn": "{shop} používá tento vzhled.",
       "off": "Vypnuto pro {shop}: obchod zobrazuje svůj vlastní vzhled.",
       "refused": "Nezobrazuje se v {shop}: obchod zobrazuje svůj vlastní vzhled, dokud vzhled neopravíte a znovu nenahrajete.",
-      "more": "a {n} dalších"
+      "more": "a {n} dalších",
+      "use": "Použít na {shop}",
+      "useFailed": "Na tomto obchodě ho nešlo použít: {reason}"
     },
     "skins": {
       "fits": "Sedí k {app} na tomto serveru",
