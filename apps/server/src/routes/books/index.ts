@@ -14,6 +14,7 @@
  * No answer holds a sign-in, a mark of ours, or a word of the service's own
  * about a failure.
  */
+import { ACCOUNTING_FILE_CUSTOMER_FIELDS } from '@adminium/add-on-contracts';
 import { BOOKS_GEARS, OUTSIDE_PERSON_HOLDS, OUTSIDE_SEND_STATES, type BooksFile, type OutsideHold, type OutsideSend } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -21,7 +22,7 @@ import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
 import { BOOKS_LISTS, BooksRefused, type BooksPerson } from '../../books/desk.js';
-import { BOOKS_WORD } from '../../books/sources.js';
+import { BOOKS_WHYS, BOOKS_WORD } from '../../books/sources.js';
 import type { Books } from '../../books/wiring.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
@@ -29,6 +30,7 @@ import { PERMISSIONS } from '../../rbac/permissions.js';
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const word = z.string().regex(BOOKS_WORD);
 const outsideId = z.string().min(1).max(191);
+const customerField = z.enum(ACCOUNTING_FILE_CUSTOMER_FIELDS);
 const reason = z.string().trim().min(1).max(500);
 const byId = z.object({ id: z.string().min(1).max(36) });
 const ok = z.object({ ok: z.literal(true) });
@@ -42,7 +44,7 @@ const stateReply = z.object({
   /** The installed add-ons that can reach a bookkeeping service. */
   addOns: z.array(z.string()),
   /** Add-ons that write a file for an adviser, and whose books their settings name. */
-  files: z.array(z.object({ key: z.string(), name: z.string(), company: z.object({ id: z.string(), name: z.string() }).nullable(), problems: z.array(z.object({ setting: z.string(), code: z.string() })) })),
+  files: z.array(z.object({ key: z.string(), name: z.string(), company: z.object({ id: z.string(), name: z.string() }).nullable(), problems: z.array(z.object({ setting: z.string(), code: z.string() })), /** What of a customer its format needs. */ customer: z.array(customerField) })),
   company: z
     .object({
       id: z.string(),
@@ -50,6 +52,8 @@ const stateReply = z.object({
       open: z.boolean(),
       accountId: z.string().nullable(),
       byFile: z.boolean(),
+      /** What of a customer the owner agreed to put into its files. */
+      customer: z.array(customerField),
       startDay: z.string(),
       hold: z.string().nullable(),
       holdSince: z.number().nullable(),
@@ -162,8 +166,8 @@ const fileOut = z.object({ id: z.string(), name: z.string(), from: z.string(), t
 const fileOutOf = (file: BooksFile): z.infer<typeof fileOut> => ({ id: file.id, name: file.name, from: file.fromDay, to: file.toDay, kinds: file.kinds.split(','), part: file.part, lines: file.lineCount, madeAt: file.madeAt, handedAt: file.handedAt });
 
 /** An order by its number, never by a person's name. The figures are sales by line, and money by `m.` and its way. */
-const provedRow = z.object({ connectionId: z.string(), tableName: z.string(), rowKey: z.string(), label: z.string(), currency: z.string(), figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])) });
-const proofOut = z.object({ place: z.string(), app: z.string(), currency: z.string().nullable(), orders: z.number(), differ: z.array(provedRow), waiting: z.array(provedRow), apart: z.array(provedRow), open: z.array(provedRow), tried: z.array(provedRow) });
+const provedRow = z.object({ connectionId: z.string(), tableName: z.string(), rowKey: z.string(), label: z.string(), currency: z.string(), figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])), why: z.enum(BOOKS_WHYS), entry: z.string().nullable() });
+const proofOut = z.object({ place: z.string(), app: z.string(), of: z.enum(['days', 'invoices']), currency: z.string().nullable(), orders: z.number(), equal: z.boolean(), differ: z.array(provedRow), waiting: z.array(provedRow), apart: z.array(provedRow), open: z.array(provedRow), tried: z.array(provedRow) });
 
 export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'demo' | 'attachDemo'>): FastifyPluginAsyncZod {
   /** A person who may see the books. Nobody else learns that there are any. */
@@ -198,7 +202,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
 
     app.post(
       '/books/company',
-      { preHandler: app.requireAuth, config: write, schema: { body: z.union([z.object({ accountId: byId.shape.id, company: outsideId, name: z.string().min(1).max(256), startDay: day }).strict(), z.object({ addOn: z.string().min(1).max(64), company: outsideId, startDay: day }).strict()]), response: { 200: z.object({ id: z.string(), startDay: z.string() }) } } },
+      { preHandler: app.requireAuth, config: write, schema: { body: z.union([z.object({ accountId: byId.shape.id, company: outsideId, name: z.string().min(1).max(256), startDay: day }).strict(), z.object({ addOn: z.string().min(1).max(64), company: outsideId, startDay: day, /** The list the person was shown. */ customer: z.array(customerField).max(5).default([]) }).strict()]), response: { 200: z.object({ id: z.string(), startDay: z.string() }) } } },
       async (request) => {
         const by = await manager(request);
         const channel = await ('addOn' in request.body ? desk.pinFile(request.body, by) : desk.pin(request.body, by)).catch(asRefusal);
@@ -401,6 +405,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
 
     for (const [path, verb, action] of [
       ['put-back', 'putBack', 'put-back'],
+      ['real-sale', 'realSale', 'said-to-be-a-real-sale'],
       ['same', 'same', 'said-to-be-the-same'],
       ['look-again', 'lookAgain', 'looked-for-again'],
     ] as const) {

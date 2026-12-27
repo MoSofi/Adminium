@@ -114,7 +114,9 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-03T12:30:00Z');
       await shop.at('2026-03-03T12:40:00Z');
       expect((await of('invoice', 'A-T')).map((one) => [one.total, one.state])).toEqual([[11900, 'sent']]);
-      expect((await of('payment')).length).toBe(paid);
+      // The try is written down with its reason, and never goes.
+      expect((await of('payment')).slice(paid).length + paid).toBe(paid + 1);
+      expect((await of('payment')).filter((one) => one.code === 'test-payment').map((one) => [one.total, one.state])).toEqual([[11900, 'left-out']]);
     });
 
     it('answers an invoice voided after it went with a credit of the whole, once corrections are on', async () => {
@@ -133,7 +135,7 @@ for (const [dialect, available] of LEGS) {
       const voided = (await of('credit')).find((one) => one.source.includes('~void~'));
       expect([voided!.day, voided!.total, voided!.tax, voided!.state, voided!.correctsId]).toEqual(['2026-03-04', 11900, 1900, 'sent', sent!.id]);
       expect(await shop.sources.changedHere!(shop.channel, sent!)).toBe(false);
-      expect((await went()).filter(([, , , , state]) => state !== 'sent').map((one) => [one[1], one[5]])).toEqual([['A-5', 'does-not-add-up'], ['R-1', expect.any(String)]]);
+      expect((await went()).filter(([, , , , state]) => state !== 'sent').map((one) => [one[1], one[5]])).toEqual([['A-5', 'does-not-add-up'], ['R-1', expect.any(String)], [expect.any(String), 'test-payment']]);
     });
   });
 }

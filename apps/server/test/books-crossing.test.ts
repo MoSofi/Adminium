@@ -135,7 +135,7 @@ for (const [dialect, available] of LEGS) {
         shop.s.books.sends.tick(),
       ]);
       await shop.set('tickets', mixed, { paid: '124.00' });
-      // This one the till closed, and only a try stands for its money: a sale that is still to be paid.
+      // This one the till closed, and only a try stands for its money: it is left out, until somebody says it was a real sale.
       await attempt(tried, '119.00', true);
       await shop.set('tickets', tried, { status: 'paid', closed_at: at, paid: '119.00' });
       // Going back on a try is no money either.
@@ -145,12 +145,28 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-10T03:30:00Z');
       const day = (await shop.day('2026-03-09'))!;
       expect([day.state, day.code]).toEqual(['sent', null]);
-      expect(await shop.booked(day)).toEqual({ 'sales.1900': [20_000, 3800], open: [-11_900, 0], 'm.cash': 11_900 });
+      expect(await shop.booked(day)).toEqual({ 'sales.1900': [10_000, 1900], 'm.cash': 11_900 });
+      const left = async () => (await shop.sends()).filter((one) => one.code === 'test-payment');
+      expect((await left()).map((one) => [one.state, one.total])).toEqual([['left-out', 11_900]]);
       const proof = await proofOf(shop);
-      expect([{ ...proof, open: [] }, proof.open.map((one) => one.label)]).toEqual([NOTHING, ['M2']]);
-      expect((await shop.sends()).filter((one) => one.code === 'test-payment')).toEqual([]);
+      expect([{ ...proof, tried: [] }, proof.tried.map((one) => [one.label, one.why, one.entry])]).toEqual([NOTHING, [['M2', 'test-payment', (await left())[0]!.id]]]);
       const after = await shop.allBooked();
       expect((after['m.cash'] as number) - (before['m.cash'] as number)).toBe(11_900);
+
+      // One press, and it is a sale like any other, still to be paid. It says who pressed, and when.
+      const press = (id: string) => shop.s.send('owner', 'POST', `/api/v1/books/entries/${id}/real-sale`);
+      expect((await press(day.id)).json()).toMatchObject({ error: { details: { reason: 'no-test-payment' } } });
+      expect((await press((await left())[0]!.id)).statusCode).toBe(200);
+      await shop.at('2026-03-10T04:00:00Z');
+      await shop.at('2026-03-11T03:30:00Z');
+      expect(await left()).toEqual([]);
+      const [real] = await shop.s.meta.db.selectFrom('adminium_books_real').selectAll().execute();
+      expect([real!.place, real!.entry, Boolean(real!.setName), Number(real!.setAt) > 0]).toEqual([shop.place, 'tickets', true, true]);
+      const then = await shop.allBooked();
+      const grew = (line: string) => (then[line] as number[]).map((one, i) => one - ((after[line] as number[] | undefined)?.[i] ?? 0));
+      expect([grew('sales.1900'), grew('open')]).toEqual([[10_000, 1900], [-11_900, 0]]);
+      const [again] = [await proofOf(shop)];
+      expect([again.tried, again.open.map((one) => one.label)]).toEqual([[], ['M2']]);
     });
   });
 

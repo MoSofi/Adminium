@@ -184,7 +184,7 @@ for (const [dialect, available] of LEGS) {
 
     it('proves itself: every order is in the books as its rows say today, and what is not is named', async () => {
       const [proof] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
-      expect({ differ: proof!.differ.map((one) => one.label), apart: proof!.apart.map((one) => [one.label, one.figures]), open: proof!.open }).toEqual({ differ: [], apart: [['T12', { 'm.cash': -120 }]], open: [] });
+      expect({ differ: proof!.differ.map((one) => one.label), apart: proof!.apart.map((one) => [one.label, one.figures]), open: proof!.open }).toEqual({ differ: [], apart: [['T12', { 'sales.1900': [2000, 380], 'm.cash': 2380 }]], open: [] });
       expect(proof!.orders).toBe(18);
 
       // One figure of an order changes while corrections are off: named here, and its entry shown as changed.
@@ -219,7 +219,7 @@ for (const [dialect, available] of LEGS) {
       const owed = await shop.put('orders', { number: 'O2', status: 'shipped', net: '100.00', tax: '19.00', total: '119.00', paid: '0.00', books_rate: '19', paid_at: '2026-02-26T10:00:00.000Z' });
       const done = await shop.put('orders', { number: 'O3', status: 'shipped', net: '10.00', tax: '1.90', total: '11.90', paid: '11.90', books_rate: '19', paid_at: '2026-02-26T10:00:00.000Z' });
       const donePaid = await shop.put('shop_payments', cash(done, '11.90', '2026-02-26T10:00:00.000Z'));
-      // Sent, and only a try stands for its money: it looks paid, and is still owed.
+      // Sent, and only a try stands for its money: whoever tries things out goes on to the end, so it is no sale.
       const tried = await shop.put('orders', { number: 'O4', status: 'shipped', net: '20.00', tax: '3.80', total: '23.80', paid: '23.80', books_rate: '19', paid_at: '2026-02-26T10:00:00.000Z' });
       await paidOnline(shop, { orders: 'orders', order: tried, payments: 'shop_payments' }, { amount: '23.80', paid_at: '2026-02-26T10:00:00.000Z' }, 'test');
       // An old one nobody came for: it was income long before the books began.
@@ -230,8 +230,8 @@ for (const [dialect, available] of LEGS) {
       await shop.gear('corrections', 'self');
       await shop.at('2026-03-02T10:00:00Z');
       const [opening] = (await shop.sends()).filter((one) => one.kind === 'opening');
-      expect([opening!.state, opening!.day, opening!.total]).toEqual(['left-out', '2026-03-01', 2000 - 11900 - 2380]);
-      expect(await shop.booked(opening!)).toEqual({ 'open.1900': [1681, 319], open: [-11900 - 2380, 0] });
+      expect([opening!.state, opening!.day, opening!.total]).toEqual(['left-out', '2026-03-01', 2000 - 11900]);
+      expect(await shop.booked(opening!)).toEqual({ 'open.1900': [1681, 319], open: [-11900, 0] });
 
       await shop.set('orders', deposit, { status: 'paid', paid: '50.00', paid_at: '2026-03-02T12:00:00.000Z' });
       await shop.put('shop_payments', cash(deposit, '30.00', '2026-03-02T12:00:00.000Z'));

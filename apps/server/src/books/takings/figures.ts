@@ -250,6 +250,8 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
 
   const inTime = <T extends { at: number; key: string }>(rows: readonly T[]): T[] => [...rows].sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const taken = inTime(payments.filter((one) => !one.minus));
+  // One that went back by itself, whole, has given back what its refund rows say already: they count for nothing then.
+  const whole = new Set(taken.filter((one) => one.undone).map((one) => one.key));
   const backRows: (RefundFigures & { row: RowKind })[] = [
     ...refunds.map((one) => ({ ...one, row: one.moved ? ('moved' as const) : ('refund' as const) })),
     ...payments.filter((one) => one.minus).map((one) => ({ row: 'payment' as const, key: one.key, moved: false, payment: null, day: one.day, at: one.at, line: one.line, amount: one.amount + one.tip, done: !one.undone, counted: true, tax: null, only: null, weights: null, turns: null })),
@@ -259,10 +261,12 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   const tips = taken.reduce((sum, one) => sum + one.tip, 0);
   const extra = order.tipNow === null || taken.length === 0 ? 0 : order.tipNow - tips;
   const last = [...taken].reverse().find((one) => !one.undone)?.key ?? null;
+  let tipped = 0;
   for (const one of taken) {
     const tip = one.undone ? 0 : one.tip + (one.key === last ? extra : 0);
     const figures = byWay(one.line, one.undone ? 0 : one.amount + tip - one.undated);
     if (tip !== 0) add(figures, 'tips', tip, 0);
+    tipped += tip;
     out.push({ row: 'payment', key: one.key, aspect: 'money', when: one.day === null ? 'seen' : 'own', day: one.day, figures: tidy(figures) });
   }
   if (order.rest !== null && order.rest.amount !== 0) out.push({ row: 'order', key: order.key, aspect: 'money', when: order.rest.day === null ? 'seen' : 'own', day: order.rest.day, figures: tidy(byWay(order.rest.line, order.rest.amount)) });
@@ -282,12 +286,13 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   }
 
   // What came back, in the order it did: each part gives back no more than it had, and the last one all that is left.
-  const room = sale.map((one) => ({ ...one, left: one.gross, taxLeft: one.tax }));
+  // A tip goes back last, and only where more goes back than the sale has left.
+  const room = [...sale, ...(tipped > 0 ? [{ as: 'tips', line: 'tips', gross: tipped, tax: 0, rate: null }] : [])].map((one) => ({ ...one, left: one.gross, taxLeft: one.tax }));
   const gave = new Map<string, { gross: number[]; tax: number[] }>();
   const giveBack = (amount: number, how: Pick<RefundFigures, 'tax' | 'only' | 'weights'>, key: string): Figures => {
-    const weights = room.map((one) => (one.as === 'rounding' ? 0 : how.weights !== null ? Math.max(0, how.weights[one.as] ?? 0) : how.only !== null ? (how.only.includes(one.as) ? one.gross : 0) : one.gross));
+    const weights = room.map((one) => (one.as === 'rounding' || one.as === 'tips' ? 0 : how.weights !== null ? Math.max(0, how.weights[one.as] ?? 0) : how.only !== null ? (how.only.includes(one.as) ? one.gross : 0) : one.gross));
     // A refund says where it can never go: what fits nowhere stays open, and is seen.
-    const rooms = room.map((one) => (how.only !== null && one.as !== 'rounding' && !how.only.includes(one.as) ? 0 : Math.max(0, one.left)));
+    const rooms = room.map((one) => (how.only !== null && one.as !== 'rounding' && one.as !== 'tips' && !how.only.includes(one.as) ? 0 : Math.max(0, one.left)));
     const gross = shareOut(amount, weights, rooms);
     const taxed = gross.reduce((sum, one, i) => sum + (room[i]!.rate === null ? 0 : one), 0);
     const figures: Figures = {};
@@ -310,7 +315,7 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   const saleDay = order.is === 'sold' ? order.soldDay : null;
   const later = (day: string | null): Pick<FigureEvent, 'when' | 'day'> => (day === null || order.is !== 'sold' || saleDay === null ? { when: 'seen', day } : { when: 'own', day: day > saleDay ? day : saleDay });
   for (const one of inTime(backRows)) {
-    const amount = one.done ? one.amount : 0;
+    const amount = one.done && (one.payment === null || !whole.has(one.payment)) ? one.amount : 0;
     const money = byWay(one.line, one.turns === null ? -amount : amount);
     out.push({ row: one.row, key: one.key, aspect: 'money', when: one.day === null ? 'seen' : 'own', day: one.day, figures: tidy(money) });
     if (order.is === 'none') continue;

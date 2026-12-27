@@ -18,10 +18,12 @@ import type { Row } from '../../crud/mask.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
 import type { SourceRef } from '../../outside-sends/service.js';
 import { movedBack, realMoney } from '../moved.js';
-import type { AppDocument, AppDocumentAnswer, BooksAnswers, BooksLine } from '../sources.js';
+import type { AppDocument, AppDocumentAnswer, BooksAnswers, BooksLine, BooksProof, BooksWhy } from '../sources.js';
 import { rateBp, share } from './figures.js';
 import type { AppPlace, InvoicesEntry } from './places.js';
-import { dayAt, minorOf, moneyLine, rateOf, shiftDay, type Clock } from './read.js';
+import { isEqual, listOf, noLists, whyOfEntry } from './proof.js';
+import { breathe, dayAt, minorOf, moneyLine, rateOf, shiftDay, type Clock, type Span } from './read.js';
+import { ONLY_TRIED } from './standing.js';
 
 /** One from before the start whose payments the owner books alone. */
 export const OLD_INVOICE = 'old-invoice';
@@ -29,6 +31,7 @@ const NEAR_DAYS = 60;
 const FAR_DAYS = 400;
 const HOUR_MS = 3_600_000;
 
+/** `nth` 0: a payment that is itself written with a minus. */
 type InvoiceSource = { of: 'invoice' | 'void' | 'payment' | 'credit'; key: string } | { of: 'refund'; key: string; nth: number };
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' || typeof value === 'bigint' ? String(value) : '');
@@ -132,8 +135,8 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     const whole = now() - (looked.get(at) ?? 0) >= HOUR_MS;
     if (whole) {
       const old = (await real(document, await within(place, document, day, { from: shiftDay(start, -FAR_DAYS), to: shiftDay(start, -1) }))).filter((row) => stands(entry, row) === 'sent');
-      const unknown = new Set(await fresh('invoice', old.map((row) => name(rowKeyOf(document, row)))));
-      const left = old.filter((row) => unknown.has(name(rowKeyOf(document, row))));
+      const missing = new Set(await fresh('invoice', old.map((row) => name(rowKeyOf(document, row)))));
+      const left = old.filter((row) => missing.has(name(rowKeyOf(document, row))));
       const payments = paid === null ? [] : await among(place, paid.table, paid.link, left.map((row) => row[document.primaryKey[0]!]));
       for (const row of left) {
         const scale = currencyScale(text(row[entry.word.document.currency]));
@@ -145,8 +148,14 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
 
     const span = { from: latest(whole ? FAR_DAYS : NEAR_DAYS), to: ahead };
     const docs = await real(document, await within(place, document, day, span));
+    /** Those nobody has written down. One that was given up before it went, and is there again, is a new one. */
+    const unknown = async (kind: string, sources: readonly string[]): Promise<string[]> => {
+      for (let i = 0; i < sources.length; i += 200) await repo.forgetWritten(channel.id, 'gone', sources.slice(i, i + 200));
+      return fresh(kind, sources);
+    };
     const sources = docs.filter((row) => stands(entry, row) === 'sent').map((row) => name(rowKeyOf(document, row)));
-    for (const source of await fresh('invoice', sources)) yield { kind: 'invoice', source };
+    for (const source of await unknown('invoice', sources)) yield { kind: 'invoice', source };
+    await breathe();
 
     // Whatever hangs on an invoice comes after it. One whose invoice is not in the books yet waits for it.
     const wants = async (rows: readonly Row[], link: string): Promise<{ row: Row; doc: Row }[]> => {
@@ -161,8 +170,12 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
       const rows = await real(paid.table, await within(place, paid.table, paid.said.day, span));
       const mine = await wants(rows.filter((row) => paid.said.unless === undefined || !yes(row[paid.said.unless])), paid.link);
       for (const source of await bases(mine)) yield { kind: 'invoice', source };
-      const keys = new Map(mine.map(({ row }) => [name(rowKeyOf(paid.table, row)), row]));
-      for (const source of await fresh('payment', [...keys.keys()])) yield { kind: 'payment', source };
+      const signed = mine.map(({ row, doc }) => ({ source: name(rowKeyOf(paid.table, row)), key: rowKeyOf(paid.table, row), amount: minorOf(row[paid.said.amount], currencyScale(text(doc[entry.word.document.currency]))) }));
+      for (const source of await unknown('payment', signed.filter((one) => one.amount >= 0).map((one) => one.source))) yield { kind: 'payment', source };
+      // One written with a minus is money given back. One that went with another sign is shown as changed instead.
+      const back = signed.filter((one) => one.amount < 0);
+      const went = new Set((back.length === 0 ? [] : await repo.booked(channel.id, place.connectionId, paid.table.id, back.map((one) => one.key))).filter((part) => part.aspect === 'payment' && part.code !== 'gone').map((part) => part.rowKey));
+      for (const source of await unknown('refund', back.filter((one) => !went.has(one.key)).map((one) => `${one.source}~0`))) yield { kind: 'refund', source };
       for (const { row, doc } of mine) {
         const scale = currencyScale(text(doc[entry.word.document.currency]));
         const less = (paid.said.less ?? []).reduce((sum, column) => sum + minorOf(row[column], scale), 0);
@@ -177,11 +190,11 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     if (credits !== null) {
       const mine = await wants(await real(credits.table, await within(place, credits.table, credits.said.day, span)), credits.link);
       for (const source of await bases(mine)) yield { kind: 'invoice', source };
-      for (const source of await fresh('credit', mine.map(({ row }) => name(rowKeyOf(credits.table, row))))) yield { kind: 'credit', source };
+      for (const source of await unknown('credit', mine.map(({ row }) => name(rowKeyOf(credits.table, row))))) yield { kind: 'credit', source };
     }
     if (corrections) {
       const gone = docs.filter((row) => stands(entry, row) === 'void').map((row) => rowKeyOf(document, row));
-      for (const source of await fresh('credit', gone.map((key) => name(`void~${key}`)))) {
+      for (const source of await unknown('credit', gone.map((key) => name(`void~${key}`)))) {
         const base = await repo.bySource(channel.id, 'invoice', name(source.slice(name('void~').length)));
         if (base?.state === 'sent') yield { kind: 'credit', source };
       }
@@ -335,16 +348,21 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     const { said: columns } = paidParts(entry)!;
     if (columns.unless !== undefined && yes(row[columns.unless])) return GONE;
     const taken = await online(place, entry, at.table, row, docKey);
-    if (taken !== null && !realMoney(taken.attempt)) return GONE;
+    const tested = taken !== null && !realMoney(taken.attempt);
+    if (tested && what.of !== 'payment') return GONE;
     const line = moneyLine(row[columns.method], (columns.provider === undefined ? '' : text(row[columns.provider])) || taken?.attempt.provider, new Set(['online']));
     const make = (amount: number, day: string, aspect: string, figures: PartFigures, needs: SourceRef): AppDocumentAnswer => ({
       ok: true,
-      document: { ...head, number: word, day: what.asDay ?? day, lines: [], money: [{ line, amount }], net: amount, tax: 0, total: amount, parts: [part(at.table, what.key, aspect, figures)], needs, ...theirs },
+      document: { ...head, number: word, day: what.asDay ?? day, lines: [], money: [{ line, amount }], net: amount, tax: 0, total: amount, parts: [part(at.table, what.key, aspect, figures)], needs, ...theirs, ...(tested ? { never: ONLY_TRIED } : {}) },
     });
     const day = calendarDay(row[columns.day]);
     if (what.of === 'payment') {
       const amount = minorOf(row[columns.amount], said.decimals);
       return day === null || amount <= 0 || day < start ? GONE : make(amount, day, 'payment', { paid: amount }, base(docKey));
+    }
+    if (nth === 0) {
+      const amount = -minorOf(row[columns.amount], said.decimals);
+      return day === null || amount <= 0 || day < start ? GONE : make(amount, day, 'payment', { paid: -amount }, base(docKey));
     }
     const less = (columns.less ?? []).reduce((sum, column) => sum + minorOf(row[column], said.decimals), 0);
     const before = (await repo.booked(channel.id, place.connectionId, at.table.id, [what.key])).filter((one) => one.aspect.startsWith('back') && one.sendId !== what.id && !(one.state === 'left-out' && one.code === 'gone'));
@@ -396,8 +414,22 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
   /** Whether an invoice or a payment that went says something else now, and nothing books the difference. */
   async function changed(channel: OutsideChannel, place: AppPlace, send: OutsideSend, what: InvoiceSource): Promise<boolean> {
     const entry = place.invoices;
-    if (entry === null || what.of === 'void' || what.of === 'credit') return false;
+    if (entry === null) return false;
     const [part] = await repo.partsOf(send.id);
+    const booked = Number(part?.figures?.['net'] ?? 0) + Number(part?.figures?.['tax'] ?? 0);
+    if (what.of === 'void') {
+      // Brought back after its credit went: the books have nothing of it, and a number goes only once.
+      const doc = await byKey(place, entry.document, what.key);
+      const said = doc === null ? null : await read(place, entry, doc);
+      return doc !== null && said !== null && (stands(entry, doc) === 'sent' || (stands(entry, doc) === 'void' && (await uncredited(place, entry, doc, said, null)).total !== booked));
+    }
+    if (what.of === 'credit') {
+      const credits = creditParts(entry);
+      const row = credits === null ? null : await byKey(place, credits.table, what.key);
+      const doc = row === null || row[credits!.link] === null ? null : await byKey(place, entry.document, String(row[credits!.link]));
+      const said = doc === null ? null : await read(place, entry, doc);
+      return doc === null || said === null || stands(entry, doc) === 'none' || (await uncredited(place, entry, doc, said, what.key)).total !== booked;
+    }
     if (what.of === 'invoice') {
       const doc = await byKey(place, entry.document, what.key);
       const said = doc === null ? null : await read(place, entry, doc);
@@ -411,9 +443,72 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     const doc = await byKey(place, entry.document, String(row[paid.link]));
     const scale = currencyScale(text(doc?.[entry.word.document.currency]) || place.currency);
     if (what.of === 'payment') return (paid.said.unless !== undefined && yes(row[paid.said.unless])) || minorOf(row[paid.said.amount], scale) !== Number(part?.figures?.['paid'] ?? 0);
+    if (what.of === 'refund' && what.nth === 0) return (paid.said.unless !== undefined && yes(row[paid.said.unless])) || minorOf(row[paid.said.amount], scale) !== Number(part?.figures?.['paid'] ?? 0);
     const less = (paid.said.less ?? []).reduce((sum, column) => sum + minorOf(row[column], scale), 0);
     const told = (await repo.booked(channel.id, place.connectionId, paid.table.id, [what.key])).filter((one) => one.aspect.startsWith('back') && !(one.state === 'left-out' && one.code === 'gone')).reduce((sum, one) => sum + Number(one.figures?.['back'] ?? 0), 0);
     return less < told;
+  }
+
+  /**
+   * The invoices of a time against what arrived in the books: the invoices,
+   * their payments and credit notes of these days, and every entry of them.
+   */
+  async function proof(channel: OutsideChannel, place: AppPlace, asked: Span, answers: BooksAnswers): Promise<BooksProof> {
+    const entry = place.invoices!;
+    const lists = noLists();
+    const out = { place: place.place, app: place.appName, of: 'invoices' as const, currency: place.currency };
+    const start = await startOfRule(channel);
+    const span = { from: asked.from < start ? start : asked.from, to: asked.to };
+    if (span.to < span.from) return { ...out, orders: 0, equal: true, ...lists };
+    const today = dayAt(now(), clockOf(place));
+    const corrections = (await store.rules(channel.id)).some((one) => one.rule === 'corrections' && one.gear !== 'off');
+    const name = (key: string): string => `${place.place}~${key}`;
+    const refs = new Map<string, SourceRef>();
+    const add = (kind: string, source: string): void => void refs.set(`${kind} ${source}`, { kind, source });
+
+    const docs = (await within(place, entry.document, entry.word.document.day, span)).filter((row) => stands(entry, row) !== 'none');
+    for (const doc of docs) {
+      add('invoice', name(rowKeyOf(entry.document, doc)));
+      if (stands(entry, doc) === 'void' && corrections) add('credit', name(`void~${rowKeyOf(entry.document, doc)}`));
+    }
+    const paid = paidParts(entry);
+    for (const row of paid === null ? [] : await within(place, paid.table, paid.said.day, span)) {
+      const key = rowKeyOf(paid!.table, row);
+      add(minorOf(row[paid!.said.amount], 6) < 0 ? 'refund' : 'payment', minorOf(row[paid!.said.amount], 6) < 0 ? `${name(key)}~0` : name(key));
+      if ((paid!.said.less ?? []).some((column) => minorOf(row[column], 6) !== 0)) add('refund', `${name(key)}~${String((await repo.booked(channel.id, place.connectionId, paid!.table.id, [key])).filter((part) => part.aspect.startsWith('back')).length + 1)}`);
+    }
+    const credits = creditParts(entry);
+    for (const row of credits === null ? [] : await within(place, credits.table, credits.said.day, span)) add('credit', name(rowKeyOf(credits!.table, row)));
+    for (const send of await repo.entriesIn(channel.id, ['invoice', 'payment', 'refund', 'credit'], `${place.place}~`, span.from, span.to)) add(send.kind, send.source);
+
+    let seen = 0;
+    for (const ref of refs.values()) {
+      const what = invoiceSourceOf(ref);
+      if (what === null) continue;
+      if ((seen += 1) % 50 === 0) await breathe();
+      const send = await repo.bySource(channel.id, ref.kind, ref.source);
+      const say = (why: BooksWhy, document: AppDocument | null): void => {
+        const part = document?.parts[0];
+        const figures: PartFigures = document === null ? { [ref.kind]: send?.total ?? 0 } : document.money.length > 0 ? Object.fromEntries(document.money.map((one) => [`m.${one.line}`, one.amount])) : { [ref.kind]: [document.net, document.tax] };
+        lists[listOf(why)].push({ connectionId: place.connectionId, tableName: part?.tableName ?? entry.document.id, rowKey: part?.rowKey ?? what.key, label: document?.number ?? send?.number ?? what.key, currency: document?.currency ?? send?.currency ?? '', figures, why, entry: send?.id ?? null });
+      };
+      if (send?.state === 'sent') {
+        if (!(await changed(channel, place, send, what))) continue;
+        say('changed', null);
+        continue;
+      }
+      const answer = await document(channel, place, { ...what, asDay: null, id: send?.id ?? null }, answers);
+      const now = answer.ok || answer.why === 'failed' ? answer.document : null;
+      // Nothing is there that the books should have: not any more, not yet, or never.
+      if (now === null || (now.never !== undefined && now.never !== ONLY_TRIED)) continue;
+      if (now.never === ONLY_TRIED) say('test-payment', now);
+      else if (send === null || (send.state === 'left-out' && send.code === 'gone')) {
+        // A void needs no entry where the invoice itself never went.
+        if (what.of === 'void' && (await repo.bySource(channel.id, 'invoice', name(what.key)))?.state !== 'sent') continue;
+        say(now.day < shiftDay(today, -FAR_DAYS) ? 'too-old' : 'next-look', now);
+      } else if (send.state !== 'left-out' || send.reason !== null) say(whyOfEntry(send.state), now);
+    }
+    return { ...out, orders: docs.length, equal: isEqual(lists), ...lists };
   }
 
   /** What can stand in an invoice and in its payments. */
@@ -439,6 +534,6 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     return out;
   }
 
-  return { collect, document, changed, lines };
+  return { collect, document, changed, proof, lines };
 }
 export type Invoices = ReturnType<typeof createInvoices>;

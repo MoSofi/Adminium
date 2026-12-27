@@ -20,8 +20,10 @@ export interface BookedFigures {
   /** As stored: `sale`, `sale.2`. */
   aspect: string;
   figures: Figures;
-  /** It is in a send that came to nothing: its name is taken, and its figures count for nothing. */
+  /** It is in a send that came to nothing, or it was booked as another order's: its name is taken, and its figures count for nothing. */
   dead?: boolean;
+  /** It was so before the first day of the books, and stands in none of their entries. */
+  past?: boolean;
 }
 
 export interface FamilyState {
@@ -36,6 +38,10 @@ export interface FamilyState {
   noted: boolean;
   /** Whether money that comes before its sale carries tax. */
   taxed: boolean;
+  /** Rows of it that stand in an entry as another order's (`payment 7`): a payment that was moved is a change on both. */
+  moved?: ReadonlySet<string>;
+  /** Where the order is not there any more: rows of it that are another order's now. Only those are taken back by themselves. */
+  elsewhere?: ReadonlySet<string>;
 }
 
 export interface DayRules {
@@ -55,7 +61,7 @@ export interface DayPart {
 
 const baseOf = (aspect: string): string => aspect.split('.')[0]!;
 const numberOf = (aspect: string): number => Number(aspect.split('.')[1] ?? 1);
-const idOf = (one: { row: RowKind; key: string; aspect: string }): string => `${one.row} ${baseOf(one.aspect)} ${one.key}`;
+export const idOf = (one: { row: RowKind; key: string; aspect: string }): string => `${one.row} ${baseOf(one.aspect)} ${one.key}`;
 
 /** Everything of one order that is not in the books, whatever day it belongs to: figures now less figures booked. */
 export interface Unbooked {
@@ -65,31 +71,33 @@ export interface Unbooked {
   figures: Figures;
 }
 
-export function unbookedOf(state: Pick<FamilyState, 'family' | 'rules' | 'booked'>): Unbooked[] {
+export function unbookedOf(state: Pick<FamilyState, 'family' | 'rules' | 'booked' | 'moved' | 'elsewhere'>): Unbooked[] {
   const live = state.booked.filter((one) => one.dead !== true && baseOf(one.aspect) !== 'open');
   const before = new Map<string, Figures>();
   for (const one of live) before.set(idOf(one), plus(before.get(idOf(one)) ?? {}, one.figures));
   const events = state.family === null ? [] : eventsOf(state.family, state.rules);
   const seen = new Set(events.map(idOf));
   // What was booked for a row that says nothing now (an order opened again, a payment taken away) is taken back.
-  const gone = [...new Map(live.filter((one) => !seen.has(idOf(one))).map((one) => [idOf(one), one])).values()].map((one): FigureEvent => ({ row: one.row, key: one.key, aspect: baseOf(one.aspect) as FigureEvent['aspect'], when: 'change', day: null, figures: {} }));
+  // An order that is gone whole may have been cleaned up: that is a person's to say, and is only shown.
+  const gone = [...new Map(live.filter((one) => !seen.has(idOf(one)) && (state.family !== null || state.elsewhere?.has(`${one.row} ${one.key}`) === true)).map((one) => [idOf(one), one])).values()].map((one): FigureEvent => ({ row: one.row, key: one.key, aspect: baseOf(one.aspect) as FigureEvent['aspect'], when: 'change', day: null, figures: {} }));
   return [...events, ...gone].map((event) => {
     const had = before.get(idOf(event));
     // A figure on a payment that says money went back is a change of that payment.
     const changes = event.row === 'payment' && event.aspect === 'sale' && before.has(idOf({ ...event, aspect: 'money' }));
-    return { event, again: had !== undefined || changes, figures: minus(event.figures, had ?? {}) };
+    return { event, again: had !== undefined || changes || state.moved?.has(`${event.row} ${event.key}`) === true, figures: minus(event.figures, had ?? {}) };
   });
 }
 
-/** What of one order goes on a day. */
-export function bookFamily(state: FamilyState, rules: DayRules): DayPart[] {
+/** What of one order goes on a day. `taken`: the names other orders of this day gave to the same rows. */
+export function bookFamily(state: FamilyState, rules: DayRules, taken = new Map<string, number>()): DayPart[] {
   const own = new Map(state.own.map((one) => [idOf(one), one.aspect]));
   const top = new Map<string, number>();
-  for (const one of state.booked) top.set(idOf(one), Math.max(top.get(idOf(one)) ?? 0, numberOf(one.aspect)));
+  for (const one of state.booked) if (one.past !== true) top.set(idOf(one), Math.max(top.get(idOf(one)) ?? 0, numberOf(one.aspect)));
   const named = (id: string, base: string): string => {
     const mine = own.get(id);
     if (mine !== undefined) return mine;
-    const n = (top.get(id) ?? 0) + 1;
+    const n = Math.max(top.get(id) ?? 0, taken.get(id) ?? 0) + 1;
+    taken.set(id, n);
     return n === 1 ? base : `${base}.${String(n)}`;
   };
 
@@ -151,10 +159,10 @@ export function bookDrawer(state: DrawerState, rules: DayRules): DayPart[] {
 }
 
 /** Adds up a day. */
-export function bookDay(families: readonly FamilyState[], drawers: readonly DrawerState[], rules: DayRules): DayBooked {
+export function bookDay(families: readonly FamilyState[], drawers: readonly DrawerState[], rules: DayRules, taken = new Map<string, number>()): DayBooked {
   const out: DayBooked = { parts: [], lines: new Map(), money: new Map(), net: 0, tax: 0, total: 0, wrong: [] };
   for (const state of families) {
-    const parts = bookFamily(state, rules);
+    const parts = bookFamily(state, rules, taken);
     if (parts.length === 0) continue;
     out.parts.push(...parts);
     const check = state.family === null ? null : wrongWith(state.family);

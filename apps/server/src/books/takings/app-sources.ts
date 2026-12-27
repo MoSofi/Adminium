@@ -4,14 +4,16 @@
  * Days of a till or a shop (`days.ts`) and invoices one by one (`invoices.ts`),
  * by what each app's manifest says (`places.ts`).
  */
-import { booksRepo, type OutsideChannel } from '@adminium/meta';
+import { booksRepo, outsideSendsRepo, type OutsideChannel } from '@adminium/meta';
 
 import { isFileLine } from '../file.js';
 import type { BooksAnswers, BooksLine, BooksQuestion, BooksSources } from '../sources.js';
-import { createDays, daySourceOf, depositTaxStart, OPENING, type DaysDeps } from './days.js';
+import { createDays, dayIsOver, type DaysDeps } from './days.js';
 import { createInvoices, invoiceSourceOf, OLD_INVOICE } from './invoices.js';
 import { createPlaces, type AppPlace, type PlacesDeps } from './places.js';
-import { createRows, dayAt, shiftDay } from './read.js';
+import { createDaysProof } from './proof.js';
+import { createRows, dayAt, shiftDay, startOf } from './read.js';
+import { daySourceOf, depositTaxStart, FAR_DAYS, isTrial, OPENING } from './standing.js';
 
 /** The questions are asked before every single create: what they are about is read from an app once in a while. */
 const RATES_KEPT_MS = 60_000;
@@ -24,28 +26,33 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
   const places = createPlaces(deps);
   const days = createDays({ meta, now });
   const invoices = createInvoices({ meta, now });
+  const proofOfDays = createDaysProof({ meta, now, days });
   const store = booksRepo(meta);
-  const inUse = new Map<string, { at: number; rates: readonly number[] }>();
+  const repo = outsideSendsRepo(meta);
+  const inUse = new Map<string, { at: number; since: string; rates: readonly number[] }>();
 
   async function open(place: string): Promise<AppPlace | null> {
     const found = (await places.names()).find((one) => one.place === place);
     return found === undefined ? null : places.open(found);
   }
 
-  /** The tax rates of an app's orders of the last days, where the rate is the whole of what a line says. */
-  async function ratesOf(one: Awaited<ReturnType<typeof places.names>>[number]): Promise<readonly number[] | null> {
+  /** The tax rates of an app's orders of the last days, and of every day still to be put together (`from`), where the rate is the whole of what a line says. */
+  async function ratesOf(one: Awaited<ReturnType<typeof places.names>>[number], from: string | null): Promise<readonly number[] | null> {
     const known = inUse.get(one.place);
-    if (known !== undefined && now() - known.at < RATES_KEPT_MS) return known.rates;
     try {
       const place = await places.open(one);
       const clock = { timezone: place?.timezone ?? 'UTC', ends: 0 };
+      const today = dayAt(now(), clock);
+      const lately = shiftDay(today, 1 - RATE_DAYS);
+      const since = [from ?? lately, lately].sort()[0]!;
+      if (known !== undefined && known.since <= since && now() - known.at < RATES_KEPT_MS) return known.rates;
       const rates = new Set<number>();
       for (const entry of place?.takings ?? []) {
         // One with a place has a rate for each: that is no second rate in an order.
-        for (const { rate, place: where } of (await createRows(meta, place!, entry, clock).inUse(shiftDay(dayAt(now(), clock), 1 - RATE_DAYS))).split) if (where === null) rates.add(Math.round(rate / 10));
+        for (const { rate, place: where } of (await createRows(meta, place!, entry, clock).inUse(since < shiftDay(today, -FAR_DAYS) ? shiftDay(today, -FAR_DAYS) : since)).split) if (where === null) rates.add(Math.round(rate / 10));
       }
       const sorted = [...rates].sort((a, b) => a - b).slice(0, 20);
-      inUse.set(one.place, { at: now(), rates: sorted });
+      inUse.set(one.place, { at: now(), since, rates: sorted });
       return sorted;
     } catch {
       // An app that cannot be read stops itself, never the others: what was asked last stands.
@@ -80,10 +87,13 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       const out: BooksQuestion[] = [];
       const daily = await withDays();
       const said = new Map(daily.length === 0 ? [] : (await store.answers(channel.id)).map((one) => [one.question, one]));
+      const rules = daily.length === 0 ? [] : await store.rules(channel.id);
       for (const one of daily) {
+        const rule = rules.find((some) => some.rule === `days:${one.place}`);
+        const from = rule === undefined ? null : rule.doneTo === null ? (rule.sinceDay > channel.startDay ? rule.sinceDay : channel.startDay) : shiftDay(rule.doneTo, 1);
         const question = `one-rate:${one.place}`;
         const before = said.get(question)?.about ?? '';
-        const rates = (await ratesOf(one)) ?? [];
+        const rates = (await ratesOf(one, from)) ?? [];
         const known = new Set(before.split('+'));
         const about = rates.length < 2 || rates.every((rate) => known.has(String(rate))) ? before : rates.join('+');
         out.push({ question, options: ['yes', 'no'], about, start: null, needed: { answer: 'yes', rules: [`days:${one.place}`] }, words: { key: 'one-rate', app: one.appName } });
@@ -147,7 +157,51 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
     async proof(channel, span) {
       const answers = await answersOf(channel);
       const on = new Set((await store.rules(channel.id)).filter((one) => one.gear !== 'off').map((one) => one.rule));
-      return each(async (place) => (place.takings.length > 0 && on.has(`days:${place.place}`) ? [await days.proof(channel, place, span, answers)] : []));
+      return each(async (place) => [
+        ...(place.takings.length > 0 && on.has(`days:${place.place}`) ? [await proofOfDays(channel, place, span, answers)] : []),
+        ...(place.invoices !== null && on.has('invoices') ? [await invoices.proof(channel, place, span, answers)] : []),
+      ]);
+    },
+
+    async restart(channel, rule) {
+      const [of, place] = rule.split(':');
+      if (of !== 'days' && of !== 'invoices') return true;
+      const done = await repo.forgetUnsent(channel.id, of === 'days' ? { kinds: ['takings', OPENING], prefix: `${place!}~` } : { kinds: ['invoice', 'payment', 'refund', 'credit'], prefix: '' });
+      if (done && of === 'days') await store.forgetNotes(channel.id, place!);
+      if (done) await store.doneTo(channel.id, rule, null);
+      return done;
+    },
+
+    async refuses(channel, question) {
+      // A card that went as money owed cannot become a taxed sale by a word: what is owed of it would never come out.
+      return question === 'cards-tax' && ((await repo.hasLine(channel.id, '', 'cards')) || (await repo.hasLine(channel.id, '', 'm.cards'))) ? 'cards-went' : null;
+    },
+
+    async unsettled(channel, day) {
+      const rules = await store.rules(channel.id);
+      const on = new Map(rules.filter((one) => one.gear !== 'off').map((one) => [one.rule, one]));
+      const ends = Number((await answersOf(channel)).get('day-ends') ?? 0);
+      const late = new Set<string>();
+      for (const one of await places.names()) {
+        const mine = on.get(`days:${one.place}`);
+        const invoiced = on.has('invoices') && one.shapes.size > 0 && one.said.parties.length > 0;
+        if (mine === undefined && !invoiced) continue;
+        const place = await places.open(one);
+        // One that cannot be read now has said nothing of its last day.
+        if (place === null) {
+          late.add(one.appName);
+          continue;
+        }
+        const clock = { timezone: place.timezone, ends };
+        if (mine !== undefined && [mine.sinceDay, channel.startDay].every((since) => since <= day) && (!dayIsOver(day, { clock }, now()) || mine.doneTo === null || mine.doneTo < day)) late.add(one.appName);
+        if (invoiced && (channel.tickedAt === null || channel.tickedAt < startOf(shiftDay(day, 1), { timezone: place.timezone, ends: 0 }) || channel.trouble === 'app')) late.add(one.appName);
+      }
+      return [...late];
+    },
+
+    async realSale(_channel, send) {
+      const source = send.kind === 'takings' && isTrial(send) ? daySourceOf(send.source) : null;
+      return source?.alone == null ? null : { place: source.place, entry: source.alone.entry, rowKey: source.alone.key };
     },
 
     async changedHere(channel, send) {

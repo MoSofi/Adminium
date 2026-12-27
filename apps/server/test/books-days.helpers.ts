@@ -312,7 +312,7 @@ export async function openShop(dialect: Dialect, start: string, manifest: Record
     },
     async allBooked() {
       const sum = {};
-      for (const send of await sends()) if (send.kind === 'takings' && send.code !== 'gone') for (const figures of await partsOf(send)) add(sum, figures);
+      for (const send of await sends()) if (send.kind === 'takings' && send.code !== 'gone' && send.code !== 'test-payment') for (const figures of await partsOf(send)) add(sum, figures);
       return some(sum);
     },
     async document(day, nth = 1) {

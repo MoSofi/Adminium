@@ -75,28 +75,53 @@ export interface BooksQuestion {
 /** The answers that count now, by question. One without an answer and without a start is not in it. */
 export type BooksAnswers = ReadonlyMap<string, string>;
 
-/** An order the books and its rows do not agree about, with the figures it is about (lines of sales, and of money as `m.cash`). */
+/**
+ * Why something a row says is not in the books. Each has words that say what
+ * comes next, or what a person can do.
+ *
+ *  - goes by itself: `day-not-over`, `next-day`, `next-look` (days that are
+ *    still being caught up), `on-its-way`;
+ *  - waits for a person: `needs-yes`, `needs-you`, `closed-month`;
+ *  - goes nowhere by itself: `corrections-off`, `row-gone`, `sample` (it went,
+ *    and is sample data now), `too-old`, `changed`;
+ *  - left out: `left-out` (by a person), `test-payment`;
+ *  - `open`: sold, and not all of its money is here, or too much.
+ */
+export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'changed', 'left-out', 'test-payment', 'open'] as const;
+export type BooksWhy = (typeof BOOKS_WHYS)[number];
+
+/** An order or an invoice the books and its rows do not agree about, with the figures it is about (lines of sales, and of money as `m.cash`). */
 export interface ProvedRow extends NamedRow {
   currency: string;
   figures: PartFigures;
+  why: BooksWhy;
+  /** The entry it stands in, where it is written down. */
+  entry: string | null;
 }
 
-/** One app's rows of a time against the books. */
+/**
+ * One app's rows of a time against what ARRIVED in the books. Whatever a row
+ * says that they do not hold stands in one of these lists, with a reason.
+ */
 export interface BooksProof {
   place: string;
   app: string;
+  /** Its days, or its invoices. */
+  of: 'days' | 'invoices';
   currency: string | null;
   orders: number;
-  /** What the rows say now less what was booked. */
+  /** Nothing is missing, nothing waits and nothing was left out: all four lists before `open` are empty. */
+  equal: boolean;
+  /** What the rows say now less what the books hold, where nothing puts it right by itself. */
   differ: readonly ProvedRow[];
-  /** The same, where the next day takes it by itself: an order given up today, a change once corrections go. */
+  /** The same, where it goes by itself, or with a person's yes. */
   waiting: readonly ProvedRow[];
-  /** Taken out by a person, and not gone by itself yet. */
+  /** Left out by a person: the order alone, or its whole day. */
   apart: readonly ProvedRow[];
-  /** Sold, and yet not all of its money is here: or too much. */
-  open: readonly ProvedRow[];
-  /** Nothing but a test payment made it a sale: it is in no day, and written down as left out for that. */
+  /** Nothing but a test payment stands for its money: it is in no day, and written down as left out for that. */
   tried: readonly ProvedRow[];
+  /** In the books, and yet not all of its money is here: or too much. */
+  open: readonly ProvedRow[];
 }
 
 export interface BooksSources {
@@ -115,6 +140,14 @@ export interface BooksSources {
   /** The source that one row of a day is, alone. Its document must hold that row, and the day's from then on must not. */
   apart?(channel: OutsideChannel, send: OutsideSend, row: SendRow): Promise<SourceRef | null>;
   changedHere?(channel: OutsideChannel, send: OutsideSend): Promise<boolean>;
+  /** The first day of a switch is another one: what was only written down is forgotten, and collected anew. False: something of it went, or a person has decided about it. */
+  restart?(channel: OutsideChannel, rule: string): Promise<boolean>;
+  /** Why this question cannot be answered anew any more. Null: it can. */
+  refuses?(channel: OutsideChannel, question: string): Promise<string | null>;
+  /** The apps of which this day may still get something: it is not over there, or not put together yet. */
+  unsettled?(channel: OutsideChannel, day: string): Promise<readonly string[]>;
+  /** The order of an entry that was left out for a test payment. Null: it is no such entry. */
+  realSale?(channel: OutsideChannel, send: OutsideSend): Promise<{ place: string; entry: string; rowKey: string } | null>;
   /** The rows of a time against the books, app by app. */
   proof?(channel: OutsideChannel, span: { from: string; to: string }): Promise<readonly BooksProof[]>;
 }

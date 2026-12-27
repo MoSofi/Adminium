@@ -21,7 +21,7 @@ import { INSTALL_ACCOUNT_TABLE, OUTSIDE_PERSON_HOLDS, booksRepo, usersRepo, type
 
 import { providersFor } from '../add-ons/runtime.js';
 import { OUTSIDE_TIMES, channelMarkOf, type NamedRow, type OutsideSends, type SendRow } from '../outside-sends/service.js';
-import { fileServiceOf, isFileLine, type BooksFiles, type FileWriterHere } from './file.js';
+import { CUSTOMER_FIELDS, fieldsText, fileServiceOf, isFileLine, type BooksFiles, type FileWriterHere } from './file.js';
 import { BOOKS_CHANNEL, refusalOf, standingOf, type BooksWishes } from './kind.js';
 import { booksProviderFor, companyOf, isDemoBooks, placeOf, serviceOfAccount, type BooksProviderDeps } from './provider.js';
 import type { BooksLine, BooksProof, BooksSources } from './sources.js';
@@ -196,6 +196,13 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     return channel;
   }
 
+  /** How much of these days is not in the books: what is written down and did not go, and what the rows say beside it. Nought only when nothing is. */
+  async function leftOf(channel: OutsideChannel, span: { from: string; to: string }): Promise<number> {
+    const left = new Set(await repo.notThere(channel.id, span.from, span.to));
+    for (const app of (await sources.proof?.(channel, span)) ?? []) for (const row of [...app.differ, ...app.waiting, ...app.apart, ...app.tried]) left.add(row.entry ?? `${app.of} ${row.connectionId} ${row.tableName} ${row.rowKey}`);
+    return left.size;
+  }
+
   return {
     /** Where everything stands. Nothing is asked outside for it. */
     async state() {
@@ -206,7 +213,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const addOns = state === null ? [] : providersFor(state, ACCOUNTING_PROVIDER_CONTRACT, ACCOUNTING_PROVIDER_VERSION).map((entry) => entry.addOnKey);
       // The two that tell a copy from the server that was connected: a raw copy shares all else.
       const server = { address: here.origin, name: hostname() };
-      const files = (await deps.files.all()).map(({ addOn, name, about }) => ({ key: addOn, name, company: about.company === null ? null : { id: about.company.id, name: about.company.name }, problems: about.problems }));
+      const files = (await deps.files.all()).map(({ addOn, name, about }) => ({ key: addOn, name, company: about.company === null ? null : { id: about.company.id, name: about.company.name }, problems: about.problems, customer: about.customer }));
       if (channel === null) return { server, accounts, addOns, files, company: null };
       const [standing, last, counts, changed, rules, questions, given] = await Promise.all([
         standingOf({ sources, wishes }, channel),
@@ -231,6 +238,8 @@ export function createBooksDesk(deps: BooksDeskDeps) {
           accountId: channel.accountId,
           /** It gets a file each month, and nothing by itself. */
           byFile: isFileLine(channel),
+          /** What of a customer goes into its files, as the owner agreed to it. */
+          customer: isFileLine(channel) ? await deps.files.agreedFor(channel.id) : [],
           startDay: channel.startDay,
           hold: channel.hold,
           holdSince: channel.holdSince,
@@ -286,14 +295,17 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     },
 
     /** Opens the line to books that get a file. Whose they are stands in the add-on's settings, and is typed once more here. */
-    async pinFile(input: { addOn: string; company: string; startDay: string }, by: BooksPerson): Promise<OutsideChannel> {
+    async pinFile(input: { addOn: string; company: string; startDay: string; customer: readonly string[] }, by: BooksPerson): Promise<OutsideChannel> {
       if (!isDay(input.startDay)) throw new BooksRefused('bad-day');
       const found = await deps.files.writerFor(input.addOn, input.company.trim());
       if (found === null || found === 'switched-off') throw new BooksRefused(found ?? 'no-account', found === null ? 'missing' : 'now');
       const { company, problems } = found.about;
       if (company === null || problems.length > 0) throw new BooksRefused('setup', 'now', { settings: problems.map((one) => one.setting) });
       if (company.id !== input.company.trim()) throw new BooksRefused('name-differs');
+      // Names and addresses leave only where somebody saw the list and said yes to this very one.
+      if (fieldsText(found.about.customer) !== fieldsText(input.customer)) throw new BooksRefused('customer-fields', 'now', { customer: found.about.customer });
       const channel = await openLine({ service: fileServiceOf(found.addOn), company, manifestId: found.manifestId, accountId: null, startDay: input.startDay }, by);
+      await store.markAsked(channel.id, CUSTOMER_FIELDS, fieldsText(found.about.customer), now());
       await sends.nudge(channel.id);
       return channel;
     },
@@ -325,12 +337,14 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const [year, of] = month.split('-').map(Number) as [number, number];
       const span = { from: `${month}-01` < channel.startDay ? channel.startDay : `${month}-01`, to: isoDay(Date.UTC(year, of, 0)) };
       if (span.to < channel.startDay) throw new BooksRefused('before-start');
-      if (span.to >= isoDay(now())) throw new BooksRefused('month-not-over', 'now');
+      const late = span.to >= isoDay(now()) ? [] : ((await sources.unsettled?.(channel, span.to)) ?? []);
+      if (span.to >= isoDay(now()) || late.length > 0) throw new BooksRefused('month-not-over', 'now', { month, apps: late });
       const open = await repo.openIn(channel.id, span.from, span.to);
       if (open > 0 && !anyway) throw new BooksRefused('open-problems', 'now', { count: open });
       const made = await sends.makeFiles(channel.id, span, by.id);
-      if (made.ok) return { files: [...made.files], left: made.left };
-      throw new BooksRefused({ busy: 'busy', held: 'held', down: 'down', nothing: 'nothing-to-write', broken: 'no-file-made' }[made.why], 'now', { files: made.files, left: made.left });
+      const left = await leftOf(channel, span);
+      if (made.ok) return { files: [...made.files], left };
+      throw new BooksRefused({ busy: 'busy', held: 'held', down: 'down', nothing: 'nothing-to-write', broken: 'no-file-made' }[made.why], 'now', { files: made.files, left });
     },
 
     /** The adviser has it: it stays as it is from now on. */
@@ -364,6 +378,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       if (!isDay(startDay)) throw new BooksRefused('bad-day');
       const done = await repo.restart(channel.id, startDay, now());
       if (done !== 'done') throw new BooksRefused(done, 'now');
+      await store.beginAnew(channel.id);
       await sends.nudge(channel.id);
     },
 
@@ -423,6 +438,14 @@ export function createBooksDesk(deps: BooksDeskDeps) {
         const open = (await sources.questions(channel)).filter((one) => one.needed?.rules.includes(to.rule) === true && answers.get(one.question) !== one.needed.answer);
         if (open.length > 0) throw new BooksRefused('needs-answer', 'now', { questions: open.map((one) => one.question) });
       }
+      if (before !== undefined && before.sinceDay !== sinceDay && sources.restart !== undefined) {
+        // Off meanwhile: a sender that is at work now puts nothing together by the old day.
+        await store.setRule(channel.id, { rule: to.rule, gear: 'off', sinceDay }, by.id, now());
+        if (!(await sources.restart(channel, to.rule))) {
+          await store.setRule(channel.id, before, before.setBy ?? by.id, before.setAt);
+          throw new BooksRefused('went-already', 'now', { sinceDay: before.sinceDay });
+        }
+      }
       await store.setRule(channel.id, { rule: to.rule, gear: to.gear, sinceDay }, by.id, now());
       if (to.gear !== 'off') await sends.nudge(channel.id);
     },
@@ -435,6 +458,8 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       if (!question.options.includes(said.answer)) throw new BooksRefused('no-such-answer');
       if (question.about !== said.about) throw new BooksRefused('changed', 'now');
       const before = (await standingOf({ sources, wishes }, channel)).answers.get(question.question);
+      const refused = before === said.answer ? null : ((await sources.refuses?.(channel, question.question)) ?? null);
+      if (refused !== null) throw new BooksRefused(refused, 'now');
       await store.setAnswer(channel.id, said, by, now());
       if (before !== said.answer && question.redo !== undefined) await repo.forgetWritten(channel.id, question.redo);
       await sends.nudge(channel.id);
@@ -504,6 +529,17 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     async putBack(sendId: string, by: BooksPerson): Promise<OutsideSend> {
       const { send, channel } = await openSend(sendId);
       if (!(await repo.putBack(sendId, by.id, now()))) throw new BooksRefused('moved-on', 'now');
+      await sends.nudge(channel.id);
+      return send;
+    },
+
+    /** An order that only a test payment stands for is a real sale all the same: it goes into its day, with its money still to come. */
+    async realSale(sendId: string, by: BooksPerson): Promise<OutsideSend> {
+      const { send, channel } = await openSend(sendId);
+      const order = (await sources.realSale?.(channel, send)) ?? null;
+      if (order === null) throw new BooksRefused('no-test-payment', 'now');
+      await store.sayReal(channel.id, order, by, now());
+      await repo.forgetWritten(channel.id, send.code!, [send.source]);
       await sends.nudge(channel.id);
       return send;
     },

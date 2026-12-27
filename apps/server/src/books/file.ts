@@ -9,16 +9,18 @@ import {
   ACCOUNTING_FILE_VERSION,
   ACCOUNTING_FILE_WRITER,
   DEMO_ACCOUNTING_FILE_KEY,
+  customerWith,
   demoAccountingFile,
   guardAccountingFile,
   type AccountingDocument,
   type AccountingFileAbout,
+  type AccountingFileCustomerField,
   type AccountingFileDocument,
   type AccountingFileSettings,
   type AccountingFileWriter,
   type GuardedAccountingFileWriter,
 } from '@adminium/add-on-contracts';
-import { addOnSettingsRepo, manifestsRepo, type InstalledManifest, type MetaDb, type OutsideChannel } from '@adminium/meta';
+import { addOnSettingsRepo, booksRepo, manifestsRepo, type InstalledManifest, type MetaDb, type OutsideChannel } from '@adminium/meta';
 
 import { providerByKey, providersFor, type AddOnRuntimeState } from '../add-ons/runtime.js';
 import type { FileMade, FileWish } from '../outside-sends/service.js';
@@ -28,6 +30,10 @@ const FILE_SERVICE = 'file.';
 export const fileServiceOf = (addOn: string): string => `${FILE_SERVICE}${addOn}`;
 export const isFileLine = (channel: Pick<OutsideChannel, 'remoteKey'>): boolean => channel.remoteKey.startsWith(FILE_SERVICE);
 const addOnOf = (channel: Pick<OutsideChannel, 'remoteKey'>): string => channel.remoteKey.slice(FILE_SERVICE.length, channel.remoteKey.indexOf(':'));
+
+/** Kept beside the owner's answers: what of a customer goes into the file, as they were shown it. No source can ask it. */
+export const CUSTOMER_FIELDS = '@customer';
+export const fieldsText = (fields: readonly string[]): string => [...new Set(fields)].sort().join('+');
 
 export interface BooksFilesDeps {
   meta: MetaDb;
@@ -95,8 +101,15 @@ export function createBooksFiles(deps: BooksFilesDeps) {
     return ownIsOff ? 'switched-off' : (there[0] ?? (found.includes('switched-off') ? 'switched-off' : null));
   }
 
+  /** What the owner agreed to for this line. Nothing: they never were asked. */
+  async function agreedFor(channelId: string): Promise<AccountingFileCustomerField[]> {
+    const said = (await booksRepo(deps.meta).answers(channelId)).find((one) => one.question === CUSTOMER_FIELDS)?.toldAbout ?? '';
+    return said === '' ? [] : (said.split('+') as AccountingFileCustomerField[]);
+  }
+
   return {
     writerFor,
+    agreedFor,
     of: (channel: Pick<OutsideChannel, 'remoteKey' | 'manifestId'>) => writerFor(addOnOf(channel), channel.remoteKey.slice(channel.remoteKey.indexOf(':') + 1), channel.manifestId),
 
     /** Every install that writes files, and whose books its settings name. */
@@ -116,7 +129,13 @@ export function createBooksFiles(deps: BooksFilesDeps) {
       const found = await this.of(channel);
       if (found === null || found === 'switched-off') return null;
       if (found.about.company?.id !== channel.remoteKey.slice(channel.remoteKey.indexOf(':') + 1)) return null;
-      const documents = wish.sends.map((one): AccountingFileDocument => ({ ...(one.body as Omit<AccountingDocument, 'on'>), kind: one.kind as AccountingDocument['kind'], on: one.on, key: one.id }));
+      // What the format asks for now and the owner agreed to then: one more field goes nowhere until they say so.
+      const agreed = await agreedFor(channel.id);
+      const fields = found.about.customer.filter((one) => agreed.includes(one));
+      const documents = wish.sends.map((one): AccountingFileDocument => {
+        const { party, ...body } = one.body as Omit<AccountingDocument, 'on'>;
+        return { ...body, kind: one.kind as AccountingDocument['kind'], on: one.on, key: one.id, customer: customerWith(party, fields) };
+      });
       const file = found.writer.build({ settings: found.settings, from: wish.from, to: wish.to, madeAt: new Date(wish.madeAt).toISOString(), part: wish.part, documents });
       if (file === null) return null;
       return {

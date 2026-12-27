@@ -5,7 +5,7 @@
  * what goes on which day: `figures.ts` and `day.ts` do.
  */
 import { currencyScale, ratioText, toRatio } from '@adminium/manifest';
-import { paymentAttemptsRepo, refundsRepo, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
+import { auditRepo, paymentAttemptsRepo, refundsRepo, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
 import { sampleKeyOf, sampleKeysOf } from '../../apps/sample-ledger.js';
@@ -93,14 +93,23 @@ export interface LoadedFamily {
   /** Sample data, or an order of a rehearsal: never for the books. */
   tried: boolean;
   /** Payments that were only a try. The order has none of them, and whoever counts its rows needs them. */
-  trials: readonly { day: string | null; amount: number }[];
-  /** Nothing but such a payment made it a sale, so it is none: the day it would have been one on. */
+  trials: readonly { key: string; day: string | null; amount: number }[];
+  /** Nothing but such a payment stands for its money, so it is no sale: the day it would have been one on. */
   onlyTried: { day: string | null } | null;
   currency: string;
   /** Whether the day it was sold on is its own row's, and not its last payment's. */
   dated: boolean;
+  /** The day it was once sold on, also where it was given up since. Null: never, or its rows do not say. */
+  soldOnce: string | null;
   /** Its own rows say something that cannot be booked: another currency, a state the app does not name. */
   trouble: 'currency' | 'order-state' | null;
+}
+
+/** A row of a day as the database lists it. */
+export interface CountedRow {
+  key: string;
+  order: string;
+  sum: unknown;
 }
 
 /** Between two days, both in it. */
@@ -109,8 +118,14 @@ export interface Span {
   to: string;
 }
 
-/** Reads one kind of takings. Made for one run: what a rehearsal or a sample left is asked once. */
-export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, clock: Clock) {
+/**
+ * Lets everything else have a turn. A database that answers at once (SQLite)
+ * would otherwise keep the whole server waiting until all days are read.
+ */
+export const breathe = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+/** Reads one kind of takings. Made for one run: what a rehearsal or a sample left is asked once. `real`: orders with nothing but a test payment that somebody says are real sales, as `<entry>~<key>`. */
+export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, clock: Clock, real: ReadonlySet<string> = new Set()) {
   const { db, dialect, connectionId } = place;
   const { word, orders, payments, pay, refunds } = entry;
   const attempts = paymentAttemptsRepo(meta);
@@ -135,20 +150,35 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
   /** The rows whose `column` is one of these, a few hundred at a time. */
   async function among(table: ResolvedTable, column: string, keys: readonly unknown[], columns: readonly (string | null | undefined)[]): Promise<Row[]> {
     const out: Row[] = [];
-    for (let at = 0; at < keys.length; at += CHUNK) out.push(...((await from(table, columns).where(ref(column) as never, 'in', keys.slice(at, at + CHUNK) as never).execute()) as Row[]));
+    for (let at = 0; at < keys.length; at += CHUNK) {
+      out.push(...((await from(table, columns).where(ref(column) as never, 'in', keys.slice(at, at + CHUNK) as never).execute()) as Row[]));
+      await breathe();
+    }
     return out;
   }
   const pks = (table: ResolvedTable, keys: readonly string[]): unknown[] => keys.flatMap((key) => (pkOfRowKey(table, key) === null ? [] : [pkOfRowKey(table, key)![table.primaryKey[0]!]]));
 
   /** The rows with this moment in the span, by the column's own way of keeping one. */
-  async function within(table: ResolvedTable, column: string, span: Span, columns: readonly (string | null | undefined)[]): Promise<Row[]> {
+  async function within(table: ResolvedTable, column: string, span: Span, columns: readonly (string | null | undefined)[], notNought: string | null = null): Promise<Row[]> {
     const resolved = table.columns.get(column);
     if (resolved === undefined) return [];
     const bound = (day: string): unknown => (resolved.logicalType === 'date' ? day : bindWriteValue(resolved, new Date(startOf(day, clock)).toISOString(), dialect));
     return (await from(table, columns)
       .where(ref(column) as never, '>=', bound(span.from) as never)
       .where(ref(column) as never, '<', bound(shiftDay(span.to, 1)) as never)
+      .$if(notNought !== null, (query) => query.where(ref(notNought!) as never, '<>', 0 as never))
       .execute()) as Row[];
+  }
+
+  /** The same for a long time, a week at once. */
+  async function byWeek(table: ResolvedTable, column: string, span: Span, columns: readonly (string | null | undefined)[]): Promise<Row[]> {
+    const out: Row[] = [];
+    for (let day = span.from; day <= span.to; day = shiftDay(day, 7)) {
+      const to = shiftDay(day, 6);
+      out.push(...(await within(table, column, { from: day, to: to < span.to ? to : span.to }, columns)));
+      await breathe();
+    }
+    return out;
   }
 
   const keysOf = (rows: readonly Row[], column: string): string[] => rows.flatMap((row) => (row[column] === null || row[column] === undefined ? [] : [String(row[column])]));
@@ -180,30 +210,11 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
   async function givenBack(span: Span): Promise<string[]> {
     const less = (word.money?.less ?? []).filter((column) => payments.columns.has(column));
     if (less.length === 0) return [];
-    const rows = await within(payments, pay.at, span, [pay.link, ...less]);
-    return [...new Set(keysOf(rows.filter((row) => less.some((column) => minorOf(row[column], 6) !== 0)), pay.link))];
-  }
-
-  /** The orders these rows of a send are of. A row that is not there any more has none. */
-  async function ordersOf(rows: readonly { row: RowKind; key: string }[]): Promise<string[]> {
-    const of = (kind: RowKind) => rows.filter((one) => one.row === kind).map((one) => one.key);
-    const out = new Set(of('order'));
-    const paid = [...of('payment')];
-    const back = of('refund');
-    if (back.length > 0 && refunds !== null) {
-      const found = await among(refunds.table, refunds.table.primaryKey[0]!, pks(refunds.table, back), [refunds.payment, refunds.order]);
-      for (const row of found) {
-        const order = refunds.order === null ? null : row[refunds.order];
-        if (order !== null && order !== undefined) out.add(String(order));
-        else paid.push(...keysOf([row], refunds.payment));
-      }
+    const out = new Set<string>();
+    for (const column of less) {
+      for (const key of keysOf(await within(payments, pay.at, span, [pay.link], column), pay.link)) out.add(key);
+      await breathe();
     }
-    const moved = of('moved').map((key) => key.slice(key.indexOf(':') + 1));
-    if (moved.length > 0) {
-      const found = (await Promise.all([...new Set(moved)].map((id) => moves.byId(id)))).flatMap((one) => one?.attemptId ?? []);
-      paid.push(...(await attempts.byIds(found)).flatMap((one) => recordedInto(one) ?? []));
-    }
-    for (const key of await linksOf(paid)) out.add(key);
     return [...out];
   }
 
@@ -280,7 +291,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     for (const key of keys) {
       const row = orderRows.get(key);
       if (row === undefined) {
-        out.push({ key, family: null, dated: false, tried: false, trials: [], onlyTried: null, currency: place.currency ?? '', trouble: null });
+        out.push({ key, family: null, dated: false, soldOnce: null, tried: false, trials: [], onlyTried: null, currency: place.currency ?? '', trouble: null });
         continue;
       }
       const said = await currencyOf(row);
@@ -342,7 +353,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
         };
       });
 
-      const real = figures.filter((one) => !tryKeys.has(one.key));
+      const own = figures.filter((one) => !tryKeys.has(one.key));
       const trials = figures.filter((one) => tryKeys.has(one.key));
       // The app's own sum has them in it.
       const leftIn = word.paid?.refunds === 'left-in';
@@ -388,20 +399,20 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
       }
 
       const total = minorOf(row[word.total], scale);
-      const inTime = real.filter((one) => !one.minus).sort((a, b) => a.at - b.at);
+      const inTime = own.filter((one) => !one.minus).sort((a, b) => a.at - b.at);
       let filled = 0;
       const full = inTime.find((one) => (filled += one.amount) >= total && total > 0);
       const soldDay = word.sold.at === 'paid' ? null : whenOf(orders, word.sold.at, row, clock).day;
       const restWay = rest?.way.map((column) => text(row[column])).find((one) => one !== '');
       const restAmount = rest === undefined ? 0 : minorOf(row[rest.amount], scale);
-      // Its state is the app's word for a sale, whoever gave it. Only one that a payment gives by itself says no more than the payment.
-      const byPayment = word.sold.at === 'paid' || entry.paidStates.has(stands);
-      const onlyTried = is === 'sold' && byPayment && trials.length > 0 && real.length === 0 && restAmount === 0;
+      // Whoever tries things out goes on to the end: no state makes it a sale, only real money, money taken at the door, or somebody's word.
+      const onlyTried = is === 'sold' && trials.length > 0 && own.length === 0 && restAmount === 0 && !real.has(`${word.id}~${key}`);
       out.push({
         key,
         dated: soldDay !== null,
+        soldOnce: soldDay ?? (word.sold.at === 'paid' ? (full?.day ?? null) : null),
         tried: sample,
-        trials: trials.map(({ day, amount }) => ({ day, amount })),
+        trials: trials.map(({ key, day, amount }) => ({ key, day, amount })),
         onlyTried: onlyTried ? { day: soldDay ?? trials.map((one) => one.day).sort().at(-1) ?? null } : null,
         currency,
         trouble,
@@ -418,7 +429,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
             paidLeftIn: leftIn,
             rest: rest === undefined || restAmount === 0 ? null : { amount: restAmount, line: moneyLine(restWay ?? 'cash', null, pay.online), day: whenOf(orders, rest.at, row, clock).day },
           },
-          payments: real,
+          payments: own,
           refunds: [...refundFigures, ...movedRows],
         },
       });
@@ -430,15 +441,15 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
   async function openBefore(start: string, back: number): Promise<string[]> {
     const span = { from: shiftDay(start, -back), to: shiftDay(start, -1) };
     const cheap = [word.sold.when.column, word.sold.at, word.total, word.paid?.column];
-    const early = await among(orders, orderPk, pks(orders, [...new Set(keysOf(await within(payments, pay.at, span, [pay.link]), pay.link))]), cheap);
-    const sold = word.sold.at === 'paid' ? [] : await within(orders, word.sold.at, span, cheap);
+    const early = await among(orders, orderPk, pks(orders, [...new Set(keysOf(await byWeek(payments, pay.at, span, [pay.link]), pay.link))]), cheap);
+    const sold = word.sold.at === 'paid' ? [] : await byWeek(orders, word.sold.at, span, cheap);
     const settled = (row: Row): boolean => {
       if (word.sold.at === 'paid' || word.paid === undefined || !word.sold.when.in.includes(text(row[word.sold.when.column]))) return false;
       const { day } = whenOf(orders, word.sold.at, row, clock);
       return day !== null && day < start && word.rest === undefined && minorOf(row[word.paid.column], 6) === minorOf(row[word.total], 6);
     };
     // One paid in full may have been paid after the start: whoever counts it asks its payments.
-    const late = new Set(keysOf(await within(payments, pay.at, { from: start, to: shiftDay(start, back) }, [pay.link]), pay.link));
+    const late = new Set(keysOf(await byWeek(payments, pay.at, { from: start, to: shiftDay(dayAt(Date.now(), clock), 1) }, [pay.link]), pay.link));
     // And one that a payment was only tried on may look paid, and is not.
     for (const key of await attempts.triedOn(connectionId, orders.id, NOT_REAL)) late.add(key);
     return [...new Set([...early, ...sold].filter((row) => !settled(row) || late.has(rowKeyOf(orders, row))).map((row) => rowKeyOf(orders, row)))];
@@ -477,25 +488,31 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     return { split: [...split.values()], ways: [...ways].sort() };
   }
 
-  /** A second count of the payments and sales of one day, by the database itself. */
-  async function counted(day: string): Promise<{ payments: [count: number, sum: string]; sales: [count: number, sum: string] | null }> {
+  /** A second look at the payments and sales of one day, by the database itself: each row's key, its order and its sum. */
+  async function counted(day: string): Promise<{ payments: CountedRow[]; sales: CountedRow[] | null }> {
     const span = { from: day, to: day };
-    const add = async (table: ResolvedTable, column: string, amount: string, more: (query: ReturnType<typeof from>) => ReturnType<typeof from>): Promise<[number, string]> => {
-      const resolved = table.columns.get(column)!;
-      const bound = (at: string): unknown => (resolved.logicalType === 'date' ? at : bindWriteValue(resolved, new Date(startOf(at, clock)).toISOString(), dialect));
-      const query = (db as Kysely<SourceDatabase>)
-        .selectFrom(table.id)
-        .select((eb) => [eb.fn.countAll().as('n'), eb.fn.sum(ref(amount) as never).as('sum')] as never)
-        .where(ref(column) as never, '>=', bound(span.from) as never)
-        .where(ref(column) as never, '<', bound(shiftDay(span.to, 1)) as never);
-      const [row] = (await more(query as never).execute()) as { n: unknown; sum: unknown }[];
-      return [Number(row?.n ?? 0), typeof row?.sum === 'number' ? row.sum.toFixed(6) : text(row?.sum) || '0'];
-    };
+    const paid = (await within(payments, pay.at, span, [pay.link, pay.amount])).filter((row) => row[pay.link] !== null && row[pay.link] !== undefined);
+    const sold = word.sold.at === 'paid' ? null : (await within(orders, word.sold.at, span, [word.sold.when.column, word.total])).filter((row) => word.sold.when.in.includes(text(row[word.sold.when.column])));
     return {
-      payments: await add(payments, pay.at, pay.amount, (query) => query.where(ref(pay.link) as never, 'is not', null as never)),
-      sales: word.sold.at === 'paid' ? null : await add(orders, word.sold.at, word.total, (query) => query.where(ref(word.sold.when.column) as never, 'in', word.sold.when.in as never)),
+      payments: paid.map((row) => ({ key: rowKeyOf(payments, row), order: String(row[pay.link]), sum: row[pay.amount] })),
+      sales: sold === null ? null : sold.map((row) => ({ key: rowKeyOf(orders, row), order: rowKeyOf(orders, row), sum: row[word.total] })),
     };
   }
+
+  /** What a table's rows said on the evening before a day, where the log of changes has it: of each column the first image from before a change since. */
+  async function saidBefore(table: ResolvedTable, keys: readonly string[], start: string): Promise<Map<string, Record<string, unknown>>> {
+    const out = new Map<string, Record<string, unknown>>();
+    for (const one of keys.length === 0 ? [] : await auditRepo(meta).changesSince(connectionId, table.id, keys, startOf(start, clock))) {
+      if (one.before !== null) out.set(one.entityId, { ...one.before, ...out.get(one.entityId) });
+    }
+    return out;
+  }
+
+  /** The orders these payments are of now. */
+  const claimed = async (paymentKeys: readonly string[]): Promise<string[]> => (paymentKeys.length === 0 ? [] : [...new Set(await linksOf(paymentKeys))]);
+
+  /** These rows of a table, by their keys. */
+  const byKeys = async (table: ResolvedTable, keys: readonly string[], columns: readonly string[]): Promise<Row[]> => (table.primaryKey.length === 1 ? among(table, table.primaryKey[0]!, pks(table, keys), columns) : []);
 
   return {
     /** Whether the payments' sum is kept in the smallest coin already. */
@@ -503,7 +520,8 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     keyOf: (table: ResolvedTable, row: Row): string => rowKeyOf(table, row),
     dayOf: (table: ResolvedTable, column: string, row: Row): string | null => whenOf(table, column, row, clock).day,
     isSample,
-    counted, touched, givenBack, ordersOf, families, openBefore, inUse, within, samplesOf };
+    counted, touched, givenBack, families, openBefore, inUse, within, byKeys, saidBefore, claimed,
+  };
 }
 export type Rows = ReturnType<typeof createRows>;
 

@@ -38,6 +38,7 @@ import {
   outsideSendsRepo,
   partFiguresSchema,
   type EnqueueJobInput,
+  type FileTakenBack,
   type MetaDb,
   type OUTSIDE_PASSING_HOLDS,
   type OutsideChannel,
@@ -114,6 +115,9 @@ const MADE_MAX = 500;
 const FILE_CLAIM_MS = 30 * MINUTE;
 /** How many are looked at in one step where only the app is asked. */
 const LOOK_HERE = 50;
+/** How far back what went is still held against the app, and how often. */
+const LONG_AGO_MS = 400 * DAY;
+const LONG_AGO_EVERY_MS = 7 * DAY;
 /** Behind mail and payments. */
 const JOB_PRIORITY = -1;
 
@@ -973,7 +977,26 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       if (groups === null) return void (end.why = 'broken');
       end.why = 'nothing';
       const made = (await books.files(channelId)).filter((one) => one.fromDay <= span.to && one.toDay >= span.from);
-      for (const one of made) if (one.handedAt === null) await repo.unfile(one.id, now());
+      const before: FileTakenBack[] = [];
+      for (const one of made) {
+        const was = one.handedAt === null ? await repo.unfile(one.id, now()) : null;
+        if (was !== null) before.push(was);
+      }
+      try {
+        await fillFiles(kind, channel, token, groups, made);
+      } catch (error) {
+        end.why = 'broken';
+        throw error;
+      } finally {
+        // One whose place no new file took stands again as it was: a try that fails costs nobody the file they had.
+        if (end.why !== 'nothing') for (const was of before) await repo.refile(was, now()).catch(() => false);
+      }
+      if (files.length > 0) await repo.stampChannel(channelId, { sentAt: now() });
+    });
+    return end.why === 'nothing' && files.length > 0 ? { ok: true, files, left } : { ok: false, why: end.why, files, left };
+
+    async function fillFiles(kind: SendKind, channel: OutsideChannel, token: string, groups: readonly (readonly string[])[], made: Awaited<ReturnType<typeof books.files>>): Promise<void> {
+      const fileOf = kind.file!;
       const run = { kind, channel, token, trouble: null, changed: new Set<string>() };
       for (const group of groups) {
         /** Claimed, and right as they are. A base before what hangs on it: one that needs another waits until that one has gone. */
@@ -1009,7 +1032,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
         let some = ready;
         while (some.length > 0) {
           const part = 1 + Math.max(0, ...made.filter((one) => one.handedAt !== null && one.kinds === group.join(',')).map((one) => one.part));
-          const file = await kind.file.write(channel, { ...span, part, madeAt: now(), sends: some });
+          const file = await fileOf.write(channel, { ...span, part, madeAt: now(), sends: some });
           if (file === null) {
             for (const one of some) await back(one.id, again);
             left += some.length;
@@ -1044,9 +1067,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
         }
         if (end.why !== 'nothing') return;
       }
-      if (files.length > 0) await repo.stampChannel(channelId, { sentAt: now() });
-    });
-    return end.why === 'nothing' && files.length > 0 ? { ok: true, files, left } : { ok: false, why: end.why, files, left };
+    }
   }
 
   /** The nightly look at what was sent: read only, and what it sees is told. */
@@ -1082,8 +1103,11 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
           if (options.signal?.aborted === true || now() >= until || !(await repo.renewLease(channelId, token, now(), now() + times.leaseMs))) return;
           const never = await repo.neverLooked(channelId, since, now(), LOOK_HERE);
           const some = never.length > 0 ? never : await repo.lookedBefore(channelId, since, now() - times.lookEveryMs, LOOK_HERE);
-          if (some.length === 0) return repo.stampChannel(channelId, { lookedAt: now() });
-          for (const send of some) await repo.looked(send.id, kind.changedHere !== undefined && (await inTime(kind.changedHere(channel, send)).catch(() => false)) ? 'app' : null, now());
+          if (some.length === 0) {
+            await longAgo(kind, channel, token);
+            return repo.stampChannel(channelId, { lookedAt: now() });
+          }
+          for (const send of some) await lookHere(kind, channel, send);
         }
       }
       for (;;) {
@@ -1094,7 +1118,10 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
         if (!(await repo.renewLease(channelId, token, now(), now() + times.leaseMs))) return;
         const first = await repo.neverLooked(channelId, since, now() - times.lookAfterMs, link.batch);
         const some = first.length > 0 ? first : await repo.lookedBefore(channelId, since, now() - times.lookEveryMs, link.batch);
-        if (some.length === 0) return repo.stampChannel(channelId, { lookedAt: now() });
+        if (some.length === 0) {
+          await longAgo(kind, channel, token);
+          return repo.stampChannel(channelId, { lookedAt: now() });
+        }
         const sends = some.filter((send) => send.kind === some[0]!.kind);
         const byNumber = first.length > 0;
         const of = sends[0]!.kind;
@@ -1108,6 +1135,23 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       }
     });
     if (more) await queue(OUTSIDE_SENDS_LOOK_JOB, channelId, options.next !== true);
+
+    /** What the app says now of one that went. No answer changes nothing: what is known of it stands. */
+    async function lookHere(kind: SendKind, channel: OutsideChannel, send: OutsideSend): Promise<void> {
+      const changed = kind.changedHere === undefined ? false : await inTime(kind.changedHere(channel, send)).catch(() => null);
+      const other = send.drift === 'app' ? null : send.drift;
+      await repo.looked(send.id, changed === null ? send.drift : (other ?? (changed ? 'app' : null)), now());
+    }
+
+    /** What went before that: nobody outside is asked any more, but a sale changed after half a year is still a changed sale. Once a week each. */
+    async function longAgo(kind: SendKind, channel: OutsideChannel, token: string): Promise<void> {
+      if (kind.changedHere === undefined) return;
+      while (options.signal?.aborted !== true && now() < until && (await repo.renewLease(channel.id, token, now(), now() + times.leaseMs))) {
+        const some = await repo.longAgo(channel.id, now() - LONG_AGO_MS, since, now() - LONG_AGO_EVERY_MS, LOOK_HERE);
+        if (some.length === 0) return;
+        for (const send of some) await lookHere(kind, channel, send);
+      }
+    }
   }
 
   async function driftOf(kind: SendKind, channel: OutsideChannel, send: OutsideSend, found: readonly HeldOutside[], byNumber: boolean) {
