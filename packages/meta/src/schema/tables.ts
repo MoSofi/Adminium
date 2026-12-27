@@ -2232,6 +2232,31 @@ export interface AdminiumBooksRealTable {
   setAt: Ts;
 }
 
+/** A line of the comparison with the books that a person has seen to by hand (wave 0291). */
+export interface AdminiumBooksSeenTable {
+  id: string;
+  channelId: Id;
+  place: string;
+  /** `month`, or `undated`: it stands beside the months. */
+  scope: string;
+  why: string;
+  connectionId: string;
+  tableName: string;
+  rowKey: string;
+  /** The order whose matter it is, as in `outside_parts`. */
+  owner: string | null;
+  label: string;
+  currency: string;
+  figures: string;
+  parts: string | null;
+  seen: string;
+  nth: number;
+  note: string | null;
+  setBy: Id;
+  setName: string;
+  setAt: Ts;
+}
+
 /** A file made for an adviser, as it was made (wave 0291). */
 export interface AdminiumBooksFilesTable {
   id: Id;
@@ -4503,6 +4528,7 @@ export interface MetaDB {
   adminium_books_notes: AdminiumBooksNotesTable;
   adminium_books_files: AdminiumBooksFilesTable;
   adminium_books_real: AdminiumBooksRealTable;
+  adminium_books_seen: AdminiumBooksSeenTable;
   adminium_records_said: AdminiumRecordsSaidTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
@@ -4831,5 +4857,6 @@ export const META_TABLE_NAMES = [
   'adminium_books_notes',
   'adminium_books_files',
   'adminium_books_real',
+  'adminium_books_seen',
   'adminium_records_said',
 ] as const satisfies readonly (keyof MetaDB)[];

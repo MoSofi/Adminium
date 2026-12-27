@@ -16,6 +16,9 @@
  *    together, without a gap.
  *  - `books_real`: an order whose only money is a test payment, and somebody
  *    says that it is a real sale.
+ *  - `books_seen`: a line that the comparison of the books with the app shows,
+ *    and a person has seen to by hand: which one, with which figures, who and
+ *    when. `parts` are the figures that count as entered by hand since.
  */
 import { sql, type Kysely } from 'kysely';
 
@@ -53,6 +56,32 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addForeignKeyConstraint('fk_adminium_books_real_channel', ['channel_id'], metaTable('outside_channels'), ['id'], (cb) => cb.onDelete('cascade'))
     .execute();
   await createIndexUnlessMade(db, c.dialect, 'ix_adminium_books_real_place', metaTable('books_real'), ['channel_id', 'place']);
+
+  await db.schema
+    .createTable(metaTable('books_seen'))
+    .ifNotExists()
+    .addColumn('id', c.str(64), (col) => col.primaryKey())
+    .addColumn('channel_id', c.id, (col) => col.notNull())
+    .addColumn('place', c.str(64), (col) => col.notNull())
+    .addColumn('scope', c.str(10), (col) => col.notNull())
+    .addColumn('why', c.str(40), (col) => col.notNull())
+    .addColumn('connection_id', c.str(36), (col) => col.notNull())
+    .addColumn('table_name', c.str(191), (col) => col.notNull())
+    .addColumn('row_key', c.str(255), (col) => col.notNull())
+    .addColumn('owner', c.str(OUTSIDE_OWNER_WIDTH))
+    .addColumn('label', c.str(255), (col) => col.notNull())
+    .addColumn('currency', c.str(3), (col) => col.notNull())
+    .addColumn('figures', c.text, (col) => col.notNull())
+    .addColumn('parts', c.text)
+    .addColumn('seen', c.str(64), (col) => col.notNull())
+    .addColumn('nth', c.int, (col) => col.notNull())
+    .addColumn('note', c.str(500))
+    .addColumn('set_by', c.id, (col) => col.notNull())
+    .addColumn('set_name', c.str(200), (col) => col.notNull())
+    .addColumn('set_at', c.ts, (col) => col.notNull())
+    .addForeignKeyConstraint('fk_adminium_books_seen_channel', ['channel_id'], metaTable('outside_channels'), ['id'], (cb) => cb.onDelete('cascade'))
+    .execute();
+  await createIndexUnlessMade(db, c.dialect, 'ix_adminium_books_seen_place', metaTable('books_seen'), ['channel_id', 'place']);
 
   await db.schema
     .createTable(metaTable('books_notes'))

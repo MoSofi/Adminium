@@ -72,8 +72,26 @@ for (const dialect of TEST_DIALECTS) {
       const order = { place: 'till.1', entry: 'tickets', rowKey: '7' };
       await store.sayReal(id, order, { id: 'usr', name: 'Anna Berg' }, T0);
       await store.sayReal(id, order, { id: 'usr2', name: 'Ben' }, T0 + 1);
-      expect(await store.realSales(id, 'till.1')).toEqual([{ entry: 'tickets', rowKey: '7', setBy: 'usr', setName: 'Anna Berg', setAt: T0 }]);
+      expect(await store.realSales(id, 'till.1')).toEqual([{ id: expect.any(String) as string, entry: 'tickets', rowKey: '7', setBy: 'usr', setName: 'Anna Berg', setAt: T0 }]);
       expect([await store.realSales(id, 'till.2'), await store.realSales(other, 'till.1')]).toEqual([[], []]);
+    });
+
+    it('keeps a line that was seen to once, however many say so, with who, when and a note, and takes it back', async () => {
+      const store = booksRepo(meta());
+      const line = { place: 'till.1', scope: 'month' as const, why: 'corrections-off', connectionId: 'con_1', tableName: 'tickets', rowKey: '7', owner: 'till.1~t~7', label: 'T-7', currency: 'EUR', figures: { 'sales.1900': [1000, 190] as [number, number], 'm.cash': 1190 }, parts: [{ row: 'order', key: '7', aspect: 'sale', figures: { 'sales.1900': [1000, 190] as [number, number] } }], seen: 'a'.repeat(64) };
+      const other2 = { ...line, rowKey: '8', owner: null, parts: null, seen: 'b'.repeat(64) };
+      const said = { by: { id: 'usr', name: 'Anna Berg' }, note: 'Entered by hand' };
+      await Promise.all([1, 2].map((n) => store.see(id, [{ ...line, nth: 1 }, { ...other2, nth: 1 }], { ...said, note: n === 1 ? said.note : null }, T0)));
+      expect(await store.seen(id)).toHaveLength(2);
+      expect((await store.seen(id, 'till.1')).find((one) => one.rowKey === '7')).toMatchObject({ ...line, nth: 1, setBy: 'usr', setName: 'Anna Berg', setAt: T0 });
+      expect([await store.see(id, [{ ...line, nth: 2 }], said, T0 + 1), await store.see(id, [{ ...line, nth: 2 }], said, T0 + 2)]).toEqual([1, 0]);
+      expect([await store.seen(id, 'till.2'), await store.seen(other)]).toEqual([[], []]);
+
+      await store.sayReal(id, { place: 'till.1', entry: 'tickets', rowKey: '9' }, said.by, T0);
+      const ids = [...(await store.seen(id)).filter((one) => one.rowKey === '7'), ...(await store.realSales(id, 'till.1'))].map((one) => one.id);
+      expect(await store.takeBack(other, ids)).toEqual([]);
+      expect((await store.takeBack(id, ids)).map((one) => [one.rowKey, one.as])).toEqual([['7', 'seen'], ['7', 'seen'], ['9', 'real']]);
+      expect([(await store.seen(id)).map((one) => one.rowKey), await store.realSales(id, 'till.1'), await store.takeBack(id, ids)]).toEqual([['8'], [], []]);
     });
 
     it('keeps an answer with the name and the moment, and what was asked without one', async () => {

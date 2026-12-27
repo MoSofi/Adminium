@@ -1263,6 +1263,11 @@ export function outsideSendsRepo(meta: MetaDb) {
       await db.updateTable('adminium_outside_sends').set({ lookedAt: at }).where('id', '=', id).where('state', '=', 'sent').execute();
     },
 
+    /** Somebody has seen to it: this drift is none any more. When it was last looked at stays. */
+    async noDrift(id: string, drift: OutsideDrift): Promise<void> {
+      await db.updateTable('adminium_outside_sends').set({ drift: null, driftAt: null }).where('id', '=', id).where('state', '=', 'sent').where('drift', '=', drift).execute();
+    },
+
     // ─── Telling ────────────────────────────────────────────────────────────
 
     /** What a person has to know and was not told: stuck ones, drifts, creates without an answer since `slowBefore`, and those tried five times (some nine hours). */

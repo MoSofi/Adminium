@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
+import type { PartFigures } from './outside-sends.js';
 import { affected, isDuplicateKeyError } from './util.js';
 
 export interface BooksMatchRow {
@@ -38,6 +39,42 @@ export interface BooksAnswerRow {
   setAt: number | null;
   toldAbout: string | null;
   toldAt: number | null;
+}
+
+/** What of a row counts as entered in the books by hand: figures as its own part of an entry would have. */
+export interface BooksSeenPart {
+  row: string;
+  key: string;
+  aspect: string;
+  figures: PartFigures;
+}
+
+/** A line of the comparison with the books, as a person saw it when they said that it is seen to. */
+export interface BooksSeenLine {
+  place: string;
+  /** In the list of its days, or beside the months because it has no day. */
+  scope: 'month' | 'undated';
+  why: string;
+  connectionId: string;
+  tableName: string;
+  rowKey: string;
+  /** The order whose matter it is, as in `outside_parts`. Null: none, or the row is not an order's. */
+  owner: string | null;
+  label: string;
+  currency: string;
+  figures: PartFigures;
+  /** Null: it is only no longer shown, and counts for no sum. */
+  parts: readonly BooksSeenPart[] | null;
+  /** What it said, by its digest. Another figure is another line. */
+  seen: string;
+}
+export interface BooksSeen extends BooksSeenLine {
+  id: string;
+  nth: number;
+  note: string | null;
+  setBy: string;
+  setName: string;
+  setAt: number;
 }
 
 /** A file made for an adviser, without its bytes. */
@@ -126,9 +163,66 @@ export function booksRepo(meta: MetaDb) {
       });
     },
 
-    async realSales(channelId: string, place: string): Promise<{ entry: string; rowKey: string; setBy: string; setName: string; setAt: number }[]> {
-      const rows = await db.selectFrom('adminium_books_real').select(['entry', 'rowKey', 'setBy', 'setName', 'setAt']).where('channelId', '=', channelId).where('place', '=', place).orderBy('id').execute();
+    async realSales(channelId: string, place: string): Promise<{ id: string; entry: string; rowKey: string; setBy: string; setName: string; setAt: number }[]> {
+      const rows = await db.selectFrom('adminium_books_real').select(['id', 'entry', 'rowKey', 'setBy', 'setName', 'setAt']).where('channelId', '=', channelId).where('place', '=', place).orderBy('id').execute();
       return rows.map((row) => ({ ...row, setAt: Number(row.setAt) }));
+    },
+
+    /** The lines that somebody has seen to by hand, the oldest first. */
+    async seen(channelId: string, place?: string): Promise<BooksSeen[]> {
+      let read = db.selectFrom('adminium_books_seen').selectAll().where('channelId', '=', channelId);
+      if (place !== undefined) read = read.where('place', '=', place);
+      return (await read.orderBy('setAt').orderBy('id').execute()).map(({ channelId: _channel, ...row }) => ({
+        ...row,
+        scope: row.scope === 'undated' ? ('undated' as const) : ('month' as const),
+        figures: JSON.parse(row.figures) as PartFigures,
+        parts: row.parts === null ? null : (JSON.parse(row.parts) as BooksSeenPart[]),
+        nth: Number(row.nth),
+        setAt: Number(row.setAt),
+      }));
+    },
+
+    /**
+     * Keeps that somebody has seen to these lines: all of them, or none.
+     * `nth` is one more than the row had when the lines were read, so two
+     * people at the same moment say it once: its figures never count twice.
+     */
+    async see(channelId: string, lines: readonly (BooksSeenLine & { nth: number })[], said: { by: { id: string; name: string }; note: string | null }, at: number): Promise<number> {
+      const keep = () => db.transaction().execute(async (trx) => {
+        let made = 0;
+        for (const { figures, parts, label, ...line } of lines) {
+          const id = createHash('sha256').update(JSON.stringify([channelId, line.place, line.connectionId, line.tableName, line.rowKey, line.seen, line.nth])).digest('hex');
+          const known = await trx.selectFrom('adminium_books_seen').select('id').where('id', '=', id).executeTakeFirst();
+          if (known !== undefined) continue;
+          await trx
+            .insertInto('adminium_books_seen')
+            .values({ id, channelId, ...line, label: label.slice(0, 255), figures: JSON.stringify(figures), parts: parts === null ? null : JSON.stringify(parts), note: said.note === null ? null : said.note.slice(0, 500), setBy: said.by.id, setName: said.by.name.slice(0, 200), setAt: at })
+            .execute();
+          made += 1;
+        }
+        return made;
+      });
+      try {
+        return await keep();
+      } catch (error) {
+        // Somebody said the same in this very moment: now it is known.
+        if (!isDuplicateKeyError(error)) throw error;
+        return keep();
+      }
+    },
+
+    /** Takes back what somebody said of these: that they are seen to, or that they are real sales. */
+    async takeBack(channelId: string, ids: readonly string[]): Promise<{ id: string; place: string; rowKey: string; as: 'seen' | 'real' }[]> {
+      return db.transaction().execute(async (trx) => {
+        const out: { id: string; place: string; rowKey: string; as: 'seen' | 'real' }[] = [];
+        for (const [table, as] of [['adminium_books_seen', 'seen'], ['adminium_books_real', 'real']] as const) {
+          const mine = await trx.selectFrom(table).select(['id', 'place', 'rowKey']).where('channelId', '=', channelId).where('id', 'in', [...ids]).execute();
+          if (mine.length === 0) continue;
+          await trx.deleteFrom(table).where('channelId', '=', channelId).where('id', 'in', mine.map((one) => one.id)).execute();
+          out.push(...mine.map((one) => ({ ...one, as })));
+        }
+        return out;
+      });
     },
 
     async answers(channelId: string): Promise<BooksAnswerRow[]> {
