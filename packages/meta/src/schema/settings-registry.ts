@@ -355,6 +355,11 @@ const automationFirstStartsSchema = z.object({
   by: z.object({ id: z.string(), at: z.number().int() }).nullable(),
 });
 
+const workedOutAgainSchema = z.object({
+  left: z.array(z.string()),
+  by: z.object({ id: z.string(), at: z.number().int() }).nullable(),
+});
+
 export const SETTINGS_REGISTRY = {
   'appearance.theme': def<z.infer<typeof themeSchema>>(themeSchema, 'system', 'Default UI theme', P),
   'appearance.accent': def<z.infer<typeof accentSchema>>(accentSchema, 'indigo', 'Default accent color', P),
@@ -1371,6 +1376,14 @@ export const SETTINGS_REGISTRY = {
    * archive keeps it, so what is restored is not looked through again.
    */
   'automations.firstStarts': def<z.infer<typeof automationFirstStartsSchema> | null>(automationFirstStartsSchema.nullable(), null, 'Which scheduled automations that could never start were held back'),
+  /**
+   * The databases still to be looked through for people removed before
+   * 0.4.20, whose worked-out columns are worked out again once
+   * (`privacy/worked-out-again.ts`); `by` is the server at work now. Null
+   * until a server of that version starts for the first time. Not portable;
+   * a full archive keeps it, so what is restored is not looked through again.
+   */
+  'privacy.workedOutAgain': def<z.infer<typeof workedOutAgainSchema> | null>(workedOutAgainSchema.nullable(), null, 'Which databases are still to be looked through for people removed earlier'),
 } as const;
 
 export type SettingsRegistry = typeof SETTINGS_REGISTRY;

@@ -190,6 +190,8 @@ follows another row is never moved.
 - **What Adminium worked out from those fields** on the same row (a formula: a
   short name, an address joined into one line) is worked out again from what is
   left. A unique one is emptied, and so is one marked personal.
+  For people removed before 0.4.20 this is done once, after the first start of a
+  newer version: the audit log then has one entry that says how many rows it was.
 - **Copies of them** the app declares on other tables. A row is theirs when
   one of their copies on it links to one of their rows, holds their address,
   or holds one of their phone numbers and names nobody (a number written

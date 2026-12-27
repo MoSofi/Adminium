@@ -30,7 +30,7 @@
  * switched off. One server takes the work by moving the row on from the
  * moment it read it; another finds it taken, and meanwhile neither starts a
  * rule that waits for the answer ({@link FirstStarts.waits}). A server that
- * stops half-way leaves its claim, taken over after {@link CLAIM_MS}. A
+ * stops half-way leaves its claim, taken over (`meta/once-state.ts`). A
  * database that cannot be read is looked through when it can be.
  *
  * Only rules last changed before this began are looked at: on a new
@@ -39,7 +39,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { SETTINGS_REGISTRY, auditRepo, automationRunsRepo, automationsRepo, readJsonFrom, type Automation, type AutomationCondition, type MetaDb, type SettingValue } from '@adminium/meta';
+import { auditRepo, automationRunsRepo, automationsRepo, type Automation, type AutomationCondition, type MetaDb, type SettingValue } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
@@ -49,6 +49,7 @@ import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import type { EmailLogger } from '../email/send.js';
 import { holdersOf } from '../forms/mail.js';
 import { recipientLocale, translatorFor } from '../i18n/server-i18n.js';
+import { CLAIM_MS, onceState } from '../meta/once-state.js';
 import { notify, type NotificationPublisher } from '../notifications/notify.js';
 import { toRecordFilter, toRecordFilterAll } from './relative-time.js';
 import { readsSettings, ruleSettingReader, withSettingAmounts } from './setting-operands.js';
@@ -58,8 +59,6 @@ type State = NonNullable<SettingValue<typeof SETTING>>;
 
 /** The notice's kind: the one a paused figure rule has. */
 export const HELD_BACK_NOTICE = 'automation.paused';
-/** A claim older than this is a server's that stopped. */
-export const CLAIM_MS = 5 * 60_000;
 /** Rules named in the notice; the rest are counted. */
 const NAMED = 10;
 
@@ -148,27 +147,7 @@ export function createFirstStarts(deps: FirstStartsDeps): FirstStarts {
   const rules = automationsRepo(meta);
   const toldAway = new Set<string>();
 
-  async function read(): Promise<{ state: State | null; stamp: number }> {
-    const row = await meta.db.selectFrom('adminium_settings').select(['value', 'updatedAt']).where('key', '=', SETTING).executeTakeFirst();
-    return row === undefined ? { state: null, stamp: 0 } : { state: SETTINGS_REGISTRY[SETTING].schema.parse(readJsonFrom(meta, row.value)), stamp: Number(row.updatedAt) };
-  }
-
-  /** Writes the state only if the row is still the one read at `stamp`; its new stamp, or null when another server was first. */
-  async function write(state: State, stamp: number): Promise<number | null> {
-    const next = Math.max(now(), stamp + 1);
-    const value = JSON.stringify(state);
-    if (stamp > 0) {
-      const moved = await meta.db.updateTable('adminium_settings').set({ value, updatedAt: next }).where('key', '=', SETTING).where('updatedAt', '=', stamp).executeTakeFirst();
-      return Number(moved.numUpdatedRows) === 1 ? next : null;
-    }
-    try {
-      await meta.db.insertInto('adminium_settings').values({ key: SETTING, value, updatedAt: next, updatedBy: null }).execute();
-      return next;
-    } catch (error) {
-      if ((await read()).state === null) throw error;
-      return null;
-    }
-  }
+  const { read, write } = onceState(meta, SETTING, now);
 
   const sqliteConnections = async (): Promise<Set<string>> =>
     new Set((await meta.db.selectFrom('adminium_connections').select('id').where('engine', '=', 'sqlite').execute()).map((row) => row.id));

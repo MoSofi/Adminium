@@ -161,7 +161,7 @@ function stampTouches(stamp: ColumnStamp, columns: ReadonlySet<string>): boolean
 }
 
 /** A person's own fields on a people row, each with what it is to them (see the header). */
-function ownColumns(view: SnapshotView, table: ResolvedTable, entry: DeclaredPeopleTable, forgets: TableForgets): Map<string, ErasedRole> {
+export function ownColumns(view: SnapshotView, table: ResolvedTable, entry: DeclaredPeopleTable, forgets: TableForgets): Map<string, ErasedRole> {
   const out = new Map<string, ErasedRole>();
   const role = (column: string): ErasedRole => (column === entry.email || column === entry.signIn ? 'email' : column === entry.name || (entry.firstName !== null && typeof entry.firstName === 'object' && entry.firstName.column === column) ? 'name' : 'other');
   const add = (column: string | null | undefined) => {
@@ -206,12 +206,12 @@ export const pkOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(
 const wholeRow = (table: ResolvedTable, row: Row, columns: ReadonlyMap<string, ErasedRole>): ErasedRow => ({ key: rowKeyOf(table, row), pk: pkOf(table, row), before: row, values: {}, roles: columns, columns: [...columns.keys()] });
 
 const FORMULAS = new WeakMap<ResolvedTable, ColumnFormula[]>();
-function formulasFor(table: ResolvedTable): ColumnFormula[] {
+export function formulasFor(table: ResolvedTable): ColumnFormula[] {
   const known = FORMULAS.get(table) ?? formulasOf(table.table);
   FORMULAS.set(table, known);
   return known;
 }
-const isText = (table: ResolvedTable, column: string): boolean => ['text', 'varchar'].includes(table.columns.get(column)?.logicalType ?? '');
+export const isText = (table: ResolvedTable, column: string): boolean => ['text', 'varchar'].includes(table.columns.get(column)?.logicalType ?? '');
 
 /**
  * The formulas of `row` that read a column of `values`, worked out again over
@@ -357,7 +357,7 @@ async function databaseOf(deps: EraseRowsDeps, connectionId: string, apps: reado
 }
 
 /** The apps of the scope (`scope.ts`) that still hold their tables, by database, as the search reads them. */
-async function appsByDatabase(meta: MetaDb, scope: AppScope | undefined): Promise<Map<string, AppOnDatabase[]>> {
+export async function appsByDatabase(meta: MetaDb, scope: AppScope | undefined): Promise<Map<string, AppOnDatabase[]>> {
   const out = new Map<string, AppOnDatabase[]>();
   for (const entry of await manifestsRepo(meta, NO_SECRETS).list('app')) {
     const { connectionId } = entry.row;

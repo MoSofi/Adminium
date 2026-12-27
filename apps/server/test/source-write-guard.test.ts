@@ -113,6 +113,8 @@ const ALLOWED: Record<string, string> = {
     "the links to an erased child ended with the erasure, as the system, under the privacy action: the state and its end alone, so nobody acts for somebody who is gone, for the reasons the erasure of the child's own row gives (privacy/erase-rows.ts)",
   'privacy/erase-rows.ts':
     "a person erased in place under the privacy action: their own fields, their declared copies and their outbox mail emptied by key, one transaction a database, as the system — a save would run under a role's reach and stop half-way, drop the strict stamps it empties, fire the rules (which would mail and copy the name back into history), follow copies into sent and locked rows, and log the name in its before-image; the erasure audits itself with counts and a keyed hash",
+  'privacy/worked-out-again.ts':
+    "what was worked out from people removed before a removal did so itself, worked out again once after an update: the formula columns alone, by key, as the system, a row at a time and never one on hold, for the reasons the erasure of a person's rows gives (privacy/erase-rows.ts); one audit entry counts them",
   'forms/invitation.ts':
     "a named survey's invitation marked answered by the answer sent with its token, in that answer's own transaction and only while still unanswered, so two sends with one token spend it once: Adminium's own record of a link it made, never a person's save",
   'chat/store.ts':
