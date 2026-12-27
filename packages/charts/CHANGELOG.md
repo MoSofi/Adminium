@@ -1,5 +1,13 @@
 # @adminium/charts
 
+## 0.4.21
+
+### Patch Changes
+
+- Updated dependencies [8d2847f]
+  - @adminium/i18n@0.4.21
+  - @adminium/tokens@0.4.21
+
 ## 0.4.20
 
 ### Patch Changes

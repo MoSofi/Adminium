@@ -26,6 +26,7 @@ import type { FormFileKind, FormQuestionOf } from '@adminium/add-on-contracts/fo
 
 import { fetchChallenge } from './api.js';
 import { solve } from '../pay/proof.js';
+import { strangerCredentials } from './stranger.js';
 
 /** Why a file was not taken: the file door's codes, a check that did not pass, or no answer at all. */
 export type XFileRefusal = 'too-big' | 'kind' | 'quota' | 'cap' | 'found' | 'proof' | 'failed';
@@ -41,7 +42,7 @@ export async function postFile(slug: string, question: string, file: Blob & { na
   try {
     response = await fetch(`/x/forms/api/${encodeURIComponent(slug)}/files?${search.toString()}`, {
       method: 'POST',
-      credentials: 'omit',
+      credentials: strangerCredentials(),
       // Always bytes: the door judges what they are, never what the browser says.
       headers: { accept: 'application/json', 'content-type': 'application/octet-stream', 'x-adminium-proof': proof },
       body: file,

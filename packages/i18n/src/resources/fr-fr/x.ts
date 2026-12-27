@@ -135,7 +135,11 @@ export default {
       "newText": "Nouveau SMS dans votre boîte d’envoi",
       "open": "Lire",
       "close": "Fermer",
-      "customer": "Pour vous connecter comme client, utilisez {address}. Le code arrive dans la boîte d’envoi."
+      "customer": "Pour vous connecter comme client, utilisez {address}. Le code arrive dans la boîte d’envoi.",
+      "skins": "Essayer un habillage",
+      "own": "Comme réglé par l’équipe",
+      "sites": "Autres sites de cette démo",
+      "staff": "Ouvrir le côté équipe"
     },
     "outbox": {
       "title": "Boîte d’envoi",
@@ -148,6 +152,13 @@ export default {
       "files": "Avec {files}",
       "back": "Tous les messages",
       "gone": "Ce message n’est plus ici."
+    },
+    "places": {
+      "title": "Essayez les sites",
+      "lead": "Ouvrez-en un et utilisez-le comme un visiteur : parcourez-le, envoyez un formulaire, réservez un créneau. Ce que vous envoyez reste dans votre propre copie, et personne d’autre ne le voit.",
+      "open": "Ouvrir",
+      "openNamed": "Ouvrir {name}",
+      "staffLead": "Connectez-vous en tant que propriétaire pour voir ce que vos visiteurs ont envoyé."
     }
   }
 } as const;

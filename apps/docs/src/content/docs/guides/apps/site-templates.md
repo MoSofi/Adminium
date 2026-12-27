@@ -34,6 +34,8 @@ Each command is described in [the CLI reference](/reference/cli/#template).
    and loads its sample rows. Nothing of yours is changed. Run it again to see a change.
 6. **Pack it**: `adminium template pack <name>` cleans the pictures, reviews the folder and packs it
    only when nothing must be fixed, into `<key>-<version>.tgz` with its fingerprint beside it.
+   `--app` packs the site itself instead, published, for an Adminium that already runs: upload it in
+   Studio, Apps. Several sites can stand in one Adminium this way.
 
 A name in place of a folder is one under the project's `templates/`. `adminium template list` lists
 those folders, what the Designer published as templates, and the catalog's templates.

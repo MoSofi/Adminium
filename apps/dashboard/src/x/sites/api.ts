@@ -9,6 +9,7 @@
 import type { SiteDocument } from '@adminium/site';
 
 import { XApiError, type XBusiness } from '../api.js';
+import { strangerCredentials } from '../stranger.js';
 
 /** A live site: its document, the app's settings it reads (as text), and the currency the install's money is in. */
 export type XSite = { state: 'live'; document: SiteDocument; settings?: Record<string, string>; currency?: string | null } | { state: 'unavailable'; business: XBusiness; accent: string };
@@ -31,7 +32,7 @@ export type DoorRow = Record<string, unknown>;
 
 /** What a data read answers: the rows, or null when the door has none to give (closed, refused, or busy). */
 async function read<T>(path: string): Promise<T | null> {
-  const response = await fetch(path, { credentials: 'omit', headers: { accept: 'application/json' } });
+  const response = await fetch(path, { credentials: strangerCredentials(), headers: { accept: 'application/json' } });
   if (response.status === 404 || response.status === 400 || response.status === 429) return null;
   if (!response.ok) throw new XApiError(response.status);
   return (await response.json()) as T;
@@ -70,7 +71,7 @@ export async function fetchSiteForm(app: string, element: string): Promise<{ cho
 
 /** The human check for a site form, solved when Send is pressed. */
 export async function fetchSiteFormChallenge(app: string, element: string): Promise<{ id: string; salt: string; difficulty: number }> {
-  const response = await fetch(`${at(app)}/forms/${encodeURIComponent(element)}/challenge`, { credentials: 'omit', headers: { accept: 'application/json' } });
+  const response = await fetch(`${at(app)}/forms/${encodeURIComponent(element)}/challenge`, { credentials: strangerCredentials(), headers: { accept: 'application/json' } });
   if (!response.ok) throw new XApiError(response.status);
   return (await response.json()) as { id: string; salt: string; difficulty: number };
 }
@@ -87,7 +88,7 @@ export type SiteFormReply =
 export async function postSiteForm(app: string, element: string, payload: { values: Record<string, string | number | boolean | null>; website: string }, proof: string): Promise<SiteFormReply> {
   const response = await fetch(`${at(app)}/forms/${encodeURIComponent(element)}`, {
     method: 'POST',
-    credentials: 'omit',
+    credentials: strangerCredentials(),
     headers: { accept: 'application/json', 'content-type': 'application/json', 'x-adminium-proof': proof },
     body: JSON.stringify(payload),
   });

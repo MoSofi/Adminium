@@ -1432,6 +1432,12 @@ ADMINIUM_DEMO_ACCOUNTS=[{"label":"Owner","email":"owner@example.com","password":
 - **Mail and text messages** are never sent. Each visitor reads theirs in an Outbox,
   from the **Demo** tab at the edge of every page.
 - **Uploads** are pictures of at most 2 MB, kept with the copy.
+- **Skins:** on an app's public side, the Demo tab offers its looks and every skin
+  package installed for it (attached to the app or not). A visitor's choice is kept in
+  their browser alone.
+- **Several sites** can share one demo: `/x/demo` lists the sites and apps to open, and
+  the Demo tab leads from one to the next. `adminium template pack --app` packs a
+  template's site to install.
 - **Search engines** are told not to list the demo.
 - **After an update** of Adminium, make the template again: one from another version is
   not used, and the demo says that it is being updated.

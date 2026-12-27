@@ -29,6 +29,7 @@
  */
 import type { ServerWords } from './words.js';
 import type { FormDefinition, FormLanguage } from '@adminium/add-on-contracts/forms';
+import { strangerCredentials } from './stranger.js';
 
 export interface XBusiness {
   name: string;
@@ -128,7 +129,7 @@ export async function fetchChallenge(slug: string, token: string | null, on: str
   if (token !== null) query.set('t', token);
   if (on !== null) query.set('on', on);
   const search = query.toString();
-  const response = await fetch(`${base(slug)}/challenge${search === '' ? '' : `?${search}`}`, { credentials: 'omit', headers: HEADERS });
+  const response = await fetch(`${base(slug)}/challenge${search === '' ? '' : `?${search}`}`, { credentials: strangerCredentials(), headers: HEADERS });
   if (!response.ok) throw new XApiError(response.status);
   return (await response.json()) as XChallenge;
 }

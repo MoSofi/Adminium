@@ -135,7 +135,11 @@ export default {
       "newText": "寄件匣中有新簡訊",
       "open": "查看",
       "close": "關閉",
-      "customer": "要以客戶身分登入，請使用 {address}。驗證碼會出現在寄件匣中。"
+      "customer": "要以客戶身分登入，請使用 {address}。驗證碼會出現在寄件匣中。",
+      "skins": "試試其他外觀",
+      "own": "依員工的設定",
+      "sites": "此示範中的其他網站",
+      "staff": "開啟員工端"
     },
     "outbox": {
       "title": "寄件匣",
@@ -148,6 +152,13 @@ export default {
       "files": "附帶 {files}",
       "back": "所有訊息",
       "gone": "此訊息已不在這裡。"
+    },
+    "places": {
+      "title": "試用這些網站",
+      "lead": "開啟一個，像訪客一樣使用：四處看看、送出表單、預約時間。您送出的內容只在您自己的副本中，其他人看不到。",
+      "open": "開啟",
+      "openNamed": "開啟 {name}",
+      "staffLead": "以擁有者身分登入，查看訪客送出的內容。"
     }
   }
 } as const;
