@@ -382,6 +382,13 @@ export const withdrawMappingSchema = z
   .strict();
 export type WithdrawMapping = z.infer<typeof withdrawMappingSchema>;
 
+/**
+ * Who may record a payment by hand on the table's records (0.4.20): the
+ * owning app's roles by their keys, or whoever holds the refund right.
+ */
+export const recordBySchema = z.union([z.object({ roles: z.array(z.string().min(1).max(64)).min(1).max(16) }).strict(), z.object({ right: z.literal('refund') }).strict()]);
+export type RecordBy = z.infer<typeof recordBySchema>;
+
 export const payableMappingSchema = z
   .object({
     /** The column the record is known by on the pay page and in staff lists ("Order no."). */
@@ -421,6 +428,7 @@ export const payableMappingSchema = z
     receipt: z.enum(['app', 'engine']).optional(),
     /** The pay page offers no way to pay by hand. */
     onlyOnline: z.boolean().optional(),
+    recordBy: recordBySchema.optional(),
     /** Only ways that settle at once: always, or while the row meets these. */
     instantOnly: z.union([z.literal(true), z.object({ where: z.array(payableConditionSchema).min(1).max(8) }).strict()]).optional(),
     /** How the table keeps refunds: a running total on the payment row (the column model, the default), or rows of its own. */
@@ -452,6 +460,7 @@ export const shapePayableMappingSchema = z
     returnTo: returnTo.optional(),
     receipt: z.enum(['app', 'engine']).optional(),
     onlyOnline: z.boolean().optional(),
+    recordBy: recordBySchema.optional(),
   })
   .strict();
 export type ShapePayableMapping = z.infer<typeof shapePayableMappingSchema>;

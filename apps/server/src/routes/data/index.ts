@@ -165,6 +165,7 @@ import {
   deleteRows,
   insertRow,
   insertRows,
+  keyAfter,
   requestWriteContext,
   uncheckedForUndo,
   updateRows,
@@ -174,6 +175,7 @@ import {
   type PreparedRow,
   type RecordWriteService,
   type RowTurn,
+  type RowsBelow,
   type WriteAction,
   type WriteContext,
   type WriteTarget,
@@ -567,7 +569,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     /** The row a write of several statements changes, held on its transaction, its values worked out from what it holds now. */
     const heldRow = (ctx: DataContext, db: Kysely<SourceDatabase>, turn: RowTurn): ReturnType<typeof writes.heldRow> => {
       const { rows } = ctx;
-      return writes.heldRow({ ...ctx.target, db }, rows === null ? turn : { ...turn, read: () => fetchVisible(rows, db, ctx.table, turn.pk, turn.action, true) });
+      return writes.heldRow({ ...ctx.target, db }, rows === null ? turn : { ...turn, read: (hold) => fetchVisible(rows, db, ctx.table, turn.pk, turn.action, hold) });
     };
 
     /** Whose question a count of other tables' rows is: a table they may not read is not counted for them, whether or not a row limit holds them. */
@@ -599,9 +601,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       const refine = rowRefinement(ctx.rows, ctx.db, ctx.table, action);
       return refine === undefined ? {} : { refine: refine as never, skipIfNone: true };
     };
-    /** The row a limited write was to change is no longer theirs: the answer of a row that is not there. */
-    const stillThere = (ctx: DataContext, count: number, pk: Row): void => {
-      if (ctx.rows !== null && count === 0) throw new NotFoundError('Record not found.', { pk });
+    /**
+     * The row a write was to change is not there any more, or no longer the limited caller's: the answer of a row that is
+     * not there. The count alone does not say it: a trigger may keep a row (or mark it) and have the database count none.
+     */
+    const stillThere = (ctx: DataContext, { count, after }: { count: number; after?: Row | null | undefined }, pk: Row): void => {
+      if (count === 0 && (ctx.rows !== null || (after ?? null) === null)) throw new NotFoundError('Record not found.', { pk });
     };
 
     async function contextFor(request: FastifyRequest, action: TableAction, otherTable?: string): Promise<DataContext> {
@@ -1249,6 +1254,34 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     }
 
     /**
+     * A record's rows as they are before its save waits for anybody, read once: one that another save moves or takes away
+     * meanwhile is then found gone when its turn comes, never taken for a new one, and one added meanwhile is not taken
+     * for one the form removed; also by a save that begins again. (A hand-over's rows are those the record has by then.)
+     */
+    const linesSeen = async (ctx: DataContext, children: readonly RequestedChildren[], record: Row): Promise<(Row[] | undefined)[]> => {
+      const seen: (Row[] | undefined)[] = [];
+      for (const { child, carry } of children) seen.push(carry === undefined ? await currentChildren(ctx.db, child, record[child.parentKeyColumn], ctx.rows) : undefined);
+      return seen;
+    };
+
+    /** Whether a child table's rows add to a total of some other row than the record they are saved with. */
+    const feedsOthers = (ctx: DataContext, child: ResolvedChild): boolean =>
+      (tableRulesFor({ view: ctx.view, table: child.child })?.rollupsInto ?? []).some((rollup) => rollup.parent !== ctx.table.id);
+
+    /** The child rows a save writes, for the rows they feed to be held in their place (`RowsBelow`): those there now, and those sent. */
+    const belowOf = (ctx: DataContext, children: readonly RequestedChildren[], record: Row | null, seen?: readonly (Row[] | undefined)[]): RowsBelow[] =>
+      children.map((requested, i) => ({
+        target: childTargetOf(ctx, requested.child, ctx.db),
+        rows: async (db) => {
+          const { child, carry } = requested;
+          const parentKey = record?.[child.parentKeyColumn];
+          const there = record === null ? [] : (seen?.[i] ?? (carry === undefined ? await currentChildren(db, child, parentKey, ctx.rows) : await carriedRows(db, child, parentKey, carry)));
+          const own = record === null ? {} : { [child.foreignColumn]: parentKey };
+          return [...there.map((stored) => ({ stored })), ...(carry === undefined ? requested.rows.map((row) => ({ values: { ...own, ...row.values } })) : there.map(() => ({ values: { ...own, [carry.column]: carry.to } })))];
+        },
+      }));
+
+    /**
      * Bring one parent's child rows in line with the request, inside the
      * caller's transaction. Returns what changed, for the undo entry.
      *
@@ -1313,6 +1346,19 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       };
 
       for (const removed of diff.removed) if (!(await within(removed, 'delete'))) refuse('delete');
+      // What the rows feed besides this record, held before the first of them is written.
+      const rowOf = (key: Row): Row | undefined => existing.find((row) => child.child.primaryKey.every((name) => String(row[name]) === String(key[name])));
+      if (options.quote !== true && feedsOthers(ctx, child)) {
+        await writes.holdAbove(
+          target,
+          [
+            ...diff.added.map((values) => ({ values: { ...values, [child.foreignColumn]: parentKey } })),
+            ...diff.changed.map((change) => ({ pk: change.key, values: change.values, stored: rowOf(change.key) })),
+            ...diff.removed.map((key) => ({ pk: key, stored: rowOf(key) })),
+          ],
+          context,
+        );
+      }
       for (const values of diff.added) {
         // With its link to this record: a row that is its parent's owner's is judged by whose this record is.
         await judgeWrite(ctx, child.child.id, { ...values, [child.foreignColumn]: parentKey }, null, undefined, db);
@@ -1346,17 +1392,25 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       const turnOf = async (action: 'update' | 'delete', key: Row, values: CheckedRow, was: Row | undefined): ReturnType<typeof writes.heldRow> =>
         options.quote === true || was === undefined ? { before: was, values } : stillIts(action, await writes.heldRow({ ...target, db }, { action, pk: key, values, context }), was);
 
+      const goneMeanwhile = (): ConflictError =>
+        new ConflictError(`A ${child.child.name} row of this record was moved or removed by someone else meanwhile, so nothing was saved. Load it again.`, 'ROW_CHANGED', { table: child.child.id, relation: child.relationId });
       /** A row that hangs on another record by now is not this one's to change or take away, and one that is gone is not to change: nothing of the form is saved. */
       const stillIts = <T extends { before: Row | undefined }>(action: 'update' | 'delete', turn: T, was: Row): T => {
         const same = turn.before === undefined ? action === 'delete' : sameValue(turn.before[child.foreignColumn], was[child.foreignColumn]);
         if (same) return turn;
-        throw new ConflictError(`A ${child.child.name} row of this record was moved or removed by someone else meanwhile, so nothing was saved. Load it again.`, 'ROW_CHANGED', { table: child.child.id, relation: child.relationId });
+        throw goneMeanwhile();
+      };
+
+      /** A row handed to somebody else while this save waited for it is no longer the caller's to change or take away: asked again of the row as held. */
+      const stillReached = async (action: 'update' | 'delete', row: Row): Promise<void> => {
+        if (ctx.rows === null || options.quote === true) return;
+        // (Held, MySQL reads what is committed. A role that may only delete holds nothing on PostgreSQL, which reads that anyway.)
+        const hold = action === 'update' || ctx.dialect === 'mysql';
+        if ((await fetchVisible(ctx.rows, db, child.child, keyOf(row), action, hold)) === undefined) throw goneMeanwhile();
       };
 
       for (const change of diff.changed) {
-        let before = existing.find((row) =>
-          child.child.primaryKey.every((name) => String(row[name]) === String(change.key[name])),
-        );
+        let before = rowOf(change.key);
         // Every existing row a form sends is "changed"; only what moved is judged. A carried row's column is the button's to write.
         if (carry === undefined) assertWithinLimit(requested.updateLimit, child.child.id, change.values, before ?? null);
         // …and a row that does move is one the caller's update reaches, by what it holds now.
@@ -1386,6 +1440,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // …judged by its booking rule as a single change is: the new person's own clash refuses the hand-over, by name.
         const turn = await turnOf('update', change.key, prepared.values, before);
         before = turn.before;
+        if (carry === undefined && before !== undefined && changesRow(change.values, before)) {
+          assertMovedFrom(requested.updateLimit, child.child.id, before, change.values);
+          await stillReached('update', before);
+        }
         const picked = carry !== undefined && before !== undefined ? await writes.placeBooked({ target, context, values: turn.values, before }) : {};
         const toWrite = Object.keys(picked).length === 0 ? turn.values : ({ ...turn.values, ...picked } as typeof turn.values);
         try {
@@ -1404,9 +1462,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       }
 
       for (const key of diff.removed) {
-        let before = existing.find((row) =>
-          child.child.primaryKey.every((name) => String(row[name]) === String(key[name])),
-        );
+        let before = rowOf(key);
         // A child row removed is a delete like any other: its before hooks,
         // and the states of the document it belongs to (a sent invoice's
         // lines stay), judged where it is deleted.
@@ -1414,7 +1470,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         if (prepared !== undefined && prepared.issues !== null) {
           throw new ValidationFailedError('Some values were refused.', { fields: prepared.issues, relation: child.relationId });
         }
-        if (prepared !== undefined) before = (await turnOf('delete', key, prepared.values, before)).before;
+        if (prepared !== undefined) {
+          before = (await turnOf('delete', key, prepared.values, before)).before;
+          if (before !== undefined) await stillReached('delete', before);
+        }
         try {
           await deleteRows(db, child.child, key, undefined, prepared === undefined ? undefined : { dialect: ctx.dialect, prepared: prepared.values }, await releasedFor(ctx.connectionId, child.child.id));
         } catch (error) {
@@ -2197,7 +2256,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         if (entry.action === 'update' && app.hasDecorator('outbox')) {
           for (const row of changed) {
             if (row.before === null) continue;
-            const after = row.record ?? (await fetchByPk(db, table, row.pk)) ?? null;
+            const after = row.now ?? null;
             if (after === null) continue;
             await app.outbox.onRecordEvent({ connectionId: entry.connectionId, table, action: 'update', entity: { connectionId: entry.connectionId, table: table.id, pk: row.pk, label: pkLabel(table, row.pk) }, before: row.before, after, origin: 'dashboard', cause: 'undo' });
           }
@@ -2205,7 +2264,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // What an add-on's row says again is told to the row it answers for.
         if (table.columns.has('receipt_id')) {
           for (const row of changed) {
-            const after = entry.action === 'create' ? null : (row.record ?? (await fetchByPk(db, table, row.pk)) ?? null);
+            const after = entry.action === 'create' ? null : (row.now ?? null);
             await tellAnswers({ connectionId: entry.connectionId, table, action: UNDO_WRITE[entry.action], pk: row.pk, before: entry.action === 'create' ? row.record : row.before, after });
           }
         }
@@ -2234,7 +2293,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               continue;
             }
             if (row.before === null) continue;
-            const after = await fetchByPk(db, table, row.pk);
+            const after = row.now;
             if (after === undefined) continue;
             await deps.files.reconcile({ connectionId: entry.connectionId, table: table.id, entity, before: row.before, after, ruled: ruledBlocksOf(table.columns.values()), restoring: true });
           }
@@ -2299,6 +2358,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: result.effects, origin: 'dashboard', request });
         },
       });
+      if (outcome.count === 0 && outcome.after === null) throw new ConflictError('Rows changed since the mutation — undo aborted.', 'CONFLICT', { code: 'UNDO_CONFLICT' });
       invalidateWidgetData(app, entry.connectionId, entry.tableId);
       await app.rbac.audit(request, {
         category: 'data',
@@ -2320,8 +2380,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       if (entry.action === 'delete') return entry.before.map((before) => ({ values: before }));
       if (entry.action === 'update') {
         const columns = undoColumns(entry);
-        return entry.before.map((before) => ({
-          match: pkOf(before),
+        return entry.before.map((before, i) => ({
+          // Found by the key the change left it: a change of the key itself is taken back too.
+          match: pkOf(entry.after[i] ?? before),
           values: Object.fromEntries(columns.map((c) => [c, before[c]])),
         }));
       }
@@ -2371,6 +2432,20 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       }
     }
 
+    /** Every child row an undo writes, as it stood and as the save left it. */
+    const imagesOf = (one: UndoChildren): { stored: Row }[] =>
+      [...(one.addedRows ?? []), ...one.removed, ...one.changed.flatMap(({ before, after }) => (after === undefined ? [before] : [before, after]))].map((stored) => ({ stored }));
+
+    /** The rows below a record an undo writes, as its entry holds them, for what they feed to be held in its place (`RowsBelow`). */
+    function undoneBelow(target: WriteTarget, table: ResolvedTable, children: readonly UndoChildren[]): RowsBelow[] {
+      return children.flatMap((one) => {
+        const resolution = resolveChild(target.view, table, one.relationId);
+        if (!resolution.ok) return [];
+        const { child } = resolution.child;
+        return [{ target: { ...target, table: child }, rows: () => Promise.resolve(imagesOf(one)) }, ...undoneBelow(target, child, one.nested ?? [])];
+      });
+    }
+
     /** Rows of one table an undo took away, put back or changed back. */
     interface UndoneRows {
       target: WriteTarget;
@@ -2409,6 +2484,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         if (!resolution.ok) continue;
         const child = resolution.child.child;
         const childTarget: WriteTarget = { ...target, db, table: child };
+        // What the rows fed besides the record, held before the first of them is written, as the save that wrote them held it.
+        const feeds = (tableRulesFor({ view: target.view, table: child })?.rollupsInto ?? []).some((rollup) => rollup.parent !== target.table.id);
+        if (feeds) await writes.holdAbove(childTarget, imagesOf(children), context);
         /*
          * Each child row goes back only while it is still as this write left
          * it — the conflict rule the parent follows — and through the child
@@ -2507,7 +2585,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
        * row somebody else was given since is not written by the one who had it.
        */
       rows: RowLimitContext | null = null,
-    ): Promise<{ restored: unknown[]; written: WrittenRow[]; changed: { pk: Row; before: Row | null; record: Row | null }[]; children: UndoneRows[] }> {
+    ): Promise<{ restored: unknown[]; written: WrittenRow[]; changed: { pk: Row; before: Row | null; record: Row | null; now?: Row | undefined }[]; children: UndoneRows[] }> {
       const { table } = target;
       const pkOf = (row: Row): Row => Object.fromEntries(entry.pkColumns.map((c) => [c, row[c]]));
       const conflict = (): never => {
@@ -2515,14 +2593,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           code: 'UNDO_CONFLICT',
         });
       };
-      const rules = tableRulesFor(target);
-      // Totals it feeds, or rows that follow it (an undone change of a stay's dates brings its extras back into step).
-      const settles = (rules?.rollupsInto?.length ?? 0) + (rules?.ownRollups?.length ?? 0) + (rules?.follows?.length ?? 0) > 0;
-      /** The rows as they stand once the undo has written them, for the totals they feed and for after hooks — read only when either needs them. */
+      /** The rows as they stand once the undo has written them, for the totals they feed, for after hooks and for whoever is told. */
       const standing: WrittenRow[] = [];
       const undo = async (tdb: Kysely<SourceDatabase>) => {
         const restored: unknown[] = [];
-        const written: { pk: Row; before: Row | null; record: Row | null }[] = [];
+        /** `now`: the row as the undo left it, once all it moves is settled. */
+        const written: { pk: Row; before: Row | null; record: Row | null; now?: Row | undefined }[] = [];
         const moved: UndoneRows[] = [];
         const theirs = async (pk: Row, action: RowAction): Promise<void> => {
           if (rows !== null && (await fetchVisible(rows, tdb, table, pk, action)) === undefined) conflict();
@@ -2547,14 +2623,15 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             const before = entry.before[i] as Row;
             const after = entry.after[i] as Row;
             const pk = pkOf(before);
-            const current = await undoing({ ...target, db: tdb }, pk, 'update', context, prepared[i]?.values);
+            const at = pkOf(after);
+            const current = await undoing({ ...target, db: tdb }, at, 'update', context, prepared[i]?.values);
             if (current === undefined || !rowsEqual(current, after, compareColumns)) conflict();
             const restoreValues =
               prepared[i]?.values ??
               uncheckedForUndo([Object.fromEntries(compareColumns.map((c) => [c, before[c]]))])[0]!;
             // A change of hands taken back makes its code again: the one handed on stops working with it.
             const renewed = renewForUndo(await writes.codeRules(target), restoreValues, current!, { table, rights: target.rights });
-            await withRenewRetry(tdb, target.dialect, renewed, (values) => updateRows(tdb, target.dialect, table, values as typeof restoreValues, pk));
+            await withRenewRetry(tdb, target.dialect, renewed, (values) => updateRows(tdb, target.dialect, table, values as typeof restoreValues, at));
             await undoLinks(tdb, target, entry, before, conflict, rows);
             await undoChildren(tdb, target, entry, context, conflict, moved);
             await theirs(pk, 'update');
@@ -2597,14 +2674,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       const outcome = await writes.inBatch(target, {
         rows: undoRows(entry).map((row) => (row.match === undefined ? { values: row.values } : { pk: row.match, values: row.values })),
         context,
+        below: undoneBelow(target, target.table, entry.children),
         run: async (tdb) => {
           const done = await undo(tdb);
-          // …and a consent column the log hears of (an undone tick is a tick taken back).
-          if (done.written.length > 0 && (settles || (await writes.wants('after', UNDO_WRITE[entry.action], target, context)) || (await writes.mirrors(target)))) {
-            for (const row of done.written) {
-              const record = row.record ?? (await fetchByPk(tdb, table, row.pk));
-              if (record !== undefined) standing.push({ record, before: row.before });
-            }
+          for (const row of done.written) {
+            const record = row.record ?? (await fetchByPk(tdb, table, row.pk));
+            if (record !== undefined) standing.push({ record, before: row.before, left: (now) => void (row.now = now) });
           }
           return done;
         },
@@ -2715,12 +2790,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 mapError: (error) => mapDbError(error, ctx.table),
                 ...withinReach(ctx, 'update'),
                 announce: async (result) => {
-                  await afterMutation(request, ctx, 'update', recordRef(ctx, pk), before, result.after ?? before);
+                  await afterMutation(request, ctx, 'update', recordRef(ctx, pk), result.before, result.after);
                   await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: result.effects, origin: 'dashboard', request });
                   await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: result.postings, origin: 'dashboard', request });
                 },
               });
-              stillThere(ctx, outcome.count, pk);
+              stillThere(ctx, outcome, pk);
               const told = postingAnswers(outcome.postings);
               results.push({ id, ok: true, ...(told === undefined ? {} : { postings: told }) });
             } catch (error) {
@@ -2826,7 +2901,6 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         const results: { id: unknown; ok: boolean; error?: string }[] = [];
         const beforeImages: Row[] = [];
-        const afterImages: Row[] = [];
         /*
          * O7 — a bulk write fires record triggers, per row, bounded by this
          * route's own 1,000-id cap. Collected inside the transaction and
@@ -2841,7 +2915,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
 
         // Written with the totals and the followers they move (`inBatch`).
         const written = (): Parameters<typeof writes.afterEach>[3] =>
-          events.map((event) => (action === 'delete' ? { record: event.before, before: null } : { record: event.after ?? event.before, before: event.before }));
+          events.map((event) => (action === 'delete' ? { record: event.before, before: null } : { record: event.after ?? event.before, before: event.before, left: (row) => void (event.after = row) }));
         const planned = live.map(({ pk, i }) => ({ pk, values: action === 'delete' ? undefined : prepared[i]?.values }));
         const changeRows = async (tdb: Kysely<SourceDatabase>): Promise<void> => {
           for (const [i, id] of request.body.ids.entries()) {
@@ -2864,15 +2938,19 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             }
             try {
               if (action === 'delete') {
-                await deleteRows(tdb, ctx.table, pk, undefined, { dialect: ctx.dialect, prepared: prepared[i]!.values }, released);
-                beforeImages.push(before);
-                events.push({ pk, before, after: null });
+                let gone = before;
+                const count = await deleteRows(tdb, ctx.table, pk, undefined, { dialect: ctx.dialect, prepared: prepared[i]!.values }, released, undefined, (row) => void (gone = row));
+                if (count === 0 && (await fetchByPk(tdb, ctx.table, pk)) === undefined) {
+                  results.push({ id, ok: false, error: 'NOT_FOUND' });
+                  continue;
+                }
+                beforeImages.push(gone);
+                events.push({ pk, before: gone, after: null });
               } else {
                 await updateRows(tdb, ctx.dialect, ctx.table, turn.values, pk);
                 const after = await fetchByPk(tdb, ctx.table, pk);
                 if (agrees !== null && after !== undefined) await agrees(tdb, after);
                 beforeImages.push(before);
-                if (after !== undefined) afterImages.push(after);
                 events.push({ pk, before, after: after ?? before });
                 effected.push(...(guardOf(turn.values)?.effected ?? []));
               }
@@ -2915,7 +2993,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 ctx,
                 action,
                 beforeImages,
-                afterImages,
+                action === 'delete' ? [] : events.map((event) => event.after ?? event.before),
                 action === 'update' && values !== null ? changedColumns(values, readied) : [],
                 trashedFileIds,
                 [],
@@ -3460,10 +3538,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               context,
               ...withinReach(ctx, 'update'),
               announce: async (result) => {
-                await afterMutation(request, ctx, 'update', recordRef(ctx, pk), before, result.after ?? before);
+                await afterMutation(request, ctx, 'update', recordRef(ctx, pk), result.before, result.after);
               },
             });
-            stillThere(ctx, outcome.count, pk);
+            stillThere(ctx, outcome, pk);
             const data = staffRow(ctx.dialect, outcome.after ?? before, ctx.readTable, ctx.unmasked);
             // The new code goes back only to a caller who may read the table: one who may only
             // change it made a new link, and is not handed it (nor any other code of the row).
@@ -3863,6 +3941,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           // Holding the series a number without gaps comes from, when the table has one.
           const rows = await writes.transaction(ctx.target, prepared.map((row) => row.values), async (trx) => {
             const tdb = trx as unknown as Kysely<SourceDatabase>;
+            await writes.holdAbove({ ...ctx.target, db: tdb }, prepared.map((row) => ({ values: row.values })), context);
             const written: Row[] = [];
             for (const [index, row] of prepared.entries()) {
               let made: Row;
@@ -3882,7 +3961,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               }
               written.push(made);
             }
-            return written;
+            // What the rows move above them and in their own totals, in this same save; then each row as all of it left it.
+            await writes.settle('create', { ...ctx.target, db: tdb }, written.map((record) => ({ record, before: null })), { context });
+            return await writes.stored({ ...ctx.target, db: tdb }, written);
           });
           // The parents the new rows moved (`moveOnCreate`): such a save offers no Undo.
           const moved = prepared.flatMap((row) => effectsOf(row.values));
@@ -3898,11 +3979,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             ctx.target,
             context,
             rows.map((record) => ({ record, before: null })),
+            { settled: true },
           );
           // Told once the new rows are settled into them.
           await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: moved, origin: 'dashboard', request });
-          // The reply is the row as stored, its own totals settled after the commit.
-          const [first] = (await writes.stored(ctx.target, rows.slice(0, 1))) as [Row];
+          const [first] = rows as [Row];
           return reply
             .status(201)
             .send({ data: staffRow(ctx.dialect, first, ctx.readTable, ctx.unmasked), undoToken, created: rows.length });
@@ -4066,8 +4147,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const childEffects: EffectWritten[] = [];
         const numbered = children.map((requested) => ({ target: childTargetOf(ctx, requested.child, ctx.db), row: {} }));
         const agrees = await recordAgrees(ctx);
-        let inserted = await writes.transaction(ctx.target, [prepared.values], async (trx) => {
+        const inserted = await writes.transaction(ctx.target, [prepared.values], async (trx) => {
           const tdb = trx as unknown as Kysely<SourceDatabase>;
+          await writes.holdAbove({ ...ctx.target, db: tdb }, [{ values: prepared.values }], context, belowOf(ctx, children, null));
           const row = await (async () => {
             try {
               const made = await insertRow(tdb, ctx.dialect, ctx.table, prepared.values);
@@ -4104,6 +4186,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             await sealRows(tdb, ctx.table, key, sealsOf(prepared.values), writeSeals);
             made = (await fetchByPk(tdb, ctx.table, key)) ?? row;
           }
+          // What the record moves above it and in its own totals, in this same save; then the record as all of it left it.
+          await writes.settle('create', { ...ctx.target, db: tdb }, [{ record: made, before: null }], { context });
+          made = (await writes.stored({ ...ctx.target, db: tdb }, [made]))[0] ?? made;
           // What the record agrees to be, on the row as written.
           if (agrees !== null) await agrees(tdb, made);
           return made;
@@ -4118,11 +4203,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         await tellChildMentions(request, ctx, childEvents);
         await tellChildRows(request, ctx, childEvents);
         await auditLinks(request, ctx, recordRef(ctx, pk), written);
-        await writes.afterEach('create', ctx.target, context, [{ record: inserted, before: null }]);
+        await writes.afterEach('create', ctx.target, context, [{ record: inserted, before: null }], { settled: true });
         // Told once the new row is settled into them.
         await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: moved, origin: 'dashboard', request });
-        // The reply is the row as stored, its own totals settled after the commit.
-        inserted = (await writes.stored(ctx.target, [inserted]))[0] ?? inserted;
         const once = onceFor(ctx.connectionId, request.user?.id ?? null, [{ table: ctx.table, row: inserted }]);
         return reply.status(201).send({ data: staffRow(ctx.dialect, inserted, ctx.readTable, ctx.unmasked), undoToken, ...(once === undefined ? {} : { once }) });
       },
@@ -4407,15 +4490,17 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           ...priced,
           ...withinReach(ctx, 'update'),
           announce: async (result) => {
+            // As the save found the row and left it: another save may have been in between since it was read above.
+            const was = result.before ?? before;
             const after = result.after ?? before;
-            if (result.postings === undefined && !pricedBy(result.adjusted)) undoToken = await issueUndo(request, ctx, 'update', [before], [after], Object.keys(result.values), [], [], [], result.effects ?? []);
-            await afterMutation(request, ctx, 'update', recordRef(ctx, pk), before, after);
+            if (result.postings === undefined && !pricedBy(result.adjusted)) undoToken = await issueUndo(request, ctx, 'update', [was], [after], Object.keys(result.values), [], [], [], result.effects ?? []);
+            await afterMutation(request, ctx, 'update', recordRef(ctx, pk), was, after);
             // The rows this move moved too (a room turned to cleaning), as changes of their own.
             await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: result.effects, origin: 'dashboard', request });
             await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: result.postings, origin: 'dashboard', request });
           },
         });
-        stillThere(ctx, outcome.count, pk);
+        stillThere(ctx, outcome, pk);
         // Masked columns may be written but are never echoed back.
         const told = postingAnswers(outcome.postings);
         return { data: await unreadCodesOut(request, ctx, staffRow(ctx.dialect, outcome.after ?? before, ctx.readTable, ctx.unmasked), before, outcome.after), undoToken, ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings)) };
@@ -4444,6 +4529,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           let childEvents: ChildEvent[] = [];
           let childEffects: EffectWritten[] = [];
           let childCarried: EffectWritten[] = [];
+          const seen = await linesSeen(ctx, children, before);
           const outcome = await writes.update({
             target: { ...ctx.target, timezone },
             pk,
@@ -4456,6 +4542,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             ...priced,
             ...withinReach(ctx, 'update'),
             children: {
+              above: belowOf(ctx, children, before),
               // Each row as it will stand: a new one under this record, a changed one over what it holds now (read without a lock; the judge checks it again).
               names: async () => {
                 const rows: LockNameRow[] = [];
@@ -4479,8 +4566,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 childEffects = [];
                 childCarried = [];
                 const judged: JudgedRow[] = [];
-                for (const requested of children) {
-                  const undo = await applyChildren(ctx, db, requested, after[requested.child.parentKeyColumn], context, { events: childEvents, effects: childEffects, judged: true, carried: childCarried });
+                for (const [i, requested] of children.entries()) {
+                  const { parentKeyColumn } = requested.child;
+                  const undo = await applyChildren(ctx, db, requested, after[parentKeyColumn], context, { existing: sameValue(after[parentKeyColumn], before[parentKeyColumn]) ? seen[i] : undefined, events: childEvents, effects: childEffects, judged: true, carried: childCarried });
                   childWrites.push(undo);
                   const target = { ...childTargetOf(ctx, requested.child, db), timezone };
                   for (const [i, key] of undo.added.entries()) judged.push({ target, pk: key, row: undo.addedRows![i]!, before: null });
@@ -4492,10 +4580,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               },
             },
             announce: async (result) => {
+              const was = result.before ?? before;
               const after = result.after ?? before;
               // A hand-over that carried rows has no undo: no move back would take them back.
-              if (result.postings === undefined && !pricedBy(result.adjusted) && carried.length === 0) undoToken = await issueUndo(request, ctx, 'update', [before], [after], Object.keys(result.values), [], [], childWrites, [...(result.effects ?? []), ...childEffects]);
-              await afterMutation(request, ctx, 'update', recordRef(ctx, pk), before, after);
+              if (result.postings === undefined && !pricedBy(result.adjusted) && carried.length === 0) undoToken = await issueUndo(request, ctx, 'update', [was], [after], Object.keys(result.values), [], [], childWrites, [...(result.effects ?? []), ...childEffects]);
+              await afterMutation(request, ctx, 'update', recordRef(ctx, pk), was, after);
               await announceCarried(request, ctx, context, childCarried);
               for (const event of childEvents) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
               await keepChildRemovals(request, ctx, childEvents);
@@ -4506,8 +4595,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: result.postings, origin: 'dashboard', request });
             },
           });
-          stillThere(ctx, outcome.count, pk);
-          const stored = (await writes.stored(ctx.target, [outcome.after ?? before]))[0] ?? before;
+          stillThere(ctx, outcome, pk);
+          const stored = outcome.after ?? before;
           const told = postingAnswers(outcome.postings);
           return { data: await unreadCodesOut(request, ctx, staffRow(ctx.dialect, stored, ctx.readTable, ctx.unmasked), before, stored), undoToken, ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings)) };
         }
@@ -4539,35 +4628,48 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       }));
       /** The record as the change found it. */
       let stood = before;
-      let after = await writes.transaction(ctx.target, [], async (trx) => {
+      const seen = await linesSeen(ctx, children, before);
+      const after = await writes.transaction(ctx.target, [], async (trx) => {
         const tdb = trx as unknown as Kysely<SourceDatabase>;
+        await writes.holdAbove({ ...ctx.target, db: tdb }, [{ pk, values: prepared.values }], context, belowOf(ctx, children, before, seen));
+        let at = pk;
         if (Object.keys(prepared.values).length > 0) {
           let count = 0;
+          let held: Row | undefined;
           try {
             // Read again holding it, and what the change works out worked out from it: another save may have been in between.
             const turn = await heldRow(ctx, tdb, { action: 'update', pk, values: prepared.values, context });
-            stood = turn.before ?? before;
+            held = turn.before;
+            stood = held ?? before;
             count = await updateRows(tdb, ctx.dialect, ctx.table, turn.values, pk, rowRefinement(ctx.rows, ctx.db, ctx.table, 'update') as never);
+            if (count > 0) at = keyAfter(pk, turn.values);
           } catch (error) {
             mapDbError(error, ctx.table);
           }
-          // Handed to somebody else since it was read: nothing was written, and nothing below is.
-          stillThere(ctx, count, pk);
+          // Gone, or handed to somebody else, since it was read: nothing was written, and nothing below is.
+          stillThere(ctx, { count, after: held }, pk);
           effected.push(...effectsOf(prepared.values));
-        } else if (ctx.rows !== null && (await startRow(ctx, pk, 'update', tdb)) === undefined) {
+        } else {
           // Only links or child rows change: the record itself is asked again, inside the transaction that changes them.
-          throw new NotFoundError('Record not found.', { pk });
+          if (ctx.rows !== null && (await startRow(ctx, pk, 'update', tdb)) === undefined) throw new NotFoundError('Record not found.', { pk });
+          // …and held, as its own change holds it: its totals move with the rows under it.
+          const turn = await heldRow(ctx, tdb, { action: 'update', pk, values: prepared.values, context });
+          if (turn.before === undefined) throw new NotFoundError('Record not found.', { pk });
+          stood = turn.before;
         }
-        const row = (await fetchByPk(tdb, ctx.table, pk)) ?? before;
+        const row = (await fetchByPk(tdb, ctx.table, at)) ?? before;
         for (const requested of links) {
           written.push(await applyLinks(ctx, tdb, requested, row[requested.link.ownKeyColumn], context));
         }
-        for (const requested of children) {
+        for (const [i, requested] of children.entries()) {
+          const { parentKeyColumn } = requested.child;
           // The DIFF is taken inside the transaction, against the rows that
           // are really there — the same rule links follow, for the same
           // reason: what was there when the dialog opened is not evidence.
           childWrites.push(
-            await applyChildren(ctx, tdb, requested, row[requested.child.parentKeyColumn], context, {
+            await applyChildren(ctx, tdb, requested, row[parentKeyColumn], context, {
+              // (A save that changes what its rows point at reads them again: they followed.)
+              existing: sameValue(row[parentKeyColumn], before[parentKeyColumn]) ? seen[i] : undefined,
               events: childEvents,
               effects: effected,
               carried: childCarried,
@@ -4575,9 +4677,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           );
         }
         // A fingerprint covers the child rows this same save wrote: sealed again, last.
-        if (children.length > 0) await sealRows(tdb, ctx.table, pk, sealsOf(prepared.values), writeSeals);
-        // As its children left it (a total over them has moved).
-        const changed = children.length === 0 ? row : ((await fetchByPk(tdb, ctx.table, pk)) ?? row);
+        if (children.length > 0) await sealRows(tdb, ctx.table, at, sealsOf(prepared.values), writeSeals);
+        // What the change moves above it and in its own totals, in this same save; then the record as all of it left it.
+        await writes.settle('update', { ...ctx.target, db: tdb }, [{ record: row, before: stood }], { context });
+        const changed = (await fetchByPk(tdb, ctx.table, at)) ?? row;
         if (agrees !== null) await agrees(tdb, changed);
         return changed;
       }, numbered);
@@ -4605,10 +4708,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       await tellChildMentions(request, ctx, childEvents);
       await tellChildRows(request, ctx, childEvents);
       await auditLinks(request, ctx, recordRef(ctx, pk), written);
-      await writes.afterEach('update', ctx.target, context, [{ record: after, before: stood }]);
+      await writes.afterEach('update', ctx.target, context, [{ record: after, before: stood }], { settled: true });
       // The rows the record's and its child rows' moves moved too, as changes of their own: told once the record is settled into them.
       await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: effected, origin: 'dashboard', request });
-      after = (await writes.stored(ctx.target, [after]))[0] ?? after;
       return { data: await unreadCodesOut(request, ctx, staffRow(ctx.dialect, after, ctx.readTable, ctx.unmasked), before, after), undoToken };
     }
 
@@ -4717,20 +4819,22 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           ...withinReach(ctx, 'delete'),
           // A DELETE that matched nothing (somebody else's landed first) announces nothing: no file to the bin, no Undo.
           skipIfNone: true,
-          announce: async (_count, _before, adjusted) => {
+          announce: async (_count, held, adjusted) => {
             asked = adjusted;
+            // As the delete found it: what is told, logged and brought back is the row that went.
+            const gone = held ?? before;
             const entity = recordRef(ctx, pk);
             // The record is gone; its files go with it — sidecar
             // attachments AND anything its file columns named. Trashed, not
             // deleted, so the 60 s undo below can put them back and the
             // retention sweep owns the bytes.
-            const trashedFileIds = await trashRecordFiles(ctx, entity, before);
+            const trashedFileIds = await trashRecordFiles(ctx, entity, gone);
             // A line taken off an order moved its price: no Undo, as for any save that did.
-            if (!pricedBy(adjusted)) undoToken = await issueUndo(request, ctx, 'delete', [before], [], [], trashedFileIds);
-            await afterMutation(request, ctx, 'delete', entity, before, null, reason);
+            if (!pricedBy(adjusted)) undoToken = await issueUndo(request, ctx, 'delete', [gone], [], [], trashedFileIds);
+            await afterMutation(request, ctx, 'delete', entity, gone, null, reason);
           },
         });
-        stillThere(ctx, removed, pk);
+        if (removed === 0) stillThere(ctx, { count: 0, after: await fetchByPk(ctx.db, ctx.table, pk) }, pk);
         return { data: staffRow(ctx.dialect, before, ctx.readTable, ctx.unmasked), undoToken, ...(await pricedAs(request, ctx, asked)) };
       },
     );

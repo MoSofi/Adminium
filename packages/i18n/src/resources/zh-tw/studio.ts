@@ -230,7 +230,9 @@ export default {
       "worn": "{shop} 正在使用此外觀。",
       "off": "已為 {shop} 關閉：商店顯示其自身的樣式。",
       "refused": "未在 {shop} 上顯示：在外觀修正並重新上傳之前，商店顯示其自身的樣式。",
-      "more": "另有 {n} 項"
+      "more": "另有 {n} 項",
+      "use": "用於 {shop}",
+      "useFailed": "無法用於該商店：{reason}"
     },
     "skins": {
       "fits": "適用於此伺服器上的 {app}",
@@ -1150,7 +1152,9 @@ export default {
         "link": "開啟附加元件"
       },
       "addOnsSubtitle": "檢查此版本需要的附加元件。",
-      "widerSubtitle": "檢查此版本向訪客顯示的內容。"
+      "widerSubtitle": "檢查此版本向訪客顯示的內容。",
+      "refused": "暫時無法安裝此版本",
+      "refusedHold": "暫時無法安裝此版本。原因見上方。"
     },
     "veto": {
       "title": "此部署無法線上瀏覽",
@@ -1320,6 +1324,9 @@ export default {
         "title": "將 {app} 安裝到另一個資料庫",
         "body": "{app} {version} 已安裝在 {databases} 上。每個資料庫都可以有自己的一份。"
       }
+    },
+    "problem": {
+      "people": "{app} 會把人員的姓名和地址交給 {addOn}，而這個版本的 {addOn} 無法再將其刪除。請先更新 {addOn}，或中斷它與 {app} 的連接。"
     }
   },
   "hub": {
@@ -4679,6 +4686,7 @@ export default {
     "alsoUsedBy": "{apps} 也在使用",
     "block": {
       "download": "請先下載 {addOn}：它在附加元件目錄中，尚未在此伺服器上。",
+      "leftBehind": "請勾選 {addOn}，讓它一併更新：這裡的版本無法刪除 {app} 現在交給它的個人資料。",
       "noVersion": "{app} 需要 {addOn} {version}，但這裡沒有這樣的版本。",
       "problem": "無法隨 {app} 安裝 {addOn}。原因見其所在列。",
       "tooOld": "{app} 需要 {addOn} {version}。",
@@ -6022,14 +6030,17 @@ export default {
         "heldValues": "{label} 中有 {count, plural, other {# 個套票、禮品卡或儲值}}仍有餘額，持有人可繼續使用。",
         "heldValuesKept": "用完或到期後，其姓名和地址將被移除。",
         "memberships": "{label} 中有 {count, plural, other {# 個進行中的會員資格}}，連同會員所在列一併保留，直到已付費期間結束。屆時將取消，並通知會員。",
-        "membershipsKept": "會員資格結束後，其姓名和地址將被移除。",
+        "membershipsKept": "會員資格結束後，其中的地址將被移除。",
         "heldIn": "{label} 中 {count} 項",
         "heldMany": "仍有餘額的套餐、卡或儲值，以便持有人使用：{list}。",
         "heldManyKept": "每一項用完或到期後，姓名和地址即被移除。",
         "otherAddress": "在其收信地址下：{list}。此人從未用該地址登入，因此不包括在內。請也搜尋該地址。",
         "otherNumber": "帶有此人的號碼但沒有地址：{list}。可能是其他人，因此不包括在內。請也搜尋該號碼。",
         "other": "{count, plural, =0 {其他項目。} other {# 個其他項目。}}",
-        "lawOther": "{label} 中的 {count, plural, other {# 列}}，因為法律要求保留。"
+        "lawOther": "{label} 中的 {count, plural, other {# 列}}，因為法律要求保留。",
+        "membershipsLinked": "{label} 中有 {count, plural, other {# 個進行中的會員資格}}，保留到已付費期間結束。屆時將取消，並向其中登記的地址發送訊息。",
+        "membershipsAddress": "此人自己的記錄現在就會清空。只有會員資格上的地址會保留到其結束。",
+        "membershipsPayer": "此人自己的記錄現在就會清空。會員資格上的地址屬於付費人，會保留。"
       },
       "mismatch": "地址不一致。請重新輸入。",
       "nameMismatch": "姓名不一致。請重新輸入。",
@@ -6061,7 +6072,8 @@ export default {
         "open": "此人還有 {count, plural, other {# 個請求}}未關閉：{codes}。清除之後就沒有可以回覆的地址了。",
         "mailbox": "此人的 {count, plural, other {# 封電子郵件}}仍保留在信箱 {mailbox} 中。請自行在那裡刪除。",
         "notes": "其請求中的 {count, plural, other {# 則內部備註}}可能提到此人。請通讀並刪除與其有關的內容。"
-      }
+      },
+      "leftColumn": "{table}：{column}"
     },
     "title": "隱私與公開頁面",
     "tab": {

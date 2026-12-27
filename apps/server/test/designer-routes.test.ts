@@ -312,7 +312,7 @@ describe.skipIf(!canBuildSides)('Adminium Designer’s routes', { timeout: 120_0
 
     // The app is installed from the folder, and "Your apps" lists it.
     const apps = (await client.call('GET', '/api/v1/designer/sessions')).body['apps'] as { key: string; sessionId: string }[];
-    expect(apps).toEqual([expect.objectContaining({ key: 'repair-desk', name: 'Repair desk', sessionId: session.id })]);
+    expect(apps).toEqual([expect.objectContaining({ key: 'repair-desk', name: 'Repair desk', sessionId: session.id, site: false })]);
     expect((await client.call('GET', '/api/v1/apps')).body).toMatchObject({ apps: [expect.objectContaining({ key: 'repair-desk' })] });
 
     // The catch-up read after the last event is empty, and says where it is.

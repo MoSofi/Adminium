@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * A PERSON'S DOWNLOAD WRITTEN AS IT IS MADE: the files it holds read one at a
- * time, each written out before the next is read, and the .zip the same as
- * the one made whole.
+ * time, each written out before the next is read; one whose bytes are gone
+ * left out, and the rest still there.
  */
 import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
-import { personZip, writePersonZip } from '../src/privacy/export.js';
+import { writePersonZip } from '../src/privacy/export.js';
 import type { PersonFound } from '../src/privacy/sources.js';
 
 const found = { address: 'marta@lumen.example', person: null, sources: [{ id: 'people-contacts', rows: [{ name: 'Marta Kovac' }] }], lawLinked: [], classLinked: [], running: [], loggedRows: [], parcelRows: [] } as unknown as PersonFound;
@@ -39,9 +39,15 @@ describe('a person’s download, written as it is made', () => {
     expect(at[1]!).toBeGreaterThan(at[0]!);
     expect(at[2]!).toBeGreaterThan(at[1]!);
     const zip = unzipSync(new Uint8Array(Buffer.concat(written)));
-    const whole = unzipSync(personZip(found, Date.UTC(2026, 11, 1), [{ id: 'desk-tickets', rows: [{ code: 'T-1' }] }], []));
-    for (const name of Object.keys(whole)) expect(strFromU8(zip[name]!), name).toBe(strFromU8(whole[name]!));
+    expect(Object.keys(zip).sort()).toEqual(['desk-files/a.bin', 'desk-files/b.bin', 'desk-files/c.bin', 'desk-tickets.csv', 'desk-tickets.json', 'people-contacts.csv', 'people-contacts.json']);
+    expect(JSON.parse(strFromU8(zip['people-contacts.json']!))).toEqual([{ name: 'Marta Kovac' }]);
     expect(zip['desk-files/b.bin']).toEqual(new Uint8Array(1024).fill('b'.charCodeAt(0)));
+  });
+
+  it('leaves out a file that reads as nothing, and writes the rest', async () => {
+    const written: Buffer[] = [];
+    await writePersonZip(found, Date.now(), [], [{ path: 'files/gone.png', read: async () => null }, { path: 'files/here.png', read: async () => new Uint8Array([1]) }], { write: async (chunk) => void written.push(Buffer.from(chunk)) });
+    expect(Object.keys(unzipSync(new Uint8Array(Buffer.concat(written)))).sort()).toEqual(['files/here.png', 'people-contacts.csv', 'people-contacts.json']);
   });
 
   it('stops at a file that cannot be read, and writes nothing after it', async () => {

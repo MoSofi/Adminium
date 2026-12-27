@@ -150,13 +150,41 @@ export async function customersOf(deps: Pick<MembershipPrivacyDeps, 'sources'>, 
   return link?.to.tableId ?? null;
 }
 
+/** Live memberships of one member table, as the erase preview says they stay. */
+export interface LiveMembers {
+  connectionId: string;
+  table: string;
+  count: number;
+  app?: string | undefined;
+  label?: string | undefined;
+  /** The table their person's own row is in, where a membership only links to it: that row is not kept. */
+  person?: string | undefined;
+  /** Somebody else pays: the address on the membership is theirs. */
+  paidByOther?: true | undefined;
+}
+
 /** What the erase preview says stays: live memberships, per member table. */
-export async function liveMembershipsOf(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null, rows: readonly PersonRow[] = [], who?: MembersOf): Promise<{ connectionId: string; table: string; count: number }[]> {
-  const counts = new Map<string, { connectionId: string; table: string; count: number }>();
-  for (const { membership } of [...(await heldBy(deps, address, apps, who)), ...(await heldForOthers(deps, rows, apps))]) {
+export async function liveMembershipsOf(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null, rows: readonly PersonRow[] = [], who?: MembersOf): Promise<LiveMembers[]> {
+  const counts = new Map<string, LiveMembers>();
+  const theirs = (await heldBy(deps, address, apps, who)).map((held) => ({ ...held, other: false }));
+  const others = (await heldForOthers(deps, rows, apps)).map((held) => ({ ...held, other: true }));
+  for (const { membership, settings, entry, other } of [...theirs, ...others]) {
     if (membership.status === 'ended') continue;
-    const key = `${membership.connectionId}\u0000${membership.membersTable}`;
-    const one = counts.get(key) ?? { connectionId: membership.connectionId, table: membership.membersTable, count: 0 };
+    const key = `${membership.connectionId}\u0000${membership.membersTable}\u0000${String(other)}`;
+    let one = counts.get(key);
+    if (one === undefined) {
+      const members = (await deps.sources.table(membership.connectionId, membership.membersTable))?.table;
+      const person = await customersOf(deps, membership.connectionId, entry);
+      one = {
+        connectionId: membership.connectionId,
+        table: membership.membersTable,
+        count: 0,
+        app: settings.appKey,
+        ...(members === undefined ? {} : { label: members.table.label ?? members.name }),
+        ...(person === null || person === members?.id ? {} : { person }),
+        ...(other ? { paidByOther: true as const } : {}),
+      };
+    }
     one.count += 1;
     counts.set(key, one);
   }

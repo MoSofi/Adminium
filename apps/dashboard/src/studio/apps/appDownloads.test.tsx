@@ -1106,6 +1106,57 @@ describe('checking a new version and renaming to the prefix', () => {
     expect(posted('/api/v1/apps/clinic/update')).toHaveLength(0);
   });
 
+  it('says why Update stays off when the plan refuses and no card says it', async () => {
+    catalog = {
+      apps: [row({ version: '0.1.1', source: 'disk', state: 'installed', installed: true, updateTo: '0.1.2', updateStaged: true })],
+      catalogFetchedAt: 1,
+      onlineEnabled: true,
+    };
+    plan = {
+      ...contextPlan({ action: 'reuse', class: 'own-leftover', offers: ['reuse'] }),
+      checksum: 'f'.repeat(64),
+      installable: false,
+      problems: [
+        { code: 'PEOPLE_NOT_REACHED', table: 'clinic', message: 'server words', addOn: 'Deliveries' },
+        { code: 'ROLE_INVALID', table: 'desk', message: 'The role "desk" names a page this version does not have.' },
+      ],
+      addOns: [outdatedAddOn()],
+    };
+    await renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('This version can’t be installed yet')).toBeTruthy();
+    expect(within(dialog).getByText(/^clinic gives Deliveries people’s names and addresses, and this version of Deliveries can’t delete them again\./)).toBeTruthy();
+    expect(within(dialog).getByText('The role "desk" names a page this version does not have.')).toBeTruthy();
+    const update = within(dialog).getByRole('button', { name: 'Update' });
+    expect(update.hasAttribute('disabled')).toBe(true);
+    expect(document.getElementById(update.getAttribute('aria-describedby') ?? '')?.textContent).toBe('This version can’t be installed yet. The reason is above.');
+  });
+
+  it('holds Update while a connected add-on would stay behind with people it can’t delete', async () => {
+    catalog = {
+      apps: [row({ version: '0.1.1', source: 'disk', state: 'installed', installed: true, updateTo: '0.1.2', updateStaged: true })],
+      catalogFetchedAt: 1,
+      onlineEnabled: true,
+    };
+    plan = {
+      ...contextPlan({ action: 'reuse', class: 'own-leftover', offers: ['reuse'] }),
+      checksum: 'a'.repeat(64),
+      installable: true,
+      problems: [],
+      addOns: [outdatedAddOn({ need: 'suggests', checked: false, leftBehind: { code: 'PEOPLE_NOT_REACHED', message: 'server words' } })],
+    };
+    await renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Tick Invoices, so it is updated too: its version here can’t delete the personal data clinic now gives it.')).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Update' }).hasAttribute('disabled')).toBe(true);
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Invoices' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Update' }));
+    expect(await screen.findByText('clinic updated to v0.1.2')).toBeTruthy();
+    expect(posted('/api/v1/apps/clinic/update')[0]?.body).toMatchObject({ addOns: [{ key: 'invoicing', version: '1.0.26', update: true }] });
+  });
+
   it('lists the endpoints a new version would show visitors more through, and updates only once allowed', async () => {
     catalog = {
       apps: [row({ version: '0.1.1', source: 'disk', state: 'installed', installed: true, updateTo: '0.1.2', updateStaged: true })],

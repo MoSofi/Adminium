@@ -25,13 +25,16 @@
  *
  * On every engine this run can reach.
  */
-import { auditRepo, filesRepo, newId, type StoredFile } from '@adminium/meta';
+import { auditRepo, filesRepo, newId, privacyExportsRepo, type StoredFile } from '@adminium/meta';
+import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { sealAddress } from '../src/consent/keys.js';
 import { createConsentService } from '../src/consent/service.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import type { FileStore } from '../src/files/store.js';
 import { erasePerson, previewErasure, type EraseDeps } from '../src/privacy/erase.js';
+import { personHash, runPrivacyExport, type PrivacyExportDeps } from '../src/privacy/export.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { addOnHarness, appManifest, type Harness } from './app-add-ons.helpers.js';
 import { TEST_SECRET } from './helpers.js';
@@ -166,6 +169,28 @@ describe.each(LEGS)("a copy's files in the bin, erased with the person — %s", 
     expect(counted.keys).toEqual(theirs);
     expect(counted.listed).toBe(6);
     expect(counted.goes).toBe(counted.listed);
+  });
+
+  it.skipIf(!available)('hands them over in her download, and says so of one whose bytes are gone', async () => {
+    const at = Date.now();
+    const lost = await keep('lost', 'shop_customers', 1);
+    await storage.remove(files['lost']!);
+    const row = await privacyExportsRepo(h.meta).create({ requestedBy: h.owner.id, address: await personHash(h.meta, TEST_SECRET, MARTA) }, at);
+    expect(await runPrivacyExport({ exportId: row.id, userId: h.owner.id, address: sealAddress(TEST_SECRET, MARTA) }, deps as PrivacyExportDeps)).toBe('ready');
+    const made = (await filesRepo(h.meta).findById((await privacyExportsRepo(h.meta).findById(row.id))!.fileId!))!;
+    const parts: Buffer[] = [];
+    for await (const part of await storage.read(made)) parts.push(Buffer.from(part as Uint8Array));
+    const zip = unzipSync(new Uint8Array(Buffer.concat(parts)));
+    const theirs = ['ownold', 'ownnew', 'proofold', 'proofnew', 'quotepicold', 'quotepic'];
+    const listed = JSON.parse(strFromU8(zip['files.json']!)) as { id: string; file: string | null; whyNot: string | null }[];
+    for (const name of theirs) {
+      const line = listed.find((one) => one.id === files[name]!.id)!;
+      expect(line, name).toMatchObject({ file: `files/${files[name]!.id}-${name}.pdf`, whyNot: null });
+      expect(strFromU8(zip[line.file!]!), name).toBe(`%PDF ${name}`);
+    }
+    expect(listed.find((one) => one.id === lost)).toMatchObject({ file: null, whyNot: expect.stringContaining('could not be read') });
+    expect(Object.keys(zip).filter((name) => name.startsWith('files/'))).toHaveLength(theirs.length);
+    await filesRepo(h.meta).purge(lost);
   });
 
   it.skipIf(!available)('leaves out a file of her row that somebody else\'s row names as well', async () => {

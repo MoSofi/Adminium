@@ -233,9 +233,9 @@ export function createConsentService(deps: ConsentServiceDeps): ConsentService {
       return 'added';
     },
 
-    async applyToColumn(target, event) {
+    async applyToColumn(target, event, told) {
       if (deps.tables === undefined) throw new Error('The consent service was built without the source tables: it cannot write a column.');
-      return applyConsentToColumn(meta, deps.tables, target, event);
+      return applyConsentToColumn(meta, deps.tables, target, event, told);
     },
 
     stop: {

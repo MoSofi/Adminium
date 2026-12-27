@@ -410,15 +410,15 @@ for (const [dialect, available] of LEGS) {
       const { db: watch } = await (await h.twin()).manager.data(h.connectionId);
       const second = await writerFor(await h.twin());
       const table = h.real('events');
-      /** The writers at their UPDATE, waiting on the held row — read on a connection of its own. */
+      /** The writers waiting for the held row, to change it — read on a connection of its own. */
       const waiting = async (): Promise<number> => {
         const query =
           dialect === 'postgres'
             ? sql<{ n: number }>`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`
-            : sql<{ n: number }>`select count(*) as n from information_schema.processlist where db = database() and command = 'Query' and info like 'update %'`;
+            : sql<{ n: number }>`select count(*) as n from information_schema.processlist where db = database() and command = 'Query' and (info like 'update %' or info like '%for update')`;
         return Number((await query.execute(watch)).rows[0]?.n ?? 0);
       };
-      /** Both writes read the row as it is, then wait at their UPDATE while a third connection holds it. */
+      /** Both writes read the row as it is, then wait for it while a third connection holds it. */
       const race = async (a: Record<string, unknown>, b: Record<string, unknown>) => {
         const made = await w.create('events', { kind: 'office', person_id: ann['id'] });
         let settled: Promise<PromiseSettledResult<unknown>[]> | undefined;
@@ -427,7 +427,7 @@ for (const [dialect, available] of LEGS) {
           settled = Promise.allSettled([w.update('events', made['id'], a), second.update('events', made['id'], b)]);
           const deadline = Date.now() + 10_000;
           while ((await waiting()) < 2) {
-            if (Date.now() > deadline) throw new Error('the two writers never reached their UPDATE');
+            if (Date.now() > deadline) throw new Error('the two writers never came to wait for the row');
             await new Promise((resolve) => setTimeout(resolve, 20));
           }
         });

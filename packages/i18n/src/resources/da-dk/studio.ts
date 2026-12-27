@@ -230,7 +230,9 @@ export default {
       "worn": "{shop} bruger dette skin.",
       "off": "Slået fra for {shop}: butikken viser sit eget udseende.",
       "refused": "Vises ikke i {shop}: butikken viser sit eget udseende, indtil skinnet er rettet og uploadet igen.",
-      "more": "og {n} mere"
+      "more": "og {n} mere",
+      "use": "Brug på {shop}",
+      "useFailed": "Det kunne ikke bruges på den butik: {reason}"
     },
     "skins": {
       "fits": "Passer til {app} på denne server",
@@ -1150,7 +1152,9 @@ export default {
         "link": "Åbn Tilføjelser"
       },
       "addOnsSubtitle": "Tjek de tilføjelser, denne version har brug for.",
-      "widerSubtitle": "Tjek, hvad denne version viser besøgende."
+      "widerSubtitle": "Tjek, hvad denne version viser besøgende.",
+      "refused": "Denne version kan ikke installeres endnu",
+      "refusedHold": "Denne version kan ikke installeres endnu. Grunden står ovenfor."
     },
     "veto": {
       "title": "Denne installation kan ikke gennemse online",
@@ -1320,6 +1324,9 @@ export default {
         "title": "Installér {app} på en anden database",
         "body": "{app} {version} er installeret på {databases}. Hver database kan have sin egen kopi."
       }
+    },
+    "problem": {
+      "people": "{app} giver {addOn} personers navne og adresser, og denne version af {addOn} kan ikke slette dem igen. Opdater {addOn} først, eller afbryd den fra {app}."
     }
   },
   "hub": {
@@ -4679,6 +4686,7 @@ export default {
     "alsoUsedBy": "Bruges også af {apps}",
     "block": {
       "download": "Download {addOn} først: den findes i tilføjelseskataloget, men ikke på denne server endnu.",
+      "leftBehind": "Sæt flueben ved {addOn}, så den også opdateres: versionen her kan ikke slette de personoplysninger, som {app} nu giver den.",
       "noVersion": "{app} har brug for {addOn} {version}, og ingen sådan version er tilgængelig her.",
       "problem": "{addOn} kan ikke installeres sammen med {app}. Dens række siger hvorfor.",
       "tooOld": "{app} har brug for {addOn} {version}.",
@@ -6022,14 +6030,17 @@ export default {
         "heldValues": "{count, plural, one {# pakke, gavekort eller tilgodehavende} other {# pakker, gavekort eller tilgodehavender}} i {label} med en saldo, så indehaveren kan bruge det.",
         "heldValuesKept": "Navn og adresse fjernes, når det er brugt op eller udløbet.",
         "memberships": "{count, plural, one {# aktivt medlemskab} other {# aktive medlemskaber}} i {label} med medlemmets række, så det løber til slutningen af den betalte periode. Det opsiges dér, og medlemmet får besked.",
-        "membershipsKept": "Navn og adresse fjernes, når medlemskabet er slut.",
+        "membershipsKept": "Adressen på det fjernes, når medlemskabet er slut.",
         "heldIn": "{count} i {label}",
         "heldMany": "Pakker, kort eller tilgodehavender med en saldo, så indehaveren kan bruge dem: {list}.",
         "heldManyKept": "Navn og adresse fjernes, når hver enkelt er brugt op eller udløbet.",
         "otherAddress": "Under adressen, som personens post går til: {list}. Personen har aldrig logget ind med den, så det tages ikke med. Søg også efter den adresse.",
         "otherNumber": "Med et af personens numre og uden adresse: {list}. Det kan være en anden, så det tages ikke med. Søg også efter det nummer.",
         "other": "{count, plural, =0 {Andre poster.} one {# anden post.} other {# andre poster.}}",
-        "lawOther": "{count, plural, one {# række} other {# rækker}} i {label}, fordi loven kræver dem."
+        "lawOther": "{count, plural, one {# række} other {# rækker}} i {label}, fordi loven kræver dem.",
+        "membershipsLinked": "{count, plural, one {# aktivt medlemskab} other {# aktive medlemskaber}} i {label} til slutningen af den betalte periode. Det opsiges dér, og der sendes en besked til adressen på det.",
+        "membershipsAddress": "Personens egen post tømmes nu. Kun adressen på medlemskabet bliver, indtil det er slut.",
+        "membershipsPayer": "Personens egen post tømmes nu. Adressen på medlemskabet tilhører den, der betaler for det, og bliver."
       },
       "mismatch": "Det er ikke den samme adresse. Skriv den igen.",
       "nameMismatch": "Det er ikke det samme navn. Skriv det igen.",
@@ -6061,7 +6072,8 @@ export default {
         "open": "{count, plural, one {# af deres henvendelser er} other {# af deres henvendelser er}} stadig åben: {codes}. Bagefter er der ingen adresse at svare til.",
         "mailbox": "{count, plural, one {# e-mail fra dem bliver} other {# e-mails fra dem bliver}} i postkassen {mailbox}. Slet dem selv der.",
         "notes": "{count, plural, one {# intern note om deres henvendelser} other {# interne noter om deres henvendelser}} nævner dem måske. Læs igennem, og fjern det, der er deres."
-      }
+      },
+      "leftColumn": "{table}: {column}"
     },
     "title": "Privatliv & offentlige sider",
     "tab": {

@@ -41,7 +41,7 @@ import { fileColumnsOf } from '../files/column-judge.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { chainLeadsTo, chainOf, linkColumnsOf, theirCopyRows, type ChainStep } from './copy-rows.js';
-import { blankRow, pkOf } from './erase-rows.js';
+import { blankRow, notWorkedOut, pkOf } from './erase-rows.js';
 import type { ErasedRole } from './erase-values.js';
 import type { ForgottenRow } from './forget-choice.js';
 import { keptTablesOf, NO_SECRETS, PRESENT, tableOf, type AppOnDatabase } from './sources.js';
@@ -99,26 +99,26 @@ export async function ownCopyTables(meta: MetaDb, connectionId: string, view: Sn
 }
 
 /** Those rows as they stand, with the columns of each that go: what is emptied, and what their files are read from. */
-export async function ownCopyRows(db: Kysely<SourceDatabase>, dialect: Dialect, tables: readonly OwnCopyTable[], personKey: unknown, erasedName: string): Promise<(ForgottenRow & { held: OwnCopyTable; values: Row })[]> {
+export async function ownCopyRows(db: Kysely<SourceDatabase>, dialect: Dialect, tables: readonly OwnCopyTable[], personKey: unknown, erasedName: string, currency?: string | null): Promise<(ForgottenRow & { held: OwnCopyTable; values: Row })[]> {
   if (personKey === null || personKey === undefined) return [];
   const found: (ForgottenRow & { held: OwnCopyTable; values: Row })[] = [];
   for (const held of tables) {
     const { table, columns } = held;
     const rows = (await db.selectFrom(table.id as never).selectAll().where(theirsBy(held, personKey)).execute()) as Row[];
     for (const row of rows) {
-      const { values } = blankRow(table, row, columns, dialect, erasedName, new Map());
-      if (Object.keys(values).length > 0) found.push({ table, key: rowKeyOf(table, row), before: row, emptied: Object.keys(values), held, values });
+      const { values } = blankRow(table, row, columns, dialect, erasedName, new Map(), currency);
+      if (Object.keys(values).length > 0) found.push({ table, key: rowKeyOf(table, row), before: row, emptied: Object.keys(notWorkedOut(table, values, columns)), held, values });
     }
   }
   return found;
 }
 
 /** Empties those copies on the rows linked to this person, inside the caller's transaction. Answers the rows changed, for whatever keeps a copy elsewhere. */
-export async function blankOwnCopies(db: Kysely<SourceDatabase>, dialect: Dialect, tables: readonly OwnCopyTable[], personKey: unknown, erasedName: string): Promise<ForgottenRow[]> {
+export async function blankOwnCopies(db: Kysely<SourceDatabase>, dialect: Dialect, tables: readonly OwnCopyTable[], personKey: unknown, erasedName: string, currency?: string | null): Promise<ForgottenRow[]> {
   const changed: ForgottenRow[] = [];
   // A table at a time: two links of one table may both lead to a row, and the second reads it as the first left it.
   for (const table of tables) {
-    for (const { held, values, ...row } of await ownCopyRows(db, dialect, [table], personKey, erasedName)) {
+    for (const { held, values, ...row } of await ownCopyRows(db, dialect, [table], personKey, erasedName, currency)) {
       let update = db.updateTable(row.table.id as never).set(values as never);
       for (const [column, value] of Object.entries(pkOf(row.table, row.before))) update = update.where(sql.ref(column), '=', value as never);
       // Still theirs at the moment of the write.
@@ -139,7 +139,7 @@ export type HandedOverRow = ForgottenRow & { values: Row; whole: boolean };
  * them, and by the key of their own. Never by their address or number: what
  * they typed on their row last proves nothing about rows made before.
  */
-export async function handedOverRows(input: { meta: MetaDb; connectionId: string; db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; person: ResolvedTable; row: Row; erasedName: string }): Promise<HandedOverRow[]> {
+export async function handedOverRows(input: { meta: MetaDb; connectionId: string; db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; person: ResolvedTable; row: Row; erasedName: string; currency?: string | null }): Promise<HandedOverRow[]> {
   const { meta, connectionId, db, view, person } = input;
   const entries = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => entry.posted !== undefined && tableOf(view, entry.table)?.id === person.id);
   if (entries.length === 0) return [];
@@ -151,9 +151,9 @@ export async function handedOverRows(input: { meta: MetaDb; connectionId: string
     for (const { table, rows, whole } of found) {
       if (!added.has(table.id) || kept.has(table.id)) continue;
       for (const theirs of rows) {
-        const { values } = blankRow(table, theirs.row, theirs.columns, input.dialect, input.erasedName, new Map());
+        const { values } = blankRow(table, theirs.row, theirs.columns, input.dialect, input.erasedName, new Map(), input.currency);
         if (whole !== true && Object.keys(values).length === 0) continue;
-        out.push({ table, key: theirs.key, before: theirs.row, emptied: whole === true ? [...theirs.columns.keys()] : Object.keys(values), values, whole: whole === true });
+        out.push({ table, key: theirs.key, before: theirs.row, emptied: whole === true ? [...theirs.columns.keys()] : Object.keys(notWorkedOut(table, values, theirs.columns)), values, whole: whole === true });
       }
     }
   }

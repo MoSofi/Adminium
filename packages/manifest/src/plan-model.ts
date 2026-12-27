@@ -173,6 +173,8 @@ export interface PlanProblem {
   column?: string;
   /** `ONE_VERSION_PER_APP` (and the older `APP_INSTALLED_ELSEWHERE`) only: the connection the other copy is on. */
   connectionId?: string;
+  /** `PEOPLE_NOT_REACHED` only: the add-on's name. */
+  addOn?: string;
 }
 
 export interface InstallPlan {

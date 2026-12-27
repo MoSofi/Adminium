@@ -280,7 +280,19 @@ export const payableCurrencySchema = z.union([
 /** Who sends the receipt of a payment: the app's own email, or Adminium's, which also goes where the app's does not. Never both. */
 const receiptSchema = z.enum(['app', 'engine']);
 
-/** An invoice table built on the Invoices shape: the shape maps it; the app says only how its customers come back, and who sends the receipt. */
+/**
+ * Who may record a payment by hand on a payable's records, and change or
+ * delete one so recorded: the app's roles by their keys, or whoever holds the
+ * refund right (`payments:@:refund`). Absent: whoever may change the record,
+ * and whoever may write its payments table. (0.4.20)
+ */
+const recordBySchema = z.union([
+  z.object({ roles: z.array(z.string().min(1).max(64)).min(1).max(16).refine((roles) => new Set(roles).size === roles.length, { message: 'each role is named once' }) }).strict(),
+  z.object({ right: z.literal('refund') }).strict(),
+], { error: '"recordBy" is { "roles": [...] } with 1 to 16 roles of this app, each once, or { "right": "refund" }' });
+export type RecordBy = z.infer<typeof recordBySchema>;
+
+/** An invoice table built on the Invoices shape: the shape maps it; the app says only how its customers come back, who sends the receipt, and who records a payment. */
 export const savedShapePayableSchema = z
   .object({
     table: refSchema,
@@ -288,6 +300,7 @@ export const savedShapePayableSchema = z
     returnTo: returnToSchema.optional(),
     receipt: receiptSchema.optional(),
     onlyOnline: z.boolean().optional(),
+    recordBy: recordBySchema.optional(),
   })
   .strict();
 export type SavedShapePayable = z.infer<typeof savedShapePayableSchema>;
@@ -332,6 +345,7 @@ export const savedPayableSchema = z
     receipt: receiptSchema.optional(),
     /** The pay page offers no way to pay by hand: the app shows its own. */
     onlyOnline: z.boolean().optional(),
+    recordBy: recordBySchema.optional(),
     /** Only ways that settle at once (cards, wallets): always, or while the row meets these. */
     instantOnly: z.union([z.literal(true), z.object({ where: z.array(stateConditionSchema).min(1).max(8) }).strict()]).optional(),
     /** How the app keeps refunds: a total on the payment row (`column`, the default), or rows of its own refund table. */
@@ -349,7 +363,14 @@ export const savedPayableSchema = z
 export type SavedPayable = z.infer<typeof savedPayableSchema>;
 
 /** A payable as an app's file carries it: mapped column by column, or an invoice table the shape maps. */
-export const savedPayableEntrySchema = z.union([savedShapePayableSchema, savedPayableSchema]);
+export const savedPayableEntrySchema = z.union([savedShapePayableSchema, savedPayableSchema], {
+  // What is wrong with the entry, read as the one of the two it means to be; "Invalid input" would name neither.
+  error: (issue) => {
+    const meant = (issue.input as { shape?: unknown } | null | undefined)?.shape === true ? 0 : 1;
+    const first = (issue as { errors?: readonly (readonly { path: readonly PropertyKey[]; message: string }[])[] }).errors?.[meant]?.[0];
+    return first === undefined ? undefined : `${first.path.length === 0 ? '' : `${first.path.map(String).join('.')}: `}${first.message}`;
+  },
+});
 export type SavedPayableEntry = z.infer<typeof savedPayableEntrySchema>;
 
 /** Whether an entry is an invoice table the shape maps. */
@@ -429,6 +450,88 @@ export interface SavedPartsManifest {
   invoiceLayouts?: readonly SavedInvoiceLayout[] | undefined;
   scheduledReports?: readonly SavedScheduledReport[] | undefined;
   payments?: SavedPayments | undefined;
+  /** Who a payable names as recording its payments. */
+  roles?: readonly PaymentRole[] | undefined;
+}
+
+/** What of a role says whether it records payments: its grants, those of the role it is made from, and what it reads of a table. */
+interface PaymentRole {
+  key: string;
+  cloneFrom?: string | undefined;
+  permissions?: readonly string[] | undefined;
+  limits?: Readonly<Record<string, { readable?: readonly string[] | undefined } | undefined>> | undefined;
+}
+
+/** A role's grants with those of the role it is made from. */
+function grantsWith(role: PaymentRole, roles: readonly PaymentRole[], seen: ReadonlySet<string> = new Set()): Set<string> {
+  const from = role.cloneFrom === undefined || seen.has(role.key) ? undefined : roles.find((one) => one.key === role.cloneFrom);
+  return new Set([...(role.permissions ?? []), ...(from === undefined ? [] : grantsWith(from, roles, new Set([...seen, role.key])))]);
+}
+
+/** Whether a role may do one thing to a table's rows. */
+const mayDo = (grants: ReadonlySet<string>, table: string, action: string): boolean => grants.has(`table:@${table}:${action}`) || grants.has(`table:@*:${action}`);
+
+/** The columns a payable's money is read from. */
+const moneyOf = (entry: SavedPayableEntry): string[] => (isShapePayable(entry) ? ['total', 'balance'] : [entry.amount.column, ...(entry.due === undefined ? [] : [entry.due.column])]);
+
+/** The table a payable's payments are rows of, or null where Adminium keeps them. */
+function paymentsTableOf(entry: SavedPayableEntry, tables: readonly { ref: string; builtOn?: string | undefined; part?: string | undefined }[]): string | null {
+  if (!isShapePayable(entry)) return entry.payments.kind === 'table' ? entry.payments.table : null;
+  const shape = tables.find((table) => table.ref === entry.table)?.builtOn;
+  return shape === undefined ? null : (tables.find((table) => table.builtOn === shape && table.part === 'payments')?.ref ?? null);
+}
+
+/** The roles that may record a payment on the Payment panel: they read the record and its money, and may change it. */
+function panelRoles(entry: SavedPayableEntry, roles: readonly PaymentRole[]): PaymentRole[] {
+  return roles.filter((role) => {
+    const grants = grantsWith(role, roles);
+    const readable = role.limits?.[entry.table]?.readable;
+    return mayDo(grants, entry.table, 'read') && mayDo(grants, entry.table, 'update') && (readable === undefined || moneyOf(entry).every((column) => readable.includes(column)));
+  });
+}
+
+/** Who a payable names as recording its payments: roles of the app that can, and no public entry that writes the same rows. */
+function recordByIssues(entry: SavedPayableEntry, m: SavedPartsManifest, at: (...rest: (string | number)[]) => (string | number)[]): ReferenceIssue[] {
+  const by = entry.recordBy;
+  if (by === undefined) return [];
+  const out: ReferenceIssue[] = [];
+  const roles = m.roles ?? [];
+  const kept = paymentsTableOf(entry, (m.requiredSchema?.tables ?? []) as readonly { ref: string; builtOn?: string; part?: string }[]);
+  if ('roles' in by) {
+    by.roles.forEach((key, r) => {
+      if (!roles.some((role) => role.key === key)) out.push({ path: at('recordBy', 'roles', r), message: `"${key}" is not a role of this app` });
+    });
+  } else if (!roles.some((role) => grantsWith(role, roles).has('payments:@:refund'))) {
+    out.push({ path: at('recordBy', 'right'), message: 'no role of this app holds the refund right ("payments:@:refund"), so nobody of its own could record a payment: give it to a role, or name the roles' });
+  }
+  (m.publicAccess ?? []).forEach((door, e) => {
+    if (door.table === kept && (door.methods ?? []).some((method) => method !== 'GET')) {
+      out.push({ path: ['publicAccess', e, 'methods'], message: `"${kept}" holds payments only some of the staff record ("recordBy"), so no public entry may write it` });
+    }
+  });
+  return out;
+}
+
+/**
+ * Advice: a payable that does not say who records its payments, while a role
+ * that otherwise has nothing to do with money could — it may change the
+ * record, and so stands on its Payment panel with "Record a payment".
+ */
+export function recordByWarnings(m: { payments?: SavedPayments | undefined; roles?: readonly PaymentRole[] | undefined; requiredSchema?: { tables: readonly { ref: string; builtOn?: string | undefined; part?: string | undefined }[] } | undefined }): ReferenceIssue[] {
+  const roles = m.roles ?? [];
+  const out: ReferenceIssue[] = [];
+  (m.payments?.payables ?? []).forEach((entry, p) => {
+    if (entry.recordBy !== undefined) return;
+    const kept = paymentsTableOf(entry, m.requiredSchema?.tables ?? []);
+    const money = new Set(roles.filter((role) => ((grants) => grants.has('payments:@:refund') || (kept !== null && mayDo(grants, kept, 'create')))(grantsWith(role, roles))).map((role) => role.key));
+    const others = panelRoles(entry, roles).filter((role) => !money.has(role.key)).map((role) => `"${role.key}"`);
+    if (money.size === 0 || others.length === 0) return;
+    out.push({
+      path: ['payments', 'payables', p],
+      message: `${others.join(', ')} may record a payment on "${entry.table}", because ${others.length === 1 ? 'it' : 'they'} may change its rows, and ${others.length === 1 ? 'has' : 'have'} no other right to money: say who records payments with recordBy, such as { "roles": [${[...money].map((key) => `"${key}"`).join(', ')}] } (Adminium 0.4.20 and later)`,
+    });
+  });
+  return out;
 }
 
 /** Two entries of a block that share a key. */
@@ -622,6 +725,7 @@ export function savedPartsIssues(m: SavedPartsManifest, index: TableIndex): Refe
       out.push({ path: at('table'), message: `"${entry.table}" is not a table of this app` });
       return;
     }
+    out.push(...recordByIssues(entry, m, at));
     if (isShapePayable(entry)) {
       if (!/^invoices\/invoice@[2-9]\d*$/.test(found.builtOn ?? '') || found.part !== 'document') {
         out.push({ path: at('shape'), message: `"${entry.table}" is not an invoice built on the Invoices shape at version 2 or later, so the shape does not map its payments` });

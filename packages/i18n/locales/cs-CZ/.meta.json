@@ -561,7 +561,7 @@
   },
   "addOns.books.stuck.noMatch": {
     "status": "mt",
-    "srcHash": "12df987325c4"
+    "srcHash": "8c54aecb020a"
   },
   "addOns.books.stuck.noNumber": {
     "status": "mt",
@@ -573,7 +573,7 @@
   },
   "addOns.books.stuck.notMatched": {
     "status": "mt",
-    "srcHash": "03bc0ae05559"
+    "srcHash": "1d6ad3160f15"
   },
   "addOns.books.stuck.notThere": {
     "status": "mt",
@@ -16259,6 +16259,10 @@
     "status": "mt",
     "srcHash": "1185132afd3f"
   },
+  "designer.canvas.publish.doneHere": {
+    "status": "mt",
+    "srcHash": "78c50d075cd5"
+  },
   "designer.canvas.publish.failed": {
     "status": "mt",
     "srcHash": "f73ed2efc2ab"
@@ -16298,6 +16302,10 @@
   "designer.canvas.publish.never": {
     "status": "mt",
     "srcHash": "a89053094dd1"
+  },
+  "designer.canvas.publish.openHere": {
+    "status": "mt",
+    "srcHash": "f50eb6ce364f"
   },
   "designer.canvas.publish.previewSoon": {
     "status": "mt",
@@ -35235,6 +35243,14 @@
     "status": "mt",
     "srcHash": "c128ed6defbb"
   },
+  "studio.addOns.skin.use": {
+    "status": "mt",
+    "srcHash": "ff090160748d"
+  },
+  "studio.addOns.skin.useFailed": {
+    "status": "mt",
+    "srcHash": "42707a18d6db"
+  },
   "studio.addOns.skin.worn": {
     "status": "mt",
     "srcHash": "a93a539767d5"
@@ -36218,6 +36234,10 @@
   "studio.appAddOns.block.download": {
     "status": "mt",
     "srcHash": "cc8975bff353"
+  },
+  "studio.appAddOns.block.leftBehind": {
+    "status": "mt",
+    "srcHash": "c6217f577cae"
   },
   "studio.appAddOns.block.noVersion": {
     "status": "mt",
@@ -41327,6 +41347,10 @@
     "status": "mt",
     "srcHash": "63593d0d5d43"
   },
+  "studio.hostedApps.problem.people": {
+    "status": "mt",
+    "srcHash": "d6fcba8165da"
+  },
   "studio.hostedApps.refusal.back": {
     "status": "mt",
     "srcHash": "b52b36b7269f"
@@ -41974,6 +41998,14 @@
   "studio.hostedApps.update.pickFirst": {
     "status": "mt",
     "srcHash": "671f9e83074f"
+  },
+  "studio.hostedApps.update.refused": {
+    "status": "mt",
+    "srcHash": "07b08e38a7f8"
+  },
+  "studio.hostedApps.update.refusedHold": {
+    "status": "mt",
+    "srcHash": "8ed0cf5df2d7"
   },
   "studio.hostedApps.update.reviewSubtitle": {
     "status": "mt",
@@ -51987,6 +52019,10 @@
     "status": "mt",
     "srcHash": "2082eb13ae8d"
   },
+  "studio.privacy.erase.leftColumn": {
+    "status": "src",
+    "srcHash": "a58edd777f6c"
+  },
   "studio.privacy.erase.leftLabel": {
     "status": "mt",
     "srcHash": "e90368b33b0d"
@@ -52127,9 +52163,21 @@
     "status": "mt",
     "srcHash": "acb55273a701"
   },
+  "studio.privacy.erase.stays.membershipsAddress": {
+    "status": "mt",
+    "srcHash": "4d75fc40543a"
+  },
   "studio.privacy.erase.stays.membershipsKept": {
     "status": "mt",
     "srcHash": "57a80de48d0a"
+  },
+  "studio.privacy.erase.stays.membershipsLinked": {
+    "status": "mt",
+    "srcHash": "119bd9042a50"
+  },
+  "studio.privacy.erase.stays.membershipsPayer": {
+    "status": "mt",
+    "srcHash": "8422d338bd71"
   },
   "studio.privacy.erase.stays.notifications": {
     "status": "mt",

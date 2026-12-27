@@ -230,7 +230,9 @@ export default {
       "worn": "{shop} wears this skin.",
       "off": "Switched off for {shop}: it shows the shop’s own look.",
       "refused": "Not shown on {shop}: it shows the shop’s own look until the skin is fixed and uploaded again.",
-      "more": "and {n} more"
+      "more": "and {n} more",
+      "use": "Use on {shop}",
+      "useFailed": "It could not be put on that shop: {reason}"
     },
     "skins": {
       "fits": "Fits {app} on this server",
@@ -1150,7 +1152,9 @@ export default {
         "link": "Open Add-ons"
       },
       "addOnsSubtitle": "Check the add-ons this version needs.",
-      "widerSubtitle": "Check what this version shows visitors."
+      "widerSubtitle": "Check what this version shows visitors.",
+      "refused": "This version can’t be installed yet",
+      "refusedHold": "This version can’t be installed yet. The reason is above."
     },
     "veto": {
       "title": "This deployment cannot browse online",
@@ -1320,6 +1324,9 @@ export default {
         "title": "Install {app} on another database",
         "body": "{app} {version} is installed on {databases}. Each database can have its own copy."
       }
+    },
+    "problem": {
+      "people": "{app} gives {addOn} people’s names and addresses, and this version of {addOn} can’t delete them again. Update {addOn} first, or disconnect it from {app}."
     }
   },
   "hub": {
@@ -4679,6 +4686,7 @@ export default {
     "alsoUsedBy": "Also used by {apps}",
     "block": {
       "download": "Download {addOn} first: it is in the add-on catalogue, not on this server yet.",
+      "leftBehind": "Tick {addOn}, so it is updated too: its version here can’t delete the personal data {app} now gives it.",
       "noVersion": "{app} needs {addOn} {version}, and no such version is available here.",
       "problem": "{addOn} can’t be installed with {app}. Its row says why.",
       "tooOld": "{app} needs {addOn} {version}.",
@@ -6022,14 +6030,17 @@ export default {
         "heldValues": "{count, plural, one {# pack, gift card or credit} other {# packs, gift cards or credits}} in {label} still with a balance, so the holder can use it.",
         "heldValuesKept": "Their name and address go once it is used up or expires.",
         "memberships": "{count, plural, one {# live membership} other {# live memberships}} in {label}, with the member’s row, so it runs to the end of the period paid for. It is cancelled there, and the member is told.",
-        "membershipsKept": "Their name and address go once the membership has ended.",
+        "membershipsKept": "The address on it goes once the membership has ended.",
         "heldIn": "{count} in {label}",
         "heldMany": "Packs, cards or credits still with a balance, so the holder can use them: {list}.",
         "heldManyKept": "Their name and address go once each is used up or expires.",
         "otherAddress": "Under the address their letters go to: {list}. They never signed in with it, so it isn’t taken. Search for that address too.",
         "otherNumber": "With a number of theirs and no address: {list}. It may be somebody else, so it isn’t taken. Search for that number too.",
         "other": "{count, plural, =0 {Other entries.} one {# other entry.} other {# other entries.}}",
-        "lawOther": "{count, plural, one {# row} other {# rows}} in {label}, because the law needs them."
+        "lawOther": "{count, plural, one {# row} other {# rows}} in {label}, because the law needs them.",
+        "membershipsLinked": "{count, plural, one {# live membership} other {# live memberships}} in {label}, to the end of the period paid for. It is cancelled there, and a message goes to the address on it.",
+        "membershipsAddress": "Their own record is emptied now. Only the address on the membership stays, until it has ended.",
+        "membershipsPayer": "Their own record is emptied now. The address on the membership belongs to whoever pays for it, and stays."
       },
       "mismatch": "That isn’t the same address. Type it again.",
       "nameMismatch": "That isn’t the same name. Type it again.",
@@ -6061,7 +6072,8 @@ export default {
         "open": "{count, plural, one {# request of theirs is} other {# requests of theirs are}} still open: {codes}. Afterwards there is no address left to answer to.",
         "mailbox": "{count, plural, one {# e-mail of theirs stays} other {# e-mails of theirs stay}} in the mailbox {mailbox}. Adminium deletes nothing there: do it yourself.",
         "notes": "{count, plural, one {# internal note on their requests} other {# internal notes on their requests}} may name them. Read through and take out what is theirs."
-      }
+      },
+      "leftColumn": "{table}: {column}"
     },
     "title": "Privacy & public pages",
     "tab": {

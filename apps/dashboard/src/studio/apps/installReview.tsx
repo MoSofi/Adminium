@@ -41,7 +41,7 @@
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Checkbox, IconTile, Input, MonoText } from '@adminium/ui';
+import { Alert, Badge, Button, Checkbox, IconTile, Input, MonoText } from '@adminium/ui';
 import {
   CircleCheck,
   CircleDashed,
@@ -63,7 +63,7 @@ import { t } from '../../i18n/t.js';
 import { DocsLink } from '../../kb/DocsLink.js';
 import { docsUrl } from '../../kb/docsLinks.js';
 import { namesList, readerTag, sentence } from './addOnWords.js';
-import type { AfterInstallItem, AppInstallPlan, InstallAnswers, InstanceEmail, InstancePart, PageClash } from './appsApi.js';
+import type { AfterInstallItem, AppAddOnRow, AppInstallPlan, InstallAnswers, InstanceEmail, InstancePart, PageClash } from './appsApi.js';
 
 // `leading-[normal]`: the comp renders at `normal`, and this system's `leading-normal` is 1.5.
 const SECTION = 'flex flex-col gap-3.5 rounded-[14px] border border-border bg-surface p-5 leading-[normal] shadow-sm';
@@ -1031,6 +1031,39 @@ export function reviewHold(input: {
     return t('studio:hostedApps.review.pages.hold', 'Choose what to do with {pages}.', { pages: namesList(waiting.map((clash) => clash.title)) });
   }
   return null;
+}
+
+/** An add-on that would be handed people and could not let go of them, in this language; null for any other problem. */
+export function peopleProblemWords(problem: AppInstallPlan['problems'][number], appName: string): string | null {
+  if (problem.code !== 'PEOPLE_NOT_REACHED' || problem.addOn === undefined) return null;
+  return t('studio:hostedApps.problem.people', '{app} gives {addOn} people’s names and addresses, and this version of {addOn} can’t delete them again. Update {addOn} first, or disconnect it from {app}.', {
+    app: appName,
+    addOn: problem.addOn,
+  });
+}
+
+/** The problems of a plan no card of the dialog says or asks about, given the add-on rows it shows. */
+export function unsaidProblems(plan: AppInstallPlan, addOnRows: readonly AppAddOnRow[], tablesShown: boolean): AppInstallPlan['problems'] {
+  return plan.problems.filter((problem) => {
+    if (problem.code === 'TABLE_TAKEN') return !(tablesShown && (plan.tables ?? []).some((table) => table.ref === problem.table));
+    if (problem.code === 'PAGE_SLUG_UNANSWERED') return (plan.pageClashes ?? []).length === 0;
+    if (problem.code === 'EXISTING_TABLE_UNUSABLE') return unusableTables(plan).length === 0;
+    return !(problem.code.startsWith('ADD_ON_') && addOnRows.some((row) => row.key === problem.table));
+  });
+}
+
+/** Why a new version cannot go in, where nothing else in the dialog says it: the button beneath stays off. */
+export function UpdateRefused({ problems, appName }: { problems: AppInstallPlan['problems']; appName: string }) {
+  if (problems.length === 0) return null;
+  return (
+    <Alert tone="danger" title={t('studio:hostedApps.update.refused', 'This version can’t be installed yet')} data-part="update-refused">
+      <ul className="list-disc ps-5">
+        {problems.map((problem) => (
+          <li key={`${problem.table}.${problem.column ?? ''}${problem.code}${problem.addOn ?? ''}`}>{peopleProblemWords(problem, appName) ?? problem.message}</li>
+        ))}
+      </ul>
+    </Alert>
+  );
 }
 
 /** The footer's reason Install waits, tied to the disabled button by id. */

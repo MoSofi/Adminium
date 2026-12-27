@@ -26,7 +26,7 @@ import { Alert, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Skele
 import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
 import { eraseStaffPerson, previewStaffErasure, turnOffStaffAccount, type StaffEraseResult, type StaffFound } from './privacyApi.js';
-import { goesWords, isStaffAddress, lockedWords, staffAddressWords, staysWords } from './privacyWords.js';
+import { goesWords, isStaffAddress, leftColumnWords, lockedWords, staffAddressWords, staysWords } from './privacyWords.js';
 
 /** Why the server would not erase them, as it says it (`details.reason`). */
 export type StaffRefusal = 'STILL_ACTIVE' | 'OPEN_WORK' | 'RECORD_KEPT' | 'SUPER_ADMIN' | 'SELF';
@@ -307,9 +307,7 @@ export function StaffEraseDialog({
                 <ul className="flex flex-col gap-1 text-body-sm">
                   {left.map((one) => (
                     <li key={`${one.connectionId}-${one.table}-${one.column}`}>
-                      <span dir="ltr" className="font-mono text-[12px]">
-                        {one.table}.{one.column}
-                      </span>{' '}
+                      <span className="font-semibold">{leftColumnWords(one)}</span>{' '}
                       <span className="text-fg-muted">{t('studio:privacy.erase.leftRows', '{count, plural, one {# row} other {# rows}}', { count: one.rows })}</span>
                     </li>
                   ))}

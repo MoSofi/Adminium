@@ -21,7 +21,7 @@
  * "Show me".
  */
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ArrowRight, CircleCheck, CircleX, CloudOff, CloudUpload, Eye, Globe, Inbox, Info, Monitor, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowRight, CircleCheck, CircleX, CloudOff, CloudUpload, ExternalLink, Eye, Globe, Inbox, Info, Monitor, Sparkles, TriangleAlert } from 'lucide-react';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '@adminium/ui';
 
 import { t } from '../../i18n/t.js';
@@ -57,6 +57,8 @@ export interface PublishBarProps {
   onShowHere?: () => void;
   /** (c) only; absent where nothing here can put it online (a browser on `adminium design`): the button is left out. */
   onPutOnline?: (() => void) | undefined;
+  /** Where the published site answers on this computer (a local design): opened in a tab of its own. */
+  address?: string | undefined;
   busy?: boolean;
 }
 
@@ -137,6 +139,12 @@ export function PublishBar(props: PublishBarProps): ReactNode {
       <button type="button" aria-label={t('designer:canvas.preview', 'Preview as visitor')} title={t('designer:canvas.preview', 'Preview as visitor')} onClick={props.onPreview} className="flex size-[34px] shrink-0 items-center justify-center rounded-[10px] border border-border-strong bg-surface text-fg hover:bg-surface-2">
         <Eye aria-hidden="true" className="size-4" />
       </button>
+      {props.address === undefined ? null : (
+        <a href={props.address} target="_blank" rel="noopener noreferrer" title={props.address} className={BTN_SEC}>
+          <ExternalLink aria-hidden="true" className="size-[15px]" />
+          {t('designer:canvas.publish.openHere', 'Open the site')}
+        </a>
+      )}
       {props.state === 'local' ? (
         <>
           {props.onPutOnline === undefined ? null : (

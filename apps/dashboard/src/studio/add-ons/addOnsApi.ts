@@ -305,6 +305,8 @@ export function connectionChoices(caught: unknown): ConnectionChoice[] | null {
 export interface SkinState {
   key: string;
   wants: string;
+  /** The shops of its app, by address, it is not attached to yet. Absent from an older server. */
+  free?: string[];
   shops: { app: string; hostInstall: string; slug: string; connectionId: string | null; enabled: boolean; wears: boolean; speaks: string | null; problems: { path: string; message: string }[] }[];
 }
 

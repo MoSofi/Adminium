@@ -344,7 +344,7 @@ async function moveTo(deps: BookDeps, input: PlaceInput, row: Row, state: string
   const { at } = input;
   const context = doorContext(at, input.context, input.ask.by, null);
   const outcome = await deps.writes.update({ target: targetOf(at, input.db), pk: { [at.key]: row[at.key] }, before: row, values: { [at.rule.state.column]: state }, context, announce: async () => undefined });
-  await tellBooked(deps, at, input.teller, { table: at.table, action: 'update', before: row, after: outcome.after, postings: outcome.postings });
+  await tellBooked(deps, at, input.teller, { table: at.table, action: 'update', before: outcome.before ?? row, after: outcome.after, postings: outcome.postings });
   return outcome.after ?? row;
 }
 
@@ -390,7 +390,7 @@ async function takeBack(deps: BookDeps, input: PlaceInput, looked: { read: BookR
     announce: async () => undefined,
   });
   if (outcome.count === 0 || outcome.after === null) throw new PlanMoved();
-  await tellBooked(deps, at, input.teller, { table: at.table, action: 'update', before: was, after: outcome.after, postings: outcome.postings });
+  await tellBooked(deps, at, input.teller, { table: at.table, action: 'update', before: outcome.before ?? was, after: outcome.after, postings: outcome.postings });
   for (const one of passed) await tellBooked(deps, at, input.teller, { table: at.table, action: 'update', before: one.before, after: one.after });
   await tellList(deps, input, line);
   return { row: outcome.after, created: false, replayed: false, plan, read };
@@ -406,7 +406,7 @@ async function passOn(deps: BookDeps, input: PlaceInput, trx: Db, was: Row): Pro
   const out: { before: Row; after: Row }[] = [];
   for (const row of await everyRow({ db: trx as never, view: at.view, dialect: at.dialect }, at.table, [{ column: rule.session.column, op: 'eq', value: input.who.session as never }, { column: rule.fills, op: 'eq', value: was[at.key] as never }])) {
     const outcome = await deps.writes.update({ target: targetOf(at, trx), pk: { [at.key]: row[at.key] }, before: row, values: { [rule.fills]: was[rule.fills] ?? null }, context: doorContext(at, input.context, input.ask.by, null), announce: async () => undefined });
-    if (outcome.after !== null) out.push({ before: row, after: outcome.after });
+    if (outcome.after !== null) out.push({ before: outcome.before ?? row, after: outcome.after });
   }
   return out;
 }
@@ -443,7 +443,7 @@ async function offTheList(deps: BookDeps, input: PlaceInput, trx: Db, booking: R
     context: doorContext(at, input.context, input.ask.by, null),
     announce: async () => undefined,
   });
-  return outcome.after === null ? null : { table: line.table, before: row, after: outcome.after };
+  return outcome.after === null ? null : { table: line.table, before: outcome.before ?? row, after: outcome.after };
 }
 
 async function tellList(deps: BookDeps, input: PlaceInput, line: ListWritten | null): Promise<void> {

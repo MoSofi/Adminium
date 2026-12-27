@@ -3,31 +3,68 @@
  * A SHOP'S OWN SKIN PACKAGE, on its row in Studio: for each shop it is attached to, whether that shop wears it,
  * and when it doesn't, why, with the place in the package and the reason the
  * server gave. The shop's own look is always the fallback, so "not worn"
- * never means "broken shop".
+ * never means "broken shop". A shop of its app it is not on yet has a button that puts it there, as "Use on…" does
+ * for a skin of the catalog.
  */
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@adminium/ui';
 import { CircleCheck, CircleSlash, TriangleAlert } from 'lucide-react';
 import { t } from '../../i18n/t.js';
 
-import { skinStateQuery, type SkinState } from './addOnsApi.js';
+import { ADD_ONS_QUERY_KEY, skinStateQuery, type SkinState } from './addOnsApi.js';
+import { SKINS_QUERY_KEY, useSkinOn } from './skinsApi.js';
 
 /** How many reasons are listed before "and N more". */
 const SHOWN = 5;
 
-export function SkinPackageState({ addOnKey }: { addOnKey: string }) {
+export function SkinPackageState({ addOnKey, version }: { addOnKey: string; version: string }) {
+  const client = useQueryClient();
   const { data, isError } = useQuery(skinStateQuery(addOnKey));
+  const put = useMutation({
+    mutationFn: (shop: string) => useSkinOn(addOnKey, version, [shop]),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: skinStateQuery(addOnKey).queryKey }),
+        client.invalidateQueries({ queryKey: ADD_ONS_QUERY_KEY }),
+        client.invalidateQueries({ queryKey: SKINS_QUERY_KEY }),
+      ]),
+  });
   if (isError) return <p className="text-xs text-fg-muted">{t('studio:addOns.skin.unknown', 'Couldn’t read how this skin is doing. Reload to try again.')}</p>;
   if (data === undefined) return null;
-  if (data.shops.length === 0) {
-    return <p className="text-xs text-fg-muted" data-part="skin-state">{t('studio:addOns.skin.unattached', 'Not attached to a shop yet: attach it to the shop it dresses.')}</p>;
-  }
+  const free = data.free ?? [];
   return (
-    <ul className="flex flex-col gap-2" data-part="skin-state">
-      {data.shops.map((shop) => (
-        <ShopLine key={`${shop.app}:${shop.hostInstall}`} shop={shop} />
-      ))}
-    </ul>
+    <div className="flex flex-col items-start gap-2" data-part="skin-state">
+      {data.shops.length === 0 ? (
+        <p className="text-xs text-fg-muted">{t('studio:addOns.skin.unattached', 'Not attached to a shop yet: attach it to the shop it dresses.')}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {data.shops.map((shop) => (
+            <ShopLine key={`${shop.app}:${shop.hostInstall}`} shop={shop} />
+          ))}
+        </ul>
+      )}
+      {free.length === 0 ? null : (
+        <div className="flex flex-wrap gap-2">
+          {free.map((shop) => (
+            <Button key={shop} size="sm" variant="secondary" disabled={put.isPending} onClick={() => put.mutate(shop)}>
+              {t('studio:addOns.skin.use', 'Use on {shop}', { shop: shopName(shop) })}
+            </Button>
+          ))}
+        </div>
+      )}
+      {put.isError ? (
+        <p role="alert" className="text-xs text-danger">
+          {t('studio:addOns.skin.useFailed', 'It could not be put on that shop: {reason}', { reason: put.error instanceof Error ? put.error.message : String(put.error) })}
+        </p>
+      ) : null}
+    </div>
   );
+}
+
+/** A shop by its address (`ecommerce-shop~kiln`), named as its line names it. */
+function shopName(address: string): string {
+  const [app = address, slug] = address.split('~');
+  return slug === undefined ? app : `${app} (${slug})`;
 }
 
 function ShopLine({ shop }: { shop: SkinState['shops'][number] }) {

@@ -77,6 +77,8 @@ function shopWithForm(): Record<string, unknown> {
             { ref: 'came_from', type: 'text', maxLength: 20, nullable: true, rules: { personal: false } },
             { ref: 'email', type: 'text', maxLength: 254, nullable: true, rules: { validation: { format: 'email' } } },
             { ref: 'phone', type: 'text', maxLength: 32, nullable: true, rules: { validation: { format: 'phone' } } },
+            { ref: 'day', type: 'date', nullable: true },
+            { ref: 'at_time', type: 'time', nullable: true },
           ],
         },
       ],
@@ -86,7 +88,7 @@ function shopWithForm(): Record<string, unknown> {
         table: 'enquiries',
         key: 'forms',
         methods: ['POST'],
-        writable: ['name', 'email', 'phone', 'message', 'topic'],
+        writable: ['name', 'email', 'phone', 'message', 'topic', 'day', 'at_time'],
         defaults: { came_from: 'site' },
         requires: ['name'],
         anonymous: { perIpHour: 30, perValue: { columns: ['name', 'email', 'phone'], n: 2 }, plainText: ['name', { column: 'message', max: 200, digits: 4 }] },
@@ -139,6 +141,7 @@ const SITE = {
               done: 'fd',
             },
             { id: 'sly', kind: 'form', entry: 'enquiries', fields: [{ column: 'came_from', label: 'fn', kind: 'text' }], submit: 'fs', done: 'fd' },
+            { id: 'book', kind: 'part', part: 'booking-request', settings: { entry: 'enquiries', date: 'day', time: 'at_time', name: 'name', contact: 'phone', contactAs: 'tel', note: 'message', submit: 'fs', done: 'fd' } },
             { id: 'hours', kind: 'part', part: 'opening-hours', settings: { hours: 'shop_hours' } },
             { id: 'where', kind: 'part', part: 'where-we-are', settings: { address: 'shop_address' } },
             { id: 'call', kind: 'button', label: 'fn', link: { kind: 'tel', setting: 'shop_phone' } },
@@ -149,7 +152,7 @@ const SITE = {
     },
   ],
   theme: THEME,
-  words: { en: { n: 'Shop', t: 'Title', d: 'Description', fn: 'Name', fe: 'E-mail', fp: 'Phone', fm: 'Message', ft: 'Topic', fs: 'Send', fd: 'Thanks' } },
+  words: { en: { n: 'Shop', t: 'Title', d: 'Description', fn: 'Name', fe: 'E-mail', fp: 'Phone', fm: 'Message', ft: 'Topic', fs: 'Send', fd: 'Thanks', 'booking.date': 'Day', 'booking.time': 'Time', 'booking.name': 'Name', 'booking.contact': 'Phone', 'booking.note': 'Note' } },
 };
 
 /** The shop's customer side as a site, published or not. */
@@ -248,6 +251,23 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
     const elsewhere = await proofFor('nowhere');
     expect((await send('ask', { values: { name: 'Cy' } }, elsewhere)).statusCode).toBe(403);
     expect(await enquiries()).toHaveLength(1);
+  });
+
+  it.skipIf(!available)('takes a booking request, the form its part draws, as any form of the site', async () => {
+    await installed();
+    await serve(siteSide(`k-${dialect}`, true));
+    expect((await door.inject({ method: 'GET', url: '/x/sites/api/shop/forms/book' })).json()).toEqual({ state: 'live', choices: {} });
+    // The part says the day, the time and the way to call back are needed, and takes no column it does not draw.
+    expect((await send('book', { values: { name: 'Ada' } })).json()).toEqual({ state: 'refused', errors: { day: 'required', at_time: 'required', phone: 'required' } });
+    const values = { day: '2027-03-14', at_time: '19:30', name: 'Ada', phone: '+39 06 555 0100' };
+    expect((await send('book', { values: { ...values, topic: 'order' } })).statusCode).toBe(400);
+    const sent = await send('book', { values: { ...values, message: 'A table by the window' } });
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(sent.json()).toEqual({ state: 'sent' });
+    expect(await h.rows('SELECT name, phone, message, came_from FROM shop_enquiries')).toEqual([{ name: 'Ada', phone: '+39 06 555 0100', message: 'A table by the window', came_from: 'site' }]);
+    expect(await h.rows("SELECT name FROM shop_enquiries WHERE day = '2027-03-14' AND at_time >= '19:30' AND at_time < '19:31'")).toHaveLength(1);
+    // A part that is no form takes none.
+    expect((await door.inject({ method: 'GET', url: '/x/sites/api/shop/forms/hours' })).statusCode).toBe(404);
   });
 
   it.skipIf(!available)('tells Studio where the site\'s forms go', async () => {

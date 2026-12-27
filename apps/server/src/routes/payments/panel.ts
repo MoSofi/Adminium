@@ -59,6 +59,7 @@ import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError
 import { holdsCardNumber } from '../../payments/card-number.js';
 import { payReachable } from '../../payments/links.js';
 import { exactAmount, fromMinorUnits, pkOfRowKey, resolvePayable, rowKeyOf, type PayableSources, type ResolvedPayable } from '../../payments/payables.js';
+import { mayRecordOn, type PaymentRecorder } from '../../payments/record-right.js';
 import { recordedByOf, setPaidStatus, writePaymentRow, type PaymentActor } from '../../payments/record.js';
 import { refundableOf, refundRefusalOf } from '../../payments/refunds.js';
 import { OutsideRefundRefused, recordOutsideRefund } from '../../payments/money-events.js';
@@ -219,6 +220,12 @@ function personOf(request: FastifyRequest): { id: string; label: string } {
   const user = (request as unknown as { user?: { id?: string; name?: string | null; email?: string | null } }).user;
   if (user?.id === undefined) throw new UnauthorizedError();
   return { id: user.id, label: user.name?.trim() || user.email || 'someone' };
+}
+
+/** The caller, as `recordBy` judges them. */
+function recorderOf(request: FastifyRequest): PaymentRecorder {
+  const user = (request as unknown as { user?: { id?: string } }).user;
+  return { kind: 'user', id: user?.id ?? null, can: (permission) => request.can(permission) };
 }
 
 function positive(amount: string): boolean {
@@ -448,7 +455,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
       refusal: payable.refusal,
       links: await linksOn(request),
       mayChange,
-      mayRecord: mayChange && handOk && payable.currency !== '' && positive(payable.due),
+      mayRecord: mayChange && handOk && payable.currency !== '' && positive(payable.due) && (await mayRecordOn(meta, ref, recorderOf(request))),
       handWays: await handWaysNow(meta),
       mayRefund,
       waiting: attempts
@@ -622,6 +629,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
           // Its answer says what is still due: not for someone whose read of the record leaves its money out.
           if (await moneyHidden(request, sources, body.connectionId, found.table)) throw new ForbiddenError('You may not record a payment on this record.', 'TABLE_FORBIDDEN');
           ref = { kind, connectionId: body.connectionId, tableName: found.table.id, rowKey };
+          if (!(await mayRecordOn(meta, ref, recorderOf(request)))) throw new ForbiddenError('Only some roles may record a payment here.', 'PAYMENT_RECORD_NOT_ALLOWED');
         }
         const payable = await resolvePayable(sources, ref);
         if (payable === null) throw new NotFoundError('No such record.');

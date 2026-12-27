@@ -185,7 +185,7 @@ export function InstalledAppsCard({ onInstall, onUpdate, onUpdateEvery, onFinish
 
   return (
     <Card>
-      <CardHeader className="flex items-center gap-3">
+      <CardHeader className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-bold tracking-tight">
           {t('studio:hostedApps.installed.title', 'Installed apps')}
         </span>

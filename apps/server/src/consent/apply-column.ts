@@ -29,12 +29,14 @@ import type { Dialect } from '@adminium/engine';
 import { auditRepo, connectionTenantConfig, type ConsentEvent, type MetaDb } from '@adminium/meta';
 
 import type { SourceDatabase } from '../connections/manager.js';
+import { beginOn } from '../crud/capacity/locks.js';
 import { tableRulesFor, type ColumnStamp } from '../crud/column-rules.js';
 import { stampFires } from '../crud/decide.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { instantFor, renderNow } from '../crud/instants.js';
 import type { Row } from '../crud/mask.js';
 import { fetchByPk } from '../crud/records.js';
+import { fetchHeld } from '../crud/write-service.js';
 import { venueClock } from '../crud/venue-time.js';
 import { bindWriteValue, booleanOf } from '../crud/write-values.js';
 import { ValidationFailedError } from '../errors.js';
@@ -51,7 +53,7 @@ const STAFF_SOURCES: ReadonlySet<string> = new Set(['staff', 'review']);
 
 const NUMBER_TYPES: ReadonlySet<string> = new Set(['integer', 'bigint', 'decimal', 'float', 'smallint']);
 
-export async function applyConsentToColumn(meta: MetaDb, source: ConsentTableSource, target: ConsentColumnTarget, event: ConsentEvent): Promise<ApplyColumnResult> {
+export async function applyConsentToColumn(meta: MetaDb, source: ConsentTableSource, target: ConsentColumnTarget, event: ConsentEvent, told?: (row: { before: Row; after: Row }) => Promise<void>): Promise<ApplyColumnResult> {
   if (event.state === 'replied') throw new ValidationFailedError('A "replied" event is mirrored into no column.');
   const found = await source.table(target.connectionId, target.table);
   if (found === null) return 'missing';
@@ -62,37 +64,44 @@ export async function applyConsentToColumn(meta: MetaDb, source: ConsentTableSou
   if (column.logicalType !== 'boolean' && !numeric) throw new ValidationFailedError(`"${target.column}" is not a yes/no column.`, { field: 'column' });
   const pk = pkOfRowKey(table, target.key);
   if (pk === null) return 'missing';
-  const before = await fetchByPk(db, table, pk);
-  if (before === undefined) return 'missing';
-
   const yes = event.state === 'yes';
-  if (booleanOf(before[target.column]) === yes) return 'unchanged';
   // As the column keeps a yes: a boolean on Postgres, 1 or 0 in a number column and on the two engines without one.
   const stored = !numeric && dialect === 'postgres' ? yes : yes ? 1 : 0;
-  const values: Row = { [target.column]: stored };
-
   const staff = STAFF_SOURCES.has(event.source) ? { id: event.staffId, label: event.staffLabel } : { id: null, label: null };
   const at = new Date(event.at);
-  let zone: string | null = null;
-  const stamped: Record<string, unknown> = {};
-  const stamps = (tableRulesFor({ view, table })?.stamps ?? []).filter((stamp: ColumnStamp) => stamp.column !== target.column && !(target.keep ?? []).includes(stamp.column) && stampFires(stamp, 'update', { [target.column]: yes }, before));
-  for (const stamp of stamps) {
-    const set = stamp.set;
-    let value: unknown;
-    if (set === 'user-id') value = staff.id;
-    else if (set === 'user-name') value = staff.label;
-    else if (set === 'now') value = renderNow({ logicalType: stamp.logicalType }, at) ?? instantFor(at);
-    else if (set === 'today') value = venueClock(at, (zone ??= (await connectionTenantConfig(meta, target.connectionId))?.timezone ?? 'UTC')).day;
-    else continue;
-    const into = table.columns.get(stamp.column);
-    if (into === undefined) continue;
-    stamped[stamp.column] = value;
-    values[stamp.column] = value === null ? null : bindWriteValue(into, value, dialect);
-  }
+  /** The row held, changed and read again in one transaction: what is told of it is what this write did, whoever else saves it. */
+  const change = async (trx: Kysely<SourceDatabase>) => {
+    const before = await fetchHeld(trx, { connectionId: target.connectionId, view, table, db: trx, dialect }, pk, true);
+    if (before === undefined) return 'missing' as const;
+    if (booleanOf(before[target.column]) === yes) return 'unchanged' as const;
+    const values: Row = { [target.column]: stored };
 
-  let update = db.updateTable(table.id).set(values as never);
-  for (const [name, value] of Object.entries(pk)) update = update.where(db.dynamic.ref(name), '=', value as never);
-  await update.execute();
+    let zone: string | null = null;
+    const stamped: Record<string, unknown> = {};
+    const stamps = (tableRulesFor({ view, table })?.stamps ?? []).filter((stamp: ColumnStamp) => stamp.column !== target.column && !(target.keep ?? []).includes(stamp.column) && stampFires(stamp, 'update', { [target.column]: yes }, before));
+    for (const stamp of stamps) {
+      const set = stamp.set;
+      let value: unknown;
+      if (set === 'user-id') value = staff.id;
+      else if (set === 'user-name') value = staff.label;
+      else if (set === 'now') value = renderNow({ logicalType: stamp.logicalType }, at) ?? instantFor(at);
+      else if (set === 'today') value = venueClock(at, (zone ??= (await connectionTenantConfig(meta, target.connectionId))?.timezone ?? 'UTC')).day;
+      else continue;
+      const into = table.columns.get(stamp.column);
+      if (into === undefined) continue;
+      stamped[stamp.column] = value;
+      values[stamp.column] = value === null ? null : bindWriteValue(into, value, dialect);
+    }
+
+    let update = trx.updateTable(table.id).set(values as never);
+    for (const [name, value] of Object.entries(pk)) update = update.where(trx.dynamic.ref(name), '=', value as never);
+    await update.execute();
+    const after = (await fetchByPk(trx, table, pk)) ?? { ...before, ...values };
+    return { before, after, stamped };
+  };
+  const done = db.isTransaction ? await change(db) : await beginOn(db, { dialect, committedReads: true }).execute(change);
+  if (typeof done === 'string') return done;
+  const { before, after, stamped } = done;
 
   // An event with no id was never logged: a stranger's yes put back to no while only the do-not-email list stood.
   await auditRepo(meta).append({
@@ -108,5 +117,6 @@ export async function applyConsentToColumn(meta: MetaDb, source: ConsentTableSou
       after: { [target.column]: yes, ...stamped, consentSource: event.source, consentEvent: event.id === '' ? null : event.id },
     },
   });
+  await told?.({ before, after });
   return 'written';
 }

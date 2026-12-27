@@ -13,7 +13,7 @@
  * leaves the injected handle to its owner.
  */
 import Database from 'better-sqlite3';
-import { SqliteDialect, type SqliteDialectConfig } from 'kysely';
+import { CompiledQuery, SqliteDialect, SqliteDriver, type DatabaseConnection, type Driver, type SqliteDialectConfig, type TransactionSettings } from 'kysely';
 
 import {
   AdapterError,
@@ -31,6 +31,30 @@ import {
 
 /** The subset of a better-sqlite3 Database kysely needs (structural). */
 export type InjectableDatabase = Database.Database;
+
+/**
+ * A transaction that says it writes takes the write lock as it begins: one
+ * that read first could not take it any more once another process had written
+ * in between, however long it waited.
+ */
+class WritingDriver extends SqliteDriver {
+  override async beginTransaction(connection: DatabaseConnection, settings?: TransactionSettings): Promise<void> {
+    await connection.executeQuery(CompiledQuery.raw(settings?.accessMode === 'read write' ? 'begin immediate' : 'begin'));
+  }
+}
+
+class WritingDialect extends SqliteDialect {
+  readonly #config: SqliteDialectConfig;
+
+  constructor(config: SqliteDialectConfig) {
+    super(config);
+    this.#config = config;
+  }
+
+  override createDriver(): Driver {
+    return new WritingDriver(this.#config);
+  }
+}
 
 export interface SqliteQueryEngineOptions {
   /** Inject an already-open handle instead of opening `config.file`. */
@@ -87,7 +111,7 @@ export function createQueryEngine(
 
   let destroyed = false;
   return {
-    dialect: new SqliteDialect(dialectConfig),
+    dialect: new WritingDialect(dialectConfig),
     identifiers: { quote: quoteIdentifier, maxLength: SQLITE_MAX_IDENTIFIER_LENGTH },
     serializers: sqliteSerializers,
     async destroy(): Promise<void> {

@@ -6,7 +6,7 @@
  */
 import { ApiError } from '../../app/api.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
-import { isHttpsAddress, type DeskItem, type DeskLeft, type FoundSource, type GoesItem, type StaysItem } from './privacyApi.js';
+import { isHttpsAddress, type DeskItem, type DeskLeft, type FoundSource, type GoesItem, type LeftColumn, type StaysItem } from './privacyApi.js';
 
 /** The https check the notice's address field shows as it is typed: blank is not refused here (Save stays off instead). */
 export function noticeUrlError(value: string): string | null {
@@ -260,6 +260,11 @@ export function elsewhereWords(stays: readonly StaysItem[], kind: 'other-address
   return t('studio:privacy.erase.stays.otherAddress', 'Under the address their letters go to: {list}. They never signed in with it, so it isn’t taken. Search for that address too.', { list });
 }
 
+/** A column that can't be emptied, by the names people know: "Members: Joined on". */
+export function leftColumnWords(one: LeftColumn): string {
+  return t('studio:privacy.erase.leftColumn', '{table}: {column}', { table: one.label ?? one.table, column: one.columnLabel ?? one.column });
+}
+
 /** One "What stays" item, and how long it stays (null: as long as its app keeps it). */
 export function staysWords(item: StaysItem): { line: string; kept: string | null } {
   const count = item.count ?? 0;
@@ -280,8 +285,16 @@ export function staysWords(item: StaysItem): { line: string; kept: string | null
       };
     case 'memberships':
       return {
-        line: t('studio:privacy.erase.stays.memberships', '{count, plural, one {# live membership} other {# live memberships}} in {label}, with the member’s row, so it runs to the end of the period paid for. It is cancelled there, and the member is told.', { count, label }),
-        kept: t('studio:privacy.erase.stays.membershipsKept', 'Their name and address go once the membership has ended.'),
+        line:
+          item.holds !== undefined
+            ? t('studio:privacy.erase.stays.membershipsLinked', '{count, plural, one {# live membership} other {# live memberships}} in {label}, to the end of the period paid for. It is cancelled there, and a message goes to the address on it.', { count, label })
+            : t('studio:privacy.erase.stays.memberships', '{count, plural, one {# live membership} other {# live memberships}} in {label}, with the member’s row, so it runs to the end of the period paid for. It is cancelled there, and the member is told.', { count, label }),
+        kept:
+          item.holds === 'payer'
+            ? t('studio:privacy.erase.stays.membershipsPayer', 'Their own record is emptied now. The address on the membership belongs to whoever pays for it, and stays.')
+            : item.holds === 'address'
+              ? t('studio:privacy.erase.stays.membershipsAddress', 'Their own record is emptied now. Only the address on the membership stays, until it has ended.')
+              : t('studio:privacy.erase.stays.membershipsKept', 'The address on it goes once the membership has ended.'),
       };
     case 'do-not-email':
       return { line: t('studio:privacy.erase.stays.doNotEmail', 'Their address stays on the do-not-email list as a code, so they’re never e-mailed again.'), kept: null };

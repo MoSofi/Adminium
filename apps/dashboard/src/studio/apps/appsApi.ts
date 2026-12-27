@@ -435,6 +435,8 @@ export interface AppAddOnRow {
   /** Its own install plan (install or update). Absent from the settings read. */
   plan?: AppAddOnPlan | null;
   problems: { code: string; message: string }[];
+  /** Connected here at a version the app may not leave as it is: why, when its update is not asked for. */
+  leftBehind?: { code: string; message: string };
 }
 
 /** An add-on's own install plan, as its consent reads it. */
@@ -970,8 +972,8 @@ export interface AppInstallPlan {
     to: string;
     resolution: 'internal' | 'host' | 'unresolved';
   }[];
-  /** `connectionId`: on `ONE_VERSION_PER_APP` only, the database another copy of the app (on another version) is on. */
-  problems: { code: string; message: string; table: string; column?: string; connectionId?: string }[];
+  /** `addOn`: on `PEOPLE_NOT_REACHED` only, the add-on's name. `connectionId`: on `ONE_VERSION_PER_APP` only, the database another copy of the app (on another version) is on. */
+  problems: { code: string; message: string; table: string; column?: string; connectionId?: string; addOn?: string }[];
   requiresSchemaChange: boolean;
   /**
    * The columns reused tables are missing, as plan 35's `addColumns` edit —

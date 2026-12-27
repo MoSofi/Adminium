@@ -2054,10 +2054,12 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (copies.length === 0) throw new NotFoundError(`"${request.params.key}" is not installed.`);
         const shops: { app: string; hostInstall: string; slug: string; connectionId: string | null; enabled: boolean; wears: boolean; speaks: string | null; problems: { path: string; message: string }[] }[] = [];
         let wants: string | null = null;
+        let of: string | null = null;
         for (const copy of copies) {
           const block = skinBlockOf(copy.document);
           if (block === null) throw new NotFoundError(`"${request.params.key}" is not a skin package.`);
           wants = block.of.contract;
+          of = block.of.app;
           for (const attachment of copy.attachments) {
             const surface = app.surfaceForUrl(`/apps/${attachment.attachedTo}/customer/`);
             const contract = surface === null || surface.side !== 'customer' ? null : await servedContract(surface.root);
@@ -2075,7 +2077,16 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
             });
           }
         }
-        return { key: request.params.key, wants: wants ?? '', shops };
+        // The shops it could still be given: an attachment that names no install holds for the app's shops on its copy's database.
+        const installs = (request.server.hasDecorator('surfaceSettings') ? await request.server.surfaceSettings?.read() : undefined)?.installs ?? {};
+        const free = Object.keys(installs)
+          .filter((address) => address === of || address.startsWith(`${of ?? ''}~`))
+          .filter((address) => {
+            const { id, connectionId } = installs[address]!;
+            return !shops.some((shop) => shop.app === of && (shop.hostInstall === '' ? shop.connectionId === null || shop.connectionId === connectionId : shop.hostInstall === id));
+          })
+          .sort();
+        return { key: request.params.key, wants: wants ?? '', free, shops };
       },
     );
 

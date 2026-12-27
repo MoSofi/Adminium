@@ -118,7 +118,11 @@ export function addOnBlock(appName: string, rows: readonly AppAddOnRow[], picks:
       }
       continue;
     }
-    if (!isSelected(row, picks)) continue;
+    if (!isSelected(row, picks)) {
+      // It stays connected, at a version that would keep people an erasure passes by.
+      if (row.leftBehind !== undefined) return t('studio:appAddOns.block.leftBehind', 'Tick {addOn}, so it is updated too: its version here can’t delete the personal data {app} now gives it.', { app: appName, addOn: row.name });
+      continue;
+    }
     if (row.state === 'outdated') {
       if (row.action !== 'update') {
         return required

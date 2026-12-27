@@ -55,10 +55,12 @@ import {
   NO_INSTANCE_ANSWERS,
   OutsideAddressesCard,
   PageClashesCard,
+  UpdateRefused,
   WhereItCameFrom,
   existingTables,
   instanceAnswersOf,
   reviewHold,
+  unsaidProblems,
   type InstanceAnswers,
   type PageAnswer,
 } from './installReview.js';
@@ -317,7 +319,12 @@ export function UpdateReviewDialog(props: UpdateReviewProps) {
   const addOnHold = addOnRows.length === 0 ? null : addOnBlock(props.appName, addOnRows, addOnPicks);
   const wideningRows = plan.publicWider ?? [];
   const widerHold = publicWiderHold(wideningRows, allowWider);
-  const hold = reviewHold({ plan, pages: checked.pages, fingerprint, integrity }) ?? addOnHold ?? widerHold;
+  const refused = unsaidProblems(plan, addOnRows, asksTables);
+  const hold =
+    reviewHold({ plan, pages: checked.pages, fingerprint, integrity }) ??
+    addOnHold ??
+    widerHold ??
+    (refused.length > 0 ? t('studio:hostedApps.update.refusedHold', 'This version can’t be installed yet. The reason is above.') : null);
 
   /**
    * An add-on the version needs that is in the catalogue but not on this
@@ -485,6 +492,7 @@ export function UpdateReviewDialog(props: UpdateReviewProps) {
               }}
             />
           )}
+          <UpdateRefused problems={refused} appName={props.appName} />
           {!asksTables ? null : (
             <TableCheck
               plan={{ ...plan, tables }}
@@ -552,7 +560,7 @@ export function UpdateReviewDialog(props: UpdateReviewProps) {
           <PublicWiderCard rows={wideningRows} checked={allowWider} onChange={setAllowWider} disabled={busy || plan.publicAccess?.canGrant === false} />
         </div>
       </ModalBody>
-      <ModalFooter>
+      <ModalFooter className="max-sm:flex-wrap">
         <span className="me-auto">
           {hold !== null && !dirty ? <HoldHint id={holdId}>{hold}</HoldHint> : <CheckHint plan={plan} picks={picks} dirty={dirty} forUpdate />}
         </span>

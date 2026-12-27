@@ -1,5 +1,12 @@
 # @adminium/i18n
 
+## 0.4.20
+
+### Patch Changes
+
+- 1a94fee: When an app can't be updated yet, the update window says why instead of only greying out its button. An add-on that was downloaded and never connected to the app no longer stops an update. An add-on that has to be updated together with the app is named, and updating both at once now works when the new version also brings new tables.
+- 1c14869: Before you erase somebody with a running membership, the Privacy page now says truly what happens when: their own record is emptied at once, and only the address on the membership stays until it has ended. Tables and columns are called by the names you know, not by the ones in the database.
+
 ## 0.4.19
 
 ### Patch Changes

@@ -1330,7 +1330,7 @@ export function AddOnsPage() {
                           {t('studio:addOns.skins.chip', 'Skin')}
                         </button>
                       </Badge>
-                      <SkinPackageState addOnKey={addOn.key} />
+                      <SkinPackageState addOnKey={addOn.key} version={addOn.version} />
                     </>
                   )}
 

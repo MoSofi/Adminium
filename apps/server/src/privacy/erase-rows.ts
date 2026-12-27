@@ -30,6 +30,8 @@
  *    their rows. Its address, the values kept for it and any wording written
  *    for it are emptied; one still waiting is skipped, with the same
  *    sentence a message to a person who deleted their details gets.
+ *  - WHAT ADMINIUM WORKED OUT FROM THOSE FIELDS on the same row (a short name,
+ *    a joined address) is worked out again from what is left ({@link workedOut}).
  *  - A table the app marks kept by law (`keep: {law}`) is left whole, their
  *    copies on it included: "What stays" lists it. The one exception is a copy
  *    declared `evenIfKept`, a detail the record does not need (the words
@@ -45,22 +47,23 @@
  * here, and nothing is told to the consent log: the erasure deletes it.
  */
 import { isTextKind, type Outbox } from '@adminium/manifest';
-import { appOutboxesRepo, manifestsRepo, type MetaDb } from '@adminium/meta';
+import { appOutboxesRepo, connectionTenantConfig, manifestsRepo, type MetaDb } from '@adminium/meta';
 import type { Dialect } from '@adminium/engine';
 import { sql, type Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
-import { tableRulesFor, type ColumnStamp } from '../crud/column-rules.js';
+import { formulasOf, tableRulesFor, type ColumnFormula, type ColumnStamp } from '../crud/column-rules.js';
+import { evaluateAll, touchedFormulas } from '../crud/formulas.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { bindWriteValue } from '../crud/write-values.js';
+import { bindWriteValue, sameValue } from '../crud/write-values.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { rowKeyOf } from '../payments/payables.js';
 import type { DeclaredPeopleTable } from '../people/declared.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { forgetOf, forgetsOn, type TableForgets } from '../public-api/forgets-on.js';
 import { chainedGroups, chainOf, chainParentKeys, inList, linkColumnsOf, phoneColumnsOf, phoneDigits, samePhone, theirCopyRows } from './copy-rows.js';
-import type { CopyLink } from './erase-meta.js';
+import type { CopyLink, PersonRowRef } from './erase-meta.js';
 import { TEXT_NO_NUMBER } from '../outbox/text-words.js';
 import { alreadyBlank, blankValue, columnFacts, erasedColumns, isErasedAddress, type ErasedRole } from './erase-values.js';
 import type { PlannedRow } from './erase-plan.js';
@@ -112,6 +115,13 @@ export interface LeftColumn {
   table: string;
   column: string;
   rows: number;
+  /** What a person calls the table and the column. */
+  label?: string | undefined;
+  columnLabel?: string | undefined;
+}
+
+export function leftColumn(connectionId: string, table: ResolvedTable, column: string, rows: number): LeftColumn {
+  return { connectionId, table: table.id, column, rows, label: table.table.label ?? table.name, columnLabel: table.table.columns.find((one) => one.name === column)?.label ?? column };
 }
 
 export interface PersonRows {
@@ -122,6 +132,8 @@ export interface PersonRows {
     connectionId: string;
     db: Kysely<SourceDatabase>;
     dialect: Dialect;
+    /** The connection's currency, for an amount worked out again at its places. */
+    currency?: string | null;
     view: SnapshotView;
     sources: ErasedSource[];
     /** Chained copies, by the parent rows of theirs their rows link to: a row removed while it linked to one loses the copies too. */
@@ -193,6 +205,55 @@ export const pkOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(
 /** A row that goes whole: nothing is written to it. */
 const wholeRow = (table: ResolvedTable, row: Row, columns: ReadonlyMap<string, ErasedRole>): ErasedRow => ({ key: rowKeyOf(table, row), pk: pkOf(table, row), before: row, values: {}, roles: columns, columns: [...columns.keys()] });
 
+const FORMULAS = new WeakMap<ResolvedTable, ColumnFormula[]>();
+function formulasFor(table: ResolvedTable): ColumnFormula[] {
+  const known = FORMULAS.get(table) ?? formulasOf(table.table);
+  FORMULAS.set(table, known);
+  return known;
+}
+const isText = (table: ResolvedTable, column: string): boolean => ['text', 'varchar'].includes(table.columns.get(column)?.logicalType ?? '');
+
+/**
+ * The formulas of `row` that read a column of `values`, worked out again over
+ * the row with those values on it: only those that say something else now,
+ * bound for the database. One that is itself theirs is not filled again from
+ * what stays, and a key (a unique column) gets no text two emptied rows would
+ * share: both are emptied. Without the connection's currency, an amount at a
+ * currency's places on a row that names none is left as it is.
+ */
+export function workedOut(table: ResolvedTable, row: Row, values: Row, theirs: ReadonlyMap<string, ErasedRole>, dialect: Dialect, currency?: string | null): Row {
+  const out: Row = {};
+  const known = (name: string): boolean => theirs.has(name) || !table.columns.has(name);
+  const formulas = touchedFormulas(formulasFor(table), Object.keys(values)).filter((formula) => !known(formula.column));
+  if (formulas.length === 0) return out;
+  const currencyColumn = table.columns.has('currency') ? 'currency' : undefined;
+  const now: Row = { ...row, ...values };
+  const worked = evaluateAll(formulas, now, currencyColumn, currency ?? null);
+  for (const { column, scale } of formulas) {
+    if (scale === 'currency' && currency === undefined && (currencyColumn === undefined || (now[currencyColumn] ?? null) === null)) continue;
+    const facts = columnFacts(table, column);
+    if (facts === null || facts.generated) continue;
+    let value: unknown = worked[column] ?? null;
+    if (facts.unique || (value === null && !facts.nullable)) {
+      if (alreadyBlank(row[column], facts, 'other', '')) continue;
+      const blank = blankValue(facts, 'other', dialect, '');
+      if ('left' in blank) continue;
+      value = blank.value;
+    }
+    if (!sameValue(row[column], value)) out[column] = value === null ? null : bindWriteValue(table.columns.get(column)!, value, dialect);
+  }
+  return out;
+}
+
+/** Columns that go, with every text worked out from them: it says what they said, so the log's images lose it too. */
+export const withTold = (table: ResolvedTable, columns: readonly string[]): string[] => [...new Set([...columns, ...touchedFormulas(formulasFor(table), columns).flatMap(({ column }) => (isText(table, column) ? [column] : []))])];
+
+/** `values` without what {@link workedOut} put there. */
+export function notWorkedOut(table: ResolvedTable, values: Row, theirs: ReadonlyMap<string, ErasedRole>): Row {
+  const made = new Set(formulasFor(table).map(({ column }) => column));
+  return Object.fromEntries(Object.entries(values).filter(([column]) => theirs.has(column) || !made.has(column)));
+}
+
 /**
  * The values one row gets: each column as the rule says (`erase-values.ts`),
  * bound for the database; a column already empty is not written.
@@ -201,7 +262,7 @@ const wholeRow = (table: ResolvedTable, row: Row, columns: ReadonlyMap<string, E
  * filled again by the next answer. So the row lets go of the receipt answers
  * find it by, also when nothing was answered yet: it is told nothing more.
  */
-export function blankRow(table: ResolvedTable, row: Row, columns: ReadonlyMap<string, ErasedRole>, dialect: Dialect, erasedName: string, left: Map<string, number>): { values: Row; columns: string[] } {
+export function blankRow(table: ResolvedTable, row: Row, columns: ReadonlyMap<string, ErasedRole>, dialect: Dialect, erasedName: string, left: Map<string, number>, currency?: string | null): { values: Row; columns: string[] } {
   const values: Row = {};
   // Which columns go is `erasedColumns`'s to say: the search lists a copy row's files by the same answer.
   const written = erasedColumns(table, row, columns, erasedName);
@@ -219,7 +280,8 @@ export function blankRow(table: ResolvedTable, row: Row, columns: ReadonlyMap<st
     if (posting.receipt === undefined || (row[posting.receipt] ?? null) === null) continue;
     if (Object.keys(posting.hears ?? {}).some((column) => columns.has(column))) values[posting.receipt] = null;
   }
-  return { values, columns: written };
+  Object.assign(values, workedOut(table, row, values, columns, dialect, currency));
+  return { values, columns: withTold(table, written) };
 }
 
 /** One database as the erasure reads it: its view, its apps, what they declare, and how a row of each kind is emptied. */
@@ -246,12 +308,13 @@ async function databaseOf(deps: EraseRowsDeps, connectionId: string, apps: reado
   if (declared.length === 0 && outboxes.length === 0) return null;
   const { db, dialect } = await deps.manager.data(connectionId);
   const forgets = await forgetsOn(meta, connectionId);
+  const currency = (await connectionTenantConfig(meta, connectionId))?.currency ?? null;
   const left = new Map<string, Map<string, number>>();
   /** One row with what the erasure writes to it: `columns`, each with what it is to the person. */
   const erased = (table: ResolvedTable, row: Row, columns: ReadonlyMap<string, ErasedRole>): ErasedRow => {
     let held = left.get(table.id);
     if (held === undefined) left.set(table.id, (held = new Map()));
-    return { key: rowKeyOf(table, row), pk: pkOf(table, row), before: row, roles: columns, ...blankRow(table, row, columns, dialect, deps.erasedName, held) };
+    return { key: rowKeyOf(table, row), pk: pkOf(table, row), before: row, roles: columns, ...blankRow(table, row, columns, dialect, deps.erasedName, held, currency) };
   };
   /** A row of their own: as "delete my details" says when, so their outbox reads them as forgotten from now on. */
   const ownRow = (entry: DeclaredPeopleTable, table: ResolvedTable, row: Row, columns: ReadonlyMap<string, ErasedRole>): ErasedRow => {
@@ -281,12 +344,16 @@ async function databaseOf(deps: EraseRowsDeps, connectionId: string, apps: reado
       const steps = chainOf(view, copies[0]!.path!, owner.id, (id) => tableOf(view, id));
       if (steps === null || steps.length < 2) continue;
       const parentKeys = (await chainParentKeys(db, steps, pks)).map((key) => String(key));
-      if (parentKeys.length > 0) out.push({ connectionId, copyTable: steps[0]!.table.id, via: steps[0]!.column, columns: copies.map((copy) => copy.column), parentTable: steps[0]!.to.id, parentKeys });
+      if (parentKeys.length > 0) out.push({ connectionId, copyTable: steps[0]!.table.id, via: steps[0]!.column, columns: withTold(steps[0]!.table, copies.map((copy) => copy.column)), parentTable: steps[0]!.to.id, parentKeys });
     }
     return out;
   };
-  const leftColumns = (): LeftColumn[] => [...left].flatMap(([table, columns]) => [...columns].map(([column, rows]) => ({ connectionId, table, column, rows })));
-  return { view, db, dialect, declared, outboxes, forgets, erased, ownRow, mailRow, chainsFrom, leftColumns };
+  const leftColumns = (): LeftColumn[] =>
+    [...left].flatMap(([id, columns]) => {
+      const table = tableOf(view, id);
+      return [...columns].map(([column, rows]) => (table === null ? { connectionId, table: id, column, rows } : leftColumn(connectionId, table, column, rows)));
+    });
+  return { view, db, dialect, currency, declared, outboxes, forgets, erased, ownRow, mailRow, chainsFrom, leftColumns };
 }
 
 /** The apps of the scope (`scope.ts`) that still hold their tables, by database, as the search reads them. */
@@ -310,7 +377,7 @@ export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?
     if (address === '' && phone === undefined && !named.some((one) => one.connectionId === connectionId)) continue;
     const here = await databaseOf(deps, connectionId, apps, scope !== undefined && scope !== null);
     if (here === null) continue;
-    const { view, db, dialect, declared } = here;
+    const { view, db, dialect, currency, declared } = here;
     const kept = await keptTablesOf(meta, connectionId, apps, view);
     await gatherOthers(others, { meta, connectionId, db, view, declared, except });
     const sources: ErasedSource[] = [];
@@ -377,7 +444,7 @@ export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?
     }
 
     out.left.push(...here.leftColumns());
-    if (sources.length > 0) out.databases.push({ connectionId, db, dialect, view, sources, chainLinks });
+    if (sources.length > 0) out.databases.push({ connectionId, db, dialect, currency, view, sources, chainLinks });
   }
   out.others = others;
   return out;
@@ -447,7 +514,7 @@ export async function rowsOnList(deps: EraseRowsDeps, list: readonly PlannedRow[
     const listed = list.filter((row) => row.connectionId === connectionId);
     const here = listed.length === 0 ? null : await databaseOf(deps, connectionId, apps, scope !== undefined && scope !== null);
     if (here === null) continue;
-    const { view, db, dialect, declared } = here;
+    const { view, db, dialect, currency, declared } = here;
     const sources = new Map<string, ErasedSource>();
     for (const one of listed) {
       const table = tableOf(view, one.table);
@@ -474,9 +541,20 @@ export async function rowsOnList(deps: EraseRowsDeps, list: readonly PlannedRow[
     const chainLinks: CopyLink[] = [];
     for (const source of sources.values()) if (source.entry !== undefined && source.table.primaryKey.length === 1) chainLinks.push(...(await here.chainsFrom(source.entry, source.table, source.rows.map((row) => row.before[source.table.primaryKey[0]!]))));
     out.left.push(...here.leftColumns());
-    if (sources.size > 0) out.databases.push({ connectionId, db, dialect, view, sources: [...sources.values()], chainLinks });
+    if (sources.size > 0) out.databases.push({ connectionId, db, dialect, currency, view, sources: [...sources.values()], chainLinks });
   }
   return out;
+}
+
+/** What one row is written: where a formula reads what goes, worked out over the row as it stands now, not as the search found it. */
+async function valuesNow(trx: Kysely<SourceDatabase>, { dialect, currency }: PersonRows['databases'][number], { table }: ErasedSource, row: ErasedRow): Promise<Row> {
+  const theirs = notWorkedOut(table, row.values, row.roles);
+  if (touchedFormulas(formulasFor(table), Object.keys(theirs)).length === 0) return row.values;
+  let query = trx.selectFrom(table.id as never).selectAll();
+  for (const [column, value] of Object.entries(row.pk)) query = query.where(sql.ref(column), '=', value as never);
+  if (dialect !== 'sqlite') query = query.forUpdate();
+  const now = (await query.executeTakeFirst()) as Row | undefined;
+  return now === undefined ? theirs : { ...theirs, ...workedOut(table, now, theirs, row.roles, dialect, currency) };
 }
 
 /** Writes what `findPersonRows` found: one UPDATE a row (a DELETE where it goes whole), one transaction a database. Answers the rows changed per source. */
@@ -493,8 +571,9 @@ export async function writePersonRows(found: PersonRows): Promise<Record<string,
             await gone.execute();
             continue;
           }
-          if (Object.keys(row.values).length > 0) {
-            let update = trx.updateTable(source.table.id as never).set(row.values as never);
+          const values = await valuesNow(trx, database, source, row);
+          if (Object.keys(values).length > 0) {
+            let update = trx.updateTable(source.table.id as never).set(values as never);
             for (const [column, value] of Object.entries(row.pk)) update = update.where(sql.ref(column), '=', value as never);
             await update.execute();
           }
@@ -530,4 +609,11 @@ export function textTargets(rows: PersonRows): { phone: unknown; person: { conne
     }
   }
   return out;
+}
+
+/** Their own rows, as Adminium's stores find a row (by the table's id or its name). */
+export function peopleRefs(rows: PersonRows): PersonRowRef[] {
+  return rows.databases.flatMap((database) =>
+    database.sources.filter((source) => source.kind === 'people').flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, tableName: source.table.name, key: row.key }))),
+  );
 }

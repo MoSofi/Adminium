@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4985 entries. */
+/** `namespace:key` — 4989 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:kept.elsewhere.title',
@@ -1120,6 +1120,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.publish.aria',
   'designer:canvas.publish.busy',
   'designer:canvas.publish.done',
+  'designer:canvas.publish.doneHere',
   'designer:canvas.publish.failed',
   'designer:canvas.publish.firstDesc',
   'designer:canvas.publish.fixFailed',
@@ -2450,7 +2451,9 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:documents.deleteFailed',
   'studio:documents.delivery.email',
   'studio:documents.grants.title',
+  'studio:documents.intro',
   'studio:documents.loadFailed',
+  'studio:documents.noProvider',
   'studio:documents.render.search',
   'studio:documents.render.slowTitle',
   'studio:documents.slot.lineColumnOf',
@@ -2674,6 +2677,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:hostedApps.update.everyCopy.title',
   'studio:hostedApps.update.grantsSubtitle',
   'studio:hostedApps.update.instanceRestore.title',
+  'studio:hostedApps.update.refused',
   'studio:hostedApps.update.reviewSubtitle',
   'studio:hostedApps.update.rolesSubtitle',
   'studio:hostedApps.update.subtitle',

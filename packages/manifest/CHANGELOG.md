@@ -1,5 +1,13 @@
 # @adminium/manifest
 
+## 0.4.20
+
+### Patch Changes
+
+- 1a94fee: When an app can't be updated yet, the update window says why instead of only greying out its button. An add-on that was downloaded and never connected to the app no longer stops an update. An add-on that has to be updated together with the app is named, and updating both at once now works when the new version also brings new tables.
+- a5dbb66: An app can say who may record a payment by hand: `payments.payables[].recordBy` names its roles, or the right to give refunds. It is asked everywhere a payment can be written: on the Payment panel, for a membership at the desk, in the payments table, in an import and with an API key. Apps that say nothing work as before, and `app check` tells their author which roles could record a payment though they have no other right to money.
+- @adminium/add-on-contracts@0.4.20
+
 ## 0.4.19
 
 ### Patch Changes

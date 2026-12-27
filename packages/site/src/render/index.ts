@@ -7,5 +7,6 @@
 export type { PriceListRows, SiteRow, SiteSlots, SiteViewProps } from './context.js';
 export { formAnchor } from './context.js';
 export { hrefOf } from './href.js';
-export { bookingForm, mapLinkOf } from './parts.js';
+export { bookingForm } from '../parts.js';
+export { mapLinkOf } from './parts.js';
 export { SiteView, pageToDraw, themeCss } from './view.js';

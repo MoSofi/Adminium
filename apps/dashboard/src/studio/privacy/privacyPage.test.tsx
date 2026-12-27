@@ -132,7 +132,7 @@ const PREVIEW: PeopleErasePreview = {
     { kind: 'exports', reason: 'kept-a-while', count: null, keptDays: 30, forever: false },
     { kind: 'do-not-email', reason: 'objection', count: null, keptDays: null, forever: true },
   ],
-  left: [{ connectionId: 'con_1', table: 'contacts', column: 'joined_on', rows: 1 }],
+  left: [{ connectionId: 'con_1', table: 'main.r1_contacts', column: 'joined_on', rows: 1, label: 'Contacts', columnLabel: 'Joined on' }],
 };
 
 function stub(): Call[] {
@@ -634,7 +634,8 @@ describe('a person’s data', () => {
     expect(stays).toContain('2 rows in Invoices, because tax law needs them.');
     expect(stays).toContain('Data exports staff made of a table may hold them, until each one expires. Kept for 30 days.');
     expect(stays).toContain('Their address stays on the do-not-email list as a code, so they’re never e-mailed again.');
-    expect(within(dialog).getByTestId('erase-left').textContent).toContain('contacts.joined_on');
+    expect(within(dialog).getByTestId('erase-left').textContent).toContain('Contacts: Joined on');
+    expect(dialog.textContent).not.toContain('r1_contacts');
     // A number of theirs another person's row holds: said, masked.
     expect(within(dialog).getByTestId('erase-shared-numbers').textContent).toContain('+49 ••• 789');
     // What an erasure does not end, and what is left at the help desk, before anything is typed.

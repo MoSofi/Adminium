@@ -24,14 +24,16 @@
  * Read from the meta store on each write, so a profile saved a moment ago
  * guards its table at once.
  */
-import { appTablesRepo, payableProfilesRepo, type MetaDb, type RefundRowsMapping } from '@adminium/meta';
+import { appTablesRepo, payableProfilesRepo, realTableOf, type AppTableRecord, type MetaDb, type OwnPaymentsMapping, type PayableProfile, type RefundRowsMapping } from '@adminium/meta';
 
 import { conditionHolds, rowKeyOf } from '../payments/payables.js';
+import { mayRecordPayment, recordByOf, type PaymentRecorder } from '../payments/record-right.js';
 import { profilesSeen } from '../payments/refund-notes.js';
 import { takenOnline as tookOnline } from '../payments/taken-online.js';
-import { realOfTableId } from '../installs/table-id.js';
+import { realOfTableId, tableIdOrNull } from '../installs/table-id.js';
 import type { Row } from './mask.js';
 import type { WriteContext } from './write-context.js';
+import { sameValue } from './write-values.js';
 import type { PaymentRowRule, WriteTarget } from './write-service.js';
 
 /** The right that sends money back: the install's own, or the refunding app's. */
@@ -51,6 +53,66 @@ function refundRule(rows: RefundRowsMapping, ownerApp: string | null): Pick<Paym
   return {
     engineOnly: [rows.providerRef, rows.state],
     refund: { sendsMoney: (row) => rows.when.every((condition) => conditionHolds(condition, row)), mayRefund: (context) => mayRefund(context, ownerApp) },
+  };
+}
+
+/** Who is writing, where it is a person or somebody outside: Adminium's own jobs, rules and the owner's code are not asked. */
+function recorderOf(context: WriteContext): PaymentRecorder | null {
+  const { actor, request } = context;
+  const can = request !== null && typeof request.can === 'function' ? (permission: string) => request.can(permission) : null;
+  if (context.origin === 'public' || actor?.kind === 'public') return { kind: 'public', id: null, can: null };
+  return actor?.kind === 'user' || actor?.kind === 'api-key' ? { kind: actor.kind, id: actor.id, can } : null;
+}
+
+/** The columns that say what a payment is: another note on it, or an app's own column, records nothing. */
+function paymentColumns(payments: OwnPaymentsMapping): string[] {
+  return [payments.link, payments.amount, payments.method.column, payments.date, payments.paidAt, payments.voided, payments.refunded, payments.currency, payments.receipt].filter((one): one is string => typeof one === 'string');
+}
+
+const moves = (columns: readonly string[], before: Row, after: Row): boolean => columns.some((column) => !sameValue(before[column], after[column]));
+
+/**
+ * Who may write a payments table's rows by hand, where an app says so. One
+ * table may take the payments of several payables: a row is judged by the
+ * ones it names, before the write or after it.
+ */
+function recordRule(meta: MetaDb, profiles: readonly PayableProfile[], tableId: string): Pick<PaymentRowRule, 'mayRecord'> {
+  const kept = profiles.flatMap((profile) => {
+    const payments = profile.mapping?.payments;
+    return payments?.kind === 'table' && payments.table === tableId ? [{ profile, payments }] : [];
+  });
+  if (kept.every(({ profile }) => recordByOf(profile) === undefined)) return {};
+  return {
+    mayRecord: async (context, before, after) => {
+      const who = recorderOf(context);
+      if (who === null) return true;
+      const filled = (row: Row | null, column: string): boolean => row !== null && row[column] !== null && row[column] !== undefined;
+      for (const { profile, payments } of kept) {
+        if (!filled(before, payments.link) && !filled(after, payments.link)) continue;
+        if (before !== null && after !== null && !moves(paymentColumns(payments), before, after)) continue;
+        if (!(await mayRecordPayment(meta, profile, who))) return false;
+      }
+      return true;
+    },
+  };
+}
+
+/** The columns of an invoice shape's payments part that say what a payment is. */
+const SHAPE_PAYMENT = ['document_id', 'amount', 'paid_on', 'method', 'refunded_amount'] as const;
+
+/** The same for an invoice shape's payments part: the word stands on its document table's payable. */
+async function shapeRecordRule(meta: MetaDb, target: Pick<WriteTarget, 'connectionId' | 'view'>, profiles: readonly PayableProfile[], records: readonly AppTableRecord[]): Promise<Pick<PaymentRowRule, 'mayRecord'>> {
+  if (profiles.every((profile) => profile.shape?.recordBy === undefined)) return {};
+  const part = records.find((record) => SHAPE_PAYMENTS.test(record.builtOn ?? ''))!;
+  const document = (await appTablesRepo(meta).forInstall(target.connectionId, part.appKey)).find((record) => record.builtOn === part.builtOn!.replace('#payments', '#document'));
+  const table = document === undefined ? null : tableIdOrNull(target.view.model, realTableOf(document));
+  const profile = profiles.find((one) => one.tableName === table && one.shape?.recordBy !== undefined);
+  if (profile === undefined) return {};
+  return {
+    mayRecord: async (context, before, after) => {
+      const who = recorderOf(context);
+      return who === null || (before !== null && after !== null && !moves(SHAPE_PAYMENT, before, after)) || (await mayRecordPayment(meta, profile, who));
+    },
   };
 }
 
@@ -91,7 +153,7 @@ export function paymentRowsOf(meta: MetaDb): (target: Pick<WriteTarget, 'connect
         const provider = payments.provider == null ? null : stored[payments.provider];
         return tookOnline(meta, { connectionId: target.connectionId, table: tableId, payable, rowKey: rowKeyOf(target.table, stored), reference: stored[payments.reference], provider });
       };
-      return { reference: payments.reference, engineOnly: [payments.reference, ...elsewhere, ...evidence, ...(refunds?.engineOnly ?? [])], takenOnline, ...(refunds?.refund === undefined ? {} : { refund: refunds.refund }) };
+      return { reference: payments.reference, engineOnly: [payments.reference, ...elsewhere, ...evidence, ...(refunds?.engineOnly ?? [])], takenOnline, ...(refunds?.refund === undefined ? {} : { refund: refunds.refund }), ...recordRule(meta, profiles, tableId) };
     }
     if (refunds !== undefined) return { reference: null, ...refunds };
     const real = realOfTableId(target.view.model, tableId);
@@ -100,7 +162,7 @@ export function paymentRowsOf(meta: MetaDb): (target: Pick<WriteTarget, 'connect
       const takenOnline = async (stored: Row): Promise<boolean> => {
         return target.table.primaryKey.length === 1 && (await tookOnline(meta, { connectionId: target.connectionId, table: tableId, payable: null, rowKey: rowKeyOf(target.table, stored), reference: stored[SHAPE_RULE.reference!], provider: has('provider') ? stored['provider'] : null }));
       };
-      return { reference: SHAPE_RULE.reference, engineOnly: SHAPE_RULE.engineOnly.filter(has), takenOnline };
+      return { reference: SHAPE_RULE.reference, engineOnly: SHAPE_RULE.engineOnly.filter(has), takenOnline, ...(await shapeRecordRule(meta, target, profiles, records)) };
     }
     if (records.some((record) => SHAPE_CREDITS.test(record.builtOn ?? '')) && has('refund_ref')) return { reference: null, engineOnly: ['refund_ref'] };
     return null;

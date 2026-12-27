@@ -55,7 +55,7 @@ import { surveyTokenHash } from '../src/forms/survey-token.js';
 import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import { instantOf } from '../src/outbox/survey-link.js';
-import { personZip } from '../src/privacy/export.js';
+import { personZip } from './helpers/person-zip.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
@@ -648,7 +648,7 @@ describe.each(LEGS)('the forms door’s hook-ups — %s', (dialect, available) =
     const deps = { meta: h.meta, manager: h.manager, consent: createConsentService({ meta: h.meta, secret: TEST_SECRET }) };
     const found = await findPerson(deps, 'Cy@Harbour.example');
     expect(found.sources.find((one) => one.kind === 'form-files')).toMatchObject({ id: 'form-files-forms', group: 'gave', count: 1, app: 'forms' });
-    const zip = unzipSync(personZip(found, Date.now()));
+    const zip = unzipSync(await personZip(found, Date.now()));
     expect(JSON.parse(strFromU8(zip['form-files-forms.json']!))).toEqual([expect.objectContaining({ answer_id: key, question: 'qfiles', name: 'plan.pdf', kind: 'pdf' })]);
     expect(strFromU8(zip['form-files-forms.json']!)).not.toContain(file);
 

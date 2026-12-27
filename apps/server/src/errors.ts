@@ -188,6 +188,8 @@ export class ForbiddenError extends AppError {
       // Someone whose every role opens only an app's own screens.
       | 'APP_SCREENS_ONLY'
       | 'PAYMENT_REFUND_NOT_ALLOWED'
+      // An app keeps recording payments to some of its roles.
+      | 'PAYMENT_RECORD_NOT_ALLOWED'
       | 'LEAVE_DOOR_ONLY'
       | 'DESK_DOOR_ONLY'
       | 'ANSWER_DOOR_ONLY'

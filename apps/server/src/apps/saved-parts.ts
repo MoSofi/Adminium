@@ -445,6 +445,7 @@ function storedMapping(payable: SavedPayable, realId: (ref: string) => string | 
     ...(payable.returnTo === undefined ? {} : { returnTo: payable.returnTo }),
     ...(payable.receipt === undefined ? {} : { receipt: payable.receipt }),
     ...(payable.onlyOnline === undefined ? {} : { onlyOnline: payable.onlyOnline }),
+    ...(payable.recordBy === undefined ? {} : { recordBy: payable.recordBy }),
     ...(payable.instantOnly === undefined ? {} : { instantOnly: payable.instantOnly === true ? true : { where: payable.instantOnly.where.map((condition) => ({ ...condition })) } }),
     ...(refunds === undefined ? {} : { refunds }),
     ...(refundOn === undefined ? {} : { refundOn }),
@@ -501,6 +502,7 @@ async function installPayments(payments: SavedPayments | undefined, input: Insta
         ...(payable.returnTo === undefined ? {} : { returnTo: payable.returnTo }),
         ...(payable.receipt === undefined ? {} : { receipt: payable.receipt }),
         ...(payable.onlyOnline === undefined ? {} : { onlyOnline: payable.onlyOnline }),
+        ...(payable.recordBy === undefined ? {} : { recordBy: payable.recordBy }),
       };
     } else {
       mapping = storedMapping(payable, input.realId);

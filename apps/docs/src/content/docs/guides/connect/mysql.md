@@ -117,9 +117,10 @@ your own tables and for Adminium's. Check with:
 SELECT @@GLOBAL.sql_mode;
 ```
 
-**A binary log kept by statement refuses some saves.** A save of a row that an add-on keeps a
-ledger for (stock, a gift card) runs at `READ COMMITTED`, so that it sees what another save wrote
-while it waited. MySQL allows that with `binlog_format` set to `ROW` (MySQL 8's default) or `MIXED`
+**A binary log kept by statement refuses some saves.** A save that moves
+a total, a bulk edit, an import, a form with rows under it, and a save of a row that an add-on keeps
+a ledger for (stock, a gift card) run at `READ COMMITTED`, so that they see what another save wrote
+while they waited. MySQL allows that with `binlog_format` set to `ROW` (MySQL 8's default) or `MIXED`
 (MariaDB's), and refuses it with `STATEMENT`. Check with:
 
 ```sql

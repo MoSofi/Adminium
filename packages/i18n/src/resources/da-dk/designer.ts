@@ -1675,7 +1675,9 @@ export default {
       "stale": "Sitet ændrede sig under udgivelsen. Se det igen, og udgiv derefter.",
       "failed": "Kunne ikke udgive: {reason}",
       "previewSoon": "Den udgivne version kan ikke vises her endnu. Besøgende ser den på sitets adresse.",
-      "whenRev": "som version {rev}"
+      "whenRev": "som version {rev}",
+      "doneHere": "Udgivet. Webstedet er nu på denne computers adresse.",
+      "openHere": "Åbn webstedet"
     },
     "preview": "Se som besøgende",
     "cancel": "Annuller",

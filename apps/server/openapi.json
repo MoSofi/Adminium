@@ -173733,6 +173733,44 @@
                       "onlyOnline": {
                         "type": "boolean"
                       },
+                      "recordBy": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "minItems": 1,
+                                "maxItems": 16,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "right": {
+                                "type": "string",
+                                "enum": [
+                                  "refund"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "right"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
                       "instantOnly": {
                         "anyOf": [
                           {
@@ -174951,6 +174989,44 @@
                       },
                       "onlyOnline": {
                         "type": "boolean"
+                      },
+                      "recordBy": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "minItems": 1,
+                                "maxItems": 16,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "right": {
+                                "type": "string",
+                                "enum": [
+                                  "refund"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "right"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
                       },
                       "instantOnly": {
                         "anyOf": [
@@ -176261,6 +176337,44 @@
                       },
                       "onlyOnline": {
                         "type": "boolean"
+                      },
+                      "recordBy": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "roles": {
+                                "minItems": 1,
+                                "maxItems": 16,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              }
+                            },
+                            "required": [
+                              "roles"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "right": {
+                                "type": "string",
+                                "enum": [
+                                  "refund"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "right"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
                       },
                       "instantOnly": {
                         "anyOf": [
@@ -183796,6 +183910,13 @@
                                   "reviews",
                                   "surface-invites"
                                 ]
+                              },
+                              "holds": {
+                                "type": "string",
+                                "enum": [
+                                  "address",
+                                  "payer"
+                                ]
                               }
                             },
                             "required": [
@@ -185088,6 +185209,13 @@
                                   "reviews",
                                   "surface-invites"
                                 ]
+                              },
+                              "holds": {
+                                "type": "string",
+                                "enum": [
+                                  "address",
+                                  "payer"
+                                ]
                               }
                             },
                             "required": [
@@ -185116,6 +185244,12 @@
                               },
                               "rows": {
                                 "type": "number"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "columnLabel": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -185375,6 +185509,12 @@
                               },
                               "rows": {
                                 "type": "number"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "columnLabel": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -185490,6 +185630,13 @@
                                   "found-people-fields",
                                   "reviews",
                                   "surface-invites"
+                                ]
+                              },
+                              "holds": {
+                                "type": "string",
+                                "enum": [
+                                  "address",
+                                  "payer"
                                 ]
                               }
                             },
@@ -185840,6 +185987,13 @@
                                   "reviews",
                                   "surface-invites"
                                 ]
+                              },
+                              "holds": {
+                                "type": "string",
+                                "enum": [
+                                  "address",
+                                  "payer"
+                                ]
                               }
                             },
                             "required": [
@@ -185868,6 +186022,12 @@
                               },
                               "rows": {
                                 "type": "number"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "columnLabel": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -186095,6 +186255,12 @@
                               },
                               "rows": {
                                 "type": "number"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "columnLabel": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -212561,6 +212727,9 @@
                               },
                               "connectionId": {
                                 "type": "string"
+                              },
+                              "addOn": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -214586,6 +214755,22 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "leftBehind": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "message"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -220726,6 +220911,22 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "leftBehind": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -221417,6 +221618,22 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "leftBehind": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -231432,6 +231649,12 @@
                     "wants": {
                       "type": "string"
                     },
+                    "free": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "shops": {
                       "type": "array",
                       "items": {
@@ -231501,6 +231724,7 @@
                   "required": [
                     "key",
                     "wants",
+                    "free",
                     "shops"
                   ],
                   "additionalProperties": false

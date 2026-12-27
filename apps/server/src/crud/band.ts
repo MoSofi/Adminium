@@ -156,17 +156,18 @@ const sameLink = (a: unknown, b: unknown): boolean =>
 const has = (values: Row, column: string) => Object.prototype.hasOwnProperty.call(values, column);
 
 const PICKED = Symbol('adminium.picked');
-type Picking = Row & { [PICKED]?: readonly string[] };
+/** `typed`: what the writer had given for the column, where the pick wrote over it. */
+type Picking = Row & { [PICKED]?: Readonly<Record<string, { typed?: unknown }>> };
 
 /**
  * The columns a pick set that a writer may set as well: a copy that only
  * fills what was left out, an import's link. In place; the symbol survives
  * every spread on the way to the statement, and no statement writes it.
  */
-export function markPicked(row: Row, column: string): void {
-  (row as Picking)[PICKED] = [...((row as Picking)[PICKED] ?? []), column];
+export function markPicked(row: Row, column: string, given: Row = {}): void {
+  (row as Picking)[PICKED] = { ...(row as Picking)[PICKED], [column]: has(given, column) ? { typed: given[column] } : {} };
 }
-const picked = (row: Row, column: string): boolean => (row as Picking)[PICKED]?.includes(column) === true;
+const picked = (row: Row, column: string): boolean => (row as Picking)[PICKED]?.[column] !== undefined;
 
 /** The bands picked with the write's own values (`copies`), or over its formulas (`formulas`): the rest are the settle's. */
 export function bandsOf(rules: Pick<TableRules, 'bands' | 'formulas'> | null, by: 'copies' | 'formulas'): ColumnBand[] {
@@ -178,13 +179,16 @@ export function bandsOf(rules: Pick<TableRules, 'bands' | 'formulas'> | null, by
  * The bands a change picked from its row as it first read it, picked again
  * from the row as held (`prior`): the link, and what is copied through it, as
  * the band it ends in says. A value the writer gave for a copy that only fills
- * what is left out stays, and so does the link an import brought. `moved`:
- * the columns that read otherwise than the change had them, or than the row
- * holds them.
+ * what is left out stays, and so does the link an import brought. Where the
+ * row stays in its band after all, so does a value the writer gave for a copy
+ * that wins only as its band moves. `moved`: the columns that read otherwise
+ * than the change had them, or than the row holds them. `typed`: the ones
+ * that hold what the writer gave again, which nobody has judged yet.
  */
-export async function bandsOnHeld(db: Db, bands: readonly ColumnBand[], values: Row, prior: Row, history: boolean): Promise<{ values: Row; moved: string[] }> {
+export async function bandsOnHeld(db: Db, bands: readonly ColumnBand[], values: Row, prior: Row, history: boolean): Promise<{ values: Row; moved: string[]; typed: string[] }> {
   let out: Row | null = null;
   const moved = new Set<string>();
+  const typed: string[] = [];
   for (const band of bands) {
     const current: Row = out ?? values;
     if (!bandMoved(band, 'update', current)) continue;
@@ -203,12 +207,14 @@ export async function bandsOnHeld(db: Db, bands: readonly ColumnBand[], values: 
       if ((stays || copy.mode === 'default') && has(current, copy.column) && !picked(current, copy.column)) continue;
       // The band the row is in already: what was copied through it stands, as it does for a link sent unchanged.
       if (stays && !has(current, copy.column)) continue;
-      next[copy.column] = copied[copy.column] ?? null;
+      const given = stays ? (current as Picking)[PICKED]?.[copy.column] : undefined;
+      if (given !== undefined && has(given, 'typed')) typed.push(copy.column);
+      next[copy.column] = given !== undefined && has(given, 'typed') ? given.typed : (copied[copy.column] ?? null);
       moved.add(copy.column);
     }
     out = next;
   }
-  return { values: out ?? values, moved: [...moved] };
+  return { values: out ?? values, moved: [...moved], typed };
 }
 
 /**
@@ -245,7 +251,7 @@ export async function bandsAfterFormulas(
     for (const copy of band.copies) {
       // A copy that only fills what the writer left out keeps a value the writer gave.
       if (copy.mode === 'default' && has(values, copy.column)) continue;
-      markPicked(out, copy.column);
+      markPicked(out, copy.column, values);
       out[copy.column] = copied[copy.column];
       moved.push(copy.column);
     }

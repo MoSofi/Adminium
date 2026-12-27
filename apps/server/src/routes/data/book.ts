@@ -360,7 +360,7 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
           },
           announce: async () => undefined,
         });
-        await tellBooked({ meta, app: instance }, at, { by: 'desk', request }, { table: at.table, action: 'update', before: own, after: outcome.after, postings: outcome.postings });
+        await tellBooked({ meta, app: instance }, at, { by: 'desk', request }, { table: at.table, action: 'update', before: outcome.before ?? own, after: outcome.after, postings: outcome.postings });
         return { data: { booking: deps.shown(ctx, outcome.after ?? own) } };
       } catch (error) {
         return refusedAs(error);

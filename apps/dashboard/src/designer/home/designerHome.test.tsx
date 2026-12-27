@@ -369,6 +369,15 @@ describe('Your apps', () => {
     await waitFor(() => expect(created()).toHaveLength(1));
     expect(created()[0]?.body).toEqual({ appKey: 'classes', name: 'Class Sign-ups', target: 'auto', connectionId: 'env:anthropic', model: 'claude-test' });
   });
+
+  it('opens a site made from a file in the visual editor: a site session, not a chat', async () => {
+    apps = [{ key: 'pizzeria', name: 'Pizzeria', version: null, editedAt: null, sessionId: null, site: true, sessions: [] }];
+    await renderHome();
+    await waitFor(() => expect(box().disabled).toBe(false));
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue Pizzeria' }));
+    await waitFor(() => expect(created()).toHaveLength(1));
+    expect(created()[0]?.body).toEqual({ kind: 'site', target: 'web', site: { appKey: 'pizzeria' }, connectionId: 'env:anthropic', model: 'claude-test' });
+  });
 });
 
 describe('the design link opened on a page already showing the Designer', () => {

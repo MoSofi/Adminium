@@ -26,7 +26,7 @@ import { bindWriteValue } from '../src/crud/write-values.js';
 import type { FileStore } from '../src/files/store.js';
 import { monthsBefore, sweepFormAnswers } from '../src/forms/answers.js';
 import { erasePerson, previewErasure } from '../src/privacy/erase.js';
-import { personZip } from '../src/privacy/export.js';
+import { personZip } from './helpers/person-zip.js';
 import { formAnswersKeeping } from '../src/privacy/keeping.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
@@ -110,7 +110,7 @@ describe.each(LEGS)('form answers in a person\'s data — %s', (dialect, availab
   });
 
   it.skipIf(!available)('the download writes the answers as JSON and as CSV, each question under its label in the answer\'s language; never a token\'s hash', async () => {
-    const files = unzipSync(personZip(await findPerson(deps(), MARTA), NOW));
+    const files = unzipSync(await personZip(await findPerson(deps(), MARTA), NOW));
     const json = JSON.parse(strFromU8(files['form-answers-forms.json']!)) as { id: string; values: Record<string, unknown> }[];
     expect(json.find((row) => row.id === 'ans_1')!.values).toEqual({ qname: 'Marta Ruiz', qemail: MARTA, qsee: ['booths', 'seating'], qtopic: 'office', qcount: 3 });
     const csv = strFromU8(files['form-answers-forms.csv']!);
