@@ -21,7 +21,7 @@ import { openOfStoredRow, type LoggedOpen } from '../crud/read-log-door.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { ConflictError } from '../errors.js';
-import { isRowHeld, type MetaDb } from '@adminium/meta';
+import { isRowHeld } from '@adminium/meta';
 import { pkOf } from './erase-rows.js';
 import { rowsByKey, tableOf } from './reading.js';
 import type { AppScope } from './scope.js';
