@@ -87,8 +87,13 @@ vi.mock('../src/crud/write-service.js', async (original) => {
 
 const ORIGIN = 'https://shop.example.com';
 
+/** The trips, and a desk that may cancel one but give no money back. */
+function withDesk(): Record<string, unknown> {
+  return { ...trips('column', true), roles: [{ key: 'desk', name: 'Desk', permissions: ['table:@trips:read', 'table:@trips:update'] }] };
+}
+
 function withStates(): Record<string, unknown> {
-  const app = trips('column', true);
+  const app = withDesk();
   const schema = app['requiredSchema'] as { tables: Record<string, unknown>[] };
   schema.tables.find((one) => one['ref'] === 'trips')!['states'] = { column: 'status', initial: 'booked', moves: { held: ['booked', 'cancelled'], booked: ['held', 'cancelled'], cancelled: ['booked'] } };
   return app;
@@ -105,7 +110,7 @@ describe.each(LEGS.flatMap(([dialect, available]) => [true, false].map((states) 
   beforeAll(async () => {
     if (!available) return;
     own = await META_ENGINES.find((one) => one.name === (states ? dialect : 'sqlite'))!.make();
-    s = await wholeServer(dialect, states ? withStates() : trips('column', true), { meta: own.meta, env: { ADMINIUM_PUBLIC_API_ORIGINS: ORIGIN } });
+    s = await wholeServer(dialect, states ? withStates() : withDesk(), { meta: own.meta, people: { desk: ['desk'] }, env: { ADMINIUM_PUBLIC_API_ORIGINS: ORIGIN } });
     await settingsRepo(s.meta).set('publicApi.enabled', true, { updatedBy: null });
     const definition = { path: '/trip', source: s.t('trips'), methods: ['GET', 'PATCH', 'BATCH'], select: ['id', 'number', 'status'], pagination: { default_limit: 20, max_limit: 200, order: 'id.desc' }, auth: { role: 'anon' }, rate_limit: { requests: 10000, window: '1m' }, response: { shape: 'object', envelope: 'data' }, writable: ['status', 'number'] };
     expect((await s.send('owner', 'PUT', `/api/v1/public-endpoints/${s.connectionId}/trip`, { definition: JSON.stringify(definition) })).statusCode).toBeLessThan(300);
@@ -198,6 +203,15 @@ describe.each(LEGS.flatMap(([dialect, available]) => [true, false].map((states) 
     expect((await NAMED['a person’s change']!(key)).statusCode).toBe(200);
     await quiet();
     expect([await acted(id), await jobsFor(id), (await looked()).asked]).toEqual([true, 1, []]);
+  });
+
+  it.skipIf(!available)('cancelled by somebody who may give nothing back, while one who may saves its number: it waits for a person', async () => {
+    const { key, id } = await trip();
+    alone.run = async () => expect((await s.change('desk', 'trips', key, { status: 'cancelled' })).statusCode).toBe(200);
+    const res = await NAMED['a person’s change']!(key);
+    expect([res.statusCode, await statusOf(key), alone.run], res.body).toEqual([200, 'cancelled', null]);
+    await quiet();
+    expect([(await paymentAttemptsRepo(s.meta).byId(id))!.problem?.code, await jobsFor(id)]).toEqual(['REFUND_OWED', 0]);
   });
 
   it.skipIf(!available).each([
