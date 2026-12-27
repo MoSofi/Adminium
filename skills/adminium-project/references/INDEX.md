@@ -93,7 +93,7 @@ file. Every file is 8 KB or less.
 | `references/cli/app.md` | `app` | 7526 |
 | `references/cli/skin.md` | `skin` | 5672 |
 | `references/cli/words.md` | `words` | 4114 |
-| `references/cli/template.md` | `template` | 3827 |
+| `references/cli/template.md` | `template` | 4146 |
 | `references/cli/workspace.md` | `workspace` | 1844 |
 | `references/cli/pull.md` | `pull` | 1333 |
 | `references/cli/eject.md` | `eject` | 1119 |

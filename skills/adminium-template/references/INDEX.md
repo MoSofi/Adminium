@@ -10,7 +10,7 @@ file. Every file is 8 KB or less.
 | File | What it covers | Bytes |
 |---|---|---|
 | `references/guides/site-templates--overview.md` | Site templates | 943 |
-| `references/guides/site-templates--the-loop.md` | The loop | 1712 |
+| `references/guides/site-templates--the-loop.md` | The loop | 1880 |
 | `references/guides/site-templates--the-folder.md` | The folder | 967 |
 | `references/guides/site-templates--the-site-document.md` | The site document | 1611 |
 | `references/guides/site-templates--what-a-template-may-hold.md` | What a template may hold | 2744 |
@@ -66,7 +66,7 @@ file. Every file is 8 KB or less.
 | `references/cli/app.md` | `app` | 7526 |
 | `references/cli/skin.md` | `skin` | 5672 |
 | `references/cli/words.md` | `words` | 4114 |
-| `references/cli/template.md` | `template` | 3827 |
+| `references/cli/template.md` | `template` | 4146 |
 | `references/cli/workspace.md` | `workspace` | 1844 |
 | `references/cli/pull.md` | `pull` | 1333 |
 | `references/cli/eject.md` | `eject` | 1119 |
