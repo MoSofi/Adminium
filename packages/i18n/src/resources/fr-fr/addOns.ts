@@ -145,8 +145,8 @@ export default {
       "seenInComparison": "Ceci a été modifié dans l’application, pas dans le service de comptabilité. Ouvrez la comparaison du mois et marquez-le comme vu à cet endroit."
     },
     "stuck": {
-      "noMatch": "Aucun compte n’est choisi pour « {line} ». Choisissez-en un sous Comptes, et {number} continuera.",
-      "notMatched": "La comptabilité ne connaît plus un compte ou un code de taxe utilisé par {number}. Choisissez-le de nouveau sous Comptes, puis envoyez {number}.",
+      "noMatch": "Aucun compte n’est choisi pour « {line} ». Choisissez-en un sous Correspondances, et {number} continuera.",
+      "notMatched": "La comptabilité ne connaît plus un compte ou un code de taxe utilisé par {number}. Choisissez-le de nouveau sous Correspondances, et {number} continuera.",
       "targetMissing": "La facture liée à {number} n’est plus dans la comptabilité. Rétablissez-la là-bas et renvoyez {number}, ou écartez cette écriture.",
       "refused": "Le service de comptabilité n’a pas accepté {number}. Cherchez-y la cause, puis renvoyez. Ou saisissez cette écriture là-bas à la main et écartez-la ici.",
       "noNumber": "Il manque un numéro, et la comptabilité en a besoin. Ajoutez-le dans l’application, puis envoyez.",

@@ -148092,6 +148092,42 @@
                                 }
                               ]
                             },
+                            "lookingAgain": {
+                              "type": "number"
+                            },
+                            "agreed": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "holds": {
+                                      "type": "boolean"
+                                    },
+                                    "by": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "at": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "holds",
+                                    "by",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "counts": {
                               "type": "object",
                               "properties": {
@@ -148286,6 +148322,8 @@
                             "last",
                             "lookedAt",
                             "compared",
+                            "lookingAgain",
+                            "agreed",
                             "counts",
                             "rules",
                             "questions"
@@ -151760,6 +151798,28 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "notes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "ref": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "ref"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -151773,7 +151833,8 @@
                           "madeAt",
                           "handedAt",
                           "entries",
-                          "sums"
+                          "sums",
+                          "notes"
                         ],
                         "additionalProperties": false
                       }

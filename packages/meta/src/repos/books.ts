@@ -77,6 +77,11 @@ export interface BooksSeen extends BooksSeenLine {
   setAt: number;
 }
 
+/** `code` is a word of whoever writes the file. */
+export interface BooksFileNote {
+  code: string;
+  ref: string | null;
+}
 /** A file made for an adviser, without its bytes. */
 export interface BooksFile {
   id: string;
@@ -89,14 +94,16 @@ export interface BooksFile {
   part: number;
   sha256: string;
   lineCount: number;
+  /** What its writer says of it as a whole. */
+  notes: readonly BooksFileNote[];
   madeBy: string | null;
   madeAt: number;
   /** Somebody said that the adviser has it: from then on it stays as it is. */
   handedBy: string | null;
   handedAt: number | null;
 }
-const FILE_COLUMNS = ['id', 'channelId', 'service', 'name', 'fromDay', 'toDay', 'kinds', 'part', 'sha256', 'lineCount', 'madeBy', 'madeAt', 'handedBy', 'handedAt'] as const;
-const fileOf = <T extends { part: unknown; lineCount: unknown; madeAt: unknown; handedAt: unknown }>(row: T) => ({ ...row, part: Number(row.part), lineCount: Number(row.lineCount), madeAt: Number(row.madeAt), handedAt: row.handedAt === null ? null : Number(row.handedAt) });
+const FILE_COLUMNS = ['id', 'channelId', 'service', 'name', 'fromDay', 'toDay', 'kinds', 'part', 'sha256', 'lineCount', 'notes', 'madeBy', 'madeAt', 'handedBy', 'handedAt'] as const;
+const fileOf = <T extends { part: unknown; lineCount: unknown; notes: string | null; madeAt: unknown; handedAt: unknown }>(row: T) => ({ ...row, part: Number(row.part), lineCount: Number(row.lineCount), notes: row.notes === null ? [] : (JSON.parse(row.notes) as BooksFileNote[]), madeAt: Number(row.madeAt), handedAt: row.handedAt === null ? null : Number(row.handedAt) });
 
 export function booksRepo(meta: MetaDb) {
   const { db } = meta;

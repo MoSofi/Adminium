@@ -5802,6 +5802,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           movePages: addOnInstaller.movePages,
           mapsAnswered: addOnInstaller.mapsAnswered,
           catalog: addOnCatalog,
+          settingsSaved: (saved) => books.onSettings(saved),
           // The host's own add-ons: an admin may switch their pages off, never uninstall them.
           operatorAddOns: () => operatorAddOnKeys(operatorAddOnsFolder),
         }),

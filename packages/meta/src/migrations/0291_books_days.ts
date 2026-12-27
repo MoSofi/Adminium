@@ -144,5 +144,7 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('handed_at', c.ts)
     .addForeignKeyConstraint('fk_adminium_books_files_channel', ['channel_id'], metaTable('outside_channels'), ['id'], (cb) => cb.onDelete('cascade'))
     .execute();
+  /** What its writer says of it as a whole. */
+  if (!(await columnExists(db, c.dialect, metaTable('books_files'), 'notes'))) await db.schema.alterTable(metaTable('books_files')).addColumn('notes', c.text).execute();
   await createIndexUnlessMade(db, c.dialect, 'ix_adminium_books_files_channel', metaTable('books_files'), ['channel_id', 'made_at']);
 }

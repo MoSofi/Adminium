@@ -250,7 +250,7 @@ const MATCHED = [
 ];
 
 /** `start`: the first day of the books. */
-export async function openShop(dialect: Dialect, start: string, manifest: Record<string, unknown> = SELLER(), more: { key?: string; files?: Record<string, string>; addOns?: readonly Record<string, unknown>[]; byFile?: boolean } = {}): Promise<Shop> {
+export async function openShop(dialect: Dialect, start: string, manifest: Record<string, unknown> = SELLER(), more: { key?: string; files?: Record<string, string>; addOns?: readonly Record<string, unknown>[]; byFile?: boolean | { addOn: string; company: string; settings: Record<string, unknown> } } = {}): Promise<Shop> {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(`${start}T06:00:00Z`) });
   const handle = await META_ENGINES[0]!.make();
   // An app built on an add-on's shape is refused without it.
@@ -265,7 +265,12 @@ export async function openShop(dialect: Dialect, start: string, manifest: Record
     return res.body === '' ? {} : (res.json() as Record<string, string>);
   };
   const company = async () => ({ accountId: (await by('POST', '/demo', { install, company: 'acme', name: 'Acme Ltd' }))['accountId'], company: 'acme', name: 'Acme Ltd' });
-  const { id: channelId } = await by('POST', '/company', { ...(more.byFile === true ? { addOn: 'demo-file', company: 'Practice books' } : await company()), startDay: start });
+  const file = more.byFile === true ? { addOn: 'demo-file', company: 'Practice books', settings: null } : typeof more.byFile === 'object' ? more.byFile : null;
+  if (file !== null && file.settings !== null) {
+    const saved = await s.send('owner', 'PUT', `/api/v1/add-ons/${file.addOn}/settings`, { values: file.settings });
+    expect(saved.statusCode, saved.body).toBe(200);
+  }
+  const { id: channelId } = await by('POST', '/company', { ...(file !== null ? { addOn: file.addOn, company: file.company } : await company()), startDay: start });
   const repo = outsideSendsRepo(s.meta);
   const store = booksRepo(s.meta);
   const sources = createAppSources({ meta: s.meta, manager: s.manager });

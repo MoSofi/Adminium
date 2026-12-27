@@ -16,7 +16,7 @@ import {
   type AccountingTraits,
   type HeldDocument,
 } from '@adminium/add-on-contracts';
-import type { BooksGear, OutsideChannel, OutsidePart } from '@adminium/meta';
+import type { BooksGear, OutsideChannel, OutsidePart, OutsideSeenTo } from '@adminium/meta';
 
 import { OUTSIDE_TIMES, type Drafted, type HeldOutside, type News, type Opened, type Refused, type SendKind, type SendLink, type SendRow } from '../outside-sends/service.js';
 import { isFileLine, type BooksFiles } from './file.js';
@@ -29,12 +29,15 @@ export const BOOKS_CHANNEL = 'books';
 export interface BooksMatch {
   account: string;
   taxCode: string | null;
+  /** When it was said. */
+  setAt?: number;
 }
 
 export interface BooksSwitch {
   gear: BooksGear;
   /** Nothing of this switch before it. */
   sinceDay: string;
+  setAt?: number;
 }
 
 /** What the owner has said about a channel. */
@@ -42,7 +45,7 @@ export interface BooksWishes {
   matches(channelId: string): Promise<ReadonlyMap<string, BooksMatch>>;
   /** Switches nobody has touched are not in it: they are off. */
   rules(channelId: string): Promise<ReadonlyMap<string, BooksSwitch>>;
-  answers(channelId: string): Promise<ReadonlyMap<string, { answer: string; about: string | null }>>;
+  answers(channelId: string): Promise<ReadonlyMap<string, { answer: string; about: string | null; setAt?: number }>>;
 }
 
 /** The switches and answers as they count right now. */
@@ -242,13 +245,13 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       for (const one of document.lines) {
         const match = matches.get(one.line);
         if (match === undefined) return { ok: false, why: 'stuck', code: 'no-match', part: 'account', ref: one.line, about, parts, shown };
-        lines.push({ text: one.text, account: match.account, taxCode: match.taxCode, net: one.net, tax: one.tax });
+        lines.push({ line: one.line, text: one.text, account: match.account, taxCode: match.taxCode, net: one.net, tax: one.tax });
       }
       const money: AccountingDocument['money'] = [];
       for (const one of document.money) {
         const match = matches.get(one.line);
         if (match === undefined) return { ok: false, why: 'stuck', code: 'no-match', part: 'account', ref: one.line, about, parts, shown };
-        money.push({ account: match.account, amount: one.amount });
+        money.push({ line: one.line, account: match.account, amount: one.amount });
       }
       const body: Body = { kind: what.kind as AccountingDocumentKind, number, day, due, currency, decimals, party, lines, money, net, tax, total };
       const known = (ACCOUNTING_DOCUMENT_KINDS as readonly string[]).includes(what.kind);
@@ -270,6 +273,22 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
         return found === null || found === 'switched-off' || found.about.problems.length > 0 ? null : found.about.files;
       },
       write: (channel, wish) => deps.files.write(channel, wish),
+    },
+    /** A line got its account, a question its answer, or the add-on that writes the file other settings. */
+    seenTo: async (channel) => {
+      const [matches, rules, answers] = await Promise.all([deps.wishes.matches(channel.id), deps.wishes.rules(channel.id), deps.wishes.answers(channel.id)]);
+      const last = (times: Iterable<{ setAt?: number }>): number => Math.max(0, ...[...times].map((one) => one.setAt ?? 0));
+      // While its switch is off nothing is put together, so a look then has not seen it.
+      const turned = last(rules.values());
+      const matched = last(matches.values());
+      const seen: OutsideSeenTo[] = [...matches].map(([line, one]) => ({ code: 'no-match', ref: line, since: Math.max(turned, one.setAt ?? 0) }));
+      seen.push({ code: 'does-not-add-up', since: Math.max(turned, last([...answers].filter(([question]) => !question.startsWith('@')).map(([, one]) => one))) });
+      if (!isFileLine(channel)) seen.push({ code: 'not-matched', since: matched });
+      else {
+        const writer = await deps.files.of(channel);
+        seen.push({ code: 'not-in-file', since: Math.max(turned, matched, writer === null || writer === 'switched-off' ? 0 : writer.settingsAt) });
+      }
+      return seen;
     },
     apart: async (channel, send, row) => (await deps.sources.apart?.(channel, send, row)) ?? null,
     changedHere: async (channel, send) => (await deps.sources.changedHere?.(channel, send)) ?? false,

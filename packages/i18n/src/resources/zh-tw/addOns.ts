@@ -145,8 +145,8 @@ export default {
       "seenInComparison": "這是在應用程式中變更的，不是在記帳服務中變更的。請開啟該月的比對，在那裡將其標為已查看。"
     },
     "stuck": {
-      "noMatch": "尚未為「{line}」選擇科目。請在科目中選擇，之後 {number} 會繼續。",
-      "notMatched": "帳簿中已沒有 {number} 使用的某個科目或稅碼。請在科目中重新選擇，然後傳送 {number}。",
+      "noMatch": "尚未為「{line}」選擇科目。請在「科目對應」中選擇，之後 {number} 會繼續。",
+      "notMatched": "帳簿中已沒有 {number} 使用的某個科目或稅碼。請在「科目對應」中重新選擇，之後 {number} 會繼續。",
       "targetMissing": "{number} 所屬的發票已不在帳簿中。請在那裡還原發票並重新傳送 {number}，或將其排除。",
       "refused": "記帳服務沒有接受 {number}。請在那裡查找原因，然後重新傳送。或在那裡手動輸入，並在這裡排除。",
       "noNumber": "此內容沒有編號，而帳簿需要編號。請在應用程式中加上編號，然後傳送。",

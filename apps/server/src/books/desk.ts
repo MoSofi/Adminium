@@ -73,6 +73,10 @@ const LIST_STATES: Record<BooksList, readonly OutsideSendState[]> = {
   'left-out': ['left-out'],
 };
 
+/** Kept beside the owner's answers: who said that the adviser looked at the accounts. `about` is the digest of what they said it of. */
+const AGREED = '@agreed';
+const digestOfSetting = (value: unknown): string => createHash('sha256').update(JSON.stringify(value ?? null)).digest('hex');
+
 /** Kept beside the owner's answers: whose sign-in people know of. No source can ask it. */
 export const SIGNED_IN = '@signed-in';
 export const whoOf = (account: Pick<ConnectedAccount, 'subject'>): string => createHash('sha256').update(account.subject).digest('hex').slice(0, 32);
@@ -280,6 +284,14 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     for (const app of apps) for (const row of [...app.differ, ...app.waiting.filter((one) => one.day === null || one.day <= span.to), ...app.apart, ...app.tried]) left.add(row.entry ?? `${app.of} ${row.connectionId} ${row.tableName} ${row.rowKey}`);
     return left.size;
   }
+  /** Whether the adviser looked at the accounts as they are now, by the add-on's own word. Null: its format does not ask for that. */
+  async function agreedOn(channel: OutsideChannel) {
+    const found = isFileLine(channel) ? await deps.files.of(channel) : null;
+    if (found === null || found === 'switched-off') return null;
+    const { settings, writer } = found;
+    const agreed = writer.agreed({ settings, matches: (await store.matches(channel.id)).map(({ line, account, taxCode }) => ({ line, account, taxCode })) });
+    return agreed === null ? null : { ...agreed, of: digestOfSetting(settings[agreed.setting]) };
+  }
   /** What has no day at all is in no month: it is said beside each. */
   const undatedOf = async (channel: OutsideChannel): Promise<readonly BooksUndated[]> => (await sources.undated?.(channel)) ?? [];
   const spanOf = (span: { from: string; to: string }): { from: string; to: string } => {
@@ -309,6 +321,8 @@ export function createBooksDesk(deps: BooksDeskDeps) {
         store.answers(channel.id),
       ]);
       const set = new Map((await store.rules(channel.id)).map((one) => [one.rule, one]));
+      const agreed = await agreedOn(channel);
+      const said = agreed?.holds === true ? given.find((one) => one.question === AGREED && one.about === agreed.of) : undefined;
       const of = (states: readonly OutsideSendState[]) => states.reduce((sum, one) => sum + (counts[one] ?? 0), 0);
       return {
         server,
@@ -339,6 +353,10 @@ export function createBooksDesk(deps: BooksDeskDeps) {
           lookedAt: channel.lookedAt,
           compared: keptOf(channel),
           counts: Object.fromEntries(BOOKS_LISTS.map((list) => [list, list === 'changed' ? changed : of(LIST_STATES[list])])) as Record<BooksList, number>,
+          /** So many of those that need somebody are looked at again right now, for what they waited for was seen to. */
+          lookingAgain: await sends.lookingAgain(channel),
+          /** Whether the adviser looked at the accounts as they are now. Null: nobody asks for that here. */
+          agreed: agreed === null ? null : { holds: agreed.holds, by: said?.setName ?? null, at: said?.setAt ?? null },
           rules: rules.map(({ rule, words }) => ({ rule, words, gear: set.get(rule)?.gear ?? ('off' as const), sinceDay: set.get(rule)?.sinceDay ?? null, waits: standing.asks.filter((one) => one.needed?.rules.includes(rule) === true).map((one) => one.question), open: questions.filter((one) => one.needed?.rules.includes(rule) === true && standing.answers.get(one.question) !== one.needed.answer).map((one) => one.question) })),
           questions: questions.map((one) => {
             const said = given.find((answer) => answer.question === one.question);
@@ -450,6 +468,9 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const left = await leftOf(channel, span);
       const undated = (await undatedOf(channel)).reduce((sum, one) => sum + one.rows.length, 0);
       if (made.ok) return { files: [...made.files], left, undated };
+      // Each of them was refused just now: that is what there is to see to, not a file that has them already.
+      const after = made.why === 'nothing' ? await repo.openIn(channel.id, span.from, span.to) : open;
+      if (after.count > open.count) throw new BooksRefused('open-problems', 'now', { ...after, month });
       throw new BooksRefused({ busy: 'busy', held: 'held', down: 'down', nothing: 'nothing-to-write', broken: 'no-file-made' }[made.why], 'now', { month, files: made.files, left, undated });
     },
 
@@ -529,6 +550,16 @@ export function createBooksDesk(deps: BooksDeskDeps) {
         else await store.setMatch(channel.id, { line: one.line, account: one.account, taxCode: one.taxCode, rateBp: rates.get(one.line) ?? null }, by.id, now());
       }
       await sends.nudge(channel.id);
+    },
+
+    /** Settings of the add-on that writes the files were saved: who said just now that the adviser looked at the accounts. */
+    async noteAgreed(channel: OutsideChannel, keys: readonly string[], by: BooksPerson): Promise<void> {
+      const agreed = await agreedOn(channel);
+      if (agreed === null || !keys.includes(agreed.setting)) return;
+      const before = (await store.answers(channel.id)).find((one) => one.question === AGREED);
+      const answer = agreed.holds ? 'yes' : 'no';
+      // Saved again as it was, it is still the word of whoever said it first.
+      if (before?.answer !== answer || before.about !== agreed.of) await store.setAnswer(channel.id, { question: AGREED, answer, about: agreed.of }, by, now());
     },
 
     /** Turns a switch. On only with the answers it needs. */

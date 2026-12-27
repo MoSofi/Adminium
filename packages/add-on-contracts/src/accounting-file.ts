@@ -36,6 +36,7 @@ export const ACCOUNTING_FILE_WRITER = 'accountingFile';
 /** The most documents one file is asked for, and the most bytes it may have. */
 export const ACCOUNTING_FILE_DOCUMENTS_MAX = 20_000;
 export const ACCOUNTING_FILE_BYTES_MAX = 16 * 1024 * 1024;
+export const ACCOUNTING_FILE_NOTES_MAX = 20;
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** A word of the add-on for what is wrong. The words people read are the add-on's or the core's own. */
@@ -110,15 +111,36 @@ export const accountingFileAnswerSchema = z
     placed: z.array(z.object({ document: key, line: z.number().int().min(1) }).strict()).max(ACCOUNTING_FILE_DOCUMENTS_MAX),
     /** What could not be written, and why. */
     problems: z.array(z.object({ document: key, code, ref: z.string().min(1).max(191).optional() }).strict()).max(ACCOUNTING_FILE_DOCUMENTS_MAX),
+    /** What the adviser should know of the file as a whole. It is written all the same. The core keeps it with the file; the words are the add-on's. */
+    notes: z.array(z.object({ code, ref: z.string().min(1).max(191).optional() }).strict()).max(ACCOUNTING_FILE_NOTES_MAX).optional(),
   })
   .strict();
 export type AccountingFileAnswer = z.infer<typeof accountingFileAnswerSchema>;
+
+/** Where each line goes, as the owner matched it. */
+export interface AccountingFileMatch {
+  line: string;
+  account: string;
+  taxCode: string | null;
+}
+/** Whether somebody has said that the adviser looked at these accounts. */
+export const accountingFileAgreedSchema = z
+  .object({
+    /** The setting in which that is kept. */
+    setting: z.string().min(1).max(64),
+    /** It was said, and holds for each of these accounts. */
+    holds: z.boolean(),
+  })
+  .strict();
+export type AccountingFileAgreed = z.infer<typeof accountingFileAgreedSchema>;
 
 /** What an add-on's server module exports as {@link ACCOUNTING_FILE_WRITER}. */
 export interface AccountingFileWriter {
   readonly key: string;
   about(settings: AccountingFileSettings): AccountingFileAbout;
   build(input: AccountingFileInput): AccountingFileAnswer;
+  /** For a format whose accounts an adviser has to look at first. Left out: this one does not ask for it. */
+  agreed?(input: { settings: AccountingFileSettings; matches: readonly AccountingFileMatch[] }): AccountingFileAgreed;
 }
 
 /** The same, with every answer checked. Null: there is no file, or none that can be believed. */
@@ -126,6 +148,8 @@ export interface GuardedAccountingFileWriter {
   readonly key: string;
   about(settings: AccountingFileSettings): AccountingFileAbout | null;
   build(input: AccountingFileInput): AccountingFileAnswer | null;
+  /** Null as well where the format does not ask for it. */
+  agreed(input: { settings: AccountingFileSettings; matches: readonly AccountingFileMatch[] }): AccountingFileAgreed | null;
 }
 
 /** What is wrong with the days and documents a file is asked for. Empty: it may be written. */
@@ -153,7 +177,7 @@ export function customerWith(customer: AccountingFileCustomer | null, fields: re
 }
 
 export function guardAccountingFile(inner: AccountingFileWriter, log?: (message: string, fields: Record<string, unknown>) => void): GuardedAccountingFileWriter {
-  const outside = (call: 'about' | 'build'): null => {
+  const outside = (call: 'about' | 'build' | 'agreed'): null => {
     log?.('accounting file writer answered outside its contract', { key: inner.key, call });
     return null;
   };
@@ -167,6 +191,15 @@ export function guardAccountingFile(inner: AccountingFileWriter, log?: (message:
         return kinds.length === ACCOUNTING_DOCUMENT_KINDS.length && new Set(kinds).size === kinds.length ? parsed.data : outside('about');
       } catch {
         return outside('about');
+      }
+    },
+    agreed(input) {
+      if (inner.agreed === undefined) return null;
+      try {
+        const parsed = accountingFileAgreedSchema.safeParse(inner.agreed(structuredClone(input) as typeof input));
+        return parsed.success ? parsed.data : outside('agreed');
+      } catch {
+        return outside('agreed');
       }
     },
     build(input) {

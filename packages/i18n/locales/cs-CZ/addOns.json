@@ -135,8 +135,8 @@
       "seenInComparison": "Tohle se změnilo v aplikaci, ne v účetní službě. Otevřete porovnání daného měsíce a označte to jako viděné tam."
     },
     "stuck": {
-      "noMatch": "Pro „{line}“ není vybraný účet. Vyberte ho v části Účty a {number} půjde dál.",
-      "notMatched": "Účetnictví už nezná účet nebo daňový kód, který {number} používá. Vyberte ho znovu v části Účty a pak {number} odešlete.",
+      "noMatch": "Pro „{line}“ není vybraný účet. Vyberte ho v části Přiřazení a {number} půjde dál.",
+      "notMatched": "Účetnictví už nezná účet nebo daňový kód, který {number} používá. Vyberte ho znovu v části Přiřazení a {number} půjde dál.",
       "targetMissing": "Faktura, ke které {number} patří, už v účetnictví není. Vraťte ji tam a odešlete {number} znovu, nebo záznam vynechte.",
       "refused": "Účetní služba {number} nepřijala. Najděte tam příčinu a odešlete záznam znovu. Nebo ho tam zadejte ručně a tady vynechte.",
       "noNumber": "Chybí tu číslo a účetnictví ho potřebuje. Doplňte ho v aplikaci a pak záznam odešlete.",

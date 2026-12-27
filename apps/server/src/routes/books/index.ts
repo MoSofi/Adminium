@@ -77,6 +77,10 @@ const stateReply = z.object({
       compared: z
         .object({ from: z.string(), to: z.string(), at: z.number(), equal: z.boolean(), say: z.string(), counts: z.object({ differ: z.number(), waiting: z.number(), apart: z.number(), tried: z.number(), open: z.number(), seen: z.number(), undated: z.number() }) })
         .nullable(),
+      /** So many of `needs-you` are looked at again right now: what they waited for was seen to. */
+      lookingAgain: z.number(),
+      /** Whether somebody has said that the adviser looked at the accounts as they are now, who and when. Null: no file is made here that asks for it. */
+      agreed: z.object({ holds: z.boolean(), by: z.string().nullable(), at: z.number().nullable() }).nullable(),
       counts: z.object({ waiting: z.number(), 'needs-you': z.number(), 'on-its-way': z.number(), sent: z.number(), changed: z.number(), 'left-out': z.number() }),
       rules: z.array(z.object({ rule: z.string(), words, gear: z.enum(BOOKS_GEARS), sinceDay: z.string().nullable(), waits: z.array(z.string()), /** The questions it needs an answer to, also while it is off. */ open: z.array(z.string()) })),
       questions: z.array(
@@ -210,8 +214,8 @@ const listQuery = z.object({
 });
 
 
-const fileOut = z.object({ id: z.string(), name: z.string(), from: z.string(), to: z.string(), kinds: z.array(z.string()), part: z.number(), lines: z.number(), madeAt: z.number(), handedAt: z.number().nullable(), /** How many entries stand in it. */ entries: z.number(), /** What they come to: money given back and credits count against it. */ sums: z.array(z.object({ currency: z.string(), decimals: z.number(), total: z.number() })) });
-const fileOutOf = (file: BooksFile & { entries: number; sums: { currency: string; total: number }[] }): z.infer<typeof fileOut> => ({ id: file.id, name: file.name, from: file.fromDay, to: file.toDay, kinds: file.kinds.split(','), part: file.part, lines: file.lineCount, madeAt: file.madeAt, handedAt: file.handedAt, entries: file.entries, sums: file.sums.map((one) => ({ ...one, decimals: currencyScale(one.currency) })) });
+const fileOut = z.object({ id: z.string(), name: z.string(), from: z.string(), to: z.string(), kinds: z.array(z.string()), part: z.number(), lines: z.number(), madeAt: z.number(), handedAt: z.number().nullable(), /** How many entries stand in it. */ entries: z.number(), /** What they come to: money given back and credits count against it. */ sums: z.array(z.object({ currency: z.string(), decimals: z.number(), total: z.number() })), /** What its add-on says of the file as a whole, in words of its own. */ notes: z.array(z.object({ code: z.string(), ref: z.string().nullable() })) });
+const fileOutOf = (file: BooksFile & { entries: number; sums: { currency: string; total: number }[] }): z.infer<typeof fileOut> => ({ id: file.id, name: file.name, from: file.fromDay, to: file.toDay, kinds: file.kinds.split(','), part: file.part, lines: file.lineCount, madeAt: file.madeAt, handedAt: file.handedAt, entries: file.entries, sums: file.sums.map((one) => ({ ...one, decimals: currencyScale(one.currency) })), notes: [...file.notes] });
 
 /** An order by its number, never by a person's name. The figures are sales by line, and money by `m.` and its way. */
 const figuresOut = z.record(z.string(), z.union([z.number(), z.array(z.number())]));

@@ -42,7 +42,7 @@ for (const dialect of TEST_DIALECTS) {
     const state = async (id: string) => (await repo.send(id))!.state;
 
     describe('a file', () => {
-      const file = { service: 'practice', name: 'march.csv', fromDay: '2026-03-01', toDay: '2026-03-31', kinds: 'invoice,credit', part: 1, bytes: new Uint8Array([0, 255, 10, 195]), lineCount: 2, madeBy: 'usr' };
+      const file = { service: 'practice', name: 'march.csv', fromDay: '2026-03-01', toDay: '2026-03-31', kinds: 'invoice,credit', part: 1, bytes: new Uint8Array([0, 255, 10, 195]), lineCount: 2, notes: [{ code: 'cents', ref: '0.01' }], madeBy: 'usr' };
       const claim = async (id: string, token = 'me') => repo.claimForFile(id, token, T0, T0 + 3 * MIN);
 
       it('and what stands in it are kept together, with its bytes as they were', async () => {
@@ -58,6 +58,7 @@ for (const dialect of TEST_DIALECTS) {
         await claim(b);
         expect(await repo.intoFile({ ...file, channelId: channel.id }, all, 'other', T0)).toBeNull();
         const id = (await repo.intoFile({ ...file, channelId: channel.id }, all, 'me', T0))!;
+        expect((await booksRepo(meta()).file(id))!.notes).toEqual(file.notes);
         expect(await repo.send(b)).toMatchObject({ state: 'sent', how: 'file', remoteId: `${id}:4`, claim: null });
         const kept = (await booksRepo(meta()).file(id))!;
         expect([[...kept.bytes], kept.part, kept.lineCount, kept.handedAt]).toEqual([[0, 255, 10, 195], 1, 2, null]);
@@ -387,6 +388,23 @@ for (const dialect of TEST_DIALECTS) {
       const gone = await made('2', { as: 'prepared' });
       await repo.drop(gone, 'gone', T0);
       expect(await repo.send(gone)).toMatchObject({ state: 'left-out', code: 'gone' });
+    });
+
+    it('finds those that waited for what was seen to since they were looked at, and no other', async () => {
+      const [cash, card, sum] = [await made('1', { as: { code: 'no-match', ref: 'cash' } }), await made('2', { as: { code: 'no-match', ref: 'card' } }), await made('3', { as: { code: 'does-not-add-up', ref: 'cash' } })];
+      await made('4', { as: 'prepared' });
+      const found = async (...what: Parameters<typeof repo.seenTo>[1]) => {
+        const all = (await repo.seenTo(channel.id, what, 9)).map((one) => one.id).sort();
+        expect(await repo.countSeenTo(channel.id, what)).toBe(all.length);
+        return all;
+      };
+      expect(await found()).toEqual([]);
+      expect(await found({ code: 'no-match', ref: 'cash', since: T0 })).toEqual([]);
+      expect(await found({ code: 'no-match', ref: 'cash', since: T0 + 1 })).toEqual([cash]);
+      expect(await found({ code: 'no-match', ref: 'cash', since: T0 + 1 }, { code: 'no-match', ref: 'card', since: T0 }, { code: 'does-not-add-up', since: T0 + 1 })).toEqual([cash, sum].sort());
+      await repo.touch(cash, T0 + 5);
+      expect(await found({ code: 'no-match', since: T0 + 5 })).toEqual([card]);
+      expect(await repo.seenTo(channel.id, [{ code: 'no-match', since: T0 + 9 }], 1)).toHaveLength(1);
     });
 
     it('a document a person typed is this one only when a person says so', async () => {

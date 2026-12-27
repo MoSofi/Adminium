@@ -135,8 +135,8 @@
       "seenInComparison": "Das wurde in der App geändert, nicht im Buchhaltungsdienst. Öffnen Sie den Vergleich des Monats und haken Sie es dort ab."
     },
     "stuck": {
-      "noMatch": "Für „{line}“ ist kein Konto gewählt. Wählen Sie eines unter Konten, dann geht {number} weiter.",
-      "notMatched": "Die Buchhaltung kennt ein Konto oder einen Steuerschlüssel nicht mehr, den {number} verwendet. Wählen Sie unter Konten neu, und senden Sie {number} dann.",
+      "noMatch": "Für „{line}“ ist kein Konto gewählt. Wählen Sie eines unter Zuordnung, dann geht {number} weiter.",
+      "notMatched": "Die Buchhaltung kennt ein Konto oder einen Steuerschlüssel nicht mehr, den {number} verwendet. Wählen Sie unter Zuordnung neu, dann geht {number} weiter.",
       "targetMissing": "Die Rechnung, zu der {number} gehört, ist nicht mehr in der Buchhaltung. Holen Sie sie dort zurück und senden Sie {number} noch einmal, oder lassen Sie es aus.",
       "refused": "Der Buchhaltungsdienst hat {number} nicht angenommen. Suchen Sie dort nach dem Grund, und senden Sie dann noch einmal. Oder tragen Sie es dort von Hand ein und lassen es hier aus.",
       "noNumber": "Hier fehlt eine Nummer, und die Buchhaltung braucht eine. Vergeben Sie sie in der App, und senden Sie dann.",

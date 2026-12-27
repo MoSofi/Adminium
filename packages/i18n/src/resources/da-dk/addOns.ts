@@ -145,8 +145,8 @@ export default {
       "seenInComparison": "Dette blev ændret i appen, ikke i bogføringstjenesten. Åbn månedens sammenligning, og markér det som set der."
     },
     "stuck": {
-      "noMatch": "Der er ikke valgt en konto til “{line}”. Vælg en under Konti, så går {number} videre.",
-      "notMatched": "Regnskabet kender ikke længere en konto eller en momskode, som {number} bruger. Vælg den igen under Konti, og send så {number}.",
+      "noMatch": "Der er ikke valgt en konto til “{line}”. Vælg en under Parring, så går {number} videre.",
+      "notMatched": "Regnskabet kender ikke længere en konto eller en momskode, som {number} bruger. Vælg den igen under Parring, så går {number} videre.",
       "targetMissing": "Fakturaen, som {number} hører til, er ikke længere i regnskabet. Læg den tilbage dér og send {number} igen, eller udelad posten.",
       "refused": "Regnskabstjenesten tog ikke imod {number}. Find årsagen dér, og send igen. Eller indtast posten dér i hånden og udelad den her.",
       "noNumber": "Der mangler et nummer, og regnskabet skal bruge et. Giv det et nummer i appen, og send så.",

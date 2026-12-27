@@ -267,6 +267,8 @@ export interface AddOnRoutesDeps {
   rebuildRuntime?: (() => Promise<void>) | undefined;
   /** An add-on answers again on a connection (switched on, connected to an app): the rows that waited for it are asked for. */
   answersAgain?: ((connectionId: string) => Promise<void>) | undefined;
+  /** Settings of an add-on were saved: the names of the ones that moved, never what they hold. */
+  settingsSaved?: ((saved: { addOn: string; keys: readonly string[]; by: { id: string; name: string } }) => Promise<void>) | undefined;
   /** The operator's check of uploaded packages (`add-ons/package-review.ts`); absent, nothing is held. */
   packageReviews?: PackageReviews | undefined;
   /** Installing an add-on "like an app": the app install service, bound late (`add-ons/install-core.ts`). */
@@ -2818,6 +2820,10 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           // letterhead, an address, a customer-facing sentence.
           changes: { after: { key, keys: Object.keys(request.body.values) } },
         });
+
+        const by = request.user;
+        // They are saved: whoever listens says no more to it than a line in the log.
+        if (by !== undefined && by !== null) await deps.settingsSaved?.({ addOn: key, keys: Object.keys(request.body.values), by: { id: by.id, name: by.name || by.email } }).catch((error: unknown) => request.log.warn({ err: error, addOn: key }, 'add-on settings: saved, and somebody could not be told of it'));
 
         return { key, values: saved.values, updatedAt: saved.updatedAt };
       },

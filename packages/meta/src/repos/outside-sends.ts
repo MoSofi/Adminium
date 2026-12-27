@@ -18,7 +18,7 @@
  */
 import { createHash } from 'node:crypto';
 
-import { sql, type ExpressionBuilder, type Selectable, type Updateable } from 'kysely';
+import { sql, type ExpressionBuilder, type SelectQueryBuilder, type Selectable, type Updateable } from 'kysely';
 import { z } from 'zod';
 
 import type { MetaDb } from '../connect.js';
@@ -222,7 +222,15 @@ export interface FileToKeep {
   part: number;
   bytes: Uint8Array;
   lineCount: number;
+  notes: readonly { code: string; ref: string | null }[];
   madeBy: string;
+}
+
+/** Sends that are stuck for `code` (and, where it is named, for this `ref`): what they waited for was seen to at `since`. */
+export interface OutsideSeenTo {
+  code: string;
+  ref?: string;
+  since: number;
 }
 
 /** What ends a claim, or moves a send while its claim is held. */
@@ -423,6 +431,13 @@ export function outsideSendsRepo(meta: MetaDb) {
   }
 
   const sends = (channelId: string) => db.selectFrom('adminium_outside_sends').selectAll().where('channelId', '=', channelId);
+
+  const stuckFor = <O>(from: SelectQueryBuilder<MetaDB, 'adminium_outside_sends', O>, what: readonly OutsideSeenTo[]) =>
+    from
+      .where('state', '=', 'needs-you')
+      .where('remoteId', 'is', null)
+      .where('putAt', 'is', null)
+      .where((eb) => eb.or(what.map((one) => eb.and([eb('code', '=', one.code), eb('updatedAt', '<', one.since), ...(one.ref === undefined ? [] : [eb('ref', '=', one.ref)])]))));
 
   /** The columns a move writes. */
   function written(move: OutsideMove, at: number): Updateable<AdminiumOutsideSendsTable> {
@@ -789,6 +804,16 @@ export function outsideSendsRepo(meta: MetaDb) {
       return rows.map(sendOf);
     },
 
+    /** Those that waited for what was seen to since they were last looked at, the oldest first. */
+    async seenTo(channelId: string, what: readonly OutsideSeenTo[], limit: number): Promise<OutsideSend[]> {
+      if (what.length === 0) return [];
+      return (await stuckFor(sends(channelId), what).orderBy('updatedAt').orderBy('id').limit(limit).execute()).map(sendOf);
+    },
+    async countSeenTo(channelId: string, what: readonly OutsideSeenTo[]): Promise<number> {
+      if (what.length === 0) return 0;
+      return Number((await stuckFor(db.selectFrom('adminium_outside_sends').select((eb) => eb.fn.countAll().as('n')).where('channelId', '=', channelId), what).executeTakeFirstOrThrow()).n);
+    },
+
     async partsOf(sendId: string): Promise<Required<OutsidePart>[]> {
       const rows = await db.selectFrom('adminium_outside_parts').select(['connectionId', 'tableName', 'rowKey', 'aspect', 'figures', 'owner']).where('sendId', '=', sendId).orderBy('id').execute();
       return rows.map((row) => ({ ...row, figures: readJsonOrNull<PartFigures>(row.figures) }));
@@ -1114,10 +1139,10 @@ export function outsideSendsRepo(meta: MetaDb) {
         await db.transaction().execute(async (trx) => {
           const open = await trx.selectFrom('adminium_outside_channels').select('id').where('id', '=', file.channelId).where('state', '=', 'open').where('lease', '=', token).where((or) => or.or([or('hold', 'is', null), or('hold', 'in', [...OUTSIDE_PASSING_HOLDS])])).executeTakeFirst();
           if (open === undefined) throw lost;
-          const { bytes, ...rest } = file;
+          const { bytes, notes, ...rest } = file;
           await trx
             .insertInto('adminium_books_files')
-            .values({ id, ...rest, bytes: Buffer.from(bytes).toString('base64'), sha256: createHash('sha256').update(bytes).digest('hex'), madeAt: at, handedBy: null, handedAt: null })
+            .values({ id, ...rest, notes: notes.length === 0 ? null : JSON.stringify(notes), bytes: Buffer.from(bytes).toString('base64'), sha256: createHash('sha256').update(bytes).digest('hex'), madeAt: at, handedBy: null, handedAt: null })
             .execute();
           for (const one of all) {
             const done = await trx

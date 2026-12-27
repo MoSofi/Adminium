@@ -51,6 +51,8 @@ export interface FileWriterHere {
   about: AccountingFileAbout;
   writer: GuardedAccountingFileWriter;
   settings: AccountingFileSettings;
+  /** When they were last saved. */
+  settingsAt: number;
 }
 
 export function createBooksFiles(deps: BooksFilesDeps) {
@@ -73,15 +75,16 @@ export function createBooksFiles(deps: BooksFilesDeps) {
     const state = deps.runtime();
     const found = writerOf(state === null ? null : (providerByKey(state, ACCOUNTING_FILE_CONTRACT, ACCOUNTING_FILE_VERSION, addOn)?.module ?? null));
     if (found === null) return null;
-    const settings = plain(await addOnSettingsRepo(deps.meta).valuesForInstall(install.row.id));
+    const saved = await addOnSettingsRepo(deps.meta).getForInstall(install.row.id);
+    const settings = plain(saved?.values ?? {});
     const writer = guardAccountingFile(found, deps.log);
     const about = writer.about(settings);
-    return about === null ? null : { addOn, name: (install.document as { name?: string }).name ?? addOn, manifestId: install.row.id, about, writer, settings };
+    return about === null ? null : { addOn, name: (install.document as { name?: string }).name ?? addOn, manifestId: install.row.id, about, writer, settings, settingsAt: Number(saved?.updatedAt ?? 0) };
   }
 
   function practice(): FileWriterHere {
     const settings = { company: 'Practice books' };
-    return { addOn: DEMO_ACCOUNTING_FILE_KEY, name: 'Practice file', manifestId: null, about: demoAccountingFile.about(settings), writer: guardAccountingFile(demoAccountingFile, deps.log), settings };
+    return { addOn: DEMO_ACCOUNTING_FILE_KEY, name: 'Practice file', manifestId: null, about: demoAccountingFile.about(settings), writer: guardAccountingFile(demoAccountingFile, deps.log), settings, settingsAt: 0 };
   }
 
   /**
@@ -146,6 +149,7 @@ export function createBooksFiles(deps: BooksFilesDeps) {
         lines: file.lines,
         placed: file.placed.map((one) => ({ id: one.document, line: one.line })),
         problems: file.problems.map((one) => ({ id: one.document, code: one.code, ref: one.ref ?? null })),
+        notes: (file.notes ?? []).map((one) => ({ code: one.code, ref: one.ref ?? null })),
       };
     },
   };

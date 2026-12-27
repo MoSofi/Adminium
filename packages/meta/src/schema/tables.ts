@@ -2285,6 +2285,8 @@ export interface AdminiumBooksFilesTable {
   bytes: string;
   sha256: string;
   lineCount: number;
+  /** What its writer says of it as a whole, as JSON: `[{"code": …, "ref": …}]`. */
+  notes: string | null;
   madeBy: string | null;
   madeAt: Ts;
   handedBy: string | null;

@@ -182,9 +182,11 @@ export const accountingPartySchema = z
   .strict();
 export type AccountingParty = z.infer<typeof accountingPartySchema>;
 
-export const accountingLineSchema = z.object({ text: line(500), account: remoteId, taxCode: remoteId.nullable(), net: amount, tax: amount }).strict();
+/** The line as the core calls it (`shop:sales.1900`, `reverse-charge`, `cash`): the same word for the same thing, whatever its text says. */
+const nameOfLine = z.string().min(1).max(191).optional();
+export const accountingLineSchema = z.object({ line: nameOfLine, text: line(500), account: remoteId, taxCode: remoteId.nullable(), net: amount, tax: amount }).strict();
 export type AccountingLine = z.infer<typeof accountingLineSchema>;
-export const accountingMoneySchema = z.object({ account: remoteId, amount }).strict();
+export const accountingMoneySchema = z.object({ line: nameOfLine, account: remoteId, amount }).strict();
 export type AccountingMoney = z.infer<typeof accountingMoneySchema>;
 
 export const accountingDocumentSchema = z

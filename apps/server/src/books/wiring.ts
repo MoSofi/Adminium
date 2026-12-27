@@ -16,7 +16,7 @@ import { createOutsideSends } from '../outside-sends/service.js';
 import type { PayableSources } from '../payments/payables.js';
 import { SIGNED_IN, createBooksDesk, whoOf } from './desk.js';
 import { translatorFor } from '../i18n/server-i18n.js';
-import { createBooksFiles } from './file.js';
+import { addOnOf, createBooksFiles, isFileLine } from './file.js';
 import { booksWords } from './words.js';
 import { BOOKS_CHANNEL, createBooksKind, type BooksWishes } from './kind.js';
 import { sampleRowsAmong } from './moved.js';
@@ -49,9 +49,9 @@ export interface BooksWiring {
 export function booksWishesOf(meta: MetaDb): BooksWishes {
   const store = booksRepo(meta);
   return {
-    matches: async (id) => new Map((await store.matches(id)).map((one) => [one.line, { account: one.account, taxCode: one.taxCode }])),
-    rules: async (id) => new Map((await store.rules(id)).map((one) => [one.rule, { gear: one.gear, sinceDay: one.sinceDay }])),
-    answers: async (id) => new Map((await store.answers(id)).flatMap((one) => (one.answer === null ? [] : [[one.question, { answer: one.answer, about: one.about }] as const]))),
+    matches: async (id) => new Map((await store.matches(id)).map((one) => [one.line, { account: one.account, taxCode: one.taxCode, setAt: one.setAt }])),
+    rules: async (id) => new Map((await store.rules(id)).map((one) => [one.rule, { gear: one.gear, sinceDay: one.sinceDay, setAt: one.setAt }])),
+    answers: async (id) => new Map((await store.answers(id)).flatMap((one) => (one.answer === null ? [] : [[one.question, { answer: one.answer, about: one.about, setAt: one.setAt ?? 0 }] as const]))),
   };
 }
 
@@ -128,6 +128,19 @@ export function createBooks(wiring: BooksWiring) {
         if (channel.state !== 'open' || serviceOf(channel) !== service) continue;
         if (!(await sends.repo.signedIn(channel.id, { manifestId: account.manifestId, accountId: account.id }, now()))) continue;
         await who({ ...channel, accountId: account.id }).catch(() => wiring.log?.('books: nobody could be told of another account, again later', { channel: channel.id }));
+        await sends.nudge(channel.id);
+      }
+    },
+
+    /**
+     * Somebody saved settings of an add-on. Where it writes the files of an
+     * open line, what waited for them is looked at again, and whoever said
+     * there that the adviser saw the accounts is kept with the moment.
+     */
+    async onSettings(saved: { addOn: string; keys: readonly string[]; by: { id: string; name: string } }): Promise<void> {
+      for (const channel of await sends.repo.channelsOf(BOOKS_CHANNEL)) {
+        if (channel.state !== 'open' || !isFileLine(channel) || addOnOf(channel) !== saved.addOn) continue;
+        await desk.noteAgreed(channel, saved.keys, saved.by);
         await sends.nudge(channel.id);
       }
     },

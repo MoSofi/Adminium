@@ -52,6 +52,30 @@ describe('what a file is told of a customer', () => {
   });
 });
 
+describe('what a file says beside its documents', () => {
+  it('is a few words of its own about the whole of it', () => {
+    expect(after((one) => ({ ...one, notes: [{ code: 'cents', ref: '0.01' }] }))!.notes).toEqual([{ code: 'cents', ref: '0.01' }]);
+    expect(after((one) => ({ ...one, notes: [{ code: 'Not a word' }] }))).toBeNull();
+    expect(after((one) => ({ ...one, notes: Array.from({ length: 21 }, () => ({ code: 'cents' })) }))).toBeNull();
+  });
+
+  it('and it is told which line of the core each amount is', () => {
+    const [first] = accountingFileDocuments(options);
+    const lines: unknown[] = [];
+    const writer = like({ build: (one) => (lines.push(one.documents[0]!.lines[0]!.line), demoAccountingFile.build(one)) });
+    expect(guardAccountingFile(writer).build(input({ documents: [{ ...first!, lines: [{ ...first!.lines[0]!, line: 'reverse-charge' }] }] }))).not.toBeNull();
+    expect(lines).toEqual(['reverse-charge']);
+  });
+
+  it('whether the adviser looked at the accounts, where its format asks for that', () => {
+    const asked = { settings: options.settings, matches: [{ line: 'cash', account: '1000', taxCode: null }] };
+    expect(guardAccountingFile(demoAccountingFile).agreed(asked)).toBeNull();
+    expect(guardAccountingFile(like({ agreed: ({ matches }) => ({ setting: 'seen', holds: matches[0]!.account === '1000' }) })).agreed(asked)).toEqual({ setting: 'seen', holds: true });
+    expect(guardAccountingFile(like({ agreed: () => ({ holds: true }) as never })).agreed(asked)).toBeNull();
+    expect(guardAccountingFile(like({ agreed: () => { throw new Error('no'); } })).agreed(asked)).toBeNull();
+  });
+});
+
 describe('an answer that is not believed', () => {
   it('leaves a document out in silence, has it twice, or names one nobody asked for', () => {
     expect(after((one) => one)).not.toBeNull();

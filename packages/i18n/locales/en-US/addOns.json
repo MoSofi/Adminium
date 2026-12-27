@@ -135,8 +135,8 @@
       "seenInComparison": "This was changed in the app, not in the bookkeeping service. Open the comparison of its month and mark it as seen there."
     },
     "stuck": {
-      "noMatch": "No account has been chosen for “{line}”. Choose one under Accounts, and {number} goes on.",
-      "notMatched": "The books no longer know an account or a tax code that {number} uses. Choose it anew under Accounts, then send {number}.",
+      "noMatch": "No account has been chosen for “{line}”. Choose one under Matching, and {number} goes on.",
+      "notMatched": "The books no longer know an account or a tax code that {number} uses. Choose it anew under Matching, and {number} goes on.",
       "targetMissing": "The invoice that {number} belongs to is no longer in the books. Put it back there and send {number} again, or leave it out.",
       "refused": "The bookkeeping service did not take {number}. Look there for the cause, then send it again. Or enter it there by hand and leave it out here.",
       "noNumber": "This has no number, and the books need one. Give it a number in the app, then send it.",
