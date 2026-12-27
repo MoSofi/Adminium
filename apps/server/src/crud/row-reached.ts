@@ -12,9 +12,8 @@ import type { Kysely } from 'kysely';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { PermissionSet } from '../rbac/resolver.js';
 import { factsViewFor } from '../routes/pages/column-facts.js';
-import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
-import { fetchByPk, parseRecordId } from './records.js';
+import { fetchByPk, keyFits, parseRecordId } from './records.js';
 import { rowLimitContextOf } from './row-limit-context.js';
 import { fetchVisible } from './row-limit.js';
 
@@ -22,22 +21,6 @@ export interface RowReachDeps {
   meta: MetaDb;
   data(connectionId: string): Promise<{ db: Kysely<SourceDatabase> }>;
   resolve(request: FastifyRequest): Promise<PermissionSet>;
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * Whether a parsed key can name a row at all. An id of the wrong shape is a
- * row that is not there: bound as it is, Postgres would answer with a type
- * error, and the caller would see a server fault.
- */
-export function keyFits(table: ResolvedTable, pk: Row): boolean {
-  return Object.entries(pk).every(([name, value]) => {
-    const type = table.columns.get(name)?.logicalType;
-    if (type === 'integer' || type === 'bigint') return typeof value === 'number' ? Number.isSafeInteger(value) : typeof value === 'bigint';
-    if (type === 'uuid') return typeof value === 'string' && UUID.test(value);
-    return true;
-  });
 }
 
 /** The row, when this person reaches it. */

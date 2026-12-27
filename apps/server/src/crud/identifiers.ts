@@ -59,6 +59,8 @@ export interface ResolvedTable {
   /** Views / PK-less tables are read-only variants. */
   readOnly: boolean;
   table: EffectiveTable;
+  /** Set where the database holds a key to its type: one of another shape names no row there (`parseRecordId`). SQLite holds none to it. */
+  typedKeys?: 'postgres' | 'mysql';
 }
 
 /**
@@ -68,7 +70,7 @@ export interface ResolvedTable {
  * one the list leaves out is not shown (which company a won deal is for is
  * something read, not a way through the screen).
  */
-function resolveTable(table: EffectiveTable, readable?: ReadonlySet<string>): ResolvedTable {
+function resolveTable(table: EffectiveTable, dialect: EffectiveModel['dialect'], readable?: ReadonlySet<string>): ResolvedTable {
   const policy = columnPolicyFor(table);
   const columns = new Map<string, ResolvedColumn>();
   for (const column of table.columns) {
@@ -96,6 +98,7 @@ function resolveTable(table: EffectiveTable, readable?: ReadonlySet<string>): Re
     columns,
     readOnly: table.kind !== 'table' || table.primaryKey.length === 0,
     table,
+    ...(dialect === 'postgres' || dialect === 'mysql' ? { typedKeys: dialect } : {}),
   };
 }
 
@@ -187,7 +190,7 @@ export class SnapshotView {
 
   /** One table, with this view's limit on its read (if any): its key always shown, a link only when the limit lists it. */
   #resolve(table: EffectiveTable): ResolvedTable {
-    return resolveTable(table, this.#readable.get(table.id));
+    return resolveTable(table, this.model.dialect, this.#readable.get(table.id));
   }
 
   /** Whether some table of this view is read only in part. */
