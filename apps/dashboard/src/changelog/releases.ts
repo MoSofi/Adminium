@@ -76,7 +76,7 @@ const RAW: unknown = [
       title: 'If an app gives money back by itself, or no currency is set',
       items: [
         'Bookings, Clinic Desk, Online Shop, Event Ticketing, Hotel Reservations and Online Ordering can give money back by themselves on a cancellation. If several people work on the same bookings or orders, look through the refunds of the last weeks under Payments → Activity that say “started by itself after a cancellation”. Compare each amount with what your rules give back for that cancellation.',
-        'Your invoices and receipts showed “$” although you chose no currency? Then set it once, under Data connections → Regional settings. Until then their amounts are plain numbers.',
+        'Your invoices and receipts showed “$” although you chose no currency? Then set it once, under Data connections → Regional settings. Until then their amounts are plain numbers, and printed gift cards still say “$”.',
         'Otherwise there is nothing to do.',
       ],
     },

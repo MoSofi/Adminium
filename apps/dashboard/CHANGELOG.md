@@ -9,6 +9,7 @@
 - 643f04e: - An invoice, a receipt or a statement is in the currency its record is paid in, as the app says it, and no longer only in the one of a column called `currency`. A receipt takes the currency of the record it is for. Where nothing names one, a payment already made for the record does.
   - **Changed:** where no currency is known at all, a document shows its amounts as plain numbers with two decimals, and no longer in US dollars. If your documents showed `$` only because no currency was set, set the connection's currency once after the update: Data connections, then Regional settings. The record page, the preview of a mapping and the Documents page say so where it is missing.
   - A document that cannot be made without a currency is not made, and gives that as the reason.
+  - An add-on that cannot show an amount without a currency yet, such as Offers with its printed gift cards, goes on showing dollars until its next version. The Documents page says that no currency is set.
 - 07a51da: The Privacy and Add-ons pages name an app by its name instead of its key. Rows saved while an add-on was switched off are worked out as soon as it is on again. A visitor who leaves in the middle of a request no longer writes an error to the log.
 - 89b5439: Adding the sample data says what was added and what was not when only a part of it could be written, instead of saying nothing was added. Adding it again beside records you kept works. A setting typed while the sample is being added stays as typed.
 - Updated dependencies [63599a9]
