@@ -88,7 +88,7 @@ const RAW: unknown = [
       { tag: 'Fixed', text: 'Invoices and receipts are in the currency the record is paid in. Where none is known they show plain numbers, never dollars by guess, and Adminium tells you where to set one.' },
       { tag: 'Fixed', text: 'A price that depends on a number, such as from 10 pieces, is picked by the number as it is saved, also when two people save at once.' },
       { tag: 'Fixed', text: 'Adding the sample data says what was added and what was not when only a part could be written. Adding it again beside records you kept works.' },
-      { tag: 'Improved', text: 'Before somebody is erased, the Privacy page says what of theirs still runs, such as a membership, and what is left at the help desk.' },
+      { tag: 'Improved', text: 'Before somebody is erased, the Privacy page says what of theirs still runs, such as a class they are booked on, and what is left at the help desk.' },
       { tag: 'Improved', text: 'The Privacy and Add-ons pages name an app by its name. Rows saved while an add-on was off are worked out as soon as it is on again.' },
     ],
   },

@@ -154,10 +154,11 @@ entries, campaign sends, files on their rows) and lists what stays (above).
 it; `confirm` is what the preview's `confirm` asks for, typed again (any case), or the answer
 is 409: the address or the number, or the name when you ticked one of several people.
 
-An erasure ends nothing, so the preview says two things to see to first:
+An erasure ends a membership Adminium runs, with the period paid for (it is listed under what stays),
+and nothing else. So the preview says two things to see to first:
 
-- `running`: what of theirs still runs, by table. A membership nobody ended goes on without a name
-  and is billed on. Read from the app's record classes: what `keep.while` names and is still open,
+- `running`: what of theirs still runs, by table. A class they are booked on, or a
+  membership the app keeps by itself, goes on without a name. Read from the app's record classes: what `keep.while` names and is still open,
   and a row whose day in `keep.from` is empty or still to come, unless its state leads nowhere.
 - `desk`, with a support desk: their requests still open, copies of their mail in a connected
   mailbox (Adminium deletes nothing there), and internal notes that may name them.

@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- 63599a9: Before a person is erased, the page says what of theirs still runs, such as a membership nobody ended, and what is left at the help desk: open requests, copies in a connected mailbox and internal notes. "What stays" also names the records an app keeps by law that only point at them.
+- 63599a9: Before a person is erased, the page says what of theirs still runs, such as a class they are booked on, and what is left at the help desk: open requests, copies in a connected mailbox and internal notes. "What stays" also names the records an app keeps by law that only point at them.
 - 643f04e: - An invoice or a receipt is in the currency its record is paid in, as the app says it, and no longer only in the one of a column called `currency`. A receipt takes the currency of the record it is for. Where nothing names one, a payment already made for the record does.
   - **Changed:** where no currency is known at all, a document shows its amounts as plain numbers with two decimals, and no longer in US dollars. If your documents showed `$` only because no currency was set, set the connection's currency once after the update: Data connections, then Regional settings. The record page, the preview of a mapping and the Documents page say so where it is missing. A paper already made stays as it is until somebody asks for it again; then it is made anew under the same number.
   - A document that cannot be made without a currency is not made, and gives that as the reason.
