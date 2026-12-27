@@ -15,6 +15,7 @@
     - Clinic Desk, Event Ticketing, Hotel Reservations and Online Ordering: the amount is right, but look at who cancelled. If that person may not give refunds, the refund should have waited for somebody who may.
     - Bookings: look at late cancellations by customers. Nothing was due for those.
     - Online Shop: only gift orders that were sent and then cancelled.
+    - In any of them, if you made a role of your own that may cancel but not give refunds: look at who cancelled.
   - Where a change of one record cancels another and only a part goes back, the refund goes by the totals as the save leaves them.
   - A price that depends on a number (from 10 pieces, from 7 nights) is picked by the number as it is saved, also when another save changed the record in between.
 - 89b5439: Adding the sample data says what was added and what was not when only a part of it could be written, instead of saying nothing was added. Adding it again beside records you kept works. A setting typed while the sample is being added stays as typed.

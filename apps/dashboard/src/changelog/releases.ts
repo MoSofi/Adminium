@@ -77,7 +77,7 @@ const RAW: unknown = [
       items: [
         'These apps can give money back by themselves on a cancellation. Look at such refunds since 21 November 2026: under Payments → Activity they say “started by itself after a cancellation”.',
         'In Clinic Desk, Event Ticketing, Hotel Reservations and Online Ordering, look at who cancelled. If that person may not give refunds, the refund should have waited for somebody who may. The amount itself is right.',
-        'In Bookings, look at late cancellations by customers: nothing was due for those. In Online Shop, only at gift orders that were sent and then cancelled.',
+        'In Bookings, look at late cancellations by customers: nothing was due for those. In Online Shop, only at gift orders that were sent and then cancelled. If you made a role of your own that may cancel but not give refunds, look at who cancelled in any of these apps.',
         'Your invoices and receipts showed “$” although you chose no currency? Then set it once, under Data connections → Regional settings. Until then their amounts are plain numbers, and printed gift cards still say “$”. A paper asked for again is made anew under the same number, so set it first.',
         'Otherwise there is nothing to do.',
       ],
