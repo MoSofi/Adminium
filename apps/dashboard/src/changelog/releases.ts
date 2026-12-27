@@ -67,6 +67,19 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.21',
+    date: '2026-12-28',
+    title: 'Demos to try looks and sites in',
+    summary:
+      'For people who run a public demo with demo mode: visitors can try the app’s skins, and one demo can hold several sites. Nothing changes where demo mode is off.',
+    changes: [
+      { tag: 'New', text: 'The Demo tab lets a visitor try each look and skin the server has for the app. Only their own browser wears it.' },
+      { tag: 'New', text: 'One demo can hold several sites: a page lists them, and the Demo tab leads from one to the next.' },
+      { tag: 'Fixed', text: 'In a demo, sites and forms open for visitors, and what a visitor sends is in their own copy when they sign in as staff.' },
+      { tag: 'New', text: 'For developers: “adminium template pack --app” packs a template’s site as an app, to upload to an Adminium that already runs.' },
+    ],
+  },
+  {
     version: '0.4.20',
     date: '2026-12-27',
     title: 'Every save says what it did',
