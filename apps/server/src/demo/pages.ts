@@ -2,7 +2,8 @@
 /**
  * A public demo's own pages, under `/x/demo` so that every host serves them:
  * the Outbox, where a visitor reads the emails and texts their work would have
- * sent, and the script that marks every page (`demo/mark.ts`).
+ * sent, the script that marks every page (`demo/mark.ts`), and the list of the
+ * demo's sites and apps, for a demo that holds several.
  *
  * A mail is drawn in a frame that runs no script and is of no origin: it holds
  * whatever a visitor typed.
@@ -15,7 +16,8 @@ import { createServerI18n } from '@adminium/i18n/server';
 import { bcp47 } from '../i18n/bcp47.js';
 import { negotiateLocale } from '../plugins/surfaces.js';
 import { escapeHtml } from '../surfaces/page-head.js';
-import { DEMO_PREFIX, MARK_PATH, MARK_SCRIPT, markPages, markTag } from './mark.js';
+import { pickOf, type DemoLook, type DemoPlace } from './looks.js';
+import { DEMO_PREFIX, MARK_PATH, MARK_SCRIPT, markPages, markTag, type MarkChoices } from './mark.js';
 import type { DemoOutbox, KeptMessage } from './outbox.js';
 
 /** A text's words, its web addresses as links. */
@@ -53,6 +55,18 @@ li span{color:#5b5b68;font-size:14px}
 iframe{display:block;inline-size:100%;block-size:max(480px,calc(100vh - 260px));border:0}
 .bubble{max-inline-size:420px;padding:12px 16px;border-radius:18px;background:#e6e6ec;white-space:pre-wrap;overflow-wrap:anywhere}
 a:focus-visible{outline:2px solid #5b5bd6;outline-offset:-2px}
+.wide{max-inline-size:1080px}
+.places{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:20px;background:none;border:0;border-radius:0;overflow:visible}
+.places li,.places li+li{display:flex;flex-direction:column;background:#fff;border:1px solid #dedee5;border-radius:12px;overflow:hidden}
+.places img,.places .plain{display:block;inline-size:100%;block-size:180px;object-fit:cover;background:#ececf1}
+.places div{display:flex;flex:1;flex-direction:column;padding:16px}
+.places h2{margin:0;font-size:18px;line-height:1.35;overflow-wrap:anywhere}
+.places p{margin:6px 0 16px;color:#5b5b68;font-size:14px;overflow-wrap:anywhere}
+.places a{display:inline-flex;align-items:center;justify-content:center;min-block-size:40px;margin-block-start:auto;padding:0 16px;border-radius:8px;background:#191920;color:#fff;font-weight:600}
+.places li a:hover{background:#33333d}
+.places a:focus-visible,.staff a:focus-visible{outline-offset:2px}
+.staff{margin-block-start:28px;color:#5b5b68}
+.staff a{color:#4646b8;font-weight:600}
 `;
 
 export interface DemoPagesOptions {
@@ -95,7 +109,24 @@ export function createDemoPages({ outbox, about, customer, now = Date.now }: Dem
     return minutes > -60 ? format.format(Math.min(minutes, 0), 'minute') : format.format(Math.round(minutes / 60), 'hour');
   };
 
-  async function page(request: FastifyRequest, reply: FastifyReply, title: (say: Say) => string, body: (say: Say, locale: LocaleId) => string, status = 200) {
+  /** What the server offers never changes while it runs: a demo's setup is locked. */
+  let places: Promise<DemoPlace[]> | undefined;
+  const looks = new Map<string, Promise<DemoLook[]>>();
+  const placesOf = (request: FastifyRequest): Promise<DemoPlace[]> => {
+    places ??= request.server.demoChoices.places();
+    places.catch(() => (places = undefined));
+    return places;
+  };
+  const looksOf = (request: FastifyRequest, appKey: string): Promise<DemoLook[]> => {
+    let found = looks.get(appKey);
+    if (found === undefined) {
+      looks.set(appKey, (found = request.server.demoChoices.looks(appKey)));
+      found.catch(() => looks.delete(appKey));
+    }
+    return found;
+  };
+
+  async function page(request: FastifyRequest, reply: FastifyReply, title: (say: Say) => string, body: (say: Say, locale: LocaleId) => string, status = 200, wide = false) {
     const locale = localeOf(request);
     const say = await sayIn(locale);
     return reply
@@ -104,7 +135,7 @@ export function createDemoPages({ outbox, about, customer, now = Date.now }: Dem
       .header('cache-control', 'no-store')
       .header('content-security-policy', POLICY)
       .send(
-        `<!doctype html><html lang="${bcp47(locale)}" dir="${dirForLocale(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title(say))}</title><style>${STYLE}</style></head><body><main>${body(say, locale)}</main></body></html>`,
+        `<!doctype html><html lang="${bcp47(locale)}" dir="${dirForLocale(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title(say))}</title><style>${STYLE}</style></head><body><main${wide ? ' class="wide"' : ''}>${body(say, locale)}</main></body></html>`,
       );
   }
   const nameOf = (message: KeptMessage): string => (message.kind === 'email' && message.subject !== '' ? message.subject : message.text.replace(/\s+/g, ' ').slice(0, 120));
@@ -126,6 +157,43 @@ export function createDemoPages({ outbox, about, customer, now = Date.now }: Dem
         const { count, newest } = await outbox.latest();
         const message = newest === null || newest === request.query.after ? null : await outbox.one(newest);
         return reply.header('cache-control', 'no-store').send({ count, newest, message: message === null ? null : { kind: message.kind, subject: nameOf(message) } });
+      });
+
+      app.get<{ Querystring: { at?: string } }>(`${DEMO_PREFIX}/choices`, { config, schema }, async (request, reply) => {
+        const at = `${request.query.at ?? ''}/`;
+        const all = await placesOf(request);
+        const here = all.find((place) => at.startsWith(place.href));
+        const picked = pickOf(request.headers.cookie);
+        const offered = here === undefined || here.site ? [] : await looksOf(request, here.appKey);
+        const worn = picked !== null && picked.appKey === here?.appKey ? `${picked.kind}.${picked.id}` : null;
+        const answer: MarkChoices = {
+          appKey: here?.appKey ?? null,
+          staff: here?.staff ?? null,
+          picked: offered.some((look) => look.value === worn) ? worn : null,
+          looks: offered,
+          sites: here === undefined ? [] : all.filter((place) => place !== here).map(({ name, href }) => ({ name, href })),
+        };
+        return reply.header('cache-control', 'no-store').send(answer);
+      });
+
+      app.get(DEMO_PREFIX, { config, schema }, async (request, reply) => {
+        const all = await placesOf(request);
+        return page(
+          request,
+          reply,
+          (say) => say('x:demo.places.title', 'Try the sites'),
+          (say) => `<h1>${escapeHtml(say('x:demo.places.title', 'Try the sites'))}</h1>
+<p class="lead">${escapeHtml(say('x:demo.places.lead', 'Open one and use it as a visitor would: look around, send a form, book a time. What you send is in your own copy, and nobody else sees it.'))}</p>
+<ul class="places">${all
+            .map(
+              (place) =>
+                `<li>${place.picture === null ? '<span class="plain"></span>' : `<img src="${escapeHtml(place.picture)}" alt="" loading="lazy">`}<div><h2 dir="auto">${escapeHtml(place.name)}</h2>${place.about === null ? '' : `<p dir="auto">${escapeHtml(place.about)}</p>`}<a href="${escapeHtml(place.href)}" aria-label="${escapeHtml(say('x:demo.places.openNamed', 'Open {name}', { name: place.name }))}">${escapeHtml(say('x:demo.places.open', 'Open'))}</a></div></li>`,
+            )
+            .join('')}</ul>
+<p class="staff">${escapeHtml(say('x:demo.places.staffLead', 'Sign in as the owner to see what your visitors sent.'))} <a href="/login">${escapeHtml(say('x:demo.mark.staff', 'Open the staff side'))}</a></p>`,
+          200,
+          true,
+        );
       });
 
       app.get(`${DEMO_PREFIX}/outbox`, { config, schema }, async (request, reply) => {
@@ -190,6 +258,10 @@ ${
               newText: say('x:demo.mark.newText', 'New text message in your Outbox'),
               open: say('x:demo.mark.open', 'Read it'),
               close: say('x:demo.mark.close', 'Close'),
+              skins: say('x:demo.mark.skins', 'Try a skin'),
+              own: say('x:demo.mark.own', 'As set by the staff'),
+              sites: say('x:demo.mark.sites', 'Other sites in this demo'),
+              staff: say('x:demo.mark.staff', 'Open the staff side'),
             },
             about,
           ),

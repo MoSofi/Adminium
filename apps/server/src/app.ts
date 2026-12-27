@@ -37,6 +37,7 @@ import { SESSION_COOKIE, sessionCookieNameOf } from './auth/sessions.js';
 import { loadEnv, type Env } from './config/env.js';
 import { holdOperatorSecrets } from './config/operator-secrets.js';
 import type { Demo } from './demo/index.js';
+import { registerPickEnd } from './demo/looks.js';
 import { registerDemoVisitors } from './demo/visitors.js';
 import { AppError, errorEnvelope } from './errors.js';
 import { hideLedgerFigures } from './ledgers/tell.js';
@@ -462,6 +463,7 @@ export async function buildServer(opts: BuildServerOptions = {}) {
     const { demo } = opts;
     await demo.copies.open();
     registerDemoVisitors(app, { ...demo, secure: env.ADMINIUM_PUBLIC_ORIGIN?.startsWith('https:') === true });
+    registerPickEnd(app);
     const stop = demo.start((err, what) => app.log.error({ err }, what));
     app.addHook('onClose', async () => {
       stop();
@@ -735,6 +737,7 @@ export async function buildServer(opts: BuildServerOptions = {}) {
     // The operator's admin page may frame a held skin's preview, there and nowhere else.
     operatorOrigin: livePreview === null ? null : (env.ADMINIUM_OPERATOR_ORIGIN ?? null),
     onSkinFrameHost: designerPreviewHost,
+    demo: opts.demo !== undefined,
   });
   await app.register(staticPlugin, { root: opts.staticRoot });
 

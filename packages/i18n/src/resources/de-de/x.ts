@@ -135,7 +135,11 @@ export default {
       "newText": "Neue SMS in Ihrem Postausgang",
       "open": "Lesen",
       "close": "Schließen",
-      "customer": "Um sich als Kunde anzumelden, verwenden Sie {address}. Der Code kommt im Postausgang an."
+      "customer": "Um sich als Kunde anzumelden, verwenden Sie {address}. Der Code kommt im Postausgang an.",
+      "skins": "Skin ausprobieren",
+      "own": "Wie vom Team eingestellt",
+      "sites": "Weitere Websites in dieser Demo",
+      "staff": "Mitarbeiterbereich öffnen"
     },
     "outbox": {
       "title": "Postausgang",
@@ -148,6 +152,13 @@ export default {
       "files": "Mit {files}",
       "back": "Alle Nachrichten",
       "gone": "Diese Nachricht ist nicht mehr da."
+    },
+    "places": {
+      "title": "Probieren Sie die Websites aus",
+      "lead": "Öffnen Sie eine und nutzen Sie sie wie ein Besucher: sehen Sie sich um, senden Sie ein Formular, buchen Sie einen Termin. Was Sie senden, liegt in Ihrer eigenen Kopie, und niemand sonst sieht es.",
+      "open": "Öffnen",
+      "openNamed": "{name} öffnen",
+      "staffLead": "Melden Sie sich als Inhaber an, um zu sehen, was Ihre Besucher gesendet haben."
     }
   }
 } as const;

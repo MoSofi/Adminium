@@ -74147,6 +74147,22 @@
     "status": "mt",
     "srcHash": "90b1fdef3010"
   },
+  "x.demo.mark.own": {
+    "status": "mt",
+    "srcHash": "8ffa12e7f9ea"
+  },
+  "x.demo.mark.sites": {
+    "status": "mt",
+    "srcHash": "628b01d083b3"
+  },
+  "x.demo.mark.skins": {
+    "status": "mt",
+    "srcHash": "591a42ee5f10"
+  },
+  "x.demo.mark.staff": {
+    "status": "mt",
+    "srcHash": "cd08a0416ee4"
+  },
   "x.demo.mark.tab": {
     "status": "mt",
     "srcHash": "e52c854d5631"
@@ -74194,6 +74210,26 @@
   "x.demo.outbox.toWhom": {
     "status": "mt",
     "srcHash": "44b9c02ce025"
+  },
+  "x.demo.places.lead": {
+    "status": "mt",
+    "srcHash": "fe5699d1fea0"
+  },
+  "x.demo.places.open": {
+    "status": "mt",
+    "srcHash": "cf9b77061f7b"
+  },
+  "x.demo.places.openNamed": {
+    "status": "mt",
+    "srcHash": "7bac7999cae0"
+  },
+  "x.demo.places.staffLead": {
+    "status": "mt",
+    "srcHash": "e270a1bb9eda"
+  },
+  "x.demo.places.title": {
+    "status": "mt",
+    "srcHash": "912d168ed313"
   },
   "x.ending.already": {
     "status": "mt",

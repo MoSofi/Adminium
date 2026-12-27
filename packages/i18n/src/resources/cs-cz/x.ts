@@ -135,7 +135,11 @@ export default {
       "newText": "Nová SMS v poště k odeslání",
       "open": "Přečíst",
       "close": "Zavřít",
-      "customer": "Chcete-li se přihlásit jako zákazník, použijte {address}. Kód přijde do pošty k odeslání."
+      "customer": "Chcete-li se přihlásit jako zákazník, použijte {address}. Kód přijde do pošty k odeslání.",
+      "skins": "Vyzkoušet vzhled",
+      "own": "Podle nastavení personálu",
+      "sites": "Další weby v této ukázce",
+      "staff": "Otevřít stranu personálu"
     },
     "outbox": {
       "title": "Pošta k odeslání",
@@ -148,6 +152,13 @@ export default {
       "files": "Přílohy: {files}",
       "back": "Všechny zprávy",
       "gone": "Tato zpráva už tu není."
+    },
+    "places": {
+      "title": "Vyzkoušejte weby",
+      "lead": "Otevřete některý a používejte ho jako návštěvník: projděte si ho, odešlete formulář, rezervujte si termín. Co odešlete, je ve vaší vlastní kopii a nikdo jiný to nevidí.",
+      "open": "Otevřít",
+      "openNamed": "Otevřít {name}",
+      "staffLead": "Přihlaste se jako majitel a uvidíte, co vaši návštěvníci odeslali."
     }
   }
 } as const;

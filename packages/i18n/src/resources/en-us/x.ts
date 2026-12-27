@@ -135,7 +135,11 @@ export default {
       "newText": "New text message in your Outbox",
       "open": "Read it",
       "close": "Close",
-      "customer": "To sign in as a customer, use {address}. The code arrives in the Outbox."
+      "customer": "To sign in as a customer, use {address}. The code arrives in the Outbox.",
+      "skins": "Try a skin",
+      "own": "As set by the staff",
+      "sites": "Other sites in this demo",
+      "staff": "Open the staff side"
     },
     "outbox": {
       "title": "Outbox",
@@ -148,6 +152,13 @@ export default {
       "files": "With {files}",
       "back": "All messages",
       "gone": "This message is not here any more."
+    },
+    "places": {
+      "title": "Try the sites",
+      "lead": "Open one and use it as a visitor would: look around, send a form, book a time. What you send is in your own copy, and nobody else sees it.",
+      "open": "Open",
+      "openNamed": "Open {name}",
+      "staffLead": "Sign in as the owner to see what your visitors sent."
     }
   }
 } as const;
