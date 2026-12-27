@@ -111,6 +111,17 @@ describe('add-on rail rows', () => {
     expect(document.querySelector('[data-part="nav-add-on-group"]')).toBeNull();
   });
 
+  it('does not say that nothing is shared above the pages of an add-on', async () => {
+    await renderRail({ groups: [], pages: [invoicesPage] }, { roles: ['bookkeeper'], nav: { groups: [] }, pagesWithheld: true });
+    await screen.findByRole('link', { name: 'Invoice documents' });
+    expect(document.querySelector('[data-part="nav-empty"]')).toBeNull();
+  });
+
+  it('says it where the only pages of the add-on are not theirs', async () => {
+    await renderRail({ groups: [], pages: [{ ...invoicesPage, adminOnly: true }] }, { roles: ['bookkeeper'], nav: { groups: [] }, pagesWithheld: true });
+    expect(document.querySelector('[data-part="nav-empty"]')?.textContent).toContain('No pages have been shared');
+  });
+
   it('puts a page in the built-in group it asked for, linking under /add-ons', async () => {
     await renderRail({ groups: [], pages: [invoicesPage] });
     const link = await screen.findByRole('link', { name: 'Invoice documents' });

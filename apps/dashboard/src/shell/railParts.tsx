@@ -645,5 +645,5 @@ export function useRailRows(bootstrap: BootstrapData) {
   const hostedApps = hostedAppsOf(bootstrap).filter(
     (app) => app.instance !== undefined || !appSections.some((section) => section.appKey === app.appKey),
   );
-  return { platformLinksFor, addOnPagesFor, addOnSettings, declaredGroups, appSections, hostedApps };
+  return { platformLinksFor, addOnPagesFor, hasAddOnPages: visibleAddOnPages.length > 0, addOnSettings, declaredGroups, appSections, hostedApps };
 }

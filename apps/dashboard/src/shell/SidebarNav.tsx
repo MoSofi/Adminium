@@ -114,7 +114,9 @@ function PlainNav({ bootstrap }: { bootstrap: BootstrapData }) {
   const { nav } = bootstrap;
   // 2+ sources → sub-label items per connection; else stay flat.
   const multiConnection = distinctConnectionCount(nav) >= 2;
-  const { platformLinksFor, addOnPagesFor, addOnSettings, declaredGroups, appSections, hostedApps } = useRailRows(bootstrap);
+  const { platformLinksFor, addOnPagesFor, hasAddOnPages, addOnSettings, declaredGroups, appSections, hostedApps } = useRailRows(bootstrap);
+  // “Nothing is shared with you” is untrue above an add-on's pages. Without a database the way to one is said all the same.
+  const nothingHere = !(hasAddOnPages && (bootstrap.partsOff === true || bootstrap.pagesWithheld === true));
 
   // Groups with only platform links or only add-on rows (no generated pages
   // yet) still render — a built-in group is drawn when ANYTHING lands in it.
@@ -174,7 +176,7 @@ function PlainNav({ bootstrap }: { bootstrap: BootstrapData }) {
           * generated and no app either.
           */}
         {hostedAfter === null ? hostedSections : null}
-        {nav.groups.length === 0 && hostedApps.length === 0 && appSections.length === 0 ? (
+        {nav.groups.length === 0 && hostedApps.length === 0 && appSections.length === 0 && nothingHere ? (
           <p className="px-2 py-3 text-body-sm text-fg-subtle" data-part="nav-empty">
             {/* Two different emptinesses. With pages that exist but are not
                 shared with this role, "connect a database" is false — and it
