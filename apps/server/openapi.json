@@ -137296,6 +137296,9 @@
                           "enabled": {
                             "type": "boolean"
                           },
+                          "noCurrency": {
+                            "type": "boolean"
+                          },
                           "createdAt": {
                             "type": "number"
                           },
@@ -137315,6 +137318,7 @@
                           "trigger",
                           "deliver",
                           "enabled",
+                          "noCurrency",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -137510,6 +137514,9 @@
                     "enabled": {
                       "type": "boolean"
                     },
+                    "noCurrency": {
+                      "type": "boolean"
+                    },
                     "createdAt": {
                       "type": "number"
                     },
@@ -137529,6 +137536,7 @@
                     "trigger",
                     "deliver",
                     "enabled",
+                    "noCurrency",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -137703,6 +137711,9 @@
                     "enabled": {
                       "type": "boolean"
                     },
+                    "noCurrency": {
+                      "type": "boolean"
+                    },
                     "createdAt": {
                       "type": "number"
                     },
@@ -137722,6 +137733,7 @@
                     "trigger",
                     "deliver",
                     "enabled",
+                    "noCurrency",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -137901,6 +137913,9 @@
                           "hasContent": {
                             "type": "boolean"
                           },
+                          "noCurrency": {
+                            "type": "boolean"
+                          },
                           "replaced": {
                             "type": "boolean"
                           }
@@ -137926,6 +137941,7 @@
                           "createdAt",
                           "redacted",
                           "hasContent",
+                          "noCurrency",
                           "replaced"
                         ],
                         "additionalProperties": false
@@ -138060,6 +138076,9 @@
                     "hasContent": {
                       "type": "boolean"
                     },
+                    "noCurrency": {
+                      "type": "boolean"
+                    },
                     "replaced": {
                       "type": "boolean"
                     }
@@ -138085,6 +138104,7 @@
                     "createdAt",
                     "redacted",
                     "hasContent",
+                    "noCurrency",
                     "replaced"
                   ],
                   "additionalProperties": false
@@ -138438,6 +138458,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "noCurrency": {
+                          "type": "boolean"
+                        },
                         "replaced": {
                           "type": "boolean"
                         }
@@ -138463,6 +138486,7 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "noCurrency",
                         "replaced"
                       ],
                       "additionalProperties": false
@@ -138597,6 +138621,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "noCurrency": {
+                          "type": "boolean"
+                        },
                         "replaced": {
                           "type": "boolean"
                         }
@@ -138622,6 +138649,7 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "noCurrency",
                         "replaced"
                       ],
                       "additionalProperties": false
@@ -138851,6 +138879,9 @@
                             "hasContent": {
                               "type": "boolean"
                             },
+                            "noCurrency": {
+                              "type": "boolean"
+                            },
                             "replaced": {
                               "type": "boolean"
                             }
@@ -138876,6 +138907,7 @@
                             "createdAt",
                             "redacted",
                             "hasContent",
+                            "noCurrency",
                             "replaced"
                           ],
                           "additionalProperties": false
@@ -139031,6 +139063,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "noCurrency": {
+                          "type": "boolean"
+                        },
                         "replaced": {
                           "type": "boolean"
                         }
@@ -139056,6 +139091,7 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "noCurrency",
                         "replaced"
                       ],
                       "additionalProperties": false
@@ -139233,6 +139269,9 @@
                     "hasContent": {
                       "type": "boolean"
                     },
+                    "noCurrency": {
+                      "type": "boolean"
+                    },
                     "replaced": {
                       "type": "boolean"
                     }
@@ -139258,6 +139297,7 @@
                     "createdAt",
                     "redacted",
                     "hasContent",
+                    "noCurrency",
                     "replaced"
                   ],
                   "additionalProperties": false
