@@ -9,7 +9,7 @@
  * is left where a person reads it; the membership somebody else pays for ends
  * with what was paid; and nobody acts for a child who is gone.
  */
-import { rolesRepo, usersRepo } from '@adminium/meta';
+import { rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -38,6 +38,9 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
   const childrenOf = async (address: string) => (await peopleOf(address)).filter((one) => one.by === 'child');
   const row = async (table: string, id: unknown) => (await f.h.rows(`select * from ${table} where id = ${String(id)}`))[0]!;
   let membership = '';
+  /** The memberships table by the name people read, never the one the database keeps. */
+  let label = '';
+  const tableLabel = (): string => label;
 
   beforeAll(async () => {
     if (!available) return;
@@ -63,6 +66,10 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
     cookie = await signIn('owner@studio.dev', true);
     other = await signIn('nobody@studio.dev', false);
     const key = await f.memberRow(2, 1);
+    const model = (await snapshotsRepo(f.h.meta).latest(f.h.connectionId))!.schema as unknown as string | { tables: { name: string; label?: string }[] };
+    const { tables } = (typeof model === 'string' ? JSON.parse(model) : model) as { tables: { name: string; label?: string }[] };
+    const members = tables.find((one) => one.name.endsWith('memberships'))!;
+    label = members.label ?? members.name;
     membership = (await f.member({ customerKey: '2', memberKey: key, payerKey: '1' } as never)).id;
   }, 240_000);
   afterAll(async () => {
@@ -121,7 +128,7 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
     expect(preview.status, preview.raw).toBe(200);
     expect(preview.data['found']).toBe(true);
     expect((preview.data['goes'] as Doc[]).find((one) => one['kind'] === 'people')).toMatchObject({ count: 1 });
-    expect((preview.data['stays'] as Doc[]).find((one) => one['kind'] === 'memberships')).toMatchObject({ reason: 'live-membership', count: 1 });
+    expect((preview.data['stays'] as Doc[]).find((one) => one['kind'] === 'memberships')).toMatchObject({ reason: 'live-membership', count: 1, app: expect.any(String), label: tableLabel(), holds: 'payer' });
     // The erasure ends it, so it is not said to run on.
     expect(preview.data['running']).toEqual([]);
     // Nothing written by asking.
@@ -148,5 +155,20 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
     // Run again: the same row, and nothing left to change.
     const again = (await childrenOf('gus@example.com')).find((one) => one.link === 'ended')!;
     expect((await post('/erase', { ...body, people: [again.id], confirm: again.name ?? 'gus@example.com' })).status).toBe(200);
+  });
+
+  it.skipIf(!available)('empties the own row of somebody who pays for themself at once, and leaves the address on the membership until it ends', async () => {
+    const key = await f.memberRow(4, null);
+    await f.h.rows(`update memberships set email = 'ida@example.com' where id = ${key}`);
+    const own = await f.member({ customerKey: '4', memberKey: key, payerKey: null } as never);
+    const preview = await post('/erase/preview', { address: 'ida@example.com' });
+    expect((preview.data['stays'] as Doc[]).filter((one) => one['kind'] === 'memberships')).toMatchObject([{ count: 1, label, holds: 'address' }]);
+    const done = await post('/erase', { address: 'ida@example.com', confirm: 'ida@example.com' });
+    expect(done.status, done.raw).toBe(200);
+    expect((done.data['kept'] as Doc[]).filter((one) => one['kind'] === 'memberships')).toMatchObject([{ count: 1, label, holds: 'address' }]);
+    expect(await row('customers', 4)).toMatchObject({ email: null });
+    expect((await row('customers', 4))['name']).not.toBe('Ida Berg');
+    expect((await row('memberships', key))['email']).toBe('ida@example.com');
+    expect(await f.repo().get(own.id)).toMatchObject({ cancelAtPeriodEnd: true });
   });
 });

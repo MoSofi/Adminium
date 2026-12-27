@@ -139,6 +139,7 @@ reason the screen words in your language:
 | Rule runs, staff notifications | kept a while | their own retention settings |
 | Data exports of a table | kept a while | until each expires |
 | The do-not-email list | so they are never e-mailed again | for good, as a code, never the address |
+| The address on a membership that still runs (`memberships`). Their own record is emptied at once, unless it is the membership itself | the period is paid for; it is cancelled at its end, and the message about it goes to that address | until the membership has ended. An address of somebody else who pays stays |
 | What stands under the address their letters go to (`other-address`) | they never signed in with that address | until it is erased: search for that address too |
 | What holds a number of theirs with somebody's name on it and no address (`other-number`) | it may be somebody else | until it is erased: search for that number too |
 

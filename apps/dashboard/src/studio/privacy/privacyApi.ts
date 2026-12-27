@@ -192,6 +192,8 @@ export interface StaysItem {
   label?: string | undefined;
   /** For `other-address` and `other-number`: what stands there. */
   source?: SourceKind | undefined;
+  /** For `memberships`: only the address on it waits for its end (`address`), or that address is of whoever pays (`payer`). */
+  holds?: 'address' | 'payer' | undefined;
 }
 
 export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'status-links' | 'pin-codes' | 'received-mail' | 'desk';
@@ -216,6 +218,9 @@ export interface LeftColumn {
   table: string;
   column: string;
   rows: number;
+  /** What a person calls them; absent from an older server. */
+  label?: string | undefined;
+  columnLabel?: string | undefined;
 }
 
 export interface ErasePreview {

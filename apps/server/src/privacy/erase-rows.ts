@@ -112,6 +112,13 @@ export interface LeftColumn {
   table: string;
   column: string;
   rows: number;
+  /** What a person calls the table and the column. */
+  label?: string | undefined;
+  columnLabel?: string | undefined;
+}
+
+export function leftColumn(connectionId: string, table: ResolvedTable, column: string, rows: number): LeftColumn {
+  return { connectionId, table: table.id, column, rows, label: table.table.label ?? table.name, columnLabel: table.table.columns.find((one) => one.name === column)?.label ?? column };
 }
 
 export interface PersonRows {
@@ -285,7 +292,11 @@ async function databaseOf(deps: EraseRowsDeps, connectionId: string, apps: reado
     }
     return out;
   };
-  const leftColumns = (): LeftColumn[] => [...left].flatMap(([table, columns]) => [...columns].map(([column, rows]) => ({ connectionId, table, column, rows })));
+  const leftColumns = (): LeftColumn[] =>
+    [...left].flatMap(([id, columns]) => {
+      const table = tableOf(view, id);
+      return [...columns].map(([column, rows]) => (table === null ? { connectionId, table: id, column, rows } : leftColumn(connectionId, table, column, rows)));
+    });
   return { view, db, dialect, declared, outboxes, forgets, erased, ownRow, mailRow, chainsFrom, leftColumns };
 }
 
