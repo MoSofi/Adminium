@@ -45,6 +45,12 @@ advice: check what applies to your shop.
 Making pay links and recording payments by hand follow the record: whoever may edit the record may
 do it.
 
+An app can keep recording payments by hand to some of its roles, or to whoever may give refunds
+(`payments.payables[].recordBy` in its manifest). Everybody else still sees what is paid and what is
+due, without **Record a payment**, and cannot add, change or delete a payment recorded by hand
+anywhere else either: in the payments table, by an import or with an API key. A Super Admin always
+can. Needs Adminium 0.4.20.
+
 The Payment panel follows what a person may read of the record. Someone whose role reads the record
 but not its total, or not what is due (a packer who sees an order's items and address, and nothing of
 what it cost), gets no Payment panel on it and no paid or unpaid badge beside it in a list, and may

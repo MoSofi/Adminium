@@ -2675,6 +2675,11 @@ export interface PaymentRowRule {
    * money; it is checked before the write commits.
    */
   refund?: { sendsMoney: (row: Row) => boolean; mayRefund: (context: WriteContext) => Promise<boolean> } | undefined;
+  /**
+   * An app that keeps recording a payment to some of its staff (`payments/record-right.ts`): whether the writer may make,
+   * change or delete this row. `before` is null for a new one, `after` for one that goes.
+   */
+  mayRecord?: ((context: WriteContext, before: Row | null, after: Row | null) => Promise<boolean>) | undefined;
 }
 
 /** Whether a write may make or change a payment taken online: the payment itself, and an app's own sample or seed rows. */
@@ -3207,6 +3212,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const sends = rule.refund.sendsMoney(after) && (before === null || !rule.refund.sendsMoney(before));
         if (sends && !(await rule.refund.mayRefund(context))) {
           throw new ForbiddenError('Sending money back needs the right to refund payments.', 'PAYMENT_REFUND_NOT_ALLOWED', { table: target.table.id });
+        }
+      }
+      if (rule.mayRecord !== undefined) {
+        const before = action === 'create' ? null : await row.stored();
+        if (!(await rule.mayRecord(context, before, action === 'delete' ? null : { ...(before ?? {}), ...row.values }))) {
+          throw new ForbiddenError('Only some roles may record a payment here.', 'PAYMENT_RECORD_NOT_ALLOWED', { table: target.table.id });
         }
       }
       if (action === 'create' || rule.reference === null) continue;

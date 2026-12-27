@@ -183,6 +183,61 @@ describe('reports, invoice layouts, scheduled reports and payments', () => {
     expect(check({ ...doc(['cash']), compatibility: { minAdminiumVersion: '0.4.8' } }).join('\n')).toContain('"payments.handWays" is read by Adminium 0.4.9');
   });
 
+  describe('who records a payment by hand', () => {
+    const grants = (table: string, ...actions: string[]) => actions.map((action) => `table:@${table}:${action}`);
+    const roles = [
+      { key: 'manager', name: 'Manager', permissions: ['app:@:staff', 'payments:@:refund', ...grants('orders', 'read', 'update')] },
+      { key: 'clerk', name: 'Clerk', permissions: [...grants('orders', 'read', 'update'), ...grants('order_payments', 'read', 'create')] },
+      { key: 'packer', name: 'Packer', permissions: grants('orders', 'read', 'update') },
+      { key: 'runner', name: 'Runner', permissions: grants('orders', 'read', 'update'), limits: { orders: { readable: ['number'], writable: ['number'] } } },
+      { key: 'reader', name: 'Reader', permissions: grants('orders', 'read') },
+    ];
+    const doc = (recordBy: unknown, over: Doc = {}): Doc => {
+      const one = structuredClone(parts) as { payments: { payables: Doc[]; ways?: unknown; payPage?: unknown } };
+      delete one.payments.ways;
+      delete one.payments.payPage;
+      if (recordBy !== undefined) one.payments.payables[0]!['recordBy'] = recordBy;
+      return { ...app({ payments: one.payments, roles }), compatibility: { minAdminiumVersion: '0.4.20' }, ...over };
+    };
+    const warned = (value: Doc): string[] => {
+      const result = validateManifest(value, { allowLocalPublisher: true });
+      return result.ok ? result.warnings.filter((one) => one.message.includes('recordBy')).map((one) => `${one.path}: ${one.message}`) : [`refused: ${result.issues[0]!.message}`];
+    };
+
+    it('names roles of the app, each once, or the refund right somebody holds', () => {
+      expect(check(doc({ roles: ['manager', 'clerk'] }))).toEqual([]);
+      expect(check(doc({ right: 'refund' }))).toEqual([]);
+      expect(words(doc({ right: 'refund' }))).toContain('payments.recordBy');
+      expect(check(asCatalog(doc({ roles: ['manager'] })), false).join('\n')).not.toContain('recordBy');
+      expect(check(doc({ roles: ['cook'] })).join('\n')).toContain('payments.payables.0.recordBy.roles.0: "cook" is not a role of this app');
+      expect(check(doc({ roles: ['clerk', 'clerk'] })).join('\n')).toContain('recordBy');
+      for (const wrong of [{}, { roles: [] }, { right: 'edit' }, { roles: ['clerk'], right: 'refund' }, 'clerk']) expect(check(doc(wrong)).join('\n'), JSON.stringify(wrong)).toContain('recordBy');
+      expect(check(doc({ right: 'refund' }, { roles: roles.slice(1) })).join('\n')).toContain('no role of this app holds the refund right');
+      expect(check({ ...doc({ roles: ['clerk'] }), compatibility: { minAdminiumVersion: '0.4.19' } }).join('\n')).toContain('"payments.recordBy" is read by Adminium 0.4.20');
+    });
+
+    it('lets no public entry write the payments it keeps to some of the staff', () => {
+      const open = (methods: string[]) => ({ publicAccess: [{ table: 'order_payments', methods, readable: ['id', 'amount'], ...(methods.includes('POST') ? { writable: ['amount'] } : {}) }] });
+      const said = 'no public entry may write it';
+      expect(check(doc({ roles: ['clerk'] }, open(['POST']))).join('\n')).toContain(said);
+      expect(check(doc({ roles: ['clerk'] }, open(['GET']))).join('\n')).not.toContain(said);
+      expect(check(doc(undefined, open(['POST']))).join('\n')).not.toContain(said);
+    });
+
+    it('an app that says nothing is told which roles could, beside those that have to do with money', () => {
+      const [told, ...more] = warned(doc(undefined));
+      expect(more).toEqual([]);
+      expect(told).toContain('payments.payables.0: "packer" may record a payment on "orders"');
+      expect(told).toContain('{ "roles": ["manager", "clerk"] }');
+      // Said, no role to do with money, or nobody else: no word.
+      expect(warned(doc({ roles: ['clerk'] }))).toEqual([]);
+      expect(warned(doc(undefined, { roles: roles.slice(2) }))).toEqual([]);
+      expect(warned(doc(undefined, { roles: roles.filter((role) => role.key !== 'packer') }))).toEqual([]);
+      // A role made from another one has its grants.
+      expect(warned(doc(undefined, { roles: [...roles.filter((role) => role.key !== 'packer'), { key: 'helper', name: 'Helper', cloneFrom: 'reader', permissions: grants('orders', 'update') }] })).join('\n')).toContain('"helper" may record');
+    });
+  });
+
   it('are refused from any other publisher, which the published feed never carries', () => {
     const issues = check(asCatalog(app(parts)), false).join('\n');
     for (const block of ['reports', 'invoiceLayouts', 'scheduledReports']) expect(issues).toContain(`${block}: "${block}" is read only from a file made on an Adminium`);

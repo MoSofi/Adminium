@@ -74,6 +74,7 @@ import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { pkOfRowKey, resolvePayable, type PayableSources } from '../../payments/payables.js';
 import { createPublicViews } from '../../public-api/runtime.js';
 import type { PermissionSet } from '../../rbac/resolver.js';
+import { mayRecordOn } from '../../payments/record-right.js';
 import { sampleListsOfPaid, setPaidStatus, writePaymentRow } from '../../payments/record.js';
 import type { StillToGive } from '../../payments/refunds.js';
 import { appMembershipsPermission, PERMISSIONS } from '../../rbac/permissions.js';
@@ -704,6 +705,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
                 .map(({ key, row }) => planOf(entry, key, row, membership.currency))
                 .filter((one): one is MembershipPlan => one !== null && one.active && one.currency === membership.currency && one.key !== membership.planKey)
                 .map(lineOf);
+        const mayRecord = entry === null || (await mayRecordOn(meta, { connectionId: membership.connectionId, tableName: entry.periods.table }, { kind: 'user', id: (request as unknown as { user?: { id?: string } }).user?.id ?? null, can: (permission) => request.can(permission) }));
         const at = now();
         const periods = (await repo.periodsOf(membership.id)).sort((a, b) => b.startsAt - a.startsAt || b.createdAt - a.createdAt);
         const running = await runningPeriod({ meta }, membership, at);
@@ -724,7 +726,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
               failureMessage: period.failureMessage,
               disputedAt: iso(period.disputedAt),
             })),
-            actions: staffActionsOf(membership, rights, await repo.settingsFor(membership)),
+            actions: staffActionsOf(membership, rights, await repo.settingsFor(membership)).filter((action) => action !== 'desk-payment' || mayRecord),
             deskWays: await handWaysNow(meta).then((open) => DESK_HAND_WAYS.filter((way) => open.includes(way))),
             unused: running === null || running.attemptId === null ? null : { periodId: running.id, amount: unusedPart(running, at) },
             rehearse: rights.manage ? rehearseStepsOf(membership) : [],
@@ -857,6 +859,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       const period = (await repo.periodsOf(membership.id)).find((one) => one.id === body.periodId);
       if (period === undefined || period.state !== 'due' || period.periodKey === null) return { ok: false, code: 'NOT_NOW', message: 'This period is not due.' };
       const ref = { kind: 'profile' as const, connectionId: membership.connectionId, tableName: entry.periods.table, rowKey: period.periodKey };
+      if (!(await mayRecordOn(meta, ref, { kind: 'user', id: person.id, can: (permission) => request.can(permission) }))) throw new ForbiddenError('Only some roles may record a payment here.', 'PAYMENT_RECORD_NOT_ALLOWED');
       const payable = await resolvePayable(deps.sources, ref);
       if (payable === null) return { ok: false, code: 'NOT_NOW', message: 'This period cannot take a payment.' };
       const actor = { kind: 'user' as const, id: person.id, label: person.label };

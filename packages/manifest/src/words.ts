@@ -283,6 +283,8 @@ export const ROW_HISTORY_FLOOR = '0.4.17';
 export const PEOPLE_DATA_FLOOR = '0.4.17';
 /** The first Adminium whose reminder is not sent for a row made after its moment (`before.madeAt`). The release round sets the real version here, in this one edit. */
 export const REMINDER_MADE_AT_FLOOR = '0.4.17';
+/** The first Adminium that asks who may record a payment by hand (`payments.payables[].recordBy`). The release round sets the real version here, in this one edit. */
+export const RECORD_BY_FLOOR = '0.4.20';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -1166,6 +1168,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'column.secondFactor',
   // A buyer's withdrawal from a purchase, made online (LEARNING_044_FLOOR).
   'payments.withdraw',
+  'payments.recordBy',
   // Whose a row of an add-on's table is: a staff column, or `belongs` (ADD_ON_ROWS_FLOOR).
   'addOn.belongs',
   // An add-on whose pages show maps: its install asks whether they are shown (ADD_ON_ROWS_FLOOR).
@@ -1772,6 +1775,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'formula.same': LEARNING_044_FLOOR,
   'column.secondFactor': LEARNING_044_FLOOR,
   'payments.withdraw': LEARNING_044_FLOOR,
+  'payments.recordBy': RECORD_BY_FLOOR,
   'addOn.belongs': ADD_ON_ROWS_FLOOR,
   'addOn.maps': ADD_ON_ROWS_FLOOR,
   'roles.tables.own': ADD_ON_ROWS_FLOOR,
@@ -2000,6 +2004,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         out.push({ word: 'payments.refundOnStaff', path: `payments.payables.${String(p)}.refundOn` });
       }
       // A buyer withdraws from the purchase online (LEARNING_044_FLOOR).
+      if (payable['recordBy'] !== undefined) out.push({ word: 'payments.recordBy', path: `payments.payables.${String(p)}.recordBy` });
       if (payable['withdraw'] !== undefined) out.push({ word: 'payments.withdraw', path: `payments.payables.${String(p)}.withdraw` });
     });
     // A row removed through a public entry of an app (an add-on's own link says `publicAccess.ownDelete`).
