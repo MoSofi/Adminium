@@ -2,6 +2,11 @@
 
 # Manifest spec: Documents
 
+Each source is `{ "table", "via", "date", "amount", "number"?, "where"?, "unless"? }`: a table whose
+foreign key `via` points at the document's table, its date and amount columns, and optionally its
+number. `where` is `{ "column", "in": [1–16 values] }`, only rows whose column holds one of them
+(sent invoices, never drafts); a row whose `unless` column is set is left out (a voided payment).
+
 The period is chosen when the statement is drawn, never as dates: `all` (the default), `year`
 (from 1 January) or `12m` (the last twelve months). What came before the period is carried in as
 the opening balance, and rows dated after today are left out. A statement is issued on the day it
