@@ -13,8 +13,11 @@
  * that serves a page's code (what a reader is given); and, beside it, where
  * an add-on's pages are at all (`pagesOnDashboard`).
  */
+import { ACCOUNTING_FILE_CONTRACT, ACCOUNTING_PROVIDER_CONTRACT } from '@adminium/add-on-contracts';
 import { ADD_ON_INSTALL_FLOOR, compareSemver } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
+
+import { PERMISSIONS } from '../rbac/permissions.js';
 
 export function pagesAreGated(manifest: { compatibility: { minAdminiumVersion: string } }): boolean {
   return compareSemver(manifest.compatibility.minAdminiumVersion, ADD_ON_INSTALL_FLOOR) >= 0;
@@ -22,6 +25,26 @@ export function pagesAreGated(manifest: { compatibility: { minAdminiumVersion: s
 
 /** The permission that opens one page of an add-on's code. */
 export const addOnPagePermission = (ref: string): string => `page:${ref}:view`;
+
+/** What an add-on says it does for others, as far as these questions go. */
+interface PagesOwner {
+  addOn: { pages?: readonly { ref: string }[] | undefined; provides?: readonly { contract: string }[] | undefined };
+}
+
+/** Whether an add-on is one for the books: it speaks to an accounting service, or writes the file one reads. */
+export const isForTheBooks = (manifest: PagesOwner): boolean =>
+  (manifest.addOn.provides ?? []).some((entry) => entry.contract === ACCOUNTING_PROVIDER_CONTRACT || entry.contract === ACCOUNTING_FILE_CONTRACT);
+
+/**
+ * Whether a reader may open one page of an add-on kept behind permissions:
+ * they hold the page's own, or the add-on is one for the books and they may
+ * see the books. Its pages show nothing else, and each route behind them asks
+ * again, so whoever looks after the books needs no second role for them.
+ */
+export async function mayOpenAddOnPage(can: (permission: never) => Promise<boolean>, manifest: PagesOwner, ref: string): Promise<boolean> {
+  if (await can(addOnPagePermission(ref) as never)) return true;
+  return isForTheBooks(manifest) && (manifest.addOn.pages ?? []).some((page) => page.ref === ref) && (await can(PERMISSIONS.booksRead as never));
+}
 
 /** The host an add-on's pages are mounted on when it names the dashboard. */
 const DASHBOARD = 'dashboard';

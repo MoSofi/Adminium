@@ -10,13 +10,15 @@
  *
  * A person reaches an install when they manage installs (`manifests.manage`),
  * hold that install's own grant (its staff screens, a right on its labels, or
- * its add-on settings),
+ * its add-on settings, or the books for an add-on they are kept with),
  * or hold a right on a table of its database. An install kept once per
  * server names no database, so it is never hidden.
  */
 import type { InstalledManifest, MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 
+import { isForTheBooks } from '../add-ons/page-gate.js';
+import { installManifest } from '../lead-sources/call.js';
 import { addOnSettingsGrantHeld } from '../rbac/add-on-grant.js';
 import { appShippingPermission, parseGrant, PERMISSIONS, SHIPPING_ACTIONS } from '../rbac/permissions.js';
 import { getPrincipal } from '../rbac/principal.js';
@@ -47,6 +49,11 @@ export function installReachOf(meta: MetaDb, request: FastifyRequest): InstallRe
     if (install.row.kind === 'add-on') {
       const principal = getPrincipal(request);
       if (principal !== null && (await addOnSettingsGrantHeld(meta, principal, install))) return true;
+      // Whoever looks after the books reaches what the books are kept with.
+      if (await request.can(PERMISSIONS.booksRead)) {
+        const manifest = installManifest(install);
+        if (manifest !== null && isForTheBooks(manifest)) return true;
+      }
     }
     const set = request.server.hasDecorator('rbac') ? await request.server.rbac.resolve(request) : null;
     if (set === null) return false;

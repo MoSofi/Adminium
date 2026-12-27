@@ -24,7 +24,7 @@ import { manifestsRepo, sessionsRepo, userPrefsRepo, type MetaDb } from '@admini
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { addOnPagePermission, appsSwitchedOn, pageFileType, pageFolderOf, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
+import { appsSwitchedOn, mayOpenAddOnPage, pageFileType, pageFolderOf, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
 import type { AddOnStore } from '../../add-ons/store.js';
 import { UnauthorizedError } from '../../errors.js';
 import { bcp47 } from '../../i18n/bcp47.js';
@@ -125,7 +125,7 @@ export function offlineRoutes(deps: OfflineRoutesDeps): FastifyPluginAsyncZod {
             const pins = await deps.store.pinnedFiles(key, copy.row.version).catch(() => ({}) as Readonly<Record<string, string>>);
             for (const page of kept) {
               const code = pins[page.client];
-              if (code === undefined || (typeof request.can === 'function' && !(await request.can(addOnPagePermission(page.ref))))) continue;
+              if (code === undefined || (typeof request.can === 'function' && !(await mayOpenAddOnPage((permission) => request.can(permission), manifest, page.ref)))) continue;
               opens.push(`${ADD_ONS_FOLDER}${addressKey(key, copy.row.instanceSlug)}/${page.ref}`);
               // Its code and the files beside it are the package's: two copies share them.
               const at = `/api/v1/add-ons/${key}/pages/${page.ref}`;

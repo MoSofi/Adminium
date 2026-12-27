@@ -91,7 +91,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { installReachOf } from '../../installs/reach.js';
 import { rememberInstall, rememberedInstall, requireInstall, resolveInstall, selectorOf } from '../../installs/resolve.js';
 
-import { addOnPagePermission, appsSwitchedOn, pageFileType, pageFolderOf, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
+import { addOnPagePermission, appsSwitchedOn, mayOpenAddOnPage, pageFileType, pageFolderOf, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
 import { panelOpen, panelsOn } from '../../add-ons/record-panels.js';
 import type { TabInstalls } from '../../add-ons/record-tabs.js';
 import { factsViewFor } from '../pages/column-facts.js';
@@ -2020,12 +2020,13 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
               const addOn = screensOnly === null ? whole : { ...whole, attachments: whole.attachments.filter(ofTheirs) };
               const settingsHeld = principal !== null && (await addOnSettingsGrantHeld(deps.meta, principal, installed));
               // A page kept behind a permission is named only to who may open it, and a panel's only to who holds its permission (its route asks the rest).
+              const listed = parseManifest(installed.document, installed.row.manifestKey);
               const open = await Promise.all(
-                addOn.bundles.map(async (bundle) => (bundle.ref === undefined || (await request.can(addOnPagePermission(bundle.ref)))) && (bundle.panel === undefined || (await request.can(addOnPagePermission(bundle.panel))))),
+                addOn.bundles.map(async (bundle) => (bundle.ref === undefined || (await mayOpenAddOnPage((permission) => request.can(permission), listed, bundle.ref))) && (bundle.panel === undefined || (await request.can(addOnPagePermission(bundle.panel))))),
               );
               // A screen of theirs is told that the add-on is there, never what its settings hold, whatever their role may change.
               // And only of the code their screens draw from the list: a slot fill of the staff side. A page is the dashboard's.
-              const staffFiles = screensOnly === null ? null : staffSlotFilesOf(parseManifest(installed.document, installed.row.manifestKey));
+              const staffFiles = screensOnly === null ? null : staffSlotFilesOf(listed);
               const drawn = (bundle: { path: string; ref?: string | undefined; panel?: string | undefined }): boolean =>
                 staffFiles === null || (bundle.ref === undefined && bundle.panel === undefined && staffFiles.has(bundle.path));
               return { ...addOn, settingValues: settingsHeld && screensOnly === null ? addOn.settingValues : {}, bundles: addOn.bundles.filter((bundle, index) => open[index] && drawn(bundle)) };
@@ -2259,7 +2260,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
          * every other page (yes); an add-on from before has no permission to
          * ask for.
          */
-        if (pagesAreGated(manifest) && typeof request.can === 'function' && !(await request.can(addOnPagePermission(ref)))) {
+        if (pagesAreGated(manifest) && typeof request.can === 'function' && !(await mayOpenAddOnPage((permission) => request.can(permission), manifest, ref))) {
           throw new ForbiddenError(`You may not open the page "${ref}".`, 'FORBIDDEN', { page: ref });
         }
         await refuseHeldCode(request, key, installed.version);
@@ -2293,7 +2294,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (pagesAreGated(manifest) && !(await anyCopyOnDashboard(installed.copies))) {
           throw new NotFoundError(`"${key}" has no page "${ref}".`);
         }
-        if (pagesAreGated(manifest) && typeof request.can === 'function' && !(await request.can(addOnPagePermission(ref)))) {
+        if (pagesAreGated(manifest) && typeof request.can === 'function' && !(await mayOpenAddOnPage((permission) => request.can(permission), manifest, ref))) {
           throw new ForbiddenError(`You may not open the page "${ref}".`, 'FORBIDDEN', { page: ref });
         }
         const folder = pageFolderOf(page.client);

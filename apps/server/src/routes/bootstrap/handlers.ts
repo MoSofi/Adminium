@@ -38,7 +38,7 @@ import {
 import { DEFAULT_NAV_GROUP } from '@adminium/add-on-contracts';
 import { addOnManifestSchema, isSidePath, navLinkSchema, type AddOnManifest, type NavLink, type NavLinkScreen } from '@adminium/manifest';
 
-import { addOnPagePermission, appsSwitchedOn, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
+import { appsSwitchedOn, mayOpenAddOnPage, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
 
 import { screensOnlyError } from '../../apps/screens-only.js';
 import { UnauthorizedError } from '../../errors.js';
@@ -1155,8 +1155,9 @@ export async function bootstrapHandler(
   const openCodePages = new Set<string>();
   for (const row of sectionAddOns) {
     const parsed = addOnManifestSchema.safeParse(row.document);
-    for (const page of parsed.success ? (parsed.data.addOn.pages ?? []) : []) {
-      if (typeof request.can !== 'function' || (await request.can(addOnPagePermission(page.ref)))) openCodePages.add(page.ref);
+    if (!parsed.success) continue;
+    for (const page of parsed.data.addOn.pages ?? []) {
+      if (typeof request.can !== 'function' || (await mayOpenAddOnPage((permission) => request.can(permission), parsed.data, page.ref))) openCodePages.add(page.ref);
     }
   }
   /*

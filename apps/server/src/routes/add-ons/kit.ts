@@ -39,7 +39,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { hostTablesOf } from '../../add-ons/host-tables.js';
-import { addOnPagePermission } from '../../add-ons/page-gate.js';
+import { addOnPagePermission, mayOpenAddOnPage } from '../../add-ons/page-gate.js';
 import { storedTableRef, type TableRefIndex } from '../../apps/table-ref.js';
 import { tableOfReal } from '../../installs/table-id.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
@@ -335,7 +335,7 @@ export function addOnKitRoutes(deps: AddOnKitDeps): FastifyPluginAsyncZod {
         const has: Record<string, boolean> = { [SCHEMA_REMAP]: await can(SCHEMA_REMAP) };
         // A forms add-on's "Send by e-mail" starts a campaign, which needs the e-mail screens' grant: the page says who may.
         if (formsOf(manifest) !== null) has[SETTINGS_MANAGE] = await can(SETTINGS_MANAGE);
-        for (const page of manifest.addOn.pages ?? []) has[addOnPagePermission(page.ref)] = await can(addOnPagePermission(page.ref));
+        for (const page of manifest.addOn.pages ?? []) has[addOnPagePermission(page.ref)] = await mayOpenAddOnPage(can, manifest, page.ref);
         const business = await connectionTenantConfig(deps.meta, connectionId);
         const timeZone = business?.timezone ?? null;
         return {

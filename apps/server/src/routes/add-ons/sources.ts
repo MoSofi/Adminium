@@ -33,7 +33,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { pagesAreGated, addOnPagePermission } from '../../add-ons/page-gate.js';
+import { mayOpenAddOnPage, pagesAreGated } from '../../add-ons/page-gate.js';
 import type { AddOnRuntimeState } from '../../add-ons/runtime.js';
 import { audited } from '../../audit/coverage.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
@@ -157,7 +157,7 @@ export function registerSourceRoutes(app: FastifyInstance, deps: SourceRoutesDep
     const pages = manifest?.addOn.pages ?? [];
     if (manifest === null || pages.length === 0) return false;
     if (!pagesAreGated(manifest)) return true;
-    for (const page of pages) if (await request.can(addOnPagePermission(page.ref))) return true;
+    for (const page of pages) if (await mayOpenAddOnPage((permission) => request.can(permission), manifest, page.ref)) return true;
     return false;
   }
 
