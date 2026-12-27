@@ -86,7 +86,10 @@ export const designerAppsReply = z.object({
       /** The newest version of its newest session, or null. */
       version: z.number().int().nullable(),
       editedAt: z.number().nullable(),
+      /** The newest session "Continue" opens; a site's is its newest site session, never a chat on its app. */
       sessionId: z.string().nullable(),
+      /** The app is a site: a session on it is a site session (`site.appKey`). */
+      site: z.boolean(),
       /** Every session on this app, newest first (the newest fifty): an earlier chat stays readable after a new session. */
       sessions: z.array(z.object({ id: z.string(), title: z.string(), updatedAt: z.number(), turns: z.number().int() })),
     }),

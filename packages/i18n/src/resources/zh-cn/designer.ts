@@ -1675,7 +1675,9 @@ export default {
       "stale": "发布时网站有了变化。请再看一遍，然后发布。",
       "failed": "无法发布：{reason}",
       "previewSoon": "这里暂时无法显示已发布的版本。访客可在网站地址看到它。",
-      "whenRev": "（版本 {rev}）"
+      "whenRev": "（版本 {rev}）",
+      "doneHere": "已发布。现在可以在这台电脑的地址上看到网站。",
+      "openHere": "打开网站"
     },
     "preview": "以访客身份预览",
     "cancel": "取消",

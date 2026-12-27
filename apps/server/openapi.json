@@ -228207,6 +228207,12 @@
                     "wants": {
                       "type": "string"
                     },
+                    "free": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "shops": {
                       "type": "array",
                       "items": {
@@ -228276,6 +228282,7 @@
                   "required": [
                     "key",
                     "wants",
+                    "free",
                     "shops"
                   ],
                   "additionalProperties": false

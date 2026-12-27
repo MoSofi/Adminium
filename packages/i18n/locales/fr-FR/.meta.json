@@ -15775,6 +15775,10 @@
     "status": "mt",
     "srcHash": "1185132afd3f"
   },
+  "designer.canvas.publish.doneHere": {
+    "status": "mt",
+    "srcHash": "78c50d075cd5"
+  },
   "designer.canvas.publish.failed": {
     "status": "mt",
     "srcHash": "f73ed2efc2ab"
@@ -15814,6 +15818,10 @@
   "designer.canvas.publish.never": {
     "status": "mt",
     "srcHash": "a89053094dd1"
+  },
+  "designer.canvas.publish.openHere": {
+    "status": "mt",
+    "srcHash": "f50eb6ce364f"
   },
   "designer.canvas.publish.previewSoon": {
     "status": "mt",
@@ -34750,6 +34758,14 @@
   "studio.addOns.skin.unknown": {
     "status": "mt",
     "srcHash": "c128ed6defbb"
+  },
+  "studio.addOns.skin.use": {
+    "status": "mt",
+    "srcHash": "ff090160748d"
+  },
+  "studio.addOns.skin.useFailed": {
+    "status": "mt",
+    "srcHash": "42707a18d6db"
   },
   "studio.addOns.skin.worn": {
     "status": "mt",

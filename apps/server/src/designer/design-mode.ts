@@ -32,6 +32,9 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
+import { isLoopbackPeer } from '../auth/desktop-session.js';
+import { forwardedOf } from '../forms/reach.js';
+
 export interface DesignModeOptions {
   port: number;
 }
@@ -46,6 +49,15 @@ export function hostRole(host: string | undefined, port: number): 'designer' | '
   const name = (host ?? '').toLowerCase();
   if (!allowedHosts(port).has(name)) return 'refused';
   return name.startsWith('localhost:') ? 'preview' : 'designer';
+}
+
+/**
+ * Whether this very computer asks for a site at its address here: the preview's name, from this machine, and passed on
+ * by nobody. A published site then answers its maker though visitors can't reach the server yet; a tunnel or a proxy in
+ * front, which would bring strangers in, says so in its headers and is not this.
+ */
+export function askedOnThisComputer(request: Pick<FastifyRequest, 'headers' | 'socket'>, port: number): boolean {
+  return hostRole(request.headers.host, port) === 'preview' && isLoopbackPeer(request.socket) && !forwardedOf(request);
 }
 
 /** What the preview's name may never reach: everything that acts for the person. */

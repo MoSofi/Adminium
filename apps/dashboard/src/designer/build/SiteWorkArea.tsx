@@ -29,6 +29,10 @@
  * sharing, its Export); a browser on `adminium design` has nowhere to put it
  * online from here, and leaves the button out.
  *
+ * Its pictures are the session's own (`GET …/pictures`, the read the picture
+ * dialog draws from, so an Apply shows here at once): each spot by its small
+ * file, on the canvas, in the panels and as a tile under Assets.
+ *
  * What the canvas measures on the frame it draws (words out of their box, too
  * faint, an empty section) goes to the server as the render report, with the
  * rev it drew once that is saved; the next turn reads it. It never blocks a
@@ -37,13 +41,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
-import { parseSite, wordText } from '@adminium/site';
+import { parseSite, picturesOf, wordText, type SiteDocument, type SitePicture } from '@adminium/site';
+import type { SiteSlots } from '@adminium/site/render';
 
 import { systemInfoQuery } from '../../app/capabilities.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { getDesktopApi } from '../../lib/desktop-runtime.js';
 import { useAppToasts } from '../../pages/toasts.js';
-import { designerApi, type DesignerSession, type SiteSelected } from '../api.js';
+import { designerApi, designerKeys, type DesignerSession, type PicturesView, type SiteSelected } from '../api.js';
 import { relativeTime } from '../../studio/api-keys/model.js';
 import { siteFactsQuery } from '../../studio/apps/appsApi.js';
 import { siteReachLink, siteReachReason, siteReachTitle } from '../../studio/apps/siteReach.js';
@@ -51,11 +56,13 @@ import { reachQuery } from '../../studio/privacy/privacyApi.js';
 import { studioMessagesReady } from '../../studio/studioMessages.js';
 import { PublishBar, PublishDialog, type PublishState, type ReachProblem, type Refusal } from '../canvas/PublishBar.js';
 import { megabytes, PublishTemplate } from '../canvas/PublishTemplate.js';
+import type { AssetPicture } from '../canvas/panels/AssetsTab.js';
 import { SiteEditor, type AiChange, type SiteTopBarActions } from '../canvas/site/SiteEditor.js';
 import type { ReadRows } from '../canvas/site/canvasRows.js';
 import { putRendered, type RenderedDraw } from '../canvas/site/renderReport.js';
 import { publishSite, readPublished, type FormEntryFix, type PublishedCopy, type PublishReason } from '../canvas/site/sitePublish.js';
 import { fileStore, opsStore, useSiteSave, type SiteSaveState, type SiteStore } from '../canvas/site/siteSave.js';
+import { licenceName } from '../parts/pictures/licence.js';
 import { ExportDialog } from '../parts/DesktopExport.js';
 import { useDesktopProject } from '../parts/DesktopProject.js';
 import { ShareDialog } from '../parts/DesktopShare.js';
@@ -118,6 +125,8 @@ export interface SiteWorkAreaProps {
   onSelected?: (selected: SiteSelected | null) => void;
   /** The rev of the session's latest `site-published` event (`sitePublishedOf`). */
   publishedRev?: number;
+  /** Opens the picture dialog ("Add a picture" under Assets). */
+  onAddPicture?: () => void;
   /** Starts a Designer turn with this message (a template check's "Fix it"). */
   onFix?: (message: string) => void;
 }
@@ -132,6 +141,36 @@ interface Publishing {
 }
 
 const NO_OPS: readonly AiChange[] = [];
+const NO_SPOTS: PicturesView['spots'] = [];
+
+/** The site's pictures as the canvas draws them: a spot by its small file; one with no file yet is left to its description. */
+export function sitePictures(spots: PicturesView['spots'], document: SiteDocument | null): { slot: NonNullable<SiteSlots['picture']>; tiles: AssetPicture[] } {
+  const files = new Map(spots.flatMap((spot) => (spot.thumb === null ? [] : [[spot.id, spot.thumb] as const])));
+  const used = new Map<string, SitePicture>(document === null ? [] : picturesOf(document).map((picture) => [picture.src, picture]));
+  return {
+    slot: (picture, { alt }) => {
+      const file = files.get(picture.src);
+      return file === undefined ? null : <img src={file} alt={alt} decoding="async" />;
+    },
+    tiles: spots.flatMap((spot) => {
+      if (spot.thumb === null) return [];
+      return [
+        {
+          id: spot.id,
+          label: spot.label,
+          licence: spot.licence === null ? licenceName('own') : licenceName(spot.licence.code),
+          picture: used.get(spot.id) ?? { src: spot.id, decorative: true },
+          thumb: <img src={spot.thumb} alt="" loading="lazy" decoding="async" className="size-full object-cover" />,
+        },
+      ];
+    }),
+  };
+}
+
+/** Where a site answers on this computer under `adminium design`: the preview's own name (`localhost`), never the Designer's. */
+export function siteAddressHere(appKey: string): string {
+  return `http://localhost${window.location.port === '' ? '' : `:${window.location.port}`}/apps/${encodeURIComponent(appKey)}/customer/`;
+}
 
 /** Why visitors can't reach this server, once the Studio's words for it are in; null while they can (or the check can't be read). */
 function useUnreached(): ReachProblem | null {
@@ -186,6 +225,10 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
     [id],
   );
   const save = useSiteSave(store);
+  // The picture dialog's own read: an Apply reads it again, and the canvas shows the new picture.
+  const spots = useQuery({ queryKey: designerKeys.pictures(id), queryFn: () => designerApi.pictures(id), retry: false }).data?.spots ?? NO_SPOTS;
+  const pictures = useMemo(() => sitePictures(spots, parsed?.ok === true ? parsed.document : null), [spots, parsed]);
+  const slots = useMemo<SiteSlots>(() => ({ picture: pictures.slot }), [pictures]);
   const [publishing, setPublishing] = useState<Publishing>({ open: false, busy: false, refused: null, rev: null });
   const appKey = props.session.site?.appKey;
   const facts = useQuery({ ...siteFactsQuery(appKey ?? ''), enabled: appKey !== undefined && publishing.open, retry: false });
@@ -209,6 +252,7 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
   const desktop = useDesktopProject();
   const local = info.data?.designer?.mode === 'local' || desktop?.mode === 'design';
   const publishState: PublishState = local && onServer !== 'live' ? 'local' : onServer;
+  const here = local && appKey !== undefined ? siteAddressHere(appKey) : undefined;
   const [putting, setPutting] = useState<'share' | 'export' | null>(null);
   const bridge = getDesktopApi()?.project;
   const putOnline = desktop === null ? undefined : bridge?.share !== undefined ? () => setPutting('share') : bridge?.export !== undefined ? () => setPutting('export') : undefined;
@@ -252,7 +296,8 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
     const outcome = !cleared ? ({ ok: false, kind: 'stale' } as const) : rev === null ? ({ ok: false, kind: 'missing' } as const) : await publishSite(id, rev);
     if (outcome.ok) {
       setPublishing({ open: false, busy: false, refused: null, rev: outcome.rev });
-      toasts.push({ variant: 'success', title: t('designer:canvas.publish.done', 'Published: visitors see it now.') });
+      if (here === undefined) toasts.push({ variant: 'success', title: t('designer:canvas.publish.done', 'Published: visitors see it now.') });
+      else toasts.push({ variant: 'success', title: t('designer:canvas.publish.doneHere', 'Published. It’s at this computer’s address now.'), description: here });
       return;
     }
     setPublishing((now) => ({ ...now, open: false, busy: false, refused: outcome.kind === 'refused' ? outcome.reasons : now.refused }));
@@ -293,6 +338,9 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
       published={published}
       onRendered={setDrawn}
       readRows={readRows}
+      slots={slots}
+      pictures={pictures.tiles}
+      {...(props.onAddPicture !== undefined ? { onAddPicture: props.onAddPicture } : {})}
       aiOps={newOps}
       onTalking={(talking) => props.onSelected?.(talking === null ? null : { page: talking.page, node: talking.node })}
       {...(props.agent !== undefined ? { agent: props.agent } : {})}
@@ -325,6 +373,7 @@ export function SiteWorkArea(props: SiteWorkAreaProps): ReactNode {
               onPublish={() => setPublishing((now) => ({ ...now, open: true, refused: null }))}
               onShowHere={() => setPublishing((now) => ({ ...now, open: true, refused: null }))}
               onPutOnline={putOnline}
+              address={publishedRev === null ? undefined : here}
               busy={publishing.busy}
             />
             <PublishTemplate sessionId={id} onFix={props.working ? undefined : props.onFix} onSaved={(file, bytes) => toasts.push({ variant: 'success', title: t('designer:canvas.template.saved', 'Saved {file} · {size} MB', { file, size: megabytes(bytes) }) })} />

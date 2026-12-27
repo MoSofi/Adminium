@@ -192,6 +192,8 @@ export interface YourApp {
   version: number | null;
   editedAt: number | null;
   sessionId: string | null;
+  /** A site: a session on it opens the visual editor. Absent from an older server. */
+  site?: boolean;
   /** Every session on this app, newest first. */
   sessions: { id: string; title: string; updatedAt: number; turns: number }[];
 }
@@ -1122,8 +1124,8 @@ export const designerApi = {
     api.post<{ key: string; version: string; app: string; installs: { address: string; change: string }[] }>(`/api/v1/add-ons/skins/${encodeURIComponent(key)}/use`, { version, installs: addresses }),
   createSkinSession: (input: { connectionId: string; model: string; effort?: DesignerEffort; skin: { app: string; name: string; address?: string | null; from?: { kind: 'installed' | 'own'; key: string; version: string } | { kind: 'look'; id: string } }; text?: string }) =>
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, { ...input, kind: 'skin', target: 'web' }),
-  /** A site session: a new site, blank, under the name given. */
-  createSiteSession: (input: { connectionId: string; model: string; site: { name: string } }) =>
+  /** A site session: a new site, blank, under the name given, or one the project holds already. */
+  createSiteSession: (input: { connectionId: string; model: string; site: { name: string } | { appKey: string } }) =>
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, { ...input, kind: 'site', target: 'web' }),
   /** Whether this server makes sites, and the templates the list publishes now. */
   templates: () => api.get<{ sites: boolean; templates: SiteTemplate[] }>(`${BASE}/templates`),

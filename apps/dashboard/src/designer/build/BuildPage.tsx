@@ -261,6 +261,7 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
     mutationFn: () => {
       const from = session.data?.session;
       if (from === undefined) throw new Error('no session');
+      if (from.kind === 'site') return designerApi.createSiteSession({ site: { appKey: from.appKey }, connectionId: from.connectionId, model: from.model });
       return designerApi.createSession({ appKey: from.appKey, name: from.title, target: from.target, connectionId: from.connectionId, model: from.model });
     },
     onSuccess: async ({ session: made }) => {
@@ -893,6 +894,7 @@ export function BuildPage({ sessionId }: { sessionId: string }): ReactNode {
               onStop={() => stop.mutate()}
               aiOps={siteOps}
               onSelected={setSelected}
+              onAddPicture={() => openPictures()}
               onFix={(message) => (working || busy ? undefined : start.mutate({ message, attachments: [] }))}
               {...(sitePublished !== undefined ? { publishedRev: sitePublished } : {})}
               {...(siteChat ? { agent: <div className="flex h-full min-h-0 flex-col">{chatBody}</div> } : {})}

@@ -31,6 +31,7 @@ import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import type { MetaStoreHandle } from '../src/meta/store.js';
 import { previewUser, safeTarget } from '../src/designer/preview.js';
+import { askedOnThisComputer } from '../src/designer/design-mode.js';
 import { createSessionStore } from '../src/designer/session-store.js';
 import { ownerOnThisComputer, setLocalOwnerCredentials } from '../src/auth/local-owner.js';
 import { hashPassword } from '../src/auth/passwords.js';
@@ -85,6 +86,21 @@ async function server(opts: { designer?: boolean; owner?: 'local' | 'password' |
 
 const exchange = (app: ComposedServer['app'], host = DESIGNER, token = TOKEN, extra: Record<string, string> = {}) =>
   app.inject({ method: 'POST', url: '/api/v1/auth/design-session', headers: { host, origin: `http://${host}`, ...extra }, payload: { designToken: token } });
+
+describe('a site asked at this computer\'s address', () => {
+  const asked = (host: string, remoteAddress: string, headers: Record<string, string> = {}) => askedOnThisComputer({ headers: { host, ...headers }, socket: { remoteAddress } } as never, PORT);
+
+  it('is this machine on the preview\'s name, and nobody a proxy or a tunnel brought', () => {
+    expect(asked(PREVIEW, '127.0.0.1')).toBe(true);
+    expect(asked(PREVIEW, '::1')).toBe(true);
+    // The Designer's own name shows no app's screen; another name, another machine, a request passed on: not this computer.
+    expect(asked(DESIGNER, '127.0.0.1')).toBe(false);
+    expect(asked('bakery.example.com', '127.0.0.1')).toBe(false);
+    expect(asked(PREVIEW, '192.168.1.5')).toBe(false);
+    expect(asked(PREVIEW, '127.0.0.1', { 'x-forwarded-for': '203.0.113.9' })).toBe(false);
+    expect(asked(PREVIEW, '127.0.0.1', { forwarded: 'for=203.0.113.9' })).toBe(false);
+  });
+});
 
 describe('a server running adminium design', () => {
   it('answers to this machine’s names only, on every address, the socket included', async () => {

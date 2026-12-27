@@ -321,7 +321,7 @@ import { designerRoutes } from './routes/designer/index.js';
 import { templatesRoutes } from './routes/templates/index.js';
 import { templatesListRoutes } from './routes/templates/list.js';
 import { designSessionRoutes } from './routes/auth/design-session.js';
-import { hostRole } from './designer/design-mode.js';
+import { askedOnThisComputer, hostRole } from './designer/design-mode.js';
 import { onPreviewHost } from './designer/live-preview.js';
 import { registerPreview } from './designer/preview.js';
 import { skinRenderedReports } from './designer/skin/rendered.js';
@@ -6175,6 +6175,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       switches: publicSwitches,
       surfaceSettings: async () => (app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read()),
       previewHolds: async (request, address, surface) => app.hasDecorator('comingSoon') && (await app.comingSoon.previewHolds(request, address, surface)),
+      ...(designPort === undefined ? {} : { thisComputer: (request) => askedOnThisComputer(request, designPort) }),
       cache: siteReads,
       secret: env.ADMINIUM_SECRET,
       writes: recordWrites,
