@@ -30,6 +30,13 @@ import { currencyScale, groupedCode } from '@adminium/manifest';
 import type { RecordRef } from '@adminium/meta';
 
 /**
+ * What a document's provider is handed where no currency is known: ISO 4217's
+ * own code for "no currency", which every number format takes and prints as
+ * the plain currency sign or as the code itself, with two decimals.
+ */
+export const NO_CURRENCY = 'XXX';
+
+/**
  * One slot's source, as the profile records it.
  *
  * `{ref, column}` reads a column of the row a foreign key points at: `ref` is
@@ -316,7 +323,8 @@ export interface SubjectInput {
   codePrefixes?: Readonly<Record<string, string>> | undefined;
   now: { iso: string; timezone: string };
   locale: string;
-  currency: string;
+  /** Null where none is known: the document says so (`currency.ts`), and a slot that prints the currency stays empty. */
+  currency: string | null;
   business: { name: string; lines: readonly string[]; logoDataUrl?: string };
   entity: RecordRef | null;
   number: string | null;
@@ -489,7 +497,7 @@ export function buildSubject(input: SubjectInput): BuiltSubject {
     subject: {
       now: input.now,
       locale: input.locale,
-      currency: input.currency,
+      currency: input.currency ?? NO_CURRENCY,
       business: input.business,
       entity: input.entity,
       number: input.number,

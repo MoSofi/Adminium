@@ -203,7 +203,7 @@ export interface RenderDeps {
    */
   connectionFacts?: (
     connectionId: string | null,
-  ) => Promise<{ currency: string; timezone: string }>;
+  ) => Promise<{ currency: string | null; timezone: string }>;
   /**
    * Where step 8's delivery reports itself.
    *
@@ -221,8 +221,8 @@ export interface SourceRead {
   /** The prefix each mapped code column keeps its codes with, keyed as `lookups` is (`subject.ts`). */
   codePrefixes?: Readonly<Record<string, string>> | undefined;
   entity: RecordRef;
-  /** The row's own currency when it carries one, else the connection's; and the connection's timezone. */
-  currency: string;
+  /** The record's own currency, else the connection's; null where neither has one (`currency.ts`). And the connection's timezone. */
+  currency: string | null;
   timezone: string;
   /**
    * Present when the profile numbers documents by the row's own number: the
@@ -353,7 +353,7 @@ function typedValues(
   values: Readonly<Record<string, string | number | boolean>>,
   slots: readonly SubjectSlot[],
   profile: { kind: string; mapping: ProfileMapping; requestValues: readonly string[]; literals: Readonly<Record<string, unknown>> },
-  currency: string,
+  currency: string | null,
   timezone: string,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -1001,7 +1001,7 @@ export async function renderIntent(
 
   const locale = documentLocale(request.locale, undefined);
   const facts = (await deps.connectionFacts?.(request.connectionId)) ?? {
-    currency: 'USD',
+    currency: null,
     timezone: 'UTC',
   };
   const outline = provider!.describe(request.kind);
