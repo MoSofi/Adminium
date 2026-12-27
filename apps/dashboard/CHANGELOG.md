@@ -1,5 +1,25 @@
 # @adminium/dashboard
 
+## 0.4.21
+
+### Patch Changes
+
+- 8d2847f: - Demo mode: the Demo tab lets a visitor try each look and skin the server has for the app. Only their own browser wears it.
+  - Demo mode: one demo can hold several sites. `/x/demo` lists them, and the Demo tab leads from one to the next.
+  - Demo mode: sites and forms open, and what a visitor sends is in their own copy when they sign in as staff.
+  - `adminium template pack --app` packs a template's site as an app, to upload to an Adminium that already runs.
+- Updated dependencies [8d2847f]
+  - @adminium/i18n@0.4.21
+  - @adminium/charts@0.4.21
+  - @adminium/widgets@0.4.21
+  - @adminium/engine@0.4.21
+  - @adminium/add-on-contracts@0.4.21
+  - @adminium/app-kit@0.4.21
+  - @adminium/legal-kit@0.4.21
+  - @adminium/site@0.4.21
+  - @adminium/tokens@0.4.21
+  - @adminium/ui@0.4.21
+
 ## 0.4.20
 
 ### Patch Changes
