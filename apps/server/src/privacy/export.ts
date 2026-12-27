@@ -22,6 +22,9 @@
  *     `retention.exportsDays` is over, when it is deleted (`sweepPrivacyExports`);
  *   - the audit log is told the counts and the keyed hash, never the address.
  *
+ * FILES. The files the search lists come with their bytes (`person-files.ts`):
+ * a picture on their row, a paper they sent.
+ *
  * TEXTS. The person's text records go too (`sms/export.ts`): their yes and no
  * to texts with the words they were shown, the stop entry, their
  * conversations in clear and the texts sent to them, found by every number on
@@ -42,7 +45,7 @@
  * them, each with when, who and through which door).
  */
 import { DAY_MS, READ_LOG_BATCH_MAX, auditRepo, filesRepo, newId, privacyExportsRepo, readLogRepo, settingsRepo, usersRepo, type MetaDb, type PrivacyExport, type ReadLogOpen } from '@adminium/meta';
-import { strToU8, Zip, ZipDeflate, ZipPassThrough, zipSync, type Zippable } from 'fflate';
+import { strToU8, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { z } from 'zod';
 
 import { addressKeyRing, openAddress, sealText } from '../consent/keys.js';
@@ -51,10 +54,11 @@ import { serializeCsvRow, EXPORT_BOM } from '../data-io/csv.js';
 import type { FileStore, StoreWriter } from '../files/store.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import type { TextExport } from '../sms/export.js';
-import type { DeskExport, DeskExportAttachment } from '../desk/export.js';
+import type { DeskExport } from '../desk/export.js';
 import type { DeskPersonRow } from '../desk/person.js';
-import { findPersonRows, textTargets, type PersonRows } from './erase-rows.js';
+import { findPersonRows, peopleRefs, textTargets, type PersonRows } from './erase-rows.js';
 import { findPersonRowsByUser, STAFF_SUBJECT } from './staff-rows.js';
+import { withFiles, type ZipFile } from './person-files.js';
 import { privacyScopeOf, refuseStaffAddress, type AppScope } from './scope.js';
 import { elsewhere } from './kept.js';
 import type { StaysItem } from './what-stays.js';
@@ -110,52 +114,48 @@ export interface ExtraFile {
   rows: Record<string, unknown>[];
 }
 
-/** The .zip of a person's data: a JSON and a CSV file per source with something in it, and the files of theirs it holds. */
-export function personZip(found: PersonFound, at: number, extra: readonly ExtraFile[] = [], attachments: readonly { path: string; bytes: Uint8Array }[] = []): Uint8Array {
-  const files: Zippable = {};
-  for (const one of attachments) files[one.path] = one.bytes;
-  const all: { id: string; rows: Record<string, unknown>[]; csvRows?: Record<string, unknown>[] | undefined }[] = [...found.sources, ...extra];
-  for (const source of all) {
-    if (source.rows.length === 0) continue;
-    files[`${source.id}.json`] = strToU8(JSON.stringify(source.rows, null, 2));
-    files[`${source.id}.csv`] = strToU8(sourceCsv(source.csvRows ?? source.rows));
-  }
-  return zipSync(files, { mtime: new Date(at) });
-}
-
 /**
- * The same .zip written as it is made, into a store's writer: each file of
- * theirs read when the zip comes to it and let go once written, so a download
- * of many files holds one of them in memory at a time, never all of them
- * and the zip besides.
+ * The .zip of a person's data, as it is made: the files of theirs it holds,
+ * then a JSON and a CSV file per source with something in it. Each file is
+ * read when the zip comes to it and let go once written, so a download of
+ * many files holds one of them in memory at a time, never all of them and
+ * the zip besides. One that reads as nothing is left out.
  */
-export async function writePersonZip(found: PersonFound, at: number, extra: readonly ExtraFile[], attachments: readonly DeskExportAttachment[], writer: Pick<StoreWriter, 'write'>): Promise<void> {
+export async function* personZip(found: PersonFound, at: number, extra: readonly ExtraFile[], attachments: readonly ZipFile[]): AsyncGenerator<Buffer, void, undefined> {
   const pending: Uint8Array[] = [];
   let failed: Error | null = null;
   const zip = new Zip((error, chunk) => {
     if (error !== null) failed = error;
     else if (chunk.length > 0) pending.push(chunk);
   });
-  const drain = async (): Promise<void> => {
+  const drain = function* (): Generator<Buffer, void, undefined> {
     if (failed !== null) throw failed;
     // A view of the chunk's own bytes: nothing is copied.
-    for (let chunk = pending.shift(); chunk !== undefined; chunk = pending.shift()) await writer.write(Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength));
+    for (let chunk = pending.shift(); chunk !== undefined; chunk = pending.shift()) yield Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
   };
-  const add = async (entry: ZipDeflate | ZipPassThrough, bytes: Uint8Array): Promise<void> => {
+  const add = (entry: ZipDeflate | ZipPassThrough, bytes: Uint8Array): Generator<Buffer, void, undefined> => {
     entry.mtime = new Date(at);
     zip.add(entry);
     entry.push(bytes, true);
-    await drain();
+    return drain();
   };
-  for (const one of attachments) await add(new ZipPassThrough(one.path), await one.read());
+  for (const one of attachments) {
+    const bytes = await one.read();
+    if (bytes !== null) yield* add(new ZipPassThrough(one.path), bytes);
+  }
   const all: { id: string; rows: Record<string, unknown>[]; csvRows?: Record<string, unknown>[] | undefined }[] = [...found.sources, ...extra];
   for (const source of all) {
     if (source.rows.length === 0) continue;
-    await add(new ZipDeflate(`${source.id}.json`, { level: 6 }), strToU8(JSON.stringify(source.rows, null, 2)));
-    await add(new ZipDeflate(`${source.id}.csv`, { level: 6 }), strToU8(sourceCsv(source.csvRows ?? source.rows)));
+    yield* add(new ZipDeflate(`${source.id}.json`, { level: 6 }), strToU8(JSON.stringify(source.rows, null, 2)));
+    yield* add(new ZipDeflate(`${source.id}.csv`, { level: 6 }), strToU8(sourceCsv(source.csvRows ?? source.rows)));
   }
   zip.end();
-  await drain();
+  yield* drain();
+}
+
+/** The same .zip into a store's writer. */
+export async function writePersonZip(found: PersonFound, at: number, extra: readonly ExtraFile[], attachments: readonly ZipFile[], writer: Pick<StoreWriter, 'write'>): Promise<void> {
+  for await (const chunk of personZip(found, at, extra, attachments)) await writer.write(chunk);
 }
 
 /** Where there was more than the file holds: which source, how many were found and how many are in it. */
@@ -284,8 +284,11 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
     } else {
       found = await findPerson(deps, person, scope.apps);
     }
+    // The pictures and papers the search lists, and those on a staff person's own rows.
+    const theirFiles = await withFiles(found, { meta, storage: deps.storage, ...(staffId === null || rows === null ? {} : { rows: peopleRefs(rows) }) });
+    found = theirFiles.found;
     // Their support requests: found by their rows and their address, less the notes held back.
-    const attachments: DeskExportAttachment[] = [];
+    const attachments: ZipFile[] = [...theirFiles.files];
     if (deps.desk !== undefined && staffId === null) {
       rows ??= await theirs();
       const desk = await deps.desk.filesFor({ address: person.address, byAddress: person.address !== '', apps: scope.apps, rows: foundRowsOf(rows), others: rows.others }, payload.withhold ?? []);

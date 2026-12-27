@@ -15,6 +15,7 @@ import { strToU8 } from 'fflate';
 import type { I18nInstance } from '@adminium/i18n/server';
 
 import { peopleAt, type PeopleListDeps } from './people-list.js';
+import type { ZipFile } from './person-files.js';
 import { sameRow, type RowTarget } from './reading.js';
 import type { AppScope } from './scope.js';
 import { findPerson, type FoundSource, type PersonFound } from './sources.js';
@@ -59,7 +60,7 @@ export async function myDataOf(deps: PeopleListDeps, { address, own }: { address
 }
 
 /** What the download says of itself, in the language of whoever asked. */
-export function aboutMyData(t: I18nInstance['t'], byAddressAlone: readonly AloneSource[]): { path: string; bytes: Uint8Array } {
+export function aboutMyData(t: I18nInstance['t'], byAddressAlone: readonly AloneSource[]): ZipFile {
   const lines = byAddressAlone.map(({ file, count, keys }) => {
     const named = keys.length === 0 ? '' : ` (${keys.slice(0, KEYS_MAX).join(', ')}${keys.length > KEYS_MAX ? ', …' : ''})`;
     return `- ${file}: ${t('dataio:myData.entries', { count, defaultValue: '{count, plural, one {# entry} other {# entries}}' })}${named}`;
@@ -71,5 +72,6 @@ export function aboutMyData(t: I18nInstance['t'], byAddressAlone: readonly Alone
       : [`${t('dataio:myData.alone', { defaultValue: 'These entries were found by the address alone. Nothing on them says whose they are, so if somebody else uses the address too, they may be theirs:' })}\n${lines.join('\n')}`]),
     t('dataio:myData.others', { defaultValue: 'Entries with another person’s name on them are not included. To find out whether anything else is kept about you, ask the business.' }),
   ];
-  return { path: 'read-me.txt', bytes: strToU8(`${parts.join('\n\n')}\n`) };
+  const bytes = strToU8(`${parts.join('\n\n')}\n`);
+  return { path: 'read-me.txt', read: () => Promise.resolve(bytes) };
 }

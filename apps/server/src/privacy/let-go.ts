@@ -25,6 +25,7 @@ import type { FileStore } from '../files/store.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { copyFileIds, purgeRowFiles, scrubAuditImages, scrubRemovedRows, type ImageTarget } from './erase-meta.js';
+import { withTold } from './erase-rows.js';
 import { forgottenFiles, stillFilled, type ForgottenRow } from './forget-choice.js';
 
 export const LET_GO_JOB = 'privacy.let-go';
@@ -45,7 +46,7 @@ export interface LetGoDeps {
   failed?: ((error: unknown, what: string) => void) | undefined;
 }
 
-type Gone = Pick<ForgottenRow, 'key' | 'emptied'> & { table: Pick<ResolvedTable, 'id'> };
+type Gone = Pick<ForgottenRow, 'key' | 'emptied'> & { table: ResolvedTable | Pick<ResolvedTable, 'id'> };
 
 /** Lets go of it all, now. `files`: the ids the rows named, read while they did ({@link filesOf}). */
 export async function letGoOf(deps: LetGoDeps, connectionId: string, rows: readonly Gone[], files: readonly string[]): Promise<void> {
@@ -72,7 +73,7 @@ export async function letGoOf(deps: LetGoDeps, connectionId: string, rows: reado
   });
   await attempt('the log', async () => {
     const byTable = new Map<string, Map<string, string[]>>();
-    for (const one of rows) byTable.set(one.table.id, (byTable.get(one.table.id) ?? new Map<string, string[]>()).set(one.key, one.emptied));
+    for (const one of rows) byTable.set(one.table.id, (byTable.get(one.table.id) ?? new Map<string, string[]>()).set(one.key, 'columns' in one.table ? withTold(one.table, one.emptied) : one.emptied));
     const images = [...byTable].map(([table, columns]): ImageTarget => ({ connectionId, table, keys: [...columns.keys()], columns, own: false }));
     const removed = await scrubRemovedRows(deps.meta, images, []);
     await scrubAuditImages(deps.meta, [...images, ...removed.copies]);
@@ -128,7 +129,7 @@ export function registerLetGoJob(registry: JobRegistry, deps: LetGoDeps): void {
         const row = now.get(one.key);
         return row === undefined || table === null || !stillFilled(table, row, columns);
       });
-      await letGoOf(deps, connectionId, gone.map((one) => ({ key: one.key, emptied: columns, table: { id: payload.table } })), [...new Set(gone.flatMap((one) => one.files))]);
+      await letGoOf(deps, connectionId, gone.map((one) => ({ key: one.key, emptied: columns, table: table ?? { id: payload.table } })), [...new Set(gone.flatMap((one) => one.files))]);
       return { rows: gone.length };
     },
     { internal: true },

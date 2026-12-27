@@ -11,7 +11,7 @@
  * an account. A table the law keeps (`keep: {law}`, or a record class with
  * `law`) stays whole, and is counted under what stays.
  */
-import { appTablesRepo, manifestsRepo, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, connectionTenantConfig, manifestsRepo, type MetaDb } from '@adminium/meta';
 import type { KeptByLawReason } from '@adminium/manifest';
 import { sql } from 'kysely';
 
@@ -126,12 +126,13 @@ export async function findPersonRowsByUser(meta: MetaDb, manager: Pick<Connectio
       continue;
     }
     const columns = law === undefined ? theirColumns(one, staffAddress.get(`${one.connectionId}\u0000${one.table.id}`)) : new Map<string, ErasedRole>();
+    const currency = (await connectionTenantConfig(meta, one.connectionId))?.currency ?? null;
     const left = new Map<string, number>();
     const source: ErasedSource = { id: `staff-${one.appKey}-${one.ref}`, kind: 'people', connectionId: one.connectionId, table: one.table, app: one.appKey, ref: one.ref, label, rows: [] };
-    for (const row of found) source.rows.push({ key: rowKeyOf(one.table, row), pk: pkOf(one.table, row), before: row, roles: columns, ...blankRow(one.table, row, columns, dialect, erasedName, left) });
+    for (const row of found) source.rows.push({ key: rowKeyOf(one.table, row), pk: pkOf(one.table, row), before: row, roles: columns, ...blankRow(one.table, row, columns, dialect, erasedName, left, currency) });
     for (const [column, count] of left) rows.left.push({ connectionId: one.connectionId, table: one.table.id, column, rows: count });
     let database = rows.databases.find((held) => held.connectionId === one.connectionId);
-    if (database === undefined) rows.databases.push((database = { connectionId: one.connectionId, db, dialect, view: one.view, sources: [] }));
+    if (database === undefined) rows.databases.push((database = { connectionId: one.connectionId, db, dialect, currency, view: one.view, sources: [] }));
     database.sources.push(source);
   }
   return { rows, kept: stays, subjects };

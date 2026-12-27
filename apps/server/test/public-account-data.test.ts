@@ -7,11 +7,12 @@
  * orders that name them) and nobody else's; audited with counts alone, never
  * kept by a cache.
  */
-import { auditRepo } from '@adminium/meta';
+import { auditRepo, filesRepo, newId } from '@adminium/meta';
 import { WORD_FLOORS } from '@adminium/manifest';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { createTestFileStore } from './helpers/file-store.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { guest, mailReady, shopManifest } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
@@ -47,7 +48,7 @@ describe.each(LEGS)("a guest's own data — %s", (dialect, available) => {
     await h.rows(`insert into ${customers} (email, name, phone) values ('mia@okada.io', 'Mia', '+44 7700 900123'), ('noor@example.com', 'Noor', null)`);
     await h.rows(`insert into ${orders} (customer_id, email, name, note, status) values (1, 'mia@okada.io', 'Mia', 'Two coffees', 'placed'), (2, 'noor@example.com', 'Noor', 'Tea', 'placed')`);
     const keys = (h.reply['publicAccess'] as { keys: Record<string, string> }).keys;
-    shop = await servePublic(h, keys['customer']!);
+    shop = await servePublic(h, keys['customer']!, { ADMINIUM_DATA_DIR: h.dataDir });
     link = await servePublic(h, keys['link']!);
     g = guest(shop, h);
     own = guest(link, h, 50_000);
@@ -78,6 +79,31 @@ describe.each(LEGS)("a guest's own data — %s", (dialect, available) => {
     const entry = (await auditRepo(h.meta).list({ action: 'public.account.downloaded' }))[0];
     expect(entry).toBeDefined();
     expect(JSON.stringify(entry)).not.toContain('Two coffees');
+  });
+
+  it.skipIf(!available)('hands back the pictures they gave, and not what the business put on their row or somebody else gave', async () => {
+    const storage = createTestFileStore({ dataDir: h.dataDir, meta: h.meta });
+    const keep = async (filename: string, id: number, uploadedBy: string | null) => {
+      const fileId = newId('file');
+      const bytes = await storage.write({ id: fileId, kind: 'upload', filename, mime: 'image/png', bytes: `bytes of ${filename}` });
+      await filesRepo(h.meta).create({ id: fileId, storageKey: bytes.storageKey, filename, mime: 'image/png', sizeBytes: bytes.sizeBytes, sha256: bytes.sha256, kind: 'upload', uploadedBy, attachedAt: Date.now(), entity: { connectionId: h.connectionId, table: customers, pk: { id }, label: String(id) } } as never);
+      return fileId;
+    };
+    const mine = await keep('me on the pier.png', 1, null);
+    const owner = (await h.meta.db.selectFrom('adminium_users').select('id').executeTakeFirstOrThrow()).id;
+    const staff = await keep('note-by-staff.png', 1, owner);
+    const binned = await keep('old.png', 1, null);
+    await filesRepo(h.meta).markDeleted(binned);
+    await keep('noor.png', 2, null);
+    const res = await download(await g.signIn('mia@okada.io'));
+    expect(res.statusCode, res.body).toBe(200);
+    const files = unzipSync(new Uint8Array(res.rawPayload));
+    expect(Object.keys(files).filter((name) => name.startsWith('files/'))).toEqual([`files/${mine}-me on the pier.png`]);
+    expect(strFromU8(files[`files/${mine}-me on the pier.png`]!)).toBe('bytes of me on the pier.png');
+    const listed = JSON.parse(strFromU8(files['files.json']!)) as { id: string; file: string | null; whyNot: string | null }[];
+    expect(listed.find((one) => one.id === mine)).toMatchObject({ whyNot: null });
+    for (const id of [staff, binned]) expect(listed.find((one) => one.id === id)).toMatchObject({ file: null, whyNot: expect.stringContaining('ask for it') });
+    expect(listed).toHaveLength(3);
   });
 
   it.skipIf(!available)('asks for a mailbox proved minutes ago', async () => {

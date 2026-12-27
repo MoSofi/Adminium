@@ -98,6 +98,10 @@ function crm(): Record<string, unknown> {
             { ref: 'may_email_by_id', type: 'text', maxLength: 36, nullable: true, rules: { staff: true, ...strict('user-id', { columns: ['may_email'] }) } },
             { ref: 'may_email_at', type: 'timestamptz', nullable: true, rules: strict('now', { columns: ['may_email'] }) },
             { ref: 'opt_out_offered_at', type: 'timestamptz', nullable: true, rules: strict('now', { columns: ['email', 'may_email'] }) },
+            // Worked out from her name, and marked by nobody; a line with her address, marked hers.
+            { ref: 'short_name', type: 'text', maxLength: 40, nullable: true, rules: { formula: { shortName: 'name' } } },
+            { ref: 'name_key', type: 'text', maxLength: 100, nullable: true, unique: true, rules: { formula: { join: ['name', '#'] } } },
+            { ref: 'card', type: 'text', maxLength: 300, nullable: true, rules: { personal: true, formula: { join: ['reference', ' ', 'email'] } } },
           ],
         },
         // An address that may not be empty, and unique: an erased one gets a value of its own.
@@ -124,7 +128,7 @@ function crm(): Record<string, unknown> {
         },
         { ref: 'sign_offs', columns: [id, fk('quote_id', 'quotes'), fk('contact_id', 'contacts'), text('signer_name'), { ref: 'signed_at', type: 'timestamptz', nullable: true }] },
         // A remark marked personal: their own words on a copy table go with them.
-        { ref: 'visits', removal: { history: true }, columns: [id, fk('contact_id', 'contacts'), text('visitor_name'), text('day', 10), text('remark', 200, { rules: { personal: true } })] },
+        { ref: 'visits', removal: { history: true }, columns: [id, fk('contact_id', 'contacts'), text('visitor_name'), text('day', 10), text('remark', 200, { rules: { personal: true } }), { ref: 'line', type: 'text', maxLength: 300, nullable: true, rules: { formula: { join: ['day', ' ', 'visitor_name'] } } }, { ref: 'nameless', type: 'int', nullable: true, rules: { formula: { if: [{ isNull: 'visitor_name' }, 1, 0] } } }] },
         // Leads, often never linked to a contact (a portal's enquiries): found by the address, or by a phone number alone.
         { ref: 'leads', columns: [id, fk('contact_id', 'contacts'), text('name'), text('email', 254), text('phone', 40), text('notes', 400, { rules: { personal: true } }), text('source', 20)] },
         { ref: 'invoices', keyField: 'number', keep: { law: 'tax' }, columns: [id, text('number', 20), fk('contact_id', 'contacts'), text('bill_to_name'), { ref: 'amount', type: 'int', nullable: true }] },
@@ -304,6 +308,11 @@ for (const [dialect, reachable] of LEGS) {
           `(1, 'quote-sent', 'sent', '${MARTA}', 1, 1, NULL), (2, 'quote-sent', 'queued', '${MARTA}', 1, 1, NULL), (3, 'quote-sent', 'queued', 'ben@other.example', 2, 2, NULL)`,
       );
 
+      await s.rows(`UPDATE crm_contacts SET short_name = 'Marta K.', name_key = 'Marta Kovac#', card = 'C-001 ${MARTA}' WHERE id = 1`);
+      await s.rows(`UPDATE crm_contacts SET short_name = 'Ben O.', name_key = 'Ben Other#', card = 'C-002 ben@other.example' WHERE id = 2`);
+      await s.rows(`UPDATE crm_visits SET line = '2026-08-01 Marta Kovac', nameless = 0 WHERE id = 1`);
+      await s.rows(`UPDATE crm_visits SET line = '2026-08-15 Marta Kovac', nameless = 0 WHERE id = 2`);
+
       // Staff history, through the real routes: an edit of hers (the audit log keeps her name in clear), the quote edited and
       // then sent, and one of her visits removed (its row is kept, with her name).
       expect(said(await s.change('owner', 'contacts', 1, { job_title: 'Senior counsel' }))).toBe('ok');
@@ -430,6 +439,8 @@ for (const [dialect, reachable] of LEGS) {
       const contact = await one('contacts', 1);
       expect(contact).toMatchObject({ id: 1, name: 'Erased person', email: null, phone: null, job_title: null, reference: 'C-001', company_id: 1, may_email_by_id: null, may_email_at: null, opt_out_offered_at: null });
       expect(yes(contact['may_email'])).toBe(false);
+      // What Adminium worked out from those fields says what they say now; a key of her own goes, and what is hers is not filled again from what stays.
+      expect(contact).toMatchObject({ short_name: 'Erased P.', name_key: null, card: null });
       // The unique address that may not be empty: a value of its own, on a domain nothing is ever sent to.
       const enquiry = await one('enquiries', 1);
       expect(enquiry['name']).toBeNull();
@@ -452,7 +463,7 @@ for (const [dialect, reachable] of LEGS) {
       // The signed sign-off keeps its signing; her name goes.
       expect(await one('sign_offs', 1)).toEqual({ ...before['sign_offs:1'], signer_name: null });
       // Her visit left; the removed one's row is kept below.
-      expect(await one('visits', 2)).toMatchObject({ visitor_name: null, remark: null, day: '2026-08-15', contact_id: 1 });
+      expect(await one('visits', 2)).toMatchObject({ visitor_name: null, remark: null, day: '2026-08-15', contact_id: 1, line: '2026-08-15', nameless: 1 });
       expect(await one('visits', 3)).toEqual(before['visits:3']);
       // Her leads: the one by her address loses every copy and her words; the source stays.
       expect(await one('leads', 1)).toEqual({ id: 1, contact_id: null, name: null, email: null, phone: null, notes: null, source: 'web' });

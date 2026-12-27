@@ -52,7 +52,7 @@ import { appKeyOfTable } from '../src/leave/runtime.js';
 import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import { erasePerson } from '../src/privacy/erase.js';
-import { personZip } from '../src/privacy/export.js';
+import { personZip } from './helpers/person-zip.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { matrixRowsFromGrants } from '../src/rbac/permissions.js';
@@ -521,7 +521,7 @@ describe.each(LEGS)('signed-in visitors in a website chat — %s', (dialect, ava
     const found = await findPerson(deps(), address);
     const conversations = found.sources.find((one) => one.kind === 'chat-conversations');
     expect(conversations?.keys).toContain(chat.id);
-    const files = unzipSync(personZip(found, Date.now()));
+    const files = unzipSync(await personZip(found, Date.now()));
     const kept = strFromU8(files['chat-conversations-live-chat.json']!);
     expect(kept).toContain('acc_erase');
     expect(kept).toContain(SITE);

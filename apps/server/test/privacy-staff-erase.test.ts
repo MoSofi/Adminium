@@ -22,13 +22,14 @@
  * engine with a SQLite source (`META_ENGINES`): the erasure writes the audit
  * log, the read log and the account.
  */
-import { calendarFeedsRepo, holdsRepo, LEAVE_FEED_TABLE, notificationsRepo, personLinksRepo, readLogRepo, usersRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
+import { calendarFeedsRepo, filesRepo, holdsRepo, LEAVE_FEED_TABLE, newId, notificationsRepo, personLinksRepo, readLogRepo, usersRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
 import { validateManifest } from '@adminium/manifest';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { staffPseudonym } from '../src/privacy/staff-person.js';
 import { TEST_SECRET } from './helpers.js';
+import { createTestFileStore } from './helpers/file-store.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { peopleApp } from './people-door.fixture.js';
 import { LEGS, said, wholeServer, type Dialect, type WholeServer } from './whole-server.helpers.js';
@@ -150,6 +151,15 @@ for (const [dialect, available] of LEGS) {
     });
 
     it('downloads everything of hers by her account, the kept rows and who opened her records among it', async () => {
+      const storage = createTestFileStore({ dataDir: s.dataDir, meta: s.meta });
+      const keep = async (filename: string, key: number) => {
+        const id = newId('file');
+        const bytes = await storage.write({ id, kind: 'upload', filename, mime: 'image/png', bytes: `bytes of ${filename}` });
+        await filesRepo(s.meta).create({ id, storageKey: bytes.storageKey, filename, mime: 'image/png', sizeBytes: bytes.sizeBytes, sha256: bytes.sha256, kind: 'upload', uploadedBy: s.ids['owner']!, attachedAt: Date.now(), entity: { connectionId: s.connectionId, table: s.t('employees'), pk: { id: key }, label: String(key) } } as never);
+        return id;
+      };
+      const portrait = await keep('ann.png', 700);
+      await keep('bo.png', 701);
       // Bo opened Ann's record.
       await readLogRepo(s.meta).record([{ actorId: s.ids['bo']!, actorLabel: 'Bo', connectionId: s.connectionId, tableRef: s.t('employees'), rowKey: '700', subjectKey: '700', door: 'record' }]);
       expect(said(await s.send('pia', 'POST', '/api/v1/privacy/staff/exports', { userId: s.ids['ann']! }))).toBe('403 STAFF_ADDRESS');
@@ -163,6 +173,9 @@ for (const [dialect, available] of LEGS) {
       expect(JSON.parse(files['account.json']!)).toEqual([expect.objectContaining({ id: s.ids['ann'], name: 'Ann', email: 'ann@hr.test', status: 'suspended' })]);
       expect(JSON.parse(files['staff-hr-employees.json']!)).toEqual([expect.objectContaining({ full_name: 'Ann Lee', work_email: 'ann@hr.test' })]);
       expect(JSON.parse(files['staff-hr-contracts.json']!)).toEqual([expect.objectContaining({ file: 'ann-contract.pdf' })]);
+      // The picture on her own row, bytes and all, and not Bo's.
+      expect(JSON.parse(files['files.json']!)).toEqual([expect.objectContaining({ filename: 'ann.png', file: `files/${portrait}-ann.png`, whyNot: null })]);
+      expect(files[`files/${portrait}-ann.png`]).toBe('bytes of ann.png');
       expect(JSON.parse(files['opened-by.json']!)).toEqual([expect.objectContaining({ by: 'Bo', door: 'record', row: '700' })]);
       // Nobody else's row is in it.
       expect(Object.values(files).some((text) => text.includes('Bo Park') || text.includes('Bo note'))).toBe(false);

@@ -33,7 +33,6 @@ import type { SourceDatabase } from '../connections/manager.js';
 import type { ClimbStart } from '../crud/climb.js';
 import { tableRulesFor, type TableRules } from '../crud/column-rules.js';
 import { followChanged } from '../crud/follow.js';
-import { evaluateAll, touchedFormulas } from '../crud/formulas.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { bindValue, chainStarts, holdChain, settleChain } from '../crud/write-service.js';
@@ -41,7 +40,7 @@ import { bindWriteValue, sameValue } from '../crud/write-values.js';
 import { rowKeyOf } from '../payments/payables.js';
 import type { ForgetStep } from '../public-api/scope.js';
 import type { CopyRowFiles } from './erase-meta.js';
-import { blankRow, pkOf } from './erase-rows.js';
+import { blankRow, notWorkedOut, pkOf, workedOut } from './erase-rows.js';
 import type { ErasedRole } from './erase-values.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -109,7 +108,9 @@ function storedAs(step: Step, column: string, value: string | boolean, dialect: 
 
 /** What one row of a step becomes: the columns that differ, already as the database takes them. */
 function changeOf(step: Step, row: Row, dialect: Dialect): { values: Row; emptied: string[] } {
-  const { values, columns } = blankRow(step.resolved, row, rolesOf(step), dialect, '', new Map());
+  const { values: blanked, columns } = blankRow(step.resolved, row, rolesOf(step), dialect, '', new Map());
+  // What the formulas say is worked out once every value is known (`writeSteps`).
+  const values = notWorkedOut(step.resolved, blanked, rolesOf(step));
   for (const [column, value] of Object.entries(step.set ?? {})) {
     const stored = storedAs(step, column, value, dialect);
     const now = row[column];
@@ -117,7 +118,7 @@ function changeOf(step: Step, row: Row, dialect: Dialect): { values: Row; emptie
     if (!same) values[column] = stored;
   }
   if (step.unlink === true) values[step.found] = null;
-  return { values, emptied: columns };
+  return { values, emptied: columns.filter((column) => rolesOf(step).has(column)) };
 }
 
 /** The rows of a step that may still have something to write, as a condition the database answers. */
@@ -211,8 +212,7 @@ async function writeSteps(db: Db, input: ForgetChoiceInput, steps: readonly Step
     for (const row of rows) {
       const { values, emptied } = changeOf(step, row, dialect);
       if (Object.keys(values).length === 0) continue;
-      const formulas = touchedFormulas(step.rules?.formulas ?? [], Object.keys(values));
-      if (formulas.length > 0) Object.assign(values, evaluateAll(formulas, { ...row, ...values }, step.rules?.currencyColumn, formulas.some((formula) => formula.scale === 'currency') ? await currency() : null));
+      Object.assign(values, workedOut(step.resolved, row, values, rolesOf(step), dialect, (step.rules?.formulas ?? []).some((formula) => formula.scale === 'currency') ? await currency() : null));
       await write(step.resolved, [pkOf(step.resolved, row)], values);
       const after = { ...row, ...values };
       settle.push(...chainStarts(step.rules, [{ record: after, before: row }]));

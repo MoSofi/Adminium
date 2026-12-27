@@ -14,7 +14,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createConsentService } from '../src/consent/service.js';
-import { personZip } from '../src/privacy/export.js';
+import { personZip } from './helpers/person-zip.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { TEST_SECRET } from './helpers.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
@@ -65,7 +65,7 @@ describe.each(LEGS)("a person's words on an add-on's table — %s", (dialect, av
     expect(designs).toMatchObject({ id: 'copy-printing-customers-design-kit-designs', keys: ['1'] });
     // The download: her words on the design, and nothing else of it.
     const found = await findPerson({ meta: h.meta, manager: h.manager, consent: createConsentService({ meta: h.meta, secret: TEST_SECRET }) }, MARTA);
-    const zip = unzipSync(personZip(found, Date.now()));
+    const zip = unzipSync(await personZip(found, Date.now()));
     expect(JSON.parse(strFromU8(zip['copy-printing-customers-design-kit-designs.json']!))).toEqual([{ id: 1, name_text: 'Marta & Jo' }]);
     expect(JSON.stringify(Object.values(zip).map((file) => strFromU8(file)))).not.toContain('For Ben');
   });
