@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '../../app/query.js';
 import { installTestI18n } from '../../i18n/testing.js';
+import type { StaffTarget } from '../../pages/staffLink.js';
 import { jsonResponse } from '../../test/fixtures.js';
 import { CustomerSurfacesCard, surfaceIdFrom } from './CustomerSurfacesCard.js';
 import { domainsFromRows, domainsWith, rowsFromDomains, type CustomerSurfaceDto, type SurfaceDomainTarget } from './hostedAppsApi.js';
@@ -81,10 +82,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function card() {
+function card(looks: StaffTarget | null = null) {
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <CustomerSurfacesCard address="maker" appName="Birch Row" />
+      <CustomerSurfacesCard address="maker" appName="Birch Row" looks={looks} />
     </QueryClientProvider>,
   );
 }
@@ -92,6 +93,24 @@ function card() {
 const article = async (name: string) => within(await screen.findByRole('article', { name }));
 
 describe('the Customer surfaces card', () => {
+  it('leads to the app’s own looks from a surface that wears them, and from no other', async () => {
+    card({ external: true, href: '/apps/maker/staff/look' });
+    const link = (await article('Birch Row')).getByRole('link', { name: 'Change the look: Birch Row' });
+    expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/apps/maker/staff/look', '_blank']);
+    // Trade wears a skin package: the looks are not what is seen there.
+    expect((await article('Trade')).queryByRole('link', { name: /Change the look/ })).toBeNull();
+  });
+
+  it('offers no such link while a package is worn, or where the app has no screen for it', async () => {
+    installSkin = 'local-workshop';
+    const first = card({ external: true, href: '/apps/maker/staff/look' });
+    expect((await article('Birch Row')).queryByRole('link', { name: /Change the look/ })).toBeNull();
+    first.unmount();
+    installSkin = null;
+    card();
+    expect((await article('Birch Row')).queryByRole('link', { name: /Change the look/ })).toBeNull();
+  });
+
   it('shows each surface with its domains, primary, audience and skin', async () => {
     card();
     const main = await article('Birch Row');

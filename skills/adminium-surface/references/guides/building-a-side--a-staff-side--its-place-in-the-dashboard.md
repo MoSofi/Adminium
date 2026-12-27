@@ -42,6 +42,9 @@ From Adminium 0.3.91 `requires` may also name:
   (`creatable` for `:create`) without that column does not hold it; a role with the table right and
   no column limit there does, and so does Super Admin.
 
+Give the screen where the owner picks the customer side's look the `id` `skin` or `look`: the app's
+page in Admin links to it, beside the skin of each customer surface.
+
 A role, table or column the install does not have offers the row to nobody. A server of 0.3.89 or
 0.3.90 cannot read these two forms and offers such a row to nobody, so an app that names one sets
 `compatibility.minAdminiumVersion` to `0.3.91`; `app build` before 0.3.91 refuses them.

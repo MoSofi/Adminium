@@ -1199,6 +1199,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The desktop app's classic server passes no project; a project it opens is served as a terminal serves it.
   const projectRoot = opts.project === undefined ? null : opts.project.root;
   const appsBuild = projectRoot === null ? null : createAppsBuildReader(projectRoot);
+  // The public pages only answer whoever asks, so a demo, which calls nobody (`enforceProfile`), still opens them.
+  const receives = env.ADMINIUM_NETWORK_FEATURES || env.ADMINIUM_DEMO_MODE;
   const appFiles = createAppFiles({
     store: appStore,
     ...(projectRoot === null || appsBuild === null ? {} : { folder: () => folderAppsOf(projectRoot, appsBuild()) }),
@@ -4666,7 +4668,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // An erased person's rows: the public door's address watch ends their sessions and takes their sign-in links back.
           signIns: (event) => app.publicIdentities.onRecordEvent(event),
           // The reach card reads the forms door's own facts.
-          reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+          reach: { networkFeatures: receives, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
           // An erasure takes their form answers' files out of the strangers' file store too.
           answerFiles: formsFiles.removeAnswerFiles,
           // …and makes the chat store forget their conversations, so a visitor's poll on one is told it is lost.
@@ -4702,7 +4704,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           meta,
           secret: env.ADMINIUM_SECRET,
           // The status read's reach answer is the forms door's own, as the Privacy page's card reads it.
-          reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+          reach: { networkFeatures: receives, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
           installs: () => addOnInstalls.fresh(),
         }),
       );
@@ -6096,7 +6098,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       invitations: surveyInvitations,
       uploads: publicUploads,
       endings: landingEndings,
-      networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+      networkFeatures: receives,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
       // A live form's views and sends are counted; at "Per visitor" its own page asks first.
@@ -6153,7 +6155,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       views: counting.counter,
       visitors: counting.visitors,
       choices: counting.choices,
-      networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+      networkFeatures: receives,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
     }),
@@ -6170,7 +6172,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       meta,
       surfaces: () => installedApps.current(),
       open: env.ADMINIUM_SITES,
-      networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+      networkFeatures: receives,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
       scopes: siteScopes,
@@ -6212,7 +6214,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           hiddenFile: hiddenFileCheck(meta, manager),
           reachesRecord: fileRecordCheck(meta, manager),
           privateFile: privateFileCheck(meta, manager),
-          reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+          reach: { networkFeatures: receives, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
           oldPageReaders,
         }),
       );

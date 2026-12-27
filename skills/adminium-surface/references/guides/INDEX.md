@@ -12,7 +12,7 @@
 | `references/guides/building-a-side--a-staff-side--the-person-s-language-and-look.md` | A staff side — The person's language and look | 1833 |
 | `references/guides/building-a-side--a-staff-side--whether-a-rule-is-switched-on.md` | A staff side — Whether a rule is switched on | 1608 |
 | `references/guides/building-a-side--a-staff-side--the-copy-s-landing-pages.md` | A staff side — The copy's Landing pages | 3206 |
-| `references/guides/building-a-side--a-staff-side--its-place-in-the-dashboard.md` | A staff side — Its place in the dashboard | 3575 |
+| `references/guides/building-a-side--a-staff-side--its-place-in-the-dashboard.md` | A staff side — Its place in the dashboard | 3745 |
 | `references/guides/building-a-side--a-customer-side.md` | A customer side | 5244 |
 | `references/guides/building-a-side--a-customer-side--which-customer-surface-it-is.md` | A customer side — Which customer surface it is | 6297 |
 | `references/guides/building-a-side--pages-and-their-addresses.md` | Pages and their addresses | 3134 |

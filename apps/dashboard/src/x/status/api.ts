@@ -9,6 +9,7 @@
  */
 import type { XBusiness } from '../api.js';
 import type { ServerWords } from '../words.js';
+import { strangerCredentials } from '../stranger.js';
 
 export type StatusValue =
   | { kind: 'text' | 'number'; value: string }
@@ -97,7 +98,7 @@ export type AnswerReply = { kind: 'read'; why: AnswerRefusal | null; settled: bo
 export const tokenOf = (hash: string): string | null => /^#([A-Za-z0-9_-]{32})$/.exec(hash)?.[1] ?? null;
 
 const post = (what: string, body: object, accept = 'application/json'): Promise<Response> =>
-  fetch(`/x/status/api/${what}`, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', accept }, body: JSON.stringify(body) });
+  fetch(`/x/status/api/${what}`, { method: 'POST', credentials: strangerCredentials(), headers: { 'content-type': 'application/json', accept }, body: JSON.stringify(body) });
 
 /** A press's own key: the same press sent again, after a connection that broke, is one answer. */
 export const pressKey = (): string => [...crypto.getRandomValues(new Uint8Array(24))].map((byte) => byte.toString(16).padStart(2, '0')).join('');

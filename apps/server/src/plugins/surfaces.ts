@@ -49,7 +49,7 @@
  * anyway at `/apps/<key>/<side>/`; the staff gate still runs on the session.
  */
 import { statSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 
 import fastifyStatic from '@fastify/static';
 import fp from 'fastify-plugin';
@@ -129,7 +129,10 @@ import { devSkinPackage, withDevFolders, wornLookOf } from '../skins/dev-folder.
 import { skinFrameOfCookies, type SkinDrafts, type SkinFrame } from '../skins/drafts.js';
 import { withSkinFrameScript } from '../surfaces/preview-mark.js';
 import type { SkinClaim } from '../skins/claim.js';
-import { sitesEnabled } from '../sites/document.js';
+import { pickOf, type DemoChoices, type DemoLook, type DemoPlace } from '../demo/looks.js';
+import { nodesOf, plainText } from '@adminium/site';
+
+import { publishedSite, sitesEnabled } from '../sites/document.js';
 import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, sriOf, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
 import { editedSkinData, type EditedSkinData } from '../skins/words.js';
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
@@ -211,6 +214,8 @@ declare module 'fastify' {
     /** A shop's own skin on one install of an app, with the server's verdict on it; null when none is attached and on. */
     /** The skin contract an app's served customer build speaks, or null. */
     servedSkinContractOf: (appKey: string) => Promise<import('@adminium/skin-kit').SkinContract | null>;
+    /** What a public demo offers its visitors (`demo/looks.ts`); asked for on a demo alone. */
+    demoChoices: DemoChoices;
     skinStateFor: (appKey: string, hostInstall: string | null) => Promise<{ pkg: { key: string; version: string; document: unknown }; verdict: SkinVerdict; held: Held | null; preview: boolean } | null>;
     /** Send a surface's page: the one door it leaves by (`surface-index.ts`). */
     sendSurfaceIndex: (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => Promise<FastifyReply>;
@@ -290,6 +295,8 @@ export interface SurfacesPluginOptions {
   skinDrafts?: SkinDrafts | undefined;
   /** Whether a request came in on the Designer's preview name, where a skin session's frame wears its draft. */
   onSkinFrameHost?: ((request: FastifyRequest) => boolean) | undefined;
+  /** A public demo: its visitors pick a skin for the customer pages (`demo/looks.ts`). */
+  demo?: boolean | undefined;
   /**
    * The operator's check of uploaded packages: a held skin is left out of the
    * config and its files are a 404, except to a preview a one-use ticket
@@ -1447,20 +1454,49 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       return skinFrameOfCookies(opts.skinDrafts, request.headers.cookie);
     }
 
+    /** The app's built-in looks, as the contract of the customer build served here lists them. */
+    async function builtInLooks(appKey: string): Promise<readonly { id: string; name: string }[]> {
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      return surface === undefined ? [] : ((await servedContract(surface.root))?.contract.looks ?? []);
+    }
+
+    /** The skin packages installed here for this app, worn or not, by name: what a demo offers. */
+    async function skinPackagesFor(appKey: string): Promise<{ key: string; version: string; name: string }[]> {
+      if (opts.metaDb === undefined) return [];
+      const rows = await opts.metaDb.db.selectFrom('adminium_manifests').select(['manifestKey as key', 'version', 'manifest']).where('kind', '=', 'add-on').where('status', '=', 'installed').execute();
+      return rows
+        .flatMap(({ key, version, manifest }) => {
+          const document = readJson<{ name?: unknown }>(manifest);
+          return skinBlockOf(document)?.of.app === appKey ? [{ key, version, name: typeof document.name === 'string' ? document.name : key }] : [];
+        })
+        .sort((a, b) => (a.name < b.name ? -1 : 1));
+    }
+
+    /** What a demo's visitor picked for this app's customer pages (`demo/looks.ts`), while this server offers it; else null. */
+    async function demoPickOf(request: FastifyRequest, appKey: string): Promise<{ kind: 'look'; id: string } | { kind: 'skin'; claim: SkinClaim } | null> {
+      const pick = opts.demo === true ? pickOf(request.headers.cookie) : null;
+      if (pick === null || pick.appKey !== appKey) return null;
+      if (pick.kind === 'look') return (await builtInLooks(appKey)).some((look) => look.id === pick.id) ? { kind: 'look', id: pick.id } : null;
+      const pkg = (await skinPackagesFor(appKey)).find((one) => one.key === pick.id);
+      return pkg === undefined ? null : { kind: 'skin', claim: { kind: 'pkg', key: pkg.key, version: pkg.version } };
+    }
+
     /**
      * The built-in look the Designer's frame of this address wears while it copies it (`skins/drafts.ts`), or null.
      * Only that frame's own requests carry it, on the preview's address, and only a look the served contract lists.
      */
     async function frameLookOf(request: FastifyRequest, appKey: string, address: string): Promise<string | null> {
+      const picked = await demoPickOf(request, appKey);
+      if (picked !== null) return picked.kind === 'look' ? picked.id : null;
       const frame = skinFrameOf(request);
       const worn = frame?.look;
       if (frame === null || worn === undefined || frame.appKey !== appKey || frame.address !== address) return null;
-      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
-      const contract = surface === undefined ? null : await servedContract(surface.root);
-      return (contract?.contract.looks ?? []).some((look) => look.id === worn) ? worn : null;
+      return (await builtInLooks(appKey)).some((look) => look.id === worn) ? worn : null;
     }
 
     async function claimedSkin(request: FastifyRequest, address: string, surfaceId: string): Promise<SkinClaim | null> {
+      const picked = await demoPickOf(request, address.split('~')[0] as string);
+      if (picked?.kind === 'skin') return picked.claim;
       // The Designer's frame of a skin session: the person's newest draft of this address, on every surface of it.
       const frame = skinFrameOf(request);
       if (frame !== null && frame.address === address) {
@@ -1494,7 +1530,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
           const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
           const contract = surface === undefined ? null : await servedContract(surface.root);
           const verdict = await skinVerdict(files, pkg, appKey, contract);
-          return verdict === null ? null : { pkg, verdict, held: null, preview: true };
+          // A demo's pick is worn for hours, and its files keep under their pin as an attached skin's do.
+          return verdict === null ? null : { pkg, verdict, held: null, preview: opts.demo !== true };
         }
       }
       // A folder `adminium skin preview` wears, read from disk: in place of anything attached, on its throwaway server only.
@@ -1553,6 +1590,52 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       return editedSkinData(opts.metaDb, skinFiles, state.pkg, state.verdict, contract.contract, grant);
     }
     app.decorate('skinStateFor', skinStateFor);
+    app.decorate('demoChoices', {
+      looks: async (appKey: string) => {
+        const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+        const contract = surface === undefined ? null : await servedContract(surface.root);
+        const packages: DemoLook[] = [];
+        for (const pkg of await skinPackagesFor(appKey)) {
+          // Only one this build of the app can wear.
+          const document = skinFiles === undefined ? null : await skinFiles.readFile(pkg.key, pkg.version, 'manifest.json').then((bytes) => JSON.parse(bytes.toString('utf8')) as unknown, () => null);
+          const verdict = document === null || skinFiles === undefined ? null : await skinVerdict(skinFiles, { key: pkg.key, version: pkg.version, document }, appKey, contract);
+          if (verdict?.ok === true) packages.push({ value: `skin.${pkg.key}`, name: pkg.name });
+        }
+        return [...(await builtInLooks(appKey)).map((look) => ({ value: `look.${look.id}`, name: look.name })), ...packages];
+      },
+      places: async () => {
+        const out: DemoPlace[] = [];
+        const names = opts.metaDb === undefined ? [] : await opts.metaDb.db.selectFrom('adminium_manifests').select(['manifestKey as key', 'manifest']).where('kind', '=', 'app').where('status', '=', 'installed').execute();
+        for (const surface of allSurfaces()) {
+          if (surface.side !== 'customer') continue;
+          const row = names.find((one) => one.key === surface.appKey);
+          const document = row === undefined ? {} : readJson<{ name?: unknown; description?: { fallback?: unknown } }>(row.manifest);
+          const site = surface.site === true ? await publishedSite(dirname(surface.root)) : null;
+          // A site nobody published is on line for nobody.
+          if (surface.site === true && site === null) continue;
+          const said = (key: string | undefined): string | null => {
+            const word = site === null || key === undefined ? undefined : site.words[site.defaultLanguage]?.[key];
+            return word === undefined ? null : plainText(word);
+          };
+          const home = site?.pages.find((page) => page.id === site.home);
+          let spot: string | null = null;
+          for (const { node, home: at } of site === null ? [] : nodesOf(site)) {
+            if (spot === null && 'page' in at && at.page === site?.home && node.kind === 'picture' && typeof node.picture.src === 'string') spot = node.picture.src;
+          }
+          const staff = allSurfaces().find((one) => one.appKey === surface.appKey && one.side === 'staff');
+          out.push({
+            appKey: surface.appKey,
+            name: said(site?.name) ?? (typeof document.name === 'string' ? document.name : surface.appKey),
+            about: said(home?.description) ?? (site === null && typeof document.description?.fallback === 'string' ? document.description.fallback : null),
+            href: `${surface.prefix}/`,
+            picture: spot === null ? null : `/x/sites/api/${surface.appKey}/pictures/${spot}`,
+            site: site !== null,
+            staff: staff === undefined ? '/login' : `${staff.prefix}/`,
+          });
+        }
+        return out.sort((a, b) => (a.name < b.name ? -1 : 1));
+      },
+    } satisfies DemoChoices);
     // The skin contract each app's served customer build speaks (or null): what a catalog skin's fit is judged by.
     app.decorate('servedSkinContractOf', async (appKey: string) => {
       const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');

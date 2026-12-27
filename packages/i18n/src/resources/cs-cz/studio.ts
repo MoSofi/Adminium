@@ -4443,7 +4443,9 @@ export default {
     "previewHelp": "Náhled se otevře na nové kartě na několik hodin, pro lidi s přístupem personálu k této aplikaci. Objednávky během náhledu jsou skutečné.",
     "previewNoDomain": "Pro náhled přiřaďte tomuto rozhraní doménu.",
     "skinServer": "Vybráno pro každou instalaci této aplikace v Doplňky › Vzhledy: {skin}",
-    "skinInstallNamed": "Stejně jako instalace ({skin})"
+    "skinInstallNamed": "Stejně jako instalace ({skin})",
+    "changeLook": "Změnit vzhled",
+    "changeLookOf": "Změnit vzhled: {name}"
   },
   "appSettings": {
     "notInstalled": "Tato aplikace není nainstalována",

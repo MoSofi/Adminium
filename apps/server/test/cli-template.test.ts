@@ -13,6 +13,9 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { gunzipSync } from 'node:zlib';
+
+import { readTarEntries } from '../src/add-ons/archive.js';
 import { runCli } from '../src/cli/run.js';
 import type { FetchTemplates, RemixTemplate, TemplateSource } from '../src/cli/commands/template/seams.js';
 import type { CliDeps } from '../src/cli/runtime.js';
@@ -390,5 +393,22 @@ describe('adminium template preview', () => {
     expect(refused.code).toBe(2);
     expect(refused.err).toContain('Not shown');
     expect((await run(['preview', 'pizza-place', '--port', 'x'], on)).err).toContain('--port is a port number');
+  });
+});
+
+describe('adminium template pack --app', () => {
+  it('packs the site as an app, published, and not together with --catalog', async () => {
+    siteApp();
+    await run(['new', 'pizza-place']);
+    const packed = await run(['pack', 'pizza-place', '--app', '--out', 'out']);
+    expect(packed.code, packed.out + packed.err).toBe(0);
+    const name = /out\/(pizza-place-[\d.]+\.tgz)/.exec(packed.out)?.[1];
+    expect(name).toBeDefined();
+    const files = new Map(readTarEntries(gunzipSync(readFileSync(join(root, 'out', name!)))).map((entry) => [entry.path, Buffer.from(entry.bytes).toString()]));
+    expect(JSON.parse(files.get('manifest.json')!)).toMatchObject({ key: 'pizza-place' });
+    expect(files.has('site/.published/site.json')).toBe(true);
+    const both = await run(['pack', 'pizza-place', '--app', '--catalog']);
+    expect(both.code).toBe(1);
+    expect(both.err).toContain('give one of them');
   });
 });

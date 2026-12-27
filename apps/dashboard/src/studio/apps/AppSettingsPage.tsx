@@ -118,6 +118,7 @@ import { CustomerScreensCard, ForkChangesCard, ForkDialog, ForkedPill, forkOffer
 import { RetiredAddress } from '../../apps/RetiredAddress.js';
 import { UninstallAppDialog } from './UninstallAppDialog.js';
 import { UpdateColumnsDialog } from './UpdateColumnsDialog.js';
+import { lookTargetOf } from '../../pages/staffLink.js';
 
 /*
  * The comp's values on the shared primitives (COMP 516-590, 1109): header
@@ -422,7 +423,7 @@ function Loaded({ app, copies }: { app: InstalledApp; copies: readonly Installed
             />
           ) : null}
           {/* An app with a customer side: the shops it serves its customers, each with its domains, audience and skin. */}
-          {app.sides.some((side) => side.side === 'customer') ? <CustomerSurfacesCard address={addressOf(app)} appName={name} /> : null}
+          {app.sides.some((side) => side.side === 'customer') ? <CustomerSurfacesCard address={addressOf(app)} appName={name} looks={section === null ? null : lookTargetOf(section)} /> : null}
           {/* An app of the folder, where no config file says who may have public access: a person allows it here. */}
           {fromFolder && settings.publicAccess?.decides === 'person' ? <FolderAccessCard appKey={app.key} onChanged={refresh} onNotice={setNotice} /> : null}
           {fork === null ? null : <ForkChangesCard state={fork} />}

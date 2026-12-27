@@ -22,6 +22,7 @@
  */
 import type { ServerWords } from '../words.js';
 import type { XBusiness } from '../api.js';
+import { strangerCredentials } from '../stranger.js';
 
 export type ChatState = 'bot' | 'waiting' | 'open' | 'closed';
 export type ChatTheme = 'light' | 'dark' | 'visitor';
@@ -162,7 +163,7 @@ const base = (addOn: string): string => `/x/chat/api/${encodeURIComponent(addOn)
 
 async function call(url: string, init: RequestInit): Promise<Response> {
   try {
-    return await fetch(url, { credentials: 'omit', ...init, headers: { ...HEADERS, ...(init.headers as Record<string, string> | undefined) } });
+    return await fetch(url, { credentials: strangerCredentials(), ...init, headers: { ...HEADERS, ...(init.headers as Record<string, string> | undefined) } });
   } catch {
     throw new ChatOffline();
   }
@@ -231,7 +232,7 @@ export function chatDoor(addOn: string): ChatDoorClient {
       if (frame) query.set('frame', '1');
       if (preview) query.set('preview', '1');
       const search = query.toString();
-      const response = await call(`${at}/config${search === '' ? '' : `?${search}`}`, { method: 'GET', credentials: preview ? 'same-origin' : 'omit' });
+      const response = await call(`${at}/config${search === '' ? '' : `?${search}`}`, { method: 'GET', credentials: preview ? 'same-origin' : strangerCredentials() });
       if (response.status === 404) return null;
       const body = await bodyOf(response);
       if (!response.ok || body['state'] !== 'live') throw new ChatApiError(response.status);

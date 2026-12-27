@@ -9,7 +9,8 @@
  * Built to the P5 comp's surfaces section. Where it departs:
  *  1. The Skin select lists the skin packages attached to this install, "The
  *     shop's own look" and "Same as the install": a shop's built-in looks are
- *     the app's own and are set per surface in the app (Look).
+ *     the app's own and are set per surface in the app (Look). A surface that
+ *     wears the shop's own look links to that screen.
  *  2. A group is the surface's own list of invited addresses, shown under it
  *     with an invite field, rather than a group picked from the app's groups:
  *     one group per surface, by invitation.
@@ -20,10 +21,12 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { Alert, Badge, Button, DateInput, FormField, Input, MonoText, Select, Spinner, Textarea } from '@adminium/ui';
 import { DoorOpen, ExternalLink, Globe, Mail, Trash2, UserPlus } from 'lucide-react';
 
 import { t } from '../../i18n/t.js';
+import type { StaffTarget } from '../../pages/staffLink.js';
 import {
   SURFACES_QUERY_KEY,
   customerSurfacesKey,
@@ -90,7 +93,7 @@ function stateWord(surface: CustomerSurfaceDto): string {
   return t('studio:surfacesCard.state.open', 'Open');
 }
 
-export function CustomerSurfacesCard({ address, appName }: { address: string; appName: string }) {
+export function CustomerSurfacesCard({ address, appName, looks = null }: { address: string; appName: string; /** The app's own screen for its looks, when it has one this person may use. */ looks?: StaffTarget | null }) {
   const queryClient = useQueryClient();
   const surfaces = useQuery(customerSurfacesQuery(address));
   const map = useQuery(surfacesQuery());
@@ -175,6 +178,7 @@ export function CustomerSurfacesCard({ address, appName }: { address: string; ap
             skins={skins}
             everyInstall={everyInstall}
             installSkin={installSkin}
+            looks={looks}
             busy={busy}
             onChange={(patch) => change(surface.id, patch)}
             onRemove={surface.id === 'main' ? null : () => remove(surface.id)}
@@ -202,6 +206,23 @@ export function CustomerSurfacesCard({ address, appName }: { address: string; ap
   );
 }
 
+/** To the app's own screen for its looks and colours: on its own address in a new tab, as the sidebar opens it. */
+function LooksLink({ target, surface }: { target: StaffTarget; surface: string }) {
+  const words = {
+    className: 'inline-flex min-h-6 items-center gap-1 self-start text-[12.5px] font-semibold text-accent hover:underline',
+    'aria-label': t('studio:surfacesCard.changeLookOf', 'Change the look: {name}', { name: surface }),
+  };
+  return target.external ? (
+    <a href={target.href} target="_blank" rel="noreferrer" {...words}>
+      {t('studio:surfacesCard.changeLook', 'Change the look')} <ExternalLink size={12} aria-hidden="true" />
+    </a>
+  ) : (
+    <Link to={target.href} {...words}>
+      {t('studio:surfacesCard.changeLook', 'Change the look')}
+    </Link>
+  );
+}
+
 function SurfaceRow(props: {
   address: string;
   surface: CustomerSurfaceDto;
@@ -212,6 +233,7 @@ function SurfaceRow(props: {
   everyInstall: { key: string; version: string } | null;
   /** What "Same as the install" wears in this shop, by name; null for the shop's own look. */
   installSkin: string | null;
+  looks: StaffTarget | null;
   busy: boolean;
   onChange: (patch: SurfacePatch) => void;
   onRemove: (() => void) | null;
@@ -223,6 +245,7 @@ function SurfaceRow(props: {
   const skinValue = surface.skin === undefined ? '' : surface.skin === null ? '-' : surface.skin;
   // Under the every-install switch only a surface that follows its install is covered; one with its own pick keeps it.
   const locked = props.everyInstall !== null && surface.skin === undefined;
+  const ownLook = surface.skin === null || (surface.skin === undefined && props.everyInstall === null && props.installSkin === null);
   const state = surfaceStateOf(surface);
   return (
     <article className="rounded-[12px] border border-border bg-surface-2 p-3.5" aria-labelledby={heading}>
@@ -297,28 +320,30 @@ function SurfaceRow(props: {
             <option value="group">{t('studio:surfacesCard.audienceGroup', 'Invited customers')}</option>
           </Select>
         </FormField>
-        <FormField
-          label={t('studio:surfacesCard.skin', 'Skin')}
-          className="min-w-0 flex-[1_1_180px]"
-          {...(locked ? { helper: t('studio:surfacesCard.skinServer', 'Chosen for every install of this app in Add-ons › Skins: {skin}', { skin: props.everyInstall?.key ?? '' }) } : {})}
-        >
-          <Select
-            value={skinValue}
-            disabled={busy || locked}
-            onChange={(event) => {
-              const value = event.target.value;
-              props.onChange({ skin: value === '' ? undefined : value === '-' ? null : value });
-            }}
+        <div className="flex min-w-0 flex-[1_1_180px] flex-col gap-1.5">
+          <FormField
+            label={t('studio:surfacesCard.skin', 'Skin')}
+            {...(locked ? { helper: t('studio:surfacesCard.skinServer', 'Chosen for every install of this app in Add-ons › Skins: {skin}', { skin: props.everyInstall?.key ?? '' }) } : {})}
           >
-            <option value="">{props.installSkin === null ? t('studio:surfacesCard.skinInstall', 'Same as the install') : t('studio:surfacesCard.skinInstallNamed', 'Same as the install ({skin})', { skin: props.installSkin })}</option>
-            <option value="-">{t('studio:surfacesCard.skinNone', 'The shop’s own look')}</option>
-            {props.skins.map((skin) => (
-              <option key={skin.key} value={skin.key}>
-                {skin.name}
-              </option>
-            ))}
-          </Select>
-        </FormField>
+            <Select
+              value={skinValue}
+              disabled={busy || locked}
+              onChange={(event) => {
+                const value = event.target.value;
+                props.onChange({ skin: value === '' ? undefined : value === '-' ? null : value });
+              }}
+            >
+              <option value="">{props.installSkin === null ? t('studio:surfacesCard.skinInstall', 'Same as the install') : t('studio:surfacesCard.skinInstallNamed', 'Same as the install ({skin})', { skin: props.installSkin })}</option>
+              <option value="-">{t('studio:surfacesCard.skinNone', 'The shop’s own look')}</option>
+              {props.skins.map((skin) => (
+                <option key={skin.key} value={skin.key}>
+                  {skin.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          {ownLook && props.looks !== null ? <LooksLink target={props.looks} surface={name} /> : null}
+        </div>
       </div>
 
       {surface.audience === 'group' ? <MembersList address={props.address} surface={surface.id} /> : null}

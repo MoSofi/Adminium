@@ -806,7 +806,7 @@ share it under the template's licence.
 ### `template pack`
 
 ```
-adminium template pack [folder|name] [--catalog [--confirm-own]] [--out <dir>]
+adminium template pack [folder|name] [--catalog [--confirm-own] | --app] [--out <dir>]
 ```
 
 Cleans the pictures (what a camera wrote beside them, a place or a device, is
@@ -814,6 +814,11 @@ taken out), reviews the folder and packs it only when nothing must be fixed,
 into `<key>-<version>.tgz` with its fingerprint beside it (default: the
 folder above the template). With `--catalog` it is held to the catalog's
 standards first.
+
+With `--app` it packs the site itself, as an app with its site published, into
+`<app>-<version>.tgz`. An Adminium that already runs takes that file in Studio,
+Apps, so several sites can stand in one Adminium. It is the site as the template
+has it: to change the site, make a project from the template instead.
 
 ### `template preview`
 

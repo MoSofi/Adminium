@@ -135,7 +135,11 @@ export default {
       "newText": "Ny sms i din udbakke",
       "open": "Læs den",
       "close": "Luk",
-      "customer": "Brug {address} for at logge ind som kunde. Koden kommer i udbakken."
+      "customer": "Brug {address} for at logge ind som kunde. Koden kommer i udbakken.",
+      "skins": "Prøv et skin",
+      "own": "Som personalet har valgt",
+      "sites": "Andre websites i denne demo",
+      "staff": "Åbn personalesiden"
     },
     "outbox": {
       "title": "Udbakke",
@@ -148,6 +152,13 @@ export default {
       "files": "Med {files}",
       "back": "Alle beskeder",
       "gone": "Denne besked er her ikke længere."
+    },
+    "places": {
+      "title": "Prøv webstederne",
+      "lead": "Åbn et og brug det som en besøgende: se dig omkring, send en formular, book en tid. Det, du sender, ligger i din egen kopi, og ingen andre ser det.",
+      "open": "Åbn",
+      "openNamed": "Åbn {name}",
+      "staffLead": "Log ind som ejer for at se, hvad dine besøgende har sendt."
     }
   }
 } as const;
