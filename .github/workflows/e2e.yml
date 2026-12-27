@@ -3,7 +3,7 @@ name: e2e
 # Playwright against the BUILT server + dashboard on the
 # 3-engine matrix — sqlite (plain), postgres:16 and mysql:8.4 as service
 # containers — seeded Northwind demo data, traces uploaded on failure only.
-# Three explicit jobs (not a matrix) because service containers cannot be
+# Explicit jobs (not a matrix) because service containers cannot be
 # declared conditionally per matrix leg.
 
 on:
@@ -27,8 +27,7 @@ jobs:
   sqlite:
     name: sqlite
     runs-on: ubuntu-latest
-    # It alone also runs the landing pages, the shared tablet and the pages without a signal.
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -67,6 +66,58 @@ jobs:
         env:
           E2E_ENGINE: sqlite
 
+      - name: Upload traces and report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-sqlite-artifacts
+          path: |
+            apps/e2e/test-results/
+            apps/e2e/playwright-report/
+          retention-days: 7
+
+  # The suites that start a server of their own, on SQLite alone: beside the job
+  # above, which they used to follow for a quarter of an hour.
+  sqlite-own-servers:
+    name: sqlite, servers of their own
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Restore turbo cache
+        uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright chromium
+        uses: ./.github/actions/playwright-chromium
+        # Bounds the WHOLE composite action. It cannot live inside the
+        # action — `timeout-minutes` is not a legal composite-step key.
+        timeout-minutes: 15
+        with:
+          filter: '@adminium/e2e'
+
+      - name: Build what the suites serve
+        run: pnpm turbo run build --filter=@adminium/e2e^...
+
       # The public Landing pages at /x/pages/, version 1 and converted to the site
       # format, on a world of their own (playwright.landing.config.ts). The step
       # above built the dists it serves.
@@ -94,7 +145,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-sqlite-artifacts
+          name: e2e-sqlite-own-servers-artifacts
           path: |
             apps/e2e/test-results/
             apps/e2e/playwright-report/
