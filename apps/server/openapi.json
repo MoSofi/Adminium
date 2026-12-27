@@ -147868,13 +147868,27 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "customer": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "name",
+                                "email",
+                                "address",
+                                "taxNumber",
+                                "country"
+                              ]
+                            }
                           }
                         },
                         "required": [
                           "key",
                           "name",
                           "company",
-                          "problems"
+                          "problems",
+                          "customer"
                         ],
                         "additionalProperties": false
                       }
@@ -147901,6 +147915,19 @@
                             },
                             "byFile": {
                               "type": "boolean"
+                            },
+                            "customer": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "name",
+                                  "email",
+                                  "address",
+                                  "taxNumber",
+                                  "country"
+                                ]
+                              }
                             },
                             "startDay": {
                               "type": "string"
@@ -148152,6 +148179,7 @@
                             "open",
                             "accountId",
                             "byFile",
+                            "customer",
                             "startDay",
                             "hold",
                             "holdSince",
@@ -148310,6 +148338,21 @@
                       "startDay": {
                         "type": "string",
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      "customer": {
+                        "default": [],
+                        "maxItems": 5,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "name",
+                            "email",
+                            "address",
+                            "taxNumber",
+                            "country"
+                          ]
+                        }
                       }
                     },
                     "required": [
@@ -149200,6 +149243,12 @@
                           },
                           "updatedAt": {
                             "type": "number"
+                          },
+                          "say": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -149221,7 +149270,8 @@
                           "sentAt",
                           "drift",
                           "reason",
-                          "updatedAt"
+                          "updatedAt",
+                          "say"
                         ],
                         "additionalProperties": false
                       }
@@ -149296,6 +149346,13 @@
                           "app": {
                             "type": "string"
                           },
+                          "of": {
+                            "type": "string",
+                            "enum": [
+                              "days",
+                              "invoices"
+                            ]
+                          },
                           "currency": {
                             "type": [
                               "string",
@@ -149304,6 +149361,9 @@
                           },
                           "orders": {
                             "type": "number"
+                          },
+                          "equal": {
+                            "type": "boolean"
                           },
                           "differ": {
                             "type": "array",
@@ -149343,6 +149403,35 @@
                                       }
                                     ]
                                   }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "changed",
+                                    "left-out",
+                                    "test-payment",
+                                    "open"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "say": {
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -149351,7 +149440,10 @@
                                 "rowKey",
                                 "label",
                                 "currency",
-                                "figures"
+                                "figures",
+                                "why",
+                                "entry",
+                                "say"
                               ],
                               "additionalProperties": false
                             }
@@ -149394,6 +149486,35 @@
                                       }
                                     ]
                                   }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "changed",
+                                    "left-out",
+                                    "test-payment",
+                                    "open"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "say": {
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -149402,7 +149523,10 @@
                                 "rowKey",
                                 "label",
                                 "currency",
-                                "figures"
+                                "figures",
+                                "why",
+                                "entry",
+                                "say"
                               ],
                               "additionalProperties": false
                             }
@@ -149445,6 +149569,35 @@
                                       }
                                     ]
                                   }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "changed",
+                                    "left-out",
+                                    "test-payment",
+                                    "open"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "say": {
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -149453,7 +149606,10 @@
                                 "rowKey",
                                 "label",
                                 "currency",
-                                "figures"
+                                "figures",
+                                "why",
+                                "entry",
+                                "say"
                               ],
                               "additionalProperties": false
                             }
@@ -149496,6 +149652,35 @@
                                       }
                                     ]
                                   }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "changed",
+                                    "left-out",
+                                    "test-payment",
+                                    "open"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "say": {
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -149504,7 +149689,10 @@
                                 "rowKey",
                                 "label",
                                 "currency",
-                                "figures"
+                                "figures",
+                                "why",
+                                "entry",
+                                "say"
                               ],
                               "additionalProperties": false
                             }
@@ -149547,6 +149735,35 @@
                                       }
                                     ]
                                   }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "changed",
+                                    "left-out",
+                                    "test-payment",
+                                    "open"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "say": {
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -149555,7 +149772,10 @@
                                 "rowKey",
                                 "label",
                                 "currency",
-                                "figures"
+                                "figures",
+                                "why",
+                                "entry",
+                                "say"
                               ],
                               "additionalProperties": false
                             }
@@ -149564,8 +149784,10 @@
                         "required": [
                           "place",
                           "app",
+                          "of",
                           "currency",
                           "orders",
+                          "equal",
                           "differ",
                           "waiting",
                           "apart",
@@ -149938,6 +150160,12 @@
                         },
                         "updatedAt": {
                           "type": "number"
+                        },
+                        "say": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -149959,7 +150187,8 @@
                         "sentAt",
                         "drift",
                         "reason",
-                        "updatedAt"
+                        "updatedAt",
+                        "say"
                       ],
                       "additionalProperties": false
                     },
@@ -150299,6 +150528,12 @@
                                     ],
                                     "additionalProperties": false
                                   }
+                                },
+                                "say": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
@@ -150309,7 +150544,8 @@
                                 "code",
                                 "part",
                                 "ref",
-                                "rows"
+                                "rows",
+                                "say"
                               ],
                               "additionalProperties": false
                             }
@@ -150562,6 +150798,46 @@
       }
     },
     "/api/v1/books/entries/{id}/put-back": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/books/entries/{id}/real-sale": {
       "post": {
         "parameters": [
           {
