@@ -5,11 +5,14 @@
  * while another save made it a flyer is priced by the flyer's breaks, and an
  * item's size follows the weight it really has.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { Row } from '../src/crud/mask.js';
 import { bandShop, bandShopManifest } from './band-fixture.js';
 import { LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { wholeServer, type WholeServer } from './whole-server.helpers.js';
+
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.16' }));
 
 const num = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 const user = { origin: 'dashboard' as const, hops: 0, actor: { kind: 'user' as const, id: null, label: 'Desk' }, request: null };
@@ -98,5 +101,73 @@ describe.each(LEGS)('a band, when another save of the row came in between — %s
     const other = (await w.create('lines', { order_id: order['id'], product_id: 1, qty: 1 }))['id'];
     const moved = await crossed(how, 'lines', other, { product_id: 4 }, { qty: 250 });
     expect([num(moved['break_id']), num(moved['multiplier']), num(moved['line_total'])]).toEqual([7, 0.6, 75]);
+  });
+
+  const plain = async (ref: string, key: unknown, values: Row, mode?: 'dry'): Promise<Row> => {
+    const target = w.targetOf(ref);
+    const before = await stored(ref, key);
+    const out = await w.writes.update({ target, pk: { id: key }, values, before, context: user, ...(mode === undefined ? {} : { mode }), announce: async () => undefined } as never);
+    return mode === undefined ? stored(ref, key) : ((out as { after: Row }).after);
+  };
+  const line = async (values: Row): Promise<unknown> => {
+    const order = await w.create('orders', { email: 'mia@example.com' });
+    return (await w.create('lines', { order_id: order['id'], product_id: 1, qty: 1, ...values }))['id'];
+  };
+  const priced = (row: Row) => [num(row['qty']), num(row['break_id']), num(row['multiplier']), num(row['line_total'])];
+
+  it.skipIf(!available).each(['one', 'bulk'] as const)('%s: a list price changed since stays out of a line that stays in its band, whatever was in between', async (how) => {
+    const key = await line({ qty: 4 });
+    const was = priced(await stored('lines', key));
+    const [row] = await h.rows(`select id, multiplier from ${h.real('breaks')} where product_id = 1 and min_qty = 4`);
+    await h.rows(`UPDATE ${h.real('breaks')} SET multiplier = 0.1 WHERE id = ${String(row!['id'])}`);
+    const now = priced(await crossed(how, 'lines', key, { qty: 5 }, { qty: 6 }));
+    await h.rows(`UPDATE ${h.real('breaks')} SET multiplier = ${String(row!['multiplier'])} WHERE id = ${String(row!['id'])}`);
+    expect([now[1], now[2]]).toEqual([was[1], was[2]]);
+  });
+
+  it.skipIf(!available).each(['one', 'bulk'] as const)('%s: a fee somebody set in between, in the same band, stays', async (how) => {
+    const row = await crossed(how, 'crate_items', await item(1, 1), { count: 2 }, { fee: 7 });
+    expect([num(row['size_id']), num(row['fee']), num(row['charge'])]).toEqual([1, 7, 14]);
+  });
+
+  it.skipIf(!available)('a quote of a change says what the change then comes to', async () => {
+    const key = await line({ qty: 4 });
+    const quoted = priced(await plain('lines', key, { qty: 9 }, 'dry'));
+    expect(priced(await stored('lines', key))[0]).toBe(4);
+    expect(priced(await plain('lines', key, { qty: 9 }))).toEqual(quoted);
+    const box = await item(1, 1, { fee: 7 });
+    const said = sized(await plain('crate_items', box, { count: 5 }, 'dry'));
+    expect(sized(await plain('crate_items', box, { count: 5 }))).toEqual(said);
+  });
+
+  it.skipIf(!available)('a multiplier typed with a quantity that stays in its band is kept, as one typed alone is', async () => {
+    const [together, alone] = [await line({ qty: 4 }), await line({ qty: 4 })];
+    expect(priced(await plain('lines', alone, { multiplier: 0.5 }))).toEqual([4, 2, 0.5, 8]);
+    expect(priced(await plain('lines', alone, { qty: 5 }))).toEqual([5, 2, 0.5, 10]);
+    expect(priced(await plain('lines', together, { qty: 5, multiplier: 0.5 }))).toEqual([5, 2, 0.5, 10]);
+  });
+});
+
+/** The same through the staff's own route, on a whole server. */
+describe.each(LEGS)('a price typed by staff beside its number — %s', (dialect, available) => {
+  let s: WholeServer;
+  beforeAll(async () => {
+    if (!available) return;
+    s = await wholeServer(dialect, shop());
+  }, 180_000);
+  afterAll(async () => {
+    if (available) await s.close();
+  });
+  it.skipIf(!available).each(['a change', 'one by one'])('%s: the quantity and the multiplier typed in one save: the multiplier is kept', async (door) => {
+    const id = async (ref: string, values: Row) => ((await s.make('owner', ref, values)).json() as { data: Row }).data['id'];
+    const product = await id('products', { name: 'Coaster', price: 4 });
+    for (const [min_qty, multiplier] of [[1, 1], [4, 0.9]]) await id('breaks', { product_id: product, min_qty, multiplier });
+    const key = await id('lines', { order_id: await id('orders', { email: 'mia@example.com' }), product_id: product, qty: 4 });
+    const url = `/api/v1/data/${s.connectionId}/${s.t('lines')}`;
+    const values = { qty: 5, multiplier: 0.5 };
+    const res = door === 'a change' ? await s.change('owner', 'lines', key, values) : await s.send('owner', 'POST', `${url}/one-by-one`, { ids: [key], values });
+    expect(res.statusCode, res.body).toBe(200);
+    const row = ((await s.get('owner', `${url}/${String(key)}`)).json() as { data: Row }).data;
+    expect([num(row['qty']), num(row['multiplier']), num(row['line_total'])]).toEqual([5, 0.5, 10]);
   });
 });

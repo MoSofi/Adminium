@@ -199,7 +199,8 @@ export async function bandsOnHeld(db: Db, bands: readonly ColumnBand[], values: 
     if (!agrees) moved.add(band.column);
     const copied = stays ? prior : await copiedThrough(db, band, link);
     for (const copy of band.copies) {
-      if (copy.mode === 'default' && has(current, copy.column) && !picked(current, copy.column)) continue;
+      // A value the writer gave stays where the copy only fills what is left out, and where the band stays: a copy that always wins does so when its link changes.
+      if ((stays || copy.mode === 'default') && has(current, copy.column) && !picked(current, copy.column)) continue;
       // The band the row is in already: what was copied through it stands, as it does for a link sent unchanged.
       if (stays && !has(current, copy.column)) continue;
       next[copy.column] = copied[copy.column] ?? null;
@@ -244,7 +245,7 @@ export async function bandsAfterFormulas(
     for (const copy of band.copies) {
       // A copy that only fills what the writer left out keeps a value the writer gave.
       if (copy.mode === 'default' && has(values, copy.column)) continue;
-      if (copy.mode === 'default') markPicked(out, copy.column);
+      markPicked(out, copy.column);
       out[copy.column] = copied[copy.column];
       moved.push(copy.column);
     }

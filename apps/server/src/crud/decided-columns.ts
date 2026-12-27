@@ -341,7 +341,7 @@ export async function resolveRow(
     }
     out ??= { ...looked };
     out[copy.column] = copied;
-    if (copy.mode === 'default' && (rules.bands ?? []).some((one) => one.column === copy.via)) markPicked(out, copy.column);
+    if ((rules.bands ?? []).some((one) => one.column === copy.via)) markPicked(out, copy.column);
     const read = ((out as Copying)[COPIED] = { ...((out as Copying)[COPIED] ?? {}) });
     read[copy.via] = { ...(read[copy.via] ?? {}), [copy.from]: copied };
   }
