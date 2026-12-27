@@ -1253,6 +1253,17 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       return (await query.limit(MAX_CHILD_ROWS).execute()) as Row[];
     }
 
+    /**
+     * A record's rows as they are before its save waits for anybody, read once: one that another save moves or takes away
+     * meanwhile is then found gone when its turn comes, never taken for a new one, and one added meanwhile is not taken
+     * for one the form removed; also by a save that begins again. (A hand-over's rows are those the record has by then.)
+     */
+    const linesSeen = async (ctx: DataContext, children: readonly RequestedChildren[], record: Row): Promise<(Row[] | undefined)[]> => {
+      const seen: (Row[] | undefined)[] = [];
+      for (const { child, carry } of children) seen.push(carry === undefined ? await currentChildren(ctx.db, child, record[child.parentKeyColumn], ctx.rows) : undefined);
+      return seen;
+    };
+
     /** Whether a child table's rows add to a total of some other row than the record they are saved with. */
     const feedsOthers = (ctx: DataContext, child: ResolvedChild): boolean =>
       (tableRulesFor({ view: ctx.view, table: child.child })?.rollupsInto ?? []).some((rollup) => rollup.parent !== ctx.table.id);
@@ -1381,11 +1392,21 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       const turnOf = async (action: 'update' | 'delete', key: Row, values: CheckedRow, was: Row | undefined): ReturnType<typeof writes.heldRow> =>
         options.quote === true || was === undefined ? { before: was, values } : stillIts(action, await writes.heldRow({ ...target, db }, { action, pk: key, values, context }), was);
 
+      const goneMeanwhile = (): ConflictError =>
+        new ConflictError(`A ${child.child.name} row of this record was moved or removed by someone else meanwhile, so nothing was saved. Load it again.`, 'ROW_CHANGED', { table: child.child.id, relation: child.relationId });
       /** A row that hangs on another record by now is not this one's to change or take away, and one that is gone is not to change: nothing of the form is saved. */
       const stillIts = <T extends { before: Row | undefined }>(action: 'update' | 'delete', turn: T, was: Row): T => {
         const same = turn.before === undefined ? action === 'delete' : sameValue(turn.before[child.foreignColumn], was[child.foreignColumn]);
         if (same) return turn;
-        throw new ConflictError(`A ${child.child.name} row of this record was moved or removed by someone else meanwhile, so nothing was saved. Load it again.`, 'ROW_CHANGED', { table: child.child.id, relation: child.relationId });
+        throw goneMeanwhile();
+      };
+
+      /** A row handed to somebody else while this save waited for it is no longer the caller's to change or take away: asked again of the row as held. */
+      const stillReached = async (action: 'update' | 'delete', row: Row): Promise<void> => {
+        if (ctx.rows === null || options.quote === true) return;
+        // (Held, MySQL reads what is committed. A role that may only delete holds nothing on PostgreSQL, which reads that anyway.)
+        const hold = action === 'update' || ctx.dialect === 'mysql';
+        if ((await fetchVisible(ctx.rows, db, child.child, keyOf(row), action, hold)) === undefined) throw goneMeanwhile();
       };
 
       for (const change of diff.changed) {
@@ -1419,6 +1440,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // …judged by its booking rule as a single change is: the new person's own clash refuses the hand-over, by name.
         const turn = await turnOf('update', change.key, prepared.values, before);
         before = turn.before;
+        if (carry === undefined && before !== undefined && changesRow(change.values, before)) {
+          assertMovedFrom(requested.updateLimit, child.child.id, before, change.values);
+          await stillReached('update', before);
+        }
         const picked = carry !== undefined && before !== undefined ? await writes.placeBooked({ target, context, values: turn.values, before }) : {};
         const toWrite = Object.keys(picked).length === 0 ? turn.values : ({ ...turn.values, ...picked } as typeof turn.values);
         try {
@@ -1445,7 +1470,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         if (prepared !== undefined && prepared.issues !== null) {
           throw new ValidationFailedError('Some values were refused.', { fields: prepared.issues, relation: child.relationId });
         }
-        if (prepared !== undefined) before = (await turnOf('delete', key, prepared.values, before)).before;
+        if (prepared !== undefined) {
+          before = (await turnOf('delete', key, prepared.values, before)).before;
+          if (before !== undefined) await stillReached('delete', before);
+        }
         try {
           await deleteRows(db, child.child, key, undefined, prepared === undefined ? undefined : { dialect: ctx.dialect, prepared: prepared.values }, await releasedFor(ctx.connectionId, child.child.id));
         } catch (error) {
@@ -4501,6 +4529,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           let childEvents: ChildEvent[] = [];
           let childEffects: EffectWritten[] = [];
           let childCarried: EffectWritten[] = [];
+          const seen = await linesSeen(ctx, children, before);
           const outcome = await writes.update({
             target: { ...ctx.target, timezone },
             pk,
@@ -4537,8 +4566,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 childEffects = [];
                 childCarried = [];
                 const judged: JudgedRow[] = [];
-                for (const requested of children) {
-                  const undo = await applyChildren(ctx, db, requested, after[requested.child.parentKeyColumn], context, { events: childEvents, effects: childEffects, judged: true, carried: childCarried });
+                for (const [i, requested] of children.entries()) {
+                  const { parentKeyColumn } = requested.child;
+                  const undo = await applyChildren(ctx, db, requested, after[parentKeyColumn], context, { existing: sameValue(after[parentKeyColumn], before[parentKeyColumn]) ? seen[i] : undefined, events: childEvents, effects: childEffects, judged: true, carried: childCarried });
                   childWrites.push(undo);
                   const target = { ...childTargetOf(ctx, requested.child, db), timezone };
                   for (const [i, key] of undo.added.entries()) judged.push({ target, pk: key, row: undo.addedRows![i]!, before: null });
@@ -4598,12 +4628,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       }));
       /** The record as the change found it. */
       let stood = before;
+      const seen = await linesSeen(ctx, children, before);
       const after = await writes.transaction(ctx.target, [], async (trx) => {
         const tdb = trx as unknown as Kysely<SourceDatabase>;
-        // Its rows as they are before this save waits for anybody: one that another save moves or takes away meanwhile is
-        // then found gone when its turn comes, never taken for a new one. (A hand-over's rows are those the record has by then.)
-        const seen: (Row[] | undefined)[] = [];
-        for (const { child, carry } of children) seen.push(carry === undefined ? await currentChildren(tdb, child, before[child.parentKeyColumn], ctx.rows) : undefined);
         await writes.holdAbove({ ...ctx.target, db: tdb }, [{ pk, values: prepared.values }], context, belowOf(ctx, children, before, seen));
         let at = pk;
         if (Object.keys(prepared.values).length > 0) {

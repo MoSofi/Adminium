@@ -12,6 +12,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { standingInTheWay } from './lock-waits.helpers.js';
 import { BELONGS, ENGINES, world, type PersonName, type World } from './row-limit-world.js';
 
 const OWN = { reach: 'own' } as const;
@@ -353,6 +354,19 @@ for (const [dialect, available] of ENGINES) {
           { id: 2, note: 'Send the samples' },
         ]);
         await w.run(`UPDATE followups SET note = 'Ring Harbour' WHERE id = 1`);
+      });
+
+      it.skipIf(dialect === 'sqlite').each(['changes', 'no longer lists'])('a row handed to somebody else while a form that %s it waits for it is left to them', async (what) => {
+        const relation = await relationOf('followups');
+        const cookie = await as('dana');
+        const rows = what === 'changes' ? [{ key: { id: 1 }, values: { note: 'Written too late' } }] : [];
+        const res = await standingInTheWay<Reply>({ db: w.db, dialect: dialect as 'postgres' | 'mysql', rows: w.rows }, ['SELECT id FROM followups WHERE id = 1 FOR UPDATE'], [`UPDATE followups SET owner_id = '${w.people.omar}' WHERE id = 1`], async () =>
+          w.app.inject({ method: 'PATCH', url: `/api/v1/data/${w.connectionId}/deals/1`, headers: { cookie }, payload: { values: {}, children: { [relation]: rows } } }),
+        );
+        const stands = await w.rows('SELECT id, note, owner_id FROM followups WHERE id = 1');
+        await w.run(`UPDATE followups SET owner_id = '${w.people.dana}' WHERE id = 1`);
+        expect([res.statusCode, code(res)], res.body).toEqual([409, 'ROW_CHANGED']);
+        expect(stands).toEqual([{ id: 1, note: 'Ring Harbour', owner_id: w.people.omar }]);
       });
 
       it('a new row under it names its writer and nobody else', async () => {
