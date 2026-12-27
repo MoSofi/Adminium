@@ -2665,7 +2665,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               const inserted = await writes.create({
                 target: ctx.target,
                 values,
-                context,
+                // Each row is a write of its own: what one moved beside it is not read again by the next.
+                context: { ...context },
                 recheck: (final) => assertFileColumns(ctx, final),
                 mapError: (error) => mapDbError(error, ctx.table),
                 announce: async (row, written, posted) => {
@@ -2709,7 +2710,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 // What the row was judged by is a condition of the change: it may not move on in between.
                 values: held === null ? values : attachSeen(values, held),
                 before,
-                context,
+                context: { ...context },
                 recheck: (final) => assertFileColumns(ctx, final),
                 mapError: (error) => mapDbError(error, ctx.table),
                 ...withinReach(ctx, 'update'),
