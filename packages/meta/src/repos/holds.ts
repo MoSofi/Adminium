@@ -208,6 +208,23 @@ export function holdsRepo(meta: MetaDb) {
       return db.selectFrom('adminium_hold_keys').select(['connectionId', 'tableRef', 'rowKey']).where('holdId', '=', holdId).execute();
     },
 
+    /** Whether one row is under an active hold at this moment: asked just before it is written. */
+    async holdsRow(connectionId: string, table: string, rowKey: string): Promise<boolean> {
+      // A file may keep its table by its bare name.
+      const names = [...new Set([table, table.slice(table.lastIndexOf('.') + 1)])];
+      const person = await db.selectFrom('adminium_holds').select('id').where('liftedAt', 'is', null).where('connectionId', '=', connectionId).where('personTable', 'in', names).where('personKey', '=', rowKey).executeTakeFirst();
+      if (person !== undefined) return true;
+      const key = await db
+        .selectFrom('adminium_hold_keys')
+        .innerJoin('adminium_holds', 'adminium_holds.id', 'adminium_hold_keys.holdId')
+        .select('adminium_holds.id')
+        .where('adminium_holds.liftedAt', 'is', null)
+        .where('adminium_hold_keys.connectionId', '=', connectionId)
+        .where('adminium_hold_keys.tableRef', 'in', names)
+        .where('adminium_hold_keys.rowKey', '=', rowKey)
+        .executeTakeFirst();
+      return key !== undefined;
+    },
     /** What every active hold keeps, as the sweep asks it. */
     async heldKeys(): Promise<HeldKeys> {
       const active = await db.selectFrom('adminium_holds').select(['id', 'connectionId', 'personTable', 'personKey', 'userId']).where('liftedAt', 'is', null).execute();

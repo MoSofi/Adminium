@@ -28679,6 +28679,10 @@
     "status": "mt",
     "srcHash": "2ece85d745f0"
   },
+  "errors.BINLOG_STATEMENT": {
+    "status": "mt",
+    "srcHash": "c56924d31dab"
+  },
   "errors.CHECK_REASON.check-failed": {
     "status": "mt",
     "srcHash": "31acaf34df58"
@@ -41923,6 +41927,14 @@
     "status": "mt",
     "srcHash": "38a1f708f1de"
   },
+  "studio.hostedApps.update.checking": {
+    "status": "mt",
+    "srcHash": "806789ea778d"
+  },
+  "studio.hostedApps.update.checkingBody": {
+    "status": "mt",
+    "srcHash": "071839c85c9a"
+  },
   "studio.hostedApps.update.close": {
     "status": "mt",
     "srcHash": "bbfa773e5a63"
@@ -53838,6 +53850,86 @@
   "studio.privacy.tab.person": {
     "status": "mt",
     "srcHash": "da133919fb07"
+  },
+  "studio.privacy.textsLeft.all": {
+    "status": "mt",
+    "srcHash": "e99c9e79200b"
+  },
+  "studio.privacy.textsLeft.askBody": {
+    "status": "mt",
+    "srcHash": "32b0162db16a"
+  },
+  "studio.privacy.textsLeft.askTitle": {
+    "status": "mt",
+    "srcHash": "47d42709a982"
+  },
+  "studio.privacy.textsLeft.cancel": {
+    "status": "mt",
+    "srcHash": "77dfd2135f4d"
+  },
+  "studio.privacy.textsLeft.confirm": {
+    "status": "mt",
+    "srcHash": "f40f4d8240db"
+  },
+  "studio.privacy.textsLeft.emptied": {
+    "status": "mt",
+    "srcHash": "95035540c6aa"
+  },
+  "studio.privacy.textsLeft.empty": {
+    "status": "mt",
+    "srcHash": "8355430dae0d"
+  },
+  "studio.privacy.textsLeft.failed": {
+    "status": "mt",
+    "srcHash": "672f9bbd4ae8"
+  },
+  "studio.privacy.textsLeft.keep": {
+    "status": "mt",
+    "srcHash": "6a32f0056b90"
+  },
+  "studio.privacy.textsLeft.kept": {
+    "status": "mt",
+    "srcHash": "70484174236c"
+  },
+  "studio.privacy.textsLeft.looking": {
+    "status": "mt",
+    "srcHash": "e4ce9ac36423"
+  },
+  "studio.privacy.textsLeft.next": {
+    "status": "mt",
+    "srcHash": "4ee838390567"
+  },
+  "studio.privacy.textsLeft.row": {
+    "status": "mt",
+    "srcHash": "e05aa24bc57a"
+  },
+  "studio.privacy.textsLeft.rowIn": {
+    "status": "mt",
+    "srcHash": "847590c03dc8"
+  },
+  "studio.privacy.textsLeft.sub": {
+    "status": "mt",
+    "srcHash": "138c3a007c4c"
+  },
+  "studio.privacy.textsLeft.taken": {
+    "status": "mt",
+    "srcHash": "5dad4ae7ccb5"
+  },
+  "studio.privacy.textsLeft.title": {
+    "status": "mt",
+    "srcHash": "7683d8f04e78"
+  },
+  "studio.privacy.textsLeft.toEmpty": {
+    "status": "mt",
+    "srcHash": "c1b28d5fccb9"
+  },
+  "studio.privacy.textsLeft.toText": {
+    "status": "mt",
+    "srcHash": "44c93c9e86b4"
+  },
+  "studio.privacy.textsLeft.tooMany": {
+    "status": "mt",
+    "srcHash": "64d5385ee838"
   },
   "studio.privacy.title": {
     "status": "mt",
@@ -75566,6 +75658,10 @@
   "xConnect.otherTitle": {
     "status": "mt",
     "srcHash": "1589e71dca15"
+  },
+  "xConnect.ownComputer": {
+    "status": "mt",
+    "srcHash": "ebe7cd715dc8"
   },
   "xConnect.partialBody": {
     "status": "mt",

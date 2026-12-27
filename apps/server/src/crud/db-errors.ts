@@ -322,6 +322,26 @@ export function isStatementCutOff(error: unknown): boolean {
 }
 
 /**
+ * MySQL refusing every change of a `READ COMMITTED` transaction because it
+ * keeps its binary log by statement (`1665`): a setting of the server's, which
+ * only whoever looks after the database can change.
+ */
+export function isBinlogRefusal(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { code, errno } = error as DriverError;
+  return code === 'ER_BINLOG_STMT_MODE_AND_ROW_ENGINE' || errno === 1665;
+}
+
+/** The answer to it: what to change, and where. Nothing was saved. */
+export function binlogRefusal(): ConflictError {
+  return new ConflictError(
+    'The MySQL server keeps its binary log by statement (binlog_format=STATEMENT), and this save cannot run that way, so nothing was saved. Whoever looks after the database can set binlog_format to ROW, in the server\u2019s settings file or with SET GLOBAL. Then restart Adminium.',
+    'BINLOG_STATEMENT',
+    { setting: 'binlog_format', value: 'STATEMENT', needed: ['ROW', 'MIXED'] },
+  );
+}
+
+/**
  * A whole transaction run again when the database gave it up in a lock race
  * ({@link isWriteConflict}): a deadlock, a serialization failure, a lock wait
  * run out, a busy SQLite file. Only for work that is rolled back whole when

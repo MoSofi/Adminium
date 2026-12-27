@@ -51,10 +51,16 @@ export class ApiError extends Error {
  * A refusal whose words are in the eager `errors` namespace, said in the
  * reader's language wherever a screen shows `error.message`: a create in a
  * table an app keeps to one row (its settings), from a records page, a file
- * brought in or a form.
+ * brought in or a form; or a save MySQL refuses for how it keeps its log.
  */
 function readersWords(code: string, message: string): string {
   if (code === 'ONE_ROW_TABLE') return t('errors:ONE_ROW_TABLE', 'This table holds the app’s settings: it has one row. Edit that row.');
+  if (code === 'BINLOG_STATEMENT') {
+    return t(
+      'errors:BINLOG_STATEMENT',
+      'The MySQL server keeps its binary log by statement (binlog_format=STATEMENT), and this save cannot run that way, so nothing was saved. Whoever looks after the database can set binlog_format to ROW, in the server’s settings file or with SET GLOBAL. Then restart Adminium.',
+    );
+  }
   return message;
 }
 

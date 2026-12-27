@@ -115,7 +115,8 @@ export function connectCallbackRoutes(): FastifyPluginAsyncZod {
 export function connectDoorRoutes(deps: ConnectDoorDeps): FastifyPluginAsync {
   const { meta, accounts } = deps;
 
-  const open = async (request: FastifyRequest): Promise<boolean> => (await accounts.reachNow(forwardedOf(request))) !== 'cannot-connect';
+  const reachOf = (request: FastifyRequest) => accounts.reachNow(forwardedOf(request));
+  const open = async (request: FastifyRequest): Promise<boolean> => (await reachOf(request)) !== 'cannot-connect';
 
   const door: FastifyPluginAsyncZod = async (app) => {
     tagRoutes(app, 'staff');
@@ -145,6 +146,8 @@ export function connectDoorRoutes(deps: ConnectDoorDeps): FastifyPluginAsync {
         home: opened.home,
         purpose: opened.link.purpose,
         providers: opened.providers,
+        // A developer's own server: the page says that the sign-in works on this computer alone.
+        ...((await reachOf(request)) === 'own-computer' ? { ownComputer: true } : {}),
         // The language the page is drawn in, with the words people changed for it, and this server's languages.
         ...(language === null ? {} : { language, ...(await publicI18n(meta, language, ['x', 'xConnect'])) }),
       };

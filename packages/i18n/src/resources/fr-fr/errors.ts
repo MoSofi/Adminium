@@ -16,6 +16,7 @@ export default {
   "NOT_FOUND": "Cette ressource n’existe pas ou a été supprimée.",
   "CONFLICT": "Cette modification entre en conflit avec l’état actuel. Actualisez et réessayez.",
   "ONE_ROW_TABLE": "Cette table contient les réglages de l’app : elle n’a qu’une ligne. Modifiez cette ligne.",
+  "BINLOG_STATEMENT": "Le serveur MySQL tient son journal binaire par instruction (binlog_format=STATEMENT) et cet enregistrement ne peut pas se faire ainsi : rien n’a été enregistré. La personne qui gère la base de données peut mettre binlog_format sur ROW, dans le fichier de configuration du serveur ou avec SET GLOBAL. Redémarrez ensuite Adminium.",
   "UNIQUE_VIOLATION": "Cette valeur est déjà utilisée.",
   "VALIDATION_FAILED": "Certains champs demandent votre attention avant l’enregistrement.",
   "RATE_LIMITED": "Trop de requêtes — patientez un instant et réessayez.",

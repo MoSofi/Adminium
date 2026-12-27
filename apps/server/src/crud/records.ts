@@ -7,7 +7,7 @@
 
 import type { Kysely } from 'kysely';
 
-import { ValidationFailedError } from '../errors.js';
+import { NotFoundError, ValidationFailedError } from '../errors.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
 import type { Row } from './mask.js';
@@ -27,12 +27,46 @@ function coerce(value: unknown, logicalType: string): unknown {
   return value;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The largest number each of Postgres' whole-number types holds: one past it is refused with an error, not answered with no row. */
+const PG_MOST: Readonly<Record<string, bigint>> = { smallint: 32_767n, int2: 32_767n, integer: 2_147_483_647n, int4: 2_147_483_647n, bigint: 9_223_372_036_854_775_807n, int8: 9_223_372_036_854_775_807n };
+
+/**
+ * Whether a parsed key can name a row at all. An id of the wrong shape is a
+ * row that is not there: bound as it is, Postgres would answer with a type
+ * error, and the caller would see a server fault; MySQL reads `1abc` as 1.
+ */
+export function keyFits(table: ResolvedTable, pk: Row): boolean {
+  return Object.entries(pk).every(([name, value]) => {
+    const type = table.columns.get(name)?.logicalType;
+    if (type === 'integer' || type === 'bigint') {
+      // A part of a key of several columns may be a number written out: how Postgres hands over a `bigint`.
+      if (!(typeof value === 'bigint' || (typeof value === 'number' && Number.isSafeInteger(value)) || (typeof value === 'string' && /^-?\d+$/.test(value)))) return false;
+      const most = table.typedKeys === 'postgres' ? PG_MOST[table.table.columns.find((column) => column.name === name)?.dbType.toLowerCase() ?? ''] : undefined;
+      return most === undefined || (BigInt(value) <= most && BigInt(value) >= -most - 1n);
+    }
+    if (type === 'uuid') return typeof value === 'string' && UUID.test(value);
+    return true;
+  });
+}
+
+/**
+ * The key a path segment names ({@link readRecordId}). Where the database
+ * holds a key to its type, one that could name no row is answered as a row
+ * that is not there.
+ */
+export function parseRecordId(table: ResolvedTable, raw: string): Row {
+  const pk = readRecordId(table, raw);
+  if (table.typedKeys !== undefined && !keyFits(table, pk)) throw new NotFoundError('Record not found.', { pk });
+  return pk;
+}
+
 /**
  * Parse `:recordId` into a full PK map. Single-column PKs take the raw
  * segment; composite PKs take a JSON-encoded object (`{"order_id":1,…}`)
  * or tuple aligned with the snapshot's PK column order.
  */
-export function parseRecordId(table: ResolvedTable, raw: string): Row {
+function readRecordId(table: ResolvedTable, raw: string): Row {
   if (table.primaryKey.length === 0) {
     throw new ValidationFailedError('Table has no primary key — record routes are unavailable.', {
       table: table.id,

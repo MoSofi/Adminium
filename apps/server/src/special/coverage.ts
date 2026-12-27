@@ -18,6 +18,7 @@ export const SPECIAL_AT_LOGGED_ROUTES: Readonly<Record<string, string>> = {
   'POST /api/v1/export/zip': 'The special tables of a copied database are emptied and their files left out before the file is packed (`special/archive.ts`).',
   'GET /api/v1/export/zip/:id': 'Sends the file the start made, with no special row in it.',
   'POST /api/v1/privacy/find': 'Searches the view without special tables.',
+  'GET /api/v1/privacy/texts-left': 'Lists rows from the view without special tables.',
   'POST /api/v1/privacy/exports': 'Says how many rows are kept apart and where the person reads them, and holds none (`special/person.ts`).',
   'GET /api/v1/privacy/exports/:id/download': 'Sends the file the job made, with no special row in it.',
   'POST /api/v1/privacy/staff/exports': 'Finds rows in the view without special tables.',

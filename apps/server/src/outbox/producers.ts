@@ -103,6 +103,7 @@ import { ledgersListing, listRuleMadeRow, sampleListsNaming } from '../apps/samp
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { slotInstant, withNamedLock } from '../crud/capacity-guard.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
+import { writableConnections } from '../connections/own-writes.js';
 import { putFollowedMomentsRight } from '../crud/followed-moments-right.js';
 import { isWriteConflict, ranOutOfTime } from '../crud/db-errors.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
@@ -1280,6 +1281,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
 
   async function lookThrough(connectionId: string, now: number): Promise<boolean> {
     try {
+      // Nothing is put right where Adminium doesn't write; asked again in ten minutes.
+      if (!(await writableConnections(deps.meta)).has(connectionId)) return false;
       const view = await deps.viewFor(connectionId);
       if (view === null) return false;
       const { db, dialect } = await deps.manager.data(connectionId);

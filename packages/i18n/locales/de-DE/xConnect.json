@@ -12,6 +12,7 @@
   "will3": "Gelesen wird nur „beschäftigt“ – nie, wie ein Termin heißt.",
   "button": "Mit {provider} verbinden",
   "signInOne": "{provider} bittet Sie, sich auf der eigenen Seite anzumelden. {business} sieht Ihr Passwort nie.",
+  "ownComputer": "Das ist ein Testserver auf diesem Computer. Die Anmeldung klappt nur in einem Browser auf diesem Computer.",
   "signInMany": "{providers} bittet Sie, sich auf der eigenen Seite anzumelden. {business} sieht Ihr Passwort nie.",
   "or": " oder ",
   "worksOnce": "Dieser Link funktioniert einmal.",

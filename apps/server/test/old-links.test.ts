@@ -346,6 +346,11 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     await looks.turn();
     expect(await aside()).toBe(0);
     looks.again();
+    // A database Adminium doesn't write to stays as it is, until it does.
+    await w.h.manager.connections.update(w.h.connectionId, { readOnly: true });
+    await looks.turn();
+    expect(await aside()).toBe(0);
+    await w.h.manager.connections.update(w.h.connectionId, { readOnly: false });
     await looks.turn();
     expect(await aside()).toBe(all);
     // Followed up once: names that are there again came back with a copy.

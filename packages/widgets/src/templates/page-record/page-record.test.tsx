@@ -250,7 +250,8 @@ describe('PageRecord', () => {
     await waitFor(() => {
       expect(api.remove).toHaveBeenCalledWith('7', { dryRun: true });
     });
-    expect(await screen.findByText('public.invoice_items.invoice_id')).toBeDefined();
+    // By the name people know the table by, and how many of its rows.
+    await waitFor(() => expect(document.querySelector('[data-part="delete-consequences"]')?.textContent).toBe('Invoice items3 rows'));
 
     const confirmInput = document.querySelector('[data-part="confirm-input"]') as HTMLInputElement;
     const confirmDialog = confirmInput.closest('[role="dialog"]') as HTMLElement;

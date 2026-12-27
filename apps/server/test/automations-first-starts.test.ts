@@ -8,7 +8,8 @@
 import { automationsRepo, notificationsRepo, settingsRepo, userPrefsRepo, type Automation, type AutomationCondition, type AutomationGraph, type MetaDb } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CLAIM_MS, createFirstStarts, type FirstStarts } from '../src/automations/first-starts.js';
+import { createFirstStarts, type FirstStarts } from '../src/automations/first-starts.js';
+import { CLAIM_MS } from '../src/meta/once-state.js';
 import { scanDueSchedules } from '../src/automations/schedule.js';
 import { gigs } from './gigs.helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';

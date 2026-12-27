@@ -325,6 +325,10 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     await w.sweep(Date.parse(`${until}T12:00:00Z`) + 30 * DAY);
     expect(await answerOf(1)).toBeDefined();
     await w.set('bookings', 9, { state: 'class_cancelled' });
+    // Never by itself where Adminium doesn't write.
+    await w.h.manager.connections.update(w.h.connectionId, { readOnly: true });
+    expect(await w.sweep(Date.parse(`${until}T12:00:00Z`) + 30 * DAY)).toEqual({});
+    await w.h.manager.connections.update(w.h.connectionId, { readOnly: false });
     expect(await w.sweep(Date.parse(`${until}T12:00:00Z`) + 30 * DAY)).toEqual({ ended: 1 });
     expect(await answerOf(1)).toBeUndefined();
     expect(await consentOf(1)).toBeUndefined();

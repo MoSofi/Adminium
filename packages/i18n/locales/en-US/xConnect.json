@@ -12,6 +12,7 @@
   "will3": "Only “busy” is read — never what an event is called.",
   "button": "Connect with {provider}",
   "signInOne": "{provider} asks you to sign in on its own page. {business} never sees your password.",
+  "ownComputer": "This is a test server on this computer. The sign-in works only in a browser on this computer.",
   "signInMany": "{providers} asks you to sign in on its own page. {business} never sees your password.",
   "or": " or ",
   "worksOnce": "This link works once.",

@@ -355,6 +355,21 @@ const automationFirstStartsSchema = z.object({
   by: z.object({ id: z.string(), at: z.number().int() }).nullable(),
 });
 
+const workedOutAgainSchema = z.object({
+  left: z.array(z.string()),
+  by: z.object({ id: z.string(), at: z.number().int() }).nullable(),
+  /** Databases where a hold kept a row as it was, with the holds there were: looked through again once one of them has ended. */
+  held: z.array(z.object({ connection: z.string(), holds: z.array(z.string()) })).optional(),
+  /** Databases that refused a row or could not be read to their end: how often, and what was done so far. */
+  tries: z.array(z.object({ connection: z.string(), times: z.number().int(), rows: z.number().int(), audit: z.number().int(), removedRows: z.number().int() })).optional(),
+  /** Rows that may be a removed person's, for a person to decide on: their keys and columns, never a value. */
+  maybe: z.array(z.object({ connection: z.string(), table: z.string(), key: z.string(), columns: z.array(z.string()) })).optional(),
+  /** Rows of that list somebody said are right, kept while their database may be looked through again. */
+  right: z.array(z.object({ connection: z.string(), table: z.string(), key: z.string() })).optional(),
+  /** How many such rows of a database are not among them. */
+  more: z.array(z.object({ connection: z.string(), count: z.number().int() })).optional(),
+});
+
 export const SETTINGS_REGISTRY = {
   'appearance.theme': def<z.infer<typeof themeSchema>>(themeSchema, 'system', 'Default UI theme', P),
   'appearance.accent': def<z.infer<typeof accentSchema>>(accentSchema, 'indigo', 'Default accent color', P),
@@ -1371,6 +1386,15 @@ export const SETTINGS_REGISTRY = {
    * archive keeps it, so what is restored is not looked through again.
    */
   'automations.firstStarts': def<z.infer<typeof automationFirstStartsSchema> | null>(automationFirstStartsSchema.nullable(), null, 'Which scheduled automations that could never start were held back'),
+  /**
+   * The databases still to be looked through for people removed before
+   * 0.4.20, whose worked-out columns are worked out again once
+   * (`privacy/worked-out-again.ts`); `by` is the server at work now, `held` where
+   * a hold kept a row as it was, `maybe` the rows only a person can decide on. Null
+   * until a server of that version starts for the first time. Not portable;
+   * a full archive keeps it, so what is restored is not looked through again.
+   */
+  'privacy.workedOutAgain': def<z.infer<typeof workedOutAgainSchema> | null>(workedOutAgainSchema.nullable(), null, 'Which databases are still to be looked through for people removed earlier'),
 } as const;
 
 export type SettingsRegistry = typeof SETTINGS_REGISTRY;

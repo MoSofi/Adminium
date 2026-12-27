@@ -266,7 +266,7 @@ import {
 } from './add-ons/store.js';
 import { bindDeciderGates, devTrustedKeys, installRejectionGuard } from './add-ons/decide.js';
 import { keptCopyTrust, recordDeciderTrust, trustSources } from './add-ons/decider-trust.js';
-import { DEV_TRUST_ENV, devTrustIgnoredKeys } from './add-ons/dev-trust.js';
+import { DEV_TRUST_ENV, devTrustHonoured, devTrustIgnoredKeys } from './add-ons/dev-trust.js';
 import { carryOverTrust, trustCarryOverCandidates } from './add-ons/trust-carry-over.js';
 import { createPackageCopies } from './add-ons/package-copies.js';
 import { createAppFiles } from './apps/app-files.js';
@@ -426,6 +426,8 @@ import {
 import { pollWatchedTables } from './automations/watch.js';
 import { noteOldMatches } from './automations/old-matches.js';
 import { createFirstStarts } from './automations/first-starts.js';
+import { warnOfBinlogs } from './connections/binlog.js';
+import { createWorkedOutAgain } from './privacy/worked-out-again.js';
 import { scanDueSchedules } from './automations/schedule.js';
 import { INSIGHTS_JOB_KIND, INSIGHTS_SCHEDULE_NAME, insightsCron, registerInsightsHandler } from './jobs/insights.js';
 import { FIGURE_SCAN_JITTER_MS, FIGURE_SCAN_NAME, registerFigureCheckHandler, scanDueFigures } from './automations/figure-alerts.js';
@@ -3589,6 +3591,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         forwarded,
         publicOrigin: await storedPublicOrigin(meta),
       }),
+    // Never on a server that does not say so itself, and never on one an operator hosts.
+    development: () => devTrustHonoured(process.env['NODE_ENV']) && !env.ADMINIUM_TRIAL_MODE && !env.ADMINIUM_HOSTED_MODE,
     notices: { hub: paymentWatchDeps.hub, logger: app.log },
     identity: installIdentity,
   });
@@ -3832,10 +3836,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   );
   // Rules that could never start on a SQLite database before are held back once; the scan waits for it, the start of the server does not.
   const firstStarts = createFirstStarts({ meta, manager, manageGrant: PERMISSIONS.automationsManage, hub: app.realtime, logger: app.log });
+  // What was worked out from people removed before 0.4.20 is worked out again once; a database that cannot be read then, within the hour it can.
+  const workedOutAgain = createWorkedOutAgain({ meta, manager, logger: app.log });
   if (opts.demo === undefined) {
     app.addHook('onReady', async () => {
       void firstStarts.settle();
+      void workedOutAgain.settle();
+      void warnOfBinlogs({ manager, logger: app.log });
     });
+    jobs.scheduler.registerSchedule('privacy.worked-out-again', '23 * * * *', () => workedOutAgain.settle(), { jitterMs: 60_000 });
   }
   jobs.scheduler.registerSchedule(
     AUTOMATION_SCHEDULE_SCAN_NAME,

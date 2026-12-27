@@ -1111,6 +1111,8 @@ export default {
       "cancel": "Annullér",
       "confirm": "Opdatér",
       "close": "Luk",
+      "checking": "Kontrollerer {app} v{version} mod din database",
+      "checkingBody": "Det kan tage et par sekunder. Intet ændres, før du siger ja.",
       "done": "{app} opdateret til v{version}",
       "missingColumns": "Mangler: {tables}.",
       "accessSubtitle": "Tjek, hvad denne version lader appens kunder gøre.",
@@ -5887,6 +5889,28 @@ export default {
     }
   },
   "privacy": {
+    "textsLeft": {
+      "title": "Tekster, der kan være tilbage fra fjernede personer",
+      "sub": "Disse rækker har ingen oplysninger tilbage, men en tekst, som Adminium dannede ud fra dem, siger stadig noget. Den kan stamme fra en fjernet person eller fra en kunde, der kun blev skrevet ind med fulde navn. Adminium kan ikke se forskel og ændrer derfor ingen af dem af sig selv.",
+      "looking": "Adminium gennemgår en database lige nu. Kom tilbage om et par minutter.",
+      "all": "Vælg alle viste rækker",
+      "row": "{table}, række {key}",
+      "rowIn": "{table}, række {key} · {database}",
+      "toEmpty": "(ville være tom)",
+      "toText": "(ville være “{text}”)",
+      "tooMany": "{count, plural, one {Der blev fundet # mere.} other {Der blev fundet # flere.}} Listen rummer 500 for hver database; privatlivsguiden fortæller, hvordan du finder resten.",
+      "next": "{count, plural, one {# mere følger} other {# flere følger}}, når disse er afgjort.",
+      "keep": "De er rigtige, tag dem af listen",
+      "empty": "Tøm de valgte tekster…",
+      "askTitle": "Tøm teksterne i {count, plural, one {# række} other {# rækker}}?",
+      "askBody": "Det kan ikke fortrydes. Teksterne forsvinder fra rækkerne og fra aktivitetsloggen. Hvis en af dem er en kundes navn, går navnet tabt.",
+      "cancel": "Annuller",
+      "confirm": "Tøm dem for altid",
+      "emptied": "Tekster tømt i {count, plural, one {# række} other {# rækker}}",
+      "taken": "{count, plural, one {# række} other {# rækker}} taget af listen",
+      "kept": "{count, plural, one {# række blev} other {# rækker blev}} ladt uændret: tilbageholdt, ændret i mellemtiden eller afvist af databasen.",
+      "failed": "Intet blev ændret. Prøv igen."
+    },
     "erasedPerson": "Slettet person",
     "removedAtRequest": "[Fjernet efter kundens ønske]",
     "notice": {

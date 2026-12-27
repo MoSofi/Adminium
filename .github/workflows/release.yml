@@ -735,23 +735,30 @@ jobs:
           # The count alone ("1 packument(s) still missing") named nothing, so
           # working out WHICH package lagged meant checking all seven by hand
           # against the registry. It says which now.
-          ATTEMPTS=60
-          for i in $(seq 1 "$ATTEMPTS"); do
+          DEADLINE=$((SECONDS + 1200))
+          while :; do
             missing=0
             late=''
             for p in $PKGS; do
-              curl -fsS -H 'Cache-Control: no-cache' \
+              # Listed is not there yet: at v0.4.20 the packument named the
+              # version while its file still answered 404, and the install below
+              # failed. So the file it names has to download, too.
+              file="$(curl -fsS --max-time 30 -H 'Cache-Control: no-cache' \
                 "https://registry.npmjs.org/@adminiumjs%2F$p" 2>/dev/null \
-                | jq -e --arg v "$VERSION" '.versions[$v] // empty' >/dev/null 2>&1 \
-                || { missing=$((missing + 1)); late="$late $p"; }
+                | jq -r --arg v "$VERSION" '.versions[$v].dist.tarball // empty' 2>/dev/null || true)"
+              if [ -z "$file" ]; then
+                missing=$((missing + 1)); late="$late $p"
+              elif ! curl -fsSL --max-time 60 -H 'Cache-Control: no-cache' -o /dev/null "$file" 2>/dev/null; then
+                missing=$((missing + 1)); late="$late $p(file)"
+              fi
             done
-            [ "$missing" -eq 0 ] && { echo "all $COUNT packuments list $VERSION"; break; }
-            if [ "$i" -eq "$ATTEMPTS" ]; then
-              echo "::error::$missing packument(s) still lack $VERSION after 20 minutes:$late"
-              echo "::error::the publish itself may have SUCCEEDED — check https://www.npmjs.com/package/@adminiumjs/${late# } before re-tagging"
+            [ "$missing" -eq 0 ] && { echo "all $COUNT packages list $VERSION and their files download"; break; }
+            if [ "$SECONDS" -ge "$DEADLINE" ]; then
+              echo "::error::$missing package(s) still lack $VERSION, or its file, after 20 minutes:$late"
+              echo "::error::the publish itself may have SUCCEEDED — check https://www.npmjs.com/package/@adminiumjs/adminium before re-tagging"
               exit 1
             fi
-            echo "waiting for the registry ($missing lack $VERSION:$late, attempt $i/$ATTEMPTS)"
+            echo "waiting for the registry ($missing not ready for $VERSION:$late)"
             sleep 20
           done
 

@@ -23,6 +23,8 @@ export interface ConnectOpened {
   home?: string | null;
   purpose: 'connect' | 'reconnect';
   providers: { key: string; name: string }[];
+  /** A developer's own server: the provider can send back only a browser on this computer. */
+  ownComputer?: boolean;
   /** The language of the reader's the server offers, which the page is drawn in. */
   language?: string;
   /** The words people changed for the page, in that language, and this server's languages. */

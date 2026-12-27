@@ -47,6 +47,10 @@ export async function recipientLocale(meta: MetaDb, userId: string | null): Prom
 
 /** Translator for one recipient, overrides included. */
 export async function translatorFor(meta: MetaDb, userId: string | null): Promise<I18nInstance> {
-  const locale = await recipientLocale(meta, userId);
+  return translatorIn(meta, await recipientLocale(meta, userId));
+}
+
+/** Translator for one language, overrides included. */
+export async function translatorIn(meta: MetaDb, locale: string): Promise<I18nInstance> {
   return createServerI18n({ locale, overrides: await loadOverrideMap(meta, locale) });
 }

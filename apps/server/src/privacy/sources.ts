@@ -67,7 +67,7 @@ import type { Row } from '../crud/mask.js';
 import type { LoggedOpen } from '../crud/read-log-door.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { ValidationFailedError } from '../errors.js';
-import { translatorFor } from '../i18n/server-i18n.js';
+import { translatorFor, translatorIn } from '../i18n/server-i18n.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { keyColumnOf, type DeclaredPeopleTable } from '../people/declared.js';
@@ -287,9 +287,9 @@ function confirmationRow(held: ConsentConfirmation): Record<string, unknown> {
   });
 }
 
-/** "Erased person", in the install's own language: what a name that may not be empty reads from now on. */
-export async function erasedNameOf(meta: MetaDb): Promise<string> {
-  const { t } = await translatorFor(meta, null);
+/** "Erased person", in the install's own language (or in `locale`): what a name that may not be empty reads from now on. */
+export async function erasedNameOf(meta: MetaDb, locale?: string): Promise<string> {
+  const { t } = locale === undefined ? await translatorFor(meta, null) : await translatorIn(meta, locale);
   return t('studio:privacy.erasedPerson', { defaultValue: 'Erased person' });
 }
 

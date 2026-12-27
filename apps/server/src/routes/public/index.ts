@@ -225,8 +225,7 @@ import {
 import { rememberLimits, deviceLabel, DEVICE_ROTATION_GRACE_MS, type RememberLimits } from '../../public-api/remember.js';
 import { generatePublicDeviceToken, generatePublicSessionToken, hashPublishableKey, parsePublicDeviceToken, hasVisitorReach, isPhoneAppKey, keyKindOf, openPublishableKey, refusesBrowserHeaders, servedToPages } from '../../public-api/keys.js';
 import type { RequestStats } from '../../public-api/stats.js';
-import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
-import { keyFits } from '../../crud/row-reached.js';
+import { fetchByPk, keyFits, parseRecordId, pkLabel } from '../../crud/records.js';
 import { sendsMisfit, tableRulesFor, unstorableText } from '../../crud/column-rules.js';
 import { quoteNights } from '../../crud/per-night.js';
 import { loadAppParts, partsOfOwner, withOpenDoors } from '../../rbac/app-parts.js';

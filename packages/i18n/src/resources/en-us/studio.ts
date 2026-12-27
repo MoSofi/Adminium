@@ -1111,6 +1111,8 @@ export default {
       "cancel": "Cancel",
       "confirm": "Update",
       "close": "Close",
+      "checking": "Checking {app} v{version} against your database",
+      "checkingBody": "This can take a few seconds. Nothing is changed until you say so.",
       "done": "{app} updated to v{version}",
       "missingColumns": "Missing: {tables}.",
       "accessSubtitle": "Check what this version lets the app’s customers do.",
@@ -5887,6 +5889,28 @@ export default {
     }
   },
   "privacy": {
+    "textsLeft": {
+      "title": "Texts that may be left from removed people",
+      "sub": "These rows have no details left, but a text Adminium worked out from them still says something. It may be from a removed person, or a customer who was written down with a full name only. Adminium can’t tell, so it changes none of them by itself.",
+      "looking": "Adminium is looking through a database right now. Come back in a few minutes.",
+      "all": "Choose all rows shown",
+      "row": "{table}, row {key}",
+      "rowIn": "{table}, row {key} · {database}",
+      "toEmpty": "(would be empty)",
+      "toText": "(would be “{text}”)",
+      "tooMany": "{count, plural, one {# more was found.} other {# more were found.}} The list holds 500 for each database; the privacy guide says how to find the rest.",
+      "next": "{count, plural, one {# more follows} other {# more follow}} once these are decided.",
+      "keep": "They are right, take them off the list",
+      "empty": "Empty the chosen texts…",
+      "askTitle": "Empty the texts on {count, plural, one {# row} other {# rows}}?",
+      "askBody": "This can’t be undone. The texts go from the rows and from the activity log. If one of them is a customer’s name, that name is lost.",
+      "cancel": "Cancel",
+      "confirm": "Empty them for good",
+      "emptied": "Texts emptied on {count, plural, one {# row} other {# rows}}",
+      "taken": "{count, plural, one {# row} other {# rows}} taken off the list",
+      "kept": "{count, plural, one {# row was} other {# rows were}} left as they are: on hold, changed meanwhile, or refused by the database.",
+      "failed": "Nothing was changed. Try again."
+    },
     "erasedPerson": "Erased person",
     "removedAtRequest": "[Removed at the customer's request]",
     "notice": {

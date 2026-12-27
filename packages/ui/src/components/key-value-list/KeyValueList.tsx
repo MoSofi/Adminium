@@ -11,18 +11,20 @@ export interface KeyValueRowProps extends Omit<ComponentPropsWithRef<'div'>, 'ch
   children?: ReactNode;
   /** Render the value in JetBrains Mono (ids, hosts, amounts). */
   mono?: boolean | undefined;
+  /** The value always reads whole and a long label wraps ("Messages from customers", "0 rows"); otherwise the label stays whole and the value is cut. */
+  wholeValue?: boolean | undefined;
 }
 
 /** One divider row: muted label at the start, emphasized value at the end. */
-export function KeyValueRow({ label, mono = false, className, children, ...props }: KeyValueRowProps) {
+export function KeyValueRow({ label, mono = false, wholeValue = false, className, children, ...props }: KeyValueRowProps) {
   return (
     <div
       data-part="key-value-row"
       className={cn('flex items-center justify-between gap-4 px-4 py-2.5', className)}
       {...props}
     >
-      <span className="shrink-0 text-body-sm text-fg-muted">{label}</span>
-      <span className="min-w-0 truncate text-end text-body-sm font-semibold text-fg">
+      <span className={cn('text-body-sm text-fg-muted', wholeValue ? 'min-w-0 [overflow-wrap:anywhere]' : 'shrink-0')}>{label}</span>
+      <span className={cn('text-end text-body-sm font-semibold text-fg', wholeValue ? 'shrink-0 whitespace-nowrap' : 'min-w-0 truncate')}>
         {mono ? <MonoText>{children}</MonoText> : children}
       </span>
     </div>

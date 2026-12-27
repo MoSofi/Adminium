@@ -37,7 +37,10 @@
  * rather than swallowed.
  */
 
-import type { Dialect } from '@adminium/engine';
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+import type { DatabaseModel, Dialect } from '@adminium/engine';
+import type { DatabaseAdapter } from '@adminium/engine/adapter';
 import { manifestsRepo, type MetaDb } from '@adminium/meta';
 import { sql } from 'kysely';
 import type { AddOnManifest, InstallPlan, Manifest, RequiredTable } from '@adminium/manifest';
@@ -234,24 +237,58 @@ export async function snapshotIndexNames(meta: SchemaTargetCoreDeps['meta'], con
   }
 }
 
+/** The catalogues read so far by one check ({@link sharingCatalogues}), whole, by connection. */
+const CATALOGUES = new AsyncLocalStorage<Map<string, Promise<{ model: DatabaseModel; dialect: DatabaseAdapter<'introspect'>['dialect'] }>>>();
+
+/**
+ * Runs a check that only READS, asking each database for its catalogue once.
+ * An app's plan and the plan of every add-on it names each read it again,
+ * which on a MySQL database of many tables is a second or more a time. Never
+ * around anything that changes a table: what follows would plan on the
+ * database as it was.
+ */
+export function sharingCatalogues<T>(run: () => Promise<T>): Promise<T> {
+  return CATALOGUES.run(new Map(), run);
+}
+
+async function catalogueOf(deps: SchemaTargetCoreDeps, connectionId: string): Promise<{ model: DatabaseModel; dialect: DatabaseAdapter<'introspect'>['dialect'] }> {
+  const adapter = await deps.manager.introspectAdapter(connectionId);
+  try {
+    const model = await adapter.introspect({ collectRowEstimates: false, collectActivityStats: false });
+    return { model, dialect: adapter.dialect };
+  } finally {
+    await adapter.close().catch(() => undefined);
+  }
+}
+
 export async function readLiveTables(
   deps: SchemaTargetCoreDeps,
   connectionId: string,
   names: ReadonlySet<string>,
 ): Promise<LiveTables> {
-  const adapter = await deps.manager.introspectAdapter(connectionId);
-  let model;
   const folded = new Set([...names].map((name) => name.toLowerCase()));
-  const foldsCase = adapter.dialect !== 'postgres';
-  try {
-    if (names.size === 0) return { tables: [], dialect: adapter.dialect, indexNames: await snapshotIndexNames(deps.meta, connectionId) };
-    model = await adapter.introspect({
-      tableFilter: (table) => names.has(table.name) || names.has(`${table.schema}.${table.name}`) || (foldsCase && folded.has(table.name.toLowerCase())),
-      collectRowEstimates: false,
-      collectActivityStats: false,
-    });
-  } finally {
-    await adapter.close().catch(() => undefined);
+  const shared = CATALOGUES.getStore();
+  let model: DatabaseModel;
+  let foldsCase: boolean;
+  if (shared !== undefined && names.size > 0) {
+    let whole = shared.get(connectionId);
+    if (whole === undefined) shared.set(connectionId, (whole = catalogueOf(deps, connectionId)));
+    const read = await whole;
+    model = read.model;
+    foldsCase = read.dialect !== 'postgres';
+  } else {
+    const adapter = await deps.manager.introspectAdapter(connectionId);
+    foldsCase = adapter.dialect !== 'postgres';
+    try {
+      if (names.size === 0) return { tables: [], dialect: adapter.dialect, indexNames: await snapshotIndexNames(deps.meta, connectionId) };
+      model = await adapter.introspect({
+        tableFilter: (table) => names.has(table.name) || names.has(`${table.schema}.${table.name}`) || (foldsCase && folded.has(table.name.toLowerCase())),
+        collectRowEstimates: false,
+        collectActivityStats: false,
+      });
+    } finally {
+      await adapter.close().catch(() => undefined);
+    }
   }
   /** Each table read, under the string it was asked for by: its name, or its schema and name. */
   const byName = new Map<string, (typeof model.tables)[number]>();

@@ -1101,6 +1101,8 @@
       "cancel": "Zrušit",
       "confirm": "Aktualizovat",
       "close": "Zavřít",
+      "checking": "Kontroluje se {app} v{version} proti vaší databázi",
+      "checkingBody": "Může to trvat několik sekund. Dokud to nepotvrdíte, nic se nezmění.",
       "done": "{app} aktualizováno na v{version}",
       "missingColumns": "Chybí: {tables}.",
       "accessSubtitle": "Zkontrolujte, co tato verze umožní zákazníkům aplikace.",
@@ -5877,6 +5879,28 @@
     }
   },
   "privacy": {
+    "textsLeft": {
+      "title": "Texty, které mohly zůstat po odebraných osobách",
+      "sub": "V těchto řádcích už nejsou žádné údaje, ale text, který z nich Adminium vytvořilo, stále něco říká. Může být po odebrané osobě, nebo po zákazníkovi zapsaném jen celým jménem. Adminium to nepozná, a proto samo žádný nezmění.",
+      "looking": "Adminium právě prochází databázi. Vraťte se za pár minut.",
+      "all": "Vybrat všechny zobrazené řádky",
+      "row": "{table}, řádek {key}",
+      "rowIn": "{table}, řádek {key} · {database}",
+      "toEmpty": "(byl by prázdný)",
+      "toText": "(bylo by „{text}“)",
+      "tooMany": "{count, plural, one {Nalezen byl ještě # další.} few {Nalezeny byly ještě # další.} many {Nalezeno bylo ještě # dalšího.} other {Nalezeno bylo ještě # dalších.}} Seznam pojme 500 na každou databázi; jak najít zbytek, popisuje průvodce ochranou soukromí.",
+      "next": "{count, plural, one {# další následuje} few {# další následují} many {# dalšího následuje} other {# dalších následuje}}, až o těchto rozhodnete.",
+      "keep": "Jsou správně, odebrat ze seznamu",
+      "empty": "Vyprázdnit vybrané texty…",
+      "askTitle": "Vyprázdnit texty v {count, plural, one {# řádku} few {# řádcích} many {# řádku} other {# řádcích}}?",
+      "askBody": "Tuto akci nelze vrátit. Texty zmizí z řádků i ze záznamu aktivit. Pokud je některý z nich jménem zákazníka, bude toto jméno ztraceno.",
+      "cancel": "Zrušit",
+      "confirm": "Nadobro vyprázdnit",
+      "emptied": "Texty vyprázdněny v {count, plural, one {# řádku} few {# řádcích} many {# řádku} other {# řádcích}}",
+      "taken": "{count, plural, one {# řádek odebrán} few {# řádky odebrány} many {# řádku odebráno} other {# řádků odebráno}} ze seznamu",
+      "kept": "{count, plural, one {# řádek zůstal} few {# řádky zůstaly} many {# řádku zůstalo} other {# řádků zůstalo}} beze změny: pozastaveno, mezitím změněno nebo odmítnuto databází.",
+      "failed": "Nic se nezměnilo. Zkuste to znovu."
+    },
     "erasedPerson": "Vymazaná osoba",
     "removedAtRequest": "[Odstraněno na žádost zákazníka]",
     "notice": {

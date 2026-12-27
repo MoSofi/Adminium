@@ -1101,6 +1101,8 @@
       "cancel": "Annuler",
       "confirm": "Mettre à jour",
       "close": "Fermer",
+      "checking": "Vérification de {app} v{version} avec votre base de données",
+      "checkingBody": "Cela peut prendre quelques secondes. Rien n’est modifié sans votre accord.",
       "done": "{app} mise à jour vers v{version}",
       "missingColumns": "Manquant : {tables}.",
       "accessSubtitle": "Vérifiez ce que cette version permet aux clients de l’application.",
@@ -5877,6 +5879,28 @@
     }
   },
   "privacy": {
+    "textsLeft": {
+      "title": "Textes peut-être restés de personnes supprimées",
+      "sub": "Ces lignes n’ont plus de coordonnées, mais un texte qu’Adminium en avait tiré dit encore quelque chose. Il peut venir d’une personne supprimée, ou d’un client noté avec son seul nom complet. Adminium ne peut pas le savoir et n’en modifie donc aucune de lui-même.",
+      "looking": "Adminium parcourt une base de données en ce moment. Revenez dans quelques minutes.",
+      "all": "Choisir toutes les lignes affichées",
+      "row": "{table}, ligne {key}",
+      "rowIn": "{table}, ligne {key} · {database}",
+      "toEmpty": "(serait vide)",
+      "toText": "(serait « {text} »)",
+      "tooMany": "{count, plural, one {# autre a été trouvée.} other {# autres ont été trouvées.}} La liste en contient 500 par base de données ; le guide sur la confidentialité explique comment trouver les autres.",
+      "next": "{count, plural, one {# autre suivra} other {# autres suivront}} une fois celles-ci traitées.",
+      "keep": "Ils sont corrects, les retirer de la liste",
+      "empty": "Vider les textes choisis…",
+      "askTitle": "Vider les textes de {count, plural, one {# ligne} other {# lignes}} ?",
+      "askBody": "Cette action est irréversible. Les textes disparaissent des lignes et du journal d’activité. Si l’un d’eux est le nom d’un client, ce nom est perdu.",
+      "cancel": "Annuler",
+      "confirm": "Vider définitivement",
+      "emptied": "Textes vidés dans {count, plural, one {# ligne} other {# lignes}}",
+      "taken": "{count, plural, one {# ligne retirée} other {# lignes retirées}} de la liste",
+      "kept": "{count, plural, one {# ligne est restée inchangée} other {# lignes sont restées inchangées}} : bloquées, modifiées entre-temps ou refusées par la base de données.",
+      "failed": "Rien n’a été modifié. Réessayez."
+    },
     "erasedPerson": "Personne effacée",
     "removedAtRequest": "[Supprimé à la demande du client]",
     "notice": {

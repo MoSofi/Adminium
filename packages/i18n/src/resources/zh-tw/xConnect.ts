@@ -22,6 +22,7 @@ export default {
   "will3": "只讀取「忙碌」，絕不讀取活動名稱。",
   "button": "使用 {provider} 連結",
   "signInOne": "{provider} 會請您在其自己的頁面上登入。{business} 絕不會看到您的密碼。",
+  "ownComputer": "這是此電腦上的測試伺服器。只有在此電腦上的瀏覽器中才能登入。",
   "signInMany": "{providers} 會請您在其自己的頁面上登入。{business} 絕不會看到您的密碼。",
   "or": " 或 ",
   "worksOnce": "此連結可使用一次。",

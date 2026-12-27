@@ -8,8 +8,6 @@ import {
   DrawerHeader,
   EmptyState,
   IconButton,
-  KeyValueList,
-  KeyValueRow,
   MonoText,
   SearchInput,
   Spinner,
@@ -42,6 +40,7 @@ import { LinkFilterChips, type PageCrudLinkFilter } from './filters/LinkFilterCh
 import { optionsForColumn, withFactChoices } from './field-mapping.js';
 import type { ColumnFacts, ListOptionsResolver } from './field-mapping.js';
 import { fieldMessagesOf } from './field-issues.js';
+import { DeleteConsequences } from './DeleteConsequences.js';
 import { DELETE_REASON_MAX, isDeletePreview, PageSettingsChangedError } from './crud-api.js';
 import { isPictureBlock } from '../../page-config/picture-kinds.js';
 import type {
@@ -1638,19 +1637,7 @@ function PageCrudPage({
           ) : deleteTarget.references.length === 0 ? (
             t('ui:templates.crud.deleteNoReferences', 'This row has no inbound references.')
           ) : (
-            <div className="flex flex-col gap-2">
-              <span>{t('ui:templates.crud.deleteConsequencesIntro', 'Deleting this row also affects:')}</span>
-              <KeyValueList data-part="delete-consequences">
-                {deleteTarget.references.map((reference) => (
-                  <KeyValueRow key={reference.relationId} label={`${reference.table}.${reference.column}`} mono>
-                    {t('ui:templates.crud.referenceRows', '{count, plural, one {{n} row} other {{n} rows}}', {
-                      count: reference.count,
-                      n: String(reference.count),
-                    })}
-                  </KeyValueRow>
-                ))}
-              </KeyValueList>
-            </div>
+            <DeleteConsequences references={deleteTarget.references} />
           )
         }
         confirmWord={deleteTarget === null ? '' : displayValueOf(columns, deleteTarget.record)}

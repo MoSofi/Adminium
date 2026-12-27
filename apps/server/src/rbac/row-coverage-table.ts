@@ -988,6 +988,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/privacy/staff/erase': rows('system', 'A staff person erased in place under the privacy action, as the system: every row whose identity column names their account, past every role\'s table and row limits.'),
   'POST /api/v1/privacy/staff/exports': rows('system', 'A staff person\'s rows by the account they are, read whole under the privacy action, past every role\'s table and row limits, into an export of what is held about them.'),
   'POST /api/v1/privacy/erase': rows('system', 'The people picked erased in place under the privacy action, as the system: every row of theirs on every people table, their declared copies and their outbox mail, past every role\'s table and row limits (a role\'s reach would stop it half-way).'),
+  'GET /api/v1/privacy/texts-left': rows('system', 'Rows whose person has no details left while a text worked out from them says more, read under the privacy action past every role\'s table and row limits, within the apps the privacy scope reaches; answers those texts, the table and the key.'),
+  'POST /api/v1/privacy/texts-left': rows('system', 'The chosen rows of that list, their texts worked out again under the privacy action, as the system, as an erasure does; answers counts only.'),
   'GET /api/v1/privacy/reach': noRows('Whether visitors can reach the public pages: settings and the request, no source row.'),
   'GET /api/v1/forms/mail': noRows('Whether mail a stranger causes through a form goes: two settings, no source row.'),
   'GET /api/v1/forms/status': noRows('What a forms builder shows: settings, the listed websites, role names and the apps that ask health questions; the forms grant is asked of the table, no source row is read.'),

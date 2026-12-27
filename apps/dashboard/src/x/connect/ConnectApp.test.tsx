@@ -60,6 +60,17 @@ afterEach(() => {
 });
 
 describe('the address', () => {
+  it('says on a developer’s own server that the sign-in works on this computer alone, and nowhere else says it', async () => {
+    replies = { open: [{ status: 200, body: { ...LINK, ownComputer: true } }, { status: 200, body: LINK }] };
+    await draw(`/x/connect#${TOKEN}`);
+    expect(await screen.findByText('This is a test server on this computer. The sign-in works only in a browser on this computer.')).toBeTruthy();
+    cleanup();
+    replies = { open: [{ status: 200, body: LINK }, { status: 200, body: LINK }] };
+    await draw(`/x/connect#${TOKEN}`);
+    await screen.findByRole('button', { name: 'Connect with Google' });
+    expect(screen.queryByText(/test server on this computer/)).toBeNull();
+  });
+
   it('is the connect page, on both its paths and nowhere else', () => {
     expect(routeOf('/x/connect', '').kind).toBe('connect');
     expect(routeOf('/x/connect/back', '').kind).toBe('connect');

@@ -243,8 +243,7 @@ describe('PageCrud template', () => {
       expect(api.remove).toHaveBeenCalledWith('1', { dryRun: true });
     });
     // consequence list from the server counts
-    expect(await screen.findByText('public.orders.customer_id')).toBeDefined();
-    expect(screen.getByText('3 rows')).toBeDefined();
+    await waitFor(() => expect(document.querySelector('[data-part="delete-consequences"]')?.textContent).toBe('Orders3 rows'));
 
     // the confirm modal is the dialog carrying the type-to-confirm input
     const confirmInput = document.querySelector('[data-part="confirm-input"]') as HTMLInputElement;

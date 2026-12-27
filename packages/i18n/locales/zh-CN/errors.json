@@ -6,6 +6,7 @@
   "NOT_FOUND": "该资源不存在或已被移除。",
   "CONFLICT": "该更改与当前状态冲突。请刷新后重试。",
   "ONE_ROW_TABLE": "此表保存应用的设置：只有一行。请编辑这一行。",
+  "BINLOG_STATEMENT": "MySQL 服务器按语句记录二进制日志（binlog_format=STATEMENT），此次保存无法以这种方式执行，因此未保存任何内容。负责数据库的人可以在服务器配置文件中或用 SET GLOBAL 将 binlog_format 设为 ROW，然后重启 Adminium。",
   "UNIQUE_VIOLATION": "该值已被使用。",
   "VALIDATION_FAILED": "部分字段需要修改后才能保存。",
   "RATE_LIMITED": "请求过多——请稍等片刻再试。",

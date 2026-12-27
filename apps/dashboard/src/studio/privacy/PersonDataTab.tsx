@@ -23,6 +23,9 @@
  *    (`StaffPersonCard.tsx`, its own chunk): the same download, and an erase
  *    by the account.
  *
+ *  - Under it all, only while there is something to decide: the texts that may
+ *    be left from people removed earlier (`TextsLeftCard.tsx`).
+ *
  * The address or number typed is held in this tab's state alone: it goes to the
  * server in request bodies, never in the page's address, a query key or a
  * log line.
@@ -72,6 +75,7 @@ import { useAppToasts } from '../../pages/toasts.js';
 import { AuditLink } from './AuditLink.js';
 import { EraseDialog, StaysList, type EraseSubject } from './EraseDialog.js';
 import { isStaffAddress, listed, listOf, lockedWords, noName, peopleChanged, peopleChangedWords, sourceLabel, staffAddressWords, type AppNames } from './privacyWords.js';
+import { TextsLeftCard } from './TextsLeftCard.js';
 import { appNamesQuery, PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPeople, finishErasure, privacyExportsQuery, requestExport, type Asked, type EraseResult, type Hold, type PeopleFound, type PersonLine, type PrivacyExport, type SourceKind } from './privacyApi.js';
 
 const ICONS: Record<SourceKind, LucideIcon> = {
@@ -342,6 +346,8 @@ export function PersonDataTab(): ReactNode {
       ) : null}
 
       <Downloads />
+
+      <TextsLeftCard />
 
       {erasing !== null ? (
         <EraseDialog

@@ -22,6 +22,7 @@ export default {
   "will3": "只读取“忙碌”，绝不读取事件名称。",
   "button": "使用 {provider} 连接",
   "signInOne": "{provider} 会请您在其自己的页面上登录。{business} 绝不会看到您的密码。",
+  "ownComputer": "这是此计算机上的测试服务器。只有在此计算机上的浏览器中才能登录。",
   "signInMany": "{providers} 会请您在其自己的页面上登录。{business} 绝不会看到您的密码。",
   "or": " 或 ",
   "worksOnce": "此链接可使用一次。",

@@ -16,6 +16,7 @@ export default {
   "NOT_FOUND": "Tento zdroj neexistuje nebo byl odstraněn.",
   "CONFLICT": "Tato změna je v konfliktu s aktuálním stavem. Obnovte stránku a zkuste to znovu.",
   "ONE_ROW_TABLE": "Tato tabulka obsahuje nastavení aplikace: má jen jeden řádek. Upravte tento řádek.",
+  "BINLOG_STATEMENT": "Server MySQL vede binární log po příkazech (binlog_format=STATEMENT) a takto toto uložení nemůže proběhnout. Nic se neuložilo. Správce databáze může nastavit binlog_format na ROW v konfiguračním souboru serveru nebo příkazem SET GLOBAL. Potom Adminium restartujte.",
   "UNIQUE_VIOLATION": "Tato hodnota se již používá.",
   "VALIDATION_FAILED": "Některá pole vyžadují úpravu, než bude možné uložit.",
   "RATE_LIMITED": "Příliš mnoho požadavků — chvíli počkejte a zkuste to znovu.",

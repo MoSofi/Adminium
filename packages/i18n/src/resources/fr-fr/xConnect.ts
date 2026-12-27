@@ -22,6 +22,7 @@ export default {
   "will3": "Seul « occupé » est lu, jamais le nom d’un événement.",
   "button": "Se connecter avec {provider}",
   "signInOne": "{provider} vous demande de vous connecter sur sa propre page. {business} ne voit jamais votre mot de passe.",
+  "ownComputer": "Ceci est un serveur de test sur cet ordinateur. La connexion ne fonctionne que dans un navigateur de cet ordinateur.",
   "signInMany": "{providers} vous demande de vous connecter sur sa propre page. {business} ne voit jamais votre mot de passe.",
   "or": " ou ",
   "worksOnce": "Ce lien fonctionne une fois.",

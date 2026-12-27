@@ -297,4 +297,45 @@ describe.each(LEGS)('the publish seal of a landing page — %s', (dialect, avail
       expect(await h.rows(`SELECT id FROM ${pages} WHERE slug = '${slug}' AND state = 'live'`)).toHaveLength(1);
     }
   });
+
+  /** Two saves at once, a few times over: how often both left a page live at the address. */
+  const twiceLive = async (name: string, each: (slug: string) => Promise<Promise<{ statusCode: number; body: string }>[]>): Promise<number> => {
+    let twice = 0;
+    for (let round = 0; round < 12; round += 1) {
+      const slug = `${name}-${String(round)}`;
+      const results = await Promise.all(await each(slug));
+      for (const res of results.filter((one) => one.statusCode !== 200)) expect([res.statusCode, reason(res)], res.body).toEqual([422, 'landing-slug']);
+      if ((await h.rows(`SELECT id FROM ${pages} WHERE slug = '${slug}' AND state = 'live'`)).length > 1) twice += 1;
+    }
+    return twice;
+  };
+  const bulk = (ids: number[], values: Doc) => as('pat', 'POST', `/api/v1/data/${h.connectionId}/${pagesId}/bulk`, { action: 'update', ids, values });
+
+  it.skipIf(!available)('judges a publish by the address the page has by then: a draft renamed to a live page\'s address by one, published by another', async () => {
+    const twice = await twiceLive('renamed', async (slug) => {
+      const [a, b] = [await draft(slug), await draft(`${slug}-b`)];
+      expect((await change('pat', a, { state: 'live', published: CLEAN })).statusCode).toBe(200);
+      return [change('pat', b, { slug }), change('pat', b, { state: 'live', published: CLEAN })];
+    });
+    expect(twice).toBe(0);
+  });
+
+  it.skipIf(!available)('holds a bulk publish to the address as a plain one: beside it, and for two pages of its own', async () => {
+    const twice = await twiceLive('bulk', async (slug) => {
+      const [a, b] = [await draft(`${slug}-a`), await draft(`${slug}-b`)];
+      return [bulk([a], { slug, state: 'live', published: CLEAN }), change('pat', b, { slug, state: 'live', published: CLEAN })];
+    });
+    expect(twice).toBe(0);
+    const res = await bulk([await draft('both-a'), await draft('both-b')], { slug: 'both', state: 'live', published: CLEAN });
+    expect([res.statusCode, reason(res)], res.body).toEqual([422, 'landing-slug']);
+    expect(await h.rows(`SELECT id FROM ${pages} WHERE slug = 'both'`)).toEqual([]);
+  });
+
+  it.skipIf(!available)('does not let the assistant move a live page to an address another page has', async () => {
+    const [a, b] = [await draft('milo-a'), await draft('milo-b')];
+    for (const key of [a, b]) expect((await change('pat', key, { state: 'live', published: CLEAN })).statusCode).toBe(200);
+    const res = await viaAssistant('pat', 'row.change', { recordId: String(b) }, { values: { slug: 'milo-a' } });
+    expect([res.status, (res.body as Doc).error?.details?.reason], JSON.stringify(res.body)).toEqual([422, 'landing-slug']);
+    expect((await row(b))['slug']).toBe('milo-b');
+  });
 });

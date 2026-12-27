@@ -175,7 +175,7 @@ export function useAppAcquisition() {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<{ title: string; pct: number; message: string | null } | null>(
+  const [progress, setProgress] = useState<{ title: string; /** Null while nobody can say how far it is. */ pct: number | null; message: string | null } | null>(
     null,
   );
   const [vetoed, setVetoed] = useState(false);
@@ -233,6 +233,20 @@ export function useAppAcquisition() {
     });
   };
 
+  /** An update's check against the app's database, said while it runs: on a database of many tables it takes seconds. */
+  const checkUpdate = async (app: InstalledApp & { connectionId: string }, to: string): Promise<AppInstallPlan> => {
+    setProgress({
+      title: t('studio:hostedApps.update.checking', 'Checking {app} v{version} against your database', { app: app.name ?? app.key, version: to }),
+      pct: null,
+      message: t('studio:hostedApps.update.checkingBody', 'This can take a few seconds. Nothing is changed until you say so.'),
+    });
+    try {
+      return (await planApp({ key: app.key, version: to, connectionId: app.connectionId })).plan;
+    } finally {
+      setProgress(null);
+    }
+  };
+
   const applyUpdate = async (key: string, checked?: UpdateChecked, connectionId: string | null = null): Promise<void> => {
     let result;
     try {
@@ -278,7 +292,7 @@ export function useAppAcquisition() {
       );
     }
     if (app.connectionId !== null) {
-      const { plan } = await planApp({ key: app.key, version: to, connectionId: app.connectionId });
+      const plan = await checkUpdate({ ...app, connectionId: app.connectionId }, to);
       /*
        * A server that checks with the install's context: the new version's
        * tables are shown the way the install wizard shows them, and a new
@@ -417,9 +431,9 @@ export function useAppAcquisition() {
         if (pending === undefined) return;
         const details: UpdateStoppedDetails = { stage: pending.stage ?? '', from: pending.from, to: pending.to, cause: '' };
         if (app.connectionId !== null) {
-          const checked = await planApp({ key: app.key, version: pending.to, connectionId: app.connectionId }).catch(() => null);
+          const checked = await checkUpdate({ ...app, connectionId: app.connectionId }, pending.to).catch(() => null);
           if (checked !== null) {
-            setConsent({ key: app.key, to: pending.to, plan: checked.plan, connectionId: app.connectionId, stopped: details, ...copyNamed(app) });
+            setConsent({ key: app.key, to: pending.to, plan: checked, connectionId: app.connectionId, stopped: details, ...copyNamed(app) });
             return;
           }
         }
@@ -492,13 +506,13 @@ export function AppAcquisitionAlerts({
         </Alert>
       ) : null}
       {!mine || state.progress === null ? null : (
-        <Alert tone="info" title={state.progress.title}>
+        <Alert ref={revealOnMount} role="status" tone="info" title={state.progress.title}>
           {state.progress.message ??
             t(
               'studio:hostedApps.job.body',
               'Fetching and verifying. Nothing is installed or changed until you say so.',
             )}{' '}
-          <strong>{`${String(Math.round(state.progress.pct))}%`}</strong>
+          {state.progress.pct === null ? <Spinner size="sm" className="inline-block align-middle" /> : <strong>{`${String(Math.round(state.progress.pct))}%`}</strong>}
         </Alert>
       )}
       {!mine || state.stopped === null ? null : (

@@ -95,6 +95,7 @@ function stub(): Call[] {
       }
       if (url === '/api/v1/privacy/staff/exports') return ok({ data: { id: 'pex_1', status: 'processing', counts: null, createdAt: Date.now(), completedAt: null, expiresAt: null, jobId: 'job_1' } }, 202);
       if (url === '/api/v1/privacy/exports') return ok({ data: [] });
+      if (url === '/api/v1/privacy/texts-left') return ok({ data: { looking: false, total: 0, more: 0, rows: [] } });
       return ok({ data: [] });
     }),
   );
