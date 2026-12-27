@@ -113,11 +113,15 @@ export function booksRepo(meta: MetaDb) {
   }
 
   return {
-    async matches(channelId: string): Promise<BooksMatchRow[]> {
-      return db.selectFrom('adminium_books_matches').select(['line', 'account', 'taxCode', 'rateBp']).where('channelId', '=', channelId).orderBy('line').execute();
+    async matches(channelId: string): Promise<(BooksMatchRow & { setAt: number })[]> {
+      const rows = await db.selectFrom('adminium_books_matches').select(['line', 'account', 'taxCode', 'rateBp', 'setAt']).where('channelId', '=', channelId).orderBy('line').execute();
+      return rows.map((row) => ({ ...row, setAt: Number(row.setAt) }));
     },
 
+    /** Said again as it was, it is as old as before. */
     async setMatch(channelId: string, match: BooksMatchRow, by: string, at: number): Promise<void> {
+      const was = await db.selectFrom('adminium_books_matches').select(['account', 'taxCode', 'rateBp']).where('channelId', '=', channelId).where('line', '=', match.line).executeTakeFirst();
+      if (was !== undefined && was.account === match.account && was.taxCode === match.taxCode && was.rateBp === (match.rateBp ?? null)) return;
       const to = { account: match.account, taxCode: match.taxCode, rateBp: match.rateBp ?? null, setBy: by, setAt: at };
       await put(
         () => db.updateTable('adminium_books_matches').set(to).where('channelId', '=', channelId).where('line', '=', match.line).executeTakeFirst(),

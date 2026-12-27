@@ -1,5 +1,5 @@
 ---
-'adminium': minor
+'@adminium/server': patch
 ---
 
-The role "Bookkeeper" alone now opens the pages of every accounting add-on, and nothing else of the dashboard. Before, those pages also needed a right for each page.
+The role "Bookkeeper" alone opens the pages of every accounting add-on, and nothing else of the dashboard. Before, it also needed a right for each page.

@@ -141,7 +141,8 @@ export default {
       "endsByItself": "Cet arrêt prend fin tout seul dès que sa cause disparaît. Vous n’avez rien à faire.",
       "stuck": "Cette écriture ne peut pas partir ainsi. Ouvrez-la pour voir ce qui ne va pas et que faire.",
       "cannot": "Ce n’est pas possible avec cette écriture. Rechargez-la et regardez de nouveau.",
-      "goesByItself": "Il n’y a rien à régler à la main ici. Cela part tout seul dans la comptabilité, ou attend votre accord."
+      "goesByItself": "Il n’y a rien à régler à la main ici. Cela part tout seul dans la comptabilité, ou attend votre accord.",
+      "seenInComparison": "Ceci a été modifié dans l’application, pas dans le service de comptabilité. Ouvrez la comparaison du mois et marquez-le comme vu à cet endroit."
     },
     "stuck": {
       "noMatch": "Aucun compte n’est choisi pour « {line} ». Choisissez-en un sous Comptes, et {number} continuera.",
@@ -205,7 +206,8 @@ export default {
       "beforeStart": "Cela date d’avant votre premier jour ici. Rien n’est envoyé, car c’est à vous de le saisir.",
       "opening": "C’est ce qui restait ouvert la veille de votre premier jour. Cela sert seulement à comparer et n’est jamais envoyé.",
       "nothing": "Le total est nul. Il n’y a rien à envoyer.",
-      "less": "Cela a été rendu avant votre premier jour. C’est seulement conservé ici et jamais envoyé."
+      "less": "Cela a été rendu avant votre premier jour. C’est seulement conservé ici et jamais envoyé.",
+      "nothingOpen": "Rien n’était ouvert la veille au soir de votre premier jour. Il n’y a rien à faire."
     },
     "line": {
       "atRate": "{line} à {rate}",

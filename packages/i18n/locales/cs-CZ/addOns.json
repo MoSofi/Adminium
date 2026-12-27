@@ -131,7 +131,8 @@
       "endsByItself": "Toto zastavení skončí samo, jakmile zmizí jeho příčina. Nemusíte nic dělat.",
       "stuck": "Takto záznam odejít nemůže. Otevřete ho a uvidíte, co je špatně a co dělat.",
       "cannot": "S tímto záznamem to nejde. Načtěte ho znovu a podívejte se ještě jednou.",
-      "goesByItself": "Tady není co vyřizovat ručně. Jde to do účetnictví samo, nebo to čeká na váš souhlas."
+      "goesByItself": "Tady není co vyřizovat ručně. Jde to do účetnictví samo, nebo to čeká na váš souhlas.",
+      "seenInComparison": "Tohle se změnilo v aplikaci, ne v účetní službě. Otevřete porovnání daného měsíce a označte to jako viděné tam."
     },
     "stuck": {
       "noMatch": "Pro „{line}“ není vybraný účet. Vyberte ho v části Účty a {number} půjde dál.",
@@ -195,7 +196,8 @@
       "beforeStart": "Je to z doby před vaším prvním dnem tady. Neposílá se to, protože to zadáváte vy.",
       "opening": "Tohle bylo otevřené večer před vaším prvním dnem. Slouží to jen k porovnání a nikdy se to neposílá.",
       "nothing": "Všechno vychází na nulu. Není co poslat.",
-      "less": "Tohle se vrátilo před vaším prvním dnem. Je to tu jen uložené a nikdy se to neposílá."
+      "less": "Tohle se vrátilo před vaším prvním dnem. Je to tu jen uložené a nikdy se to neposílá.",
+      "nothingOpen": "Večer před vaším prvním dnem nebylo nic otevřené. Není co dělat."
     },
     "line": {
       "atRate": "{line} se sazbou {rate}",

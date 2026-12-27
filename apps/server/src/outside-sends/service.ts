@@ -42,6 +42,7 @@ import {
   type MetaDb,
   type OUTSIDE_PASSING_HOLDS,
   type OutsideChannel,
+  type OutsideDrift,
   type OutsideFigures,
   type OutsideHold,
   type OutsideMove,
@@ -169,8 +170,10 @@ export type Drafted =
       never?: string;
       /** Older than the start, and in the books already: looked for by its number, and never created. */
       lookOnly?: boolean;
+      /** What a person is shown of it besides. No yes is given to it, and it is stored nowhere. */
+      shown?: unknown;
     }
-  | { ok: false; why: 'stuck'; code: AppStuck; part?: string | null; ref?: string | null; about: SendAbout; parts: readonly OutsidePart[]; rows?: readonly NamedRow[] }
+  | { ok: false; why: 'stuck'; code: AppStuck; part?: string | null; ref?: string | null; about: SendAbout; parts: readonly OutsidePart[]; rows?: readonly NamedRow[]; shown?: unknown }
   /** Its rows are not there any more, or no longer something to send. */
   | { ok: false; why: 'gone' }
   /** The owner's switch for it is off: it waits, and a new one is not written down. */
@@ -190,6 +193,8 @@ export interface HeldOutside {
   mark: string | null;
   who: string | null;
   version: string | null;
+  /** Its page there, for a person to open. Null or left out: the place names none. */
+  link?: string | null;
 }
 
 /**
@@ -337,6 +342,9 @@ export function channelMarkOf(instanceId: string, kind: string, remoteKey: strin
   return [...createHash('sha256').update(stable([instanceId, kind, remoteKey])).digest().subarray(0, 4)].map((byte) => letters[byte % letters.length]!).join('');
 }
 
+/** Why one waits, as it is written down: the orders to blame by their numbers. */
+const stuckOf = (drafted: Extract<Drafted, { why: 'stuck' }>): OutsideStuck => ({ code: drafted.code, part: drafted.part ?? null, ref: drafted.ref ?? null, names: drafted.rows?.map((one) => one.label) });
+
 /** What the outside document carries. The same for the same source, for ever. */
 export function sendMarkOf(channelMark: string, ref: SourceRef): string {
   return `${channelMark}${sha(stable([ref.kind, ref.source])).slice(0, 20).toUpperCase()}`;
@@ -357,14 +365,14 @@ function differenceOf(held: HeldOutside, want: OutsideFigures | OutsideSend): 'n
   return null;
 }
 
-type Verdict = { is: 'absent' } | { is: 'ours'; held: HeldOutside } | { is: 'wrong'; code: string; part?: string; remoteId?: string; remoteVersion?: string | null; ref?: string };
+type Verdict = { is: 'absent' } | { is: 'ours'; held: HeldOutside } | { is: 'wrong'; code: string; part?: string; remoteId?: string; remoteVersion?: string | null; remoteUrl?: string | null | undefined; ref?: string };
 
 /** What a look under a send's number says about it. */
 function judge(found: readonly HeldOutside[], send: OutsideSend, who: string | null): Verdict {
   const ours = found.filter((one) => one.mark === send.mark);
   if (ours.length > 0) {
     const first = ours[0]!;
-    const at = { remoteId: first.id, remoteVersion: first.version };
+    const at = { remoteId: first.id, remoteVersion: first.version, remoteUrl: first.link };
     if (ours.length > 1) return { is: 'wrong', code: 'twice', ...at };
     if (first.state === 'void') return { is: 'wrong', code: 'void', ...at };
     const part = differenceOf(first, send);
@@ -374,7 +382,7 @@ function judge(found: readonly HeldOutside[], send: OutsideSend, who: string | n
   const only = found.length === 1 ? found[0]! : null;
   // Somebody typed it: the same sale only if everything is the same, the customer too.
   if (only !== null && only.mark === null && only.state === 'live' && differenceOf(only, send) === null && who !== null && only.who !== null && sameName(only.who, who)) return { is: 'ours', held: only };
-  return { is: 'wrong', code: 'number-used', ...(only === null ? {} : { ref: only.id }) };
+  return { is: 'wrong', code: 'number-used', ...(only === null ? {} : { ref: only.id, remoteUrl: only.link }) };
 }
 
 export function createOutsideSends(deps: OutsideSendsDeps) {
@@ -472,7 +480,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
   }
 
   async function inputOf(channel: OutsideChannel, ref: SourceRef, drafted: Extract<Drafted, { ok: true } | { why: 'stuck' }>): Promise<PrepareInput> {
-    const stuck: OutsideStuck | null = drafted.ok ? null : { code: drafted.code, part: drafted.part ?? null, ref: drafted.ref ?? null };
+    const stuck: OutsideStuck | null = drafted.ok ? null : stuckOf(drafted);
     return {
       channelId: channel.id,
       kind: ref.kind,
@@ -491,7 +499,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     const drafted = await draftOf(kind, channel, send);
     if (!drafted.ok) {
       if (drafted.why === 'gone') await repo.drop(send.id, 'gone', now());
-      else if (drafted.why === 'stuck') await repo.stick(send.id, drafted, now());
+      else if (drafted.why === 'stuck') await repo.stick(send.id, stuckOf(drafted), now());
       else await repo.touch(send.id, now());
       return;
     }
@@ -547,7 +555,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     const settle = (move: OutsideMove) => repo.settle(send.id, token, 'looking', move, now());
     if (!drafted.ok) {
       if (drafted.why === 'gone') await settle(send.approvedBy === null ? { to: 'left-out', code: 'gone' } : { to: 'needs-you', code: 'changed-since' });
-      else if (drafted.why === 'stuck') await settle({ to: 'needs-you', code: drafted.code, part: drafted.part ?? null, ref: drafted.ref ?? null });
+      else if (drafted.why === 'stuck') await settle({ to: 'needs-you', ...stuckOf(drafted) });
       else if (drafted.why === 'off') await settle({ to: 'prepared' });
       else {
         run.trouble ??= 'app';
@@ -600,7 +608,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     }
     const verdict = judge(seen.found, send, drafted.ok ? drafted.who : null);
     if (verdict.is === 'ours') {
-      await settle('looking', { to: 'sent', how: 'found', remoteId: verdict.held.id, remoteVersion: verdict.held.version });
+      await settle('looking', { to: 'sent', how: 'found', remoteId: verdict.held.id, remoteVersion: verdict.held.version, remoteUrl: verdict.held.link });
       run.sentAt = now();
       return 'done';
     }
@@ -675,13 +683,13 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       const { saved } = put;
       const part = saved.mark !== send.mark ? 'mark' : saved.state === 'void' ? 'state' : differenceOf(saved, send);
       if (part === null) {
-        await settle('putting', { to: 'sent', how: 'put', remoteId: saved.id, remoteVersion: saved.version });
+        await settle('putting', { to: 'sent', how: 'put', remoteId: saved.id, remoteVersion: saved.version, remoteUrl: saved.link });
         run.sentAt = now();
         return 'done';
       }
       // Stopped first: a crash in between must not let the next one go.
       await repo.hold(channel.id, 'stopped', now());
-      await settle('putting', { to: 'needs-you', code: 'differs', part, remoteId: saved.id, remoteVersion: saved.version });
+      await settle('putting', { to: 'needs-you', code: 'differs', part, remoteId: saved.id, remoteVersion: saved.version, remoteUrl: saved.link });
       return 'stop';
     }
     switch (put.how) {
@@ -1131,7 +1139,13 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
           if (answer.how === 'busy') await repo.stampChannel(channelId, { notBefore: restUntil(answer.retryAfterMs) });
           return blind();
         }
-        for (const send of sends) await repo.looked(send.id, await driftOf(kind, channel, send, answer.found, byNumber), now());
+        for (const send of sends) {
+          const there = changeThere(send, answer.found, byNumber);
+          // One that somebody has seen is right as it is. What the app says of it is looked at all the same.
+          const fresh = there !== null && there.as !== send.driftSeen ? there.drift : null;
+          const drift = fresh ?? (kind.changedHere !== undefined && (await inTime(kind.changedHere(channel, send)).catch(() => false)) ? ('app' as const) : null);
+          await repo.looked(send.id, drift, now(), { as: there?.as ?? null, url: answer.found.find((one) => one.id === send.remoteId)?.link });
+        }
       }
     });
     if (more) await queue(OUTSIDE_SENDS_LOOK_JOB, channelId, options.next !== true);
@@ -1154,18 +1168,20 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     }
   }
 
-  async function driftOf(kind: SendKind, channel: OutsideChannel, send: OutsideSend, found: readonly HeldOutside[], byNumber: boolean) {
+  /** What the place shows that was not sent. `as` is the same for the same change, so one that somebody has seen is known again. */
+  function changeThere(send: OutsideSend, found: readonly HeldOutside[], byNumber: boolean): { drift: OutsideDrift; as: string } | null {
+    const of = (drift: OutsideDrift, what: unknown = null) => ({ drift, as: `${drift}:${sha(stable(what)).slice(0, 24)}` });
     const held = found.find((one) => one.id === send.remoteId);
     // Its number may have been changed there: gone only if its id says so too, which the next night asks.
-    if (held === undefined) return byNumber ? 'changed' : 'gone';
-    if (held.state === 'void') return 'void';
-    const twin = found.some((one) => one.id !== held.id && one.number === send.number && one.state === 'live' && (one.mark === send.mark || (one.mark === null && differenceOf(one, send) === null)));
-    if (byNumber && twin) return 'twice';
+    if (held === undefined) return byNumber ? of('changed') : of('gone');
+    if (held.state === 'void') return of('void');
+    const twins = found.filter((one) => one.id !== held.id && one.number === send.number && one.state === 'live' && (one.mark === send.mark || (one.mark === null && differenceOf(one, send) === null)));
+    if (byNumber && twins.length > 0) return of('twice', twins.map((one) => one.id).sort());
     // A person said that one with other figures is this one.
-    if (send.how !== 'hand' && differenceOf(held, send) !== null) return 'changed';
+    if (send.how !== 'hand' && differenceOf(held, send) !== null) return of('changed', [held.number, held.day, held.currency, held.total, held.tax]);
     // A double stays one until a person has seen to it: by id it cannot be seen.
-    if (!byNumber && send.drift === 'twice') return 'twice';
-    return kind.changedHere !== undefined && (await inTime(kind.changedHere(channel, send)).catch(() => false)) ? 'app' : null;
+    const double = [send.driftAs, send.driftSeen].find((one) => one?.startsWith('twice:') === true) ?? (send.drift === 'twice' ? 'twice:' : null);
+    return !byNumber && double != null ? { drift: 'twice', as: double } : null;
   }
 
   return {

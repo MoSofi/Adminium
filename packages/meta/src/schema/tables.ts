@@ -2166,12 +2166,22 @@ export interface AdminiumOutsideSendsTable {
   code: string | null;
   part: string | null;
   ref: string | null;
+  /** The numbers of the orders it is stuck for, one a line (wave 0291). */
+  blamed: string | null;
   remoteId: string | null;
   remoteVersion: string | null;
+  /** The page of the document outside (wave 0291). */
+  remoteUrl: string | null;
   how: string | null;
   sentAt: Ts | null;
   drift: string | null;
   driftAt: Ts | null;
+  /** What was found changed outside, the same for the same change (wave 0291). */
+  driftAs: string | null;
+  /** The change outside that a person has seen, with their name. */
+  driftSeen: string | null;
+  driftSeenBy: string | null;
+  driftSeenAt: Ts | null;
   lookedAt: Ts | null;
   toldAt: Ts | null;
   reason: string | null;

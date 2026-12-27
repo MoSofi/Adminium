@@ -141,7 +141,8 @@ export default {
       "endsByItself": "Diese Pause endet von selbst, sobald ihr Grund weg ist. Sie müssen nichts tun.",
       "stuck": "So kann dieser Eintrag nicht gehen. Öffnen Sie ihn, um zu sehen, was nicht stimmt und was zu tun ist.",
       "cannot": "Das geht mit diesem Eintrag nicht. Laden Sie ihn neu, und sehen Sie ihn sich noch einmal an.",
-      "goesByItself": "Hier ist nichts von Hand zu erledigen. Es geht von selbst in die Buchhaltung, oder es wartet auf Ihr Ja."
+      "goesByItself": "Hier ist nichts von Hand zu erledigen. Es geht von selbst in die Buchhaltung, oder es wartet auf Ihr Ja.",
+      "seenInComparison": "Das wurde in der App geändert, nicht im Buchhaltungsdienst. Öffnen Sie den Vergleich des Monats und haken Sie es dort ab."
     },
     "stuck": {
       "noMatch": "Für „{line}“ ist kein Konto gewählt. Wählen Sie eines unter Konten, dann geht {number} weiter.",
@@ -205,7 +206,8 @@ export default {
       "beforeStart": "Es ist von vor Ihrem ersten Tag hier. Es wird nicht gesendet, denn das tragen Sie selbst ein.",
       "opening": "Das war am Abend vor Ihrem ersten Tag noch offen. Es ist nur zum Vergleichen da und wird nie gesendet.",
       "nothing": "Alles darin ergibt null. Es gibt nichts zu senden.",
-      "less": "Das wurde vor Ihrem ersten Tag zurückgegeben. Es wird hier nur festgehalten und nie gesendet."
+      "less": "Das wurde vor Ihrem ersten Tag zurückgegeben. Es wird hier nur festgehalten und nie gesendet.",
+      "nothingOpen": "Am Abend vor Ihrem ersten Tag war nichts offen. Es ist nichts zu tun."
     },
     "line": {
       "atRate": "{line} zu {rate}",

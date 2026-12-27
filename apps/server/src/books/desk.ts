@@ -21,11 +21,12 @@ import { INSTALL_ACCOUNT_TABLE, OUTSIDE_PERSON_HOLDS, booksRepo, usersRepo, type
 
 import { providersFor } from '../add-ons/runtime.js';
 import { OUTSIDE_TIMES, channelMarkOf, type NamedRow, type OutsideSends, type SendRow } from '../outside-sends/service.js';
-import { CUSTOMER_FIELDS, fieldsText, fileServiceOf, isFileLine, type BooksFiles, type FileWriterHere } from './file.js';
+import { CUSTOMER_FIELDS, addOnOf, fieldsText, fileServiceOf, isFileLine, type BooksFiles, type FileWriterHere } from './file.js';
 import { BOOKS_CHANNEL, refusalOf, standingOf, type BooksWishes } from './kind.js';
 import { booksProviderFor, companyOf, isDemoBooks, placeOf, serviceOfAccount, type BooksProviderDeps } from './provider.js';
-import type { BooksLine, BooksProof, BooksSources, BooksUndated, ProvedRow } from './sources.js';
+import { rowRef, type AppSides, type BooksLine, type BooksOpening, type BooksProof, type BooksSources, type BooksUndated, type NamedCustomer, type ProvedRow } from './sources.js';
 import { canBeSeenTo, lineOf } from './takings/seen.js';
+import { LESS, NOTHING_OPEN } from './takings/standing.js';
 
 /** Why a person's wish was not done. Fixed words, for the page to say in its own. */
 export class BooksRefused extends Error {
@@ -77,6 +78,45 @@ export const SIGNED_IN = '@signed-in';
 export const whoOf = (account: Pick<ConnectedAccount, 'subject'>): string => createHash('sha256').update(account.subject).digest('hex').slice(0, 32);
 
 const DAY_MS = 86_400_000;
+/** The sender comes by this often. */
+const RUN_EVERY_MS = 600_000;
+/** Written down, and nothing anybody left out. */
+const NOT_LISTED = [NOTHING_OPEN];
+
+/** What is said of an entry beside what is written down of it. */
+export interface EntryMore {
+  /** The app it comes from. */
+  app: string | null;
+  /** What has to be in the books first. */
+  waitsFor: { id: string; kind: string; number: string } | null;
+  /** When it is tried or looked for again, about. */
+  nextAt: number | null;
+  /** When the books are asked again whether it is still as it was sent. */
+  nextLookAt: number | null;
+  customer: NamedCustomer | null;
+}
+
+/** Both sides of an entry by the owner's matching. `now`: as it would go. `written`: as it was written down, or went. */
+export interface EntrySides {
+  of: 'now' | 'written';
+  decimals: number;
+  lines: { line: string; account: string | null; taxCode: string | null; net: number; tax: number }[];
+  money: { line: string; account: string | null; amount: number }[];
+}
+
+function withAccounts(sides: Pick<AppSides, 'lines' | 'money'>, of: (line: string) => { account: string; taxCode: string | null } | undefined): Pick<EntrySides, 'lines' | 'money'> {
+  return {
+    lines: sides.lines.map(({ line, net, tax }) => ({ line, account: of(line)?.account ?? null, taxCode: of(line)?.taxCode ?? null, net, tax })),
+    money: sides.money.map(({ line, amount }) => ({ line, account: of(line)?.account ?? null, amount })),
+  };
+}
+
+export interface EntryEvent {
+  what: 'written-down' | 'approved' | 'asked' | 'sent' | 'looked-at' | 'changed' | 'seen' | 'left-out';
+  at: number;
+  /** Null: by itself, or that is not known. */
+  by: string | null;
+}
 const isoDay = (at: number): string => new Date(at).toISOString().slice(0, 10);
 /** A day that is on the calendar. */
 export const isDay = (day: string): boolean => /^20\d{2}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) && isoDay(Date.parse(`${day}T00:00:00Z`)) === day;
@@ -233,7 +273,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const [standing, last, counts, changed, rules, questions, given] = await Promise.all([
         standingOf({ sources, wishes }, channel),
         repo.lastSent(channel.id),
-        repo.counts(channel.id),
+        repo.counts(channel.id, NOT_LISTED),
         repo.drifted(channel.id),
         sources.rules(channel),
         sources.questions(channel),
@@ -251,6 +291,8 @@ export function createBooksDesk(deps: BooksDeskDeps) {
           name: channel.remoteName,
           open: channel.state === 'open',
           accountId: channel.accountId,
+          /** The add-on that sends to it, or writes its files. */
+          addOn: isFileLine(channel) ? addOnOf(channel) : (accounts.find((one) => one.id === channel.accountId)?.key ?? null),
           /** It gets a file each month, and nothing by itself. */
           byFile: isFileLine(channel),
           /** What of a customer goes into its files, as the owner agreed to it. */
@@ -267,7 +309,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
           last: last === null ? null : { kind: last.kind, number: last.number, day: last.day, sentAt: last.sentAt },
           lookedAt: channel.lookedAt,
           counts: Object.fromEntries(BOOKS_LISTS.map((list) => [list, list === 'changed' ? changed : of(LIST_STATES[list])])) as Record<BooksList, number>,
-          rules: rules.map(({ rule, words }) => ({ rule, words, gear: set.get(rule)?.gear ?? ('off' as const), sinceDay: set.get(rule)?.sinceDay ?? null, waits: standing.asks.filter((one) => one.needed?.rules.includes(rule) === true).map((one) => one.question) })),
+          rules: rules.map(({ rule, words }) => ({ rule, words, gear: set.get(rule)?.gear ?? ('off' as const), sinceDay: set.get(rule)?.sinceDay ?? null, waits: standing.asks.filter((one) => one.needed?.rules.includes(rule) === true).map((one) => one.question), open: questions.filter((one) => one.needed?.rules.includes(rule) === true && standing.answers.get(one.question) !== one.needed.answer).map((one) => one.question) })),
           questions: questions.map((one) => {
             const said = given.find((answer) => answer.question === one.question);
             const holds = said?.answer != null && said.about === one.about;
@@ -325,8 +367,24 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       return channel;
     },
 
-    async files(id: string): Promise<BooksFile[]> {
-      return store.files((await theChannel(id)).id);
+    /** The files, each with how many entries stand in it and what they come to: money given back and credits count against it. */
+    async files(id: string): Promise<(BooksFile & { entries: number; sums: { currency: string; total: number }[] })[]> {
+      const channel = await theChannel(id);
+      const inside = await repo.inFiles(channel.id);
+      return (await store.files(channel.id)).map((file) => {
+        const mine = inside.filter((one) => one.file === file.id);
+        const sums = new Map<string, number>();
+        for (const one of mine) sums.set(one.currency, (sums.get(one.currency) ?? 0) + (one.kind === 'credit' || one.kind === 'refund' ? -one.total : one.total));
+        return { ...file, entries: mine.reduce((sum, one) => sum + one.count, 0), sums: [...sums].sort(([a], [b]) => (a < b ? -1 : 1)).map(([currency, total]) => ({ currency, total })) };
+      });
+    },
+
+    /** What was open on the evening before the first day: written down once, or worked out as things are now. `startDay`: were that the first day. */
+    async openings(id: string, startDay?: string): Promise<(Omit<BooksOpening, 'lines' | 'money'> & Pick<EntrySides, 'lines' | 'money'>)[]> {
+      const channel = await theChannel(id);
+      if (startDay !== undefined && (!isDay(startDay) || startDay > isoDay(now() + DAY_MS))) throw new BooksRefused('bad-day');
+      const matched = new Map((await store.matches(channel.id)).map((one) => [one.line, one]));
+      return ((await sources.openings?.(channel, startDay)) ?? []).map((one) => ({ ...one, ...withAccounts(one, (line) => matched.get(line)) }));
     },
 
     /** A file as it was made: the same bytes, however often. */
@@ -547,7 +605,41 @@ export function createBooksDesk(deps: BooksDeskDeps) {
 
     async list(id: string, of: { list: BooksList; after: { day: string; id: string } | null; limit: number }): Promise<OutsideSend[]> {
       const channel = await theChannel(id);
-      return repo.list(channel.id, { states: LIST_STATES[of.list], ...(of.list === 'changed' ? { drifted: true } : {}), after: of.after, limit: of.limit });
+      return repo.list(channel.id, { states: LIST_STATES[of.list], ...(of.list === 'left-out' ? { but: NOT_LISTED } : {}), ...(of.list === 'changed' ? { drifted: true } : {}), after: of.after, limit: of.limit });
+    },
+
+    /** What is said of these entries of one company beside them, by entry. */
+    async more(some: readonly OutsideSend[]): Promise<ReadonlyMap<string, EntryMore>> {
+      const [first] = some;
+      const channel = first === undefined ? null : await repo.channel(first.channelId);
+      if (channel === null) return new Map();
+      const gone = (one: OutsideSend): boolean => one.state === 'sent' || one.state === 'left-out';
+      const waiting = some.filter((one) => one.needsId !== null && !gone(one));
+      const [apps, customers, needed] = await Promise.all([
+        sources.apps?.(some),
+        // An app that cannot be read names nobody, and the list stands all the same.
+        sources.customers?.(some).catch(() => undefined),
+        repo.byIds([...new Set(waiting.map((one) => one.needsId!))]),
+      ]);
+      const bases = new Map(needed.map((one) => [one.id, one]));
+      const runs = channel.state === 'open' && !isFileLine(channel);
+      const nextRun = Math.max(channel.notBefore, (channel.tickedAt ?? now()) + RUN_EVERY_MS);
+      return new Map(
+        some.map((one) => {
+          const base = gone(one) || one.needsId === null ? undefined : bases.get(one.needsId);
+          const lookAt = one.lookedAt === null ? (one.sentAt ?? 0) + OUTSIDE_TIMES.lookAfterMs : one.lookedAt + OUTSIDE_TIMES.lookEveryMs;
+          return [
+            one.id,
+            {
+              app: apps?.get(one.id) ?? null,
+              waitsFor: base === undefined || base.state === 'sent' ? null : { id: base.id, kind: base.kind, number: base.number },
+              nextAt: runs && channel.hold === null && ['approved', 'unsure'].includes(one.state) && (base === undefined || base.state === 'sent') ? Math.max(nextRun, one.nextAt) : null,
+              nextLookAt: runs && one.state === 'sent' && one.sentAt !== null && lookAt < one.sentAt + OUTSIDE_TIMES.lookBackMs ? Math.max(lookAt, now()) : null,
+              customer: customers?.get(one.id) ?? null,
+            },
+          ] as const;
+        }),
+      );
     },
 
     /** One entry: what was written down, and what would go right now. */
@@ -566,7 +658,40 @@ export function createBooksDesk(deps: BooksDeskDeps) {
             : drafted.why === 'stuck'
               ? { ok: false as const, why: 'stuck' as const, seen: seen.seen, about: drafted.about, code: drafted.code as string, part: drafted.part ?? null, ref: drafted.ref ?? null, rows: (drafted.rows ?? []) as readonly NamedRow[] }
               : { ok: false as const, why: drafted.why, seen: null };
-      return { send, parts, ...people, now: rightNow };
+      const shown = drafted !== null && (drafted.ok ? drafted.never === undefined : drafted.why === 'stuck') ? ((drafted as { shown?: unknown }).shown as AppSides | undefined) : undefined;
+      const [written, labels, matches] = await Promise.all([
+        shown === undefined ? sources.sides?.(channel, send).catch(() => null) : null,
+        sources.labels?.(send, parts).catch(() => undefined),
+        store.matches(channel.id),
+      ]);
+      const by = new Map(matches.map((one) => [one.line, one]));
+      const both = shown ?? written ?? null;
+      /** One that went before the line was matched as it is now went to an account nobody wrote down. */
+      const goesTo = (line: string) => {
+        const match = by.get(line);
+        return match === undefined || (send.sentAt !== null && match.setAt > send.sentAt) ? undefined : match;
+      };
+      const sides: EntrySides | null = both === null ? null : { of: shown === undefined ? 'written' : 'now', decimals: both.decimals, ...withAccounts(both, goesTo) };
+      const rows = parts.map(({ connectionId, tableName, rowKey, aspect, figures }) => ({
+        connectionId,
+        tableName,
+        rowKey,
+        aspect,
+        label: labels?.get(rowRef({ tableName, rowKey })) ?? null,
+        // Without what is only kept to work with: the rates used, and marks of the start.
+        figures: Object.fromEntries(Object.entries(figures ?? {}).filter(([line]) => !line.startsWith('r.') && line !== LESS)),
+      }));
+      const events: EntryEvent[] = [];
+      const add = (what: EntryEvent['what'], at: number | null, who: string | null = null): void => void (at === null ? undefined : events.push({ what, at, by: who }));
+      add('written-down', send.createdAt);
+      add('approved', send.approvedAt, people.approvedBy);
+      add('asked', send.putAt);
+      add('sent', send.sentAt, send.how === 'hand' ? people.settledBy : null);
+      add('looked-at', send.lookedAt);
+      add('changed', send.driftAt);
+      add('seen', send.driftSeenAt, send.driftSeenBy);
+      if (send.state === 'left-out' && send.settledBy !== null) add('left-out', send.updatedAt, people.settledBy);
+      return { send, rows, sides, events: events.sort((a, b) => a.at - b.at), ...people, now: rightNow };
     },
 
     /** Yes, to what was seen. `asDay`: on that day instead, for an entry whose month is closed. Null: on its own again. */
@@ -621,6 +746,17 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     async same(sendId: string, by: BooksPerson): Promise<OutsideSend> {
       const { send } = await openSend(sendId);
       if (!(await repo.sameAsThere(sendId, by.id, now()))) throw new BooksRefused('moved-on', 'now');
+      return send;
+    },
+
+    /**
+     * A person has seen what was changed in the service, and leaves it so. It
+     * is shown again only once it is changed once more. `seen`: which change.
+     */
+    async seenThere(sendId: string, seen: string, by: BooksPerson): Promise<OutsideSend> {
+      const { send } = await openSend(sendId);
+      if (send.drift === 'app') throw new BooksRefused('seen-in-comparison', 'now');
+      if (!(await repo.seeDrift(sendId, seen, by.name, now()))) throw new BooksRefused('changed', 'now');
       return send;
     },
 

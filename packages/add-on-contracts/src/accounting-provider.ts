@@ -273,6 +273,21 @@ export interface ReadInput {
   documents: readonly { kind: AccountingDocumentKind; id: string }[];
 }
 
+/** A page of the service: https, with no sign-in in it. */
+export const accountingLinkSchema = z
+  .string()
+  .max(500)
+  .refine((text) => {
+    const url = URL.canParse(text) ? new URL(text) : null;
+    return url !== null && url.protocol === 'https:' && url.username === '' && url.password === '';
+  });
+
+export interface LinkInput {
+  company: string;
+  kind: AccountingDocumentKind;
+  id: string;
+}
+
 export interface MarkedInput {
   company: string;
   /** What the marks begin with. */
@@ -305,6 +320,11 @@ export interface AccountingProvider {
    * {@link AccountingTraits.findsMarked}.
    */
   marked(input: MarkedInput): Promise<AccountingAnswer<MarkedAnswer>>;
+  /**
+   * The page of this document in the service, for a person to open: made from
+   * its id, with no call. Null, or no such word at all: there is none.
+   */
+  link?(input: LinkInput): string | null;
 }
 
 /** What a factory is handed. */
@@ -451,6 +471,15 @@ export function guardAccountingProvider(inner: AccountingProvider, log?: (messag
     async marked(input) {
       if (!traits.findsMarked || !accountingMarkStartSchema.safeParse(input.mark).success) return accountingError('REFUSED');
       return checked<MarkedAnswer>('marked', () => inner.marked(input), undefined, (answer) => answer.documents.every((one) => one.mark?.startsWith(input.mark) === true));
+    },
+    // Only a way to look: whatever is wrong with it, the document is what counts.
+    link(input) {
+      try {
+        const link = accountingLinkSchema.safeParse(inner.link?.(input) ?? null);
+        return link.success ? link.data : null;
+      } catch {
+        return null;
+      }
     },
   };
 }

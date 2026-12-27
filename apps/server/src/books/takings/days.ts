@@ -12,13 +12,13 @@ import { currencyScale } from '@adminium/manifest';
 import { booksRepo, outsideSendsRepo, type MetaDb, type OutsideChannel, type OutsidePart, type OutsideSend, type PartFigures } from '@adminium/meta';
 
 import type { NamedRow, SendRow, SourceRef } from '../../outside-sends/service.js';
-import type { AppDocument, AppDocumentAnswer, BooksAnswers, BooksLine } from '../sources.js';
+import { rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksLine, type BooksOpening } from '../sources.js';
 import { bookDay, unbookedOf, type DayBooked, type DayRules, type Unbooked } from './day.js';
 import { eventsOf, leftOpen, openSplit, plus, tidy, type Figures, type OrderFigures, type RowKind } from './figures.js';
 import { asItStood, THEN, thenByRows, thenFigure } from './past.js';
 import type { AppPlace, TakingsEntry } from './places.js';
 import { breathe, createRows, dayAt, minorOf, shiftDay, startOf, tableNameOf, type LoadedFamily, type Rows, type Span } from './read.js';
-import { CLOSED, createStandings, daySourceOf, drawerLeft, FAR_DAYS, FIXED, LESS, lineName, NOTHING, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, rowName, sumOf, type DaySource, type Standing, type Wishes } from './standing.js';
+import { CLOSED, createStandings, daySourceOf, drawerLeft, FAR_DAYS, FIXED, LESS, lineName, NOTHING, NOTHING_OPEN, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, rowName, sumOf, type DaySource, type Standing, type Wishes } from './standing.js';
 
 /** So many orders without a day are looked through each hour, for those that were only tried. */
 const UNDATED_MOST = 500;
@@ -454,9 +454,12 @@ export function createDays(deps: DaysDeps) {
   /** Orders open on the evening before the first day: written down, so the days after count from there. */
   async function opening(channel: OutsideChannel, place: AppPlace, currency: string, answers: BooksAnswers): Promise<AppDocumentAnswer> {
     const wishes = await wishesOf(channel, place, answers);
+    return { ok: true, document: openingOf(channel, place, wishes, currency, await openAt(channel, place, wishes)) };
+  }
+  function openingOf(channel: OutsideChannel, place: AppPlace, wishes: Wishes, currency: string, all: readonly OpenOrder[]): AppDocument {
     const booked = nothingBooked();
     const parts: OutsidePart[] = [];
-    for (const one of (await openAt(channel, place, wishes)).filter((open) => open.currency === currency)) {
+    for (const one of all.filter((open) => open.currency === currency)) {
       const owner = ownerOf(place.place, one.entry.word.id, one.key);
       for (const [rowKey, less] of one.less) parts.push({ connectionId: place.connectionId, tableName: one.entry.payments.id, rowKey, aspect: LESS, figures: { [LESS]: less }, owner });
       const lines = new Map(Object.entries(one.figures).filter((line): line is [string, [number, number]] => typeof line[1] !== 'number'));
@@ -465,7 +468,61 @@ export function createDays(deps: DaysDeps) {
       addUp(booked, { ...nothingBooked(), lines, net, tax, total: net + tax });
       parts.push({ connectionId: place.connectionId, tableName: one.entry.orders.id, rowKey: one.key, aspect: 'open', figures: one.figures as PartFigures, owner });
     }
-    return { ok: true, document: { ...documentOf(place, booked, { number: `${channel.mark}-OPEN-${hash(`${place.place}~${currency}`, 6)}`, day: shiftDay(wishes.start, -1), currency }, parts), never: OPENING } };
+    const open = parts.some((part) => part.aspect === 'open');
+    return { ...documentOf(place, booked, { number: `${channel.mark}-OPEN-${hash(`${place.place}~${currency}`, 6)}`, day: shiftDay(wishes.start, -1), currency }, parts), never: open ? OPENING : NOTHING_OPEN };
+  }
+
+  /** What was open, by currency: as it is written down, or as it would be with the first day of now, or another one. */
+  async function openings(channel: OutsideChannel, place: AppPlace, answers: BooksAnswers, start?: string): Promise<BooksOpening[]> {
+    const known = { place: place.place, app: place.appName };
+    const written = start === undefined ? await repo.beginning(channel.id, OPENING, `${place.place}~open~`) : [];
+    if (written.length > 0) {
+      return Promise.all(
+        written.map(async (send) => {
+          const parts = await repo.partsOf(send.id);
+          return { ...known, day: send.day, currency: send.currency, orders: parts.filter((part) => part.aspect === 'open').length, total: send.total, entry: send.id, ...sidesOf(place, send.currency, parts) };
+        }),
+      );
+    }
+    const wishes = await wishesOf(channel, place, answers);
+    if (start !== undefined) wishes.start = start;
+    const all = await openAt(channel, place, wishes);
+    return currenciesOf(place, all.map((one) => one.currency)).map((currency) => {
+      const { day, decimals, lines, money, total, parts } = openingOf(channel, place, wishes, currency, all);
+      return { ...known, day, currency, orders: parts.filter((part) => part.aspect === 'open').length, total, entry: null, decimals, lines: lines.map(({ line, net, tax }) => ({ line, net, tax })), money };
+    });
+  }
+
+  /** Both sides of an entry by the figures its rows were written down with. */
+  function sidesOf(place: AppPlace, currency: string, parts: readonly OutsidePart[]): AppSides {
+    const [lines, money] = [new Map<string, [number, number]>(), new Map<string, number>()];
+    for (const [line, one] of parts.flatMap((part) => Object.entries(part.figures ?? {}))) {
+      if (typeof one === 'number') {
+        if (line.startsWith('m.')) money.set(line.slice(2), (money.get(line.slice(2)) ?? 0) + one);
+      } else {
+        const [net, tax] = lines.get(line) ?? [0, 0];
+        lines.set(line, [net + (one[0] ?? 0), tax + (one[1] ?? 0)]);
+      }
+    }
+    const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+    return {
+      decimals: currencyScale(currency),
+      lines: [...lines].filter(([, [net, tax]]) => net !== 0 || tax !== 0).sort(([a], [b]) => order(a, b)).map(([line, [net, tax]]) => ({ line: lineName(place.appKey, line), net, tax })),
+      money: [...money].filter(([, amount]) => amount !== 0).sort(([a], [b]) => order(a, b)).map(([line, amount]) => ({ line, amount })),
+    };
+  }
+
+  /** The number of the order each of these rows was written down for. A counted drawer belongs to none. */
+  async function labels(place: AppPlace, parts: readonly OutsidePart[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    const owned = parts.flatMap((part) => (part.owner == null ? [] : [{ part, of: orderOf(part.owner) }]));
+    for (const entry of place.takings) {
+      const mine = owned.filter((one) => one.of?.entry === entry.word.id);
+      if (mine.length === 0) continue;
+      const names = await createRows(meta, place, entry, { timezone: place.timezone, ends: 0 }).labels([...new Set(mine.map((one) => one.of!.key))]);
+      for (const { part, of } of mine) out.set(rowRef(part), names.get(of!.key) ?? of!.key);
+    }
+    return out;
   }
 
   /** The one order a row of a day belongs to. */
@@ -558,6 +615,6 @@ export function createDays(deps: DaysDeps) {
     return [...out.values()];
   }
 
-  return { collect, document, opening, openedOf, apart, changed, lines };
+  return { collect, document, opening, openings, openedOf, apart, changed, lines, sidesOf, labels };
 }
 export type Days = ReturnType<typeof createDays>;

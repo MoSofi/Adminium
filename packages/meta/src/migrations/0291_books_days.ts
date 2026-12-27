@@ -19,6 +19,10 @@
  *  - `books_seen`: a line that the comparison of the books with the app shows,
  *    and a person has seen to by hand: which one, with which figures, who and
  *    when. `parts` are the figures that count as entered by hand since.
+ *  - `outside_sends`: the orders a stuck one is stuck for, by number
+ *    (`blamed`); the page of its document in the service (`remote_url`); and
+ *    what the nightly look found changed there (`drift_as`, the same for the
+ *    same change) with the last such change a person has seen, who and when.
  */
 import { sql, type Kysely } from 'kysely';
 
@@ -28,6 +32,8 @@ import { columnExists, createIndexUnlessMade } from './probe.js';
 
 /** An app on its database, a kind of its takings, and an order's key. */
 export const OUTSIDE_OWNER_WIDTH = 400;
+/** Six numbers of at most 64 characters, one a line. */
+export const OUTSIDE_BLAMED_WIDTH = 400;
 
 export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
   const matches = metaTable('books_matches');
@@ -40,6 +46,18 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
   const owner = c.dialect === 'mysql' ? sql.raw(`varchar(${String(OUTSIDE_OWNER_WIDTH)}) character set utf8mb4 collate utf8mb4_bin`) : c.str(OUTSIDE_OWNER_WIDTH);
   if (!(await columnExists(db, c.dialect, parts, 'owner'))) await db.schema.alterTable(parts).addColumn('owner', owner as never).execute();
   await createIndexUnlessMade(db, c.dialect, 'ix_adminium_outside_parts_owner', parts, ['channel_id', 'owner']);
+
+  const sends = metaTable('outside_sends');
+  for (const [name, type] of [
+    ['blamed', c.str(OUTSIDE_BLAMED_WIDTH)],
+    ['remote_url', c.str(500)],
+    ['drift_as', c.str(80)],
+    ['drift_seen', c.str(80)],
+    ['drift_seen_by', c.str(200)],
+    ['drift_seen_at', c.ts],
+  ] as const) {
+    if (!(await columnExists(db, c.dialect, sends, name))) await db.schema.alterTable(sends).addColumn(name, type).execute();
+  }
 
   await db.schema
     .createTable(metaTable('books_real'))

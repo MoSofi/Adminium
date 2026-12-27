@@ -531,6 +531,11 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     return out;
   }
 
+  /** The orders' own numbers. One that is gone is not in it. */
+  async function labels(keys: readonly string[]): Promise<Map<string, string>> {
+    return new Map((await among(orders, orderPk, pks(orders, keys), [word.number])).map((row) => [rowKeyOf(orders, row), text(row[word.number]) || rowKeyOf(orders, row)]));
+  }
+
   /** Orders that may have had money or a sale left open on the evening before `start`. */
   async function openBefore(start: string, back: number): Promise<string[]> {
     const span = { from: shiftDay(start, -back), to: shiftDay(start, -1) };
@@ -614,7 +619,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     keyOf: (table: ResolvedTable, row: Row): string => rowKeyOf(table, row),
     dayOf: (table: ResolvedTable, column: string, row: Row): string | null => whenOf(table, column, row, clock).day,
     isSample,
-    counted, touched, undated, loose, undatedOf, givenBack, families, openBefore, inUse, within, byKeys, saidBefore, claimed,
+    labels, counted, touched, undated, loose, undatedOf, givenBack, families, openBefore, inUse, within, byKeys, saidBefore, claimed,
   };
 }
 export type Rows = ReturnType<typeof createRows>;

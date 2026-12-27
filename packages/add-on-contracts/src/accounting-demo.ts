@@ -43,6 +43,8 @@ const ACCOUNTS: readonly AccountingAccount[] = [
 ];
 const TAX_CODES: readonly AccountingTaxCode[] = [
   { id: 'tax-20', name: 'Standard rate', rateBp: 2000, active: true },
+  { id: 'tax-19', name: 'Standard rate, 19%', rateBp: 1900, active: true },
+  { id: 'tax-7', name: 'Reduced rate, 7%', rateBp: 700, active: true },
   { id: 'tax-5', name: 'Reduced rate', rateBp: 500, active: true },
   { id: 'tax-0', name: 'No tax', rateBp: 0, active: true },
 ];
@@ -228,6 +230,7 @@ export function createDemoAccountingBackend(options: { now?: () => number; trait
               .map((one) => ({ ...one })),
           })),
         ),
+      link: ({ company: id, kind, id: document }) => `https://demo-books.example/${encodeURIComponent(id)}/${kind}/${encodeURIComponent(document)}`,
     };
   }
 

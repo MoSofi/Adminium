@@ -141,7 +141,8 @@ export default {
       "endsByItself": "Dette stop ender af sig selv, når årsagen er væk. Du behøver ikke gøre noget.",
       "stuck": "Posten kan ikke sendes sådan. Åbn den for at se, hvad der er galt, og hvad du kan gøre.",
       "cannot": "Det kan ikke lade sig gøre med denne post. Genindlæs den, og se på den igen.",
-      "goesByItself": "Her er ikke noget at klare i hånden. Det går af sig selv til regnskabet, eller det venter på dit ja."
+      "goesByItself": "Her er ikke noget at klare i hånden. Det går af sig selv til regnskabet, eller det venter på dit ja.",
+      "seenInComparison": "Dette blev ændret i appen, ikke i bogføringstjenesten. Åbn månedens sammenligning, og markér det som set der."
     },
     "stuck": {
       "noMatch": "Der er ikke valgt en konto til “{line}”. Vælg en under Konti, så går {number} videre.",
@@ -205,7 +206,8 @@ export default {
       "beforeStart": "Det er fra før din første dag her. Det sendes ikke, for det indtaster du selv.",
       "opening": "Det var stadig åbent aftenen før din første dag. Det er kun til sammenligning og sendes aldrig.",
       "nothing": "Det hele ender på nul. Der er intet at sende.",
-      "less": "Det blev givet tilbage før din første dag. Det gemmes kun her og sendes aldrig."
+      "less": "Det blev givet tilbage før din første dag. Det gemmes kun her og sendes aldrig.",
+      "nothingOpen": "Intet var åbent aftenen før din første dag. Der er ikke noget at gøre."
     },
     "line": {
       "atRate": "{line} med {rate}",

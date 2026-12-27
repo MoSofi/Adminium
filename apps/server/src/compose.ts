@@ -693,6 +693,7 @@ import { calendarDeskRoutes, calendarHookRoutes } from './routes/calendar-sync/i
 import { booksRoutes } from './routes/books/index.js';
 import type { BooksSources } from './books/sources.js';
 import { createAppSources } from './books/takings/app-sources.js';
+import { createWhoReads } from './books/who-reads.js';
 import { createBooks, type Books } from './books/wiring.js';
 import { OUTSIDE_SENDS_LOOK_CRON, OUTSIDE_SENDS_LOOK_NAME, OUTSIDE_SENDS_TICK_CRON, OUTSIDE_SENDS_TICK_NAME, registerOutsideSendsJobs } from './outside-sends/jobs.js';
 import { demoCalendarFor } from './calendar-sync/provider.js';
@@ -3644,6 +3645,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     publicOrigin: () => storedPublicOrigin(meta),
     exportedCopy: projectRoot === null ? null : exportedCopyOf(projectRoot),
     hub: paymentWatchDeps.hub,
+    whoReads: createWhoReads({ meta, manager }),
     log: (message, fields) => app.log.warn(fields, message),
   });
   connectedAccounts.addOnConnected((account) => books.onConnected(account));

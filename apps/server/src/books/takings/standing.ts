@@ -21,6 +21,8 @@ import { breathe, minorOf, shiftDay, tableNameOf, type Clock, type LoadedFamily,
 
 /** What was open at the start, written down under this word and never sent. */
 export const OPENING = 'opening';
+/** The same where nothing was open: the days after count from there, and nobody has anything to look at. */
+export const NOTHING_OPEN = 'nothing-open';
 /** Nothing but a test payment stands for its money: written down under this word, with the sum it would have been. */
 export const ONLY_TRIED = 'test-payment';
 /** An order cancelled and paid back the same day leaves nothing to say: its rows are written down all the same. */

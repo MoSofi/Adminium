@@ -175,6 +175,10 @@
     "status": "mt",
     "srcHash": "7b64db26264b"
   },
+  "addOns.books.leftOut.nothingOpen": {
+    "status": "mt",
+    "srcHash": "6bdf4c19b0ef"
+  },
   "addOns.books.leftOut.opening": {
     "status": "mt",
     "srcHash": "359dad28dd99"
@@ -522,6 +526,10 @@
   "addOns.books.refused.otherRate": {
     "status": "mt",
     "srcHash": "be337aae9b70"
+  },
+  "addOns.books.refused.seenInComparison": {
+    "status": "mt",
+    "srcHash": "af0de929d968"
   },
   "addOns.books.refused.settings": {
     "status": "mt",

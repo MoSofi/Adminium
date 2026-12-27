@@ -84,12 +84,12 @@ export function booksWords(i18n: I18nInstance) {
     },
 
     /** Why an entry is not in the books, as it was written down. Null: it is there. */
-    entry(send: Pick<OutsideSend, 'state' | 'code' | 'part' | 'ref' | 'number' | 'reason'>): string | null {
+    entry(send: Pick<OutsideSend, 'state' | 'code' | 'part' | 'ref' | 'number' | 'reason'> & Partial<Pick<OutsideSend, 'blamed'>>): string | null {
       switch (send.state) {
         case 'sent':
           return null;
         case 'needs-you':
-          return stuck(send, send.number);
+          return stuck(send, send.number, send.blamed?.map((label) => ({ label })));
         case 'closed-month':
           return say('why', 'closedMonth');
         case 'prepared':
@@ -103,6 +103,9 @@ export function booksWords(i18n: I18nInstance) {
           return say('why', 'onItsWay');
       }
     },
+
+    /** Why nothing goes at all, and the way out. `about`: the number of the document in the books that is the reason. */
+    hold: (hold: string, company: string, about: string | null): string => say('notice', hold === 'away' && about !== null ? 'holdOther' : `hold${camel(`-${hold}`)}`, { company, number: about ?? '' }),
 
     /** Why something could not be done, and what to do instead. */
     refused(reason: string, detail: Detail = {}): string {

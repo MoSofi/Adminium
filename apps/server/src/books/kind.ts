@@ -21,7 +21,7 @@ import type { BooksGear, OutsideChannel, OutsidePart } from '@adminium/meta';
 import { OUTSIDE_TIMES, type Drafted, type HeldOutside, type News, type Opened, type Refused, type SendKind, type SendLink, type SendRow } from '../outside-sends/service.js';
 import { isFileLine, type BooksFiles } from './file.js';
 import { booksProviderFor, companyOf, serviceOf, type BooksProviderDeps } from './provider.js';
-import type { BooksAnswers, BooksQuestion, BooksSources } from './sources.js';
+import type { AppSides, BooksAnswers, BooksQuestion, BooksSources } from './sources.js';
 
 export const BOOKS_CHANNEL = 'books';
 
@@ -114,7 +114,10 @@ export function refusalOf(error: AccountingError): Refused {
   }
 }
 
-const heldOf = ({ id, number, day, currency, total, tax, state, mark, party, version }: HeldDocument): HeldOutside => ({ id, number, day, currency, total, tax, state, mark, who: party, version });
+/** A document as the sender knows it, with its page there where the provider has a word for that. */
+const heldBy =
+  (books: Pick<AccountingProvider, 'link'>, company: string) =>
+  ({ id, kind, number, day, currency, total, tax, state, mark, party, version }: HeldDocument): HeldOutside => ({ id, number, day, currency, total, tax, state, mark, who: party, version, link: books.link?.({ company, kind, id }) ?? null });
 
 type Body = Omit<AccountingDocument, 'on'>;
 
@@ -127,7 +130,7 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
     signal: AbortSignal,
     ms: number,
     call: (provider: AccountingProvider) => Promise<AccountingAnswer<T>> | Refused,
-    read: (answer: T) => R,
+    read: (answer: T, provider: AccountingProvider) => R,
   ): Promise<R | Refused> {
     const found = await booksProviderFor(deps, channel.accountId, { signal, until: now() + ms });
     // Nothing was asked, so nothing was made: never `unknown`.
@@ -136,7 +139,7 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
     const answer = await call(found.provider);
     if (isAccountingError(answer)) return refusalOf(answer);
     if (typeof answer === 'object' && answer !== null && 'how' in answer) return answer as Refused;
-    return read(answer as T);
+    return read(answer as T, found.provider);
   }
 
   function linkOf(channel: OutsideChannel, traits: AccountingTraits): SendLink {
@@ -146,13 +149,13 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       batch: traits.batch,
       settleMs: traits.settleMs,
       closedUntil: (signal) => (traits.readsClosed ? ask(channel, signal, looks, (books) => books.closedUntil({ company }), (answer) => ({ ok: true as const, day: answer.day })) : Promise.resolve({ ok: true, day: null })),
-      look: (kind, numbers, signal) => ask(channel, signal, looks, (books) => books.find({ company, kind: kind as AccountingDocumentKind, numbers }), (answer) => ({ ok: true as const, found: answer.found.map(heldOf) })),
+      look: (kind, numbers, signal) => ask(channel, signal, looks, (books) => books.find({ company, kind: kind as AccountingDocumentKind, numbers }), (answer, books) => ({ ok: true as const, found: answer.found.map(heldBy(books, company)) })),
       read: (kind, ids, signal) =>
-        ask(channel, signal, looks, (books) => books.read({ company, documents: ids.map((id) => ({ kind: kind as AccountingDocumentKind, id })) }), (answer) => ({ ok: true as const, found: answer.documents.map(heldOf) })),
+        ask(channel, signal, looks, (books) => books.read({ company, documents: ids.map((id) => ({ kind: kind as AccountingDocumentKind, id })) }), (answer, books) => ({ ok: true as const, found: answer.documents.map(heldBy(books, company)) })),
       ...(traits.findsMarked
         ? {
             made: (mark: string, since: number, signal: AbortSignal) =>
-              ask(channel, signal, OUTSIDE_TIMES.gapLookMs, (books) => books.marked({ company, mark, since: new Date(since).toISOString() }), (answer) => ({ ok: true as const, found: answer.documents.map(heldOf) })),
+              ask(channel, signal, OUTSIDE_TIMES.gapLookMs, (books) => books.marked({ company, mark, since: new Date(since).toISOString() }), (answer, books) => ({ ok: true as const, found: answer.documents.map(heldBy(books, company)) })),
           }
         : {}),
       put: ({ kind, body, on, mark, repeatKey }, signal) =>
@@ -166,7 +169,7 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
             if (document.kind === 'takings' && document.total === 0 && !books.traits.zeroTakings) return { ok: false, how: 'stuck', code: 'zero-day' };
             return books.put({ company, mark, repeatKey, document });
           },
-          (answer) => ({ ok: true as const, saved: heldOf(answer.saved) }),
+          (answer, books) => ({ ok: true as const, saved: heldBy(books, company)(answer.saved) }),
         ),
     };
   }
@@ -224,34 +227,35 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       const { number, day, due, currency, decimals, party, net, tax, total, parts } = document;
       const about = { number, day, currency, total, tax: what.kind === 'payment' || what.kind === 'refund' ? null : tax };
       const lookOnly = document.lookOnly === true;
+      const shown: AppSides = { decimals, lines: document.lines.map(({ line, net: n, tax: t }) => ({ line, net: n, tax: t })), money: document.money.map(({ line, amount }) => ({ line, amount })) };
       if (!lookOnly && document.never === undefined && day < rule.sinceDay) return { ok: false, why: 'off' };
-      if (!answer.ok) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'check', ref: answer.check, about, parts, ...(answer.rows === undefined ? {} : { rows: answer.rows }) };
-      if (document.never !== undefined) return { ok: true, about, parts, body: null, who: null, byItself: false, never: document.never };
+      if (!answer.ok) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'check', ref: answer.check, about, parts, shown, ...(answer.rows === undefined ? {} : { rows: answer.rows }) };
+      if (document.never !== undefined) return { ok: true, about, parts, body: null, who: null, byItself: false, never: document.never, shown };
       // Whoever reads the app leaves these out. One that slips through stops here, named, and never becomes a sale.
       const tried = (await deps.onlyTried?.(parts)) ?? [];
-      if (tried.length > 0) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'check', ref: 'sample', about, parts, rows: tried.map((row) => ({ ...row, label: row.rowKey })) };
+      if (tried.length > 0) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'check', ref: 'sample', about, parts, shown, rows: tried.map((row) => ({ ...row, label: row.rowKey })) };
       // Nothing is made there, so nothing has to be matched.
-      if (lookOnly) return { ok: true, about, parts, body: null, who: party?.name ?? null, needs: document.needs ?? null, byItself: true, lookOnly };
+      if (lookOnly) return { ok: true, about, parts, body: null, who: party?.name ?? null, needs: document.needs ?? null, byItself: true, lookOnly, shown };
 
       const matches = await deps.wishes.matches(channel.id);
       const lines: AccountingDocument['lines'] = [];
       for (const one of document.lines) {
         const match = matches.get(one.line);
-        if (match === undefined) return { ok: false, why: 'stuck', code: 'no-match', part: 'account', ref: one.line, about, parts };
+        if (match === undefined) return { ok: false, why: 'stuck', code: 'no-match', part: 'account', ref: one.line, about, parts, shown };
         lines.push({ text: one.text, account: match.account, taxCode: match.taxCode, net: one.net, tax: one.tax });
       }
       const money: AccountingDocument['money'] = [];
       for (const one of document.money) {
         const match = matches.get(one.line);
-        if (match === undefined) return { ok: false, why: 'stuck', code: 'no-match', part: 'account', ref: one.line, about, parts };
+        if (match === undefined) return { ok: false, why: 'stuck', code: 'no-match', part: 'account', ref: one.line, about, parts, shown };
         money.push({ account: match.account, amount: one.amount });
       }
       const body: Body = { kind: what.kind as AccountingDocumentKind, number, day, due, currency, decimals, party, lines, money, net, tax, total };
       const known = (ACCOUNTING_DOCUMENT_KINDS as readonly string[]).includes(what.kind);
       // A number that is empty or too long has its own word, given by the sender.
       const problems = !known ? ['shape'] : number === '' || number.length > 64 ? [] : documentProblems({ ...body, on: document.needs == null ? null : 'base' });
-      if (problems.length > 0) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'figures', ref: problems[0]!, about, parts };
-      return { ok: true, about, parts, body, who: party?.name ?? null, needs: document.needs ?? null, corrects: what.kind === 'credit', byItself: rule.gear === 'self' };
+      if (problems.length > 0) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'figures', ref: problems[0]!, about, parts, shown };
+      return { ok: true, about, parts, body, who: party?.name ?? null, needs: document.needs ?? null, corrects: what.kind === 'credit', byItself: rule.gear === 'self', shown };
     },
 
     async mayPut(channel, send) {

@@ -15,13 +15,14 @@
  * about a failure.
  */
 import { ACCOUNTING_FILE_CUSTOMER_FIELDS } from '@adminium/add-on-contracts';
+import { currencyScale } from '@adminium/manifest';
 import { BOOKS_GEARS, OUTSIDE_PERSON_HOLDS, OUTSIDE_SEND_STATES, type BooksFile, type OutsideHold, type OutsideSend } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
-import { BOOKS_LISTS, BooksRefused, type BooksPerson } from '../../books/desk.js';
+import { BOOKS_LISTS, BooksRefused, type BooksPerson, type EntryMore, type EntrySides } from '../../books/desk.js';
 import { BOOKS_WHYS, BOOKS_WORD, type BooksUndated, type ProvedRow, type SeenRow } from '../../books/sources.js';
 import { plus, tidy, type Figures } from '../../books/takings/figures.js';
 import type { BooksWords } from '../../books/words.js';
@@ -45,6 +46,8 @@ const stateReply = z.object({
   accounts: z.array(z.object({ id: z.string(), key: z.string(), name: z.string(), address: z.string().nullable(), signedIn: z.boolean() })),
   /** The installed add-ons that can reach a bookkeeping service. */
   addOns: z.array(z.string()),
+  /** Whether the reader may decide here, and not only look. */
+  mayDecide: z.boolean(),
   /** Add-ons that write a file for an adviser, and whose books their settings name. */
   files: z.array(z.object({ key: z.string(), name: z.string(), company: z.object({ id: z.string(), name: z.string() }).nullable(), problems: z.array(z.object({ setting: z.string(), code: z.string() })), /** What of a customer its format needs. */ customer: z.array(customerField) })),
   company: z
@@ -53,6 +56,8 @@ const stateReply = z.object({
       name: z.string(),
       open: z.boolean(),
       accountId: z.string().nullable(),
+      /** The add-on that sends to it, or writes its files. */
+      addOn: z.string().nullable(),
       byFile: z.boolean(),
       /** What of a customer the owner agreed to put into its files. */
       customer: z.array(customerField),
@@ -62,12 +67,14 @@ const stateReply = z.object({
       /** The number of the document in the books that is the reason. */
       holdAbout: z.string().nullable(),
       holdWaits: z.boolean(),
+      /** Why nothing goes, and the way out, in the reader's language. */
+      holdSay: z.string().nullable(),
       trouble: z.string().nullable(),
       troubleSince: z.number().nullable(),
       last: z.object({ kind: z.string(), number: z.string(), day: z.string(), sentAt: z.number().nullable() }).nullable(),
       lookedAt: z.number().nullable(),
       counts: z.object({ waiting: z.number(), 'needs-you': z.number(), 'on-its-way': z.number(), sent: z.number(), changed: z.number(), 'left-out': z.number() }),
-      rules: z.array(z.object({ rule: z.string(), words, gear: z.enum(BOOKS_GEARS), sinceDay: z.string().nullable(), waits: z.array(z.string()) })),
+      rules: z.array(z.object({ rule: z.string(), words, gear: z.enum(BOOKS_GEARS), sinceDay: z.string().nullable(), waits: z.array(z.string()), /** The questions it needs an answer to, also while it is off. */ open: z.array(z.string()) })),
       questions: z.array(
         z.object({ question: z.string(), words, options: z.array(z.string()), about: z.string().nullable(), answer: z.string().nullable(), needed: z.string().nullable(), saidBy: z.string().nullable(), saidAt: z.number().nullable() }),
       ),
@@ -100,8 +107,27 @@ const entryOut = z.object({
   updatedAt: z.number(),
   /** Why it is not in the books, and what comes next, in the reader's language. Null: it is there. */
   say: z.string().nullable(),
+  /** The app it comes from. */
+  app: z.string().nullable(),
+  /** How many of the digits of its amounts are behind the point. */
+  decimals: z.number(),
+  /** Whose invoice it is about. Null as well for a reader who may not read that customer's row. */
+  customer: z.string().nullable(),
+  /** What has to be in the books first: the invoice of a payment. */
+  waitsFor: z.object({ id: z.string(), kind: z.string(), number: z.string() }).nullable(),
+  /** When it is tried, or looked for, again, about. */
+  nextAt: z.number().nullable(),
+  lookedAt: z.number().nullable(),
+  /** When the books are asked again whether it is still as it was sent, about. */
+  nextLookAt: z.number().nullable(),
+  /** Its page in the bookkeeping service, where the service has one. */
+  link: z.string().nullable(),
+  /** Which change made there it is: whoever has seen it names this. */
+  driftAs: z.string().nullable(),
+  /** The last change made there that somebody has seen, and left so. */
+  driftSeen: z.object({ what: z.string(), by: z.string().nullable(), at: z.number() }).nullable(),
 });
-const outOf = (send: OutsideSend, words: BooksWords): z.infer<typeof entryOut> => ({
+const outOf = (send: OutsideSend, words: BooksWords, more?: EntryMore, customer: string | null = null): z.infer<typeof entryOut> => ({
   id: send.id,
   kind: send.kind,
   number: send.number,
@@ -122,7 +148,23 @@ const outOf = (send: OutsideSend, words: BooksWords): z.infer<typeof entryOut> =
   reason: send.reason,
   updatedAt: send.updatedAt,
   say: words.entry(send),
+  app: more?.app ?? null,
+  decimals: currencyScale(send.currency),
+  customer,
+  waitsFor: more?.waitsFor ?? null,
+  nextAt: more?.nextAt ?? null,
+  lookedAt: send.lookedAt,
+  nextLookAt: more?.nextLookAt ?? null,
+  link: send.remoteUrl,
+  driftAs: send.driftAs,
+  driftSeen: send.driftSeenAt === null ? null : { what: send.driftSeen?.split(':')[0] ?? 'changed', by: send.driftSeenBy, at: send.driftSeenAt },
 });
+/** Both sides of a day or a document: what was sold, and where the money went, each line with its name in the reader's language. */
+const sideLines = {
+  lines: z.array(z.object({ line: z.string(), name: z.string(), account: z.string().nullable(), taxCode: z.string().nullable(), net: z.number(), tax: z.number() })),
+  money: z.array(z.object({ line: z.string(), name: z.string(), account: z.string().nullable(), amount: z.number() })),
+};
+const named = (sides: Pick<EntrySides, 'lines' | 'money'>, words: BooksWords) => ({ lines: sides.lines.map((one) => ({ ...one, name: words.line(one.line) })), money: sides.money.map((one) => ({ ...one, name: words.line(one.line) })) });
 
 const row = z.object({ connectionId: z.string().min(1).max(36), tableName: z.string().min(1).max(191), rowKey: z.string().min(1).max(191) });
 const document = z.object({
@@ -142,7 +184,11 @@ const entryReply = z.object({
   entry: entryOut,
   approvedBy: z.string().nullable(),
   settledBy: z.string().nullable(),
-  rows: z.array(row.extend({ aspect: z.string() })),
+  rows: z.array(row.extend({ aspect: z.string(), /** Its order or invoice by number, never a person's name. */ label: z.string().nullable(), /** What it gave: sales by line, and money by `m.` and its way. */ figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])) })),
+  /** Whatever state it is in. `of`: as it would go now, or as it was written down. An account is null where nothing is matched, or was not yet when it went. */
+  sides: z.object({ of: z.enum(['now', 'written']), decimals: z.number(), ...sideLines }).nullable(),
+  /** What happened, the oldest first. */
+  events: z.array(z.object({ what: z.enum(['written-down', 'approved', 'asked', 'sent', 'looked-at', 'changed', 'seen', 'left-out']), at: z.number(), by: z.string().nullable() })),
   /** What would go right now. Null: nothing can be decided about it any more. */
   now: z
     .discriminatedUnion('ok', [
@@ -160,8 +206,8 @@ const listQuery = z.object({
 });
 
 
-const fileOut = z.object({ id: z.string(), name: z.string(), from: z.string(), to: z.string(), kinds: z.array(z.string()), part: z.number(), lines: z.number(), madeAt: z.number(), handedAt: z.number().nullable() });
-const fileOutOf = (file: BooksFile): z.infer<typeof fileOut> => ({ id: file.id, name: file.name, from: file.fromDay, to: file.toDay, kinds: file.kinds.split(','), part: file.part, lines: file.lineCount, madeAt: file.madeAt, handedAt: file.handedAt });
+const fileOut = z.object({ id: z.string(), name: z.string(), from: z.string(), to: z.string(), kinds: z.array(z.string()), part: z.number(), lines: z.number(), madeAt: z.number(), handedAt: z.number().nullable(), /** How many entries stand in it. */ entries: z.number(), /** What they come to: money given back and credits count against it. */ sums: z.array(z.object({ currency: z.string(), decimals: z.number(), total: z.number() })) });
+const fileOutOf = (file: BooksFile & { entries: number; sums: { currency: string; total: number }[] }): z.infer<typeof fileOut> => ({ id: file.id, name: file.name, from: file.fromDay, to: file.toDay, kinds: file.kinds.split(','), part: file.part, lines: file.lineCount, madeAt: file.madeAt, handedAt: file.handedAt, entries: file.entries, sums: file.sums.map((one) => ({ ...one, decimals: currencyScale(one.currency) })) });
 
 /** An order by its number, never by a person's name. The figures are sales by line, and money by `m.` and its way. */
 const figuresOut = z.record(z.string(), z.union([z.number(), z.array(z.number())]));
@@ -214,7 +260,18 @@ function pageOf<T extends ProvedRow>(rows: readonly T[], at: number, words: Book
 const seenPage = (rows: readonly SeenRow[], at: number, words: BooksWords) => pageOf(rows, at, words) as z.infer<typeof seenOut>[];
 const undatedCount = (some: readonly BooksUndated[]) => ({ count: some.reduce((sum, one) => sum + one.rows.length, 0), seen: some.reduce((sum, one) => sum + one.seen.length, 0), more: some.some((one) => one.more) });
 
-export function booksRoutes({ desk, demo, attachDemo, wordsFor }: Pick<Books, 'desk' | 'demo' | 'attachDemo' | 'wordsFor'>): FastifyPluginAsyncZod {
+export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick<Books, 'desk' | 'demo' | 'attachDemo' | 'wordsFor' | 'whoReads'>): FastifyPluginAsyncZod {
+  /** Entries as they are shown to this reader: a customer's name only where they may read it in the app. */
+  async function shown(request: FastifyRequest, some: readonly OutsideSend[], words: BooksWords): Promise<z.infer<typeof entryOut>[]> {
+    const more = await desk.more(some);
+    const mayRead = whoReads(request);
+    const out: z.infer<typeof entryOut>[] = [];
+    for (const one of some) {
+      const of = more.get(one.id);
+      out.push(outOf(one, words, of, of?.customer != null && (await mayRead(of.customer.from)) ? of.customer.name : null));
+    }
+    return out;
+  }
   const wordsOf = (request: FastifyRequest) => wordsFor(request.user?.id ?? null);
   /** A refusal in the person's own words, with its code and what it is about beside them. */
   const asRefusal =
@@ -248,7 +305,9 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor }: Pick<Books, 'd
 
     app.get('/books', { preHandler: app.requireAuth, schema: { response: { 200: stateReply } } }, async (request) => {
       await reader(request);
-      return desk.state();
+      const { company, ...state } = await desk.state();
+      const holdSay = company === null || company.hold === null ? null : (await wordsOf(request)).hold(company.hold, company.name, company.holdAbout);
+      return { ...state, mayDecide: await request.can(PERMISSIONS.booksManage), company: company === null ? null : { ...company, holdSay } };
     });
 
     // ─── The company ────────────────────────────────────────────────────────
@@ -364,6 +423,24 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor }: Pick<Books, 'd
       },
     );
 
+    app.get(
+      '/books/company/:id/opening',
+      {
+        preHandler: app.requireAuth,
+        schema: {
+          params: byId,
+          querystring: z.object({ /** Were this the first day. */ startDay: day.optional() }),
+          response: { 200: z.object({ apps: z.array(z.object({ place: z.string(), app: z.string(), /** The evening before the first day. */ day: z.string(), currency: z.string(), decimals: z.number(), /** How many orders were open. */ orders: z.number(), total: z.number(), /** The entry it is written down in. Null: worked out as things are now. */ entry: z.string().nullable(), ...sideLines })) }) },
+        },
+      },
+      async (request) => {
+        await reader(request);
+        const words = await wordsOf(request);
+        const found = await desk.openings(request.params.id, request.query.startDay).catch(asRefusal(request));
+        return { apps: found.map(({ place, app: name, day: evening, currency, decimals, orders, total, entry, ...sides }) => ({ place, app: name, day: evening, currency, decimals, orders, total, entry, ...named(sides, words) })) };
+      },
+    );
+
     // ─── What goes ──────────────────────────────────────────────────────────
 
     app.get(
@@ -375,7 +452,7 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor }: Pick<Books, 'd
         const found = await desk.list(request.params.id, { list, after: after === undefined ? null : { day: after.slice(0, 10), id: after.slice(11) }, limit }).catch(asRefusal(request));
         const words = await wordsOf(request);
         const last = found.at(-1);
-        return { entries: found.map((one) => outOf(one, words)), after: last === undefined || found.length < limit ? null : `${last.day}_${last.id}` };
+        return { entries: await shown(request, found, words), after: last === undefined || found.length < limit ? null : `${last.day}_${last.id}` };
       },
     );
 
@@ -476,10 +553,10 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor }: Pick<Books, 'd
 
     app.get('/books/entries/:id', { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ asDay: day.optional() }), response: { 200: entryReply } } }, async (request) => {
       await reader(request);
-      const { send, parts, approvedBy, settledBy, now } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
-      const rows = parts.map(({ connectionId, tableName, rowKey, aspect }) => ({ connectionId, tableName, rowKey, aspect }));
+      const { send, approvedBy, settledBy, now, rows, sides, events } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
       const words = await wordsOf(request);
-      const entry = { entry: outOf(send, words), approvedBy, settledBy, rows };
+      const [one] = await shown(request, [send], words);
+      const entry = { entry: one!, approvedBy, settledBy, rows, sides: sides === null ? null : { of: sides.of, decimals: sides.decimals, ...named(sides, words) }, events };
       if (now === null) return { ...entry, now };
       if (now.ok) {
         const doc = now.document;
@@ -516,6 +593,13 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor }: Pick<Books, 'd
         return { ok: true as const };
       },
     );
+
+    app.post('/books/entries/:id/seen', { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ /** The change the person was shown: the entry's `driftAs`. */ seen: z.string().min(1).max(80) }).strict(), response: { 200: ok } } }, async (request) => {
+      const by = await manager(request);
+      const send = await desk.seenThere(request.params.id, request.body.seen, by).catch(asRefusal(request));
+      await record(request, 'change-seen', { ...entryOf(send), change: send.drift });
+      return { ok: true as const };
+    });
 
     for (const [path, verb, action] of [
       ['put-back', 'putBack', 'put-back'],

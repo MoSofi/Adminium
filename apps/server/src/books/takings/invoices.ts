@@ -18,7 +18,7 @@ import type { Row } from '../../crud/mask.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
 import type { SourceRef } from '../../outside-sends/service.js';
 import { movedBack, realMoney } from '../moved.js';
-import type { AppDocument, AppDocumentAnswer, BooksAnswers, BooksLine, BooksProof, BooksUndated, BooksWhy } from '../sources.js';
+import { rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksLine, type BooksProof, type BooksUndated, type BooksWhy, type NamedCustomer } from '../sources.js';
 import { rateBp, share } from './figures.js';
 import type { AppPlace, InvoicesEntry } from './places.js';
 import { whyOfEntry } from './proof.js';
@@ -645,6 +645,76 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     return { ...out, orders: docs.length, equal: isEqual(lists), ...lists };
   }
 
+  /** The invoice each of these rows is, or hangs on: by the invoice's key. */
+  async function behind(place: AppPlace, entry: InvoicesEntry, rows: readonly { table: string; key: string }[]): Promise<{ of: Map<string, string>; docs: Map<string, Row> }> {
+    const of = new Map<string, string>();
+    for (const at of [paidParts(entry), creditParts(entry)]) {
+      const keys = at === null ? [] : [...new Set(rows.filter((one) => one.table === at.table.id).map((one) => one.key))];
+      if (at === null || keys.length === 0) continue;
+      for (const row of await among(place, at.table, at.table.primaryKey[0]!, keys)) if (row[at.link] !== null && row[at.link] !== undefined) of.set(`${at.table.id} ${rowKeyOf(at.table, row)}`, String(row[at.link]));
+    }
+    for (const one of rows) if (one.table === entry.document.id) of.set(`${one.table} ${one.key}`, one.key);
+    const docs = new Map((await among(place, entry.document, entry.document.primaryKey[0]!, [...new Set(of.values())])).map((row) => [rowKeyOf(entry.document, row), row]));
+    return { of, docs };
+  }
+
+  /** The number of the invoice each of these rows belongs to. */
+  async function labels(place: AppPlace, parts: readonly OutsidePart[]): Promise<Map<string, string>> {
+    const entry = place.invoices;
+    if (entry === null) return new Map();
+    const { of, docs } = await behind(place, entry, parts.map((part) => ({ table: part.tableName, key: part.rowKey })));
+    return new Map(
+      parts.flatMap((part): [string, string][] => {
+        const number = text(docs.get(of.get(rowRef(part)) ?? '')?.[entry.word.document.number]);
+        return number === '' ? [] : [[rowRef(part), number]];
+      }),
+    );
+  }
+
+  /** Whose the invoices behind these entries are, with every cell that says so. */
+  async function customers(place: AppPlace, sends: readonly OutsideSend[]): Promise<Map<string, NamedCustomer>> {
+    const out = new Map<string, NamedCustomer>();
+    const entry = place.invoices;
+    if (entry === null || entry.party === null) return out;
+    const tableOf = (what: InvoiceSource): ResolvedTable | undefined => (what.of === 'invoice' || what.of === 'void' ? entry.document : what.of === 'credit' ? creditParts(entry)?.table : paidParts(entry)?.table);
+    const wanted = sends.flatMap((send) => {
+      const what = invoiceSourceOf(send);
+      const table = what === null ? undefined : tableOf(what);
+      return what === null || table === undefined ? [] : [{ send, table: table.id, key: what.key }];
+    });
+    const { of, docs } = await behind(place, entry, wanted);
+    const [name, contact] = [entry.party['customerName'], entry.party['customerContact']];
+    const read = new Map<string, Row>();
+    for (const at of [name, contact]) {
+      if (at === undefined || at.via === null) continue;
+      const keys = [...new Set([...docs.values()].map((doc) => doc[at.via!]).filter((one) => one !== null && one !== undefined))];
+      for (const row of await among(place, at.table, at.table.primaryKey[0]!, keys)) read.set(`${at.table.id} ${rowKeyOf(at.table, row)}`, row);
+    }
+    for (const one of wanted) {
+      const key = of.get(`${one.table} ${one.key}`);
+      const doc = key === undefined ? undefined : docs.get(key);
+      if (key === undefined || doc === undefined) continue;
+      for (const at of [name, contact]) {
+        if (at === undefined) continue;
+        const row = at.via === null ? doc : read.get(`${at.table.id} ${String(doc[at.via])}`);
+        const said = row === undefined ? null : plain(row[at.column], 256);
+        if (said === null) continue;
+        const cell = { connectionId: place.connectionId, tableName: entry.document.id, rowKey: key };
+        out.set(one.send.id, { name: said, from: at.via === null ? [{ ...cell, column: at.column }] : [{ ...cell, column: at.via }, { ...cell, tableName: at.table.id, rowKey: String(doc[at.via]), column: at.column }] });
+        break;
+      }
+    }
+    return out;
+  }
+
+  /** Both sides of an entry that went: what its rows say, as long as that is still what went. */
+  async function sides(channel: OutsideChannel, place: AppPlace, send: OutsideSend, what: InvoiceSource, answers: BooksAnswers): Promise<AppSides | null> {
+    const answer = await document(channel, place, { ...what, asDay: null, id: send.id }, answers);
+    const now = answer.ok || answer.why === 'failed' ? answer.document : undefined;
+    if (now === undefined || now.total !== send.total || now.currency !== send.currency || (send.tax !== null && now.tax !== send.tax)) return null;
+    return { decimals: now.decimals, lines: now.lines.map(({ line, net, tax }) => ({ line, net, tax })), money: now.money.map(({ line, amount }) => ({ line, amount })) };
+  }
+
   /** What can stand in an invoice and in its payments. */
   async function lines(place: AppPlace): Promise<BooksLine[]> {
     const entry = place.invoices;
@@ -668,6 +738,6 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     return out;
   }
 
-  return { collect, document, changed, proof, undated, lines };
+  return { collect, document, changed, proof, undated, lines, labels, customers, sides };
 }
 export type Invoices = ReturnType<typeof createInvoices>;

@@ -18,12 +18,12 @@
  */
 import { createHash } from 'node:crypto';
 
-import { sql, type Selectable, type Updateable } from 'kysely';
+import { sql, type ExpressionBuilder, type Selectable, type Updateable } from 'kysely';
 import { z } from 'zod';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
-import type { AdminiumBooksFilesTable, AdminiumOutsideChannelsTable, AdminiumOutsideSendsTable } from '../schema/tables.js';
+import type { AdminiumBooksFilesTable, AdminiumOutsideChannelsTable, AdminiumOutsideSendsTable, MetaDB } from '../schema/tables.js';
 import { affected, isDuplicateKeyError, packJson, readJsonOrNull } from './util.js';
 
 export const OUTSIDE_SEND_STATES = ['prepared', 'approved', 'looking', 'putting', 'unsure', 'sent', 'needs-you', 'closed-month', 'left-out'] as const;
@@ -101,12 +101,22 @@ export interface OutsideSend {
   code: string | null;
   part: string | null;
   ref: string | null;
+  /** The numbers of the orders it is stuck for: at most {@link BLAMED_MOST}. */
+  blamed: readonly string[];
   remoteId: string | null;
   remoteVersion: string | null;
+  /** The page of the document outside: its own, or the one that has its number. */
+  remoteUrl: string | null;
   how: OutsideHow | null;
   sentAt: number | null;
   drift: OutsideDrift | null;
   driftAt: number | null;
+  /** What was found changed outside: the same for the same change, whenever it is looked at. */
+  driftAs: string | null;
+  /** The change outside that a person has seen: it is not shown again. */
+  driftSeen: string | null;
+  driftSeenBy: string | null;
+  driftSeenAt: number | null;
   lookedAt: number | null;
   toldAt: number | null;
   reason: string | null;
@@ -147,7 +157,17 @@ export interface OutsideStuck {
   code: string;
   part?: string | null;
   ref?: string | null;
+  /** The numbers of the orders to blame. */
+  names?: readonly string[] | undefined;
 }
+
+/** So many of them are kept: more than are ever named, so that a sentence can say that there are more. */
+export const BLAMED_MOST = 6;
+const blamedOf = (names: readonly string[] | undefined): string | null => {
+  // eslint-disable-next-line no-control-regex -- control characters are exactly what goes.
+  const plain = [...new Set((names ?? []).map((one) => one.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 64)))].filter((one) => one !== '');
+  return plain.length === 0 ? null : plain.slice(0, BLAMED_MOST).join('\n');
+};
 
 /** The figures of a send, as its document has them now. */
 export interface OutsideFigures {
@@ -205,9 +225,9 @@ export interface FileToKeep {
 
 /** What ends a claim, or moves a send while its claim is held. */
 export type OutsideMove =
-  | { to: 'sent'; how: OutsideHow; remoteId: string; remoteVersion: string | null }
+  | { to: 'sent'; how: OutsideHow; remoteId: string; remoteVersion: string | null; remoteUrl?: string | null | undefined }
   /** `remoteId`: there is a document outside, and it is not as it should be. */
-  | { to: 'needs-you'; code: string; part?: string | null; ref?: string | null; remoteId?: string | null; remoteVersion?: string | null; unknown?: boolean }
+  | { to: 'needs-you'; code: string; part?: string | null; ref?: string | null; names?: readonly string[] | undefined; remoteId?: string | null; remoteVersion?: string | null; remoteUrl?: string | null | undefined; unknown?: boolean }
   | { to: 'closed-month' }
   /** Nothing was created: again later. */
   | { to: 'approved'; nextAt: number; tried: boolean; code: string | null }
@@ -253,7 +273,9 @@ function sendOf(row: Selectable<AdminiumOutsideSendsTable>): OutsideSend {
     claimUntil: num(row.claimUntil),
     putAt: num(row.putAt),
     sentAt: num(row.sentAt),
+    blamed: row.blamed === null ? [] : row.blamed.split('\n'),
     driftAt: num(row.driftAt),
+    driftSeenAt: num(row.driftSeenAt),
     lookedAt: num(row.lookedAt),
     toldAt: num(row.toldAt),
     createdAt: Number(row.createdAt),
@@ -266,7 +288,7 @@ const partRow = (channelId: string, sendId: string, part: OutsidePart) => ({ id:
 const BOOKED = ['p.connectionId', 'p.tableName', 'p.rowKey', 'p.aspect', 'p.figures', 'p.owner', 'p.sendId', 's.source', 's.state', 's.code', 's.reason'] as const;
 const bookedPartOf = <T extends { state: string; figures: unknown }>(row: T) => ({ ...row, state: row.state as OutsideSendState, figures: readJsonOrNull<PartFigures>(row.figures as never) });
 
-const NO_CODE = { code: null, part: null, ref: null } as const;
+const NO_CODE = { code: null, part: null, ref: null, blamed: null } as const;
 
 /** Left out because it is older than the start: what hangs on it goes the same way, and nobody is asked. */
 export const OUTSIDE_BEFORE_START = 'before-start';
@@ -290,13 +312,18 @@ function newRow({ parts: _parts, as, code, needsId, correctsId, ...rest }: Prepa
     claimUntil: null,
     putAt: null,
     puts: 0,
-    ...(typeof as === 'object' ? { code: as.code, part: as.part ?? null, ref: as.ref ?? null } : { ...NO_CODE, code: code ?? null }),
+    ...(typeof as === 'object' ? { code: as.code, part: as.part ?? null, ref: as.ref ?? null, blamed: blamedOf(as.names) } : { ...NO_CODE, code: code ?? null }),
     remoteId: null,
     remoteVersion: null,
+    remoteUrl: null,
     how: null,
     sentAt: null,
     drift: null,
     driftAt: null,
+    driftAs: null,
+    driftSeen: null,
+    driftSeenBy: null,
+    driftSeenAt: null,
     lookedAt: null,
     toldAt: null,
     reason: null,
@@ -324,6 +351,11 @@ const NO_HOLD = { hold: null, holdSince: null, holdToldAt: null, holdAbout: null
 const NO_TROUBLE = { trouble: null, troubleSince: null, troubleToldAt: null, notBefore: 0 } as const;
 
 class RestartRefused extends Error {}
+
+const notUnder =
+  (codes: readonly string[]) =>
+  (eb: ExpressionBuilder<MetaDB, 'adminium_outside_sends'>) =>
+    eb.or([eb('state', '!=', 'left-out'), eb('code', 'is', null), eb('code', 'not in', [...codes])]);
 
 export function outsideSendsRepo(meta: MetaDb) {
   const { db } = meta;
@@ -354,7 +386,7 @@ export function outsideSendsRepo(meta: MetaDb) {
       return await db.transaction().execute(async (trx) => {
         const done = await trx
           .updateTable('adminium_outside_sends')
-          .set({ ...to.figures, ...change, needsId: to.needsId ?? null, correctsId: to.correctsId ?? null })
+          .set({ ...to.figures, ...change, remoteUrl: null, needsId: to.needsId ?? null, correctsId: to.correctsId ?? null })
           .where('id', '=', id)
           .where('state', 'in', [...from])
           .where('bodyHash', '=', to.was)
@@ -380,7 +412,7 @@ export function outsideSendsRepo(meta: MetaDb) {
     const same = now.state === 'needs-you' && now.code === to.code && now.part === to.part && now.ref === to.ref;
     await db
       .updateTable('adminium_outside_sends')
-      .set({ state: 'needs-you', ...to, updatedAt: at, ...(same ? {} : { toldAt: null }) })
+      .set({ state: 'needs-you', ...to, blamed: blamedOf(why.names), updatedAt: at, ...(same ? {} : { toldAt: null }) })
       .where('id', '=', id)
       .where('state', 'in', ['prepared', 'needs-you'])
       .where('remoteId', 'is', null)
@@ -394,15 +426,17 @@ export function outsideSendsRepo(meta: MetaDb) {
   function written(move: OutsideMove, at: number): Updateable<AdminiumOutsideSendsTable> {
     switch (move.to) {
       case 'sent':
-        return { state: 'sent', how: move.how, remoteId: move.remoteId, remoteVersion: move.remoteVersion, sentAt: at, putAt: null, tries: 0, ...NO_CODE };
+        return { state: 'sent', how: move.how, remoteId: move.remoteId, remoteVersion: move.remoteVersion, remoteUrl: move.remoteUrl ?? null, sentAt: at, putAt: null, tries: 0, ...NO_CODE };
       case 'needs-you':
         return {
           state: 'needs-you',
           code: move.code,
           part: move.part ?? null,
           ref: move.ref ?? null,
+          blamed: blamedOf(move.names),
           remoteId: move.remoteId ?? null,
           remoteVersion: move.remoteVersion ?? null,
+          remoteUrl: move.remoteUrl ?? null,
           toldAt: null,
           // Three creates and never an answer: a person decides, and it stays unknown until one looked.
           ...(move.unknown === true ? {} : { putAt: null }),
@@ -1254,11 +1288,27 @@ export function outsideSendsRepo(meta: MetaDb) {
       return (await sends(channelId).where('state', '=', 'sent').where('sentAt', '>=', from).where('sentAt', '<', to).where((eb) => eb.or([eb('lookedAt', 'is', null), eb('lookedAt', '<', before)])).orderBy('sentAt').orderBy('id').limit(limit).execute()).map(sendOf);
     },
 
-    /** What the look saw. A drift that is new is told; one that stays is not told again; one that went is cleared. */
-    async looked(id: string, drift: OutsideDrift | null, at: number): Promise<void> {
-      const changed = db.updateTable('adminium_outside_sends').where('id', '=', id).where('state', '=', 'sent');
-      if (drift === null) await changed.set({ drift: null, driftAt: null }).where('drift', 'is not', null).execute();
-      else await changed.set({ drift, driftAt: at, toldAt: null }).where((eb) => eb.or([eb('drift', 'is', null), eb('drift', '!=', drift)])).execute();
+    /**
+     * What the look saw. A drift that is new is told; one that stays is not
+     * told again; one that went is cleared. `there`, where the place was asked:
+     * the change it shows (null: none), seen by somebody or not, and the page
+     * of the document. One that a person has seen meanwhile is not shown again.
+     */
+    async looked(id: string, drift: OutsideDrift | null, at: number, there?: { as: string | null; url?: string | null | undefined }): Promise<void> {
+      const mine = () => db.updateTable('adminium_outside_sends').where('id', '=', id).where('state', '=', 'sent');
+      const as = drift === null || drift === 'app' ? null : (there?.as ?? null);
+      if (there !== undefined) {
+        // It is as it was sent again, or changed once more: what somebody saw is over.
+        const over = mine().set({ driftSeen: null, driftSeenBy: null, driftSeenAt: null }).where('driftSeen', 'is not', null);
+        await (there.as === null ? over : over.where('driftSeen', '!=', there.as)).execute();
+        if (there.url != null) await mine().set({ remoteUrl: there.url }).execute();
+      }
+      if (drift === null) await mine().set({ drift: null, driftAt: null, driftAs: null }).where('drift', 'is not', null).execute();
+      else {
+        const unseen = as === null ? mine() : mine().where((eb) => eb.or([eb('driftSeen', 'is', null), eb('driftSeen', '!=', as)]));
+        await unseen.set({ drift, driftAt: at, driftAs: as, toldAt: null }).where((eb) => eb.or([eb('drift', 'is', null), eb('drift', '!=', drift)])).execute();
+        if (as !== null) await unseen.set({ driftAs: as }).where('drift', '=', drift).execute();
+      }
       // Last: a crash before it has the same look made again, by number, which alone sees a double.
       await db.updateTable('adminium_outside_sends').set({ lookedAt: at }).where('id', '=', id).where('state', '=', 'sent').execute();
     },
@@ -1266,6 +1316,18 @@ export function outsideSendsRepo(meta: MetaDb) {
     /** Somebody has seen to it: this drift is none any more. When it was last looked at stays. */
     async noDrift(id: string, drift: OutsideDrift): Promise<void> {
       await db.updateTable('adminium_outside_sends').set({ drift: null, driftAt: null }).where('id', '=', id).where('state', '=', 'sent').where('drift', '=', drift).execute();
+    },
+
+    /** A person has seen this very change outside, and it is right so. False: it is another one by now, or none. */
+    async seeDrift(id: string, as: string, by: string, at: number): Promise<boolean> {
+      const done = await db
+        .updateTable('adminium_outside_sends')
+        .set({ drift: null, driftAt: null, driftAs: null, driftSeen: as, driftSeenBy: by.slice(0, 200), driftSeenAt: at, updatedAt: at })
+        .where('id', '=', id)
+        .where('state', '=', 'sent')
+        .where('driftAs', '=', as)
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
     },
 
     // ─── Telling ────────────────────────────────────────────────────────────
@@ -1292,12 +1354,37 @@ export function outsideSendsRepo(meta: MetaDb) {
       if (ids.length > 0) await db.updateTable('adminium_outside_sends').set({ toldAt: at }).where('id', 'in', [...ids]).execute();
     },
 
-    /** A page of sends, the newest day first. `after`: the last one of the page before. */
-    async list(channelId: string, of: { states?: readonly OutsideSendState[]; kinds?: readonly string[]; drifted?: boolean; after?: { day: string; id: string } | null; limit: number }): Promise<OutsideSend[]> {
+    /** These, in no order. */
+    async byIds(ids: readonly string[]): Promise<OutsideSend[]> {
+      const out: OutsideSend[] = [];
+      for (let at = 0; at < ids.length; at += 200) out.push(...(await db.selectFrom('adminium_outside_sends').selectAll().where('id', 'in', ids.slice(at, at + 200)).execute()).map(sendOf));
+      return out;
+    },
+
+    /** What stands in each file of a channel: how many, and their sum, by kind and currency. */
+    async inFiles(channelId: string): Promise<{ file: string; kind: string; currency: string; count: number; total: number }[]> {
+      const [first] = await db.selectFrom('adminium_books_files').select('id').where('channelId', '=', channelId).limit(1).execute();
+      if (first === undefined) return [];
+      // `<file>:<line>`, and every id is as long as the next.
+      const file = sql<string>`substr(${sql.ref('remoteId')}, 1, ${sql.lit(first.id.length)})`;
+      const rows = await db
+        .selectFrom('adminium_outside_sends')
+        .select(['kind', 'currency', file.as('file'), (eb) => eb.fn.countAll().as('n'), (eb) => eb.fn.sum('total').as('total')])
+        .where('channelId', '=', channelId)
+        .where('state', '=', 'sent')
+        .where('how', '=', 'file')
+        .groupBy([file, 'kind', 'currency'])
+        .execute();
+      return rows.map((row) => ({ file: row.file, kind: row.kind, currency: row.currency, count: Number(row.n), total: Number(row.total) }));
+    },
+
+    /** A page of sends, the newest day first. `after`: the last one of the page before. `but`: those left out under these words are none. */
+    async list(channelId: string, of: { but?: readonly string[]; states?: readonly OutsideSendState[]; kinds?: readonly string[]; drifted?: boolean; after?: { day: string; id: string } | null; limit: number }): Promise<OutsideSend[]> {
       let read = sends(channelId);
       if (of.states !== undefined) read = read.where('state', 'in', [...of.states]);
       if (of.kinds !== undefined) read = read.where('kind', 'in', [...of.kinds]);
       if (of.drifted === true) read = read.where('drift', 'is not', null);
+      if (of.but !== undefined && of.but.length > 0) read = read.where(notUnder(of.but));
       const after = of.after;
       if (after != null) read = read.where((eb) => eb.or([eb('day', '<', after.day), eb.and([eb('day', '=', after.day), eb('id', '<', after.id)])]));
       return (await read.orderBy('day', 'desc').orderBy('id', 'desc').limit(of.limit).execute()).map(sendOf);
@@ -1328,12 +1415,13 @@ export function outsideSendsRepo(meta: MetaDb) {
       return Number(row?.n ?? 0);
     },
 
-    /** How many sends stand where. */
-    async counts(channelId: string): Promise<Partial<Record<OutsideSendState, number>>> {
+    /** How many sends stand where, without those left out under the words of `but`. */
+    async counts(channelId: string, but: readonly string[] = []): Promise<Partial<Record<OutsideSendState, number>>> {
       const rows = await db
         .selectFrom('adminium_outside_sends')
         .select(['state', (eb) => eb.fn.countAll().as('n')])
         .where('channelId', '=', channelId)
+        .$if(but.length > 0, (query) => query.where(notUnder(but)))
         .groupBy('state')
         .execute();
       return Object.fromEntries(rows.map((row) => [row.state, Number(row.n)]));

@@ -4,10 +4,10 @@
  * Days of a till or a shop (`days.ts`) and invoices one by one (`invoices.ts`),
  * by what each app's manifest says (`places.ts`).
  */
-import { booksRepo, outsideSendsRepo, type OutsideChannel } from '@adminium/meta';
+import { booksRepo, outsideSendsRepo, type OutsideChannel, type OutsideSend } from '@adminium/meta';
 
 import { isFileLine } from '../file.js';
-import type { BooksAnswers, BooksLine, BooksQuestion, BooksSources } from '../sources.js';
+import type { BooksAnswers, BooksLine, BooksOpening, BooksQuestion, BooksSources, NamedCustomer } from '../sources.js';
 import { createDays, dayIsOver, type DaysDeps } from './days.js';
 import { createInvoices, invoiceSourceOf, OLD_INVOICE } from './invoices.js';
 import { createPlaces, type AppPlace, type PlacesDeps } from './places.js';
@@ -17,6 +17,8 @@ import { daySourceOf, depositTaxStart, FAR_DAYS, isTrial, OPENING } from './stan
 
 /** The questions are asked before every single create: what they are about is read from an app once in a while. */
 const RATES_KEPT_MS = 60_000;
+/** The app and its database an entry is from. */
+const placeIn = (send: Pick<OutsideSend, 'source'>): string => send.source.split('~')[0]!;
 /** A second rate within so many days is one more question. */
 const RATE_DAYS = 7;
 
@@ -168,6 +170,40 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
         ...(place.takings.length > 0 && on.has(`days:${place.place}`) ? [await daysProof.undated(channel, place, answers)] : []),
         ...(place.invoices !== null && on.has('invoices') ? [await invoices.undated(channel, place)] : []),
       ]);
+    },
+
+    async apps(sends) {
+      const known = new Map((await places.names()).map((one) => [one.place, one.appName]));
+      return new Map(sends.flatMap((send) => (known.has(placeIn(send)) ? [[send.id, known.get(placeIn(send))!] as const] : [])));
+    },
+
+    async sides(channel, send) {
+      const place = await open(placeIn(send));
+      if (place === null) return null;
+      if (send.kind === 'takings' || send.kind === OPENING) return days.sidesOf(place, send.currency, await repo.partsOf(send.id));
+      const source = invoiceSourceOf(send);
+      return source === null ? null : invoices.sides(channel, place, send, source, await answersOf(channel));
+    },
+
+    async labels(send, parts) {
+      const place = await open(placeIn(send));
+      if (place === null) return new Map();
+      return send.kind === 'takings' || send.kind === OPENING ? days.labels(place, parts) : invoices.labels(place, parts);
+    },
+
+    async customers(sends) {
+      const out = new Map<string, NamedCustomer>();
+      const billed = sends.filter((send) => send.kind !== 'takings' && send.kind !== OPENING);
+      for (const at of new Set(billed.map(placeIn))) {
+        const place = await open(at);
+        if (place !== null) for (const [id, one] of await invoices.customers(place, billed.filter((send) => placeIn(send) === at))) out.set(id, one);
+      }
+      return out;
+    },
+
+    async openings(channel, start) {
+      const answers = await answersOf(channel);
+      return each(async (place): Promise<readonly BooksOpening[]> => (place.takings.length === 0 ? [] : days.openings(channel, place, answers, start)));
     },
 
     async restart(channel, rule) {

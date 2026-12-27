@@ -38,6 +38,32 @@ export interface AppDocument {
   lookOnly?: boolean;
 }
 
+/** Both sides of a document by its lines: what was sold, and where the money went. */
+export interface AppSides {
+  decimals: number;
+  lines: readonly { line: string; net: number; tax: number }[];
+  money: readonly { line: string; amount: number }[];
+}
+
+/** What was open of an app's orders on the evening before the first day: written down, and never sent. */
+export interface BooksOpening extends AppSides {
+  place: string;
+  app: string;
+  /** That evening. */
+  day: string;
+  currency: string;
+  orders: number;
+  total: number;
+  /** The entry it is written down in. Null: it is worked out from the rows as they are now. */
+  entry: string | null;
+}
+
+/** Whose an invoice is, and every cell that says so: whoever may not read one of them is not told. */
+export interface NamedCustomer {
+  name: string;
+  from: readonly (SendRow & { column: string })[];
+}
+
 /** `gone`: nothing to send there any more. `later`: the app could not be read. `failed`: a check of the source's own did not hold; `rows` are the ones to blame. */
 export type AppDocumentAnswer = { ok: true; document: AppDocument } | { ok: false; why: 'gone' | 'later' } | { ok: false; why: 'failed'; check: string; rows?: readonly NamedRow[]; document: AppDocument };
 
@@ -185,7 +211,19 @@ export interface BooksSources {
   proof?(channel: OutsideChannel, span: { from: string; to: string }, only?: ReadonlySet<string>): Promise<readonly BooksProof[]>;
   /** What has no day, app by app. */
   undated?(channel: OutsideChannel): Promise<readonly BooksUndated[]>;
+  /** The name of the app each entry comes from, by entry. One whose app is gone is not in it. */
+  apps?(sends: readonly OutsideSend[]): Promise<ReadonlyMap<string, string>>;
+  /** Both sides of an entry as it was written down. Null: that cannot be told any more. */
+  sides?(channel: OutsideChannel, send: OutsideSend): Promise<AppSides | null>;
+  /** The number of the order or the invoice each of these rows belongs to, by `rowRef`. A row that has none is not in it. */
+  labels?(send: OutsideSend, parts: readonly OutsidePart[]): Promise<ReadonlyMap<string, string>>;
+  /** Whose the invoices behind these entries are, by entry. */
+  customers?(sends: readonly OutsideSend[]): Promise<ReadonlyMap<string, NamedCustomer>>;
+  /** What was open before the first day, app by app: also before any switch is on. `start`: were this the first day. */
+  openings?(channel: OutsideChannel, start?: string): Promise<readonly BooksOpening[]>;
 }
+
+export const rowRef = (row: Pick<SendRow, 'tableName' | 'rowKey'>): string => `${row.tableName} ${row.rowKey}`;
 
 /** The kinds of source: every document kind, and what was open at the start. */
 export type BooksSourceKind = AccountingDocumentKind | 'opening';

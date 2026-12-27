@@ -141,7 +141,8 @@ export default {
       "endsByItself": "This stop ends by itself once its cause is gone. You don’t have to do anything.",
       "stuck": "This entry cannot go like this. Open it to see what is wrong and what to do.",
       "cannot": "That is not possible with this entry. Reload it and look at it again.",
-      "goesByItself": "There is nothing to see to by hand here. It goes to the books by itself, or it waits for your yes."
+      "goesByItself": "There is nothing to see to by hand here. It goes to the books by itself, or it waits for your yes.",
+      "seenInComparison": "This was changed in the app, not in the bookkeeping service. Open the comparison of its month and mark it as seen there."
     },
     "stuck": {
       "noMatch": "No account has been chosen for “{line}”. Choose one under Accounts, and {number} goes on.",
@@ -205,7 +206,8 @@ export default {
       "beforeStart": "It is from before your first day here. It is not sent, because it is yours to enter.",
       "opening": "This is what was still open on the evening before your first day. It is only for you to compare and is never sent.",
       "nothing": "Everything in it comes to nothing. There is nothing to send.",
-      "less": "This was given back before your first day. It is only kept here and is never sent."
+      "less": "This was given back before your first day. It is only kept here and is never sent.",
+      "nothingOpen": "Nothing was open on the evening before your first day. There is nothing to do."
     },
     "line": {
       "atRate": "{line} at {rate}",

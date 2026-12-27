@@ -29,7 +29,8 @@ import type { FileMade, FileWish } from '../outside-sends/service.js';
 const FILE_SERVICE = 'file.';
 export const fileServiceOf = (addOn: string): string => `${FILE_SERVICE}${addOn}`;
 export const isFileLine = (channel: Pick<OutsideChannel, 'remoteKey'>): boolean => channel.remoteKey.startsWith(FILE_SERVICE);
-const addOnOf = (channel: Pick<OutsideChannel, 'remoteKey'>): string => channel.remoteKey.slice(FILE_SERVICE.length, channel.remoteKey.indexOf(':'));
+/** The add-on that writes the files of such a line. */
+export const addOnOf = (channel: Pick<OutsideChannel, 'remoteKey'>): string => channel.remoteKey.slice(FILE_SERVICE.length, channel.remoteKey.indexOf(':'));
 
 /** Kept beside the owner's answers: what of a customer goes into the file, as they were shown it. No source can ask it. */
 export const CUSTOMER_FIELDS = '@customer';

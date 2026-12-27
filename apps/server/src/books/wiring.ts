@@ -23,6 +23,7 @@ import { sampleRowsAmong } from './moved.js';
 import { tellBooks, tellBooksAsk, tellBooksPerson } from './notices.js';
 import { demoBooksFor, serviceOf, serviceOfAccount } from './provider.js';
 import { NO_BOOKS_SOURCES, type BooksQuestion, type BooksSources } from './sources.js';
+import type { WhoReads } from './who-reads.js';
 
 export interface BooksWiring {
   meta: MetaDb;
@@ -38,6 +39,8 @@ export interface BooksWiring {
   /** Set where this server's folder is an export of another one's (`project/exported.ts`): the two are not one server. */
   exportedCopy?: string | null | undefined;
   hub?: NotificationPublisher | undefined;
+  /** Whether the person who asks may read some cells of an app's rows. Left out: nobody may. */
+  whoReads?: WhoReads | undefined;
   now?: (() => number) | undefined;
   log?: (message: string, fields: Record<string, unknown>) => void;
 }
@@ -109,6 +112,7 @@ export function createBooks(wiring: BooksWiring) {
     sends,
     desk,
     demo,
+    whoReads: wiring.whoReads ?? (() => async () => false),
     /** The words of the books in this person's language. */
     wordsFor: async (userId: string | null) => booksWords(await translatorFor(meta, userId)),
 
