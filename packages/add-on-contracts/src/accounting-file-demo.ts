@@ -8,8 +8,16 @@ import { ACCOUNTING_FILE_BYTES_MAX, type AccountingFileAnswer, type AccountingFi
 export const DEMO_ACCOUNTING_FILE_KEY = 'demo-file';
 
 const HEAD = ['Practice file, not for real books', 'day;kind;number;belongs to;account;tax code;net;tax;amount'];
-/** A number may hold what a table is divided by. */
-const cell = (value: string): string => (/[;"]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
+/**
+ * A number is somebody's own text. It may hold what a table is divided by, a
+ * line break, or a formula: whoever opens the file must see it, and no program
+ * may run it. A text that begins as a formula does is written after a `'`.
+ */
+function cell(value: string): string {
+  const line = value.replace(/[\r\n\t\v\f\u0085\u2028\u2029]+/g, ' ');
+  const safe = /^\s*[=+\-@]/.test(line) ? `'${line}` : line;
+  return /[;"]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+}
 const amountOf = (value: number, decimals: number): string => {
   const digits = String(Math.abs(value)).padStart(decimals + 1, '0');
   const at = digits.length - decimals;
@@ -33,6 +41,7 @@ export const demoAccountingFile: AccountingFileWriter = {
       company: company === '' ? null : { id: company.slice(0, 191), name: company.slice(0, 191), currency: 'EUR' },
       problems: company === '' ? [{ setting: 'company', code: 'missing' }] : [],
       files: [['invoice', 'credit'], ['takings'], ['payment', 'refund']],
+      customer: [],
       accounts: [
         { id: '8400', code: '8400', name: 'Sales 19%', use: 'sales', active: true },
         { id: '8300', code: '8300', name: 'Sales 7%', use: 'sales', active: true },

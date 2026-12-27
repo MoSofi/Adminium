@@ -23,13 +23,12 @@ export function accountingFileDocuments({ match, currency }: Pick<AccountingFile
   const net = 10_000;
   const tax = Math.round((net * match.tax.rateBp) / 10_000);
   const total = net + tax;
-  const base = { day: '2026-03-02', due: null, currency, decimals: 2, party: null, on: null, net, tax, total };
+  const base = { day: '2026-03-02', due: null, currency, decimals: 2, customer: null, on: null, net, tax, total };
   const lines = [{ text: 'Conformance work', account: match.sales, taxCode: match.tax.code, net, tax }];
-  const party = { name: 'Conformance Customer', email: null, taxNumber: null, address: ['1 Test Street'], country: null };
   const money = [{ account: match.money, amount: total }];
   return [
-    { ...base, key: 'k1', kind: 'invoice', number: 'CONF-1', due: '2026-03-16', party, lines, money: [] },
-    { ...base, key: 'k2', kind: 'credit', number: 'CONF-2', on: 'CONF-1', party, lines, money: [] },
+    { ...base, key: 'k1', kind: 'invoice', number: 'CONF-1', due: '2026-03-16', lines, money: [] },
+    { ...base, key: 'k2', kind: 'credit', number: 'CONF-2', on: 'CONF-1', lines, money: [] },
     { ...base, key: 'k3', kind: 'takings', number: 'CONF-3', lines, money },
     { ...base, key: 'k4', kind: 'payment', number: 'CONF-4', on: 'CONF-1', lines: [], money, net: total, tax: 0 },
     { ...base, key: 'k5', kind: 'refund', number: 'CONF-5', on: 'CONF-1', lines: [], money, net: total, tax: 0 },
@@ -79,11 +78,28 @@ export function accountingFileConformance(options: AccountingFileConformanceOpti
       for (const input of inputs()) expect(guarded.build({ ...input, part: 2 })!.name).not.toBe(guarded.build(input)!.name);
     });
 
-    it('writes no name, address or e-mail of a customer', () => {
-      const secret = { name: 'Zyxwvut Person', email: 'zyxwvut@example.com', taxNumber: null, address: ['Zyxwvut Lane 1'], country: null };
+    it('is handed nothing of a customer but what it says it needs, and does without where a field is empty', () => {
+      const whole = { name: 'Zyxwvut-name', email: 'zyxwvut-email@example.com', taxNumber: 'zyxwvut-taxNumber', address: ['Zyxwvut-address 1'], country: null };
+      const wants = writer.about(settings).customer;
       for (const input of inputs()) {
-        const file = guarded.build({ ...input, documents: input.documents.map((one) => (one.party === null ? one : { ...one, party: secret })) });
-        expect(new TextDecoder().decode(file!.bytes).toLowerCase()).not.toContain('zyxwvut');
+        const file = guarded.build({ ...input, documents: input.documents.map((one) => (one.kind === 'takings' ? one : { ...one, customer: whole })) });
+        expect(file).not.toBeNull();
+        const text = new TextDecoder().decode(file!.bytes).toLowerCase();
+        for (const field of ['name', 'email', 'address', 'taxNumber'] as const) if (!wants.includes(field)) expect(text).not.toContain(`zyxwvut-${field.toLowerCase()}`);
+        expect(guarded.build({ ...input, documents: input.documents.map((one) => (one.kind === 'takings' ? one : { ...one, customer: { name: 'A', email: null, taxNumber: null, address: [], country: null } })) })).not.toBeNull();
+      }
+    });
+
+    it('writes a number that looks like a formula, or holds what divides a table, so that nothing runs and nothing is made up', () => {
+      const count = (file: { bytes: Uint8Array }) => new TextDecoder().decode(file.bytes).split(/\r\n|\r|\n/).length;
+      for (const input of inputs()) {
+        const good = guarded.build(input)!;
+        const odd = guarded.build({ ...input, documents: input.documents.map((one, i) => ({ ...one, number: `=1+${String(i)};"x` })) });
+        expect(odd).not.toBeNull();
+        // Named as a problem, or written in as many lines, with no cell a table program would run.
+        if (odd!.problems.length > 0) continue;
+        expect(count(odd!)).toBe(count(good));
+        expect(new TextDecoder().decode(odd!.bytes)).not.toMatch(/(^|[;,\t\r\n])"?=1\+/);
       }
     });
   });

@@ -2,7 +2,7 @@
 /** `accounting-file@1`: the conformance suite against the practice file, and what the guard does not believe. */
 import { describe, expect, it } from 'vitest';
 
-import { accountingFileProblems, guardAccountingFile, type AccountingFileAnswer, type AccountingFileInput, type AccountingFileWriter } from '../src/accounting-file.js';
+import { accountingFileProblems, guardAccountingFile, type AccountingFileAbout, type AccountingFileAnswer, type AccountingFileInput, type AccountingFileWriter } from '../src/accounting-file.js';
 import { demoAccountingFile } from '../src/accounting-file-demo.js';
 import { accountingFileConformance, accountingFileDocuments } from '../src/testing/accounting-file.js';
 
@@ -22,6 +22,7 @@ describe('what is asked of a file', () => {
     const [first] = accountingFileDocuments(options);
     expect(accountingFileProblems(input({ documents: [first!, first!] }))).toEqual(['documents']);
     expect(accountingFileProblems(input({ documents: [{ ...first!, day: '2026-02-28' }] }))).toEqual(['day']);
+    expect(accountingFileProblems(input({ documents: [{ ...first!, customer: { phone: '1' } as never }] }))).toEqual(['shape']);
     expect(accountingFileProblems(input({ documents: [{ ...first!, tax: 1 }] }))).toEqual(['total-does-not-add-up', 'lines-do-not-add-up']);
     expect(guardAccountingFile(demoAccountingFile).build(input({ documents: [{ ...first!, tax: 1 }] }))).toBeNull();
   });
@@ -32,6 +33,22 @@ describe('what is asked of a file', () => {
     expect(file!.problems).toEqual([{ document: 'k1', code: 'currency', ref: 'USD' }]);
     expect(file!.placed.map((one) => one.document)).toEqual(['k2', 'k3', 'k4', 'k5']);
     expect(new TextDecoder().decode(file!.bytes).split('\r\n')[file!.placed[0]!.line - 1]).toBe('2026-03-02;credit;CONF-2;CONF-1;8400;3;100.00;19.00;119.00');
+  });
+});
+
+describe('what a file is told of a customer', () => {
+  const customer = { name: 'Nordlicht GmbH', email: 'a@example.com', address: ['Hafenstr. 1'], taxNumber: 'DE1', country: 'DE' };
+  const handed = (fields: AccountingFileAbout['customer']) => {
+    let got: unknown = 'never called';
+    const writer = like({ about: (settings) => ({ ...demoAccountingFile.about(settings), customer: fields }), build: (one) => ((got = one.documents[0]!.customer), demoAccountingFile.build(one)) });
+    const [first, ...others] = accountingFileDocuments(options);
+    expect(guardAccountingFile(writer).build(input({ documents: [{ ...first!, customer }, ...others] }))).not.toBeNull();
+    return got;
+  };
+  it('is nothing, unless its format asks for it field by field', () => {
+    expect(handed([])).toBeNull();
+    expect(handed(['name', 'country'])).toEqual({ name: 'Nordlicht GmbH', country: 'DE' });
+    expect(guardAccountingFile(like({ about: (settings) => ({ ...demoAccountingFile.about(settings), customer: ['phone'] as never }) })).about(options.settings)).toBeNull();
   });
 });
 

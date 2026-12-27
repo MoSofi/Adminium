@@ -14,6 +14,13 @@
  * begins on, or named under `problems`, and never both. That line is the proof
  * the core keeps, because nobody can ask a file later what is in it.
  *
+ * ─── NOBODY'S NAME UNASKED ──────────────────────────────────────────────────
+ * A document says nothing of the customer. A format that needs something of
+ * them names it field by field under `about().customer`; the owner sees that
+ * list and agrees to it before the first file, and those fields alone are
+ * handed in. A document's number is the business's own text all the same: it
+ * is written so that no program runs it.
+ *
  * ─── ANSWERS ARE DATA ───────────────────────────────────────────────────────
  * Every answer is parsed with the strict schema below. A throw and an answer
  * outside it both read as null: no file.
@@ -38,6 +45,22 @@ const key = z.string().min(1).max(64);
 /** The add-on's settings as the owner filled them in, without any secret one. */
 export type AccountingFileSettings = Readonly<Record<string, string | number | boolean | null>>;
 
+/** What of a customer a format may need. */
+export const ACCOUNTING_FILE_CUSTOMER_FIELDS = ['name', 'email', 'address', 'taxNumber', 'country'] as const;
+export type AccountingFileCustomerField = (typeof ACCOUNTING_FILE_CUSTOMER_FIELDS)[number];
+
+/** Only the fields that were asked for and agreed to are in it at all. */
+export const accountingFileCustomerSchema = z
+  .object({
+    name: z.string().min(1).max(256).optional(),
+    email: z.string().min(3).max(320).nullable().optional(),
+    address: z.array(z.string().min(1).max(256)).max(6).optional(),
+    taxNumber: z.string().min(1).max(64).nullable().optional(),
+    country: z.string().regex(/^[A-Z]{2}$/).nullable().optional(),
+  })
+  .strict();
+export type AccountingFileCustomer = z.infer<typeof accountingFileCustomerSchema>;
+
 /** What the settings come to. */
 export const accountingFileAboutSchema = z
   .object({
@@ -47,6 +70,8 @@ export const accountingFileAboutSchema = z
     problems: z.array(z.object({ setting: z.string().min(1).max(64), code }).strict()).max(50),
     /** The kinds of document that share a file. Every kind stands in one of them. */
     files: z.array(z.array(z.enum(ACCOUNTING_DOCUMENT_KINDS)).min(1)).min(1).max(ACCOUNTING_DOCUMENT_KINDS.length),
+    /** What of a customer the format cannot do without. Most need nothing: an empty list. */
+    customer: z.array(z.enum(ACCOUNTING_FILE_CUSTOMER_FIELDS)).max(ACCOUNTING_FILE_CUSTOMER_FIELDS.length),
     /** Start values to match with: no list can be asked, so a person may type another account. */
     accounts: z.array(accountingAccountSchema).max(5_000),
     taxCodes: z.array(accountingTaxCodeSchema).max(1_000),
@@ -55,7 +80,9 @@ export const accountingFileAboutSchema = z
 export type AccountingFileAbout = z.infer<typeof accountingFileAboutSchema>;
 
 /** A document for a file. Here `on` is the NUMBER of what a credit, a payment or a refund belongs to: a file knows no ids. */
-export interface AccountingFileDocument extends AccountingDocument {
+export interface AccountingFileDocument extends Omit<AccountingDocument, 'party'> {
+  /** Null: the document names nobody, or the format asked for nothing. */
+  customer: AccountingFileCustomer | null;
   /** The core's own key for it, given back in the answer and never written into the file. */
   key: string;
 }
@@ -108,12 +135,21 @@ export function accountingFileProblems(input: AccountingFileInput): string[] {
   if (!Number.isInteger(part) || part < 1 || Number.isNaN(Date.parse(madeAt))) return ['shape'];
   if (documents.length === 0 || documents.length > ACCOUNTING_FILE_DOCUMENTS_MAX || new Set(documents.map((one) => one.key)).size !== documents.length) return ['documents'];
   const found = new Set<string>();
-  for (const { key: _key, ...document } of documents) {
+  for (const { key: _key, customer, ...rest } of documents) {
+    // Who an invoice is for is checked before it comes here, and is not in it.
+    const document = { ...rest, party: rest.kind === 'invoice' || rest.kind === 'credit' ? { name: '-', email: null, taxNumber: null, address: [], country: null } : null };
     if (document.day < from || document.day > to) found.add('day');
+    if (customer !== null && !accountingFileCustomerSchema.safeParse(customer).success) found.add('shape');
     if (!accountingDocumentSchema.safeParse(document).success) found.add('shape');
     else for (const problem of documentProblems(document)) found.add(problem);
   }
   return [...found];
+}
+
+/** A customer with these fields and no other. Null: none is left. */
+export function customerWith(customer: AccountingFileCustomer | null, fields: readonly AccountingFileCustomerField[]): AccountingFileCustomer | null {
+  const kept = Object.entries(customer ?? {}).filter(([field, value]) => value !== undefined && (fields as readonly string[]).includes(field));
+  return kept.length === 0 ? null : (Object.fromEntries(kept) as AccountingFileCustomer);
 }
 
 export function guardAccountingFile(inner: AccountingFileWriter, log?: (message: string, fields: Record<string, unknown>) => void): GuardedAccountingFileWriter {
@@ -136,7 +172,11 @@ export function guardAccountingFile(inner: AccountingFileWriter, log?: (message:
     build(input) {
       if (accountingFileProblems(input).length > 0) return null;
       try {
-        const parsed = accountingFileAnswerSchema.safeParse(inner.build(structuredClone(input) as AccountingFileInput));
+        const about = accountingFileAboutSchema.safeParse(inner.about({ ...input.settings }));
+        if (!about.success) return outside('about');
+        // Whoever hands in more than the format asks for: it does not arrive.
+        const documents = input.documents.map((one) => ({ ...one, customer: customerWith(one.customer, about.data.customer) }));
+        const parsed = accountingFileAnswerSchema.safeParse(inner.build(structuredClone({ ...input, documents }) as AccountingFileInput));
         if (!parsed.success) return outside('build');
         const { bytes, placed, problems } = parsed.data;
         const [written, named] = [new Set(placed.map((one) => one.document)), new Set(problems.map((one) => one.document))];
