@@ -139,7 +139,12 @@ describe.each(LEGS)("an add-on's public entries on its app's key — %s", (diale
     expect((await audited('public-key.withdraw')).some((row) => JSON.stringify(row.changes).includes(BALANCE_REF))).toBe(true);
     // The resolver was told to forget the key: it does not serve the entry for another half minute.
     expect(h.invalidatedKeys.slice(before)).toContain(keyId);
+    // Rows saved while it was off are asked for the moment it is on again, not when it is switched off.
+    expect(h.askedAgain).toEqual([]);
     const on = await h.inject({ method: 'PATCH', url: `/add-ons/${CARDS_KIT}`, payload: { attachedTo: 'shop', enabled: true } });
+    expect(h.askedAgain).toEqual([h.connectionId]);
+    // The app it is switched on for is said by its name.
+    expect(on.json().addOn.attachments).toMatchObject([{ attachedTo: 'shop', name: 'Shop', enabled: true }]);
     expect(on.json().publicAccess).toMatchObject({ granted: [], skipped: [{ ref: BALANCE_REF }] });
     expect(await held(keyId)).toEqual(['shop_products']);
     const said = await h.inject({ method: 'PATCH', url: `/add-ons/${CARDS_KIT}`, payload: { attachedTo: 'shop', enabled: false } });

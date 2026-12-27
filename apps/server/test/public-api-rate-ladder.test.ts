@@ -210,6 +210,8 @@ describe('the rungs', () => {
   it('counts an IPv6 caller by its /64, and a mapped IPv4 caller by its address', () => {
     expect(rateAddress('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1:2::/64');
     expect(rateAddress('2001:0db8:0001:0002:ffff:ffff:ffff:ffff')).toBe('2001:db8:1:2::/64');
+    // A visitor who hung up before the request was read: counted, never an error.
+    expect(rateAddress(undefined)).toBe('gone');
     expect(rateAddress('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
     // Collapsing these to their /64 would put every IPv4 caller of a
     // dual-stack listener in ONE bucket.

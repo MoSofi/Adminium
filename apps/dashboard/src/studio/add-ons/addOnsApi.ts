@@ -34,6 +34,8 @@ export type ConnectKind = 'none' | 'api-key' | 'oauth2';
 /** Mirrors `addOnAttachmentDto`. */
 export interface AddOnAttachment {
   attachedTo: string;
+  /** What that app is called; absent for the dashboard itself. */
+  name?: string | undefined;
   enabled: boolean;
   /** The add-on's install this attachment is of. Absent from an older server. */
   installId?: string;

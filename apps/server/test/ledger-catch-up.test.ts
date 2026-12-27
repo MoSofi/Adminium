@@ -246,6 +246,15 @@ describe.each(LEGS)('what was kept without an answer — %s', (dialect, availabl
     expect(await two.watch.tick()).toBe(0);
   });
 
+  it.skipIf(!available)('is asked for at once when the add-on answers again', async () => {
+    const enqueued: { runAt?: number | undefined; payload: unknown }[] = [];
+    const watch = createCatchUpWatch({ ...deps(), enqueue: async (input) => (enqueued.push(input), { status: 'pending' }) });
+    await watch.answers(w.h.connectionId);
+    expect(enqueued.map((job) => [job.payload, job.runAt])).toEqual([[{ connectionId: w.h.connectionId }, undefined]]);
+    // A queue that cannot take it fails nobody's switch.
+    await expect(createCatchUpWatch({ ...deps(), enqueue: () => Promise.reject(new Error('no queue')) }).answers(w.h.connectionId)).resolves.toBeUndefined();
+  });
+
   it.skipIf(!available)("one table's rule that cannot be asked stops nobody else's rows, is told at once, and costs its own no day", async () => {
     const id = Number((await w.create('asks', { account_id: 1, qty: '1', status: 'draft' }))['id']);
     await w.update('asks', id, { status: 'sent' }, DESK, deaf);

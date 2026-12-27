@@ -97,6 +97,7 @@ import type { TabInstalls } from '../../add-ons/record-tabs.js';
 import { factsViewFor } from '../pages/column-facts.js';
 import { tablesClosedMark } from '../../add-ons/tables-closed.js';
 import { addOnUninstallPlan, uninstallAddOn } from '../../add-ons/uninstall.js';
+import { packageNames } from '../../apps/names.js';
 import { createSampleDataService, enqueueSampleAdd, removeSampleOrLater, findSampleOwner, sampleAddUnderway, type SampleDataDeps } from '../../apps/sample-data.js';
 import { appJobReply, sampleRemoveBody, sampleRemovePlanReply, sampleRemoveReply, sampleStatusReply } from '../apps/schema.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -264,6 +265,8 @@ export interface AddOnRoutesDeps {
    * at all; absent, the routes behave as they did before.
    */
   rebuildRuntime?: (() => Promise<void>) | undefined;
+  /** An add-on answers again on a connection (switched on, connected to an app): the rows that waited for it are asked for. */
+  answersAgain?: ((connectionId: string) => Promise<void>) | undefined;
   /** The operator's check of uploaded packages (`add-ons/package-review.ts`); absent, nothing is held. */
   packageReviews?: PackageReviews | undefined;
   /** Installing an add-on "like an app": the app install service, bound late (`add-ons/install-core.ts`). */
@@ -771,7 +774,9 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
   /** The host's own add-ons, by key: none when the host names no folder. */
   const operatorKeys = async (): Promise<ReadonlySet<string>> => (await deps.operatorAddOns?.()) ?? new Set<string>();
 
-  async function toDto(installed: InstalledManifest, usedBy?: readonly AppNeed[]): Promise<AddOnDto> {
+  /** `named`: what the apps are called, read once for a whole list; for those who manage add-ons, like `usedBy`. */
+  async function toDto(installed: InstalledManifest, usedBy?: readonly AppNeed[], named?: Readonly<Record<string, string>>): Promise<AddOnDto> {
+    const names = named ?? (await packageNames(deps.meta));
     const manifest = parseManifest(installed.document, installed.row.manifestKey);
     const block: AddOnBlock = manifest.addOn;
     // `credentialStatus` deliberately, not `getCredential`: a LIST must never
@@ -817,6 +822,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       connectionExpiresAt: credential?.expiresAt ?? null,
       attachments: installed.attachments.map((a) => ({
         attachedTo: a.attachedTo,
+        ...(names[a.attachedTo] === undefined ? {} : { name: names[a.attachedTo] }),
         enabled: a.disabledAt === null,
         ...copy,
         hostInstall: a.hostInstall,
@@ -1979,7 +1985,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         const installs = await manifests.list('add-on');
         if (mayManage) {
           const needs = await needsByAddOn(deps.meta);
-          return { addOns: await Promise.all(installs.map((installed) => toDto(installed, needs.get(installed.row.manifestKey) ?? []))) };
+          const names = await packageNames(deps.meta);
+          return { addOns: await Promise.all(installs.map((installed) => toDto(installed, needs.get(installed.row.manifestKey) ?? [], names))) };
         }
         /*
          * A copy names its database (its connection id, its slug). Someone who
@@ -2009,7 +2016,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         return {
           addOns: await Promise.all(
             reached.map(async (installed) => {
-              const whole = await toDto(installed, []);
+              const whole = await toDto(installed, [], {});
               const addOn = screensOnly === null ? whole : { ...whole, attachments: whole.attachments.filter(ofTheirs) };
               const settingsHeld = principal !== null && (await addOnSettingsGrantHeld(deps.meta, principal, installed));
               // A page kept behind a permission is named only to who may open it, and a panel's only to who holds its permission (its route asks the rest).
@@ -2171,6 +2178,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           actor: actorOf(request),
         });
         await putInWaitingParts(request, [request.body.app]);
+        if (installed.row.connectionId !== null) await deps.answersAgain?.(installed.row.connectionId);
         await makeAppDocuments(request, request.params.key, [request.body.app], installed);
         return { addOn: await toDto(installed), change, ...(publicAccess === undefined ? {} : { publicAccess }) };
       },
@@ -2691,6 +2699,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (request.body.enabled) await makeAppDocuments(request, request.params.key, [request.body.attachedTo], installed);
         // …and a part of the app that waited for this add-on is put in.
         if (request.body.enabled) await putInWaitingParts(request, [host]);
+        // …and the rows saved while it was off are worked out.
+        if (request.body.enabled && where !== null) await deps.answersAgain?.(where);
 
         const after = await manifests.findById(installed.row.id);
         const features = request.body.enabled ? [] : needs.filter((need) => need.need === 'feature');

@@ -91,6 +91,8 @@ export const appNeedDto = z.object({
  */
 export const addOnAttachmentDto = z.object({
   attachedTo: hostKey,
+  /** What that app is called; absent for the dashboard itself. */
+  name: z.string().optional(),
   enabled: z.boolean(),
   /** The add-on's install this attachment is of. */
   installId: z.string().optional(),

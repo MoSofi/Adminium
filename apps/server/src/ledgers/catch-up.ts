@@ -535,6 +535,8 @@ export function registerCatchUpHandler(registry: JobRegistry, deps: CatchUpDeps)
 export interface CatchUpWatch {
   /** A save kept a row: it is asked for again soon. Never throws. */
   kept(connectionId: string): Promise<void>;
+  /** Its add-on answers again (switched on, connected): what waits is asked for at once. Never throws. */
+  answers(connectionId: string): Promise<void>;
   /** The minute's tick. Answers how many jobs it asked for. */
   tick(now?: number): Promise<number>;
 }
@@ -553,6 +555,11 @@ export function createCatchUpWatch(deps: CatchUpDeps & { enqueue: (input: Enqueu
     async kept(connectionId) {
       await ask(connectionId, Date.now() + SOON_MS).catch((error: unknown) => {
         deps.log?.warn({ err: error, connectionId }, 'a kept row could not be asked for soon; the next minute tries again');
+      });
+    },
+    async answers(connectionId) {
+      await ask(connectionId).catch((error: unknown) => {
+        deps.log?.warn({ err: error, connectionId }, 'the rows an add-on left waiting could not be asked for at once; the next minute tries again');
       });
     },
     async tick(now = Date.now()) {
