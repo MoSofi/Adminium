@@ -538,6 +538,8 @@ export interface InstallAnswers {
    * a rename; a table that cannot be used without a change stops the install.
    */
   existing?: 'use' | undefined;
+  /** Planned a second time after some of the add-on steps: what stays behind was asked before the first of them. */
+  stepsTaken?: true | undefined;
 }
 
 /**
@@ -1451,8 +1453,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       // A role's grant of an add-on's page or panel, against that add-on's manifest where one is at hand.
       ...addOnPageGrantIssues(manifest, await addOnManifestsForCheck(manifest, addOnRows, connectionId)).map((issue) => ({ code: issue.code, table: issue.role, message: issue.message })),
       // People this app hands to an add-on that does not say which of its rows then hold them: an erasure would pass those by.
-      // One this install may bring or connect says so on its own row, where it can be left out.
-      ...peopleNotReached(manifest, [...(await addOnManifestsForCheck(manifest, addOnRows, connectionId))].flatMap(([key, addOn]) => (['install', 'attach'].includes(addOnRows?.find((row) => row.key === key)?.action ?? '') ? [] : [addOn]))).map((message) => ({ code: 'PEOPLE_NOT_REACHED' as const, table: manifest.key, message })),
+      // One this install may bring, update or connect says so on its own row, where it is ticked or left out (`apps/add-ons.ts`).
+      ...(answers.stepsTaken === true ? [] : await peopleLeftWith(manifest, addOnRows, connectionId)),
       // The tables built on an add-on's shape, against the shape the install will run on.
       ...shapeIssues.map((issue) => ({ code: issue.code as PlanProblem['code'], table: issue.table, message: issue.message })),
       ...(await repeatedUniques(pure, connectionId, manifest, dialect)),
@@ -1566,6 +1568,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           table: problem.table,
           ...(problem.column === undefined ? {} : { column: problem.column }),
           ...(problem.connectionId === undefined ? {} : { connectionId: problem.connectionId }),
+          ...(problem.addOn === undefined ? {} : { addOn: problem.addOn }),
         })),
         requiresSchemaChange:
           plan.create.length > 0 || plan.reuse.some((t) => t.missingColumns.length > 0),
@@ -1792,6 +1795,19 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       if (addOn !== null && isAddOnManifest(addOn)) out.set(key, addOn);
     }
     return out;
+  }
+
+  /** The refusals for the add-ons that stay as they are beside this version, and do not say which of their rows hold the people it hands them. */
+  async function peopleLeftWith(manifest: Manifest, rows: readonly AppAddOnRow[] | undefined, connectionId: string | null): Promise<PlanProblem[]> {
+    const unreached = [...(await addOnManifestsForCheck(manifest, rows, connectionId))].flatMap(([key, addOn]) => peopleNotReached(manifest, [addOn]).map((one) => ({ key, ...one })));
+    if (unreached.length === 0) return [];
+    // Asked with no rows, nothing is ticked beside it: whatever is connected stays.
+    const known = rows ?? (await addOnRowsFor(manifest, connectionId, false));
+    const stays = (key: string): boolean => {
+      const row = known.find((one) => one.key === key);
+      return row === undefined || (row.enabled && (rows === undefined || row.action === null));
+    };
+    return unreached.filter((one) => stays(one.key)).map(({ addOn, message }) => ({ code: 'PEOPLE_NOT_REACHED' as const, table: manifest.key, message, addOn }));
   }
 
   /**
@@ -3021,7 +3037,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           'updated',
           { superAdmin: await actor.superAdmin(), createdBy: userId },
           undefined,
-          {},
+          addOnSteps.length > 0 ? { stepsTaken: true } : {},
           // Planned against the add-ons' tables as they now are.
           addOnSteps.length > 0 ? undefined : addOnRows,
         );
@@ -3786,7 +3802,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         // Their tables exist now: the app's plan is read again from the
         // database, so a foreign key into one is made with its real type.
         if (checked !== undefined && connectionId !== undefined && tablesComingFromAddOns(addOnRows).length > 0) {
-          checked = await checkedPlan(key, manifest, connectionId, 'installed', undefined, answers);
+          checked = await checkedPlan(key, manifest, connectionId, 'installed', undefined, { ...answers, stepsTaken: true });
         }
       }
       // The done line: every step this install took, this attempt or an earlier one.
@@ -4329,7 +4345,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           'updated',
           { superAdmin: await actor.superAdmin(), createdBy: userId },
           addOnSteps.length > 0 ? undefined : input.body?.planChecksum,
-          updateAnswers(input.body),
+          { ...updateAnswers(input.body), ...(addOnSteps.length > 0 ? { stepsTaken: true as const } : {}) },
           // Planned against the add-ons' tables as they now are.
           addOnSteps.length > 0 ? undefined : addOnRows,
         );

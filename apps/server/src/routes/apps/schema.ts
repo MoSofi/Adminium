@@ -247,6 +247,8 @@ export const appAddOnRow = z.object({
   plan: addOnPlanWire.nullable().optional(),
   /** What stands in the way. Any one refuses the install when the add-on is required or ticked. */
   problems: z.array(z.object({ code: z.string(), message: z.string() })),
+  /** Connected here at a version this app may not leave as it is: the reason, while its update is not asked for. */
+  leftBehind: z.object({ code: z.string(), message: z.string() }).optional(),
 });
 
 /** What the install or update did to the add-ons — the done line ("Also installed: …"). */
@@ -347,6 +349,8 @@ export const appInstallPlanDto = z.object({
       column: z.string().optional(),
       /** `ONE_VERSION_PER_APP` only: the connection another copy of the app (on another version) is on. */
       connectionId: z.string().optional(),
+      /** `PEOPLE_NOT_REACHED` only: the add-on's name. */
+      addOn: z.string().optional(),
     }),
   ),
   /**

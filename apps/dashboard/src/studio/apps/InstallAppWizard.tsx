@@ -141,6 +141,7 @@ import {
   existingTables,
   instanceAnswersOf,
   outsideRules,
+  peopleProblemWords,
   reviewHold,
   savedFromHere,
   uploadRefusal,
@@ -1737,7 +1738,8 @@ function PlanAlerts({
   const problems = plan.problems.filter((problem) => !isCardProblem(plan, problem) && !isAddOnCardProblem(plan, problem) && !(hasTables(plan) && REVIEW_CARD_PROBLEMS.has(problem.code)));
   // Every copy runs one version: said per database, with the version that copy runs.
   const said = (problem: AppInstallPlan['problems'][number]): string =>
-    problem.code === 'ONE_VERSION_PER_APP' && problem.connectionId !== undefined
+    peopleProblemWords(problem, appName) ??
+    (problem.code === 'ONE_VERSION_PER_APP' && problem.connectionId !== undefined
       ? t(
           'studio:hostedApps.install.plan.oneVersion',
           '{database} has {app} {version}, and every copy of an app runs one version. Update the copies first, then install this one here.',
@@ -1747,7 +1749,7 @@ function PlanAlerts({
             version: copies.get(problem.connectionId) ?? '',
           },
         )
-      : problem.message;
+      : problem.message);
   return (
     <>
     {problems.length === 0 ? null : (

@@ -53,6 +53,7 @@ import {
   hostsToAttach,
   installAddOn,
   parseAddOnDocument,
+  peopleNotReached,
   planAddOn,
   pruneOlderVersions,
   updateAddOn,
@@ -113,6 +114,8 @@ export interface AppAddOnRow {
   plan: InstallPlanDto | null;
   /** What stands in the way; any one refuses the app's install when the add-on is required or ticked. */
   problems: { code: string; message: string }[];
+  /** Connected here at a version the app may not leave as it is: why, when its update is not asked for. */
+  leftBehind?: { code: 'PEOPLE_NOT_REACHED'; message: string };
 }
 
 /** Every version on offer for one key, newest first. */
@@ -362,6 +365,12 @@ export async function resolveAppAddOns(
       for (const problem of hostProblems(installedManifest, [host])) problems.push({ code: problem.code, message: problem.message });
     }
 
+    // Connected here and not updated with the app, it stays as it is: what the app would then hand it, it could not let go of.
+    if (installedManifest !== null && row.action === 'update' && row.enabled) {
+      const [unreached] = peopleNotReached(input.manifest, [installedManifest]);
+      if (unreached !== undefined) row.leftBehind = { code: 'PEOPLE_NOT_REACHED', message: unreached.message };
+    }
+
     if (input.withPlans && problems.length === 0) {
       try {
         row.plan = await planFor(deps, row, installed, installedManifest, host, input.connectionId);
@@ -524,7 +533,10 @@ export function decideAddOnSteps(appName: string, rows: readonly AppAddOnRow[], 
   for (const row of rows) {
     const choice = choices.find((c) => c.key === row.key);
     const required = row.need === 'requires';
-    if (!required && choice === undefined) continue;
+    if (!required && choice === undefined) {
+      if (row.leftBehind === undefined) continue;
+      throw new AppError(409, 'PEOPLE_NOT_REACHED', `${row.leftBehind.message}. Update it with ${appName}.`, { addOn: row.key, installedVersion: row.installedVersion, offeredVersion: row.offeredVersion });
+    }
     const refuse = (message: string): never => {
       throw new AppError(422, required ? 'ADD_ON_REQUIRED' : 'ADD_ON_REFUSED', message, {
         addOn: row.key,
