@@ -348,7 +348,7 @@ export interface ErasePreview {
    * links to this person goes; the number's conversations with the other person, and its records, stay.
    */
   sharedNumbers: string[];
-  /** What of theirs still runs, by table (a membership nobody ended): an erasure ends none of it (`still-running.ts`). */
+  /** What of theirs still runs, by table (a membership nobody ended): an erasure ends none of it (`still-running.ts`). One Adminium runs is ended by it, and is not among these. */
   running: StillRunning[];
   /** What a support desk loses of them, as its own screens show it; null when no desk is in scope (`desk/erase.ts`). */
   desk?: DeskErasePart | null;
@@ -805,8 +805,11 @@ export async function previewPersonErasure(deps: EraseDeps, person: Person, scop
   const desk = deps.desk === undefined || staff !== undefined ? null : await deps.desk.preview({ address, byAddress: address !== '', apps, rows: foundRowsOf(rows), others });
   for (const one of desk?.goes ?? []) goes.push({ kind: 'desk', count: one.count, connectionId: one.connectionId, table: one.table, label: one.label });
   const found = goes.length > 0 || stays.some((item) => item.count !== null && item.count > 0) || (texts?.stopEntry ?? 0) > 0 || (byAddress && (await deps.consent.stop.entryFor(address)) !== null);
+  // A membership Adminium runs is ended by the erasure, with what was paid for: "What stays" says so, and it does not run on.
+  const endedOn = (one: StillRunning): number => stays.find((item) => item.kind === 'memberships' && item.connectionId === one.connectionId && item.table === one.table)?.count ?? 0;
+  const running = everything.running.flatMap((one) => (one.count > endedOn(one) ? [{ ...one, count: one.count - endedOn(one) }] : []));
   // A number of theirs another person's row still holds: its conversations and records stay with that person.
-  return { address, found, goes, stays, left: rows.left, sharedNumbers: (texts?.shared ?? []).map(maskPhone), running: everything.running, ...(deps.desk === undefined ? {} : { desk: desk?.desk ?? null }) };
+  return { address, found, goes, stays, left: rows.left, sharedNumbers: (texts?.shared ?? []).map(maskPhone), running, ...(deps.desk === undefined ? {} : { desk: desk?.desk ?? null }) };
 }
 
 /** Erases the person whose address this is (see the header). */
