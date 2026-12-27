@@ -7284,7 +7284,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             }, write, input.mapError));
           }
           // One transaction, whatever it changes: the row is held, changed and read again in it.
-          return await withDeciders(checks, () => atomically(target, write));
+          // (A page's address is held by a name taken before the transaction opens: MySQL takes none once one is open.)
+          return await withDeciders(checks, () => (judgedSlugs.has(given) ? write(target.db) : atomically(target, write)));
         }, input.mapError);
       } catch (error) {
         if (!(error instanceof UpdateQuoted)) throw error;
