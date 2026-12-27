@@ -220,7 +220,7 @@ describe.each(LEGS)('the files of an app\'s sample rows for an add-on — %s', (
     ]) {
       const w = await world(mediaWith({ 'cut-box': { file: 'seeds/cuts/box.svg', sha256: sha(svg) } }, { cut: { '@asset': 'cut-box' } }), { 'seeds/cuts/box.svg': svg });
       h = w.harness;
-      await expect(service(h).add(w.app, OPTS)).rejects.toThrow(/^The sample file "seeds\/cuts\/box\.svg" cannot be kept: This SVG/);
+      await expect(service(h).add(w.app, OPTS)).rejects.toThrow(/The sample file "seeds\/cuts\/box\.svg" cannot be kept: This SVG/);
       await expectNothingKept(h);
       await h.close();
       h = null;
@@ -238,7 +238,7 @@ describe.each(LEGS)('the files of an app\'s sample rows for an add-on — %s', (
   it.runIf(available)('a .glb that is no GLB is refused by its bytes, not taken by its name', async () => {
     for (const [bytes, said] of [
       [Buffer.from('not a model at all'), 'The sample file "seeds/models/box.glb" is not the GLB model its name says.'],
-      [Buffer.from('glTF but nothing else of one'), /^The sample file "seeds\/models\/box\.glb" cannot be kept: This (GLB|is not a GLB)/],
+      [Buffer.from('glTF but nothing else of one'), /The sample file "seeds\/models\/box\.glb" cannot be kept: This (GLB|is not a GLB)/],
     ] as const) {
       const w = await world(mediaWith({ 'model-box': { file: 'seeds/models/box.glb', sha256: sha(bytes) } }, { model: { '@asset': 'model-box' } }), { 'seeds/models/box.glb': bytes });
       h = w.harness;

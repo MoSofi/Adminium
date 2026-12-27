@@ -36,6 +36,8 @@ let calls: Call[];
 let status: 'installed' | 'disabled';
 let settings: Record<string, unknown>;
 let sample: Record<string, unknown>;
+/** What the job that adds the sample ends with, when it does not succeed. */
+let sampleJobError: string | null;
 let sectionStaff: AppSection['staff'] | undefined;
 let removePlan: Record<string, unknown>;
 /** Adminium is still writing when the removal is asked for. */
@@ -59,6 +61,7 @@ beforeEach(async () => {
   systemActions = undefined;
   publicApiReply = { enabled: true, registered: true, origins: ['self'], docsEnabled: false };
   sectionStaff = undefined;
+  sampleJobError = null;
   sample = {
     offered: true,
     loaded: false,
@@ -199,7 +202,7 @@ function stubFetch() {
       }
       if (url === '/api/v1/jobs/job_sample') {
         return Promise.resolve(
-          jsonResponse(200, { data: { id: 'job_sample', status: 'succeeded', progress: { pct: 100 }, lastError: null } }),
+          jsonResponse(200, { data: { id: 'job_sample', status: sampleJobError === null ? 'succeeded' : 'failed', progress: { pct: 100 }, lastError: sampleJobError } }),
         );
       }
       if (url === '/api/v1/apps/pos/sample-data/remove-plan') return Promise.resolve(jsonResponse(200, removePlan));
@@ -416,6 +419,20 @@ describe('one app’s own page', () => {
 });
 
 describe('the app’s sample data', () => {
+  it('says that some of it was not added when the app’s own rows are in', async () => {
+    sampleJobError = 'The sample data of Point of Sale was added. Its rows for Inventory were not.';
+    await renderPage();
+    const card = await screen.findByTestId('app-sample-data');
+    await userEvent.click(within(card).getByRole('button', { name: 'Add sample data' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Add sample data' }));
+    expect(await within(dialog).findByText('Some of the sample data was not added')).toBeTruthy();
+    expect(within(dialog).getByText(sampleJobError)).toBeTruthy();
+    expect(within(dialog).queryByText('This app ships no sample data')).toBeNull();
+    // The card behind it has the rows that are in.
+    expect(await within(card).findByText(/^Loaded · 31 records/)).toBeTruthy();
+  });
+
   it('offers the sample data, lists what it adds, and adds it as a job', async () => {
     await renderPage();
     const card = await screen.findByTestId('app-sample-data');

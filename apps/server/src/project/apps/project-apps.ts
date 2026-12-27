@@ -52,11 +52,19 @@ import { projectAppsRepo, publicKeysRepo, type MetaDb } from '@adminium/meta';
 import { wideningWords } from '../../add-ons/public-wider.js';
 import { FOLDER_SOURCE, type AppInstallService, type FolderAccess, type InstallActor, type InstallHost, type Unattended } from '../../apps/install-service.js';
 import { diffRemovals, removalInWords } from '../../apps/removal.js';
+import { SamplePartlyAddedError } from '../../apps/sample-data.js';
 import { AppError } from '../../errors.js';
 import type { ProjectConfig } from '../config.js';
 import type { AppsBuild, BuiltProjectApp } from './build-apps.js';
 
+/** What to say of a sample that did not go in, or not all of it. */
+function sampleProblem(key: string, error: unknown): string {
+  const said = error instanceof Error ? error.message : String(error);
+  return error instanceof SamplePartlyAddedError ? `App "${key}": ${said}` : `App "${key}": its sample data was not added (${said}).`;
+}
+
 /** How one app stands after a reconcile. */
+
 export interface AppliedApp {
   key: string;
   state:
@@ -499,7 +507,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
         await opts.addSampleData?.(app.key);
         if (opts.addSampleData !== undefined) opts.log(`App "${app.key}": its sample data was added.`);
       } catch (error) {
-        opts.warn(`App "${app.key}": its sample data was not added (${error instanceof Error ? error.message : String(error)}).`);
+        opts.warn(sampleProblem(app.key, error));
       }
     }
     return { key: app.key, state: 'installed', hash: app.hash, ...pageWarningsOf(reply), ...accessOf(reply, await waitingFor(app.key)) };
@@ -581,7 +589,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
         await opts.addSampleData(app.key);
         say('its sample data was added.');
       } catch (error) {
-        opts.warn(`App "${app.key}": its sample data was not added (${error instanceof Error ? error.message : String(error)}).`);
+        opts.warn(sampleProblem(app.key, error));
       }
     }
     if (removed.pages.removed.length > 0) say(`removed the page${removed.pages.removed.length === 1 ? '' : 's'} ${removed.pages.removed.join(', ')}.`);

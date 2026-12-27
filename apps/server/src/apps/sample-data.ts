@@ -114,6 +114,7 @@ import { literalDefault, tableRulesFor } from '../crud/column-rules.js';
 import { postingScope } from '../crud/ledger-points.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { isWriteConflict } from '../crud/db-errors.js';
+import { RecordLocked } from '../crud/states.js';
 import { countersPastTheTable, isUniqueViolation, ruleDecidedColumns } from '../crud/decided-columns.js';
 import { RECEIPT_LINK } from '../crud/ledger-write.js';
 import { labelColumnFor } from '../crud/labels.js';
@@ -124,7 +125,7 @@ import { ledgersOf } from '../ledgers/rules.js';
 import { fetchByPk, pkLabel } from '../crud/records.js';
 import { dropSampleQuizKeys, keepSampleQuizKeys } from '../quizzes/sample-keys.js';
 import { writeStores } from '../crud/write-stores.js';
-import { ConflictError, NotFoundError, ValidationFailedError } from '../errors.js';
+import { AppError, ConflictError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { createFileColumnJudge, storedBytes } from '../files/column-judge.js';
 import type { FileStore } from '../files/store.js';
 import type { JobHandlerContext, JobRegistry } from '../jobs/registry.js';
@@ -1357,18 +1358,24 @@ export function createSampleDataService(deps: SampleDataDeps) {
     };
   }
 
-  /** Every section of an app that can load now. */
-  async function sectionsFor(app: SampleApp, connectionId: string): Promise<AddPass[]> {
+  /** Every section of an app that can load now; one whose file cannot be read is told in `missing`, and stops no other. */
+  async function sectionsFor(app: SampleApp, connectionId: string, missing: MissingSection[]): Promise<AddPass[]> {
     const out: AddPass[] = [];
     for (const key of sectionKeysOf(app)) {
-      const pass = await sectionPass(app, connectionId, key);
+      const pass = await sectionPass(app, connectionId, key).catch(async (error: unknown) => (missing.push(await missingOf(app, connectionId, key, error)), null));
       if (pass !== null) out.push(pass);
     }
     return out;
   }
 
+  /** A section that did not go in, with the add-on by its name. */
+  async function missingOf(app: SampleApp, connectionId: string, addOnKey: string, error: unknown): Promise<MissingSection> {
+    const addOn = await liveAddOn(app, connectionId, addOnKey).catch(() => null);
+    return { app, addOn: { key: addOnKey, name: addOn === null ? addOnKey : nameOf(addOn) }, error };
+  }
+
   /** The sections of installed apps that were waiting for this add-on's sample: their own sample is in, their section is not. */
-  async function sectionsWaitingFor(addOn: SampleApp, connectionId: string): Promise<{ app: SampleApp; pass: AddPass }[]> {
+  async function sectionsWaitingFor(addOn: SampleApp, connectionId: string, missing: MissingSection[]): Promise<{ app: SampleApp; pass: AddPass }[]> {
     const out: { app: SampleApp; pass: AddPass }[] = [];
     const handle = await deps.manager.data(connectionId);
     const keys = (await deps.meta.db.selectFrom('adminium_manifests').select('manifestKey').where('kind', '=', 'app').where('connectionId', '=', connectionId).orderBy('manifestKey', 'asc').execute()).map((row) => row.manifestKey);
@@ -1378,7 +1385,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
       const ledger = await ledgerRecord(app, connectionId);
       // Only an app whose own sample is in: a section is part of the app's sample, never the first of it.
       if (ledger === undefined || !(await ledgerRows(handle, ledger.tableName)).some(isSampleRow)) continue;
-      const pass = await sectionPass(app, connectionId, addOn.key);
+      const pass = await sectionPass(app, connectionId, addOn.key).catch((error: unknown) => (missing.push({ app, addOn: { key: addOn.key, name: nameOf(addOn) }, error }), null));
       if (pass !== null) out.push({ app, pass });
     }
     return out;
@@ -1437,7 +1444,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
       await listPosted(input).catch(() => undefined);
       await removeRows(app, { keepChanged: false, userId: opts.userId, userLabel: opts.userLabel }, (row) => row.seq >= firstSeq).catch(() => undefined);
       const cause = error instanceof Error ? error.message : String(error);
-      throw new ValidationFailedError(`The sample rows of "${app.key}" for "${section}" were not added: a move they ask for was refused. ${cause}`, {
+      const why = `a move they ask for was refused. ${cause}`;
+      throw new SampleFileRefusedError(`The sample rows of "${app.key}" for "${section}" were not added: ${why}`, why, {
         reason: 'SAMPLE_MOVE_REFUSED',
         cause,
         details: (error as { details?: unknown }).details,
@@ -1619,7 +1627,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
       await listPosted({ ...input, wrote: sources }).catch(() => undefined);
       await removeRows(app, { keepChanged: false, userId: opts.userId, userLabel: opts.userLabel }, (row) => row.seq >= firstSeq).catch(() => undefined);
       const cause = error instanceof Error ? error.message : String(error);
-      throw new ValidationFailedError(`The sample rows of "${app.key}" for "${section}" were not added: a posting of the sample's rows was refused. ${cause}`, {
+      const why = `a posting of the sample's rows was refused. ${cause}`;
+      throw new SampleFileRefusedError(`The sample rows of "${app.key}" for "${section}" were not added: ${why}`, why, {
         reason: 'SAMPLE_POST_REFUSED',
         cause,
         details: (error as { details?: unknown }).details,
@@ -1838,6 +1847,12 @@ export function createSampleDataService(deps: SampleDataDeps) {
         const adoptedFiles = new Set<string>();
         /** The rows this add took back (`<table id>\u0000<key>`), each marked when it came back as a part: none of their parts is written. */
         const takenBack = new Map<string, boolean>();
+        /**
+         * The labels of rows that were there before this add: taken back, standing for the sample's, or another app's
+         * sample row. They may have moved on since (an order that is paid by now), so a row that hangs on one may be
+         * refused where the sample's own would not be: it is left out then, and never stops the add.
+         */
+        const thereBefore = new Set<string>();
         /** The labels of rows left out under a parent taken back that were not taken back themselves (changed, or gone). */
         const leftOut = new Set<string>(pass.leftOut ?? []);
         /** The kept rows that are part of a row (`partLinks`), by `<parent table id>\u0000<key>`: read once, on the first take-back. */
@@ -1877,7 +1892,10 @@ export function createSampleDataService(deps: SampleDataDeps) {
           adopted.add(entry.seq);
           const key = Object.fromEntries(resolved.primaryKey.map((column) => [column, current[column]]));
           const single = resolved.primaryKey.length === 1 ? current[resolved.primaryKey[0]!] : undefined;
-          if (label !== null) labels.set(label, single ?? key);
+          if (label !== null) {
+            labels.set(label, single ?? key);
+            thereBefore.add(label);
+          }
           // Hashed as it reads now, so recorded as every entry this add writes: dates as days.
           const { rowHash, colHashes } = hashRow(current, resolved);
           await db
@@ -1919,7 +1937,10 @@ export function createSampleDataService(deps: SampleDataDeps) {
           standing.add(entry.seq);
           const key = Object.fromEntries(resolved.primaryKey.map((column) => [column, current[column]]));
           const single = resolved.primaryKey.length === 1 ? current[resolved.primaryKey[0]!] : undefined;
-          if (label !== null) labels.set(label, single ?? key);
+          if (label !== null) {
+            labels.set(label, single ?? key);
+            thereBefore.add(label);
+          }
           // The lines of a document of theirs are theirs: the sample writes none under it.
           if (single !== undefined && lockTied(resolved, current)) takenBack.set(`${resolved.id}\u0000${String(single)}`, true);
           if ((tableRulesFor({ view, table: resolved })?.ownRollups?.length ?? 0) > 0) {
@@ -1942,6 +1963,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
           const key = Object.fromEntries(resolved.primaryKey.map((column) => [column, current[column]]));
           const single = resolved.primaryKey.length === 1 ? current[resolved.primaryKey[0]!] : undefined;
           labels.set(label, single ?? key);
+          thereBefore.add(label);
           const { rowHash, colHashes } = hashRow(current, resolved);
           seq += 1;
           await db
@@ -2234,7 +2256,12 @@ export function createSampleDataService(deps: SampleDataDeps) {
                  * a value. What was written is entered by column, so the removal empties again what nobody changed.
                  */
                 if (row['@fillEmpty'] === true) {
-                  const empty = Object.keys(values).filter((column) => !resolved.primaryKey.includes(column) && resolved.columns.has(column) && values[column] !== null && values[column] !== undefined && (existing[column] === null || existing[column] === undefined));
+                  // Held and read again: a value somebody is typing in this very second is theirs, too.
+                  const held = await heldByKey(db, handle.dialect, resolved, key);
+                  const empty =
+                    held === undefined
+                      ? []
+                      : Object.keys(values).filter((column) => !resolved.primaryKey.includes(column) && resolved.columns.has(column) && values[column] !== null && values[column] !== undefined && (held[column] === null || held[column] === undefined));
                   if (empty.length > 0) {
                     const checked = await writes.check('create', target, context, [values], { capacity: 'unchecked', fillsHeldRow: true });
                     const good = checked.rows[0];
@@ -2332,9 +2359,22 @@ export function createSampleDataService(deps: SampleDataDeps) {
               values[mintedKey] = randomUUID();
             }
             // Sample data is history the operator asked for, not bookings to judge.
-            const checked = await writes.check('create', target, context, [values], { capacity: 'unchecked' });
+            const under = Object.entries(chosen).flatMap(([column, value]) => (ROW_DIRECTIVES.has(column) ? [] : refsIn(value))).find((named) => thereBefore.has(named));
+            const notTaken = (issues: unknown): void => {
+              deps.warn?.({ app: app.key, connectionId, table: table.ref, under, issues }, `sample data: a row for "${table.ref}" is left out, since the record already there does not take it`);
+              if (label !== null) leftOut.add(label);
+              done += 1;
+            };
+            const checked = await writes.check('create', target, context, [values], { capacity: 'unchecked' }).catch((error: unknown) => {
+              if (under !== undefined && error instanceof AppError) return { rows: [null], issues: [error.message] };
+              throw error;
+            });
             const good = checked.rows[0];
             if (good === null || good === undefined) {
+              if (under !== undefined) {
+                notTaken(checked.issues[0]);
+                continue;
+              }
               throw new ValidationFailedError(`A sample row for "${table.ref}" was refused.`, {
                 reason: 'SAMPLE_ROW_REFUSED',
                 table: table.ref,
@@ -2351,6 +2391,11 @@ export function createSampleDataService(deps: SampleDataDeps) {
             try {
               stored = await insertRow(db, handle.dialect, resolved, good);
             } catch (error) {
+              // Its parent's state takes no such row, which is asked before the row is written (`judgeParents`).
+              if (under !== undefined && error instanceof RecordLocked && refusedByParent(error, resolved)) {
+                notTaken(error.message);
+                continue;
+              }
               // A unique rule the check above cannot see (over part of the rows, or an expression).
               if (isUniqueViolation(error)) throw sampleClash(table.ref, []);
               throw error;
@@ -2787,10 +2832,11 @@ export function createSampleDataService(deps: SampleDataDeps) {
      * Adds an owner's sample data: its own bundle, then — for an app — the
      * rows it ships for each add-on that is here for it, each section in a
      * transaction of its own (a section that fails leaves the app's own rows
-     * in). An add-on's own add also brings in the sections that were waiting
-     * for its sample.
+     * in, and the other sections still go in: `SamplePartlyAddedError`). An
+     * add-on's own add also brings in the sections that were waiting for its
+     * sample.
      */
-    async add(app: SampleApp, opts: AddOptions): Promise<{ counts: Record<string, number>; files: number }> {
+    async add(app: SampleApp, opts: AddOptions): Promise<SampleAdded> {
       const connectionId = await connectionOf(app);
       const bundle = await loadBundle(app);
       await refuseWhileRemoving(deps.meta, app);
@@ -2802,15 +2848,23 @@ export function createSampleDataService(deps: SampleDataDeps) {
       const done = await addPass(app, { bundle, owns: (ref) => !ref.includes(':'), labels: seeded.found, leftOut: seeded.gone }, opts);
       const counts = { ...done.counts };
       let files = done.files;
-      for (const section of await sectionsFor(app, connectionId)) {
-        const added = await addPass(app, section, opts);
-        for (const [ref, count] of Object.entries(added.counts)) counts[ref] = (counts[ref] ?? 0) + count;
-        files += added.files;
+      const missing: MissingSection[] = [];
+      for (const section of await sectionsFor(app, connectionId, missing)) {
+        try {
+          const added = await addPass(app, section, opts);
+          for (const [ref, count] of Object.entries(added.counts)) counts[ref] = (counts[ref] ?? 0) + count;
+          files += added.files;
+        } catch (error) {
+          missing.push(await missingOf(app, connectionId, section.section ?? '', error));
+        }
       }
       // The sections of apps that named this add-on's sample and were waiting for it.
       if (app.manifest.kind === 'add-on') {
-        for (const waiting of await sectionsWaitingFor(app, connectionId)) await addPass(waiting.app, waiting.pass, opts);
+        for (const waiting of await sectionsWaitingFor(app, connectionId, missing)) {
+          await addPass(waiting.app, waiting.pass, opts).catch((error: unknown) => missing.push({ app: waiting.app, addOn: { key: app.key, name: nameOf(app) }, error }));
+        }
       }
+      if (missing.length > 0) throw new SamplePartlyAddedError(app, missing, { counts, files });
       return { counts, files };
     },
 
@@ -3194,6 +3248,12 @@ export function createSampleDataService(deps: SampleDataDeps) {
       return { byTable, kept: kept.map((row) => row.seq), gone, goneForms };
     }
   }
+}
+
+/** Whether a new row of this table was refused by the state of a row it points at: said before anything is written. */
+function refusedByParent(error: RecordLocked, table: ResolvedTable): boolean {
+  const said = error.details as { table?: unknown; parent?: unknown } | undefined;
+  return said?.table === table.name && said.parent !== undefined;
 }
 
 /**
@@ -3610,7 +3670,70 @@ function safeTable(view: SnapshotView, id: string): ResolvedTable | null {
   }
 }
 
+/** A row as it stands now, held until the transaction ends. */
+async function heldByKey(db: ReturnType<typeof asDb>, dialect: string, table: ResolvedTable, key: Row): Promise<Row | undefined> {
+  let query = db.selectFrom(table.id as never).selectAll();
+  for (const column of table.primaryKey) query = query.where(sql.ref(column), '=', key[column] as never);
+  if (dialect !== 'sqlite') query = dialect === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate();
+  return (await query.executeTakeFirst()) as Row | undefined;
+}
+
 // ── the job ─────────────────────────────────────────────────────────────────
+
+/** What an add wrote: the rows by table, and its files. */
+interface SampleAdded {
+  counts: Record<string, number>;
+  files: number;
+}
+
+/** Rows of an app for an add-on that did not go in, though the sample they belong to did. */
+interface MissingSection {
+  app: SampleApp;
+  /** The add-on's key, and its name. */
+  addOn: { key: string; name: string };
+  error: unknown;
+}
+
+const nameOf = (owner: SampleApp): string => (typeof owner.manifest.name === 'string' ? owner.manifest.name : owner.key);
+
+/** Why a row file was not added, without the words that nothing was. */
+function whyNot(error: unknown): string {
+  const why = (error as { why?: unknown } | null)?.why;
+  return typeof why === 'string' ? why : error instanceof Error ? error.message : String(error);
+}
+
+/** A sample file refused whole; `why` is the reason alone, for a sentence that says itself what is missing. */
+class SampleFileRefusedError extends ValidationFailedError {
+  constructor(
+    message: string,
+    readonly why: string,
+    details: unknown,
+  ) {
+    super(message, details);
+  }
+}
+
+/**
+ * An owner's own sample rows are in, and stay in, but rows of a file that
+ * belongs to them are not: an app's rows for an add-on, each file a
+ * transaction of its own. Said as that, never as "nothing was added".
+ */
+export class SamplePartlyAddedError extends ValidationFailedError {
+  constructor(
+    readonly owner: SampleApp,
+    readonly missing: readonly MissingSection[],
+    /** What did go in. */
+    readonly done: SampleAdded,
+    also = '',
+  ) {
+    const [first] = missing;
+    const parts = missing.map((one) => `${one.app.manifestId === owner.manifestId ? 'Its rows' : `The rows of ${nameOf(one.app)}`} for ${one.addOn.name} were not: ${whyNot(one.error)}`);
+    super(`The sample data of ${nameOf(owner)} was added. ${parts.join(' ')} To try again, remove the sample data and add it again.${also}`, {
+      ...((first?.error as { details?: object } | undefined)?.details ?? {}),
+      partly: true,
+    });
+  }
+}
 
 /** The columns of a table that hold one of a kind, alone or several together; its own key is not among them. */
 function uniqueSetsOf(table: ResolvedTable): string[][] {
@@ -3630,8 +3753,10 @@ function uniqueSetsOf(table: ResolvedTable): string[][] {
 function sampleClash(ref: string, held: readonly { column: string; value: unknown }[]): ValidationFailedError {
   const what = held.length === 0 ? 'a record already there' : `a record already there with ${held.map((one) => `${one.column} "${String(one.value)}"`).join(' and ')}`;
   const column = held.length === 0 ? null : held.map((one) => one.column).join(', ');
-  return new ValidationFailedError(
-    `The sample data was not added: a sample row for "${ref}" clashes with ${what}. Sample data is for tables that hold none of your own records of that kind yet.`,
+  const why = `a sample row for "${ref}" clashes with ${what}. Sample data is for tables that hold none of your own records of that kind yet.`;
+  return new SampleFileRefusedError(
+    `The sample data was not added: ${why}`,
+    why,
     { reason: 'SAMPLE_ROW_CLASH', table: ref, column },
   );
 }
@@ -3741,7 +3866,14 @@ export function registerSampleDataHandler(registry: JobRegistry, deps: SampleDat
           return ctx.progress(reached, { step: 'sample', message });
         },
       });
-      const added = await service.add(app, opts(0));
+      /** The rows of apps for an add-on that did not go in: an add-on's own add tries the ones for it once more. */
+      const missing = new Map<string, MissingSection>();
+      const missed = (error: unknown): SampleAdded => {
+        if (!(error instanceof SamplePartlyAddedError)) throw error;
+        for (const one of error.missing) missing.set(`${one.app.manifestId}\u0000${one.addOn.key}`, one);
+        return error.done;
+      };
+      const added = await service.add(app, opts(0)).catch(missed);
       /*
        * The app's own rows first, then each add-on's sample: an add-on's add
        * brings in the app's rows that were waiting for it, so the order is the
@@ -3749,7 +3881,7 @@ export function registerSampleDataHandler(registry: JobRegistry, deps: SampleDat
        * no sample or already holds one is passed over — its rows are not this
        * install's to touch.
        */
-      const addOns: Record<string, { counts: Record<string, number>; files: number }> = {};
+      const addOns: Record<string, SampleAdded> = {};
       for (const [index, key] of withAddOns.entries()) {
         // The add-on as the app's database has it.
         const owner = await findSampleOwner(deps.meta, key, 'add-on', { connectionId: app.connectionId });
@@ -3758,15 +3890,20 @@ export function registerSampleDataHandler(registry: JobRegistry, deps: SampleDat
         if (!status.offered || status.loaded) continue;
         try {
           addOns[key] = await service.add(owner, opts(index + 1));
+          missing.delete(`${app.manifestId}\u0000${key}`);
         } catch (error) {
+          if (error instanceof SamplePartlyAddedError) {
+            missing.delete(`${app.manifestId}\u0000${key}`);
+            addOns[key] = missed(error);
+            continue;
+          }
           // The app's sample is in and stays in: say which half is missing and where it is added.
-          const name = typeof owner.manifest.name === 'string' ? owner.manifest.name : key;
-          throw new ConflictError(
-            `The sample data of ${app.manifest.name} was added. ${name}’s own sample data was not: ${error instanceof Error ? error.message : String(error)} Add it under Add-ons.`,
-            'CONFLICT',
-          );
+          const own = `${nameOf(owner)}’s own sample data was not: ${error instanceof Error ? error.message : String(error)} Add it under Add-ons.`;
+          if (missing.size > 0) throw new SamplePartlyAddedError(app, [...missing.values()], added, ` ${own}`);
+          throw new ConflictError(`The sample data of ${nameOf(app)} was added. ${own}`, 'CONFLICT');
         }
       }
+      if (missing.size > 0) throw new SamplePartlyAddedError(app, [...missing.values()], added);
       return withAddOns.length === 0 ? added : { ...added, addOns };
     },
     { internal: true },

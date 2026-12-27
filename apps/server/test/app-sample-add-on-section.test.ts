@@ -32,8 +32,14 @@ const KIT_SAMPLE = {
     { ref: 'takes', rows: [{ item_id: { '@ref': 'flour' }, qty: '2.00' }] },
   ],
 };
+/** The kit's tables, where no two items share a name. */
+function namedOnce(): unknown {
+  const schema = structuredClone(stockKitManifest()['requiredSchema']) as { tables: { ref: string; columns: { ref: string; unique?: boolean }[] }[] };
+  schema.tables.find((table) => table.ref === 'items')!.columns.find((column) => column.ref === 'name')!.unique = true;
+  return schema;
+}
 /** The stock kit, with sample rows of its own. */
-const kit = () => ({ manifest: { ...stockKitManifest(), sampleData: { file: 'seeds/stock.sample.json' } }, files: { 'seeds/stock.sample.json': JSON.stringify(KIT_SAMPLE) } });
+const kit = (oneOfAName = false) => ({ manifest: { ...stockKitManifest(), ...(oneOfAName ? { requiredSchema: namedOnce() } : {}), sampleData: { file: 'seeds/stock.sample.json' } }, files: { 'seeds/stock.sample.json': JSON.stringify(KIT_SAMPLE) } });
 
 /** A shop that suggests the kit and ships rows for it. */
 function shop(section: { tables: unknown[] }) {
@@ -71,10 +77,10 @@ const count = async (harness: Harness, table: string) => Number((await harness.r
 
 describe.each(LEGS)('an app\'s sample rows for an add-on — %s', (dialect, available) => {
   /** The kit installed (or not), then the shop — with the kit attached to it when it is there. */
-  async function world(section: { tables: unknown[] }, withKit = true): Promise<{ harness: Harness; app: SampleApp; addOn: SampleApp | null }> {
+  async function world(section: { tables: unknown[] }, withKit = true, oneOfAName = false): Promise<{ harness: Harness; app: SampleApp; addOn: SampleApp | null }> {
     const harness = await addOnHarness(dialect, { unbuiltWords: {} });
     const made = shop(section);
-    const theKit = kit();
+    const theKit = kit(oneOfAName);
     await harness.stageAddOn(theKit.manifest, { files: theKit.files, bundled: true });
     await harness.stageApp(made.manifest, made.files);
     const installed = await harness.install('shop', '0.3.0', withKit ? { addOns: [{ key: 'stock-kit', version: '1.0.0' }] } : {});
@@ -242,6 +248,31 @@ describe.each(LEGS)('an app\'s sample rows for an add-on — %s', (dialect, avai
     expect(await names(h, 'stock_kit_items')).toEqual(['Flour', 'Salt', 'Pepper']);
     // The shop's section found the kit's sample there and went in with the shop's own rows.
     expect((await service(h).status(w.app)).total).toBe(3);
+  });
+
+  it.runIf(available)('rows for the add-on that clash with one of your own are said to be missing, never the whole sample; the rest still goes in', async () => {
+    const w = await world(OWN_ROWS, true, true);
+    h = w.harness;
+    // Your own Sugar is on the shelf already.
+    await h.rows(`INSERT INTO stock_kit_items (name, opening) VALUES ('Sugar', '1.00')`);
+    let handler: ((payload: never, ctx: never) => Promise<unknown>) | null = null;
+    registerSampleDataHandler({ registerJobHandler: (_kind: string, _schema: unknown, run: typeof handler) => (handler = run) } as never, h.sampleData);
+    const run = async (payload: Record<string, unknown>) => handler!({ locale: 'en-US', userId: null, userLabel: 'test', ...payload } as never, { progress: () => undefined } as never);
+    const failed = await run({ key: 'shop', withAddOns: ['stock-kit'] }).then(
+      () => null,
+      (error: Error & { details?: unknown }) => error,
+    );
+    expect(failed?.message).toBe(
+      'The sample data of Shop was added. Its rows for Stock kit were not: a sample row for "stock-kit:items" clashes with a record already there with name "Sugar". Sample data is for tables that hold none of your own records of that kind yet. To try again, remove the sample data and add it again.',
+    );
+    expect(failed?.details).toMatchObject({ reason: 'SAMPLE_ROW_CLASH', partly: true });
+    // The shop's own rows, and the kit's own sample, are in.
+    expect(await service(h).status(w.app)).toMatchObject({ loaded: true, total: 2 });
+    expect(await names(h, 'stock_kit_items')).toEqual(['Sugar', 'Flour', 'Salt']);
+    // As it says: out, the name free, and in again whole.
+    await service(h).remove(w.app, { keepChanged: true, userId: null, userLabel: 'test' });
+    await h.rows(`UPDATE stock_kit_items SET name = 'Our sugar' WHERE name = 'Sugar'`);
+    expect((await service(h).add(w.app, OPTS)).counts).toEqual({ orders: 2, 'stock-kit:items': 1, 'stock-kit:takes': 1 });
   });
 
   it.runIf(available)('refuses an add-on the app does not name, before anything is queued', async () => {

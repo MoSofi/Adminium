@@ -10,6 +10,7 @@
  * value — and they are emptied again with the sample, where nobody changed
  * them since.
  */
+import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createSampleDataService, findSampleApp } from '../src/apps/sample-data.js';
@@ -82,6 +83,30 @@ for (const [dialect, reachable] of LEGS) {
       expect(await settings()).toEqual([5, 'Meridian depot', 'York', 53.8008]);
       await service.remove(await app(), { keepChanged: true, userId: null, userLabel: 'test' });
       expect(await settings()).toEqual([5, null, 'York', null]);
+    });
+
+    // SQLite writes one at a time: a save beside the add is before it or after it.
+    it.skipIf(dialect === 'sqlite')('a value typed while the sample is being added stays, and stays when the sample goes', async () => {
+      const db = (await h.manager.data(h.connectionId)).db as unknown as Kysely<Record<string, Record<string, unknown>>>;
+      let typed!: () => void;
+      const saved = new Promise<void>((resolve) => (typed = resolve));
+      let holding!: () => void;
+      const held = new Promise<void>((resolve) => (holding = resolve));
+      const saving = db.transaction().execute(async (tx) => {
+        await sql`UPDATE studio_settings SET depot_name = ${'Our own depot'}`.execute(tx);
+        holding();
+        await saved;
+      });
+      await held;
+      const adding = service.add(await app(), { locale: 'en-US', userId: null, userLabel: 'test' });
+      // The add has read the row as it was, and waits for the save to end.
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      typed();
+      await saving;
+      await adding;
+      expect(await settings()).toEqual([5, 'Our own depot', 'York', 53.8008]);
+      await service.remove(await app(), { keepChanged: true, userId: null, userLabel: 'test' });
+      expect(await settings()).toEqual([5, 'Our own depot', 'York', null]);
     });
   });
 }

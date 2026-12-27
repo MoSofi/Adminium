@@ -8,7 +8,8 @@
  * page's chunk: every lazy chunk's name costs the entry a line in its preload
  * table.
  *
- * Adding runs as a job and writes every record or none. Removing reads the
+ * Adding runs as a job and writes every record of the app's or none; its rows
+ * for an add-on go in after them, and may be refused by themselves. Removing reads the
  * database first, and keeps the sample records your own records use and, when
  * ticked, the ones you changed.
  *
@@ -41,6 +42,7 @@ import {
 import { Eraser, ImageIcon, ShieldCheck, Sprout } from 'lucide-react';
 import { getFormatters } from '@adminium/i18n';
 
+import { api, installOptions } from '../../app/api.js';
 import { bootstrapQuery, flattenNav, hiddenPagesOf } from '../../app/bootstrap.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { studioMessagesReady } from '../studioMessages.js';
@@ -59,6 +61,7 @@ import {
   type SampleRemoved,
 } from './appsApi.js';
 import { useInstallId } from './installScope.js';
+import { sampleDataUrl } from './sampleDataStatus.js';
 import { SAMPLE_BANNER_FRAME } from './sampleBannerFrame.js';
 
 const CARD = 'rounded-[14px] border border-border bg-surface p-[18px] shadow-sm';
@@ -83,8 +86,22 @@ function realName(overview: AppOverview | undefined, ref: string): string {
 }
 
 /**
+ * The add ended in an error, but the sample's own records are in: only rows
+ * that came with it for an add-on are missing. The message says which.
+ */
+export class SamplePartlyAdded extends Error {}
+
+/** The title over an add's error: nothing is in, or something is missing. */
+export function sampleErrorTitle(error: Error): string {
+  return error instanceof SamplePartlyAdded
+    ? t('studio:sampleData.partlyAdded', 'Some of the sample data was not added')
+    : t('studio:sampleData.addFailed', 'The sample data was not added');
+}
+
+/**
  * Follow an add to the end. Resolves with the job's progress along the way;
- * throws the job's own error.
+ * throws the job's own error, as a {@link SamplePartlyAdded} when the sample
+ * is there all the same.
  */
 export async function runSampleAdd(
   appKey: string,
@@ -95,10 +112,15 @@ export async function runSampleAdd(
   install: string | null = null,
 ): Promise<void> {
   const { jobId } = await addSampleData(appKey, kind, addOns, install);
-  await followAppJob(jobId, {
-    onProgress,
-    failed: t('studio:sampleData.addFailedBody', 'The sample data was not added. Nothing was written.'),
-  });
+  try {
+    await followAppJob(jobId, {
+      onProgress,
+      failed: t('studio:sampleData.addFailedBody', 'The sample data was not added. Nothing was written.'),
+    });
+  } catch (error) {
+    const now = await api.get<SampleDataStatus>(sampleDataUrl(appKey, kind), installOptions(install)).catch(() => null);
+    throw now?.loaded === true ? new SamplePartlyAdded((error as Error).message) : error;
+  }
 }
 
 // ── The install step ────────────────────────────────────────────────────────
@@ -264,6 +286,8 @@ export function AddSampleDataDialog({
       await refreshSampleData(queryClient, appKey, kind);
       onAdded();
     },
+    // Part of it may be in: the card and this dialog say what is there now.
+    onError: () => refreshSampleData(queryClient, appKey, kind),
     onSettled: () => setProgress(null),
   });
 
@@ -339,7 +363,7 @@ export function AddSampleDataDialog({
             </div>
           )}
           {add.error === null ? null : (
-            <Alert role="alert" tone="danger" title={t('studio:sampleData.addFailed', 'The sample data was not added')}>
+            <Alert role="alert" tone="danger" title={sampleErrorTitle(add.error)}>
               {add.error.message}
             </Alert>
           )}
