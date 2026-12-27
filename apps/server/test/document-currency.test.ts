@@ -6,7 +6,7 @@
  * connection's. Where nobody said one, its amounts are plain numbers, and
  * staff are told why beside it.
  */
-import { connectionsRepo, documentProfilesRepo, keptPaymentsRepo, payableProfilesRepo, paymentAttemptsRepo, type DocumentProfile, type PayableMapping } from '@adminium/meta';
+import { connectionsRepo, documentProfilesRepo, keptPaymentsRepo, payableProfilesRepo, paymentAttemptsRepo, rolesRepo, usersRepo, type DocumentProfile, type PayableMapping } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { renderDocument, renderEphemeral, renderIntent } from '../src/documents/render.js';
@@ -92,7 +92,7 @@ describe.each(LEGS)('the currency of a document on %s', (dialect, reachable) => 
     await connection(null);
     const payable = (id: number) => ({ kind: 'profile' as const, connectionId: h.connectionId, tableName: h.realId('invoices')!, rowKey: String(id) });
     const kept = keptPaymentsRepo(h.meta);
-    const paidByHand = { provider: null, mode: 'live' as const, method: 'cash', methodNote: null, attemptId: null, approvalCode: null, cardLast4: null, note: null, paidOn: 1, recordedBy: null, recordedByUser: null };
+    const paidByHand = { provider: null, mode: 'live' as const, method: 'cash', methodNote: null, attemptId: null, approvalCode: null, cardLast4: null, note: null, paidOn: 1, recordedBy: 'Front desk', recordedByUser: null };
     // By hand…
     await paidIn(null);
     expect(await drawn('invoice', 4)).toEqual(['', 120000]);
@@ -120,6 +120,8 @@ describe.each(LEGS)('the currency of a document on %s', (dialect, reachable) => 
   describe('nobody said one', () => {
     /** The staff's own routes over the studio. */
     const staff = async () => {
+      const owner = (await usersRepo(h.meta).findByEmail('owner@test'))!;
+      await rolesRepo(h.meta).assignToUser(owner.id, (await rolesRepo(h.meta).findBySlug('super-admin'))!.id);
       const zod = await import('fastify-type-provider-zod');
       const app = (await import('fastify')).default();
       app.setValidatorCompiler(zod.validatorCompiler);
@@ -127,7 +129,7 @@ describe.each(LEGS)('the currency of a document on %s', (dialect, reachable) => 
       app.decorate('rbac', { meta: h.meta, require: () => async () => {} } as never);
       app.decorate('requireAuth', async () => {});
       app.addHook('onRequest', async (request) => {
-        (request as { can?: unknown }).can = () => Promise.resolve(true);
+        Object.assign(request, { user: { id: owner.id }, can: () => Promise.resolve(true) });
       });
       await app.register(documentRoutes({ meta: h.meta, storage: h.storage, runtime: h.pipeline.runtime, enqueue: () => Promise.resolve({ id: 'job_1' }) }), { prefix: '/api/v1' });
       await app.ready();
