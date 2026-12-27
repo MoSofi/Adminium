@@ -58,12 +58,16 @@ export async function drawnWith<Input extends { subject: { currency: string } },
  */
 export const refusedWithout = (currency: string | null, error: string): string => (currency === null && /currency/i.test(error) ? NO_CURRENCY : error);
 
-/** The currency a record was paid in, from the payments Adminium holds of it; null where there are none. */
+/**
+ * The currency a record was paid in, from the payments Adminium holds of it;
+ * null where there are none. One the service took in another currency than it
+ * was asked for does not count: it is not the record's, and a person looks at it.
+ */
 export function paidCurrency(meta: MetaDb, connectionId: string) {
   return async (tableName: string, rowKey: string): Promise<string | null> => {
     for (const kind of ['profile', 'shape'] as const) {
       const ref = { kind, connectionId, tableName, rowKey };
-      const taken = (await paymentAttemptsRepo(meta).forPayable(ref)).find((one) => one.mode === 'live' && one.takenCurrency !== null);
+      const taken = (await paymentAttemptsRepo(meta).forPayable(ref)).find((one) => one.mode === 'live' && one.takenCurrency !== null && one.takenCurrency === one.currency);
       const kept = taken === undefined ? (await keptPaymentsRepo(meta).forPayable(ref)).find((one) => one.mode === 'live' && !one.voided) : undefined;
       const currency = codeOf(taken?.takenCurrency ?? kept?.currency);
       if (currency !== null) return currency;

@@ -117,6 +117,20 @@ describe.each(LEGS)('the currency of a document on %s', (dialect, reachable) => 
     await h.sql(`update ${t('payments')} set currency = null, voided = ${dialect === 'postgres' ? 'false' : '0'} where id = 1`);
   });
 
+  it.skipIf(!reachable)('a record in the connection’s dollars, for which the service took euros: its invoice and receipt stay in dollars', async () => {
+    await paidIn({ connection: true });
+    await connection('USD');
+    const attempts = paymentAttemptsRepo(h.meta);
+    const payable = { kind: 'profile' as const, connectionId: h.connectionId, tableName: h.realId('invoices')!, rowKey: '4' };
+    const one = (await attempts.create({ provider: 'payments-stripe', mode: 'live', accountId: 'acct', payable, payableLabel: 'INV-4', amount: '1200.00', currency: 'USD', linkId: null, nonce: `other-${dialect}`.padEnd(22, 'x'), createdBy: null }))!;
+    await attempts.move(one.id, 'open', { providerRef: `cs_other_${dialect}` });
+    await attempts.move(one.id, 'succeeded', { takenAmount: '1100.00', takenCurrency: 'EUR', paymentRef: `pi_other_${dialect}`, paidWith: { method: 'card', label: 'Visa', delayed: false } });
+    await attempts.move(one.id, 'recording', {});
+    await attempts.move(one.id, 'record_refused', { problem: { code: 'CURRENCY_DIFFERS', message: 'The payment service took EUR; the record is in USD.' } });
+    expect((await attempts.byId(one.id))!.state).toBe('record_refused');
+    expect([await drawn('invoice', 4), await drawn('receipt', 4)]).toEqual([['USD', 120000], ['USD', 120000]]);
+  });
+
   describe('nobody said one', () => {
     /** The staff's own routes over the studio. */
     const staff = async () => {
