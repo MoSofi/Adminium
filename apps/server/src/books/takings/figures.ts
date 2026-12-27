@@ -37,6 +37,8 @@ export interface OrderFigures {
   total: number;
   tipNow: number | null;
   paid: number | null;
+  /** What tries came to, which is taken out of `paid` already: the app counts them, unless somebody put its sum right. */
+  triedIn?: number;
   /** Whether what was given back is still in `paid`. */
   paidLeftIn: boolean;
   rest: { amount: number; line: string; day: string | null } | null;
@@ -375,5 +377,5 @@ export function wrongWith(family: Family): 'order-total' | 'order-paid' | null {
   let paid = 0;
   for (const one of payments) paid += one.minus ? -one.amount : one.amount - (order.paidLeftIn ? 0 : one.less);
   if (!order.paidLeftIn) for (const one of refunds) if (one.counted && one.turns === null) paid -= one.amount;
-  return paid === order.paid ? null : 'order-paid';
+  return paid === order.paid || paid === order.paid + (order.triedIn ?? 0) ? null : 'order-paid';
 }

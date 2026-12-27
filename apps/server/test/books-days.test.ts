@@ -194,7 +194,9 @@ for (const [dialect, available] of LEGS) {
       const [again] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
       expect(again!.differ.map((one) => [one.label, one.figures])).toEqual([['T1', { 'sales.1900': [-1000, 0] }]]);
       const page = await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/proof?from=2026-03-01&to=2026-03-31`);
-      expect((page.json() as { apps: { differ: unknown[] }[] }).apps[0]!.differ, page.body).toEqual(JSON.parse(JSON.stringify(again!.differ)));
+      const { apps } = page.json() as { apps: { equal: boolean; differ: ({ say: string } & Record<string, unknown>)[] }[] };
+      expect([apps[0]!.equal, apps[0]!.differ.map(({ say: _say, ...one }) => one)], page.body).toEqual([false, JSON.parse(JSON.stringify(again!.differ))]);
+      expect(apps[0]!.differ[0]!.say).toBe('It was changed after it went, and corrections are switched off. Switch them on, or put it right in the books by hand.');
       expect((await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/proof?from=2025-01-01&to=2026-03-31`)).statusCode).toBe(422);
       expect(await shop.sources.changedHere!(shop.channel, (await shop.day('2026-03-02'))!)).toBe(true);
       expect(await shop.sources.changedHere!(shop.channel, (await shop.day('2026-03-09'))!)).toBe(false);

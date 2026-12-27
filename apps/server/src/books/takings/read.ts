@@ -426,6 +426,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
             total,
             tipNow: money?.tipNow === undefined || row[money.tipNow] === null ? null : minorOf(row[money.tipNow], scale) - trials.reduce((sum, one) => sum + one.tip, 0),
             paid: word.paid === undefined || row[word.paid.column] === null || row[word.paid.column] === undefined ? null : minorOf(row[word.paid.column], scale) - triedSum,
+            triedIn: triedSum,
             paidLeftIn: leftIn,
             rest: rest === undefined || restAmount === 0 ? null : { amount: restAmount, line: moneyLine(restWay ?? 'cash', null, pay.online), day: whenOf(orders, rest.at, row, clock).day },
           },
