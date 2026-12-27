@@ -169,7 +169,9 @@ export function sitePictures(spots: PicturesView['spots'], document: SiteDocumen
 
 /** Where a site answers on this computer under `adminium design`: the preview's own name (`localhost`), never the Designer's. */
 export function siteAddressHere(appKey: string): string {
-  return `http://localhost${window.location.port === '' ? '' : `:${window.location.port}`}/apps/${encodeURIComponent(appKey)}/customer/`;
+  const here = new URL(`/apps/${encodeURIComponent(appKey)}/customer/`, window.location.origin);
+  here.hostname = 'localhost';
+  return here.href;
 }
 
 /** Why visitors can't reach this server, once the Studio's words for it are in; null while they can (or the check can't be read). */
