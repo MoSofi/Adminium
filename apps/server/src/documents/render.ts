@@ -98,7 +98,7 @@ import { AppError } from '../errors.js';
 import { withholdRulesOf, type TableWithholds, type WithholdReader } from '../public-api/withhold.js';
 import { withholdsOn } from '../public-api/withholds-on.js';
 import { ownedDocumentOff } from './app-documents.js';
-import { NO_CURRENCY, refusedWithout } from './currency.js';
+import { drawnWith, NO_CURRENCY, refusedWithout } from './currency.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { moneyCodeOf } from './money-code.js';
 import { emailDocument, type DocumentDelivery } from './deliver.js';
@@ -800,9 +800,9 @@ async function renderCore(
     if (once.missing.length > 0) return { status: 'failed', document: null, error: missingSlots('unmapped or empty', outline.slots, once.missing, source.currency) };
     let produced: unknown;
     try {
-      produced = await provider.render({ kind: profile.kind, subject: once.subject, formats, paper, settings, ...(await wordsFor(deps.meta, profile.addOnKey, once.subject.locale)) });
+      produced = await drawnWith((input) => provider.render(input), { kind: profile.kind, subject: once.subject, formats, paper, settings, ...(await wordsFor(deps.meta, profile.addOnKey, once.subject.locale)) });
     } catch (cause) {
-      return { status: 'failed', document: null, error: refusedWithout(source.currency, cause instanceof Error ? cause.message : String(cause)) };
+      return { status: 'failed', document: null, error: cause instanceof Error ? cause.message : String(cause) };
     }
     if (!Array.isArray(produced)) return { status: 'failed', document: null, error: refusedWithout(source.currency, (produced as { code?: string }).code ?? 'INVALID_SUBJECT') };
     return { status: 'drawn', rendered: produced as RenderedDocument[], paper };
@@ -838,9 +838,9 @@ async function renderCore(
   const draw = async (subject: typeof built.subject): Promise<{ produced: RenderedDocument[] } | { error: string }> => {
     let produced: unknown;
     try {
-      produced = await provider.render({ kind: profile.kind, subject, formats, paper, settings, ...(await wordsFor(deps.meta, profile.addOnKey, subject.locale)) });
+      produced = await drawnWith((input) => provider.render(input), { kind: profile.kind, subject, formats, paper, settings, ...(await wordsFor(deps.meta, profile.addOnKey, subject.locale)) });
     } catch (cause) {
-      return { error: refusedWithout(source.currency, cause instanceof Error ? cause.message : String(cause)) };
+      return { error: cause instanceof Error ? cause.message : String(cause) };
     }
     if (!Array.isArray(produced)) {
       const refusal = produced as { code?: string; detail?: string; dropped?: string[] };
@@ -1055,7 +1055,7 @@ export async function renderIntent(
 
   let produced: unknown;
   try {
-    produced = await provider!.render({
+    produced = await drawnWith((input) => provider!.render(input), {
       kind: request.kind,
       subject: built.subject,
       settings: await deps.settingsFor(addOnKey, { installId: null, connectionId: request.connectionId }),
@@ -1064,7 +1064,7 @@ export async function renderIntent(
       ...(await wordsFor(deps.meta, addOnKey, built.subject.locale)),
     });
   } catch (cause) {
-    const error = refusedWithout(facts.currency, cause instanceof Error ? cause.message : String(cause));
+    const error = cause instanceof Error ? cause.message : String(cause);
     return { status: 'failed', document: await documents.markFailed(document.id, error), error };
   }
   if (!Array.isArray(produced)) {

@@ -9,7 +9,7 @@
 import { connectionsRepo, documentProfilesRepo, keptPaymentsRepo, payableProfilesRepo, paymentAttemptsRepo, type DocumentProfile, type PayableMapping } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { renderDocument, renderIntent } from '../src/documents/render.js';
+import { renderDocument, renderEphemeral, renderIntent } from '../src/documents/render.js';
 import { documentRoutes } from '../src/routes/documents/index.js';
 import { installStudio, studioManifest, type StudioHarness } from './app-documents.helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
@@ -181,6 +181,34 @@ describe.each(LEGS)('the currency of a document on %s', (dialect, reachable) => 
       }
     });
 
+    it.skipIf(!reachable)('an add-on that trips over an empty currency draws its paper as it always did, and staff are told', async () => {
+      await paidIn(null);
+      await connection(null);
+      const { module } = h.pipeline.runtime()!.providers.get('document-render@1')![0]! as unknown as { module: { render: (input: { subject: { currency: string } }) => Promise<unknown> } };
+      const { render } = module;
+      const app = await staff();
+      try {
+        const printed: string[] = [];
+        module.render = async (input) => {
+          printed.push(new Intl.NumberFormat('en-US', { style: 'currency', currency: input.subject.currency }).format(1200));
+          return render(input);
+        };
+        const kept = await renderDocument(h.pipeline, { profileId: profiles.find((one) => one.kind === 'invoice')!.id, pk: { id: 1 } });
+        const once = await renderEphemeral(h.pipeline, { profileId: profiles.find((one) => one.kind === 'invoice')!.id, pk: { id: 1 } });
+        const asked = await renderIntent(h.pipeline, { kind: 'receipt', fields: { amount: '12.50' }, collections: {}, connectionId: h.connectionId });
+        expect([kept.status, once.status, asked.status, printed]).toEqual(['rendered', 'drawn', 'rendered', ['$1,200.00', '$1,200.00', '$1,200.00']]);
+        expect((await said(app, `/${(kept as { document: { id: string } }).document.id}`)).noCurrency).toBe(true);
+        // Any other fault stays one, and is not asked twice.
+        let asks = 0;
+        module.render = () => ((asks += 1), Promise.reject(new Error('the writer exploded')));
+        const broken = await renderDocument(h.pipeline, { profileId: profiles.find((one) => one.kind === 'invoice')!.id, pk: { id: 1 } });
+        expect([(broken as { error: string }).error, asks]).toEqual(['the writer exploded', 1]);
+      } finally {
+        module.render = render;
+        await app.close();
+      }
+    });
+
     it.skipIf(!reachable)('a kind that cannot do without a code is not made, and gives that reason', async () => {
       await paidIn(null);
       await connection(null);
@@ -194,12 +222,10 @@ describe.each(LEGS)('the currency of a document on %s', (dialect, reachable) => 
         module.describe = (kind) => ({ slots: [...outline(kind).slots, { id: 'code', type: 'currency', required: true, default: 'connection' }] });
         const asked = await renderDocument(h.pipeline, { profileId: invoice, pk: { id: 1 } });
         module.describe = outline;
-        // An add-on that cannot print an amount without one trips over it, or refuses.
-        module.render = () => Promise.reject(new RangeError('Invalid currency code : '));
-        const tripped = await renderDocument(h.pipeline, { profileId: invoice, pk: { id: 1 } });
+        // …or its add-on refuses.
         module.render = () => Promise.resolve({ code: 'UNSUPPORTED_CURRENCY' });
         const refused = await renderDocument(h.pipeline, { profileId: invoice, pk: { id: 1 } });
-        for (const out of [asked, tripped, refused]) {
+        for (const out of [asked, refused]) {
           expect(out.status).toBe('failed');
           expect((out as { error: string }).error).toContain(reason);
           expect((await said(app, `/${(out as { document: { id: string } }).document.id}`)).noCurrency).toBe(true);

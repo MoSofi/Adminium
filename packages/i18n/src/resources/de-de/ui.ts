@@ -2324,9 +2324,9 @@ export default {
     },
     "noCurrency": {
       "title": "Für diese Verbindung ist keine Währung festgelegt",
-      "body": "Belege zeigen Beträge deshalb als reine Zahlen. Legen Sie die Währung in den regionalen Einstellungen der Verbindung fest und erstellen Sie den Beleg dann neu.",
-      "ask": "Belege zeigen Beträge deshalb als reine Zahlen. Bitten Sie jemanden, der Datenverbindungen verwaltet, eine Währung festzulegen, und erstellen Sie den Beleg dann neu.",
-      "open": "Datenverbindungen öffnen"
+      "open": "Datenverbindungen öffnen",
+      "body": "Belege können Beträge deshalb nicht in Ihrer Währung zeigen. Legen Sie sie in den regionalen Einstellungen der Verbindung fest und erstellen Sie den Beleg dann neu.",
+      "ask": "Belege können Beträge deshalb nicht in Ihrer Währung zeigen. Bitten Sie jemanden, der Datenverbindungen verwaltet, sie festzulegen, und erstellen Sie den Beleg dann neu."
     }
   },
   "payments": {

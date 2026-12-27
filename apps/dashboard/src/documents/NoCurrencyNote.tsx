@@ -21,8 +21,8 @@ export function NoCurrencyNote() {
       title={t('ui:documents.noCurrency.title', 'No currency is set for this connection')}
       body={
         bootstrap === undefined || may
-          ? t('ui:documents.noCurrency.body', 'Its documents show amounts as plain numbers. Set the currency in the connection’s regional settings, then make the document again.')
-          : t('ui:documents.noCurrency.ask', 'Its documents show amounts as plain numbers. Ask somebody who manages data connections to set one, then make the document again.')
+          ? t('ui:documents.noCurrency.body', 'Its documents cannot show amounts in your currency. Set it in the connection’s regional settings, then make the document again.')
+          : t('ui:documents.noCurrency.ask', 'Its documents cannot show amounts in your currency. Ask somebody who manages data connections to set it, then make the document again.')
       }
       action={
         may ? (

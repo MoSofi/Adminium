@@ -2314,9 +2314,9 @@
     },
     "noCurrency": {
       "title": "Pro toto připojení není nastavena měna",
-      "body": "Jeho doklady ukazují částky jako pouhá čísla. Nastavte měnu v místním nastavení připojení a doklad pak vytvořte znovu.",
-      "ask": "Jeho doklady ukazují částky jako pouhá čísla. Požádejte někoho, kdo spravuje datová připojení, aby měnu nastavil, a doklad pak vytvořte znovu.",
-      "open": "Otevřít Datová připojení"
+      "open": "Otevřít Datová připojení",
+      "body": "Jeho doklady nemohou ukázat částky ve vaší měně. Nastavte ji v místním nastavení připojení a doklad pak vytvořte znovu.",
+      "ask": "Jeho doklady nemohou ukázat částky ve vaší měně. Požádejte někoho, kdo spravuje datová připojení, aby ji nastavil, a doklad pak vytvořte znovu."
     }
   },
   "payments": {

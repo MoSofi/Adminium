@@ -4654,7 +4654,7 @@ with no issue date yet).
 | Default | Fills the slot with |
 |---|---|
 | `now` | The moment the document is made; a date slot takes that day on the venue's clock. A document drawn again (after an edit, in another language) is the same document and keeps the day it was first made. |
-| `connection` | The document's currency: what the record is paid in, as its payable says; else the row's own `currency` column; else what a payment for it was made in; else the connection's. A receipt takes that of the record it is for. Where none is known, the slot stays empty, amounts are plain numbers with two decimals (the renderer is handed `''` as the currency), and staff are told why beside the document. A slot that is `required` stops the document instead, with that reason. |
+| `connection` | The document's currency: what the record is paid in, as its payable says; else the row's own `currency` column; else what a payment for it was made in; else the connection's. A receipt takes that of the record it is for. Where none is known, the slot stays empty, amounts are plain numbers with two decimals (the renderer is handed `''` as the currency; one that throws on it is asked once more with `USD`), and staff are told why beside the document. A slot that is `required` stops the document instead, with that reason. |
 | `sequence` | The number the document prints. |
 | `setting` | Nothing on the server: it is one of the add-on's own settings, which the add-on reads itself. A required slot with this default still needs a mapping. |
 

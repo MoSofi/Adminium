@@ -233,9 +233,9 @@ export default {
     },
     "noCurrency": {
       "title": "No currency is set for this connection",
-      "body": "Its documents show amounts as plain numbers. Set the currency in the connection’s regional settings, then make the document again.",
-      "ask": "Its documents show amounts as plain numbers. Ask somebody who manages data connections to set one, then make the document again.",
-      "open": "Open Data connections"
+      "open": "Open Data connections",
+      "body": "Its documents cannot show amounts in your currency. Set it in the connection’s regional settings, then make the document again.",
+      "ask": "Its documents cannot show amounts in your currency. Ask somebody who manages data connections to set it, then make the document again."
     }
   },
   "payments": {

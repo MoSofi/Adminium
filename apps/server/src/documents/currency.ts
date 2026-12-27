@@ -36,9 +36,25 @@ export const paymentsInto = (payables: readonly PayableProfile[], table: Resolve
 export const NO_CURRENCY = 'NO_CURRENCY: No currency is set for this connection.';
 
 /**
+ * Draws a document. An add-on made before a document could come without a
+ * currency may trip over the empty one, as `Intl` does: it is drawn again in
+ * dollars, as such an add-on was always handed one, so that nobody's papers
+ * stop with an update of Adminium alone. Whoever looks after the document is
+ * told all the same. One that answers with a refusal is taken at its word.
+ */
+export async function drawnWith<Input extends { subject: { currency: string } }, Out>(render: (input: Input) => Promise<Out>, input: Input): Promise<Out> {
+  try {
+    return await render(input);
+  } catch (cause) {
+    if (input.subject.currency !== '' || !/currency/i.test(cause instanceof Error ? cause.message : String(cause))) throw cause;
+    return await render({ ...input, subject: { ...input.subject, currency: 'USD' } });
+  }
+}
+
+/**
  * What a provider's own refusal comes to where no currency is known: one that
- * cannot print an amount without a code (an electronic invoice, which needs
- * one by law) says so in its own words, or trips over it.
+ * cannot make a document without a code (an electronic invoice, which needs
+ * one by law) says so in its own words.
  */
 export const refusedWithout = (currency: string | null, error: string): string => (currency === null && /currency/i.test(error) ? NO_CURRENCY : error);
 
