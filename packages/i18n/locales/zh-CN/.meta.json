@@ -60107,6 +60107,14 @@
     "status": "mt",
     "srcHash": "3810c14d3fb3"
   },
+  "studio.surfacesCard.changeLook": {
+    "status": "mt",
+    "srcHash": "bbc0aaea1889"
+  },
+  "studio.surfacesCard.changeLookOf": {
+    "status": "mt",
+    "srcHash": "86caa97ff7f8"
+  },
   "studio.surfacesCard.closedStill": {
     "status": "mt",
     "srcHash": "e5afaeaa99d0"

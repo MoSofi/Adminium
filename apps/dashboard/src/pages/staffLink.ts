@@ -15,7 +15,7 @@
  * An app with no staff screens resolves to nothing, and the page draws no
  * link at all rather than one that goes nowhere.
  */
-import { appPagesOf, appSectionsOf, hiddenPagesOf, type BootstrapData } from '../app/bootstrap.js';
+import { appPagesOf, appSectionsOf, hiddenPagesOf, type AppSection, type BootstrapData } from '../app/bootstrap.js';
 
 export const STAFF_HREF = '@staff';
 
@@ -34,7 +34,12 @@ export function staffTargetFor(bootstrap: BootstrapData, pageId: string, path = 
   );
   const appKey = item?.appKey;
   if (appKey === undefined || appKey === null) return null;
-  const staff = appSectionsOf(bootstrap).find((section) => section.appKey === appKey)?.staff ?? null;
+  const section = appSectionsOf(bootstrap).find((candidate) => candidate.appKey === appKey);
+  return section === undefined ? null : staffTargetOf(section, path);
+}
+
+/** The staff screens of one app's section, or one screen of them by its path. */
+export function staffTargetOf({ appKey, staff }: Pick<AppSection, 'appKey' | 'staff'>, path = ''): StaffTarget | null {
   if (staff === null) return null;
   if (staff.placement === 'external') {
     if (staff.url === '') return null;
@@ -61,6 +66,15 @@ export function staffTargetFor(bootstrap: BootstrapData, pageId: string, path = 
   const first = staff.items[0];
   if (first === undefined) return null;
   return { external: false, href: first.path === '' ? base : `${base}/${first.path}` };
+}
+
+/**
+ * The staff screen where the app's own looks are picked: the one it lists as
+ * `skin` or `look`. Null when it lists none, or none this person may use.
+ */
+export function lookTargetOf(section: Pick<AppSection, 'appKey' | 'staff'>): StaffTarget | null {
+  const screen = section.staff?.items?.find((item) => item.id === 'skin' || item.id === 'look');
+  return screen === undefined || screen.path === '' ? null : staffTargetOf(section, screen.path);
 }
 
 /**

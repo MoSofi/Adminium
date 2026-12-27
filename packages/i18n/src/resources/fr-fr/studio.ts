@@ -4438,7 +4438,9 @@ export default {
     "previewHelp": "L’aperçu s’ouvre dans un nouvel onglet pendant quelques heures, pour les personnes ayant l’accès équipe à cette app. Les commandes passées pendant l’aperçu sont réelles.",
     "previewNoDomain": "Associez un domaine à cette surface pour la prévisualiser.",
     "skinServer": "Choisi pour chaque installation de cette app dans Modules › Habillages : {skin}",
-    "skinInstallNamed": "Comme l’installation ({skin})"
+    "skinInstallNamed": "Comme l’installation ({skin})",
+    "changeLook": "Changer l’apparence",
+    "changeLookOf": "Changer l’apparence : {name}"
   },
   "appSettings": {
     "notInstalled": "Cette app n’est pas installée",

@@ -126,7 +126,8 @@ skin. Set them up on the app's page in Admin, on the **Customer surfaces** card:
 4. Mail about a row a customer made on a surface (an order on the trade shop) links to that
    surface's primary domain.
 5. **Skin**: one of the skin packages attached to this install, the shop's own look, or the same
-   as the install.
+   as the install. The looks an app brings itself are picked on its own staff screens: **Change the
+   look** opens them, where the app has such a screen and you may use it.
 6. **State**: live, coming soon, or closed. Closed shuts a surface: its legal pages and "Cancel a
    contract" stay open on every surface, closed or not, when the app marks them so. Coming soon
    is described below.
