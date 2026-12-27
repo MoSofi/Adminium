@@ -193,7 +193,7 @@ import { LeaveReportGrantsCard, LegalGrantsCard, PeopleGrantsCard, PrivacyGrants
 import { StatusPagesCard } from './StatusPagesCard.js';
 import { RefundGrantsCard } from './RefundGrantsCard.js';
 import { ShippingGrantsCard } from './ShippingGrantsCard.js';
-import { SampleInstallCard, runSampleAdd } from './SampleData.js';
+import { SampleInstallCard, SamplePartlyAdded, runSampleAdd, sampleErrorTitle } from './SampleData.js';
 
 type StepId = 'bundle' | 'database' | 'plan' | 'done';
 
@@ -1478,7 +1478,9 @@ export function InstallAppWizard({ onClose, preselected, quick = false, onMoreCh
                       ? t('studio:hostedApps.install.done.sampleAdding', 'adding…')
                       : addSample && sample.isSuccess
                         ? t('studio:hostedApps.install.done.sampleAdded', 'added')
-                        : t('studio:hostedApps.install.done.sampleNotAdded', 'not added')
+                        : sample.error instanceof SamplePartlyAdded
+                          ? t('studio:hostedApps.install.done.samplePartlyAdded', 'partly added')
+                          : t('studio:hostedApps.install.done.sampleNotAdded', 'not added')
                   }
                 />
               ) : null}
@@ -1488,9 +1490,9 @@ export function InstallAppWizard({ onClose, preselected, quick = false, onMoreCh
           {firstCopy ? <OpenAppPage appKey={result.key} /> : null}
           <DocumentsWaitingNotice waiting={result.documents?.waiting} />
           {sample.error === null ? null : (
-            <Alert role="alert" tone="danger" title={t('studio:sampleData.addFailed', 'The sample data was not added')}>
-              {sample.error.message}{' '}
-              {t('studio:hostedApps.install.done.sampleLater', 'You can add it later from the app’s page.')}
+            <Alert role="alert" tone="danger" title={sampleErrorTitle(sample.error)}>
+              {sample.error.message}
+              {sample.error instanceof SamplePartlyAdded ? null : ` ${t('studio:hostedApps.install.done.sampleLater', 'You can add it later from the app’s page.')}`}
             </Alert>
           )}
           {/*

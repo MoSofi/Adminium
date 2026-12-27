@@ -41,6 +41,7 @@ import type { AppManifest } from '@adminium/manifest';
 import {
   appTablesRepo,
   auditRepo,
+  connectionTenantConfig,
   documentProfilesRepo,
   documentsRepo,
   filesRepo,
@@ -71,7 +72,8 @@ import type { StatementSources } from '../../documents/statement.js';
 import { recordKeyOf } from '../public/documents.js';
 import { emailDocument } from '../../documents/deliver.js';
 import { providerOf } from '../../documents/provider.js';
-import type { CollectionSource, ProfileMapping } from '../../documents/subject.js';
+import { mayLackCurrency, NO_CURRENCY, payablesOf, paymentsInto } from '../../documents/currency.js';
+import { printsAmounts, type CollectionSource, type ProfileMapping, type SubjectSlot } from '../../documents/subject.js';
 import { documentReads, outboundKey, readsBeyondOwnRow } from '../../documents/compose.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { ConnectionManager } from '../../connections/manager.js';
@@ -329,7 +331,9 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
     throw new NotFoundError(`Document ${row.id} not found.`);
   };
 
-  function toReply(row: DocumentRow, replaced = false) {
+  const currencyOf = async (connectionId: string | null): Promise<string | null> => (connectionId === null ? null : ((await connectionTenantConfig(deps.meta, connectionId))?.currency ?? null));
+
+  async function toReply(row: DocumentRow, replaced = false) {
     return {
       replaced,
       id: row.id,
@@ -352,6 +356,8 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
       createdAt: row.createdAt,
       redacted: row.redacted,
       hasContent: row.fileId !== null || row.htmlFileId !== null,
+      // Said while it can still be mended: with a currency set since, a new draw has it.
+      noCurrency: !row.redacted && (row.subject?.['noCurrency'] === true || row.error?.startsWith(NO_CURRENCY) === true) && (await currencyOf(row.connectionId)) === null,
     };
   }
 
@@ -522,7 +528,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
         const scope = await workspaceScope(app.rbac.meta, request);
         const { connectionId, addOnKey } = request.query;
         const all = await profiles.list({ connectionId, addOnKey, ...(scope === undefined ? {} : { connectionIds: [...scope] }) });
-        if (typeof request.can !== 'function' || (await request.can(PERMISSIONS.manifestsManage))) return { profiles: all.map(toProfileReply) };
+        if (typeof request.can !== 'function' || (await request.can(PERMISSIONS.manifestsManage))) return { profiles: await Promise.all(all.map(toProfileReply)) };
         const drawable: DocumentProfile[] = [];
         for (const profile of all) {
           if (!profile.enabled) continue;
@@ -543,7 +549,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
           if ((await ownedDocumentOff(deps.meta, profile, deps.runtime)) !== null) continue;
           drawable.push(profile);
         }
-        return { profiles: drawable.map((profile) => ({ ...toProfileReply(profile), mapping: {}, options: {}, trigger: null, deliver: {} })) };
+        return { profiles: await Promise.all(drawable.map(async (profile) => ({ ...(await toProfileReply(profile)), mapping: {}, options: {}, trigger: null, deliver: {} }))) };
       },
     );
 
@@ -564,7 +570,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
           // The add-on that renders it, as this database has it.
           installId: (await installOnConnection(installsOf(deps.meta), request.body.addOnKey, request.body.connectionId))?.row.id ?? null,
         });
-        return toProfileReply(await reconcile(request, profile, null, request.user?.id ?? null));
+        return await toProfileReply(await reconcile(request, profile, null, request.user?.id ?? null));
       },
     );
 
@@ -587,7 +593,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
         if (previous !== null) await assertReadsNoPrivateTable({ ...previous, ...(request.body as Partial<DocumentProfile>) });
         const profile = await profiles.patch(request.params.id, request.body);
         if (profile === null) throw new NotFoundError(`Profile ${request.params.id} not found.`);
-        return toProfileReply(await reconcile(request, profile, previous, request.user?.id ?? null));
+        return await toProfileReply(await reconcile(request, profile, previous, request.user?.id ?? null));
       },
     );
 
@@ -636,7 +642,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
           // A refusal REDACTS rather than removes: the row's existence is a
           // fact the record page must not lie about.
           out.push(
-            toReply(verdict.ok ? row : (await documents.findById(row.id, { redacted: true }))!, replaced.has(row.id)),
+            await toReply(verdict.ok ? row : (await documents.findById(row.id, { redacted: true }))!, replaced.has(row.id)),
           );
         }
         return { documents: out };
@@ -653,7 +659,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
         const row = await load(request.params.id);
         const verdict = await readable(request, row);
         if (!verdict.ok && verdict.hidden === true) hiddenAs(row);
-        return toReply(
+        return await toReply(
           verdict.ok ? row : (await documents.findById(row.id, { redacted: true }))!,
         );
       },
@@ -884,7 +890,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
           contentUrl: `${API_PREFIX}/documents/${encodeURIComponent(id)}/content`,
           printUrl: `${API_PREFIX}/documents/${encodeURIComponent(id)}/print`,
           reused: outcome.reused === true,
-          document: toReply(outcome.document),
+          document: await toReply(outcome.document),
         });
       },
     );
@@ -907,7 +913,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
           throw new ForbiddenError('You may not void this document.');
         }
         const voided = await documents.markVoided(row.id, request.body.reason);
-        if (voided === null) return toReply(row);
+        if (voided === null) return await toReply(row);
         await auditRepo(deps.meta).append({
           actorKind: 'user',
           actorId: request.user?.id ?? null,
@@ -918,7 +924,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
           // The record's table, so the log leaves the entry out for a reader who reaches only some of its rows.
           changes: { after: { documentId: row.id, reason: request.body.reason, ...(row.entityTable === null ? {} : { table: row.entityTable }) } },
         });
-        return toReply(voided);
+        return await toReply(voided);
       },
     );
 
@@ -978,7 +984,30 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
     );
   };
 
-  function toProfileReply(profile: DocumentProfile) {
+  /** Whether what this mapping draws has amounts nobody named a currency for: a manager is told on the Documents page. */
+  async function lacksCurrency(profile: DocumentProfile): Promise<boolean> {
+    if ((await currencyOf(profile.connectionId)) !== null) return false;
+    const state = deps.runtime();
+    const provider = state === null ? null : providerOf(providersFor(state, DOCUMENT_RENDER_CONTRACT, DOCUMENT_RENDER_VERSION).find((entry) => entry.addOnKey === profile.addOnKey)?.module);
+    if (provider == null || !provider.kinds().some((kind) => kind.id === profile.kind)) return false;
+    const slots = provider.describe(profile.kind).slots as readonly SubjectSlot[];
+    if (!printsAmounts(slots)) return false;
+    const view = await viewOf(profile.connectionId)();
+    if (view === null) return false;
+    const payables = await payablesOf(deps.meta, profile.connectionId);
+    const options = profile.options as { statement?: StatementSources; balanceAfter?: { via?: string }; literals?: Record<string, unknown> };
+    const table = view.linkTable(profile.table);
+    const via = table === null ? undefined : (paymentsInto(payables, table)?.link ?? options.balanceAfter?.via);
+    const paid = table === null || via === undefined ? null : outboundKey(view, table, via);
+    return mayLackCurrency({
+      payables,
+      tables: [table, paid === null ? null : view.linkTable(paid.tableId), options.statement === undefined ? null : view.linkTable(options.statement.documents.table)],
+      connection: null,
+      named: slots.some((slot) => slot.type === 'currency' && (slot.id in profile.mapping || options.literals?.[slot.id] !== undefined)),
+    });
+  }
+
+  async function toProfileReply(profile: DocumentProfile) {
     return {
       id: profile.id,
       addOnKey: profile.addOnKey,
@@ -991,6 +1020,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
       trigger: profile.trigger,
       deliver: profile.deliver,
       enabled: profile.enabled,
+      noCurrency: await lacksCurrency(profile),
       createdAt: profile.createdAt,
       updatedAt: profile.updatedAt,
     };

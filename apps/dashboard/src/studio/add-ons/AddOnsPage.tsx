@@ -1370,7 +1370,7 @@ export function AddOnsPage() {
                         disabled={busy}
                         onClick={() => toggleAttachment(addOn, attachment.attachedTo, attachment.enabled)}
                       >
-                        {attachment.attachedTo}
+                        {attachment.name ?? (attachment.attachedTo === 'dashboard' ? t('studio:addOns.installed.dashboard', 'Dashboard') : attachment.attachedTo)}
                         {attachment.enabled
                           ? ` · ${t('studio:addOns.installed.on', 'on')}`
                           : ` · ${t('studio:addOns.installed.off', 'off')}`}
@@ -1512,7 +1512,7 @@ export function AddOnsPage() {
             <p data-part="add-on-public-ask">
               {t('studio:addOns.public.askBody', '{name} is on for {app}, and nothing of it is open to the public yet. Allowing it puts these on the public key of {app}: {refs}.', {
                 name: askPublic.addOn.name,
-                app: askPublic.host,
+                app: askPublic.addOn.attachments.find((one) => one.attachedTo === askPublic.host)?.name ?? askPublic.host,
                 refs: askPublic.refs.join(', '),
               })}
             </p>

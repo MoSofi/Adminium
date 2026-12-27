@@ -16,6 +16,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bootstrapQuery } from '../app/bootstrap.js';
 import { DocumentsPanel, MakeDocumentButton } from './DocumentsPanel.js';
 import { entityKey, type DocumentRow } from './documentsApi.js';
 
@@ -53,8 +54,14 @@ function row(over: Partial<DocumentRow> = {}): DocumentRow {
   };
 }
 
-function renderPanel() {
+/** The panel for a person holding these. */
+function signedIn(systemActions: string[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(bootstrapQuery().queryKey, { roles: [], systemActions } as never);
+  return renderPanel(client);
+}
+
+function renderPanel(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <DocumentsPanel entityTable="public.orders" entityId="id=1" />
@@ -105,6 +112,25 @@ describe('the documents panel', () => {
     fetchDocumentsForEntity.mockResolvedValue([row({ status: 'voided' })]);
     renderPanel();
     expect(await screen.findByText(/voided/i)).toBeTruthy();
+  });
+
+  it('says why amounts have no currency, once, and how to set one', async () => {
+    fetchDocumentsForEntity.mockResolvedValue([row({ noCurrency: true }), row({ id: 'doc_2', noCurrency: true })]);
+    const manager = signedIn(['connections.manage']);
+    expect(await screen.findAllByText('No currency is set for this connection')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Open Data connections' }).getAttribute('href')).toBe('/studio');
+    manager.unmount();
+    // Whoever may not set it is told whom to ask, and is given no link that refuses them.
+    signedIn([]);
+    expect(await screen.findByText(/ask somebody who manages data connections/i)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open Data connections' })).toBeNull();
+  });
+
+  it('says nothing of it for documents that have theirs', async () => {
+    fetchDocumentsForEntity.mockResolvedValue([row({ noCurrency: false })]);
+    renderPanel();
+    expect(await screen.findByText('INV-1042')).toBeTruthy();
+    expect(screen.queryByTestId('documents-no-currency')).toBeNull();
   });
 
   it('opens the print view in a new tab WITHOUT handing it this one', async () => {

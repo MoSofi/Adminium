@@ -5759,6 +5759,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // process restarts, round trip cannot pass.
           rebuildRuntime: () => rebuildAddOnRuntime(),
           core: () => installCore,
+          // Rows saved while it could not answer are worked out now, not at the next round.
+          answersAgain: (connectionId) => keptRows?.answers(connectionId) ?? Promise.resolve(),
           // Read after that rebuild, so an add-on connected to an installed
           // app makes the app's documents it draws there and then.
           runtime: () => addOnRuntime,

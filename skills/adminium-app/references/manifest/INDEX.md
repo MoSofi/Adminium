@@ -81,8 +81,8 @@
 | `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 5508 |
 | `references/manifest/settings.md` | Settings | 1211 |
 | `references/manifest/add-ons.md` | Add-ons | 5899 |
-| `references/manifest/documents.md` | Documents | 7662 |
-| `references/manifest/documents-2.md` | Documents (part 2) | 2774 |
+| `references/manifest/documents.md` | Documents | 7690 |
+| `references/manifest/documents-2.md` | Documents (part 2) | 3171 |
 | `references/manifest/documents--a-picture-in-a-document.md` | Documents — A picture in a document | 2690 |
 | `references/manifest/documents--a-kind-the-add-on-does-not-draw-yet.md` | Documents — A kind the add-on does not draw yet | 1187 |
 | `references/manifest/documents--a-list-of-an-add-on-s-rows.md` | Documents — A list of an add-on's rows | 1524 |

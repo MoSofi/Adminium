@@ -63,6 +63,8 @@ export interface DocumentProfile {
   trigger: { event: string; when?: { column: string; op: string; value?: unknown } | null } | null;
   deliver: Record<string, unknown>;
   enabled: boolean;
+  /** What it draws has amounts, and nothing says in which currency. */
+  noCurrency?: boolean;
   createdAt: number;
   updatedAt: number;
 }

@@ -29,6 +29,10 @@
  *    over them, then the copies through the link again and the formulas over
  *    those — on every write that moves the total, a quote included.
  *
+ * A change picks from the row as it first read it; written, it picks again
+ * from the row as it holds it (`bandsOnHeld`): another save may have been in
+ * between.
+ *
  * Nobody else writes the link: a writer's value for it is dropped (an import
  * and an undo keep theirs, as history), and no public entry may list it.
  */
@@ -151,6 +155,62 @@ const sameLink = (a: unknown, b: unknown): boolean =>
 
 const has = (values: Row, column: string) => Object.prototype.hasOwnProperty.call(values, column);
 
+const PICKED = Symbol('adminium.picked');
+type Picking = Row & { [PICKED]?: readonly string[] };
+
+/**
+ * The columns a pick set that a writer may set as well: a copy that only
+ * fills what was left out, an import's link. In place; the symbol survives
+ * every spread on the way to the statement, and no statement writes it.
+ */
+export function markPicked(row: Row, column: string): void {
+  (row as Picking)[PICKED] = [...((row as Picking)[PICKED] ?? []), column];
+}
+const picked = (row: Row, column: string): boolean => (row as Picking)[PICKED]?.includes(column) === true;
+
+/** The bands picked with the write's own values (`copies`), or over its formulas (`formulas`): the rest are the settle's. */
+export function bandsOf(rules: Pick<TableRules, 'bands' | 'formulas'> | null, by: 'copies' | 'formulas'): ColumnBand[] {
+  const formulas = new Set((rules?.formulas ?? []).map((formula) => formula.column));
+  return (rules?.bands ?? []).filter((band) => (by === 'copies' ? band.when === 'resolve' : band.when !== 'resolve' && formulas.has(band.value)));
+}
+
+/**
+ * The bands a change picked from its row as it first read it, picked again
+ * from the row as held (`prior`): the link, and what is copied through it, as
+ * the band it ends in says. A value the writer gave for a copy that only fills
+ * what is left out stays, and so does the link an import brought. `moved`:
+ * the columns that read otherwise than the change had them, or than the row
+ * holds them.
+ */
+export async function bandsOnHeld(db: Db, bands: readonly ColumnBand[], values: Row, prior: Row, history: boolean): Promise<{ values: Row; moved: string[] }> {
+  let out: Row | null = null;
+  const moved = new Set<string>();
+  for (const band of bands) {
+    const current: Row = out ?? values;
+    if (!bandMoved(band, 'update', current)) continue;
+    const chosen = has(current, band.column);
+    if (history && chosen && !picked(current, band.column)) continue;
+    const link = linkOf(band, await pickBand(db, band, { ...prior, ...current }));
+    const stays = sameLink(prior[band.column], link);
+    const agrees = chosen && sameLink(current[band.column], link);
+    // Nothing moves, or the first pick stands with all it brought.
+    if (stays ? !chosen : agrees && band.copies.every((copy) => has(current, copy.column))) continue;
+    const next: Row = { ...current, [band.column]: link };
+    if (!agrees) moved.add(band.column);
+    const copied = stays ? prior : await copiedThrough(db, band, link);
+    for (const copy of band.copies) {
+      // A value the writer gave stays where the copy only fills what is left out, and where the band stays: a copy that always wins does so when its link changes.
+      if ((stays || copy.mode === 'default') && has(current, copy.column) && !picked(current, copy.column)) continue;
+      // The band the row is in already: what was copied through it stands, as it does for a link sent unchanged.
+      if (stays && !has(current, copy.column)) continue;
+      next[copy.column] = copied[copy.column] ?? null;
+      moved.add(copy.column);
+    }
+    out = next;
+  }
+  return { values: out ?? values, moved: [...moved] };
+}
+
 /**
  * FORMULA, the bands over a formula of the row: picked from the row as the
  * write leaves it (the stored row under the worked-out values), on a create
@@ -168,8 +228,7 @@ export async function bandsAfterFormulas(
   stored: Row | null,
   connectionCurrency: () => Promise<string | null>,
 ): Promise<Row> {
-  const formulaColumns = new Set((rules.formulas ?? []).map((formula) => formula.column));
-  const bands = (rules.bands ?? []).filter((band) => band.when !== 'resolve' && formulaColumns.has(band.value));
+  const bands = bandsOf(rules, 'formulas');
   if (bands.length === 0 || (action === 'update' && stored === null)) return values;
   let out: Row | null = null;
   const moved: string[] = [];
@@ -186,6 +245,7 @@ export async function bandsAfterFormulas(
     for (const copy of band.copies) {
       // A copy that only fills what the writer left out keeps a value the writer gave.
       if (copy.mode === 'default' && has(values, copy.column)) continue;
+      markPicked(out, copy.column);
       out[copy.column] = copied[copy.column];
       moved.push(copy.column);
     }

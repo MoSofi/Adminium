@@ -115,6 +115,7 @@ export default {
       "notLoaded": "它的部分程式碼未載入。伺服器記錄中說明了原因。",
       "notConnected": "Not connected",
       "off": "off",
+      "dashboard": "儀表板",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
@@ -857,6 +858,7 @@ export default {
         "sampleNotAdded": "未新增",
         "sampleAdding": "正在新增…",
         "sampleAdded": "已新增",
+        "samplePartlyAdded": "部分已新增",
         "sampleLater": "你可以稍後在應用程式頁面中新增。",
         "titleOn": "{app} {version} 已安裝到 {database}",
         "rulesOff": "向外傳送資料的規則",
@@ -4580,6 +4582,7 @@ export default {
     "none": "此應用程式沒有附帶範例資料",
     "adding": "正在新增範例資料",
     "addFailed": "範例資料未新增",
+    "partlyAdded": "部分範例資料未新增",
     "addFailedBody": "範例資料未新增。沒有寫入任何內容。",
     "cancel": "取消",
     "removeSubtitle": "{count, plural, other {{date} 新增的 # 筆記錄}}",
@@ -6045,11 +6048,20 @@ export default {
       "eraseForGood": "永久刪除",
       "sharedTitle": "其某個號碼也在他人的記錄中",
       "sharedBody": "{numbers}：共用或已轉給他人的號碼。只刪除其本人的簡訊記錄。該號碼與另一人的簡訊和對話會保留。",
+      "runningTitle": "此人仍有未結束的內容",
+      "runningBody": "{list}。清除不會使其結束，它會在沒有姓名的情況下繼續。請先在應用程式中將其結束。",
+      "runningItem": "{label}（{count}）",
       "confirmPhone": "輸入號碼以確認",
       "confirmPersonName": "輸入姓名以確認",
       "phoneMismatch": "號碼不一致。請重新輸入。",
       "failedGoesOn": "刪除未完成。再次刪除即可完成：已完成的部分保持不變，Adminium 也會在一刻鐘內自動繼續。",
-      "titleMany": "{count, plural, other {刪除有關這 # 個人的所有內容？}}"
+      "titleMany": "{count, plural, other {刪除有關這 # 個人的所有內容？}}",
+      "desk": {
+        "title": "請先查看服務台",
+        "open": "此人還有 {count, plural, other {# 個請求}}未關閉：{codes}。清除之後就沒有可以回覆的地址了。",
+        "mailbox": "此人的 {count, plural, other {# 封電子郵件}}仍保留在信箱 {mailbox} 中。請自行在那裡刪除。",
+        "notes": "其請求中的 {count, plural, other {# 則內部備註}}可能提到此人。請通讀並刪除與其有關的內容。"
+      }
     },
     "title": "隱私與公開頁面",
     "tab": {

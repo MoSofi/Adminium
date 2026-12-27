@@ -58,6 +58,8 @@ export const documentReply = z.object({
   redacted: z.boolean(),
   /** Whether bytes exist to download. */
   hasContent: z.boolean(),
+  /** It has amounts without a currency (or was not made for want of one), and its connection still has none. */
+  noCurrency: z.boolean(),
   /**
    * A later draw of the same row stands in its place: the row was drawn
    * again under the same number (an edit, another language). Said only by
@@ -167,6 +169,8 @@ export const documentProfileReply = z.object({
   trigger: z.unknown().nullable(),
   deliver: z.record(z.string(), z.unknown()),
   enabled: z.boolean(),
+  /** What it draws has amounts, and nothing says in which currency: not the connection, the mapping, or what is paid. */
+  noCurrency: z.boolean(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });

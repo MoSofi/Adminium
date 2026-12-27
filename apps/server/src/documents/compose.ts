@@ -32,7 +32,7 @@ import { storedTableRef, tableRefIndex } from '../apps/table-ref.js';
 import type { Dialect } from '@adminium/engine';
 import type { Kysely } from 'kysely';
 
-import { addOnSettingsRepo, settingsRepo, type DocumentProfile, type MetaDb, type RecordRef } from '@adminium/meta';
+import { addOnSettingsRepo, settingsRepo, type DocumentProfile, type MetaDb, type PayableProfile, type RecordRef } from '@adminium/meta';
 
 import type { AddOnRuntimeState } from '../add-ons/runtime.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
@@ -48,6 +48,7 @@ import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { connectionTenantConfig } from '@adminium/meta';
 import type { EmailLogger } from '../email/send.js';
 import type { FileStore } from '../files/store.js';
+import { documentCurrency, paidCurrency, payablesOf, paymentsInto } from './currency.js';
 import { DocumentReadError, type DocumentInstall, type DocumentWithhold, type ReadFilter, type RenderDeps, type SourceRead } from './render.js';
 import { installOfRecord, installOnConnection, installsOf } from '../installs/resolve.js';
 import { blankWithheld, holderColumnsOf, linkedRowsOf, withholdRulesOf, type TableWithholds } from '../public-api/withhold.js';
@@ -319,13 +320,6 @@ async function nightlyLines(
   });
 }
 
-/** The row's own currency when it has a `currency` column holding a code; else null. */
-function rowCurrency(table: ResolvedTable, row: Readonly<Record<string, unknown>>): string | null {
-  if (!table.columns.has('currency')) return null;
-  const value = row['currency'];
-  return typeof value === 'string' && /^[A-Za-z]{3}$/.test(value.trim()) ? value.trim().toUpperCase() : null;
-}
-
 /** What an app's profile carries beyond the mapping (see `app-profiles.ts`). */
 interface ProfileOptions {
   /** The row's own formatted number is the document's; the register's counter is not used. */
@@ -506,24 +500,18 @@ export interface DocumentPipelineDeps {
 
 
 /**
- * The connection's currency and timezone, or the safe defaults.
+ * The connection's currency and timezone. A connection nobody gave a currency
+ * has none: a document drawn on it has plain numbers, never dollars.
  *
  * `connectionTenantConfig` reads exactly two columns and holds no DSN key —
  * which is why it exists, and why this uses it rather than the full repo.
- *
- * THE CURRENCY WAS HARDCODED `'USD'` here until 34d. Both the column and this
- * helper have existed since the public-API wave; the pipeline simply never
- * asked. Every document drawn on a connection configured in euros or pounds
- * was rendered in dollars, with the right NUMBERS — the minor units are
- * currency-agnostic — under the wrong symbol, which is the shape of a mistake
- * an operator notices from a customer's email rather than from a test.
  */
 async function connectionFacts(
   meta: MetaDb,
   connectionId: string | null,
-): Promise<{ currency: string; timezone: string }> {
+): Promise<{ currency: string | null; timezone: string }> {
   const config = connectionId === null ? null : await connectionTenantConfig(meta, connectionId);
-  return { currency: config?.currency ?? 'USD', timezone: config?.timezone ?? 'UTC' };
+  return { currency: config?.currency ?? null, timezone: config?.timezone ?? 'UTC' };
 }
 
 export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
@@ -634,6 +622,8 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
         ...(locale === undefined ? {} : { locale }),
         at,
         facts: await connectionFacts(deps.meta, profile.connectionId),
+        payables: await payablesOf(deps.meta, profile.connectionId),
+        paidIn: paidCurrency(deps.meta, profile.connectionId),
         dialect,
         ...(readFilters === undefined ? {} : { narrow: narrowingOf(db as Kysely<SourceDatabase>, view, dialect, readFilters) }),
         ...(withhold === undefined ? {} : { withhold }),
@@ -731,7 +721,11 @@ export async function readProfileSource(input: {
   pk: Readonly<Record<string, unknown>>;
   period?: StatementPeriod | undefined;
   at: number;
-  facts: { currency: string; timezone: string };
+  facts: { currency: string | null; timezone: string };
+  /** The connection's payables: a record that can be paid says which currency it is in. */
+  payables?: readonly PayableProfile[] | undefined;
+  /** What a record was paid in, by its table and key (`currency.ts`). */
+  paidIn?: ((table: string, rowKey: string) => Promise<string | null>) | undefined;
   /** A public reader's narrowing of the linked and statement tables. */
   narrow?: Narrowing | undefined;
   /** How this connection's driver spells days and times. */
@@ -757,6 +751,23 @@ export async function readProfileSource(input: {
   await unheld.warm?.(db, table, [found]);
   const stored = unheld(table, found);
   const row = spelled(stored, table, dialect);
+
+  const options = profile.options as ProfileOptions;
+  const payables = input.payables ?? [];
+  const via = paymentsInto(payables, table)?.link ?? options.balanceAfter?.via;
+  const paid = via === undefined ? null : outboundKey(view, table, via);
+  const paidTable = paid === null ? null : view.linkTable(paid.tableId);
+  const currency = await documentCurrency({
+    db,
+    view,
+    payables,
+    table,
+    row,
+    paidFor: paid === null || paidTable === null ? null : { table: paidTable, column: paid.column, value: row[via!] },
+    lists: options.statement === undefined ? null : view.linkTable(options.statement.documents.table),
+    paidIn: input.paidIn,
+    connection: facts.currency,
+  });
 
   /*
    * Child rows, one query per mapped collection.
@@ -806,7 +817,7 @@ export async function readProfileSource(input: {
     const out: Record<string, unknown>[] = [];
     for (const source of mapped.sources) {
       if ('nightly' in source) {
-        out.push(...(await nightlyLines(db, view, table, stored, source.nightly, rowCurrency(table, row) ?? facts.currency)));
+        out.push(...(await nightlyLines(db, view, table, stored, source.nightly, currency)));
       } else {
         const read = await linesOf(source.collection);
         for (const line of read?.lines ?? []) {
@@ -821,7 +832,6 @@ export async function readProfileSource(input: {
     collections[slotId] = out;
   }
 
-  const options = profile.options as ProfileOptions;
   const own = options.numberColumn;
   const statement =
     options.statement === undefined || parentKey === undefined
@@ -856,8 +866,8 @@ export async function readProfileSource(input: {
   /*
    * The connection's OWN timezone (0018), not the server's: a document dated
    * off the process clock's zone is dated off somebody else's Tuesday. The
-   * currency is the ROW's own when it carries one — an invoice in yen on a
-   * connection that bills in euros is still in yen — else the connection's.
+   * currency is the RECORD's own where one is known — an invoice in yen on a
+   * connection that bills in euros is still in yen (`currency.ts`).
    */
   return {
     row,
@@ -870,7 +880,7 @@ export async function readProfileSource(input: {
       pk: Object.fromEntries(table.primaryKey.map((column) => [column, row[column]])),
       label: String(row[table.primaryKey[0] ?? 'id'] ?? ''),
     },
-    currency: rowCurrency(table, row) ?? facts.currency,
+    currency,
     timezone: facts.timezone,
     ...(own === undefined || !table.columns.has(own)
       ? {}

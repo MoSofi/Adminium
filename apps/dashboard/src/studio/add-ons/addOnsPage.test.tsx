@@ -1531,7 +1531,7 @@ describe('AddOnsPage', () => {
 
     it('switched on for an app with its public entries left off, the page asks; allowing it attaches with the say', async () => {
       const user = userEvent.setup();
-      const KIT = makeAddOn({ key: 'cards-kit', name: 'Cards kit', connectKind: 'none', connected: false, attachments: [{ attachedTo: 'shop', enabled: false }], networkAllow: [] });
+      const KIT = makeAddOn({ key: 'cards-kit', name: 'Cards kit', connectKind: 'none', connected: false, attachments: [{ attachedTo: 'shop', name: 'Corner Shop', enabled: false }], networkAllow: [] });
       const respond: NonNullable<StubOptions['respond']> = (method, url) => {
         if (method === 'PATCH' && url === '/api/v1/add-ons/cards-kit') {
           return { status: 200, body: { addOn: KIT, publicAccess: { granted: [], withdrawn: [], skipped: [{ ref: 'cards_kit_cards_unlocked', reason: 'not allowed' }] } } };
@@ -1540,10 +1540,10 @@ describe('AddOnsPage', () => {
         return undefined;
       };
       const { calls } = await renderPage({ installed: [KIT], entries: [], respond });
-      await user.click(await screen.findByRole('button', { name: /^shop · off$/ }));
+      await user.click(await screen.findByRole('button', { name: /^Corner Shop · off$/ }));
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByText('Allow public access?')).toBeTruthy();
-      expect(within(dialog).getByText(/Cards kit is on for shop.*cards_kit_cards_unlocked\./)).toBeTruthy();
+      expect(within(dialog).getByText(/Cards kit is on for Corner Shop.*cards_kit_cards_unlocked\./)).toBeTruthy();
       await user.click(within(dialog).getByRole('button', { name: 'Allow' }));
       const attach = () => calls.find((c) => c.method === 'POST' && c.url === '/api/v1/add-ons/cards-kit/attachments');
       await waitFor(() => expect(attach()).toBeTruthy());

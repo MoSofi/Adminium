@@ -56,6 +56,7 @@ import {
 
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
+import { reallyLeft } from './in-save.js';
 import { keptImages, type Row } from './mask.js';
 import { forgetNotesOf } from '../ledgers/shared-notes.js';
 import { actorOfRequest, keepRemoved, reasonEntry, type RemovalActor } from './removals.js';
@@ -288,7 +289,10 @@ export function heardOrigin(origin: WriteOrigin): AutomationOrigin {
  * from the caller's point of view, and the work itself is a job the queue
  * picks up afterwards.
  */
-export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEvent): Promise<void> {
+export async function emitRecordEvent(app: FastifyInstance, told: RecordWriteEvent): Promise<void> {
+  // Another save was in between: the change is one of the row as this save held it, never of what its writer had read.
+  const left = told.action === 'update' ? reallyLeft(told.after) : undefined;
+  const event = left === undefined ? told : { ...told, before: left };
   /*
    * A removed row of a table that keeps them, by whichever door it went:
    * kept under the rows it linked to (`crud/removals.ts`). Every door that

@@ -105,6 +105,7 @@
       "notLoaded": "En del af dens kode blev ikke indlæst. Serverens log fortæller hvorfor.",
       "notConnected": "Not connected",
       "off": "off",
+      "dashboard": "Dashboard",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
@@ -847,6 +848,7 @@
         "sampleNotAdded": "ikke tilføjet",
         "sampleAdding": "tilføjer…",
         "sampleAdded": "tilføjet",
+        "samplePartlyAdded": "delvist tilføjet",
         "sampleLater": "Du kan tilføje dem senere fra appens side.",
         "titleOn": "{app} {version} er installeret på {database}",
         "rulesOff": "Regler, der sender data ud",
@@ -4570,6 +4572,7 @@
     "none": "Denne app har ingen eksempeldata med",
     "adding": "Tilføjer eksempeldata",
     "addFailed": "Eksempeldataene blev ikke tilføjet",
+    "partlyAdded": "En del af eksempeldataene blev ikke tilføjet",
     "addFailedBody": "Eksempeldataene blev ikke tilføjet. Intet blev skrevet.",
     "cancel": "Annuller",
     "removeSubtitle": "{count, plural, one {# post tilføjet {date}} other {# poster tilføjet {date}}}",
@@ -6035,11 +6038,20 @@
       "eraseForGood": "Slet for altid",
       "sharedTitle": "Et af deres numre står også på en anden persons række",
       "sharedBody": "{numbers}: et delt eller videregivet nummer. Kun deres egne sms-data slettes. Nummerets sms’er og samtaler med den anden person bliver.",
+      "runningTitle": "Noget af deres løber stadig",
+      "runningBody": "{list}. En sletning afslutter intet af det: Det fortsætter uden navn. Afslut det først i appen.",
+      "runningItem": "{label} ({count})",
       "confirmPhone": "Skriv nummeret for at bekræfte",
       "confirmPersonName": "Skriv navnet for at bekræfte",
       "phoneMismatch": "Det er ikke det samme nummer. Skriv det igen.",
       "failedGoesOn": "Sletningen blev ikke færdig. Slet igen for at gøre den færdig: Det, der allerede er gjort, er gjort, og Adminium fortsætter selv inden for et kvarter.",
-      "titleMany": "{count, plural, one {Slet alt om # person?} other {Slet alt om disse # personer?}}"
+      "titleMany": "{count, plural, one {Slet alt om # person?} other {Slet alt om disse # personer?}}",
+      "desk": {
+        "title": "Se først i helpdesken",
+        "open": "{count, plural, one {# af deres henvendelser er} other {# af deres henvendelser er}} stadig åben: {codes}. Bagefter er der ingen adresse at svare til.",
+        "mailbox": "{count, plural, one {# e-mail fra dem bliver} other {# e-mails fra dem bliver}} i postkassen {mailbox}. Slet dem selv der.",
+        "notes": "{count, plural, one {# intern note om deres henvendelser} other {# interne noter om deres henvendelser}} nævner dem måske. Læs igennem, og fjern det, der er deres."
+      }
     },
     "title": "Privatliv & offentlige sider",
     "tab": {

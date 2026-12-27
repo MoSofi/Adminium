@@ -172,6 +172,8 @@ export interface Harness {
   pipeline: RenderDeps | null;
   /** The public keys the resolver was told to forget, in order. */
   invalidatedKeys: string[];
+  /** The connections whose waiting rows were asked for again. */
+  askedAgain: string[];
   close: () => Promise<void>;
 }
 
@@ -326,8 +328,9 @@ export async function addOnHarness(dialect: Dialect, opts: HarnessOptions = {}):
     addOnFiles: { readVerifiedFile: (key, version, relativePath) => addOnStore.readVerifiedFile(key, version, relativePath) },
     files: sampleFiles as unknown as SampleDataDeps['files'],
   };
+  const askedAgain: string[] = [];
   await app.register(
-    addOnRoutes({ ...installer, serverVersion: APP_VERSION, catalog, sampleData, ...(runtime === undefined ? {} : { runtime }) }),
+    addOnRoutes({ ...installer, serverVersion: APP_VERSION, catalog, sampleData, answersAgain: async (connection) => void askedAgain.push(connection), ...(runtime === undefined ? {} : { runtime }) }),
   );
   const views = createPublicViews(meta);
   const invalidated: string[] = [];
@@ -460,6 +463,7 @@ export async function addOnHarness(dialect: Dialect, opts: HarnessOptions = {}):
     rows: async (statement) => (await sql.raw<Record<string, unknown>>(statement).execute(handle.db)).rows,
     pipeline,
     invalidatedKeys: invalidated,
+    askedAgain,
     close: async () => {
       await app.close();
       await manager.disposeAll().catch(() => undefined);

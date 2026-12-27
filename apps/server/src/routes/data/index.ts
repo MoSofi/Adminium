@@ -2665,7 +2665,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               const inserted = await writes.create({
                 target: ctx.target,
                 values,
-                context,
+                // Each row is a write of its own: what one moved beside it is not read again by the next.
+                context: { ...context },
                 recheck: (final) => assertFileColumns(ctx, final),
                 mapError: (error) => mapDbError(error, ctx.table),
                 announce: async (row, written, posted) => {
@@ -2709,7 +2710,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 // What the row was judged by is a condition of the change: it may not move on in between.
                 values: held === null ? values : attachSeen(values, held),
                 before,
-                context,
+                context: { ...context },
                 recheck: (final) => assertFileColumns(ctx, final),
                 mapError: (error) => mapDbError(error, ctx.table),
                 ...withinReach(ctx, 'update'),
@@ -3892,13 +3893,14 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             const pk = Object.fromEntries(ctx.table.primaryKey.map((c) => [c, row[c]]));
             await afterMutation(request, ctx, 'create', recordRef(ctx, pk), null, row);
           }
-          await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: moved, origin: 'dashboard', request });
           await writes.afterEach(
             'create',
             ctx.target,
             context,
             rows.map((record) => ({ record, before: null })),
           );
+          // Told once the new rows are settled into them.
+          await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: moved, origin: 'dashboard', request });
           // The reply is the row as stored, its own totals settled after the commit.
           const [first] = (await writes.stored(ctx.target, rows.slice(0, 1))) as [Row];
           return reply
@@ -4112,12 +4114,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // A save that moved a parent offers no Undo: taking the row back would leave the parent moved.
         if (moved.length === 0) undoToken = await issueUndo(request, ctx, 'create', [], [inserted], [], [], written, childWrites);
         await afterMutation(request, ctx, 'create', recordRef(ctx, pk), null, inserted);
-        await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: moved, origin: 'dashboard', request });
         for (const event of childEvents) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
         await tellChildMentions(request, ctx, childEvents);
         await tellChildRows(request, ctx, childEvents);
         await auditLinks(request, ctx, recordRef(ctx, pk), written);
         await writes.afterEach('create', ctx.target, context, [{ record: inserted, before: null }]);
+        // Told once the new row is settled into them.
+        await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: moved, origin: 'dashboard', request });
         // The reply is the row as stored, its own totals settled after the commit.
         inserted = (await writes.stored(ctx.target, [inserted]))[0] ?? inserted;
         const once = onceFor(ctx.connectionId, request.user?.id ?? null, [{ table: ctx.table, row: inserted }]);
@@ -4595,16 +4598,16 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               childWrites,
               effected,
             );
-      await afterMutation(request, ctx, 'update', recordRef(ctx, pk), before, after);
+      await afterMutation(request, ctx, 'update', recordRef(ctx, pk), stood, after);
       await announceCarried(request, ctx, context, childCarried);
       for (const event of childEvents) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
       await keepChildRemovals(request, ctx, childEvents);
       await tellChildMentions(request, ctx, childEvents);
       await tellChildRows(request, ctx, childEvents);
-      // The rows the record's and its child rows' moves moved too, as changes of their own.
-      await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: effected, origin: 'dashboard', request });
       await auditLinks(request, ctx, recordRef(ctx, pk), written);
       await writes.afterEach('update', ctx.target, context, [{ record: after, before: stood }]);
+      // The rows the record's and its child rows' moves moved too, as changes of their own: told once the record is settled into them.
+      await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: effected, origin: 'dashboard', request });
       after = (await writes.stored(ctx.target, [after]))[0] ?? after;
       return { data: await unreadCodesOut(request, ctx, staffRow(ctx.dialect, after, ctx.readTable, ctx.unmasked), before, after), undoToken };
     }

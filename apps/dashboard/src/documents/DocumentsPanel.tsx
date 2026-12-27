@@ -27,6 +27,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, FileText, Printer } from 'lucide-react';
 
 import { t } from '../i18n/t.js';
+import { NoCurrencyNote } from './NoCurrencyNote.js';
 import {
   documentContentPath,
   documentPrintPath,
@@ -82,65 +83,68 @@ export function DocumentsPanel({
   }
 
   return (
-    <ul className="divide-y divide-border rounded-md border border-border" data-testid="documents-list">
-      {rows.map((row) => (
-        <li key={row.id} className="flex items-center gap-3 px-3 py-2">
-          <FileText className="size-4 shrink-0 text-fg-muted" aria-hidden />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">
-              {row.number ?? t('ui:documents.panel.unnumbered', 'Not numbered')}
-            </p>
-            <p className="truncate text-xs text-fg-muted">
-              {row.kind}
-              {row.status === 'voided'
-                ? ` · ${t('ui:documents.panel.voided', 'voided')}`
-                : row.status === 'failed'
-                  ? ` · ${t('ui:documents.panel.failed', 'could not be drawn')}`
+    <div className="flex flex-col gap-3">
+      {rows.some((row) => row.noCurrency === true) && <NoCurrencyNote />}
+      <ul className="divide-y divide-border rounded-md border border-border" data-testid="documents-list">
+        {rows.map((row) => (
+          <li key={row.id} className="flex items-center gap-3 px-3 py-2">
+            <FileText className="size-4 shrink-0 text-fg-muted" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">
+                {row.number ?? t('ui:documents.panel.unnumbered', 'Not numbered')}
+              </p>
+              <p className="truncate text-xs text-fg-muted">
+                {row.kind}
+                {row.status === 'voided'
+                  ? ` · ${t('ui:documents.panel.voided', 'voided')}`
+                  : row.status === 'failed'
+                    ? ` · ${t('ui:documents.panel.failed', 'could not be drawn')}`
+                    : ''}
+                {row.redacted
+                  ? ` · ${t('ui:documents.panel.redacted', 'you may not read this one')}`
                   : ''}
-              {row.redacted
-                ? ` · ${t('ui:documents.panel.redacted', 'you may not read this one')}`
-                : ''}
-            </p>
-          </div>
-          {/*
-            * No download for a redacted row: the server would refuse it, and
-            * an affordance that leads to a 403 is a worse answer than none.
-            */}
-          {row.hasContent && !row.redacted && (
-            <>
-              {/*
-                * ANCHORS, not buttons with an onClick. These fetch a file: an
-                * anchor gets the browser's own download handling, its middle-
-                * click and its right-click menu for free, and it is what a
-                * screen reader announces as a link to a document rather than
-                * as a control with unknown consequences.
-                */}
-              <a
-                href={documentContentPath(row.id)}
-                aria-label={t('ui:documents.panel.download', 'Download')}
-                title={t('ui:documents.panel.download', 'Download')}
-                className="rounded p-1.5 text-fg-muted hover:bg-surface-3 hover:text-fg"
-              >
-                <Download className="size-3.5" aria-hidden />
-              </a>
-              <a
-                href={documentPrintPath(row.id)}
-                target="_blank"
-                // `noopener` as well as `noreferrer`: the print view is a
-                // sandboxed page of add-on-drawn HTML, and a new tab that kept
-                // `window.opener` could navigate this one.
-                rel="noopener noreferrer"
-                aria-label={t('ui:documents.panel.print', 'Print')}
-                title={t('ui:documents.panel.print', 'Print')}
-                className="rounded p-1.5 text-fg-muted hover:bg-surface-3 hover:text-fg"
-              >
-                <Printer className="size-3.5" aria-hidden />
-              </a>
-            </>
-          )}
-        </li>
-      ))}
-    </ul>
+              </p>
+            </div>
+            {/*
+              * No download for a redacted row: the server would refuse it, and
+              * an affordance that leads to a 403 is a worse answer than none.
+              */}
+            {row.hasContent && !row.redacted && (
+              <>
+                {/*
+                  * ANCHORS, not buttons with an onClick. These fetch a file: an
+                  * anchor gets the browser's own download handling, its middle-
+                  * click and its right-click menu for free, and it is what a
+                  * screen reader announces as a link to a document rather than
+                  * as a control with unknown consequences.
+                  */}
+                <a
+                  href={documentContentPath(row.id)}
+                  aria-label={t('ui:documents.panel.download', 'Download')}
+                  title={t('ui:documents.panel.download', 'Download')}
+                  className="rounded p-1.5 text-fg-muted hover:bg-surface-3 hover:text-fg"
+                >
+                  <Download className="size-3.5" aria-hidden />
+                </a>
+                <a
+                  href={documentPrintPath(row.id)}
+                  target="_blank"
+                  // `noopener` as well as `noreferrer`: the print view is a
+                  // sandboxed page of add-on-drawn HTML, and a new tab that kept
+                  // `window.opener` could navigate this one.
+                  rel="noopener noreferrer"
+                  aria-label={t('ui:documents.panel.print', 'Print')}
+                  title={t('ui:documents.panel.print', 'Print')}
+                  className="rounded p-1.5 text-fg-muted hover:bg-surface-3 hover:text-fg"
+                >
+                  <Printer className="size-3.5" aria-hidden />
+                </a>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -2311,6 +2311,12 @@
     "make": {
       "label": "Make a document",
       "one": "Make {name}"
+    },
+    "noCurrency": {
+      "title": "No currency is set for this connection",
+      "open": "Open Data connections",
+      "body": "Its documents cannot show amounts in your currency. Set it in the connection’s regional settings, then make the document again.",
+      "ask": "Its documents cannot show amounts in your currency. Ask somebody who manages data connections to set it, then make the document again."
     }
   },
   "payments": {

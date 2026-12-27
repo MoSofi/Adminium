@@ -52,7 +52,7 @@ import { TEST_SECRET } from './helpers.js';
 import { LEGS, said, wholeServer, type Reply, type WholeServer } from './whole-server.helpers.js';
 
 // The people word and the kept-by-law mark are read from the release to come.
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.3.38' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0' }));
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
 const text = (ref: string, maxLength = 80, more: Record<string, unknown> = {}) => ({ ref, type: 'text', maxLength, nullable: true, ...more });
@@ -75,7 +75,7 @@ function crm(): Record<string, unknown> {
     license: 'MIT',
     description: { key: 'mft.crm.desc', fallback: 'A CRM.' },
     categories: ['crm'],
-    compatibility: { minAdminiumVersion: '0.3.38', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: '0.4.0', engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'sales', label: en('Sales'), order: 1 }],
     requiredSchema: {
       prefixed: true,
@@ -102,7 +102,7 @@ function crm(): Record<string, unknown> {
         },
         // An address that may not be empty, and unique: an erased one gets a value of its own.
         { ref: 'enquiries', keyField: 'name', columns: [id, text('name'), { ref: 'email', type: 'text', maxLength: 254, unique: true, rules: { personal: true } }, text('message', 400)] },
-        { ref: 'deals', keyField: 'title', columns: [id, text('title'), fk('contact_id', 'contacts'), { ref: 'amount', type: 'int', nullable: true }] },
+        { ref: 'deals', keyField: 'title', columns: [id, text('title'), fk('contact_id', 'contacts'), { ref: 'amount', type: 'int', nullable: true }, { ref: 'closed_at', type: 'timestamptz', nullable: true }] },
         {
           ref: 'quotes',
           keyField: 'number',
@@ -143,6 +143,11 @@ function crm(): Record<string, unknown> {
         },
       ],
     },
+    // Records with a time to be kept by law, without the tables' own word for it: a deal names no one, a sign-off is a copy.
+    recordClasses: [
+      { key: 'deals', label: { 'en-US': 'Deals' }, tables: ['deals'], person: { deals: 'contact_id' }, keep: { n: 6, unit: 'years', from: ['closed_at'] }, then: 'delete', law: 'contract' },
+      { key: 'sign-offs', label: { 'en-US': 'Sign-offs' }, tables: ['sign_offs'], person: { sign_offs: 'contact_id' }, keep: { n: 6, unit: 'years', from: ['signed_at'] }, then: 'delete', law: 'contract' },
+    ],
     people: [
       {
         table: 'contacts',
@@ -379,6 +384,9 @@ for (const [dialect, reachable] of LEGS) {
       // The invoice is the law's: it stays, and is never in "what goes".
       expect(goes[s.t('invoices')]).toBeUndefined();
       expect(view.stays).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'app-rows', reason: 'tax', table: s.t('invoices') }), expect.objectContaining({ kind: 'do-not-email', reason: 'objection' })]));
+      // Her deal belongs to a class of records the law keeps: no erasure touches it, and it is said to stay. Her sign-off is emptied: it is not.
+      expect(view.stays).toContainEqual(expect.objectContaining({ kind: 'app-rows', reason: 'contract', table: s.t('deals'), count: 1 }));
+      expect(view.stays.filter((item) => item.kind === 'app-rows').map((item) => item.table)).not.toContain(s.t('sign_offs'));
       // A campaign's failure list loses her entries: it is not among what stays.
       expect(view.stays.map((item) => item.kind)).not.toContain('campaign-failures');
       // Under another name with her number: counted, and left.

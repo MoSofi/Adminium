@@ -226,6 +226,17 @@ export interface ErasePreview {
   left: LeftColumn[];
   /** Their numbers another person's row still holds, masked: a shared or reassigned line. */
   sharedNumbers?: string[] | undefined;
+  /** What of theirs still runs, by table (a membership nobody ended): an erasure ends none of it. */
+  running?: { connectionId: string; table: string; app: string; label: string; count: number }[] | undefined;
+  /** What a support desk leaves for a person to see to; null when no desk is in scope. */
+  desk?: DeskLeft | null | undefined;
+}
+
+/** The desk's requests still open, the notes that may name them, and their mail in a connected mailbox. */
+export interface DeskLeft {
+  openTickets: string[];
+  notesToCheck: number;
+  mailboxCopies: { mailbox: string; count: number }[];
 }
 
 /** An erasure's preview for the people ticked: their names, and what is typed again to confirm it. */
@@ -428,6 +439,14 @@ export function embedsQuery() {
   return queryOptions({
     queryKey: ['privacy', 'embeds'] as const,
     queryFn: async () => (await api.get<{ data: { apps: EmbedApp[] } }>('/api/v1/privacy/embeds')).data.apps,
+  });
+}
+
+/** What the apps and add-ons the answers name by key are called. */
+export function appNamesQuery() {
+  return queryOptions({
+    queryKey: ['privacy', 'app-names'] as const,
+    queryFn: async () => (await api.get<{ data: { names: Record<string, string> } }>('/api/v1/privacy/app-names')).data.names,
   });
 }
 

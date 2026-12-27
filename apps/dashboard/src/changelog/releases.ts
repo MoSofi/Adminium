@@ -67,6 +67,32 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.19',
+    date: '2026-12-27',
+    title: 'Refunds and currencies, put right',
+    summary:
+      'A refund no longer starts by itself that was not due or that somebody should have decided on, and amounts are shown in the currency they were paid in. Please read what to look at.',
+    notice: {
+      title: 'If an app gives money back by itself, or no currency is set',
+      items: [
+        'These apps can give money back by themselves on a cancellation. Look at such refunds since 21 November 2026: under Payments → Activity they say “started by itself after a cancellation”.',
+        'In Clinic Desk, Event Ticketing, Hotel Reservations and Online Ordering, look at who cancelled. If that person may not give refunds, the refund should have waited for somebody who may. The amount itself is right.',
+        'In Bookings, look at late cancellations by customers: nothing was due for those. In Online Shop, only at gift orders that were sent and then cancelled. If you made a role of your own that may cancel but not give refunds, look at who cancelled in any of these apps.',
+        'Your invoices and receipts showed “$” although you chose no currency? Then set it once, under Data connections → Regional settings. Until then their amounts are plain numbers, and printed gift cards still say “$”. A paper asked for again is made anew under the same number, so set it first.',
+        'Otherwise there is nothing to do.',
+      ],
+    },
+    changes: [
+      { tag: 'Fixed', text: 'A refund could start by itself that was not due, or that somebody should have decided on first, when somebody saved a record at the same moment another person cancelled it, or put it on hold and cancelled it. The save took the cancellation for its own. Now each save goes only by what it did itself.' },
+      { tag: 'Fixed', text: 'The thank-you page after an online payment could show the right amount in the wrong currency. The payment itself was right.' },
+      { tag: 'Fixed', text: 'Invoices and receipts are in the currency the record is paid in. Where none is known they show plain numbers, never dollars by guess, and Adminium tells you where to set one.' },
+      { tag: 'Fixed', text: 'A price that depends on a number, such as from 10 pieces, is picked by the number as it is saved, also when two people save at once.' },
+      { tag: 'Fixed', text: 'Adding the sample data says what was added and what was not when only a part could be written. Adding it again beside records you kept works.' },
+      { tag: 'Improved', text: 'Before somebody is erased, the Privacy page says what of theirs still runs, such as a class they are booked on, and what is left at the help desk.' },
+      { tag: 'Improved', text: 'The Privacy and Add-ons pages name an app by its name. Rows saved while an add-on was off are worked out as soon as it is on again.' },
+    ],
+  },
+  {
     version: '0.4.18',
     date: '2026-12-27',
     title: 'One language first, and a lighter start',

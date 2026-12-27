@@ -137296,6 +137296,9 @@
                           "enabled": {
                             "type": "boolean"
                           },
+                          "noCurrency": {
+                            "type": "boolean"
+                          },
                           "createdAt": {
                             "type": "number"
                           },
@@ -137315,6 +137318,7 @@
                           "trigger",
                           "deliver",
                           "enabled",
+                          "noCurrency",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -137510,6 +137514,9 @@
                     "enabled": {
                       "type": "boolean"
                     },
+                    "noCurrency": {
+                      "type": "boolean"
+                    },
                     "createdAt": {
                       "type": "number"
                     },
@@ -137529,6 +137536,7 @@
                     "trigger",
                     "deliver",
                     "enabled",
+                    "noCurrency",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -137703,6 +137711,9 @@
                     "enabled": {
                       "type": "boolean"
                     },
+                    "noCurrency": {
+                      "type": "boolean"
+                    },
                     "createdAt": {
                       "type": "number"
                     },
@@ -137722,6 +137733,7 @@
                     "trigger",
                     "deliver",
                     "enabled",
+                    "noCurrency",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -137901,6 +137913,9 @@
                           "hasContent": {
                             "type": "boolean"
                           },
+                          "noCurrency": {
+                            "type": "boolean"
+                          },
                           "replaced": {
                             "type": "boolean"
                           }
@@ -137926,6 +137941,7 @@
                           "createdAt",
                           "redacted",
                           "hasContent",
+                          "noCurrency",
                           "replaced"
                         ],
                         "additionalProperties": false
@@ -138060,6 +138076,9 @@
                     "hasContent": {
                       "type": "boolean"
                     },
+                    "noCurrency": {
+                      "type": "boolean"
+                    },
                     "replaced": {
                       "type": "boolean"
                     }
@@ -138085,6 +138104,7 @@
                     "createdAt",
                     "redacted",
                     "hasContent",
+                    "noCurrency",
                     "replaced"
                   ],
                   "additionalProperties": false
@@ -138438,6 +138458,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "noCurrency": {
+                          "type": "boolean"
+                        },
                         "replaced": {
                           "type": "boolean"
                         }
@@ -138463,6 +138486,7 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "noCurrency",
                         "replaced"
                       ],
                       "additionalProperties": false
@@ -138597,6 +138621,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "noCurrency": {
+                          "type": "boolean"
+                        },
                         "replaced": {
                           "type": "boolean"
                         }
@@ -138622,6 +138649,7 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "noCurrency",
                         "replaced"
                       ],
                       "additionalProperties": false
@@ -138851,6 +138879,9 @@
                             "hasContent": {
                               "type": "boolean"
                             },
+                            "noCurrency": {
+                              "type": "boolean"
+                            },
                             "replaced": {
                               "type": "boolean"
                             }
@@ -138876,6 +138907,7 @@
                             "createdAt",
                             "redacted",
                             "hasContent",
+                            "noCurrency",
                             "replaced"
                           ],
                           "additionalProperties": false
@@ -139031,6 +139063,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "noCurrency": {
+                          "type": "boolean"
+                        },
                         "replaced": {
                           "type": "boolean"
                         }
@@ -139056,6 +139091,7 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "noCurrency",
                         "replaced"
                       ],
                       "additionalProperties": false
@@ -139233,6 +139269,9 @@
                     "hasContent": {
                       "type": "boolean"
                     },
+                    "noCurrency": {
+                      "type": "boolean"
+                    },
                     "replaced": {
                       "type": "boolean"
                     }
@@ -139258,6 +139297,7 @@
                     "createdAt",
                     "redacted",
                     "hasContent",
+                    "noCurrency",
                     "replaced"
                   ],
                   "additionalProperties": false
@@ -180141,6 +180181,46 @@
         }
       }
     },
+    "/api/v1/privacy/app-names": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "names": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "names"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/privacy/websites/remove": {
       "post": {
         "requestBody": {
@@ -182428,6 +182508,37 @@
                             "type": "string"
                           }
                         },
+                        "running": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "connectionId": {
+                                "type": "string"
+                              },
+                              "table": {
+                                "type": "string"
+                              },
+                              "app": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "connectionId",
+                              "table",
+                              "app",
+                              "label",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "desk": {
                           "anyOf": [
                             {
@@ -182539,6 +182650,7 @@
                         "stays",
                         "left",
                         "sharedNumbers",
+                        "running",
                         "names",
                         "confirm",
                         "namelessRows"
@@ -183148,6 +183260,37 @@
                             "type": "string"
                           }
                         },
+                        "running": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "connectionId": {
+                                "type": "string"
+                              },
+                              "table": {
+                                "type": "string"
+                              },
+                              "app": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "connectionId",
+                              "table",
+                              "app",
+                              "label",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "desk": {
                           "anyOf": [
                             {
@@ -183245,6 +183388,7 @@
                         "stays",
                         "left",
                         "sharedNumbers",
+                        "running",
                         "pseudonym"
                       ],
                       "additionalProperties": false
@@ -225802,6 +225946,9 @@
                                 "type": "string",
                                 "pattern": "^[a-z][a-z0-9-]{1,79}$"
                               },
+                              "name": {
+                                "type": "string"
+                              },
                               "enabled": {
                                 "type": "boolean"
                               },
@@ -226939,6 +227086,9 @@
                                 "type": "string",
                                 "pattern": "^[a-z][a-z0-9-]{1,79}$"
                               },
+                              "name": {
+                                "type": "string"
+                              },
                               "enabled": {
                                 "type": "boolean"
                               },
@@ -227480,6 +227630,9 @@
                                   "type": "string",
                                   "pattern": "^[a-z][a-z0-9-]{1,79}$"
                                 },
+                                "name": {
+                                  "type": "string"
+                                },
                                 "enabled": {
                                   "type": "boolean"
                                 },
@@ -228013,6 +228166,9 @@
                               "attachedTo": {
                                 "type": "string",
                                 "pattern": "^[a-z][a-z0-9-]{1,79}$"
+                              },
+                              "name": {
+                                "type": "string"
                               },
                               "enabled": {
                                 "type": "boolean"
@@ -229743,6 +229899,9 @@
                                 "type": "string",
                                 "pattern": "^[a-z][a-z0-9-]{1,79}$"
                               },
+                              "name": {
+                                "type": "string"
+                              },
                               "enabled": {
                                 "type": "boolean"
                               },
@@ -230493,6 +230652,9 @@
                                 "type": "string",
                                 "pattern": "^[a-z][a-z0-9-]{1,79}$"
                               },
+                              "name": {
+                                "type": "string"
+                              },
                               "enabled": {
                                 "type": "boolean"
                               },
@@ -231131,6 +231293,9 @@
                                 "type": "string",
                                 "pattern": "^[a-z][a-z0-9-]{1,79}$"
                               },
+                              "name": {
+                                "type": "string"
+                              },
                               "enabled": {
                                 "type": "boolean"
                               },
@@ -231653,6 +231818,9 @@
                               "attachedTo": {
                                 "type": "string",
                                 "pattern": "^[a-z][a-z0-9-]{1,79}$"
+                              },
+                              "name": {
+                                "type": "string"
                               },
                               "enabled": {
                                 "type": "boolean"

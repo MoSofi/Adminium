@@ -121,7 +121,7 @@ describe('the pay page', () => {
 
   it('thanks the customer on the way back, with the receipt line only when a receipt went out', async () => {
     for (const receiptSent of [true, false]) {
-      answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', ways: [], attempt: { provider: 'payments-stripe', amount: '120.00', at: Date.UTC(2026, 9, 20), receiptSent } });
+      answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', ways: [], attempt: { provider: 'payments-stripe', amount: '120.00', currency: 'EUR', at: Date.UTC(2026, 9, 20), receiptSent } });
       await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
       expect(await screen.findByText('Thank you. Your payment of €120.00 arrived.')).toBeTruthy();
       expect(screen.getByText('Paid')).toBeTruthy();
@@ -132,14 +132,35 @@ describe('the pay page', () => {
     }
   });
 
+  it('says what arrived in the currency it was paid in, when the record is no longer shown', async () => {
+    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', payable: null, ways: [], attempt: { provider: 'payments-stripe', amount: '189.00', currency: 'USD', at: Date.UTC(2026, 9, 20), receiptSent: true } });
+    await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
+    expect(await screen.findByText('Thank you. Your payment of $189.00 arrived.')).toBeTruthy();
+    expect(screen.queryByText(/€/)).toBeNull();
+  });
+
+  it('says what arrived in the currency it was paid in, whatever the record is due in now', async () => {
+    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', ways: [], attempt: { provider: 'payments-stripe', amount: '189.00', currency: 'USD', at: Date.UTC(2026, 9, 20), receiptSent: true } });
+    await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
+    expect(await screen.findByText('Thank you. Your payment of $189.00 arrived.')).toBeTruthy();
+    expect(screen.getByText('$189.00')).toBeTruthy();
+    expect(screen.queryByText(/€189/)).toBeNull();
+  });
+
+  it('says what a bank is still confirming in the currency it was paid in, when the record is no longer shown', async () => {
+    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'processing', payable: null, ways: [], processing: { method: 'SEPA', startedAt: Date.UTC(2026, 9, 20) }, attempt: { provider: 'payments-stripe', amount: '189.00', currency: 'USD', at: Date.UTC(2026, 9, 20), receiptSent: null } });
+    await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
+    expect((await screen.findAllByText(/A payment of \$189\.00 by SEPA was started/)).length).toBeGreaterThan(0);
+  });
+
   it('in a tab opened beside a frame on the website: says it can be closed, with no way back', async () => {
-    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', ways: [], back: null, beside: true, attempt: { provider: 'payments-stripe', amount: '120.00', at: 1, receiptSent: true } });
+    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', ways: [], back: null, beside: true, attempt: { provider: 'payments-stripe', amount: '120.00', currency: 'EUR', at: 1, receiptSent: true } });
     await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
     expect((await screen.findByTestId('pay-beside')).textContent).toBe('You can close this tab and go back to the website you came from.');
     expect(screen.queryByTestId('pay-back')).toBeNull();
     cleanup();
     // A declined card can try again here: it is not told to leave.
-    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'failed', ways: [], back: null, beside: true, attempt: { provider: 'payments-stripe', amount: '120.00', at: 1, receiptSent: false } });
+    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'failed', ways: [], back: null, beside: true, attempt: { provider: 'payments-stripe', amount: '120.00', currency: 'EUR', at: 1, receiptSent: false } });
     await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
     await screen.findAllByText(/./);
     expect(screen.queryByTestId('pay-beside')).toBeNull();
@@ -154,7 +175,7 @@ describe('the pay page', () => {
 
   it('offers the way back to the app the record was paid in, once the visit is over, and only then', async () => {
     const back = { url: 'https://order.crumbandco.de/orders', app: 'Online Ordering' };
-    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', ways: [], back, attempt: { provider: 'payments-stripe', amount: '120.00', at: 1, receiptSent: true } });
+    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', ways: [], back, attempt: { provider: 'payments-stripe', amount: '120.00', currency: 'EUR', at: 1, receiptSent: true } });
     await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
     const link = await screen.findByTestId('pay-back');
     expect(link.textContent).toContain('Back to Online Ordering');
@@ -171,7 +192,7 @@ describe('the pay page', () => {
   it('says nothing of a receipt while it is not known, asks again shortly, and then says what it is told', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      const attempt = { provider: 'demo', amount: '120.00', at: 1, receiptSent: null };
+      const attempt = { provider: 'demo', amount: '120.00', currency: 'EUR', at: 1, receiptSent: null };
       const ask = async () => {
         await act(async () => {
           await vi.advanceTimersByTimeAsync(RECEIPT_POLL_MS + 10);
@@ -203,7 +224,7 @@ describe('the pay page', () => {
 
   describe('taking the customer back to the app once paid', () => {
     const back = { url: 'https://order.crumbandco.de/orders', app: 'Online Ordering' };
-    const attempt = { provider: 'payments-paypal', amount: '120.00', at: 1, receiptSent: true };
+    const attempt = { provider: 'payments-paypal', amount: '120.00', currency: 'EUR', at: 1, receiptSent: true };
     const original = window.location;
     let replace: ReturnType<typeof vi.fn>;
 
@@ -308,20 +329,20 @@ describe('the pay page', () => {
   });
 
   it('names the service it is checking with, and says the shop will check a payment that differs', async () => {
-    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'checking', ways: [], attempt: { provider: 'payments-paypal', amount: '120.00', at: 1, receiptSent: false } });
+    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'checking', ways: [], attempt: { provider: 'payments-paypal', amount: '120.00', currency: 'EUR', at: 1, receiptSent: false } });
     await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
     expect(await screen.findByText('Checking with PayPal…')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toContain('Checking with PayPal… This takes a few seconds.');
     cleanup();
 
-    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'shop-checks', ways: [], attempt: { provider: 'payments-stripe', amount: '100.00', at: 1, receiptSent: false } });
+    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'shop-checks', ways: [], attempt: { provider: 'payments-stripe', amount: '100.00', currency: 'EUR', at: 1, receiptSent: false } });
     await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
     expect(await screen.findByText('The shop will check this payment')).toBeTruthy();
     expect(screen.queryByText(/Thank you/)).toBeNull();
   });
 
   it('says which page the customer left', async () => {
-    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'cancelled', ways: [], attempt: { provider: 'payments-stripe', amount: '120.00', at: 1, receiptSent: false } });
+    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'cancelled', ways: [], attempt: { provider: 'payments-stripe', amount: '120.00', currency: 'EUR', at: 1, receiptSent: false } });
     await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: true });
     expect(await screen.findByText('You left the Stripe page before paying.')).toBeTruthy();
     expect(screen.getByText('Nothing was taken.')).toBeTruthy();
@@ -426,7 +447,7 @@ describe('the pay page', () => {
   });
 
   it('calls a shop with no name "the shop", and draws no empty tile', async () => {
-    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', shop: { ...SHOP, name: '' }, ways: [], attempt: { provider: 'demo', amount: '0.39', at: 1, receiptSent: false } });
+    answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', shop: { ...SHOP, name: '' }, ways: [], attempt: { provider: 'demo', amount: '0.39', currency: 'EUR', at: 1, receiptSent: false } });
     await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
     expect(await screen.findByText('Ask the shop if you need a receipt.')).toBeTruthy();
     expect(document.querySelector('.pp-monogram')).toBeNull();

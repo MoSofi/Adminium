@@ -464,9 +464,13 @@ export function endpointRateKeyFor(id: EndpointRateIdentity): string {
  * An IPv4-mapped address (`::ffff:198.51.100.7`, what a dual-stack socket
  * reports) is ONE IPv4 client and is keyed as that address. Collapsing it to
  * its /64 would put every IPv4 caller of a dual-stack listener in one bucket,
- * `0:0:0:0`. Anything that is not an address is used as written.
+ * `0:0:0:0`. Anything that is not an address is used as written. A visitor
+ * who hung up before the request was read has no address left (`request.ip`
+ * is undefined, whatever its type says): all of them count as one, and none
+ * is there to be told so.
  */
-export function rateAddress(ip: string): string {
+export function rateAddress(ip: string | undefined): string {
+  if (ip === undefined) return 'gone';
   const bare = ip.split('%', 1)[0] as string; // an IPv6 zone names an interface, not a peer
   if (isIPv4(bare)) return bare;
   if (!isIPv6(bare)) return ip;
@@ -488,7 +492,8 @@ export function rateAddress(ip: string): string {
  * IPv4 client (an IPv4-mapped one included) and anything that is not an
  * address.
  */
-export function ipv6Network(ip: string, bits: 48 | 56): string | null {
+export function ipv6Network(ip: string | undefined, bits: 48 | 56): string | null {
+  if (ip === undefined) return null;
   const bare = ip.split('%', 1)[0] as string;
   if (!isIPv6(bare)) return null;
   const groups = ipv6Groups(bare);

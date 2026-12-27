@@ -56,10 +56,10 @@ export function decimalsOf(amount: string): number {
   return (amount.split('.')[1] ?? '').length;
 }
 
-/** An amount as the reader reads it, with exactly the decimals the server sent. */
+/** An amount as the reader reads it, with exactly the decimals the server sent; the number alone where no currency is known. */
 export function formatMoney(amount: string, currency: string, locale: string, decimals = decimalsOf(amount)): string {
   try {
-    return new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(amount as `${number}`); // the decimal string itself: exact, where a Number would round past 15 digits
+    return new Intl.NumberFormat(locale, { ...(currency === '' ? {} : { style: 'currency', currency }), minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(amount as `${number}`); // the decimal string itself: exact, where a Number would round past 15 digits
   } catch {
     return `${currency} ${amount}`;
   }

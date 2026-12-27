@@ -2321,6 +2321,12 @@ export default {
     "make": {
       "label": "Vytvořit doklad",
       "one": "Vytvořit {name}"
+    },
+    "noCurrency": {
+      "title": "Pro toto připojení není nastavena měna",
+      "open": "Otevřít Datová připojení",
+      "body": "Jeho doklady nemohou ukázat částky ve vaší měně. Nastavte ji v místním nastavení připojení a doklad pak vytvořte znovu.",
+      "ask": "Jeho doklady nemohou ukázat částky ve vaší měně. Požádejte někoho, kdo spravuje datová připojení, aby ji nastavil, a doklad pak vytvořte znovu."
     }
   },
   "payments": {

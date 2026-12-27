@@ -43,6 +43,8 @@ export interface DocumentRow {
   createdAt: number;
   redacted: boolean;
   hasContent: boolean;
+  /** It has amounts without a currency, and its connection still has none. */
+  noCurrency?: boolean;
 }
 
 export interface DocumentProfileSummary {

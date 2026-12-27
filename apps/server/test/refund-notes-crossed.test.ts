@@ -4,7 +4,8 @@
  * between the look at the rows and their turn: the refund goes by the row as
  * the save holds it, never by what was read before.
  */
-import { paymentAttemptsRepo, settingsRepo } from '@adminium/meta';
+import { parseDatabaseModel } from '@adminium/engine';
+import { paymentAttemptsRepo, settingsRepo, snapshotsRepo } from '@adminium/meta';
 import { DefaultQueryExecutor } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +19,8 @@ vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.16' }));
 
 /** What happens once, just before the next write of several rows begins its transaction: its rows are read by then. */
 const between = vi.hoisted(() => ({ run: null as (() => Promise<unknown>) | null }));
+/** The same, before the next save of one row: its request has read it by then. */
+const alone = vi.hoisted(() => ({ run: null as (() => Promise<unknown>) | null }));
 vi.mock('../src/crud/write-service.js', async (original) => {
   const real = await original<typeof import('../src/crud/write-service.js')>();
   return {
@@ -30,6 +33,20 @@ vi.mock('../src/crud/write-service.js', async (original) => {
         between.run = null;
         await run?.();
         return inBatch(target, batch);
+      };
+      const transaction = service.transaction.bind(service);
+      service.transaction = (async (...input: Parameters<typeof transaction>) => {
+        const run = alone.run;
+        alone.run = null;
+        await run?.();
+        return transaction(...input);
+      }) as typeof service.transaction;
+      const update = service.update.bind(service);
+      service.update = async (input) => {
+        const run = alone.run;
+        alone.run = null;
+        await run?.();
+        return update(input);
       };
       return service;
     },
@@ -139,5 +156,29 @@ describe.each(LEGS.flatMap(([dialect, available]) => [true, false].map((states) 
     }
     base.executeQuery = real;
     expect({ seen, noted }).toEqual({ seen: true, noted: 1 });
+  });
+  it.skipIf(!available).each(['a change of the trip', 'a form with a payment beside it'])('put on hold and cancelled in between: a second cancellation, asked for while it was booked, gives nothing back — %s', async (door) => {
+    const { key, id } = await trip();
+    alone.run = async () => {
+      expect((await s.change('owner', 'trips', key, { status: 'held' })).statusCode).toBe(200);
+      expect((await s.change('owner', 'trips', key, { status: 'cancelled' })).statusCode).toBe(200);
+    };
+    const relation = parseDatabaseModel((await snapshotsRepo(s.meta).latest(s.connectionId))!.schema).relations.find((one) => one.from.tableId === s.t('trip_payments') && one.to.tableId === s.t('trips'))!.id;
+    const beside = { values: { status: 'cancelled' }, children: { [relation]: [{ values: { amount: 1 } }] } };
+    const res = door === 'a change of the trip' ? await s.change('owner', 'trips', key, { status: 'cancelled' }) : await s.send('owner', 'PATCH', `/api/v1/data/${s.connectionId}/${s.t('trips')}/${String(key)}`, beside);
+    expect([res.statusCode, await statusOf(key), alone.run], res.body).toEqual([200, 'cancelled', null]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await acted(id), 'the save itself').toBe(false);
+    const { out, asked } = await looked();
+    expect([out, asked]).toEqual([{ asked: 0, person: 0, back: 0, waits: 0 }, []]);
+  });
+
+  it.skipIf(!available)('cancelled in between: asked for twice at the same moment, it is given back once', async () => {
+    const { key, id } = await trip();
+    alone.run = async () => expect((await s.change('owner', 'trips', key, { status: 'cancelled' })).statusCode).toBe(200);
+    await s.change('owner', 'trips', key, { status: 'cancelled' });
+    await vi.waitFor(async () => expect(await acted(id)).toBe(true), { timeout: 5000 });
+    const jobs = (await s.meta.db.selectFrom('adminium_jobs').select('payload').where('kind', '=', 'payments.auto-refund').execute()).filter((job) => JSON.stringify(job.payload).includes(id));
+    expect(jobs.length).toBe(1);
   });
 });

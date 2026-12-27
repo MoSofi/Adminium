@@ -188,6 +188,8 @@ const erasePreview = z.object({
     left: z.array(leftColumn),
     /** Their numbers another person's row still holds, masked: only what links to this person goes from the number's records. */
     sharedNumbers: z.array(z.string()),
+    /** What of theirs still runs, by table (a membership nobody ended): an erasure ends none of it. */
+    running: z.array(z.object({ connectionId: z.string(), table: z.string(), app: z.string(), label: z.string(), count: z.number() })),
     /** What a support desk loses of them, as its own screens show it; null when no desk is in scope. */
     desk: deskErasePart.nullable().optional(),
 });
@@ -299,6 +301,9 @@ export const websitesReply = z.object({
 });
 
 const embedWords = z.union([z.string(), z.record(z.string(), z.string())]);
+
+/** What the installed apps and add-ons are called, by key (`apps/names.ts`). */
+export const appNamesReply = z.object({ data: z.object({ names: z.record(z.string(), z.string()) }) });
 
 /** What the snippet maker may offer: the apps with screens for a website (`privacy/embeds.ts`). */
 export const embedsReply = z.object({

@@ -45,6 +45,11 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
       addingFamily(doc);
       identityOf(doc)['forget'] = { columns: ['name', 'email', 'born_on'] };
       doc['people'] = [{ table: 'customers', kind: 'people', name: 'name', email: 'email' }];
+      // Notes kept while somebody is a member: what the page asks for "still runs".
+      const { tables } = doc['requiredSchema'] as { tables: Doc[] };
+      (tables.find((one) => one['ref'] === 'memberships')!['columns'] as Doc[]).push({ ref: 'ended_at', type: 'timestamptz', nullable: true });
+      tables.push({ ref: 'member_notes', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'customer_id', type: 'fk', references: 'customers' }, { ref: 'made_at', type: 'timestamptz' }] });
+      doc['recordClasses'] = [{ key: 'notes', label: { 'en-US': 'Notes' }, tables: ['member_notes'], person: { member_notes: 'customer_id' }, keep: { n: 30, unit: 'days', from: ['made_at'], while: [{ table: 'memberships', person: 'customer_id', open: { column: 'status', in: ['pending', 'scheduled', 'trial', 'active', 'past_due', 'paused', 'ending'] }, ended: 'ended_at' }] }, then: 'delete' }];
     });
     await f.h.rows('insert into settings (id, adult_age, login_age) values (1, 18, 16)');
     await f.h.rows(`update customers set born_on = '${bornYearsAgo(8, 40)}' where id in (2, 3)`);
@@ -117,6 +122,8 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
     expect(preview.data['found']).toBe(true);
     expect((preview.data['goes'] as Doc[]).find((one) => one['kind'] === 'people')).toMatchObject({ count: 1 });
     expect((preview.data['stays'] as Doc[]).find((one) => one['kind'] === 'memberships')).toMatchObject({ reason: 'live-membership', count: 1 });
+    // The erasure ends it, so it is not said to run on.
+    expect(preview.data['running']).toEqual([]);
     // Nothing written by asking.
     expect((await row('customers', 2))['name']).toBe('Lea Berg');
 

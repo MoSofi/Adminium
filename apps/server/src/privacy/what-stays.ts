@@ -85,7 +85,7 @@ export async function whatStays(meta: MetaDb, found: PersonFound, listed: boolea
     if (one.keptByLaw === null || one.connectionId === null || one.table === null) continue;
     law(one.connectionId, one.table, one.app ?? '', one.label ?? one.table, one.keptByLaw, one.count);
   }
-  for (const one of found.lawLinked) law(one.connectionId, one.table, one.app, one.label, one.reason, one.count);
+  for (const one of [...found.lawLinked, ...found.classLinked]) law(one.connectionId, one.table, one.app, one.label, one.reason, one.count);
   items.push(...byTable.values());
 
   const documents = count('documents');

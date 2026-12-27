@@ -2311,6 +2311,12 @@
     "make": {
       "label": "Lav et bilag",
       "one": "Lav {name}"
+    },
+    "noCurrency": {
+      "title": "Der er ikke angivet nogen valuta for denne forbindelse",
+      "open": "Åbn Dataforbindelser",
+      "body": "Dens bilag kan ikke vise beløb i jeres valuta. Angiv den i forbindelsens regionale indstillinger, og lav så bilaget igen.",
+      "ask": "Dens bilag kan ikke vise beløb i jeres valuta. Bed en, der administrerer dataforbindelser, om at angive den, og lav så bilaget igen."
     }
   },
   "payments": {

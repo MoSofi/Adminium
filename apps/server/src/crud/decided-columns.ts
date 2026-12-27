@@ -42,7 +42,7 @@ import { sql, type Kysely } from 'kysely';
 
 import type { EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
-import { bandMoved, linkOf, pickBand, type ColumnBand } from './band.js';
+import { bandMoved, linkOf, markPicked, pickBand, type ColumnBand } from './band.js';
 import { linkByMoved, pickLink } from './link-by.js';
 import { canonicalCode, clearedLinks, reservedStart, resolveLookups, type LookupOptions } from './code-lookup.js';
 import type { ColumnCode, ColumnSequence, TableRules } from './column-rules.js';
@@ -273,6 +273,7 @@ export async function resolveRow(
     const link = linkOf(band, await pickBand(target.db, band, row));
     out ??= { ...looked };
     out[band.column] = link;
+    if (lookups?.origin === 'import') markPicked(out, band.column);
     // An empty band takes what was copied through it with it.
     if (link === null || link === undefined) cleared.add(band.column);
     else cleared.delete(band.column);
@@ -340,6 +341,7 @@ export async function resolveRow(
     }
     out ??= { ...looked };
     out[copy.column] = copied;
+    if ((rules.bands ?? []).some((one) => one.column === copy.via)) markPicked(out, copy.column);
     const read = ((out as Copying)[COPIED] = { ...((out as Copying)[COPIED] ?? {}) });
     read[copy.via] = { ...(read[copy.via] ?? {}), [copy.from]: copied };
   }

@@ -30,6 +30,7 @@
  *   POST /privacy/websites/remove        take one off the list
  *   POST /privacy/websites/identity-key  set, replace or remove a website's signed-in visitors' key
  *   GET  /privacy/embeds                 the apps with screens for a website, for the snippet maker
+ *   GET  /privacy/app-names              what the apps and add-ons the answers name by key are called
  *
  * ─── Who may ───────────────────────────────────────────────────────────────
  * Everything about a person, and the notice, under the privacy action
@@ -92,6 +93,7 @@ import type { RecordWriteEvent } from '../../crud/after-record-write.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import type { FileStore } from '../../files/store.js';
 import { formsReach, proxyUncheckedOf, type FormsReachFacts } from '../../forms/reach.js';
+import { packageNames } from '../../apps/names.js';
 import { embeddableApps } from '../../privacy/embeds.js';
 import { addWebsites, keyFingerprint, readPastedKey, readWebsites, removeWebsite, setWebsiteKey, type ListedWebsite } from '../../forms/websites.js';
 import { refuseUnlistedWebsites } from '../../trial/operator-hosts.js';
@@ -147,6 +149,7 @@ import {
   staffPersonBody,
   reachReply,
   websiteRemoveBody,
+  appNamesReply,
   embedsReply,
   websiteKeyBody,
   websitesAddBody,
@@ -439,6 +442,9 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
 
     // What the snippet maker may offer: the apps with screens for a website, and each screen's choices.
     app.get('/privacy/embeds', { preHandler: privacy, schema: { response: { 200: embedsReply } } }, async () => ({ data: { apps: await embeddableApps({ meta, manager: deps.manager }) } }));
+
+    // The answers about a person name a list's app by its key: what each is called.
+    app.get('/privacy/app-names', { preHandler: privacy, schema: { response: { 200: appNamesReply } } }, async () => ({ data: { names: await packageNames(meta) } }));
 
     app.post(
       '/privacy/websites',

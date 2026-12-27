@@ -105,6 +105,7 @@
       "notLoaded": "Une partie de son code n’a pas été chargée. Le journal du serveur indique pourquoi.",
       "notConnected": "Non connecté",
       "off": "désactivé",
+      "dashboard": "Tableau de bord",
       "on": "activé",
       "title": "Installés",
       "uninstall": "Désinstaller",
@@ -847,6 +848,7 @@
         "sampleNotAdded": "non ajoutées",
         "sampleAdding": "ajout en cours…",
         "sampleAdded": "ajoutées",
+        "samplePartlyAdded": "ajoutées en partie",
         "sampleLater": "Vous pourrez les ajouter plus tard depuis la page de l’app.",
         "titleOn": "{app} {version} est installée sur {database}",
         "rulesOff": "Règles qui envoient des données à l’extérieur",
@@ -4570,6 +4572,7 @@
     "none": "Cette app ne fournit pas de données d’exemple",
     "adding": "Ajout des données d’exemple",
     "addFailed": "Les données d’exemple n’ont pas été ajoutées",
+    "partlyAdded": "Une partie des données d’exemple n’a pas été ajoutée",
     "addFailedBody": "Les données d’exemple n’ont pas été ajoutées. Rien n’a été écrit.",
     "cancel": "Annuler",
     "removeSubtitle": "{count, plural, one {# enregistrement ajouté le {date}} other {# enregistrements ajoutés le {date}}}",
@@ -6035,11 +6038,20 @@
       "eraseForGood": "Effacer définitivement",
       "sharedTitle": "Un de ses numéros figure aussi sur la ligne de quelqu’un d’autre",
       "sharedBody": "{numbers} : une ligne partagée ou transmise. Seules ses propres données SMS sont supprimées. Les SMS et conversations du numéro avec l’autre personne restent.",
+      "runningTitle": "Quelque chose de cette personne est encore en cours",
+      "runningBody": "{list}. Un effacement n’y met pas fin : cela continue sans nom. Mettez-y d’abord fin dans l’application.",
+      "runningItem": "{label} ({count})",
       "confirmPhone": "Saisissez le numéro pour confirmer",
       "confirmPersonName": "Saisissez le nom pour confirmer",
       "phoneMismatch": "Ce n’est pas le même numéro. Saisissez-le à nouveau.",
       "failedGoesOn": "L’effacement n’est pas terminé. Effacez à nouveau pour le terminer : ce qui a été fait reste fait, et Adminium continue tout seul d’ici un quart d’heure.",
-      "titleMany": "{count, plural, one {Effacer tout ce qui concerne # personne ?} other {Effacer tout ce qui concerne ces # personnes ?}}"
+      "titleMany": "{count, plural, one {Effacer tout ce qui concerne # personne ?} other {Effacer tout ce qui concerne ces # personnes ?}}",
+      "desk": {
+        "title": "Regardez d’abord du côté du service d’assistance",
+        "open": "{count, plural, one {# demande de la personne est encore ouverte} other {# demandes de la personne sont encore ouvertes}} : {codes}. Ensuite, il n’y a plus d’adresse à laquelle répondre.",
+        "mailbox": "{count, plural, one {# e-mail de la personne reste} other {# e-mails de la personne restent}} dans la boîte {mailbox}. Supprimez-les vous-même à cet endroit.",
+        "notes": "{count, plural, one {# note interne sur ses demandes la nomme} other {# notes internes sur ses demandes la nomment}} peut-être. Relisez et retirez ce qui la concerne."
+      }
     },
     "title": "Confidentialité et pages publiques",
     "tab": {

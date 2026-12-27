@@ -316,7 +316,8 @@ export interface SubjectInput {
   codePrefixes?: Readonly<Record<string, string>> | undefined;
   now: { iso: string; timezone: string };
   locale: string;
-  currency: string;
+  /** Null where none is known (`currency.ts`): amounts are plain numbers, and a slot that prints the currency stays empty. */
+  currency: string | null;
   business: { name: string; lines: readonly string[]; logoDataUrl?: string };
   entity: RecordRef | null;
   number: string | null;
@@ -339,7 +340,24 @@ export interface BuiltSubject {
   };
   /** Required slots with no mapping and no value — the operator's to fix. */
   missing: readonly string[];
+  /** It prints amounts, and nobody said in which currency: a person is told so, beside the document. */
+  noCurrency: boolean;
 }
+
+/** Whether a document prints an amount, and names no currency of its own for it. */
+function amountsUnnamed(slots: readonly SubjectSlot[], fields: Readonly<Record<string, unknown>>, collections: BuiltSubject['subject']['collections']): boolean {
+  const filled = (value: unknown): boolean => value !== undefined && value !== null && value !== '';
+  if (slots.some((slot) => slot.type === 'currency' && filled(fields[slot.id]))) return false;
+  return slots.some((slot) =>
+    slot.type === 'collection'
+      ? (slot.columns ?? []).some((column) => column.type === 'money' && (collections[slot.id] ?? []).some((row) => filled(row[column.id])))
+      : slot.type === 'money' && filled(fields[slot.id]),
+  );
+}
+
+/** Whether a kind prints amounts at all. */
+export const printsAmounts = (slots: readonly SubjectSlot[]): boolean =>
+  slots.some((slot) => slot.type === 'money' || (slot.columns ?? []).some((column) => column.type === 'money'));
 
 /**
  * Build the subject, and report what the mapping did not cover.
@@ -489,7 +507,8 @@ export function buildSubject(input: SubjectInput): BuiltSubject {
     subject: {
       now: input.now,
       locale: input.locale,
-      currency: input.currency,
+      // A provider prints an amount in no code as the plain number.
+      currency: input.currency ?? '',
       business: input.business,
       entity: input.entity,
       number: input.number,
@@ -497,6 +516,7 @@ export function buildSubject(input: SubjectInput): BuiltSubject {
       collections,
     },
     missing,
+    noCurrency: input.currency === null && amountsUnnamed(input.slots, fields, collections),
   };
 }
 

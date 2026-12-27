@@ -205,7 +205,7 @@ async function staffDownload(deps: PrivacyExportDeps, userId: string): Promise<{
   if (user === null) throw new Error('no such account');
   const { rows, subjects } = await findPersonRowsByUser(meta, deps.manager, userId, { withKept: true });
   const email = user.email.trim().toLowerCase();
-  const found: PersonFound = email.endsWith('.invalid') ? { address: '', person: null, sources: [], lawLinked: [], loggedRows: [], parcelRows: [] } : await findPerson(deps, email, null);
+  const found: PersonFound = email.endsWith('.invalid') ? { address: '', person: null, sources: [], lawLinked: [], classLinked: [], running: [], loggedRows: [], parcelRows: [] } : await findPerson(deps, email, null);
   const logged = [...found.loggedRows, ...loggedRowsBy(rows)];
   const account = { id: user.id, name: user.name, email: user.email, status: user.status, createdAt: new Date(user.createdAt).toISOString(), lastLoginAt: user.lastLoginAt === null ? null : new Date(user.lastLoginAt).toISOString() };
   // Who opened their records: the read log's rows whose subject is their row on the people table.

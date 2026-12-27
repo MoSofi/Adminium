@@ -52,6 +52,8 @@ let planReplies: Record<string, unknown>[];
 let uninstallPlan: Record<string, unknown>;
 /** How the sample-data job ends. */
 let sampleJob: 'succeeded' | 'failed';
+/** Whether the app's own sample rows are in all the same. */
+let sampleIn: boolean;
 /** Connections listed after the one the wizard installs into. */
 let moreConnections: (typeof CONNECTION)[];
 
@@ -68,6 +70,9 @@ function stubFetch() {
     }
     if (url.startsWith('/api/v1/apps/upload')) {
       return Promise.resolve(jsonResponse(uploadReply.status, uploadReply.body));
+    }
+    if (url === '/api/v1/apps/clinic/sample-data' && method === 'GET') {
+      return Promise.resolve(jsonResponse(200, { offered: true, loaded: sampleIn, total: sampleIn ? 3 : 0, addedAt: null, tables: [], available: null }));
     }
     if (url === '/api/v1/apps/clinic/sample-data' && method === 'POST') {
       return Promise.resolve(jsonResponse(200, { jobId: 'job_sample' }));
@@ -112,6 +117,7 @@ beforeEach(async () => {
   await installTestI18n();
   calls = [];
   sampleJob = 'succeeded';
+  sampleIn = false;
   moreConnections = [];
   installReplies = [];
   planReplies = [];
@@ -1042,6 +1048,23 @@ describe('sample data at install', () => {
     expect(alert.textContent).toContain('The café is closed.');
     expect(alert.textContent).toContain('You can add it later from the app’s page.');
     expect(summary()).toContain('Sample datanot added');
+  });
+
+  it('says that some of it is missing when the app’s own sample is in all the same', async () => {
+    sampleJob = 'failed';
+    sampleIn = true;
+    plan = ready();
+    const user = userEvent.setup();
+    renderWizard();
+    await reachCheck(user);
+    await user.click(within(screen.getByTestId('install-sample-data')).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Install' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Some of the sample data was not added');
+    expect(alert.textContent).toContain('The café is closed.');
+    // Added again from the app's page, it would only be told that it is there.
+    expect(alert.textContent).not.toContain('You can add it later');
+    expect(summary()).toContain('Sample datapartly added');
   });
 
   it('is not offered for an app without sample data', async () => {

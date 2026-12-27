@@ -403,7 +403,7 @@ export default function PaymentPanel({ record, view, onChanged }: PaymentPanelPr
   const [recording, setRecording] = useState(false);
   const [refunding, setRefunding] = useState<PanelPayment | null>(null);
 
-  const due = formatMoney(view.due, view.currency || 'EUR', locale);
+  const due = formatMoney(view.due, view.currency, locale);
   const nothingDue = view.currency !== '' && !moreThan(view.due, '0');
   const notice = view.refusal === null ? null : refusalNotice(view.refusal.code);
   const onlineOk = view.refusal === null && !nothingDue;

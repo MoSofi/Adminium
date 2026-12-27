@@ -117,6 +117,8 @@ const PREVIEW: PeopleErasePreview = {
   confirm: 'address',
   found: true,
   sharedNumbers: ['+49 ••• 789'],
+  running: [{ connectionId: 'con_1', table: 'members', app: 'club', label: 'Members', count: 1 }],
+  desk: { openTickets: ['S-1', 'S-4'], notesToCheck: 1, mailboxCopies: [{ mailbox: 'help@lumen.example', count: 3 }] },
   goes: [
     { kind: 'people', count: 1, connectionId: 'con_1', table: 'contacts', app: 'sales-crm', label: 'Contacts' },
     { kind: 'consent', count: 4 },
@@ -189,6 +191,7 @@ function stub(): Call[] {
         return ok({ data: { ...made, jobId: 'job_1' } }, 202);
       }
       if (url === '/api/v1/privacy/reach') return ok({ data: reach });
+      if (url === '/api/v1/privacy/app-names') return ok({ data: { names: { 'sales-crm': 'Sales CRM', forms: 'Forms' } } });
       if (url === '/api/v1/privacy/embeds') return ok({ data: { apps: embedApps } });
       if (url === '/api/v1/privacy/websites' && method === 'GET') return ok({ data: { websites, max: 50 } });
       if (url === '/api/v1/privacy/websites' && method === 'POST') {
@@ -450,8 +453,8 @@ describe('a person’s data', () => {
     const [row] = rows();
     expect(tick(row!)).toBe(within(row!).getByLabelText('Marta Kovac'));
     expect([on(), off('privacy-download'), off('privacy-erase')]).toEqual([['true'], false, false]);
-    expect(row!.textContent).toContain('Contacts — sales-crm');
-    expect(within(row!).getAllByTestId('privacy-source').map((one) => one.textContent)).toEqual(['Contacts — sales-crm1 row', 'Consent history4 entries', 'Do-not-email listyesOpen', 'Campaign e-mails3', 'Answers — forms2 answers', 'Survey invitations1 invitation', 'Files sent with form answers2 files']);
+    expect(row!.textContent).toContain('Contacts — Sales CRM');
+    expect(within(row!).getAllByTestId('privacy-source').map((one) => one.textContent)).toEqual(['Contacts — Sales CRM1 row', 'Consent history4 entries', 'Do-not-email listyesOpen', 'Campaign e-mails3', 'Answers — Forms2 answers', 'Survey invitations1 invitation', 'Files sent with form answers2 files']);
     expect(asked(calls, 'find')).toEqual([{ address: MARTA }]);
     await userEvent.click(tick(row!));
     expect([off('privacy-download'), off('privacy-erase'), screen.getByText('Tick who is meant first.') !== null]).toEqual([true, true, true]);
@@ -634,6 +637,14 @@ describe('a person’s data', () => {
     expect(within(dialog).getByTestId('erase-left').textContent).toContain('contacts.joined_on');
     // A number of theirs another person's row holds: said, masked.
     expect(within(dialog).getByTestId('erase-shared-numbers').textContent).toContain('+49 ••• 789');
+    // What an erasure does not end, and what is left at the help desk, before anything is typed.
+    expect(within(dialog).getByTestId('erase-running').textContent).toContain('Members (1). An erasure ends none of it');
+    const desk = within(within(dialog).getByTestId('erase-desk')).getAllByRole('listitem').map((one) => one.textContent);
+    expect(desk).toEqual([
+      '2 requests of theirs are still open: S-1, S-4. Afterwards there is no address left to answer to.',
+      '3 e-mails of theirs stay in the mailbox help@lumen.example. Adminium deletes nothing there: do it yourself.',
+      '1 internal note on their requests may name them. Read through and take out what is theirs.',
+    ]);
     const confirm = within(dialog).getByLabelText('Type the address to confirm');
     expect(document.activeElement).toBe(confirm);
     const eraseButton = within(dialog).getByTestId('erase-for-good') as HTMLButtonElement;

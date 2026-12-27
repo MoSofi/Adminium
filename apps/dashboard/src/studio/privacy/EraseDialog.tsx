@@ -24,8 +24,8 @@ import { Alert, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Skele
 
 import { ApiError } from '../../app/api.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
-import { erasePeople, previewErasure, type Asked, type EraseResult, type StaysItem } from './privacyApi.js';
-import { confirmMatches, elsewhereWords, goesWords, heldStayWords, isStaffAddress, listed, lockedWords, nameMatches, peopleChanged, peopleChangedWords, phoneConfirmMatches, staffAddressWords, staysWords } from './privacyWords.js';
+import { appNamesQuery, erasePeople, previewErasure, type Asked, type EraseResult, type StaysItem } from './privacyApi.js';
+import { confirmMatches, deskLeftWords, elsewhereWords, goesWords, heldStayWords, isStaffAddress, listed, lockedWords, nameMatches, peopleChanged, peopleChangedWords, phoneConfirmMatches, staffAddressWords, staysWords } from './privacyWords.js';
 
 /** Digits in mono, the words around them as they are (the comp's counts). */
 function Numbered({ text }: { text: string }): ReactNode {
@@ -64,7 +64,8 @@ const MICRO = 'text-micro uppercase';
 /** What stays, a line each: how many packs and cards, and what may be theirs elsewhere, are one sentence each. */
 export function StaysList({ stays: all }: { stays: StaysItem[] }): ReactNode {
   const held = heldStayWords(all);
-  const elsewhere = (['other-address', 'other-number'] as const).map((kind) => elsewhereWords(all, kind)).filter((one) => one !== null);
+  const names = useQuery(appNamesQuery()).data;
+  const elsewhere = (['other-address', 'other-number'] as const).map((kind) => elsewhereWords(all, kind, names)).filter((one) => one !== null);
   const stays = all.filter((item) => item.kind !== 'other-address' && item.kind !== 'other-number' && (held === null || item.kind !== 'held-values'));
   return (
     <ul className="flex flex-col gap-1.5 text-body text-fg-muted">
@@ -148,6 +149,8 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
 
   const goes = preview.data?.goes ?? [];
   const left = preview.data?.left ?? [];
+  const running = preview.data?.running ?? [];
+  const desk = deskLeftWords(preview.data?.desk);
 
   return (
     <Modal
@@ -203,6 +206,27 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
                 title={t('studio:privacy.erase.sharedTitle', 'A number of theirs is also on someone else’s row')}
                 body={t('studio:privacy.erase.sharedBody', '{numbers}: a shared or passed-on line. Only their own text records go. The texts and conversations of the number with the other person stay.', { numbers: (preview.data.sharedNumbers ?? []).join(', ') })}
               />
+            )}
+            {running.length === 0 ? null : (
+              <Alert
+                tone="warn"
+                data-testid="erase-running"
+                title={t('studio:privacy.erase.runningTitle', 'Something of theirs still runs')}
+                body={t('studio:privacy.erase.runningBody', '{list}. An erasure ends none of it: it goes on without a name. End it in the app first.', {
+                  list: listed(running.map((one) => t('studio:privacy.erase.runningItem', '{label} ({count})', { label: one.label, count: one.count }))),
+                })}
+              />
+            )}
+            {desk.length === 0 ? null : (
+              <Alert tone="warn" data-testid="erase-desk" title={t('studio:privacy.erase.desk.title', 'Look at the help desk first')}>
+                <ul className="flex list-disc flex-col gap-1 ps-4">
+                  {desk.map((line) => (
+                    <li key={line} className="[overflow-wrap:anywhere]">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </Alert>
             )}
             {left.length === 0 ? null : (
               <div className="flex flex-col gap-1" data-testid="erase-left">

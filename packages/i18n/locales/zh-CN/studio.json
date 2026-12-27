@@ -105,6 +105,7 @@
       "notLoaded": "它的部分代码未加载。服务器日志中说明了原因。",
       "notConnected": "Not connected",
       "off": "off",
+      "dashboard": "仪表板",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
@@ -847,6 +848,7 @@
         "sampleNotAdded": "未添加",
         "sampleAdding": "正在添加…",
         "sampleAdded": "已添加",
+        "samplePartlyAdded": "部分已添加",
         "sampleLater": "你可以稍后在应用页面中添加。",
         "titleOn": "{app} {version} 已安装到 {database}",
         "rulesOff": "向外发送数据的规则",
@@ -4570,6 +4572,7 @@
     "none": "此应用没有附带示例数据",
     "adding": "正在添加示例数据",
     "addFailed": "示例数据未添加",
+    "partlyAdded": "部分示例数据未添加",
     "addFailedBody": "示例数据未添加。没有写入任何内容。",
     "cancel": "取消",
     "removeSubtitle": "{count, plural, other {{date} 添加的 # 条记录}}",
@@ -6035,11 +6038,20 @@
       "eraseForGood": "永久删除",
       "sharedTitle": "其某个号码也在他人的记录中",
       "sharedBody": "{numbers}：共用或已转给他人的号码。只删除其本人的短信记录。该号码与另一人的短信和对话会保留。",
+      "runningTitle": "此人仍有未结束的内容",
+      "runningBody": "{list}。删除不会使其结束，它会在没有姓名的情况下继续。请先在应用中将其结束。",
+      "runningItem": "{label}（{count}）",
       "confirmPhone": "输入号码以确认",
       "confirmPersonName": "输入姓名以确认",
       "phoneMismatch": "号码不一致。请重新输入。",
       "failedGoesOn": "删除未完成。再次删除即可完成：已完成的部分保持不变，Adminium 也会在一刻钟内自动继续。",
-      "titleMany": "{count, plural, other {删除有关这 # 个人的所有内容？}}"
+      "titleMany": "{count, plural, other {删除有关这 # 个人的所有内容？}}",
+      "desk": {
+        "title": "请先查看服务台",
+        "open": "此人还有 {count, plural, other {# 个请求}}未关闭：{codes}。删除之后就没有可以回复的地址了。",
+        "mailbox": "此人的 {count, plural, other {# 封电子邮件}}仍保留在邮箱 {mailbox} 中。请自行在那里删除。",
+        "notes": "其请求中的 {count, plural, other {# 条内部备注}}可能提到此人。请通读并删除与其有关的内容。"
+      }
     },
     "title": "隐私与公开页面",
     "tab": {
