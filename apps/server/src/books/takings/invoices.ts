@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 
 import type { AccountingParty } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { booksRepo, outsideSendsRepo, paymentAttemptsRepo, refundsRepo, type MetaDb, type OutsideChannel, type OutsidePart, type OutsideSend, type PartFigures } from '@adminium/meta';
+import { booksRepo, outsideSendsRepo, paymentAttemptsRepo, refundsRepo, type BooksSeen, type MetaDb, type OutsideChannel, type OutsidePart, type OutsideSend, type PartFigures } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
 import { sampleKeyOf, sampleKeysOf } from '../../apps/sample-ledger.js';
@@ -18,15 +18,20 @@ import type { Row } from '../../crud/mask.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
 import type { SourceRef } from '../../outside-sends/service.js';
 import { movedBack, realMoney } from '../moved.js';
-import type { AppDocument, AppDocumentAnswer, BooksAnswers, BooksLine, BooksProof, BooksWhy } from '../sources.js';
+import type { AppDocument, AppDocumentAnswer, BooksAnswers, BooksLine, BooksProof, BooksUndated, BooksWhy } from '../sources.js';
 import { rateBp, share } from './figures.js';
 import type { AppPlace, InvoicesEntry } from './places.js';
-import { isEqual, listOf, noLists, whyOfEntry } from './proof.js';
+import { whyOfEntry } from './proof.js';
 import { breathe, dayAt, minorOf, moneyLine, rateOf, shiftDay, type Clock, type Span } from './read.js';
-import { ONLY_TRIED } from './standing.js';
+import { isEqual, noLists, put, seenRow, type Unseen } from './seen.js';
+import { ONLY_TRIED, rowName } from './standing.js';
 
 /** One from before the start whose payments the owner books alone. */
 export const OLD_INVOICE = 'old-invoice';
+/** So many without a day are read at once and named, and so many looked through. */
+const UNDATED_PAGE = 500;
+const UNDATED_LOOKED = 10_000;
+const sumIn = (figures: PartFigures): number => Object.values(figures).reduce<number>((sum, one) => sum + (typeof one === 'number' ? one : (one[0] ?? 0) + (one[1] ?? 0)), 0);
 const NEAR_DAYS = 60;
 const FAR_DAYS = 400;
 const HOUR_MS = 3_600_000;
@@ -82,9 +87,36 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
   const within = async (place: AppPlace, table: ResolvedTable, column: string, span: { from: string; to: string }): Promise<Row[]> =>
     (await from(place, table).where(ref(place, column) as never, '>=', span.from as never).where(ref(place, column) as never, '<', shiftDay(span.to, 1) as never).execute()) as Row[];
 
-  /** Rows with no day at all: no span finds them. */
-  const undated = async (place: AppPlace, table: ResolvedTable, column: string): Promise<Row[]> => (await from(place, table).where(ref(place, column) as never, 'is', null as never).limit(500).execute()) as Row[];
+  /** Rows with no day at all, the newest first: no span finds them. */
+  async function* undatedOf(place: AppPlace, table: ResolvedTable, column: string, only?: { column: string; in: readonly string[] }): AsyncGenerator<Row[]> {
+    const [pk, ...others] = table.primaryKey;
+    let last: unknown = null;
+    for (;;) {
+      let query = from(place, table).where(ref(place, column) as never, 'is', null as never);
+      if (only !== undefined) query = query.where(ref(place, only.column) as never, 'in', [...only.in] as never);
+      if (last !== null) query = query.where(ref(place, pk!) as never, '<', last as never);
+      const rows = (await query.orderBy(ref(place, pk!) as never, 'desc').limit(UNDATED_PAGE).execute()) as Row[];
+      if (rows.length > 0) yield rows;
+      if (rows.length < UNDATED_PAGE || others.length > 0) return;
+      last = rows.at(-1)![pk!];
+      await breathe();
+    }
+  }
   const currencyOf = (place: AppPlace, entry: InvoicesEntry, doc: Row): string => text(doc[entry.word.document.currency]).toUpperCase() || (place.currency ?? '');
+
+  /** Lines of the proof that somebody has seen to, by row. */
+  async function marksOf(channel: OutsideChannel, place: AppPlace) {
+    const byRow = new Map<string, BooksSeen[]>();
+    for (const mark of await store.seen(channel.id, place.place)) byRow.set(rowName(mark.tableName, mark.rowKey), [...(byRow.get(rowName(mark.tableName, mark.rowKey)) ?? []), mark]);
+    const of = (table: ResolvedTable, key: string): readonly BooksSeen[] => byRow.get(rowName(table.id, key)) ?? [];
+    return {
+      of,
+      /** Somebody saw to a row that had not gone: it does not go by itself any more, or it might be there twice. */
+      kept: (table: ResolvedTable, key: string): BooksSeen | undefined => of(table, key).findLast((mark) => mark.why !== 'changed' && mark.why !== 'left-out' && mark.why !== 'test-payment'),
+      /** The same for what follows from an invoice that went: taken back by hand. */
+      changed: (table: ResolvedTable, key: string): BooksSeen | undefined => of(table, key).findLast((mark) => mark.why === 'changed'),
+    };
+  }
 
   const clockOf = (place: AppPlace): Clock => ({ timezone: place.timezone, ends: 0 });
   const stands = (entry: InvoicesEntry, doc: Row): 'sent' | 'void' | 'none' => {
@@ -123,6 +155,8 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     if (today < start) return;
     const { document } = entry;
     const { day } = entry.word.document;
+    const marks = await marksOf(channel, place);
+    const free = (table: ResolvedTable) => (row: Row): boolean => marks.kept(table, rowKeyOf(table, row)) === undefined;
     const name = (key: string): string => `${place.place}~${key}`;
     const real = async (table: ResolvedTable, rows: readonly Row[]): Promise<Row[]> => {
       const samples = await sampleKeysOf(meta, place.db as never, place.connectionId, table);
@@ -138,7 +172,7 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     const at = `${channel.id} ${place.place} ${start}`;
     const whole = now() - (looked.get(at) ?? 0) >= HOUR_MS;
     if (whole) {
-      const old = (await real(document, await within(place, document, day, { from: shiftDay(start, -FAR_DAYS), to: shiftDay(start, -1) }))).filter((row) => stands(entry, row) === 'sent');
+      const old = (await real(document, await within(place, document, day, { from: shiftDay(start, -FAR_DAYS), to: shiftDay(start, -1) }))).filter((row) => stands(entry, row) === 'sent' && free(document)(row));
       const missing = new Set(await fresh('invoice', old.map((row) => name(rowKeyOf(document, row)))));
       const left = old.filter((row) => missing.has(name(rowKeyOf(document, row))));
       const payments = paid === null ? [] : await among(place, paid.table, paid.link, left.map((row) => row[document.primaryKey[0]!]));
@@ -157,7 +191,7 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
       for (let i = 0; i < sources.length; i += 200) await repo.forgetWritten(channel.id, 'gone', sources.slice(i, i + 200));
       return fresh(kind, sources);
     };
-    const sources = docs.filter((row) => stands(entry, row) === 'sent').map((row) => name(rowKeyOf(document, row)));
+    const sources = docs.filter((row) => stands(entry, row) === 'sent' && free(document)(row)).map((row) => name(rowKeyOf(document, row)));
     for (const source of await unknown('invoice', sources)) yield { kind: 'invoice', source };
     await breathe();
 
@@ -169,10 +203,10 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
         return doc === undefined || stands(entry, doc) === 'none' ? [] : [{ row, doc }];
       });
     };
-    const bases = async (some: readonly { doc: Row }[]): Promise<string[]> => fresh('invoice', some.filter((one) => stands(entry, one.doc) === 'sent').map((one) => name(rowKeyOf(document, one.doc))));
+    const bases = async (some: readonly { doc: Row }[]): Promise<string[]> => fresh('invoice', some.filter((one) => stands(entry, one.doc) === 'sent' && free(document)(one.doc)).map((one) => name(rowKeyOf(document, one.doc))));
     if (paid !== null) {
       const rows = await real(paid.table, await within(place, paid.table, paid.said.day, span));
-      const mine = await wants(rows.filter((row) => paid.said.unless === undefined || !yes(row[paid.said.unless])), paid.link);
+      const mine = await wants(rows.filter((row) => free(paid.table)(row) && (paid.said.unless === undefined || !yes(row[paid.said.unless]))), paid.link);
       for (const source of await bases(mine)) yield { kind: 'invoice', source };
       const signed = mine.map(({ row, doc }) => ({ source: name(rowKeyOf(paid.table, row)), key: rowKeyOf(paid.table, row), amount: minorOf(row[paid.said.amount], currencyScale(text(doc[entry.word.document.currency]))) }));
       for (const source of await unknown('payment', signed.filter((one) => one.amount >= 0).map((one) => one.source))) yield { kind: 'payment', source };
@@ -192,12 +226,12 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
       }
     }
     if (credits !== null) {
-      const mine = await wants(await real(credits.table, await within(place, credits.table, credits.said.day, span)), credits.link);
+      const mine = await wants((await real(credits.table, await within(place, credits.table, credits.said.day, span))).filter(free(credits.table)), credits.link);
       for (const source of await bases(mine)) yield { kind: 'invoice', source };
       for (const source of await unknown('credit', mine.map(({ row }) => name(rowKeyOf(credits.table, row))))) yield { kind: 'credit', source };
     }
     if (corrections) {
-      const gone = docs.filter((row) => stands(entry, row) === 'void').map((row) => rowKeyOf(document, row));
+      const gone = docs.filter((row) => stands(entry, row) === 'void').map((row) => rowKeyOf(document, row)).filter((key) => marks.changed(document, key) === undefined);
       for (const source of await unknown('credit', gone.map((key) => name(`void~${key}`)))) {
         const base = await repo.bySource(channel.id, 'invoice', name(source.slice(name('void~').length)));
         if (base?.state === 'sent') yield { kind: 'credit', source };
@@ -439,7 +473,7 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
       const said = doc === null ? null : await read(place, entry, doc);
       if (doc === null || said === null) return true;
       if (stands(entry, doc) === 'void') return !(await store.rules(channel.id)).some((one) => one.rule === 'corrections' && one.gear !== 'off');
-      return stands(entry, doc) === 'none' || said.net !== Number(part?.figures?.['net'] ?? said.net) || said.tax !== Number(part?.figures?.['tax'] ?? said.tax);
+      return stands(entry, doc) === 'none' || said.currency !== send.currency || said.net !== Number(part?.figures?.['net'] ?? said.net) || said.tax !== Number(part?.figures?.['tax'] ?? said.tax);
     }
     const paid = paidParts(entry);
     const row = paid === null ? null : await byKey(place, paid.table, what.key);
@@ -453,11 +487,68 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     return less < told;
   }
 
+  /** A line about a row that is in no entry, and cannot be. */
+  const bare = (place: AppPlace, entry: InvoicesEntry, table: ResolvedTable, row: Row, doc: Row | null, kind: string, amount: string, why: BooksWhy, day: string | null): Unseen | null => {
+    const currency = doc === null ? (place.currency ?? '') : currencyOf(place, entry, doc);
+    const sum = minorOf(row[amount], currencyScale(currency));
+    const key = rowKeyOf(table, row);
+    return sum === 0 ? null : { connectionId: place.connectionId, tableName: table.id, rowKey: key, label: doc === null ? key : text(doc[entry.word.document.number]), currency, figures: { [kind]: sum }, why, entry: null, day };
+  };
+  /** The payments and credit notes there are, as one list: where they stand, and what they say. */
+  const hanging = (entry: InvoicesEntry) => {
+    const [paid, credits] = [paidParts(entry), creditParts(entry)];
+    return [
+      ...(paid === null ? [] : [{ kind: 'payment', table: paid.table, link: paid.link, day: paid.said.day, amount: paid.said.amount, counts: (row: Row): boolean => paid.said.unless === undefined || !yes(row[paid.said.unless]) }]),
+      ...(credits === null ? [] : [{ kind: 'credit', table: credits.table, link: credits.link, day: credits.said.day, amount: credits.said.amount, counts: (): boolean => true }]),
+    ];
+  };
+  const docsOf = async (place: AppPlace, entry: InvoicesEntry, rows: readonly Row[], link: string): Promise<Map<string, Row>> =>
+    new Map((await among(place, entry.document, entry.document.primaryKey[0]!, [...new Set(rows.map((row) => row[link]).filter((one) => one !== null && one !== undefined))])).map((doc) => [rowKeyOf(entry.document, doc), doc]));
+
+  /** Invoices, payments and credit notes without a day: the newest first. */
+  async function undated(channel: OutsideChannel, place: AppPlace): Promise<BooksUndated> {
+    const entry = place.invoices!;
+    const lists = noLists();
+    const marks = await marksOf(channel, place);
+    const { document } = entry;
+    const said = entry.word.document;
+    let more = false;
+    const all = async (rows: AsyncGenerator<Row[]>, name: (some: readonly Row[]) => Promise<void>): Promise<void> => {
+      let looked = 0;
+      const before = lists.differ.length;
+      for await (const some of rows) {
+        await name(some);
+        looked += some.length;
+        if (lists.differ.length - before < UNDATED_PAGE && looked < UNDATED_LOOKED) continue;
+        more = true;
+        return;
+      }
+    };
+    const add = (row: Unseen | null, table: ResolvedTable): void => {
+      if (row !== null) put(lists, row, marks.of(table, row.rowKey));
+    };
+    await all(undatedOf(place, document, said.day, said.when), async (some) => {
+      for (const doc of some) if (!(await tried(place, document, doc))) add(bare(place, entry, document, doc, doc, 'invoice', said.total, 'incomplete', null), document);
+    });
+    for (const one of hanging(entry)) {
+      await all(undatedOf(place, one.table, one.day), async (some) => {
+        const docs = await docsOf(place, entry, some, one.link);
+        for (const row of some) {
+          const doc = docs.get(String(row[one.link])) ?? null;
+          if (!one.counts(row) || (await tried(place, one.table, row)) || (doc !== null && (await tried(place, document, doc)))) continue;
+          add(bare(place, entry, one.table, row, doc, one.kind, one.amount, doc === null ? 'no-order' : stands(entry, doc) === 'none' ? 'not-sent' : 'incomplete', null), one.table);
+        }
+      });
+    }
+    return { place: place.place, app: place.appName, of: 'invoices', rows: lists.differ, seen: lists.seen, real: [], more };
+  }
+
   /**
    * The invoices of a time against what arrived in the books: the invoices,
    * their payments and credit notes of these days, and every entry of them.
+   * `only`: these rows alone, by their keys.
    */
-  async function proof(channel: OutsideChannel, place: AppPlace, asked: Span, answers: BooksAnswers): Promise<BooksProof> {
+  async function proof(channel: OutsideChannel, place: AppPlace, asked: Span, answers: BooksAnswers, only?: ReadonlySet<string>): Promise<BooksProof> {
     const entry = place.invoices!;
     const lists = noLists();
     const out = { place: place.place, app: place.appName, of: 'invoices' as const, currency: place.currency };
@@ -466,69 +557,90 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     if (span.to < span.from) return { ...out, orders: 0, equal: true, ...lists };
     const today = dayAt(now(), clockOf(place));
     const corrections = (await store.rules(channel.id)).some((one) => one.rule === 'corrections' && one.gear !== 'off');
+    const marks = await marksOf(channel, place);
+    const { document: table } = entry;
     const name = (key: string): string => `${place.place}~${key}`;
     const refs = new Map<string, SourceRef>();
     const add = (kind: string, source: string): void => void refs.set(`${kind} ${source}`, { kind, source });
+    const wanted = (of: ResolvedTable) => (row: Row): boolean => only === undefined || only.has(rowKeyOf(of, row));
 
-    const docs = (await within(place, entry.document, entry.word.document.day, span)).filter((row) => stands(entry, row) !== 'none');
+    const docs = (await within(place, table, entry.word.document.day, span)).filter((row) => stands(entry, row) !== 'none' && wanted(table)(row));
     for (const doc of docs) {
-      add('invoice', name(rowKeyOf(entry.document, doc)));
-      if (stands(entry, doc) === 'void' && corrections) add('credit', name(`void~${rowKeyOf(entry.document, doc)}`));
+      const key = rowKeyOf(table, doc);
+      if (stands(entry, doc) === 'sent' && !/^[A-Z]{3}$/.test(currencyOf(place, entry, doc)) && !(await tried(place, table, doc))) {
+        const row = bare(place, entry, table, doc, doc, 'invoice', entry.word.document.total, 'incomplete', calendarDay(doc[entry.word.document.day]));
+        if (row !== null) put(lists, row, marks.of(table, key));
+        continue;
+      }
+      add('invoice', name(key));
+      if (stands(entry, doc) === 'void' && corrections) add('credit', name(`void~${key}`));
     }
     const paid = paidParts(entry);
-    for (const row of paid === null ? [] : await within(place, paid.table, paid.said.day, span)) {
-      const key = rowKeyOf(paid!.table, row);
-      add(minorOf(row[paid!.said.amount], 6) < 0 ? 'refund' : 'payment', minorOf(row[paid!.said.amount], 6) < 0 ? `${name(key)}~0` : name(key));
-      if ((paid!.said.less ?? []).some((column) => minorOf(row[column], 6) !== 0)) add('refund', `${name(key)}~${String((await repo.booked(channel.id, place.connectionId, paid!.table.id, [key])).filter((part) => part.aspect.startsWith('back')).length + 1)}`);
-    }
-    const credits = creditParts(entry);
-    for (const row of credits === null ? [] : await within(place, credits.table, credits.said.day, span)) add('credit', name(rowKeyOf(credits!.table, row)));
-    for (const send of await repo.entriesIn(channel.id, ['invoice', 'payment', 'refund', 'credit'], `${place.place}~`, span.from, span.to)) add(send.kind, send.source);
-
-    // What lacks a day or a currency can be in no entry, and stands here until somebody enters it.
-    const lacks = async (table: ResolvedTable, row: Row, doc: Row, kind: string, label: string, amount: string): Promise<void> => {
-      if ((await tried(place, table, row)) || (await tried(place, entry.document, doc))) return;
-      const currency = currencyOf(place, entry, doc);
-      const sum = minorOf(row[amount], currencyScale(currency));
-      if (sum !== 0) lists[listOf('incomplete')].push({ connectionId: place.connectionId, tableName: table.id, rowKey: rowKeyOf(table, row), label, currency, figures: { [kind]: sum }, why: 'incomplete', entry: null });
-    };
-    const { document: named } = entry.word;
-    for (const doc of [...(await undated(place, entry.document, named.day)), ...docs.filter((one) => !/^[A-Z]{3}$/.test(currencyOf(place, entry, one)))]) if (stands(entry, doc) === 'sent') await lacks(entry.document, doc, doc, 'invoice', text(doc[named.number]), named.total);
-    for (const [kind, at] of [['payment', paid], ['credit', credits]] as const) {
-      const rows = at === null ? [] : (await undated(place, at.table, at.said.day)).filter((row) => row[at.link] !== null && !(kind === 'payment' && paid!.said.unless !== undefined && yes(row[paid!.said.unless])));
-      const of = new Map((await among(place, entry.document, entry.document.primaryKey[0]!, [...new Set(rows.map((row) => row[at!.link]))])).map((doc) => [rowKeyOf(entry.document, doc), doc]));
+    for (const one of hanging(entry)) {
+      const rows = (await within(place, one.table, one.day, span)).filter((row) => one.counts(row) && wanted(one.table)(row));
+      const of = await docsOf(place, entry, rows, one.link);
       for (const row of rows) {
-        const doc = of.get(String(row[at!.link]));
-        if (doc !== undefined && stands(entry, doc) !== 'none') await lacks(at!.table, row, doc, kind, text(doc[named.number]), kind === 'payment' ? paid!.said.amount : credits!.said.amount);
+        const key = rowKeyOf(one.table, row);
+        const doc = of.get(String(row[one.link])) ?? null;
+        if (doc === null || stands(entry, doc) === 'none') {
+          // It hangs on nothing that the books have or will have.
+          const named = (await tried(place, one.table, row)) || (doc !== null && (await tried(place, table, doc))) ? null : bare(place, entry, one.table, row, doc, one.kind, one.amount, doc === null ? 'no-order' : 'not-sent', calendarDay(row[one.day]));
+          if (named !== null) put(lists, named, marks.of(one.table, key));
+          if ((await repo.bySource(channel.id, one.kind, name(key))) === null) continue;
+        }
+        if (one.kind === 'credit') {
+          add('credit', name(key));
+          continue;
+        }
+        const minus = minorOf(row[one.amount], 6) < 0;
+        add(minus ? 'refund' : 'payment', minus ? `${name(key)}~0` : name(key));
+        if ((paid!.said.less ?? []).some((column) => minorOf(row[column], 6) !== 0)) add('refund', `${name(key)}~${String((await repo.booked(channel.id, place.connectionId, one.table.id, [key])).filter((part) => part.aspect.startsWith('back')).length + 1)}`);
       }
     }
+    for (const send of await repo.entriesIn(channel.id, ['invoice', 'payment', 'refund', 'credit'], `${place.place}~`, span.from, span.to)) add(send.kind, send.source);
 
     let seen = 0;
     for (const ref of refs.values()) {
       const what = invoiceSourceOf(ref);
-      if (what === null) continue;
+      if (what === null || (only !== undefined && !only.has(what.key))) continue;
       if ((seen += 1) % 50 === 0) await breathe();
       const send = await repo.bySource(channel.id, ref.kind, ref.source);
-      const say = (why: BooksWhy, document: AppDocument | null): void => {
-        const part = document?.parts[0];
-        const figures: PartFigures = document === null ? { [ref.kind]: send?.total ?? 0 } : document.money.length > 0 ? Object.fromEntries(document.money.map((one) => [`m.${one.line}`, one.amount])) : { [ref.kind]: [document.net, document.tax] };
-        lists[listOf(why)].push({ connectionId: place.connectionId, tableName: part?.tableName ?? entry.document.id, rowKey: part?.rowKey ?? what.key, label: document?.number ?? send?.number ?? what.key, currency: document?.currency ?? send?.currency ?? '', figures, why, entry: send?.id ?? null });
-      };
+      const of = what.of === 'invoice' || what.of === 'void' ? table : what.of === 'credit' ? creditParts(entry)!.table : paid!.table;
+      const line = (why: BooksWhy, document: AppDocument | null, figures?: PartFigures): Unseen => ({
+        connectionId: place.connectionId,
+        tableName: of.id,
+        rowKey: what.key,
+        label: document?.number ?? send?.number ?? what.key,
+        currency: document?.currency ?? send?.currency ?? '',
+        figures: figures ?? (document!.money.length > 0 ? Object.fromEntries(document!.money.map((one) => [`m.${one.line}`, one.amount])) : { [ref.kind]: [document!.net, document!.tax] }),
+        why,
+        entry: send?.id ?? null,
+        day: send?.day ?? document?.day ?? null,
+      });
+      const say = (row: Unseen): void => put(lists, row, marks.of(of, what.key));
       if (send?.state === 'sent') {
         if (!(await changed(channel, place, send, what))) continue;
-        say('changed', null);
+        const answer = await document(channel, place, { ...what, asDay: null, id: send.id }, answers);
+        const now = answer.ok || answer.why === 'failed' ? (answer.document ?? null) : null;
+        // What it is now less what went: another change is another line.
+        const [total, tax] = [(now?.total ?? 0) - send.total, (now?.tax ?? 0) - (send.tax ?? 0)];
+        say({ ...line('changed', null, { [ref.kind]: [total - tax, tax] }), currency: now?.currency ?? send.currency, label: send.number });
         continue;
       }
       const answer = await document(channel, place, { ...what, asDay: null, id: send?.id ?? null }, answers);
       const now = answer.ok || answer.why === 'failed' ? answer.document : null;
       // Nothing is there that the books should have: not any more, not yet, or never.
       if (now === null || (now.never !== undefined && now.never !== ONLY_TRIED)) continue;
-      if (now.never === ONLY_TRIED) say('test-payment', now);
+      if (now.never === ONLY_TRIED) say(line('test-payment', now));
       else if (send === null || (send.state === 'left-out' && send.code === 'gone')) {
         // A void needs no entry where the invoice itself never went.
         if (what.of === 'void' && (await repo.bySource(channel.id, 'invoice', name(what.key)))?.state !== 'sent') continue;
-        say(now.day < shiftDay(today, -FAR_DAYS) ? 'too-old' : 'next-look', now);
-      } else if (send.state !== 'left-out' || send.reason !== null) say(whyOfEntry(send.state), now);
+        const mark = what.of === 'void' ? marks.changed(of, what.key) : what.of === 'refund' && what.nth !== 0 ? undefined : marks.kept(of, what.key);
+        const row = line(now.day < shiftDay(today, -FAR_DAYS) ? 'too-old' : 'next-look', now);
+        if (mark === undefined) say(row);
+        else if (mark.currency === row.currency && Math.abs(sumIn(mark.figures)) === Math.abs(sumIn(row.figures))) lists.seen.push(seenRow(mark, row.day));
+        else say({ ...row, why: 'by-hand' });
+      } else if (send.state !== 'left-out' || send.reason !== null) say(line(whyOfEntry(send.state), now));
     }
     return { ...out, orders: docs.length, equal: isEqual(lists), ...lists };
   }
@@ -556,6 +668,6 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     return out;
   }
 
-  return { collect, document, changed, proof, lines };
+  return { collect, document, changed, proof, undated, lines };
 }
 export type Invoices = ReturnType<typeof createInvoices>;

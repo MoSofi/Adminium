@@ -26,7 +26,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
   const places = createPlaces(deps);
   const days = createDays({ meta, now });
   const invoices = createInvoices({ meta, now });
-  const proofOfDays = createDaysProof({ meta, now, days });
+  const daysProof = createDaysProof({ meta, now, days });
   const store = booksRepo(meta);
   const repo = outsideSendsRepo(meta);
   const inUse = new Map<string, { at: number; since: string; rates: readonly number[] }>();
@@ -154,12 +154,19 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       return place === null ? null : days.apart(place, send, row);
     },
 
-    async proof(channel, span) {
-      const answers = await answersOf(channel);
-      const on = new Set((await store.rules(channel.id)).filter((one) => one.gear !== 'off').map((one) => one.rule));
+    async proof(channel, span, only) {
+      const [answers, on] = [await answersOf(channel), await rulesOn(channel)];
       return each(async (place) => [
-        ...(place.takings.length > 0 && on.has(`days:${place.place}`) ? [await proofOfDays(channel, place, span, answers)] : []),
-        ...(place.invoices !== null && on.has('invoices') ? [await invoices.proof(channel, place, span, answers)] : []),
+        ...(place.takings.length > 0 && on.has(`days:${place.place}`) ? [await daysProof.proof(channel, place, span, answers, only)] : []),
+        ...(place.invoices !== null && on.has('invoices') ? [await invoices.proof(channel, place, span, answers, only)] : []),
+      ]);
+    },
+
+    async undated(channel) {
+      const [answers, on] = [await answersOf(channel), await rulesOn(channel)];
+      return each(async (place) => [
+        ...(place.takings.length > 0 && on.has(`days:${place.place}`) ? [await daysProof.undated(channel, place, answers)] : []),
+        ...(place.invoices !== null && on.has('invoices') ? [await invoices.undated(channel, place)] : []),
       ]);
     },
 
@@ -212,6 +219,11 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       return source !== null && invoices.changed(channel, place, send, source);
     },
   };
+
+  /** The switches that are on. */
+  async function rulesOn(channel: OutsideChannel): Promise<ReadonlySet<string>> {
+    return new Set((await store.rules(channel.id)).filter((one) => one.gear !== 'off').map((one) => one.rule));
+  }
 
   /** The answers that shape figures count as they stand: none of them is about something that changes. */
   async function answersOf(channel: OutsideChannel): Promise<BooksAnswers> {

@@ -39,6 +39,8 @@ const logs = (why: string): ReadLogMark => ({ kind: 'writes-the-log', why });
 export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'GET /api/v1/books/company/:id/entries': readsNone('An entry is made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
   'GET /api/v1/books/company/:id/proof': readsNone('A day\'s sums and a month\'s file are made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
+  'GET /api/v1/books/company/:id/undated': readsNone('A day\'s sums and a month\'s file are made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
+  'POST /api/v1/books/company/:id/seen': readsNone('A day\'s sums and a month\'s file are made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
   'POST /api/v1/books/company/:id/files': readsNone('A day\'s sums and a month\'s file are made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
   'GET /api/v1/books/files/:id': readsNone('A day\'s sums and a month\'s file are made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
   'GET /api/v1/books/entries/:id': readsNone('An entry is made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),

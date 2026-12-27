@@ -24,7 +24,8 @@ import { OUTSIDE_TIMES, channelMarkOf, type NamedRow, type OutsideSends, type Se
 import { CUSTOMER_FIELDS, fieldsText, fileServiceOf, isFileLine, type BooksFiles, type FileWriterHere } from './file.js';
 import { BOOKS_CHANNEL, refusalOf, standingOf, type BooksWishes } from './kind.js';
 import { booksProviderFor, companyOf, isDemoBooks, placeOf, serviceOfAccount, type BooksProviderDeps } from './provider.js';
-import type { BooksLine, BooksProof, BooksSources } from './sources.js';
+import type { BooksLine, BooksProof, BooksSources, BooksUndated, ProvedRow } from './sources.js';
+import { canBeSeenTo, lineOf } from './takings/seen.js';
 
 /** Why a person's wish was not done. Fixed words, for the page to say in its own. */
 export class BooksRefused extends Error {
@@ -57,6 +58,8 @@ export interface BooksPerson {
 
 /** The longest time one look compares: a quarter. */
 const PROOF_DAYS = 92;
+/** So many entries are looked at again right after somebody has seen to a line of them. */
+const LOOKED_AT_ONCE = 20;
 
 export const BOOKS_LISTS = ['waiting', 'needs-you', 'on-its-way', 'sent', 'changed', 'left-out'] as const;
 export type BooksList = (typeof BOOKS_LISTS)[number];
@@ -196,12 +199,24 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     return channel;
   }
 
-  /** How much of these days is not in the books: what is written down and did not go, and what the rows say beside it. Nought only when nothing is. */
+  /**
+   * How much of these days is not in the books: what is written down and did
+   * not go, and what the rows say beside it. Nought only when nothing is. What
+   * goes on a later day is that day's, and what a person has seen to is done.
+   */
   async function leftOf(channel: OutsideChannel, span: { from: string; to: string }): Promise<number> {
+    const apps = (await sources.proof?.(channel, span)) ?? [];
     const left = new Set(await repo.notThere(channel.id, span.from, span.to));
-    for (const app of (await sources.proof?.(channel, span)) ?? []) for (const row of [...app.differ, ...app.waiting, ...app.apart, ...app.tried]) left.add(row.entry ?? `${app.of} ${row.connectionId} ${row.tableName} ${row.rowKey}`);
+    for (const app of apps) for (const row of app.seen) if (row.entry !== null) left.delete(row.entry);
+    for (const app of apps) for (const row of [...app.differ, ...app.waiting.filter((one) => one.day === null || one.day <= span.to), ...app.apart, ...app.tried]) left.add(row.entry ?? `${app.of} ${row.connectionId} ${row.tableName} ${row.rowKey}`);
     return left.size;
   }
+  /** What has no day at all is in no month: it is said beside each. */
+  const undatedOf = async (channel: OutsideChannel): Promise<readonly BooksUndated[]> => (await sources.undated?.(channel)) ?? [];
+  const spanOf = (span: { from: string; to: string }): { from: string; to: string } => {
+    if (!isDay(span.from) || !isDay(span.to) || span.to < span.from || Date.parse(span.to) - Date.parse(span.from) > PROOF_DAYS * DAY_MS) throw new BooksRefused('bad-day');
+    return span;
+  };
 
   return {
     /** Where everything stands. Nothing is asked outside for it. */
@@ -327,13 +342,15 @@ export function createBooksDesk(deps: BooksDeskDeps) {
      * the adviser has one, it is replaced. After that, what is new or changed
      * goes into the next one. `anyway`: with entries that still need a person.
      */
-    async makeFiles(id: string, month: string, anyway: boolean, by: BooksPerson): Promise<{ files: string[]; left: number }> {
+    async makeFiles(id: string, month: string, anyway: boolean, by: BooksPerson): Promise<{ files: string[]; left: number; undated: number }> {
       const channel = await openOne(id);
       if (!isFileLine(channel)) throw new BooksRefused('not-by-file');
       if (!isDay(`${month}-01`)) throw new BooksRefused('bad-day');
       await notACopy(channel);
       const { about } = await writerOf(channel);
       if (about.problems.length > 0) throw new BooksRefused('setup', 'now', { settings: about.problems.map((one) => one.setting) });
+      // Nothing is collected while it stands still, so no month comes to its end by itself.
+      if (channel.hold !== null) throw new BooksRefused('held', 'now');
       const [year, of] = month.split('-').map(Number) as [number, number];
       const span = { from: `${month}-01` < channel.startDay ? channel.startDay : `${month}-01`, to: isoDay(Date.UTC(year, of, 0)) };
       if (span.to < channel.startDay) throw new BooksRefused('before-start', 'wrong', { day: channel.startDay });
@@ -343,8 +360,9 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       if (open.count > 0 && !anyway) throw new BooksRefused('open-problems', 'now', { ...open, month });
       const made = await sends.makeFiles(channel.id, span, by.id);
       const left = await leftOf(channel, span);
-      if (made.ok) return { files: [...made.files], left };
-      throw new BooksRefused({ busy: 'busy', held: 'held', down: 'down', nothing: 'nothing-to-write', broken: 'no-file-made' }[made.why], 'now', { month, files: made.files, left });
+      const undated = (await undatedOf(channel)).reduce((sum, one) => sum + one.rows.length, 0);
+      if (made.ok) return { files: [...made.files], left, undated };
+      throw new BooksRefused({ busy: 'busy', held: 'held', down: 'down', nothing: 'nothing-to-write', broken: 'no-file-made' }[made.why], 'now', { month, files: made.files, left, undated });
     },
 
     /** The adviser has it: it stays as it is from now on. */
@@ -466,10 +484,65 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     },
 
     /** The apps' rows of a time against what is in the books: what differs, what was taken out, and what a sale left open. */
-    async proof(id: string, span: { from: string; to: string }): Promise<readonly BooksProof[]> {
+    async proof(id: string, span: { from: string; to: string }): Promise<{ apps: readonly BooksProof[]; undated: readonly BooksUndated[] }> {
       const channel = await theChannel(id);
-      if (!isDay(span.from) || !isDay(span.to) || span.to < span.from || Date.parse(span.to) - Date.parse(span.from) > PROOF_DAYS * 86_400_000) throw new BooksRefused('bad-day');
-      return (await sources.proof?.(channel, span)) ?? [];
+      return { apps: (await sources.proof?.(channel, spanOf(span))) ?? [], undated: await undatedOf(channel) };
+    },
+
+    /** What has no day, and so is in no month. */
+    async undated(id: string): Promise<readonly BooksUndated[]> {
+      return undatedOf(await theChannel(id));
+    },
+
+    /**
+     * A person has seen to these lines of the proof: entered them in the books
+     * by hand, or knows that they are right as they are. Each names what was
+     * seen; if one of them says something else by now, none is taken.
+     * `span`: whose lines they are. Null: those without a day.
+     */
+    async see(id: string, what: { span: { from: string; to: string } | null; rows: readonly { connectionId: string; tableName: string; rowKey: string; seen: string }[]; note: string | null }, by: BooksPerson): Promise<{ label: string; why: string }[]> {
+      const channel = await openOne(id);
+      // Read before the figures are: whoever says the same meanwhile makes no second one of it.
+      const marks = await store.seen(channel.id);
+      const lists: readonly { place: string; rows: readonly ProvedRow[] }[] =
+        what.span === null
+          ? await undatedOf(channel)
+          : ((await sources.proof?.(channel, spanOf(what.span), new Set(what.rows.map((one) => one.rowKey)))) ?? []).map((app) => ({ place: app.place, rows: [...app.differ, ...app.waiting, ...app.apart, ...app.tried, ...app.open] }));
+      const at = (one: { connectionId: string; tableName: string; rowKey: string }): string => JSON.stringify([one.connectionId, one.tableName, one.rowKey]);
+      const [lines, entries] = [[] as (ReturnType<typeof lineOf> & { nth: number })[], new Set<string>()];
+      const standing = marks.length === 0 ? [] : await store.seen(channel.id);
+      for (const wish of new Map(what.rows.map((one) => [`${at(one)} ${one.seen}`, one])).values()) {
+        const found = lists.flatMap((app) => app.rows.filter((row) => row.seen === wish.seen && at(row) === at(wish)).map((row) => ({ app, row })))[0];
+        if (found === undefined) {
+          // Somebody else said it a moment ago.
+          if (standing.some((mark) => mark.seen === wish.seen && at(mark) === at(wish))) continue;
+          throw new BooksRefused('changed', 'now');
+        }
+        if (!canBeSeenTo(found.row)) throw new BooksRefused('goes-by-itself', 'now');
+        const nth = 1 + Math.max(0, ...marks.filter((mark) => at(mark) === at(wish)).map((mark) => mark.nth));
+        lines.push({ ...lineOf(found.app, what.span === null ? 'undated' : 'month', found.row), nth });
+        if (found.row.entry !== null) entries.add(found.row.entry);
+      }
+      if (lines.length === 0) return [];
+      await store.see(channel.id, lines, { by, note: what.note === null || what.note.trim() === '' ? null : what.note.trim() }, now());
+      // What went and was changed since is no longer something to see to, once this was all of it. The nightly look finds the rest.
+      const parts = await repo.bookedOf(channel.id, lines.flatMap((one) => one.owner ?? []));
+      for (const one of lines) if (one.owner === null) parts.push(...(await repo.booked(channel.id, one.connectionId, one.tableName, [one.rowKey])));
+      for (const part of parts) if (part.state === 'sent') entries.add(part.sendId);
+      for (const entry of [...entries].slice(0, LOOKED_AT_ONCE)) {
+        const send = await repo.send(entry);
+        if (send?.state === 'sent' && send.drift === 'app' && (await sources.changedHere?.(channel, send)) === false) await repo.noDrift(entry, 'app');
+      }
+      return lines.map(({ label, why }) => ({ label, why }));
+    },
+
+    /** Takes that back, or that something is a real sale. What has gone to the books meanwhile is put right like any other change. */
+    async notSeen(id: string, ids: readonly string[]): Promise<{ rowKey: string; as: 'seen' | 'real' }[]> {
+      const channel = await openOne(id);
+      const back = await store.takeBack(channel.id, ids);
+      if (back.length === 0) throw new BooksRefused('changed', 'now');
+      await sends.nudge(channel.id);
+      return back.map(({ rowKey, as }) => ({ rowKey, as }));
     },
 
     async list(id: string, of: { list: BooksList; after: { day: string; id: string } | null; limit: number }): Promise<OutsideSend[]> {

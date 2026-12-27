@@ -8,7 +8,7 @@
  * account a line goes to is the owner's to say, and may change.
  */
 import type { AccountingDocumentKind, AccountingParty } from '@adminium/add-on-contracts';
-import type { OutsideChannel, OutsidePart, OutsideSend, PartFigures } from '@adminium/meta';
+import type { BooksSeenPart, OutsideChannel, OutsidePart, OutsideSend, PartFigures } from '@adminium/meta';
 
 import type { NamedRow, SendRow, SourceRef } from '../outside-sends/service.js';
 
@@ -83,11 +83,14 @@ export type BooksAnswers = ReadonlyMap<string, string>;
  *    still being caught up), `on-its-way`;
  *  - waits for a person: `needs-yes`, `needs-you`, `closed-month`;
  *  - goes nowhere by itself: `corrections-off`, `row-gone`, `sample` (it went,
- *    and is sample data now), `too-old`, `changed`;
+ *    and is sample data now), `too-old`, `changed`, `incomplete` (no date or no
+ *    currency), `no-order`, `not-sent` (money for an invoice nobody sent),
+ *    `other-currency`, `by-hand` (somebody saw to it, and it changed since);
  *  - left out: `left-out` (by a person), `test-payment`;
- *  - `open`: sold, and not all of its money is here, or too much.
+ *  - `open`: sold, and not all of its money is here, or too much;
+ *  - `real-sale`: in the books because somebody said so.
  */
-export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'incomplete', 'changed', 'left-out', 'test-payment', 'open'] as const;
+export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'incomplete', 'changed', 'no-order', 'not-sent', 'other-currency', 'by-hand', 'left-out', 'test-payment', 'open', 'real-sale'] as const;
 export type BooksWhy = (typeof BOOKS_WHYS)[number];
 
 /** An order or an invoice the books and its rows do not agree about, with the figures it is about (lines of sales, and of money as `m.cash`). */
@@ -97,6 +100,32 @@ export interface ProvedRow extends NamedRow {
   why: BooksWhy;
   /** The entry it stands in, where it is written down. */
   entry: string | null;
+  /** The day it is of, or that it goes on. Null: it has none. */
+  day: string | null;
+  /** What it says, by its digest: whoever has seen to it names this. */
+  seen: string;
+  /** What counts as entered by hand once somebody has seen to it. */
+  byHand?: { owner: string | null; parts: readonly BooksSeenPart[] | null };
+}
+
+/** One that a person has seen to, or has called a real sale. */
+export interface SeenRow extends ProvedRow {
+  id: string;
+  by: string;
+  at: number;
+  note: string | null;
+}
+
+/** What an app has for the books and no day to put it on. It is in no month, so it stands beside them, once. */
+export interface BooksUndated {
+  place: string;
+  app: string;
+  of: 'days' | 'invoices';
+  rows: readonly ProvedRow[];
+  seen: readonly SeenRow[];
+  real: readonly SeenRow[];
+  /** There are more: these are the newest. */
+  more: boolean;
 }
 
 /**
@@ -110,7 +139,7 @@ export interface BooksProof {
   of: 'days' | 'invoices';
   currency: string | null;
   orders: number;
-  /** Nothing is missing, nothing waits and nothing was left out: all four lists before `open` are empty. */
+  /** Nothing is missing, nothing waits and nothing was left out: all four lists before `open` are empty. What was seen to by hand stands in `seen`, so nobody takes it for equal in silence. */
   equal: boolean;
   /** What the rows say now less what the books hold, where nothing puts it right by itself. */
   differ: readonly ProvedRow[];
@@ -122,6 +151,10 @@ export interface BooksProof {
   tried: readonly ProvedRow[];
   /** In the books, and yet not all of its money is here: or too much. */
   open: readonly ProvedRow[];
+  /** Somebody saw to it by hand, with these very figures. */
+  seen: readonly SeenRow[];
+  /** Only a test payment stands for its money, and it is in the books because somebody called it a real sale. */
+  real: readonly SeenRow[];
 }
 
 export interface BooksSources {
@@ -148,8 +181,10 @@ export interface BooksSources {
   unsettled?(channel: OutsideChannel, day: string): Promise<readonly string[]>;
   /** The order of an entry that was left out for a test payment. Null: it is no such entry. */
   realSale?(channel: OutsideChannel, send: OutsideSend): Promise<{ place: string; entry: string; rowKey: string } | null>;
-  /** The rows of a time against the books, app by app. */
-  proof?(channel: OutsideChannel, span: { from: string; to: string }): Promise<readonly BooksProof[]>;
+  /** The rows of a time against the books, app by app. `only`: these rows alone, by their keys. */
+  proof?(channel: OutsideChannel, span: { from: string; to: string }, only?: ReadonlySet<string>): Promise<readonly BooksProof[]>;
+  /** What has no day, app by app. */
+  undated?(channel: OutsideChannel): Promise<readonly BooksUndated[]>;
 }
 
 /** The kinds of source: every document kind, and what was open at the start. */

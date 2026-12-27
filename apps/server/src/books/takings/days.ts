@@ -14,12 +14,14 @@ import { booksRepo, outsideSendsRepo, type MetaDb, type OutsideChannel, type Out
 import type { NamedRow, SendRow, SourceRef } from '../../outside-sends/service.js';
 import type { AppDocument, AppDocumentAnswer, BooksAnswers, BooksLine } from '../sources.js';
 import { bookDay, unbookedOf, type DayBooked, type DayRules, type Unbooked } from './day.js';
-import { eventsOf, leftOpen, openSplit, tidy, type Figures, type OrderFigures, type RowKind } from './figures.js';
+import { eventsOf, leftOpen, openSplit, plus, tidy, type Figures, type OrderFigures, type RowKind } from './figures.js';
 import { asItStood, THEN, thenByRows, thenFigure } from './past.js';
 import type { AppPlace, TakingsEntry } from './places.js';
 import { breathe, createRows, dayAt, minorOf, shiftDay, startOf, tableNameOf, type LoadedFamily, type Rows, type Span } from './read.js';
-import { CLOSED, createStandings, daySourceOf, drawerLeft, FAR_DAYS, FIXED, LESS, lineName, NOTHING, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, sumOf, type DaySource, type Standing, type Wishes } from './standing.js';
+import { CLOSED, createStandings, daySourceOf, drawerLeft, FAR_DAYS, FIXED, LESS, lineName, NOTHING, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, rowName, sumOf, type DaySource, type Standing, type Wishes } from './standing.js';
 
+/** So many orders without a day are looked through each hour, for those that were only tried. */
+const UNDATED_MOST = 500;
 /** A day is put together this long after its end: a till that closes late is in it. */
 const SETTLES_MS = 3 * 3_600_000;
 /** What is looked at each time; everything older, back to {@link FAR_DAYS}, in turns. */
@@ -145,7 +147,13 @@ export function createDays(deps: DaysDeps) {
       const rows = createRows(meta, place, entry, clock, wishes.real);
       const keys = new Set([...(span === null ? [] : await rows.touched(span)), ...(old ? await olderOf(channel, place, entry, rows, wishes, today) : [])]);
       // Without a day of its own none is booked. One that was only tried must stand in the list all the same, to be taken in.
-      const undated = new Set(old ? (await rows.undated()).filter((key) => !keys.has(key)) : []);
+      const undated = new Set<string>();
+      if (old) {
+        for await (const some of rows.undated(start)) {
+          for (const key of some) if (!keys.has(key)) undated.add(key);
+          if (undated.size >= UNDATED_MOST) break;
+        }
+      }
       const all = [...keys, ...undated];
       for (let at = 0; at < all.length; at += BATCH) {
         const loaded = (await rows.families(all.slice(at, at + BATCH))).filter(isLive);
@@ -164,7 +172,7 @@ export function createDays(deps: DaysDeps) {
           if (onlyTried === null) {
             // Real money came, or somebody handed it over: it is no longer among what was left out.
             if (one.noSale.length > 0) await repo.forgetWritten(channel.id, ONLY_TRIED, one.noSale.map((part) => part.source));
-          } else if (one.noSale.length === 0) {
+          } else if (one.noSale.length === 0 && !one.state.booked.some((part) => part.part !== null && part.dead !== true)) {
             // Where no row says a day, it is the day it is seen on: it must stand in the list to be taken in.
             const day = onlyTried.day ?? today;
             if (day >= start && (onlyTried.day === null || over(day))) yield { kind: 'takings', source: ownerOf(dayName(place.place, day, one.currency, 1), entry.word.id, one.key) };
@@ -185,7 +193,7 @@ export function createDays(deps: DaysDeps) {
         await breathe();
       }
       if (entry !== place.takings[0] || span === null) continue;
-      for (const one of await drawersOf(channel, place, rows, { span, keys: new Map() }, null, new Set())) {
+      for (const one of await drawersOf(channel, place, rows, wishes, { span, keys: new Map() }, null, new Set())) {
         if (one.is !== 'there' || Object.keys(drawerLeft(one)).length === 0) continue;
         if (!one.booked.some((part) => part.dead !== true)) {
           if (one.day !== null && over(one.day)) want(one.day, place.currency!);
@@ -321,7 +329,7 @@ export function createDays(deps: DaysDeps) {
       if (i !== 0 || alone !== null || currency !== place.currency) continue;
       const counted = new Set(notes.filter((one) => one.entry === DRAWER).map((one) => one.rowKey));
       const asked = drawerKeys(place, [...own.filter((part) => part.owner === null), ...place.drawers.flatMap((drawer) => [...counted].map((rowKey) => ({ tableName: drawer.table.id, rowKey })))]);
-      for (const one of await drawersOf(channel, place, rows, { span, keys: asked }, what.id, counted)) if (one.is === 'there') add(bookDay([], [one], rules), () => one.table, null);
+      for (const one of await drawersOf(channel, place, rows, wishes, { span, keys: asked }, what.id, counted)) if (one.is === 'there') add(bookDay([], [one], rules), () => one.table, null);
     }
     if (parts.length === 0) return { ok: false, why: 'gone' };
     const made: AppDocument = documentOf(place, booked, { number: wordFor(channel, what), day: what.asDay ?? day, currency }, parts);
@@ -485,7 +493,9 @@ export function createDays(deps: DaysDeps) {
         for (const one of await standings(channel, place, entry, rows, wishes, await rows.families(keys.slice(at, at + BATCH)), null, new Set())) {
           // It went as a sale and is sample data now, or is not there any more: no other entry says so.
           if (one.tried || one.family === null) {
-            if (Object.keys(tidy(sumOf(one.state.booked.filter((part) => part.dead !== true && !part.aspect.startsWith('open'))))).length > 0) return true;
+            const held = tidy(sumOf(one.state.booked.filter((part) => part.dead !== true && !part.aspect.startsWith('open'))));
+            const marks = (wishes.seen.ofRow.get(rowName(entry.orders.id, one.key)) ?? []).filter((mark) => mark.why === (one.tried ? 'sample' : 'row-gone'));
+            if (Object.keys(held).length > 0 && !marks.some((mark) => Object.keys(plus(held, mark.figures as Figures)).length === 0)) return true;
             continue;
           }
           if (wishes.corrections && reached(one, today)) continue;
@@ -497,7 +507,7 @@ export function createDays(deps: DaysDeps) {
       const drawers = drawerKeys(place, own.filter((part) => part.owner === null));
       if (drawers.size === 0) continue;
       const since = shiftDay(today, -FAR_DAYS);
-      for (const one of await drawersOf(channel, place, rows, { span: null, keys: drawers }, null, new Set())) {
+      for (const one of await drawersOf(channel, place, rows, wishes, { span: null, keys: drawers }, null, new Set())) {
         const left = one.is === 'there' ? drawerLeft(one) : drawerLeft({ over: 0, booked: one.booked });
         if (Object.keys(left).length > 0 && !(wishes.corrections && one.is === 'there' && one.day !== null && one.day >= since)) return true;
       }

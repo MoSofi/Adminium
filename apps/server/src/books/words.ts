@@ -11,7 +11,7 @@ import type { OutsideSend } from '@adminium/meta';
 
 import type { BooksWhy } from './sources.js';
 
-type Group = 'refused' | 'stuck' | 'check' | 'why' | 'leftOut' | 'line' | 'customer';
+type Group = 'refused' | 'stuck' | 'check' | 'why' | 'leftOut' | 'line' | 'customer' | 'proof';
 type Detail = Readonly<Record<string, unknown>>;
 
 const camel = (code: string): string => code.replace(/-([a-z0-9])/g, (_, next: string) => next.toUpperCase());
@@ -76,6 +76,12 @@ export function booksWords(i18n: I18nInstance) {
     line,
     stuck,
     why: (why: BooksWhy): string => say('why', camel(why)),
+
+    /** What the comparison comes to. It never says equal without saying what of it a person has seen to. */
+    proof(of: { equal: boolean; seen: number; undated: number; more: boolean }): string {
+      const first = !of.equal ? say('proof', 'differs') : of.seen === 0 ? say('proof', 'equal') : say('proof', 'equalSeen', { count: of.seen });
+      return of.undated === 0 ? first : `${first} ${say('proof', of.more ? 'undatedMore' : 'undated', { count: of.undated })}`;
+    },
 
     /** Why an entry is not in the books, as it was written down. Null: it is there. */
     entry(send: Pick<OutsideSend, 'state' | 'code' | 'part' | 'ref' | 'number' | 'reason'>): string | null {

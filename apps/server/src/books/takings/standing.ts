@@ -9,7 +9,7 @@
  * known as the first one's, and neither of the two is left wrong in silence.
  */
 import { currencyScale } from '@adminium/manifest';
-import { booksRepo, outsideSendsRepo, type BookedPart, type MetaDb, type OutsideChannel } from '@adminium/meta';
+import { booksRepo, outsideSendsRepo, type BookedPart, type BooksSeen, type MetaDb, type OutsideChannel } from '@adminium/meta';
 
 import type { ResolvedTable } from '../../crud/identifiers.js';
 import type { BooksAnswers } from '../sources.js';
@@ -92,8 +92,12 @@ export interface Wishes {
   /** Thousandths of a percent, by line of the matching. */
   rates: ReadonlyMap<string, number>;
   /** Orders with nothing but a test payment that somebody says are real sales. */
-  real: ReadonlySet<string>;
+  real: ReadonlyMap<string, { id: string; by: string; at: number }>;
+  /** Lines of the proof that somebody has seen to by hand: of an order, by its owner's name, and by the row itself. */
+  seen: { ofOrder: ReadonlyMap<string, readonly BooksSeen[]>; ofRow: ReadonlyMap<string, readonly BooksSeen[]> };
 }
+export const rowName = (tableName: string, key: string): string => `${tableName} ${key}`;
+const grouped = <T>(some: readonly T[], by: (one: T) => string): Map<string, T[]> => some.reduce((map, one) => map.set(by(one), [...(map.get(by(one)) ?? []), one]), new Map<string, T[]>());
 
 /** The places that tax a deposit when it arrives, by their money: the start of a question, which the owner answers. */
 const DEPOSIT_TAX: ReadonlySet<string> = new Set(['EUR', 'GBP', 'PLN', 'CZK', 'DKK', 'SEK', 'HUF', 'RON', 'BGN']);
@@ -109,12 +113,15 @@ export interface Standing extends LoadedFamily {
   noSale: readonly BookedPart[];
   /** Other orders whose entries hold a row of this one. */
   others: readonly string[];
+  /** What somebody has seen to of it, whose figures count as entered by hand. */
+  byHand: readonly BooksSeen[];
 }
 
 export interface StandingDrawer extends DrawerState {
   booked: readonly Held[];
   waits: boolean;
   table: string;
+  byHand: readonly BooksSeen[];
   is: 'there' | 'gone' | 'sample';
 }
 
@@ -141,7 +148,7 @@ export function createStandings(meta: MetaDb) {
   const store = booksRepo(meta);
 
   async function wishesOf(channel: OutsideChannel, place: AppPlace, answers: BooksAnswers): Promise<Wishes> {
-    const [rules, matches, real] = await Promise.all([store.rules(channel.id), store.matches(channel.id), store.realSales(channel.id, place.place)]);
+    const [rules, matches, real, seen] = await Promise.all([store.rules(channel.id), store.matches(channel.id), store.realSales(channel.id, place.place), store.seen(channel.id, place.place)]);
     const mine = rules.find((one) => one.rule === `days:${place.place}`);
     return {
       clock: { timezone: place.timezone, ends: Number(answers.get('day-ends') ?? 0) },
@@ -151,7 +158,8 @@ export function createStandings(meta: MetaDb) {
       start: mine !== undefined && mine.sinceDay > channel.startDay ? mine.sinceDay : channel.startDay,
       doneTo: mine?.doneTo ?? null,
       rates: new Map(matches.flatMap((one) => (one.rateBp === null || one.rateBp === undefined ? [] : [[one.line, one.rateBp * 10]]))),
-      real: new Set(real.map((one) => `${one.entry}~${one.rowKey}`)),
+      real: new Map(real.map((one) => [`${one.entry}~${one.rowKey}`, { id: one.id, by: one.setName, at: one.setAt }])),
+      seen: { ofOrder: grouped(seen.filter((one) => one.owner !== null), (one) => one.owner!), ofRow: grouped(seen, (one) => rowName(one.tableName, one.rowKey)) },
     };
   }
 
@@ -221,9 +229,14 @@ export function createStandings(meta: MetaDb) {
         lessFrom: shiftDay(wishes.start, -FAR_DAYS),
         soldOnce: one.soldOnce,
       };
+      // Money that named no order when somebody saw to it, and names this one now, is known by itself.
+      const loose = (one.family?.payments ?? []).flatMap((row) => (wishes.seen.ofRow.get(rowName(entry.payments.id, row.key)) ?? []).filter((mark) => mark.owner === null));
+      const byHand = [...(wishes.seen.ofOrder.get(nameOf(one)) ?? []), ...loose].filter((mark) => mark.parts !== null);
+      const hand = byHand.flatMap((mark) => mark.parts!.map((part): Held => ({ row: part.row as RowKind, key: part.key, aspect: part.aspect, figures: part.figures as Figures, past: true, part: null })));
       const past = one.family === null || one.tried ? [] : pastOf(one.family, wishes.start, marks, rules).map((part): Held => ({ ...part, part: null }));
       return {
         ...one,
+        byHand,
         apart: others.some(({ part }) => isApart(part)),
         waits: others.some(({ part }) => !FIXED.has(part.state)),
         noSale: others.filter(({ part }) => isTrial(part)).map(({ part }) => part),
@@ -232,7 +245,7 @@ export function createStandings(meta: MetaDb) {
           key: one.key,
           family: one.family,
           rules,
-          booked: [...held, ...foreign.map(({ row, part }): Held => ({ row, key: part.rowKey, aspect: part.aspect, figures: {}, part, dead: true })), ...past],
+          booked: [...held, ...foreign.map(({ row, part }): Held => ({ row, key: part.rowKey, aspect: part.aspect, figures: {}, part, dead: true })), ...past, ...hand],
           own: mine.filter(({ part }) => part.sendId === id).map(({ row, part }) => ({ row, key: part.rowKey, aspect: part.aspect })),
           noted: noted.has(one.key),
           taxed: wishes.depositTax,
@@ -244,7 +257,7 @@ export function createStandings(meta: MetaDb) {
   }
 
   /** Drawers counted in a time, and these by their keys, also where they are not there any more. */
-  async function drawersOf(channel: OutsideChannel, place: AppPlace, rows: Rows, which: { span: Span | null; keys: ReadonlyMap<string, readonly string[]> }, id: string | null, notes: ReadonlySet<string>): Promise<StandingDrawer[]> {
+  async function drawersOf(channel: OutsideChannel, place: AppPlace, rows: Rows, wishes: Wishes, which: { span: Span | null; keys: ReadonlyMap<string, readonly string[]> }, id: string | null, notes: ReadonlySet<string>): Promise<StandingDrawer[]> {
     const out: StandingDrawer[] = [];
     if (place.currency === null) return out;
     const scale = currencyScale(place.currency);
@@ -258,13 +271,18 @@ export function createStandings(meta: MetaDb) {
         const row = read.get(key);
         const mine = booked.filter((part) => part.rowKey === key && part.owner === null);
         const others = mine.filter((part) => part.sendId !== id);
+        const byHand = (wishes.seen.ofRow.get(rowName(drawer.table.id, key)) ?? []).filter((mark) => mark.parts !== null);
         out.push({
           key,
           table: drawer.table.id,
           is: row === undefined ? 'gone' : (await rows.isSample(drawer.table, row)) ? 'sample' : 'there',
           day: row === undefined ? null : rows.dayOf(drawer.table, drawer.at, row),
           over: row === undefined ? 0 : minorOf(row[drawer.amount], scale),
-          booked: others.map((part): Held => ({ row: 'drawer', key, aspect: part.aspect, figures: (part.figures ?? {}) as Figures, part, ...(isDead(part) ? { dead: true } : {}) })),
+          byHand,
+          booked: [
+            ...others.map((part): Held => ({ row: 'drawer', key, aspect: part.aspect, figures: (part.figures ?? {}) as Figures, part, ...(isDead(part) ? { dead: true } : {}) })),
+            ...byHand.flatMap((mark) => mark.parts!.map((part): Held => ({ row: 'drawer', key, aspect: part.aspect, figures: part.figures as Figures, past: true, part: null }))),
+          ],
           own: mine.filter((part) => part.sendId === id).map((part) => ({ row: 'drawer', key, aspect: part.aspect })),
           noted: notes.has(key),
           waits: others.some((part) => !FIXED.has(part.state)),

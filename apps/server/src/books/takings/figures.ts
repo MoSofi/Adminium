@@ -252,8 +252,9 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
 
   const inTime = <T extends { at: number; key: string }>(rows: readonly T[]): T[] => [...rows].sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const taken = inTime(payments.filter((one) => !one.minus));
-  // One that went back by itself, whole, has given back what its refund rows say already: they count for nothing then.
-  const whole = new Set(taken.filter((one) => one.undone).map((one) => one.key));
+  // One that went back by itself, whole, has given back what its refund rows say already: those that went the same way
+  // count for nothing then. What was handed out another way left all the same.
+  const whole = new Map(taken.filter((one) => one.undone).map((one) => [one.key, one.line]));
   const backRows: (RefundFigures & { row: RowKind })[] = [
     ...refunds.map((one) => ({ ...one, row: one.moved ? ('moved' as const) : ('refund' as const) })),
     ...payments.filter((one) => one.minus).map((one) => ({ row: 'payment' as const, key: one.key, moved: false, payment: null, day: one.day, at: one.at, line: one.line, amount: one.amount + one.tip, done: !one.undone, counted: true, tax: null, only: null, weights: null, turns: null })),
@@ -317,7 +318,7 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   const saleDay = order.is === 'sold' ? order.soldDay : null;
   const later = (day: string | null): Pick<FigureEvent, 'when' | 'day'> => (day === null || order.is !== 'sold' || saleDay === null ? { when: 'seen', day } : { when: 'own', day: day > saleDay ? day : saleDay });
   for (const one of inTime(backRows)) {
-    const amount = one.done && (one.payment === null || !whole.has(one.payment)) ? one.amount : 0;
+    const amount = one.done && (one.payment === null || whole.get(one.payment) !== one.line) ? one.amount : 0;
     const money = byWay(one.line, one.turns === null ? -amount : amount);
     out.push({ row: one.row, key: one.key, aspect: 'money', when: one.day === null ? 'seen' : 'own', day: one.day, figures: tidy(money) });
     if (order.is === 'none') continue;

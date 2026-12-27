@@ -149318,6 +149318,17 @@
           },
           {
             "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 36
@@ -149335,6 +149346,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "equal": {
+                      "type": "boolean"
+                    },
+                    "say": {
+                      "type": "string"
+                    },
                     "apps": {
                       "type": "array",
                       "items": {
@@ -149420,9 +149437,14 @@
                                     "too-old",
                                     "incomplete",
                                     "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
                                     "left-out",
                                     "test-payment",
-                                    "open"
+                                    "open",
+                                    "real-sale"
                                   ]
                                 },
                                 "entry": {
@@ -149430,6 +149452,15 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
                                 },
                                 "say": {
                                   "type": "string"
@@ -149444,6 +149475,8 @@
                                 "figures",
                                 "why",
                                 "entry",
+                                "day",
+                                "seen",
                                 "say"
                               ],
                               "additionalProperties": false
@@ -149504,9 +149537,14 @@
                                     "too-old",
                                     "incomplete",
                                     "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
                                     "left-out",
                                     "test-payment",
-                                    "open"
+                                    "open",
+                                    "real-sale"
                                   ]
                                 },
                                 "entry": {
@@ -149514,6 +149552,15 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
                                 },
                                 "say": {
                                   "type": "string"
@@ -149528,6 +149575,8 @@
                                 "figures",
                                 "why",
                                 "entry",
+                                "day",
+                                "seen",
                                 "say"
                               ],
                               "additionalProperties": false
@@ -149588,9 +149637,14 @@
                                     "too-old",
                                     "incomplete",
                                     "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
                                     "left-out",
                                     "test-payment",
-                                    "open"
+                                    "open",
+                                    "real-sale"
                                   ]
                                 },
                                 "entry": {
@@ -149598,6 +149652,15 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
                                 },
                                 "say": {
                                   "type": "string"
@@ -149612,90 +149675,8 @@
                                 "figures",
                                 "why",
                                 "entry",
-                                "say"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "open": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "connectionId": {
-                                  "type": "string"
-                                },
-                                "tableName": {
-                                  "type": "string"
-                                },
-                                "rowKey": {
-                                  "type": "string"
-                                },
-                                "label": {
-                                  "type": "string"
-                                },
-                                "currency": {
-                                  "type": "string"
-                                },
-                                "figures": {
-                                  "type": "object",
-                                  "propertyNames": {
-                                    "type": "string"
-                                  },
-                                  "additionalProperties": {
-                                    "anyOf": [
-                                      {
-                                        "type": "number"
-                                      },
-                                      {
-                                        "type": "array",
-                                        "items": {
-                                          "type": "number"
-                                        }
-                                      }
-                                    ]
-                                  }
-                                },
-                                "why": {
-                                  "type": "string",
-                                  "enum": [
-                                    "day-not-over",
-                                    "next-day",
-                                    "next-look",
-                                    "on-its-way",
-                                    "needs-yes",
-                                    "needs-you",
-                                    "closed-month",
-                                    "corrections-off",
-                                    "row-gone",
-                                    "sample",
-                                    "too-old",
-                                    "incomplete",
-                                    "changed",
-                                    "left-out",
-                                    "test-payment",
-                                    "open"
-                                  ]
-                                },
-                                "entry": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ]
-                                },
-                                "say": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "connectionId",
-                                "tableName",
-                                "rowKey",
-                                "label",
-                                "currency",
-                                "figures",
-                                "why",
-                                "entry",
+                                "day",
+                                "seen",
                                 "say"
                               ],
                               "additionalProperties": false
@@ -149756,9 +149737,14 @@
                                     "too-old",
                                     "incomplete",
                                     "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
                                     "left-out",
                                     "test-payment",
-                                    "open"
+                                    "open",
+                                    "real-sale"
                                   ]
                                 },
                                 "entry": {
@@ -149766,6 +149752,15 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
                                 },
                                 "say": {
                                   "type": "string"
@@ -149780,10 +149775,701 @@
                                 "figures",
                                 "why",
                                 "entry",
+                                "day",
+                                "seen",
                                 "say"
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "open": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "connectionId": {
+                                  "type": "string"
+                                },
+                                "tableName": {
+                                  "type": "string"
+                                },
+                                "rowKey": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "figures": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "incomplete",
+                                    "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
+                                    "left-out",
+                                    "test-payment",
+                                    "open",
+                                    "real-sale"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
+                                },
+                                "say": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "connectionId",
+                                "tableName",
+                                "rowKey",
+                                "label",
+                                "currency",
+                                "figures",
+                                "why",
+                                "entry",
+                                "day",
+                                "seen",
+                                "say"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "seen": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "connectionId": {
+                                  "type": "string"
+                                },
+                                "tableName": {
+                                  "type": "string"
+                                },
+                                "rowKey": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "figures": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "incomplete",
+                                    "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
+                                    "left-out",
+                                    "test-payment",
+                                    "open",
+                                    "real-sale"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
+                                },
+                                "say": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "by": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "number"
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "connectionId",
+                                "tableName",
+                                "rowKey",
+                                "label",
+                                "currency",
+                                "figures",
+                                "why",
+                                "entry",
+                                "day",
+                                "seen",
+                                "say",
+                                "id",
+                                "by",
+                                "at",
+                                "note"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "real": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "connectionId": {
+                                  "type": "string"
+                                },
+                                "tableName": {
+                                  "type": "string"
+                                },
+                                "rowKey": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "figures": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "incomplete",
+                                    "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
+                                    "left-out",
+                                    "test-payment",
+                                    "open",
+                                    "real-sale"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
+                                },
+                                "say": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "by": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "number"
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "connectionId",
+                                "tableName",
+                                "rowKey",
+                                "label",
+                                "currency",
+                                "figures",
+                                "why",
+                                "entry",
+                                "day",
+                                "seen",
+                                "say",
+                                "id",
+                                "by",
+                                "at",
+                                "note"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "whole": {
+                            "type": "object",
+                            "properties": {
+                              "differ": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "waiting": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "apart": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "tried": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "open": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "seen": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "real": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "differ",
+                              "waiting",
+                              "apart",
+                              "tried",
+                              "open",
+                              "seen",
+                              "real"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -149796,8 +150482,607 @@
                           "differ",
                           "waiting",
                           "apart",
+                          "tried",
                           "open",
-                          "tried"
+                          "seen",
+                          "real",
+                          "whole"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "undated": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "number"
+                        },
+                        "seen": {
+                          "type": "number"
+                        },
+                        "more": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "seen",
+                        "more"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "equal",
+                    "say",
+                    "apps",
+                    "undated"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/books/company/{id}/undated": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "apps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "place": {
+                            "type": "string"
+                          },
+                          "app": {
+                            "type": "string"
+                          },
+                          "of": {
+                            "type": "string",
+                            "enum": [
+                              "days",
+                              "invoices"
+                            ]
+                          },
+                          "rows": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "connectionId": {
+                                  "type": "string"
+                                },
+                                "tableName": {
+                                  "type": "string"
+                                },
+                                "rowKey": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "figures": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "incomplete",
+                                    "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
+                                    "left-out",
+                                    "test-payment",
+                                    "open",
+                                    "real-sale"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
+                                },
+                                "say": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "connectionId",
+                                "tableName",
+                                "rowKey",
+                                "label",
+                                "currency",
+                                "figures",
+                                "why",
+                                "entry",
+                                "day",
+                                "seen",
+                                "say"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "seen": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "connectionId": {
+                                  "type": "string"
+                                },
+                                "tableName": {
+                                  "type": "string"
+                                },
+                                "rowKey": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "figures": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "incomplete",
+                                    "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
+                                    "left-out",
+                                    "test-payment",
+                                    "open",
+                                    "real-sale"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
+                                },
+                                "say": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "by": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "number"
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "connectionId",
+                                "tableName",
+                                "rowKey",
+                                "label",
+                                "currency",
+                                "figures",
+                                "why",
+                                "entry",
+                                "day",
+                                "seen",
+                                "say",
+                                "id",
+                                "by",
+                                "at",
+                                "note"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "real": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "connectionId": {
+                                  "type": "string"
+                                },
+                                "tableName": {
+                                  "type": "string"
+                                },
+                                "rowKey": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "figures": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "incomplete",
+                                    "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
+                                    "left-out",
+                                    "test-payment",
+                                    "open",
+                                    "real-sale"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
+                                },
+                                "say": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "by": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "number"
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "connectionId",
+                                "tableName",
+                                "rowKey",
+                                "label",
+                                "currency",
+                                "figures",
+                                "why",
+                                "entry",
+                                "day",
+                                "seen",
+                                "say",
+                                "id",
+                                "by",
+                                "at",
+                                "note"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "whole": {
+                            "type": "object",
+                            "properties": {
+                              "rows": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "seen": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "real": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "rows",
+                              "seen",
+                              "real"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "more": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "place",
+                          "app",
+                          "of",
+                          "rows",
+                          "seen",
+                          "real",
+                          "whole",
+                          "more"
                         ],
                         "additionalProperties": false
                       }
@@ -149805,6 +151090,210 @@
                   },
                   "required": [
                     "apps"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/books/company/{id}/seen": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "span": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          },
+                          "to": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rows": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "connectionId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 36
+                        },
+                        "tableName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 191
+                        },
+                        "rowKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 191
+                        },
+                        "seen": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        }
+                      },
+                      "required": [
+                        "connectionId",
+                        "tableName",
+                        "rowKey",
+                        "seen"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "note": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "rows"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "kept": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "kept"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/books/company/{id}/not-seen": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  }
+                },
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "back": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "back"
                   ],
                   "additionalProperties": false
                 }
@@ -149952,11 +151441,15 @@
                     },
                     "left": {
                       "type": "number"
+                    },
+                    "undated": {
+                      "type": "number"
                     }
                   },
                   "required": [
                     "files",
-                    "left"
+                    "left",
+                    "undated"
                   ],
                   "additionalProperties": false
                 }

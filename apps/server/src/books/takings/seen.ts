@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What a person has seen to by hand. A line of the proof is known by what it
+ * says: with another figure it is another line, and stands there again.
+ *
+ * Where a figure can go to the books by itself later on, it counts as entered
+ * by hand from then on (`parts`): so it never goes twice, and only what
+ * changes after it is new. All the rest is only no longer listed.
+ */
+import { createHash } from 'node:crypto';
+
+import type { BooksSeen, BooksSeenLine, BooksSeenPart, PartFigures } from '@adminium/meta';
+
+import type { BooksProof, BooksWhy, ProvedRow, SeenRow } from '../sources.js';
+
+export type ProofLists = Record<'differ' | 'waiting' | 'apart' | 'tried' | 'open', ProvedRow[]> & Record<'seen' | 'real', SeenRow[]>;
+export const noLists = (): ProofLists => ({ differ: [], waiting: [], apart: [], tried: [], open: [], seen: [], real: [] });
+export const isEqual = (lists: ProofLists): boolean => lists.differ.length + lists.waiting.length + lists.apart.length + lists.tried.length === 0;
+
+const LIST: Record<Exclude<BooksWhy, 'real-sale'>, Exclude<keyof ProofLists, 'seen' | 'real'>> = {
+  'day-not-over': 'waiting',
+  'next-day': 'waiting',
+  'next-look': 'waiting',
+  'on-its-way': 'waiting',
+  'needs-yes': 'waiting',
+  'needs-you': 'waiting',
+  'closed-month': 'waiting',
+  'corrections-off': 'differ',
+  'row-gone': 'differ',
+  sample: 'differ',
+  'too-old': 'differ',
+  incomplete: 'differ',
+  changed: 'differ',
+  'no-order': 'differ',
+  'not-sent': 'differ',
+  'other-currency': 'differ',
+  'by-hand': 'differ',
+  'left-out': 'apart',
+  'test-payment': 'tried',
+  open: 'open',
+};
+/** What goes by itself, or with a yes, is nobody's to see to by hand. */
+export const canBeSeenTo = (row: Pick<ProvedRow, 'why'>): boolean => row.why !== 'real-sale' && LIST[row.why] !== 'waiting' && LIST[row.why] !== 'open';
+/** These would go by themselves once a date is entered or corrections are switched on: seen to, they count as entered. */
+export const COUNTS: ReadonlySet<BooksWhy> = new Set<BooksWhy>(['corrections-off', 'too-old', 'incomplete', 'no-order']);
+
+const sorted = (figures: PartFigures): [string, unknown][] => Object.entries(figures).sort(([a], [b]) => (a < b ? -1 : 1));
+function digestOf(row: Unseen): string {
+  const parts = (row.byHand?.parts ?? []).map((part) => [part.row, part.key, part.aspect, sorted(part.figures)]);
+  return createHash('sha256').update(JSON.stringify([row.why, row.entry, row.currency, sorted(row.figures), parts])).digest('hex');
+}
+
+export type Unseen = Omit<ProvedRow, 'seen'>;
+export const seenRow = (mark: BooksSeen, day: string | null = null): SeenRow => ({
+  connectionId: mark.connectionId,
+  tableName: mark.tableName,
+  rowKey: mark.rowKey,
+  label: mark.label,
+  currency: mark.currency,
+  figures: mark.figures,
+  why: mark.why as BooksWhy,
+  entry: null,
+  day,
+  seen: mark.seen,
+  id: mark.id,
+  by: mark.setName,
+  at: mark.setAt,
+  note: mark.note,
+});
+
+/** Puts a line into its list; into `seen`, where somebody saw to this very one. `marks`: of the same row. */
+export function put(lists: ProofLists, row: Unseen, marks: readonly BooksSeen[] = []): void {
+  const seen = digestOf(row);
+  const mark = marks.findLast((one) => one.seen === seen);
+  if (mark !== undefined) lists.seen.push({ ...seenRow(mark, row.day), entry: row.entry });
+  else if (row.why !== 'real-sale') lists[LIST[row.why]].push({ ...row, seen });
+}
+
+/** A line as it is kept once somebody has seen to it. */
+export const lineOf = (app: Pick<BooksProof, 'place'>, scope: BooksSeenLine['scope'], row: ProvedRow): BooksSeenLine => ({
+  place: app.place,
+  scope,
+  why: row.why,
+  connectionId: row.connectionId,
+  tableName: row.tableName,
+  rowKey: row.rowKey,
+  owner: row.byHand?.owner ?? null,
+  label: row.label,
+  currency: row.currency,
+  figures: row.figures,
+  parts: COUNTS.has(row.why) ? (row.byHand?.parts ?? null) : null,
+  seen: row.seen,
+});
+export type { BooksSeenPart };

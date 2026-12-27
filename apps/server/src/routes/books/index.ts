@@ -22,7 +22,8 @@ import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
 import { BOOKS_LISTS, BooksRefused, type BooksPerson } from '../../books/desk.js';
-import { BOOKS_WHYS, BOOKS_WORD, type ProvedRow } from '../../books/sources.js';
+import { BOOKS_WHYS, BOOKS_WORD, type BooksUndated, type ProvedRow, type SeenRow } from '../../books/sources.js';
+import { plus, tidy, type Figures } from '../../books/takings/figures.js';
 import type { BooksWords } from '../../books/words.js';
 import type { Books } from '../../books/wiring.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
@@ -163,8 +164,55 @@ const fileOut = z.object({ id: z.string(), name: z.string(), from: z.string(), t
 const fileOutOf = (file: BooksFile): z.infer<typeof fileOut> => ({ id: file.id, name: file.name, from: file.fromDay, to: file.toDay, kinds: file.kinds.split(','), part: file.part, lines: file.lineCount, madeAt: file.madeAt, handedAt: file.handedAt });
 
 /** An order by its number, never by a person's name. The figures are sales by line, and money by `m.` and its way. */
-const provedRow = z.object({ connectionId: z.string(), tableName: z.string(), rowKey: z.string(), label: z.string(), currency: z.string(), figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])), why: z.enum(BOOKS_WHYS), entry: z.string().nullable(), /** Why, in words. */ say: z.string() });
-const proofOut = z.object({ place: z.string(), app: z.string(), of: z.enum(['days', 'invoices']), currency: z.string().nullable(), orders: z.number(), equal: z.boolean(), differ: z.array(provedRow), waiting: z.array(provedRow), apart: z.array(provedRow), open: z.array(provedRow), tried: z.array(provedRow) });
+const figuresOut = z.record(z.string(), z.union([z.number(), z.array(z.number())]));
+const provedRow = z.object({
+  connectionId: z.string(),
+  tableName: z.string(),
+  rowKey: z.string(),
+  label: z.string(),
+  currency: z.string(),
+  figures: figuresOut,
+  why: z.enum(BOOKS_WHYS),
+  entry: z.string().nullable(),
+  day: z.string().nullable(),
+  /** What it says: whoever has seen to it names this. */
+  seen: z.string(),
+  /** Why, in words. */
+  say: z.string(),
+});
+/** Who has seen to it, or has called it a real sale. `id`: to take that back. */
+const seenOut = provedRow.extend({ id: z.string(), by: z.string(), at: z.number(), note: z.string().nullable() });
+/** So many rows of a list are in one answer; its count and its sums are always of all of them. */
+const PROOF_PAGE = 100;
+const page = z.coerce.number().int().min(1).max(100_000).default(1);
+const wholeOut = z.object({ count: z.number(), sums: z.array(z.object({ currency: z.string(), figures: figuresOut })) });
+const PROOF_LISTS = ['differ', 'waiting', 'apart', 'tried', 'open', 'seen', 'real'] as const;
+const proofOut = z.object({
+  place: z.string(),
+  app: z.string(),
+  of: z.enum(['days', 'invoices']),
+  currency: z.string().nullable(),
+  orders: z.number(),
+  equal: z.boolean(),
+  ...{ differ: z.array(provedRow), waiting: z.array(provedRow), apart: z.array(provedRow), tried: z.array(provedRow), open: z.array(provedRow), seen: z.array(seenOut), real: z.array(seenOut) },
+  /** Each list as a whole, whatever page of it is here. */
+  whole: z.object({ differ: wholeOut, waiting: wholeOut, apart: wholeOut, tried: wholeOut, open: wholeOut, seen: wholeOut, real: wholeOut }),
+});
+const undatedOut = z.object({ place: z.string(), app: z.string(), of: z.enum(['days', 'invoices']), rows: z.array(provedRow), seen: z.array(seenOut), real: z.array(seenOut), whole: z.object({ rows: wholeOut, seen: wholeOut, real: wholeOut }), /** There are more than these: they are the newest. */ more: z.boolean() });
+
+const wholeOf = (rows: readonly ProvedRow[]): z.infer<typeof wholeOut> => {
+  const sums = new Map<string, Figures>();
+  for (const one of rows) sums.set(one.currency, plus(sums.get(one.currency) ?? {}, one.figures as Figures));
+  return { count: rows.length, sums: [...sums].sort(([a], [b]) => (a < b ? -1 : 1)).map(([currency, figures]) => ({ currency, figures: tidy(figures) })) };
+};
+/** One page, by day and number: the same order each time it is asked for. */
+function pageOf<T extends ProvedRow>(rows: readonly T[], at: number, words: BooksWords) {
+  const name = (one: T): string => [one.day ?? '~', one.label, one.rowKey, one.why, one.seen].join('\n');
+  const sorted = rows.map((one) => ({ one, name: name(one) })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return sorted.slice((at - 1) * PROOF_PAGE, at * PROOF_PAGE).map(({ one: { byHand: _byHand, ...one } }) => ({ ...one, say: words.why(one.why) }));
+}
+const seenPage = (rows: readonly SeenRow[], at: number, words: BooksWords) => pageOf(rows, at, words) as z.infer<typeof seenOut>[];
+const undatedCount = (some: readonly BooksUndated[]) => ({ count: some.reduce((sum, one) => sum + one.rows.length, 0), seen: some.reduce((sum, one) => sum + one.seen.length, 0), more: some.some((one) => one.more) });
 
 export function booksRoutes({ desk, demo, attachDemo, wordsFor }: Pick<Books, 'desk' | 'demo' | 'attachDemo' | 'wordsFor'>): FastifyPluginAsyncZod {
   const wordsOf = (request: FastifyRequest) => wordsFor(request.user?.id ?? null);
@@ -333,12 +381,64 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor }: Pick<Books, 'd
 
     app.get(
       '/books/company/:id/proof',
-      { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ from: day, to: day }), response: { 200: z.object({ apps: z.array(proofOut) }) } } },
+      { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ from: day, to: day, page }), response: { 200: z.object({ /** Every app is, and nothing lacks its day. */ equal: z.boolean(), /** The same in words, with how much of it was seen to by hand. */ say: z.string(), apps: z.array(proofOut), /** What has no day is in no month. */ undated: z.object({ count: z.number(), seen: z.number(), more: z.boolean() }) }) } } },
       async (request) => {
         await reader(request);
         const words = await wordsOf(request);
-        const said = (rows: readonly ProvedRow[]) => rows.map((one) => ({ ...one, say: words.why(one.why) }));
-        return { apps: (await desk.proof(request.params.id, request.query).catch(asRefusal(request))).map((one) => ({ ...one, differ: said(one.differ), waiting: said(one.waiting), apart: said(one.apart), open: said(one.open), tried: said(one.tried) })) };
+        const { from, to, page: at } = request.query;
+        const found = await desk.proof(request.params.id, { from, to }).catch(asRefusal(request));
+        const undated = undatedCount(found.undated);
+        const same = found.apps.every((one) => one.equal);
+        const apps = found.apps.map((one) => ({
+          ...one,
+          ...{ differ: pageOf(one.differ, at, words), waiting: pageOf(one.waiting, at, words), apart: pageOf(one.apart, at, words), tried: pageOf(one.tried, at, words), open: pageOf(one.open, at, words), seen: seenPage(one.seen, at, words), real: seenPage(one.real, at, words) },
+          whole: Object.fromEntries(PROOF_LISTS.map((list) => [list, wholeOf(one[list])])) as z.infer<typeof proofOut>['whole'],
+        }));
+        const seen = found.apps.reduce((sum, one) => sum + one.seen.length, 0) + undated.seen;
+        return { equal: same && undated.count === 0 && !undated.more, say: words.proof({ equal: same, seen, undated: undated.count, more: undated.more }), apps, undated };
+      },
+    );
+
+    app.get(
+      '/books/company/:id/undated',
+      { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ page }), response: { 200: z.object({ apps: z.array(undatedOut) }) } } },
+      async (request) => {
+        await reader(request);
+        const words = await wordsOf(request);
+        const at = request.query.page;
+        const found = await desk.undated(request.params.id).catch(asRefusal(request));
+        return { apps: found.map((one) => ({ ...one, rows: pageOf(one.rows, at, words), seen: seenPage(one.seen, at, words), real: seenPage(one.real, at, words), whole: { rows: wholeOf(one.rows), seen: wholeOf(one.seen), real: wholeOf(one.real) } })) };
+      },
+    );
+
+    app.post(
+      '/books/company/:id/seen',
+      {
+        preHandler: app.requireAuth,
+        config: write,
+        schema: {
+          params: byId,
+          body: z.object({ /** Whose lines they are. Without it: those that have no day. */ span: z.object({ from: day, to: day }).strict().nullable().default(null), rows: z.array(row.extend({ seen: z.string().regex(/^[0-9a-f]{64}$/) }).strict()).min(1).max(200), note: z.string().trim().max(500).nullable().default(null) }).strict(),
+          response: { 200: z.object({ ok: z.literal(true), kept: z.number() }) },
+        },
+      },
+      async (request) => {
+        const by = await manager(request);
+        const { span, rows, note } = request.body;
+        const kept = await desk.see(request.params.id, { span, rows, note }, by).catch(asRefusal(request));
+        await record(request, 'seen-to', { company: request.params.id, span, note, rows: rows.map(({ connectionId, tableName, rowKey }) => ({ connectionId, tableName, rowKey })), kept: kept.length });
+        return { ok: true as const, kept: kept.length };
+      },
+    );
+
+    app.post(
+      '/books/company/:id/not-seen',
+      { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(200) }).strict(), response: { 200: z.object({ ok: z.literal(true), back: z.number() }) } } },
+      async (request) => {
+        await manager(request);
+        const back = await desk.notSeen(request.params.id, request.body.ids).catch(asRefusal(request));
+        await record(request, 'seen-to-taken-back', { company: request.params.id, rows: back });
+        return { ok: true as const, back: back.length };
       },
     );
 
@@ -351,7 +451,7 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor }: Pick<Books, 'd
 
     app.post(
       '/books/company/:id/files',
-      { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ month: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/), anyway: z.boolean().optional() }).strict(), response: { 200: z.object({ files: z.array(z.string()), left: z.number() }) } } },
+      { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ month: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/), anyway: z.boolean().optional() }).strict(), response: { 200: z.object({ files: z.array(z.string()), left: z.number(), /** Rows that have no day, and so are in no month. */ undated: z.number() }) } } },
       async (request) => {
         const by = await manager(request);
         const { month, anyway } = request.body;
