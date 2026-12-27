@@ -1,5 +1,25 @@
 # @adminium/meta
 
+## 0.4.22
+
+### Patch Changes
+
+- 91a7f25: An add-on can write a month of the books as a file for an adviser (`accounting-file`), with no sign-in and no network. A file stays as it was made; it can be made again until somebody says that the adviser has it, and what comes later goes into the next one. It is told of a customer only what its format names, field by field, and the owner agrees to that list first.
+- 025bbdd: An app can say which of its rows are sales and which are money (`books` in its manifest). A till's or a shop's day then goes to the business's bookkeeping as one entry, and each invoice as an invoice, once the owner switches it on. A test payment is never booked. Whatever the rows say and the books do not hold goes with a later day, or stands in a list with its reason and what to do. A line that somebody saw to by hand is closed with who, when and a note, and can be opened again.
+- cd5ea96: Disconnecting an account for the books now ends the access at the bookkeeping service too: the service is told which app is asking, as it requires. If it doesn't confirm, whoever manages the server is told to remove the app there by hand, and where. Calendars are disconnected as before.
+  
+  If a setting in the bookkeeping service has to be changed first, sending waits, says so once, and goes on by itself when it is right.
+- ab2d04c: People who were removed before version 0.4.20: what Adminium had worked out from their details (a short name, an address joined into one line) is worked out again once after the update, wherever a removal left a sure sign on the row, and on the copies of it. The activity log and the removed rows lose the old text too. A row on hold is left as it is, and done by itself once the hold has ended. Rows that only might be a removed person's are not changed: Privacy, "A person's data", lists them, and you decide. Nothing that starts by itself writes to a read-only database any more.
+- 6ef548c: After connecting an account for the books, the page leads back to the add-on. If the service refuses the stored client ID or secret, it says so and leads to the guide, instead of asking the owner to ask themselves. A business without a name is no longer called "localhost" there.
+  
+  An entry that a bookkeeping service refused goes as a new request once somebody has put something right and sent it again, so the service does not repeat its old answer. While no answer came, the request stays the same, so nothing is made twice. If the subscription allows no more invoices for now, the entry says that, and what to do.
+- da8c8ef: An entry for the books says more of itself: the app it comes from, both sides whatever state it is in, what it waits for, what happened when, each of its orders by number, its page in the bookkeeping service, and whose invoice it is, for people who may read that customer. What was open before the first day can be looked at before anything is switched on, and is not counted as left out when nothing was. A change made in the bookkeeping service can be marked as seen, and shows again only when something else is changed there. A file says how many entries it holds and what they come to.
+  
+  The start page can show what the last month's comparison came to without comparing again, with its time. A shop with a year of trade behind it no longer stands still for seconds while what was open before the first day is worked out.
+- 771432e: What waited for an account, an answer or a setting of the add-on that writes the files goes on as soon as somebody has filled it in, and not an hour later. Nothing goes that a switch holds back. Whoever may see the books reads whether the adviser has looked at the accounts, who said so and when. An add-on that writes the files is told which line an amount belongs to, and can say something about a file as a whole.
+  
+  The menu no longer says that no pages are shared with a role above the pages of an add-on that it does have.
+
 ## 0.4.21
 
 No changes in this release.

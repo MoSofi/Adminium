@@ -1,5 +1,24 @@
 # @adminium/widgets
 
+## 0.4.22
+
+### Patch Changes
+
+- 82d2e2a: The delete window names the tables a row is linked from as people know them ("Order lines", not a technical name), and "0 rows" is no longer cut off. A line in a form, such as a line of a purchase order, now asks for the item by its name instead of its number.
+- Updated dependencies [5548c28]
+- Updated dependencies [f9b48ac]
+- Updated dependencies [631f7a3]
+- Updated dependencies [82d2e2a]
+- Updated dependencies [cd5ea96]
+- Updated dependencies [abb4469]
+- Updated dependencies [ab2d04c]
+- Updated dependencies [6ef548c]
+- Updated dependencies [771432e]
+  - @adminium/i18n@0.4.22
+  - @adminium/ui@0.4.22
+  - @adminium/charts@0.4.22
+  - @adminium/tokens@0.4.22
+
 ## 0.4.21
 
 ### Patch Changes

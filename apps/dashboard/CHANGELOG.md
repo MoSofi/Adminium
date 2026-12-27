@@ -1,5 +1,43 @@
 # @adminium/dashboard
 
+## 0.4.22
+
+### Patch Changes
+
+- 5548c28: Checking an app before an install or an update is quicker on a large database: the database is asked for its tables once, not once for the app and again for every add-on it uses. While the check runs, the Apps page says so.
+- f9b48ac: A save that MySQL refuses because the server keeps its binary log by statement (`binlog_format=STATEMENT`) now says so in your language: which setting it is, what to set it to and where. It used to end in "Something went wrong". Adminium also says it in the server's log when it starts.
+- 631f7a3: - An app's page in Studio leads to the looks the app itself brings: "Change the look", under the skin of a customer surface.
+- abb4469: Developers can try "connect your account" (a calendar, the books) on their own computer: with `NODE_ENV=development` or `test` and the public address `http://localhost:…`, the provider's sign-in comes back to a browser on that computer, and the page says so. Every other server still needs a public https address.
+- ab2d04c: People who were removed before version 0.4.20: what Adminium had worked out from their details (a short name, an address joined into one line) is worked out again once after the update, wherever a removal left a sure sign on the row, and on the copies of it. The activity log and the removed rows lose the old text too. A row on hold is left as it is, and done by itself once the hold has ended. Rows that only might be a removed person's are not changed: Privacy, "A person's data", lists them, and you decide. Nothing that starts by itself writes to a read-only database any more.
+- 2d87853: On a phone, a long table name in the install and update window no longer runs into the number of columns beside it.
+- 6ef548c: After connecting an account for the books, the page leads back to the add-on. If the service refuses the stored client ID or secret, it says so and leads to the guide, instead of asking the owner to ask themselves. A business without a name is no longer called "localhost" there.
+  
+  An entry that a bookkeeping service refused goes as a new request once somebody has put something right and sent it again, so the service does not repeat its old answer. While no answer came, the request stays the same, so nothing is made twice. If the subscription allows no more invoices for now, the entry says that, and what to do.
+- 771432e: What waited for an account, an answer or a setting of the add-on that writes the files goes on as soon as somebody has filled it in, and not an hour later. Nothing goes that a switch holds back. Whoever may see the books reads whether the adviser has looked at the accounts, who said so and when. An add-on that writes the files is told which line an amount belongs to, and can say something about a file as a whole.
+  
+  The menu no longer says that no pages are shared with a role above the pages of an add-on that it does have.
+- Updated dependencies [91a7f25]
+- Updated dependencies [5548c28]
+- Updated dependencies [f9b48ac]
+- Updated dependencies [631f7a3]
+- Updated dependencies [82d2e2a]
+- Updated dependencies [cd5ea96]
+- Updated dependencies [abb4469]
+- Updated dependencies [ab2d04c]
+- Updated dependencies [6ef548c]
+- Updated dependencies [da8c8ef]
+- Updated dependencies [771432e]
+  - @adminium/add-on-contracts@0.4.22
+  - @adminium/i18n@0.4.22
+  - @adminium/widgets@0.4.22
+  - @adminium/ui@0.4.22
+  - @adminium/legal-kit@0.4.22
+  - @adminium/charts@0.4.22
+  - @adminium/engine@0.4.22
+  - @adminium/app-kit@0.4.22
+  - @adminium/site@0.4.22
+  - @adminium/tokens@0.4.22
+
 ## 0.4.21
 
 ### Patch Changes

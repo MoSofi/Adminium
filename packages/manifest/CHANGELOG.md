@@ -1,5 +1,17 @@
 # @adminium/manifest
 
+## 0.4.22
+
+### Patch Changes
+
+- 025bbdd: An app can say which of its rows are sales and which are money (`books` in its manifest). A till's or a shop's day then goes to the business's bookkeeping as one entry, and each invoice as an invoice, once the owner switches it on. A test payment is never booked. Whatever the rows say and the books do not hold goes with a later day, or stands in a list with its reason and what to do. A line that somebody saw to by hand is closed with who, when and a note, and can be opened again.
+- Updated dependencies [91a7f25]
+- Updated dependencies [cd5ea96]
+- Updated dependencies [6ef548c]
+- Updated dependencies [da8c8ef]
+- Updated dependencies [771432e]
+  - @adminium/add-on-contracts@0.4.22
+
 ## 0.4.21
 
 ### Patch Changes

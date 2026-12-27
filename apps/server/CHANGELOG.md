@@ -1,5 +1,55 @@
 # @adminium/server
 
+## 0.4.22
+
+### Patch Changes
+
+- 91a7f25: An add-on can write a month of the books as a file for an adviser (`accounting-file`), with no sign-in and no network. A file stays as it was made; it can be made again until somebody says that the adviser has it, and what comes later goes into the next one. It is told of a customer only what its format names, field by field, and the owner agrees to that list first.
+- 025bbdd: An app can say which of its rows are sales and which are money (`books` in its manifest). A till's or a shop's day then goes to the business's bookkeeping as one entry, and each invoice as an invoice, once the owner switches it on. A test payment is never booked. Whatever the rows say and the books do not hold goes with a later day, or stands in a list with its reason and what to do. A line that somebody saw to by hand is closed with who, when and a note, and can be opened again.
+- 5548c28: Checking an app before an install or an update is quicker on a large database: the database is asked for its tables once, not once for the app and again for every add-on it uses. While the check runs, the Apps page says so.
+- f9b48ac: A save that MySQL refuses because the server keeps its binary log by statement (`binlog_format=STATEMENT`) now says so in your language: which setting it is, what to set it to and where. It used to end in "Something went wrong". Adminium also says it in the server's log when it starts.
+- cd5ea96: Disconnecting an account for the books now ends the access at the bookkeeping service too: the service is told which app is asking, as it requires. If it doesn't confirm, whoever manages the server is told to remove the app there by hand, and where. Calendars are disconnected as before.
+  
+  If a setting in the bookkeeping service has to be changed first, sending waits, says so once, and goes on by itself when it is right.
+- 23e0711: On PostgreSQL, the address of a record whose key is not a number (or too large for the column) answers "not found" instead of a server error. On MySQL, `1abc` no longer opens record 1.
+- abb4469: Developers can try "connect your account" (a calendar, the books) on their own computer: with `NODE_ENV=development` or `test` and the public address `http://localhost:…`, the provider's sign-in comes back to a browser on that computer, and the page says so. Every other server still needs a public https address.
+- a79eedf: Two pages can no longer be live at one address. It could still happen when one person gave a draft the address of a live page just as somebody else published it, when several pages were published together with a bulk edit, and when the assistant moved a live page to an address another page had.
+- ab2d04c: People who were removed before version 0.4.20: what Adminium had worked out from their details (a short name, an address joined into one line) is worked out again once after the update, wherever a removal left a sure sign on the row, and on the copies of it. The activity log and the removed rows lose the old text too. A row on hold is left as it is, and done by itself once the hold has ended. Rows that only might be a removed person's are not changed: Privacy, "A person's data", lists them, and you decide. Nothing that starts by itself writes to a read-only database any more.
+- fd48c0d: The role "Bookkeeper" alone opens the pages of every accounting add-on, and nothing else of the dashboard. Before, it also needed a right for each page.
+- 6ef548c: After connecting an account for the books, the page leads back to the add-on. If the service refuses the stored client ID or secret, it says so and leads to the guide, instead of asking the owner to ask themselves. A business without a name is no longer called "localhost" there.
+  
+  An entry that a bookkeeping service refused goes as a new request once somebody has put something right and sent it again, so the service does not repeat its old answer. While no answer came, the request stays the same, so nothing is made twice. If the subscription allows no more invoices for now, the entry says that, and what to do.
+- da8c8ef: An entry for the books says more of itself: the app it comes from, both sides whatever state it is in, what it waits for, what happened when, each of its orders by number, its page in the bookkeeping service, and whose invoice it is, for people who may read that customer. What was open before the first day can be looked at before anything is switched on, and is not counted as left out when nothing was. A change made in the bookkeeping service can be marked as seen, and shows again only when something else is changed there. A file says how many entries it holds and what they come to.
+  
+  The start page can show what the last month's comparison came to without comparing again, with its time. A shop with a year of trade behind it no longer stands still for seconds while what was open before the first day is worked out.
+- 771432e: What waited for an account, an answer or a setting of the add-on that writes the files goes on as soon as somebody has filled it in, and not an hour later. Nothing goes that a switch holds back. Whoever may see the books reads whether the adviser has looked at the accounts, who said so and when. An add-on that writes the files is told which line an amount belongs to, and can say something about a file as a whole.
+  
+  The menu no longer says that no pages are shared with a role above the pages of an add-on that it does have.
+- Updated dependencies [91a7f25]
+- Updated dependencies [025bbdd]
+- Updated dependencies [5548c28]
+- Updated dependencies [f9b48ac]
+- Updated dependencies [631f7a3]
+- Updated dependencies [cd5ea96]
+- Updated dependencies [abb4469]
+- Updated dependencies [ab2d04c]
+- Updated dependencies [6ef548c]
+- Updated dependencies [da8c8ef]
+- Updated dependencies [771432e]
+  - @adminium/add-on-contracts@0.4.22
+  - @adminium/meta@0.4.22
+  - @adminium/manifest@0.4.22
+  - @adminium/i18n@0.4.22
+  - @adminium/legal-kit@0.4.22
+  - @adminium/engine@0.4.22
+  - @adminium/llm@0.4.22
+  - @adminium/adapter-mysql@0.4.22
+  - @adminium/adapter-postgres@0.4.22
+  - @adminium/adapter-sqlite@0.4.22
+  - @adminium/schema-import@0.4.22
+  - @adminium/site@0.4.22
+  - @adminium/skin-kit@0.4.22
+
 ## 0.4.21
 
 ### Patch Changes

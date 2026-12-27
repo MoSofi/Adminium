@@ -1,5 +1,11 @@
 # @adminium/adapter-mysql
 
+## 0.4.22
+
+### Patch Changes
+
+- @adminium/engine@0.4.22
+
 ## 0.4.21
 
 ### Patch Changes

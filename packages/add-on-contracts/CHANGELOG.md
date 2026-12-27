@@ -1,5 +1,24 @@
 # @adminium/add-on-contracts
 
+## 0.4.22
+
+### Patch Changes
+
+- 91a7f25: An add-on can write a month of the books as a file for an adviser (`accounting-file`), with no sign-in and no network. A file stays as it was made; it can be made again until somebody says that the adviser has it, and what comes later goes into the next one. It is told of a customer only what its format names, field by field, and the owner agrees to that list first.
+- cd5ea96: Disconnecting an account for the books now ends the access at the bookkeeping service too: the service is told which app is asking, as it requires. If it doesn't confirm, whoever manages the server is told to remove the app there by hand, and where. Calendars are disconnected as before.
+  
+  If a setting in the bookkeeping service has to be changed first, sending waits, says so once, and goes on by itself when it is right.
+- 6ef548c: After connecting an account for the books, the page leads back to the add-on. If the service refuses the stored client ID or secret, it says so and leads to the guide, instead of asking the owner to ask themselves. A business without a name is no longer called "localhost" there.
+  
+  An entry that a bookkeeping service refused goes as a new request once somebody has put something right and sent it again, so the service does not repeat its old answer. While no answer came, the request stays the same, so nothing is made twice. If the subscription allows no more invoices for now, the entry says that, and what to do.
+- da8c8ef: An entry for the books says more of itself: the app it comes from, both sides whatever state it is in, what it waits for, what happened when, each of its orders by number, its page in the bookkeeping service, and whose invoice it is, for people who may read that customer. What was open before the first day can be looked at before anything is switched on, and is not counted as left out when nothing was. A change made in the bookkeeping service can be marked as seen, and shows again only when something else is changed there. A file says how many entries it holds and what they come to.
+  
+  The start page can show what the last month's comparison came to without comparing again, with its time. A shop with a year of trade behind it no longer stands still for seconds while what was open before the first day is worked out.
+- 771432e: What waited for an account, an answer or a setting of the add-on that writes the files goes on as soon as somebody has filled it in, and not an hour later. Nothing goes that a switch holds back. Whoever may see the books reads whether the adviser has looked at the accounts, who said so and when. An add-on that writes the files is told which line an amount belongs to, and can say something about a file as a whole.
+  
+  The menu no longer says that no pages are shared with a role above the pages of an add-on that it does have.
+- @adminium/site@0.4.22
+
 ## 0.4.21
 
 ### Patch Changes
