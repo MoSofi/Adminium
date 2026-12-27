@@ -71,8 +71,8 @@ import { getI18nInstance, t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { AuditLink } from './AuditLink.js';
 import { EraseDialog, StaysList, type EraseSubject } from './EraseDialog.js';
-import { isStaffAddress, listed, listOf, lockedWords, noName, peopleChanged, peopleChangedWords, sourceLabel, staffAddressWords } from './privacyWords.js';
-import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPeople, finishErasure, privacyExportsQuery, requestExport, type Asked, type EraseResult, type Hold, type PeopleFound, type PersonLine, type PrivacyExport, type SourceKind } from './privacyApi.js';
+import { isStaffAddress, listed, listOf, lockedWords, noName, peopleChanged, peopleChangedWords, sourceLabel, staffAddressWords, type AppNames } from './privacyWords.js';
+import { appNamesQuery, PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPeople, finishErasure, privacyExportsQuery, requestExport, type Asked, type EraseResult, type Hold, type PeopleFound, type PersonLine, type PrivacyExport, type SourceKind } from './privacyApi.js';
 
 const ICONS: Record<SourceKind, LucideIcon> = {
   people: Contact,
@@ -155,6 +155,7 @@ export function PersonDataTab(): ReactNode {
   const queryClient = useQueryClient();
   const bootstrap = useQuery(bootstrapQuery());
   const managesStaff = bootstrap.data !== undefined && holdsSystemAction(bootstrap.data, 'privacy.manage');
+  const names = useQuery(appNamesQuery()).data;
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   /** What was found, and by what: the field may say something else by now. */
@@ -281,7 +282,7 @@ export function PersonDataTab(): ReactNode {
             ) : null}
             {done.since.length === 0 ? null : (
               <p className="mt-0.5 text-body-sm text-fg-muted" data-testid="privacy-since">
-                {t('studio:privacy.person.since', 'Came to this address since, and was not touched: {people}.', { people: listed(done.since.map((one) => (one.app === null || one.label === null ? (one.name ?? noName()) : `${one.name ?? noName()} (${listOf({ app: one.app, label: one.label })})`))) })}
+                {t('studio:privacy.person.since', 'Came to this address since, and was not touched: {people}.', { people: listed(done.since.map((one) => (one.app === null || one.label === null ? (one.name ?? noName()) : `${one.name ?? noName()} (${listOf({ app: one.app, label: one.label }, names)})`))) })}
               </p>
             )}
             {done.kept.length === 0 ? null : (
@@ -370,8 +371,8 @@ function tickedAtFirst(people: readonly PersonLine[]): ReadonlySet<string> {
 const isNameless = (person: PersonLine): boolean => person.by === 'address' || person.by === 'number';
 
 /** What is said under somebody's name: how they are here, and the lists they are on. */
-function subOf(person: PersonLine): string {
-  const lists = person.places.map(listOf);
+function subOf(person: PersonLine, names: AppNames | undefined): string {
+  const lists = person.places.map((one) => listOf(one, names));
   switch (person.by) {
     case 'letters':
       return [t('studio:privacy.sharing.letters', 'Gets letters at this address'), ...lists].join(' · ');
@@ -459,7 +460,8 @@ function PersonRow({ person, ticked, onTick }: { person: PersonLine; ticked: boo
   // The do-not-email list is the e-mail screens' (`settings.manage`): no "Open" for a reader it would refuse.
   const bootstrap = useQuery(bootstrapQuery());
   const opensList = bootstrap.data !== undefined && holdsSystemAction(bootstrap.data, 'settings.manage');
-  const sub = subOf(person);
+  const names = useQuery(appNamesQuery()).data;
+  const sub = subOf(person, names);
   return (
     <li className="border-b border-border" data-testid="privacy-person">
       <div className="flex items-start gap-3 px-[var(--card-pad)] py-[var(--row-py,13px)]">
@@ -479,7 +481,7 @@ function PersonRow({ person, ticked, onTick }: { person: PersonLine; ticked: boo
               {person.holds.map((source, index) => {
                 // A newer server's kind has no picture here.
                 const Icon = (ICONS as Partial<Record<string, LucideIcon>>)[source.kind] ?? Contact;
-                const label = sourceLabel(source);
+                const label = sourceLabel(source, names);
                 const count = countOf(source);
                 return (
                   <li key={`${source.kind}-${String(index)}`} className="flex items-center gap-2.5 py-1 text-[length:var(--cell-fs,13px)]" data-testid="privacy-source">

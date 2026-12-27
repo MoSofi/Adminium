@@ -12,7 +12,7 @@
  * `law`) stays whole, and is counted under what stays.
  */
 import { appTablesRepo, manifestsRepo, type MetaDb } from '@adminium/meta';
-import { KEPT_BY_LAW_REASONS, type KeptByLawReason, type RecordClass } from '@adminium/manifest';
+import type { KeptByLawReason } from '@adminium/manifest';
 import { sql } from 'kysely';
 
 import type { ConnectionManager } from '../connections/manager.js';
@@ -23,7 +23,7 @@ import { rowKeyOf } from '../payments/payables.js';
 import { linkColumnsOf } from './copy-rows.js';
 import { blankRow, pkOf, type ErasedSource, type PersonRows } from './erase-rows.js';
 import type { ErasedRole } from './erase-values.js';
-import { erasedNameOf, keptTablesOf, NO_SECRETS, PRESENT, tableOf, type AppOnDatabase } from './sources.js';
+import { classTablesOf, erasedNameOf, keptTablesOf, NO_SECRETS, PRESENT, tableOf, type AppOnDatabase } from './sources.js';
 import type { StaysItem } from './what-stays.js';
 
 /** What a download asked for by account carries in place of an address, and what the erasure's hash is kept under. */
@@ -63,18 +63,11 @@ export async function identityTables(meta: MetaDb): Promise<{ tables: IdentityTa
     const here = installed.filter((entry) => entry.row.connectionId === connectionId);
     const apps: AppOnDatabase[] = here.map((entry) => ({ appKey: entry.row.manifestKey, document: entry.document as AppOnDatabase['document'] }));
     for (const [id, why] of await keptTablesOf(meta, connectionId, apps, view)) kept.set(`${connectionId}\u0000${id}`, why);
+    // A record class the law keeps holds its tables whole, as a `keep: {law}` table is.
+    for (const [id, why] of await classTablesOf(meta, connectionId, apps, view)) if (!kept.has(`${connectionId}\u0000${id}`)) kept.set(`${connectionId}\u0000${id}`, why);
     for (const entry of here) {
       const names = await appTablesRepo(meta).realNames(connectionId, entry.row.manifestKey);
-      const document = entry.document as { recordClasses?: RecordClass[]; staffAccounts?: { table?: string; address?: string } } | null;
-      // A record class the law keeps holds its tables whole, as a `keep: {law}` table is.
-      for (const one of document?.recordClasses ?? []) {
-        if (one.law === undefined || !(KEPT_BY_LAW_REASONS as readonly string[]).includes(one.law)) continue;
-        for (const ref of one.tables) {
-          const real = names[ref];
-          const table = real === undefined ? null : tableOf(view, real);
-          if (table !== null && !kept.has(`${connectionId}\u0000${table.id}`)) kept.set(`${connectionId}\u0000${table.id}`, { reason: one.law, app: entry.row.manifestKey });
-        }
-      }
+      const document = entry.document as { staffAccounts?: { table?: string; address?: string } } | null;
       const accounts = document?.staffAccounts;
       const accountsReal = accounts?.table === undefined ? undefined : names[accounts.table];
       const peopleTable = accountsReal === undefined ? null : tableOf(view, accountsReal);

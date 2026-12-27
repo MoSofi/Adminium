@@ -131,6 +131,7 @@ reason the screen words in your language:
 | What | Why | How long |
 | --- | --- | --- |
 | Rows of a table the app marks `keep: { law }` (theirs, a copy of them, or one that points at them) | tax, health, contract, safety or working time | as long as the app keeps them |
+| Rows that only point at them, on a table a record class with a `law` names, and that the erasure empties nowhere else | the class's `law` | as long as the class keeps them |
 | Rendered documents | an issued document is kept as it was sent | `retention.documentsDays`, or for good while it is empty |
 | Invoices you wrote | tax | for good |
 | Payments | payment records | for good |
@@ -152,6 +153,14 @@ entries, campaign sends, files on their rows) and lists what stays (above).
 `POST /api/v1/privacy/erase` with `{ "address": "…", "confirm": "…" }` does
 it; `confirm` is what the preview's `confirm` asks for, typed again (any case), or the answer
 is 409: the address or the number, or the name when you ticked one of several people.
+
+An erasure ends nothing, so the preview says two things to see to first:
+
+- `running`: what of theirs still runs, by table. A membership nobody ended goes on without a name
+  and is billed on. Read from the app's record classes: what `keep.while` names and is still open,
+  and a row whose day in `keep.from` is empty or still to come, unless its state leads nowhere.
+- `desk`, with a support desk: their requests still open, copies of their mail in a connected
+  mailbox (Adminium deletes nothing there), and internal notes that may name them.
 
 The person is erased **in place**: their rows are kept and emptied, so every
 link to them stays whole (a deal still opens, a sent quote still reads as

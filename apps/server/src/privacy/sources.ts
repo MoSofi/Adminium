@@ -54,7 +54,7 @@
  * The address is compared as `normaliseAddress` spells it, trimmed and in
  * lower case on both sides; nothing else is folded.
  */
-import { KEPT_BY_LAW_REASONS, type KeptByLawReason, type Outbox } from '@adminium/manifest';
+import { KEPT_BY_LAW_REASONS, type KeptByLawReason, type Outbox, type RecordClass } from '@adminium/manifest';
 import { appOutboxesRepo, appTablesRepo, manifestsRepo, realTableOf, surfaceMembersRepo, type MetaDb, shippingBookingsRepo } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
@@ -90,6 +90,7 @@ import { addressIs, exported, NO_SECRETS, PRESENT, rowsByKey, sameRow, tableOf, 
 import { inScope, type AppScope } from './scope.js';
 import { findRowsByPhone } from '../sms/consent/find-rows.js';
 import { personAt, type Person } from './whose.js';
+import { stillRunning, type StillRunning } from './still-running.js';
 import type { FoundSource } from './types.js';
 import { isAddress, plainRow } from './values.js';
 
@@ -132,6 +133,10 @@ export interface PersonFound {
   sources: FoundSource[];
   /** Kept-by-law rows that point at them. */
   lawLinked: LawLinkedRows[];
+  /** Rows that point at them, of a record class the law keeps: no erasure touches one, and "What stays" says so. */
+  classLinked: LawLinkedRows[];
+  /** What of theirs still runs (a membership nobody ended): an erasure ends none of it. */
+  running: StillRunning[];
   /** The rows of read-logged tables among them, by key: whoever is handed these writes them to the read log first. */
   loggedRows: Omit<LoggedOpen, 'door'>[];
   /** Orders with a parcel booked that point at them by a key alone: their labels are theirs. */
@@ -171,7 +176,25 @@ async function rowsWhere(db: Kysely<SourceDatabase>, table: ResolvedTable, condi
 /** Each installed app on a database: its key, the manifest it stored, and its records of its tables. */
 export interface AppOnDatabase {
   appKey: string;
-  document: { requiredSchema?: { tables?: unknown } } | null;
+  document: { requiredSchema?: { tables?: unknown }; recordClasses?: readonly RecordClass[] } | null;
+}
+
+/** The tables of the database (by snapshot id) that belong to a record class with a `law` word, and which law. */
+export async function classTablesOf(meta: MetaDb, connectionId: string, apps: readonly AppOnDatabase[], view: SnapshotView): Promise<Map<string, { reason: KeptByLawReason; app: string }>> {
+  const out = new Map<string, { reason: KeptByLawReason; app: string }>();
+  for (const app of apps) {
+    const classes = (app.document?.recordClasses ?? []).filter((one) => one.law !== undefined && (KEPT_BY_LAW_REASONS as readonly string[]).includes(one.law));
+    if (classes.length === 0) continue;
+    const names = await appTablesRepo(meta).realNames(connectionId, app.appKey);
+    for (const one of classes) {
+      for (const ref of one.tables) {
+        const real = names[ref];
+        const table = real === undefined ? null : tableOf(view, real);
+        if (table !== null && !out.has(table.id)) out.set(table.id, { reason: one.law!, app: app.appKey });
+      }
+    }
+  }
+  return out;
 }
 
 /** The kept-by-law reason of each table of the database (by snapshot id), from the apps' `keep` words. */
@@ -293,6 +316,8 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
   const { meta, consent } = deps;
   const sources: FoundSource[] = [];
   const lawLinked: LawLinkedRows[] = [];
+  const classLinked: LawLinkedRows[] = [];
+  const running: StillRunning[] = [];
   const parcelRows: ParcelRow[] = [];
   const appRows: FoundRow[] = [];
   const loggedRows: PersonFound['loggedRows'] = [];
@@ -414,17 +439,44 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
     }
 
     // ── kept-by-law rows that point at them ─────────────────────────────────
-    for (const [tableId, law] of kept) {
-      const table = tableOf(view, tableId);
-      if (table === null) continue;
-      const links = view.model.relations.filter((relation) => relation.through === null && relation.from.tableId === tableId && relation.from.columns.length === 1 && (keysOf.get(relation.to.tableId)?.length ?? 0) > 0);
-      if (links.length === 0) continue;
-      const rows = await rowsWhere(
+    const pointAtThem = async (table: ResolvedTable): Promise<Row[]> => {
+      const links = view.model.relations.filter((relation) => relation.through === null && relation.from.tableId === table.id && relation.from.columns.length === 1 && (keysOf.get(relation.to.tableId)?.length ?? 0) > 0);
+      if (links.length === 0) return [];
+      return rowsWhere(
         db,
         table,
         links.map((relation) => sql<boolean>`${sql.ref(relation.from.columns[0]!)} in (${sql.join(keysOf.get(relation.to.tableId)!.map((pk) => sql`${pk as never}`))})`),
         TABLE_ROWS_MAX,
       );
+    };
+    // A class's law keeps its rows from the period's end only: what is theirs on one is emptied like anywhere, so those rows are not said to stay.
+    for (const [tableId, law] of await classTablesOf(meta, connectionId, onDatabase, view)) {
+      const table = tableOf(view, tableId);
+      if (table === null || table.primaryKey.length === 0 || kept.has(tableId)) continue;
+      const emptied = new Set(sources.flatMap((one) => (one.connectionId === connectionId && one.table === tableId ? one.keys : [])));
+      const keys = (await pointAtThem(table)).map((row) => rowKeyOf(table, row)).filter((key) => !emptied.has(key));
+      if (keys.length > 0) classLinked.push({ connectionId, table: table.id, app: law.app, label: table.table.label ?? table.name, reason: law.reason, count: keys.length, keys });
+    }
+    for (const app of onDatabase) {
+      const classes = app.document?.recordClasses ?? [];
+      if (classes.length === 0) continue;
+      const names = await appTablesRepo(meta).realNames(connectionId, app.appKey);
+      const found = await stillRunning({
+        classes,
+        table: (ref) => (names[ref] === undefined ? null : tableOf(view, names[ref])),
+        rowsOf: async (table, column) => {
+          const to = view.model.relations.find((relation) => relation.through === null && relation.from.tableId === table.id && relation.from.columns.length === 1 && relation.from.columns[0] === column)?.to.tableId;
+          const keys = to === undefined ? [] : (keysOf.get(to) ?? []);
+          return keys.length === 0 ? [] : rowsWhere(db, table, [sql<boolean>`${sql.ref(column)} in (${sql.join(keys.map((key) => sql`${key as never}`))})`]);
+        },
+        now: Date.now(),
+      });
+      for (const { table, count } of found) running.push({ connectionId, table: table.id, app: app.appKey, label: table.table.label ?? table.name, count });
+    }
+    for (const [tableId, law] of kept) {
+      const table = tableOf(view, tableId);
+      if (table === null) continue;
+      const rows = await pointAtThem(table);
       if (rows.length === 0) continue;
       lawLinked.push({ connectionId, table: table.id, app: law.app, label: table.table.label ?? table.name, reason: law.reason, count: rows.length, keys: rows.map((row) => rowKeyOf(table, row)) });
       // Their invoice's rendered document and its payment are theirs too.
@@ -486,7 +538,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
     });
   }
 
-  if (options.rowsOnly === true) return { address, person, sources, lawLinked, loggedRows, parcelRows };
+  if (options.rowsOnly === true) return { address, person, sources, lawLinked, classLinked, running, loggedRows, parcelRows };
 
   // ── what they hold on an add-on's table ──────────────────────────────────
   if (address !== '' || named.some((one) => one.as !== undefined)) {
@@ -537,7 +589,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
   // ── what Adminium keeps itself ────────────────────────────────────────────
   sources.push(...(await findInMeta(meta, address, appRows, { byAddress: whole, copyFiles: await copyFileIds(meta, copyRows), parcelRows, others })));
 
-  return { address, person, sources, lawLinked, loggedRows, parcelRows };
+  return { address, person, sources, lawLinked, classLinked, running, loggedRows, parcelRows };
 }
 
 /** The rows named on this database, by their table's id, but for those two people may be on (`held-who.ts`). */

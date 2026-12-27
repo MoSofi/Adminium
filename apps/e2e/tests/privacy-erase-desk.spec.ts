@@ -193,6 +193,8 @@ test.describe('a customer of a support desk, erased from the Privacy page', () =
     const stays = dialog.getByTestId('erase-stays');
     for (const line of ['because a contract needs them.', 'still with a balance, so the holder can use it.']) await expect(stays).toContainText(line);
     await expect(stays).not.toContainText('ther entr');
+    // The request still open is said before anything is typed.
+    await expect(dialog.getByTestId('erase-desk')).toContainText('1 request of theirs is still open: S-1.');
 
     await dialog.getByLabel('Type the address to confirm').fill(BRAM);
     await dialog.getByTestId('erase-for-good').click();

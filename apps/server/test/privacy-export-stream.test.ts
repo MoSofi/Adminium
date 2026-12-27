@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { personZip, writePersonZip } from '../src/privacy/export.js';
 import type { PersonFound } from '../src/privacy/sources.js';
 
-const found = { address: 'marta@lumen.example', person: null, sources: [{ id: 'people-contacts', rows: [{ name: 'Marta Kovac' }] }], lawLinked: [], loggedRows: [], parcelRows: [] } as unknown as PersonFound;
+const found = { address: 'marta@lumen.example', person: null, sources: [{ id: 'people-contacts', rows: [{ name: 'Marta Kovac' }] }], lawLinked: [], classLinked: [], running: [], loggedRows: [], parcelRows: [] } as unknown as PersonFound;
 
 describe('a person’s download, written as it is made', () => {
   it('reads each file only once the one before it is written, and gives the same files', async () => {

@@ -918,6 +918,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/privacy/embeds': rows('system', 'The snippet maker: for a screen that declares a choice, the two declared columns of that app table, under the privacy action.'),
   'POST /api/v1/privacy/find': rows('system', 'The rows of the people an address or a number may mean, read whole under the privacy action (only the Super Admin holds it unless granted), past every role\'s table and row limits; a private table is not read; answers their names, their lists and counts.'),
   'POST /api/v1/privacy/what-stays': rows('system', 'The same search as a person\'s data, under the privacy action; answers kinds and counts only.'),
+  'GET /api/v1/privacy/app-names': noRows('What the installed apps and add-ons are called: their manifests, no source row.'),
   'GET /api/v1/privacy/keeping': noRows('How long things are kept: fixed rows and settings.'),
   'PUT /api/v1/privacy/keeping': noRows('How long the counting rows are kept: two settings, no source row.'),
   'GET /api/v1/privacy/counting': noRows('Visitor counting: settings and the meta store\'s visitor counts, no source row.'),

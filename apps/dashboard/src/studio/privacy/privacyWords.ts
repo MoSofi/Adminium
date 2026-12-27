@@ -6,7 +6,7 @@
  */
 import { ApiError } from '../../app/api.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
-import { isHttpsAddress, type DeskItem, type FoundSource, type GoesItem, type StaysItem } from './privacyApi.js';
+import { isHttpsAddress, type DeskItem, type DeskLeft, type FoundSource, type GoesItem, type StaysItem } from './privacyApi.js';
 
 /** The https check the notice's address field shows as it is typed: blank is not refused here (Save stays off instead). */
 export function noticeUrlError(value: string): string | null {
@@ -64,17 +64,20 @@ export const peopleChangedWords = (): string => t('studio:privacy.people.changed
 /** What somebody with no name on file is called, in a list or a dialog. */
 export const noName = (): string => t('studio:privacy.people.unnamed', 'No name');
 
+/** What the apps are called, by key; a key none is known for is said as it is. */
+export type AppNames = Readonly<Record<string, string>>;
+
 /** The list somebody is on, and its app: two people of one name are told apart by it. */
-export const listOf = (person: { label: string; app: string }): string => t('studio:privacy.person.inApp', '{label} — {app}', { label: person.label, app: person.app });
+export const listOf = (person: { label: string; app: string }, names: AppNames = {}): string => t('studio:privacy.person.inApp', '{label} — {app}', { label: person.label, app: names[person.app] ?? person.app });
 
 /** Several things as the reader's language lists them. */
 export const listed = (items: readonly string[]): string => new Intl.ListFormat(getI18nInstance()?.language ?? 'en-US', { style: 'long', type: 'unit' }).format(items);
 
 /** What a source is called: an app table's own label (and its app), else Adminium's store by its kind. */
-export function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app' | 'held'>): string {
+export function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app' | 'held'>, names: AppNames = {}): string {
   if (source.label !== null) {
     const label = source.held === 'row' ? t('studio:privacy.person.heldOf', '{label} (what they hold)', { label: source.label }) : source.held === 'trail' ? t('studio:privacy.person.trailOf', '{label} (what happened to what they hold)', { label: source.label }) : source.kind === 'copy' ? t('studio:privacy.person.copyOf', '{label} (copies of them)', { label: source.label }) : source.label;
-    return source.app === null || source.app === '' ? label : t('studio:privacy.person.inApp', '{label} — {app}', { label, app: source.app });
+    return source.app === null || source.app === '' ? label : t('studio:privacy.person.inApp', '{label} — {app}', { label, app: names[source.app] ?? source.app });
   }
   switch (source.kind) {
     case 'consent':
@@ -135,6 +138,21 @@ export function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app' |
 
 /** What goes that this page has no words for (a newer server's, on a page loaded before the update): counted, never a crash. */
 const otherWords = (count: number): string => t('studio:privacy.erase.goes.other', '{count, plural, one {# other entry} other {# other entries}}', { count });
+
+/** How many open requests are named; the count says the rest. */
+const OPEN_NAMED = 10;
+
+/** What a support desk leaves for a person to see to before somebody is erased. */
+export function deskLeftWords(desk: DeskLeft | null | undefined): string[] {
+  if (desk === null || desk === undefined) return [];
+  const { openTickets, notesToCheck, mailboxCopies } = desk;
+  const codes = `${openTickets.slice(0, OPEN_NAMED).join(', ')}${openTickets.length > OPEN_NAMED ? ', …' : ''}`;
+  return [
+    ...(openTickets.length === 0 ? [] : [t('studio:privacy.erase.desk.open', '{count, plural, one {# request of theirs is} other {# requests of theirs are}} still open: {codes}. Afterwards there is no address left to answer to.', { count: openTickets.length, codes })]),
+    ...mailboxCopies.map(({ mailbox, count }) => t('studio:privacy.erase.desk.mailbox', '{count, plural, one {# e-mail of theirs stays} other {# e-mails of theirs stay}} in the mailbox {mailbox}. Adminium deletes nothing there: do it yourself.', { count, mailbox })),
+    ...(notesToCheck === 0 ? [] : [t('studio:privacy.erase.desk.notes', '{count, plural, one {# internal note on their requests} other {# internal notes on their requests}} may name them. Read through and take out what is theirs.', { count: notesToCheck })]),
+  ];
+}
 
 /** What a support desk loses of them: the server names each by a key, never by words. */
 function deskWords(key: string | undefined, count: number): string {
@@ -233,11 +251,11 @@ export function heldStayWords(stays: readonly StaysItem[]): { line: string; kept
 }
 
 /** What stands under the address their letters go to, as one sentence (null: nothing). */
-export function elsewhereWords(stays: readonly StaysItem[], kind: 'other-address' | 'other-number'): string | null {
+export function elsewhereWords(stays: readonly StaysItem[], kind: 'other-address' | 'other-number', names: AppNames = {}): string | null {
   const items = stays.filter((item) => item.kind === kind);
   if (items.length === 0) return null;
   // A table by its name and app alone: what it is to the person is just what nobody knows here.
-  const list = listed(items.map((item) => t('studio:privacy.erase.stays.heldIn', '{count} in {label}', { count: item.count ?? 0, label: sourceLabel({ kind: item.label === undefined ? (item.source ?? 'people') : 'people', label: item.label ?? null, app: item.app ?? null }) })));
+  const list = listed(items.map((item) => t('studio:privacy.erase.stays.heldIn', '{count} in {label}', { count: item.count ?? 0, label: sourceLabel({ kind: item.label === undefined ? (item.source ?? 'people') : 'people', label: item.label ?? null, app: item.app ?? null }, names) })));
   if (kind === 'other-number') return t('studio:privacy.erase.stays.otherNumber', 'With a number of theirs and no address: {list}. It may be somebody else, so it isn’t taken. Search for that number too.', { list });
   return t('studio:privacy.erase.stays.otherAddress', 'Under the address their letters go to: {list}. They never signed in with it, so it isn’t taken. Search for that address too.', { list });
 }
