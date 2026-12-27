@@ -524,8 +524,9 @@ describe('an app’s page with its sample data loaded', () => {
       boxes.add(await screen.findByTestId('app-sample-banner'));
       expect(await screen.findByText('Northwind')).toBeDefined();
       // The banner, or the slot keeping its place, already stood above the rows when they first showed.
+      // The observer may still be on its way on a loaded machine: waited for, then judged.
+      await waitFor(() => expect(atFirstRows).toBeDefined());
       expect(atFirstRows).not.toBeNull();
-      expect(atFirstRows).toBeDefined();
       // The banner's code and words were still on their way when the rows showed (this is the file's first
       // test to draw the banner), so its slot held the place; every box that did is the banner's own frame.
       expect([...boxes].map((box) => box.getAttribute('data-testid'))).toEqual(['app-sample-banner-slot', 'app-sample-banner']);
