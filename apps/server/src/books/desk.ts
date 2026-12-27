@@ -336,15 +336,15 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       if (about.problems.length > 0) throw new BooksRefused('setup', 'now', { settings: about.problems.map((one) => one.setting) });
       const [year, of] = month.split('-').map(Number) as [number, number];
       const span = { from: `${month}-01` < channel.startDay ? channel.startDay : `${month}-01`, to: isoDay(Date.UTC(year, of, 0)) };
-      if (span.to < channel.startDay) throw new BooksRefused('before-start');
+      if (span.to < channel.startDay) throw new BooksRefused('before-start', 'wrong', { day: channel.startDay });
       const late = span.to >= isoDay(now()) ? [] : ((await sources.unsettled?.(channel, span.to)) ?? []);
       if (span.to >= isoDay(now()) || late.length > 0) throw new BooksRefused('month-not-over', 'now', { month, apps: late });
       const open = await repo.openIn(channel.id, span.from, span.to);
-      if (open > 0 && !anyway) throw new BooksRefused('open-problems', 'now', { count: open });
+      if (open.count > 0 && !anyway) throw new BooksRefused('open-problems', 'now', { ...open, month });
       const made = await sends.makeFiles(channel.id, span, by.id);
       const left = await leftOf(channel, span);
       if (made.ok) return { files: [...made.files], left };
-      throw new BooksRefused({ busy: 'busy', held: 'held', down: 'down', nothing: 'nothing-to-write', broken: 'no-file-made' }[made.why], 'now', { files: made.files, left });
+      throw new BooksRefused({ busy: 'busy', held: 'held', down: 'down', nothing: 'nothing-to-write', broken: 'no-file-made' }[made.why], 'now', { month, files: made.files, left });
     },
 
     /** The adviser has it: it stays as it is from now on. */
@@ -377,7 +377,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const channel = await openOne(id);
       if (!isDay(startDay)) throw new BooksRefused('bad-day');
       const done = await repo.restart(channel.id, startDay, now());
-      if (done !== 'done') throw new BooksRefused(done, 'now');
+      if (done !== 'done') throw new BooksRefused(done, 'now', { day: channel.startDay });
       await store.beginAnew(channel.id);
       await sends.nudge(channel.id);
     },
@@ -432,7 +432,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const before = (await store.rules(channel.id)).find((one) => one.rule === to.rule);
       const sinceDay = to.sinceDay ?? before?.sinceDay ?? channel.startDay;
       if (!isDay(sinceDay)) throw new BooksRefused('bad-day');
-      if (sinceDay < channel.startDay) throw new BooksRefused('before-start');
+      if (sinceDay < channel.startDay) throw new BooksRefused('before-start', 'wrong', { day: channel.startDay });
       if (to.gear !== 'off') {
         const { answers } = await standingOf({ sources, wishes }, channel);
         const open = (await sources.questions(channel)).filter((one) => one.needed?.rules.includes(to.rule) === true && answers.get(one.question) !== one.needed.answer);
@@ -443,7 +443,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
         await store.setRule(channel.id, { rule: to.rule, gear: 'off', sinceDay }, by.id, now());
         if (!(await sources.restart(channel, to.rule))) {
           await store.setRule(channel.id, before, before.setBy ?? by.id, before.setAt);
-          throw new BooksRefused('went-already', 'now', { sinceDay: before.sinceDay });
+          throw new BooksRefused('went-already', 'now', { day: before.sinceDay });
         }
       }
       await store.setRule(channel.id, { rule: to.rule, gear: to.gear, sinceDay }, by.id, now());
@@ -503,10 +503,10 @@ export function createBooksDesk(deps: BooksDeskDeps) {
         if (send.state !== 'closed-month' && send.asDay === null) throw new BooksRefused('not-closed', 'now');
         // The end of today in the place on earth that is furthest on.
         if (!isDay(asDay) || asDay > isoDay(now() + DAY_MS)) throw new BooksRefused('bad-day');
-        if (asDay < channel.startDay) throw new BooksRefused('before-start');
+        if (asDay < channel.startDay) throw new BooksRefused('before-start', 'wrong', { day: channel.startDay });
       }
       const done = await sends.approve(sendId, seen, by.id, asDay);
-      if (done !== 'done') throw new BooksRefused(done, 'now');
+      if (done !== 'done') throw new BooksRefused(done, 'now', { day: channel.startDay });
       return send;
     },
 

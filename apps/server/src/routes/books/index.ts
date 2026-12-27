@@ -22,7 +22,8 @@ import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
 import { BOOKS_LISTS, BooksRefused, type BooksPerson } from '../../books/desk.js';
-import { BOOKS_WHYS, BOOKS_WORD } from '../../books/sources.js';
+import { BOOKS_WHYS, BOOKS_WORD, type ProvedRow } from '../../books/sources.js';
+import type { BooksWords } from '../../books/words.js';
 import type { Books } from '../../books/wiring.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
@@ -96,8 +97,10 @@ const entryOut = z.object({
   drift: z.string().nullable(),
   reason: z.string().nullable(),
   updatedAt: z.number(),
+  /** Why it is not in the books, and what comes next, in the reader's language. Null: it is there. */
+  say: z.string().nullable(),
 });
-const outOf = (send: OutsideSend): z.infer<typeof entryOut> => ({
+const outOf = (send: OutsideSend, words: BooksWords): z.infer<typeof entryOut> => ({
   id: send.id,
   kind: send.kind,
   number: send.number,
@@ -117,6 +120,7 @@ const outOf = (send: OutsideSend): z.infer<typeof entryOut> => ({
   drift: send.drift,
   reason: send.reason,
   updatedAt: send.updatedAt,
+  say: words.entry(send),
 });
 
 const row = z.object({ connectionId: z.string().min(1).max(36), tableName: z.string().min(1).max(191), rowKey: z.string().min(1).max(191) });
@@ -142,7 +146,7 @@ const entryReply = z.object({
   now: z
     .discriminatedUnion('ok', [
       z.object({ ok: z.literal(true), seen: z.string(), about, document: document.nullable(), never: z.string().nullable(), lookOnly: z.boolean() }),
-      z.object({ ok: z.literal(false), why: z.enum(['stuck', 'gone', 'off', 'later']), seen: z.string().nullable(), about: about.nullable(), code: z.string().nullable(), part: z.string().nullable(), ref: z.string().nullable(), rows: z.array(row.extend({ label: z.string() })) }),
+      z.object({ ok: z.literal(false), why: z.enum(['stuck', 'gone', 'off', 'later']), seen: z.string().nullable(), about: about.nullable(), code: z.string().nullable(), part: z.string().nullable(), ref: z.string().nullable(), rows: z.array(row.extend({ label: z.string() })), /** The same in words: what is wrong, with which order, and what to do. */ say: z.string().nullable() }),
     ])
     .nullable(),
 });
@@ -154,22 +158,28 @@ const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
-function asRefusal(error: unknown): never {
-  if (!(error instanceof BooksRefused)) throw error;
-  const details = { reason: error.reason, ...error.detail };
-  if (error.how === 'missing') throw new NotFoundError('There is no such thing in the books.', details);
-  if (error.how === 'now') throw new ConflictError(error.message, 'CONFLICT', details);
-  throw new ValidationFailedError(error.message, details);
-}
 
 const fileOut = z.object({ id: z.string(), name: z.string(), from: z.string(), to: z.string(), kinds: z.array(z.string()), part: z.number(), lines: z.number(), madeAt: z.number(), handedAt: z.number().nullable() });
 const fileOutOf = (file: BooksFile): z.infer<typeof fileOut> => ({ id: file.id, name: file.name, from: file.fromDay, to: file.toDay, kinds: file.kinds.split(','), part: file.part, lines: file.lineCount, madeAt: file.madeAt, handedAt: file.handedAt });
 
 /** An order by its number, never by a person's name. The figures are sales by line, and money by `m.` and its way. */
-const provedRow = z.object({ connectionId: z.string(), tableName: z.string(), rowKey: z.string(), label: z.string(), currency: z.string(), figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])), why: z.enum(BOOKS_WHYS), entry: z.string().nullable() });
+const provedRow = z.object({ connectionId: z.string(), tableName: z.string(), rowKey: z.string(), label: z.string(), currency: z.string(), figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])), why: z.enum(BOOKS_WHYS), entry: z.string().nullable(), /** Why, in words. */ say: z.string() });
 const proofOut = z.object({ place: z.string(), app: z.string(), of: z.enum(['days', 'invoices']), currency: z.string().nullable(), orders: z.number(), equal: z.boolean(), differ: z.array(provedRow), waiting: z.array(provedRow), apart: z.array(provedRow), open: z.array(provedRow), tried: z.array(provedRow) });
 
-export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'demo' | 'attachDemo'>): FastifyPluginAsyncZod {
+export function booksRoutes({ desk, demo, attachDemo, wordsFor }: Pick<Books, 'desk' | 'demo' | 'attachDemo' | 'wordsFor'>): FastifyPluginAsyncZod {
+  const wordsOf = (request: FastifyRequest) => wordsFor(request.user?.id ?? null);
+  /** A refusal in the person's own words, with its code and what it is about beside them. */
+  const asRefusal =
+    (request: FastifyRequest) =>
+    async (error: unknown): Promise<never> => {
+      if (!(error instanceof BooksRefused)) throw error;
+      const details = { reason: error.reason, ...error.detail };
+      const said = (await wordsOf(request)).refused(error.reason, error.detail);
+      if (error.how === 'missing') throw new NotFoundError(said, details);
+      if (error.how === 'now') throw new ConflictError(said, 'CONFLICT', details);
+      throw new ValidationFailedError(said, details);
+    };
+
   /** A person who may see the books. Nobody else learns that there are any. */
   async function reader(request: FastifyRequest): Promise<void> {
     if (request.apiKeyPrincipal != null) throw new ForbiddenError('The books are for a signed-in person, never for an API key.', 'FORBIDDEN', { reason: 'api-key' });
@@ -197,7 +207,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
 
     app.get('/books/accounts/:id/companies', { preHandler: app.requireAuth, schema: { params: byId, response: { 200: z.object({ companies: z.array(z.object({ id: z.string(), name: z.string(), country: z.string().nullable(), currency: z.string().nullable() })) }) } } }, async (request) => {
       await manager(request);
-      return { companies: [...(await desk.companies(request.params.id).catch(asRefusal))] };
+      return { companies: [...(await desk.companies(request.params.id).catch(asRefusal(request)))] };
     });
 
     app.post(
@@ -205,7 +215,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       { preHandler: app.requireAuth, config: write, schema: { body: z.union([z.object({ accountId: byId.shape.id, company: outsideId, name: z.string().min(1).max(256), startDay: day }).strict(), z.object({ addOn: z.string().min(1).max(64), company: outsideId, startDay: day, /** The list the person was shown. */ customer: z.array(customerField).max(5).default([]) }).strict()]), response: { 200: z.object({ id: z.string(), startDay: z.string() }) } } },
       async (request) => {
         const by = await manager(request);
-        const channel = await ('addOn' in request.body ? desk.pinFile(request.body, by) : desk.pin(request.body, by)).catch(asRefusal);
+        const channel = await ('addOn' in request.body ? desk.pinFile(request.body, by) : desk.pin(request.body, by)).catch(asRefusal(request));
         await record(request, 'company-opened', { company: channel.remoteName, startDay: channel.startDay });
         return { id: channel.id, startDay: channel.startDay };
       },
@@ -213,28 +223,28 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
 
     app.post('/books/company/:id/close', { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ anyway: z.boolean().optional() }).strict().nullish(), response: { 200: ok } } }, async (request) => {
       await manager(request);
-      await desk.close(request.params.id, request.body?.anyway === true).catch(asRefusal);
+      await desk.close(request.params.id, request.body?.anyway === true).catch(asRefusal(request));
       await record(request, 'company-closed', { company: request.params.id });
       return { ok: true as const };
     });
 
     app.put('/books/company/:id/start-day', { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ startDay: day }).strict(), response: { 200: ok } } }, async (request) => {
       await manager(request);
-      await desk.startOn(request.params.id, request.body.startDay).catch(asRefusal);
+      await desk.startOn(request.params.id, request.body.startDay).catch(asRefusal(request));
       await record(request, 'start-day-set', { company: request.params.id, startDay: request.body.startDay });
       return { ok: true as const };
     });
 
     app.post('/books/company/:id/pause', { preHandler: app.requireAuth, config: write, schema: { params: byId, response: { 200: ok } } }, async (request) => {
       await manager(request);
-      await desk.pause(request.params.id).catch(asRefusal);
+      await desk.pause(request.params.id).catch(asRefusal(request));
       await record(request, 'paused', { company: request.params.id });
       return { ok: true as const };
     });
 
     app.post('/books/company/:id/go-on', { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ hold: z.enum(OUTSIDE_PERSON_HOLDS) }).strict(), response: { 200: ok } } }, async (request) => {
       await manager(request);
-      await desk.release(request.params.id, request.body.hold as OutsideHold).catch(asRefusal);
+      await desk.release(request.params.id, request.body.hold as OutsideHold).catch(asRefusal(request));
       await record(request, 'went-on', { company: request.params.id, hold: request.body.hold });
       return { ok: true as const };
     });
@@ -257,7 +267,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       },
       async (request) => {
         await manager(request);
-        const { accounts, taxCodes } = await desk.lists(request.params.id).catch(asRefusal);
+        const { accounts, taxCodes } = await desk.lists(request.params.id).catch(asRefusal(request));
         return { accounts: [...accounts], taxCodes: [...taxCodes] };
       },
     );
@@ -267,7 +277,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       { preHandler: app.requireAuth, schema: { params: byId, response: { 200: z.object({ lines: z.array(z.object({ line: z.string(), group: z.string(), taxed: z.boolean(), rateBp: z.number().nullable(), words, account: z.string().nullable(), taxCode: z.string().nullable() })) }) } } },
       async (request) => {
         await reader(request);
-        return { lines: await desk.lines(request.params.id).catch(asRefusal) };
+        return { lines: await desk.lines(request.params.id).catch(asRefusal(request)) };
       },
     );
 
@@ -276,7 +286,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ lines: z.array(z.object({ line: word, account: outsideId.nullable(), taxCode: outsideId.nullable() }).strict()).min(1).max(200) }).strict(), response: { 200: ok } } },
       async (request) => {
         const by = await manager(request);
-        await desk.match(request.params.id, request.body.lines, by).catch(asRefusal);
+        await desk.match(request.params.id, request.body.lines, by).catch(asRefusal(request));
         await record(request, 'matched', { company: request.params.id, lines: request.body.lines });
         return { ok: true as const };
       },
@@ -288,7 +298,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       async (request) => {
         const by = await manager(request);
         const { id, rule } = request.params;
-        await desk.turn(id, { rule, ...request.body }, by).catch(asRefusal);
+        await desk.turn(id, { rule, ...request.body }, by).catch(asRefusal(request));
         await record(request, 'switched', { company: id, rule, ...request.body });
         return { ok: true as const };
       },
@@ -300,7 +310,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       async (request) => {
         const by = await manager(request);
         const { id, question } = request.params;
-        await desk.answer(id, { question, ...request.body }, by).catch(asRefusal);
+        await desk.answer(id, { question, ...request.body }, by).catch(asRefusal(request));
         await record(request, 'answered', { company: id, question, ...request.body });
         return { ok: true as const };
       },
@@ -314,9 +324,10 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       async (request) => {
         await reader(request);
         const { list, after, limit } = request.query;
-        const found = await desk.list(request.params.id, { list, after: after === undefined ? null : { day: after.slice(0, 10), id: after.slice(11) }, limit }).catch(asRefusal);
+        const found = await desk.list(request.params.id, { list, after: after === undefined ? null : { day: after.slice(0, 10), id: after.slice(11) }, limit }).catch(asRefusal(request));
+        const words = await wordsOf(request);
         const last = found.at(-1);
-        return { entries: found.map(outOf), after: last === undefined || found.length < limit ? null : `${last.day}_${last.id}` };
+        return { entries: found.map((one) => outOf(one, words)), after: last === undefined || found.length < limit ? null : `${last.day}_${last.id}` };
       },
     );
 
@@ -325,7 +336,9 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ from: day, to: day }), response: { 200: z.object({ apps: z.array(proofOut) }) } } },
       async (request) => {
         await reader(request);
-        return { apps: (await desk.proof(request.params.id, request.query).catch(asRefusal)).map((one) => ({ ...one, differ: [...one.differ], waiting: [...one.waiting], apart: [...one.apart], open: [...one.open], tried: [...one.tried] })) };
+        const words = await wordsOf(request);
+        const said = (rows: readonly ProvedRow[]) => rows.map((one) => ({ ...one, say: words.why(one.why) }));
+        return { apps: (await desk.proof(request.params.id, request.query).catch(asRefusal(request))).map((one) => ({ ...one, differ: said(one.differ), waiting: said(one.waiting), apart: said(one.apart), open: said(one.open), tried: said(one.tried) })) };
       },
     );
 
@@ -333,7 +346,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
 
     app.get('/books/company/:id/files', { preHandler: app.requireAuth, schema: { params: byId, response: { 200: z.object({ files: z.array(fileOut) }) } } }, async (request) => {
       await reader(request);
-      return { files: (await desk.files(request.params.id).catch(asRefusal)).map(fileOutOf) };
+      return { files: (await desk.files(request.params.id).catch(asRefusal(request))).map(fileOutOf) };
     });
 
     app.post(
@@ -342,7 +355,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       async (request) => {
         const by = await manager(request);
         const { month, anyway } = request.body;
-        const made = await desk.makeFiles(request.params.id, month, anyway === true, by).catch(asRefusal);
+        const made = await desk.makeFiles(request.params.id, month, anyway === true, by).catch(asRefusal(request));
         await record(request, 'files-made', { company: request.params.id, month, ...made });
         return made;
       },
@@ -350,28 +363,29 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
 
     app.get('/books/files/:id', { preHandler: app.requireAuth, schema: { params: byId } }, async (request, reply) => {
       await reader(request);
-      const file = await desk.file(request.params.id).catch(asRefusal);
+      const file = await desk.file(request.params.id).catch(asRefusal(request));
       return reply.header('content-type', 'application/octet-stream').header('content-disposition', `attachment; filename="${file.name}"`).header('x-content-type-options', 'nosniff').header('cache-control', 'no-store').send(file.bytes);
     });
 
     app.post('/books/files/:id/handed', { preHandler: app.requireAuth, config: write, schema: { params: byId, response: { 200: ok } } }, async (request) => {
       const by = await manager(request);
-      const file = await desk.handed(request.params.id, by).catch(asRefusal);
+      const file = await desk.handed(request.params.id, by).catch(asRefusal(request));
       await record(request, 'file-handed', { file: file.id, name: file.name });
       return { ok: true as const };
     });
 
     app.get('/books/entries/:id', { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ asDay: day.optional() }), response: { 200: entryReply } } }, async (request) => {
       await reader(request);
-      const { send, parts, approvedBy, settledBy, now } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal);
+      const { send, parts, approvedBy, settledBy, now } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
       const rows = parts.map(({ connectionId, tableName, rowKey, aspect }) => ({ connectionId, tableName, rowKey, aspect }));
-      const entry = { entry: outOf(send), approvedBy, settledBy, rows };
+      const words = await wordsOf(request);
+      const entry = { entry: outOf(send, words), approvedBy, settledBy, rows };
       if (now === null) return { ...entry, now };
       if (now.ok) {
         const doc = now.document;
         return { ...entry, now: { ok: true as const, seen: now.seen ?? '', about: now.about, never: now.never, lookOnly: now.lookOnly, document: doc === null ? null : { ...doc, party: doc.party?.name ?? null, lines: [...doc.lines], money: [...doc.money] } } };
       }
-      return { ...entry, now: now.why === 'stuck' ? { ...now, rows: [...now.rows] } : { ...now, about: null, code: null, part: null, ref: null, rows: [] } };
+      return { ...entry, now: now.why === 'stuck' ? { ...now, rows: [...now.rows], say: words.stuck(now, now.about.number, now.rows) } : { ...now, about: null, code: null, part: null, ref: null, rows: [], say: null } };
     });
 
     app.post(
@@ -379,7 +393,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ /** What the person was shown. */ seen: z.string().regex(/^[0-9a-f]{64}$/), asDay: day.nullable().optional() }).strict(), response: { 200: ok } } },
       async (request) => {
         const by = await manager(request);
-        const send = await desk.send(request.params.id, request.body.seen, by, request.body.asDay).catch(asRefusal);
+        const send = await desk.send(request.params.id, request.body.seen, by, request.body.asDay).catch(asRefusal(request));
         await record(request, 'approved', { ...entryOf(send), ...(request.body.asDay == null ? {} : { asDay: request.body.asDay }) });
         return { ok: true as const };
       },
@@ -387,7 +401,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
 
     app.post('/books/entries/:id/leave-out', { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ reason }).strict(), response: { 200: ok } } }, async (request) => {
       const by = await manager(request);
-      const send = await desk.leaveOut(request.params.id, request.body.reason, by).catch(asRefusal);
+      const send = await desk.leaveOut(request.params.id, request.body.reason, by).catch(asRefusal(request));
       await record(request, 'left-out', { ...entryOf(send), reason: request.body.reason });
       return { ok: true as const };
     });
@@ -397,7 +411,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ rows: z.array(row.strict()).min(1).max(100), reason }).strict(), response: { 200: ok } } },
       async (request) => {
         const by = await manager(request);
-        const send = await desk.without(request.params.id, request.body.rows, request.body.reason, by).catch(asRefusal);
+        const send = await desk.without(request.params.id, request.body.rows, request.body.reason, by).catch(asRefusal(request));
         await record(request, 'rows-taken-out', { ...entryOf(send), ...request.body });
         return { ok: true as const };
       },
@@ -411,7 +425,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
     ] as const) {
       app.post(`/books/entries/:id/${path}`, { preHandler: app.requireAuth, config: write, schema: { params: byId, response: { 200: ok } } }, async (request) => {
         const by = await manager(request);
-        const send = await desk[verb](request.params.id, by).catch(asRefusal);
+        const send = await desk[verb](request.params.id, by).catch(asRefusal(request));
         await record(request, action, entryOf(send));
         return { ok: true as const };
       });

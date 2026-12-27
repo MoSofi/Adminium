@@ -15,7 +15,9 @@ import type { NotificationPublisher } from '../notifications/notify.js';
 import { createOutsideSends } from '../outside-sends/service.js';
 import type { PayableSources } from '../payments/payables.js';
 import { SIGNED_IN, createBooksDesk, whoOf } from './desk.js';
+import { translatorFor } from '../i18n/server-i18n.js';
 import { createBooksFiles } from './file.js';
+import { booksWords } from './words.js';
 import { BOOKS_CHANNEL, createBooksKind, type BooksWishes } from './kind.js';
 import { sampleRowsAmong } from './moved.js';
 import { tellBooks, tellBooksAsk, tellBooksPerson } from './notices.js';
@@ -107,6 +109,8 @@ export function createBooks(wiring: BooksWiring) {
     sends,
     desk,
     demo,
+    /** The words of the books in this person's language. */
+    wordsFor: async (userId: string | null) => booksWords(await translatorFor(meta, userId)),
 
     /**
      * Somebody signed in for the books. The open line of that add-on goes on

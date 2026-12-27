@@ -91,6 +91,158 @@
     "status": "mt",
     "srcHash": "8fadafaf6bd3"
   },
+  "addOns.books.check.currency": {
+    "status": "mt",
+    "srcHash": "e4aab9b26763"
+  },
+  "addOns.books.check.dayPayments": {
+    "status": "mt",
+    "srcHash": "7f38561bb046"
+  },
+  "addOns.books.check.daySales": {
+    "status": "mt",
+    "srcHash": "0d99758ecee1"
+  },
+  "addOns.books.check.daySides": {
+    "status": "mt",
+    "srcHash": "00ead8c0ffae"
+  },
+  "addOns.books.check.invoiceLines": {
+    "status": "mt",
+    "srcHash": "585012bc8df3"
+  },
+  "addOns.books.check.invoiceTotal": {
+    "status": "mt",
+    "srcHash": "f2b428a1f764"
+  },
+  "addOns.books.check.orderPaid": {
+    "status": "mt",
+    "srcHash": "49619d5799c9"
+  },
+  "addOns.books.check.orderState": {
+    "status": "mt",
+    "srcHash": "0a0412a86a5f"
+  },
+  "addOns.books.check.orderTotal": {
+    "status": "mt",
+    "srcHash": "893962485541"
+  },
+  "addOns.books.check.party": {
+    "status": "mt",
+    "srcHash": "d2350b66855d"
+  },
+  "addOns.books.check.sample": {
+    "status": "mt",
+    "srcHash": "7af6436fcb5e"
+  },
+  "addOns.books.check.someOrders": {
+    "status": "mt",
+    "srcHash": "e0118a1d1cb8"
+  },
+  "addOns.books.customer.address": {
+    "status": "mt",
+    "srcHash": "c662180230ca"
+  },
+  "addOns.books.customer.country": {
+    "status": "mt",
+    "srcHash": "8e68b3e5af63"
+  },
+  "addOns.books.customer.email": {
+    "status": "mt",
+    "srcHash": "3496eb3dc150"
+  },
+  "addOns.books.customer.name": {
+    "status": "mt",
+    "srcHash": "6ae999552a0d"
+  },
+  "addOns.books.customer.taxNumber": {
+    "status": "mt",
+    "srcHash": "e4bd42b45964"
+  },
+  "addOns.books.leftOut.beforeStart": {
+    "status": "mt",
+    "srcHash": "ed6e05aecb91"
+  },
+  "addOns.books.leftOut.gone": {
+    "status": "mt",
+    "srcHash": "83541b1bd2b6"
+  },
+  "addOns.books.leftOut.less": {
+    "status": "mt",
+    "srcHash": "96890e4fbfde"
+  },
+  "addOns.books.leftOut.nothing": {
+    "status": "mt",
+    "srcHash": "7b64db26264b"
+  },
+  "addOns.books.leftOut.opening": {
+    "status": "mt",
+    "srcHash": "359dad28dd99"
+  },
+  "addOns.books.line.atRate": {
+    "status": "mt",
+    "srcHash": "5cd5c3091a5b"
+  },
+  "addOns.books.line.card": {
+    "status": "mt",
+    "srcHash": "4d4ce73b1566"
+  },
+  "addOns.books.line.cards": {
+    "status": "mt",
+    "srcHash": "b65882d35eb5"
+  },
+  "addOns.books.line.cash": {
+    "status": "mt",
+    "srcHash": "758ec54e430e"
+  },
+  "addOns.books.line.delivery": {
+    "status": "mt",
+    "srcHash": "9631af52c66f"
+  },
+  "addOns.books.line.exempt": {
+    "status": "mt",
+    "srcHash": "0c0696eb1b64"
+  },
+  "addOns.books.line.memberships": {
+    "status": "mt",
+    "srcHash": "e351fc50739c"
+  },
+  "addOns.books.line.online": {
+    "status": "mt",
+    "srcHash": "6ff21573896a"
+  },
+  "addOns.books.line.open": {
+    "status": "mt",
+    "srcHash": "da8ffa22cb1d"
+  },
+  "addOns.books.line.over": {
+    "status": "mt",
+    "srcHash": "88b1329a5e7c"
+  },
+  "addOns.books.line.packs": {
+    "status": "mt",
+    "srcHash": "db866831c3d0"
+  },
+  "addOns.books.line.reverseCharge": {
+    "status": "mt",
+    "srcHash": "99ab7c78ef7d"
+  },
+  "addOns.books.line.rounding": {
+    "status": "mt",
+    "srcHash": "905cc3792492"
+  },
+  "addOns.books.line.sales": {
+    "status": "mt",
+    "srcHash": "d0edfb6e8c55"
+  },
+  "addOns.books.line.tips": {
+    "status": "mt",
+    "srcHash": "4cf1b54b003a"
+  },
+  "addOns.books.line.transfer": {
+    "status": "mt",
+    "srcHash": "ff1d79c5055b"
+  },
   "addOns.books.notice.asksBody": {
     "status": "mt",
     "srcHash": "ed514e3a0af3"
@@ -214,6 +366,282 @@
   "addOns.books.notice.unsureTitle": {
     "status": "mt",
     "srcHash": "af2834c3789a"
+  },
+  "addOns.books.refused.badDay": {
+    "status": "mt",
+    "srcHash": "3946069ef664"
+  },
+  "addOns.books.refused.beforeStart": {
+    "status": "mt",
+    "srcHash": "ae9d7618028f"
+  },
+  "addOns.books.refused.busy": {
+    "status": "mt",
+    "srcHash": "8c3230a931a6"
+  },
+  "addOns.books.refused.cannot": {
+    "status": "mt",
+    "srcHash": "37fb3b95f527"
+  },
+  "addOns.books.refused.cardsWent": {
+    "status": "mt",
+    "srcHash": "c8cbfa9a677e"
+  },
+  "addOns.books.refused.changed": {
+    "status": "mt",
+    "srcHash": "c38df4bf774c"
+  },
+  "addOns.books.refused.closed": {
+    "status": "mt",
+    "srcHash": "2c0a307716ae"
+  },
+  "addOns.books.refused.customerFields": {
+    "status": "mt",
+    "srcHash": "ff1df530d5a1"
+  },
+  "addOns.books.refused.customerFieldsNone": {
+    "status": "mt",
+    "srcHash": "bae43cf2f73b"
+  },
+  "addOns.books.refused.down": {
+    "status": "mt",
+    "srcHash": "768dc538d4db"
+  },
+  "addOns.books.refused.endsByItself": {
+    "status": "mt",
+    "srcHash": "e0b47d6f229c"
+  },
+  "addOns.books.refused.gone": {
+    "status": "mt",
+    "srcHash": "a0f10aad2285"
+  },
+  "addOns.books.refused.handedAlready": {
+    "status": "mt",
+    "srcHash": "890b334cadd3"
+  },
+  "addOns.books.refused.held": {
+    "status": "mt",
+    "srcHash": "e29346f42ad2"
+  },
+  "addOns.books.refused.monthNotIn": {
+    "status": "mt",
+    "srcHash": "5e7b0db724fb"
+  },
+  "addOns.books.refused.monthNotOver": {
+    "status": "mt",
+    "srcHash": "43dd794f005a"
+  },
+  "addOns.books.refused.nameDiffers": {
+    "status": "mt",
+    "srcHash": "4d8e2fe7c60c"
+  },
+  "addOns.books.refused.needsAnswer": {
+    "status": "mt",
+    "srcHash": "1003930313be"
+  },
+  "addOns.books.refused.noAccount": {
+    "status": "mt",
+    "srcHash": "5e42178ed7b0"
+  },
+  "addOns.books.refused.noAnswerYet": {
+    "status": "mt",
+    "srcHash": "0d4f3cd84048"
+  },
+  "addOns.books.refused.noFileMade": {
+    "status": "mt",
+    "srcHash": "ef76a61c134f"
+  },
+  "addOns.books.refused.noRate": {
+    "status": "mt",
+    "srcHash": "81931840d5eb"
+  },
+  "addOns.books.refused.noReason": {
+    "status": "mt",
+    "srcHash": "7a583d984331"
+  },
+  "addOns.books.refused.noSuchAccount": {
+    "status": "mt",
+    "srcHash": "22903578d15c"
+  },
+  "addOns.books.refused.noSuchTaxCode": {
+    "status": "mt",
+    "srcHash": "1ff3283db78f"
+  },
+  "addOns.books.refused.noTaxHere": {
+    "status": "mt",
+    "srcHash": "14176dcaabf0"
+  },
+  "addOns.books.refused.noTestPayment": {
+    "status": "mt",
+    "srcHash": "032424406c8d"
+  },
+  "addOns.books.refused.notByFile": {
+    "status": "mt",
+    "srcHash": "5e55fdd2a8aa"
+  },
+  "addOns.books.refused.notClosed": {
+    "status": "mt",
+    "srcHash": "6e10bf333ca0"
+  },
+  "addOns.books.refused.nothingToWrite": {
+    "status": "mt",
+    "srcHash": "64d11cc54346"
+  },
+  "addOns.books.refused.openProblems": {
+    "status": "mt",
+    "srcHash": "775d08dcdc69"
+  },
+  "addOns.books.refused.otherCompanyOpen": {
+    "status": "mt",
+    "srcHash": "10e46a929c15"
+  },
+  "addOns.books.refused.otherRate": {
+    "status": "mt",
+    "srcHash": "be337aae9b70"
+  },
+  "addOns.books.refused.settings": {
+    "status": "mt",
+    "srcHash": "9854797dca0b"
+  },
+  "addOns.books.refused.stuck": {
+    "status": "mt",
+    "srcHash": "513cc9947d38"
+  },
+  "addOns.books.refused.wentAlready": {
+    "status": "mt",
+    "srcHash": "5632ed845c86"
+  },
+  "addOns.books.stuck.baseMissing": {
+    "status": "mt",
+    "srcHash": "68c17c745a3a"
+  },
+  "addOns.books.stuck.changedSince": {
+    "status": "mt",
+    "srcHash": "da5f3ac886d5"
+  },
+  "addOns.books.stuck.differs": {
+    "status": "mt",
+    "srcHash": "54528add27d7"
+  },
+  "addOns.books.stuck.noAnswer": {
+    "status": "mt",
+    "srcHash": "7712b8af07e7"
+  },
+  "addOns.books.stuck.noMatch": {
+    "status": "mt",
+    "srcHash": "12df987325c4"
+  },
+  "addOns.books.stuck.noNumber": {
+    "status": "mt",
+    "srcHash": "2e815c7c049a"
+  },
+  "addOns.books.stuck.notInFile": {
+    "status": "mt",
+    "srcHash": "b5b748d70509"
+  },
+  "addOns.books.stuck.notMatched": {
+    "status": "mt",
+    "srcHash": "03bc0ae05559"
+  },
+  "addOns.books.stuck.notThere": {
+    "status": "mt",
+    "srcHash": "9d6b6cabe43a"
+  },
+  "addOns.books.stuck.numberUsed": {
+    "status": "mt",
+    "srcHash": "d858f9d0ebb8"
+  },
+  "addOns.books.stuck.refused": {
+    "status": "mt",
+    "srcHash": "b69b986db92e"
+  },
+  "addOns.books.stuck.rowTaken": {
+    "status": "mt",
+    "srcHash": "cff6ebc1a438"
+  },
+  "addOns.books.stuck.sums": {
+    "status": "mt",
+    "srcHash": "7ffe9daed60d"
+  },
+  "addOns.books.stuck.targetMissing": {
+    "status": "mt",
+    "srcHash": "4188819f12b3"
+  },
+  "addOns.books.stuck.tooLong": {
+    "status": "mt",
+    "srcHash": "339181ec4ba6"
+  },
+  "addOns.books.stuck.twice": {
+    "status": "mt",
+    "srcHash": "5aa21b9196f9"
+  },
+  "addOns.books.stuck.void": {
+    "status": "mt",
+    "srcHash": "a03a4411aad0"
+  },
+  "addOns.books.stuck.zeroDay": {
+    "status": "mt",
+    "srcHash": "c7bd1d746676"
+  },
+  "addOns.books.why.changed": {
+    "status": "mt",
+    "srcHash": "23c8fbd84ea3"
+  },
+  "addOns.books.why.closedMonth": {
+    "status": "mt",
+    "srcHash": "6908fbc9ed9d"
+  },
+  "addOns.books.why.correctionsOff": {
+    "status": "mt",
+    "srcHash": "85933ff57391"
+  },
+  "addOns.books.why.dayNotOver": {
+    "status": "mt",
+    "srcHash": "e58b4233ee5b"
+  },
+  "addOns.books.why.leftOut": {
+    "status": "mt",
+    "srcHash": "5e42292e1f1f"
+  },
+  "addOns.books.why.needsYes": {
+    "status": "mt",
+    "srcHash": "cedcf1b70cec"
+  },
+  "addOns.books.why.needsYou": {
+    "status": "mt",
+    "srcHash": "b467e5138e05"
+  },
+  "addOns.books.why.nextDay": {
+    "status": "mt",
+    "srcHash": "9531bfd0c34e"
+  },
+  "addOns.books.why.nextLook": {
+    "status": "mt",
+    "srcHash": "14850c506193"
+  },
+  "addOns.books.why.onItsWay": {
+    "status": "mt",
+    "srcHash": "838f74cb6667"
+  },
+  "addOns.books.why.open": {
+    "status": "mt",
+    "srcHash": "793fc3c5f9e3"
+  },
+  "addOns.books.why.rowGone": {
+    "status": "mt",
+    "srcHash": "cfb3df6db805"
+  },
+  "addOns.books.why.sample": {
+    "status": "mt",
+    "srcHash": "5f1c3edff5d3"
+  },
+  "addOns.books.why.testPayment": {
+    "status": "mt",
+    "srcHash": "d949825a882e"
+  },
+  "addOns.books.why.tooOld": {
+    "status": "mt",
+    "srcHash": "914cfa53dd45"
   },
   "addOns.crashed.body": {
     "status": "mt",
