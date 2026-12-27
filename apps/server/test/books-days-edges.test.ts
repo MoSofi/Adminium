@@ -331,11 +331,23 @@ for (const [dialect, available] of LEGS) {
         await days(shop, '2026-03-06', 1);
         expect(await shop.allBooked()).toEqual({ 'sales.1900': [10_000, 1900], 'm.cash': 11_900 });
         const [then] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
-        expect([then!.tried.map((one) => one.label), then!.differ, then!.waiting, then!.open]).toEqual([['TRY-1'], [], [], []]);
+        expect([then!.equal, then!.tried.map((one) => one.label), then!.differ, then!.waiting, then!.open]).toEqual([false, ['TRY-1'], [], [], []]);
       } finally {
         await shop.close();
       }
     });
+
+    it('money taken at the door makes a sale of an order that a payment was tried on, and the try stays owed', using('2026-03-02', async (shop) => {
+      const at = '2026-03-02T12:00:00.000Z';
+      const order = await shop.put('pickups', { number: 'P1', status: 'placed', net: '100.00', tax: '19.00', total: '119.00', paid: '50.00', tax_rate: '19' });
+      await paidOnline(shop, { orders: 'pickups', order, payments: 'kitchen_payments' }, { amount: '50.00', paid_at: at }, 'test');
+      await shop.set('pickups', order, { status: 'picked_up', picked_up_at: at, rest_taken: '69.00', rest_paid_by: 'cash' });
+      await days(shop, '2026-03-03', 2);
+      const booked = await shop.allBooked();
+      expect([booked['sales.1900'], booked['m.cash'], openOf(booked)]).toEqual([[10_000, 1900], 6900, -5000]);
+      const [proof] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
+      expect([proof!.equal, proof!.tried, proof!.open.map((one) => one.label)]).toEqual([true, [], ['P1']]);
+    }));
 
     it('a sale or a payment without a date is named until somebody enters it, and then goes once', using('2026-03-02', async (shop) => {
       const sale = await ticket(shop, 'N1', '2026-03-03T10:00:00.000Z', { closed_at: null }, { paid_at: null });
