@@ -53,6 +53,7 @@ export default {
   "deadTitle": "Dette link virker ikke længere",
   "deadBody": "Det er måske allerede brugt eller over 7 dage gammelt. Intet er ændret. Bed den, der sendte det, om et nyt.",
   "nothingBody": "Login kunne ikke gøres færdigt, så din kalender er uændret. Prøv igen fra denne side.",
+  "back": "Tilbage til Adminium",
   "books": {
     "title": "Forbind regnskabet for {business}",
     "titleReconnect": "Log ind igen til regnskabet for {business}",
@@ -66,6 +67,13 @@ export default {
     "denied": "Du gav ikke adgang på siden hos {provider}, så intet blev forbundet, og dit regnskab er uændret.",
     "partial": "{business} har brug for alle felter på siden hos {provider}, ellers ville poster mangle, uden at nogen så det. Intet blev forbundet.",
     "other": "Der er allerede forbundet en anden konto her. Bed {who} om at afbryde den først.",
-    "nothing": "Login kunne ikke gøres færdigt, så intet blev forbundet. Prøv igen fra denne side."
+    "nothing": "Login kunne ikke gøres færdigt, så intet blev forbundet. Prøv igen fra denne side.",
+    "titleOwn": "Forbind dit regnskab",
+    "titleReconnectOwn": "Log ind igen til dit regnskab",
+    "will1Own": "Dine fakturaer og dagens omsætning kan gå til din {account}-konto. Intet sendes, før du slår det til i Adminium.",
+    "doneTitleOwn": "Færdig – dit regnskab er forbundet med {provider}.",
+    "setupTitle": "{provider} tog ikke imod denne servers nøgler",
+    "setupBody": "Klient-id’et eller hemmeligheden, der er gemt her, er forkert eller udløbet. Der er ikke noget galt med dit login. Indtast en ny hemmelighed i guiden, og log så ind igen.",
+    "openGuide": "Åbn guiden"
   }
 } as const;

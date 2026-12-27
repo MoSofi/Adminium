@@ -152,7 +152,8 @@
       "void": "{number} bylo v účetnictví stornováno. Obnovte ho tam, nebo ho tady vynechte.",
       "numberUsed": "Číslo {number} patří v účetnictví k něčemu jinému. Změňte jedno z nich, nebo tady řekněte, že je to totéž.",
       "notInFile": "Do souboru se {number} nedá zapsat. Upravte záznam v aplikaci, nebo ho zadejte ručně a tady vynechte.",
-      "sums": "Částky u {number} nesouhlasí, takže se nic neodeslalo. Zkontrolujte položky a platby v aplikaci."
+      "sums": "Částky u {number} nesouhlasí, takže se nic neodeslalo. Zkontrolujte položky a platby v aplikaci.",
+      "planLimit": "Váš tarif u účetní služby jich teď víc nedovoluje, takže {number} nepřijala. Přejděte tam na větší tarif nebo počkejte na další měsíc a odešlete záznam znovu. Nebo ho tam zadejte ručně a tady vynechte."
     },
     "check": {
       "someOrders": "Jedna nebo více objednávek",

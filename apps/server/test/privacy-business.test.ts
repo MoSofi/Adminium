@@ -7,12 +7,12 @@
  * and the mail door read the same name; the marketing footer's postal
  * address is the setting, and none while it is not set.
  */
-import { paymentSettingsRepo, settingsRepo, type MetaDb } from '@adminium/meta';
+import { legalTextsRepo, manifestsRepo, paymentSettingsRepo, settingsRepo, type MetaDb } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { businessNameOf, postalAddressOf } from '../src/email/sender/marketing-settings.js';
 import { shopFace } from '../src/payments/emails.js';
-import { businessName, pickBusinessName, PAY_PAGE_SETTINGS_DOC, privacyNoticeOf, privacyNoticeReady } from '../src/privacy/business.js';
+import { businessName, ownBusinessName, pickBusinessName, PAY_PAGE_SETTINGS_DOC, privacyNoticeOf, privacyNoticeReady } from '../src/privacy/business.js';
 import { PAY_PAGE_DOC, payPageSchema } from '../src/routes/payments/ways.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
@@ -75,6 +75,38 @@ for (const engine of META_ENGINES) {
       // A pay page still named after the software counts as unnamed.
       await page('Adminium');
       expect(await businessName(meta)).toBe('Meridian Workplace Ltd');
+    });
+
+    it('its own people never read an address like localhost as a name', async () => {
+      const settings = settingsRepo(meta);
+      await page('Adminium');
+      const kept = await Promise.all([settings.get('branding.appName'), settings.get('privacy.businessName')]);
+      await settings.set('privacy.businessName', null);
+      await settings.set('branding.appName', 'Adminium');
+      const own = (origin: string | null) => ownBusinessName(meta, { origin });
+      expect(await own('http://localhost:4600')).toBe('');
+      expect(await own('http://127.0.0.1:4600')).toBe('');
+      expect(await own(null)).toBe('');
+      expect(await own('https://crm.meridian.example')).toBe('crm.meridian.example');
+
+      // One app that knows the business gives it its name; two that disagree give none.
+      const install = async (manifestKey: string, name: string | null) => {
+        const { row } = await manifestsRepo(meta).install({ manifestKey, version: '1.0.0', kind: 'app', source: 'upload', document: { name: manifestKey } });
+        if (name === null) return;
+        const legal = legalTextsRepo(meta);
+        await legal.ensureInstall({ installId: row.id, appKey: manifestKey, address: manifestKey, connectionId: null });
+        await legal.setIdentity(row.id, { name }, null);
+      };
+      await install('till', null);
+      await install('shop', 'Meridian Shop');
+      expect(await own('http://localhost:4600')).toBe('Meridian Shop');
+      await install('studio', 'Harbour Yoga');
+      expect(await own('http://localhost:4600')).toBe('');
+
+      await settings.set('branding.appName', 'Meridian CRM');
+      expect(await own('http://localhost:4600')).toBe('Meridian CRM');
+      await settings.set('branding.appName', kept[0]);
+      await settings.set('privacy.businessName', kept[1]);
     });
 
     it('reads the postal address and the privacy notice as set, and none while they are not', async () => {

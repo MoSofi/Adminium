@@ -554,6 +554,7 @@ for (const dialect of META_ENGINES) {
     it.each([
       [accountingError('NOT_MATCHED', { part: 'account', ref: 'acc-sales' }), { code: 'not-matched', part: 'account', ref: 'acc-sales' }],
       [accountingError('TARGET_MISSING'), { code: 'target-missing' }],
+      [accountingError('PLAN_LIMIT'), { code: 'plan-limit' }],
       [accountingError('REFUSED'), { code: 'refused' }],
     ])('refused for good (%j): a person is asked, told once, and may try again', async (error, stuck) => {
       const w = await start();
@@ -568,6 +569,50 @@ for (const dialect of META_ENGINES) {
       expect(await w.sends.approve(send.id, (await w.sends.preview(send.id))!.seen!, 'usr')).toBe('done');
       expect(w.queued.at(-1)).toMatchObject({ kind: 'outside-sends.channel', payload: { channelId: w.channel.id, next: false } });
       await w.run();
+      expect(w.books()).toHaveLength(1);
+    });
+
+    it('after a refusal that a person puts right it is another request, and in no other case', async () => {
+      const w = await start();
+      w.app.set('invoice/1', invoice('INV-1'));
+      const turn = async () => (await w.of('1')).keyTurn;
+      // No answer: the same request, however often.
+      w.next({ how: 'lost', saved: false });
+      await w.run();
+      w.pass(7 * HOUR);
+      w.next({ how: 'refuse', error: accountingError('BUSY') });
+      await w.run();
+      w.pass(HOUR);
+      expect(await turn()).toBe(0);
+      // The books say no, and remember it under the key for six minutes.
+      w.matches.set('sales.2000', { account: 'acc-gone', taxCode: 'tax-20' });
+      await w.run();
+      expect(await w.of('1')).toMatchObject({ state: 'needs-you', code: 'not-matched', keyTurn: 1 });
+      // Pressed again without putting it right: refused once more, and counted once more.
+      const press = async () => {
+        const send = await w.of('1');
+        expect(await w.sends.approve(send.id, (await w.sends.preview(send.id))!.seen!, 'usr')).toBe('done');
+        await w.run();
+      };
+      await press();
+      expect(await turn()).toBe(2);
+      w.matches.set('sales.2000', { account: 'acc-sales', taxCode: 'tax-20' });
+      await press();
+      expect(await w.of('1')).toMatchObject({ state: 'sent', keyTurn: 2 });
+      expect(w.books()).toHaveLength(1);
+    });
+
+    it('a closed month that is opened again takes the same entry within the minute', async () => {
+      const w = await start(undefined, { readsClosed: false });
+      w.demo.close(w.company, '2026-03-31');
+      w.app.set('invoice/1', invoice('INV-1'));
+      await w.run();
+      expect(await w.of('1')).toMatchObject({ state: 'closed-month', keyTurn: 1 });
+      w.demo.close(w.company, null);
+      const send = await w.of('1');
+      expect(await w.sends.approve(send.id, (await w.sends.preview(send.id))!.seen!, 'usr')).toBe('done');
+      await w.run();
+      expect(await w.of('1')).toMatchObject({ state: 'sent', keyTurn: 1 });
       expect(w.books()).toHaveLength(1);
     });
 

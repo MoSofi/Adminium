@@ -152,7 +152,8 @@
       "void": "{number} a été annulé dans la comptabilité. Rétablissez-le là-bas, ou écartez-le ici.",
       "numberUsed": "Le numéro {number} désigne autre chose dans la comptabilité. Changez l’un des deux, ou dites ici que c’est la même chose.",
       "notInFile": "Le fichier ne peut pas contenir {number}. Modifiez-le dans l’application, ou saisissez-le à la main et écartez-le ici.",
-      "sums": "Les montants de {number} ne tombent pas juste : rien n’a été envoyé. Vérifiez ses lignes et ses paiements dans l’application."
+      "sums": "Les montants de {number} ne tombent pas juste : rien n’a été envoyé. Vérifiez ses lignes et ses paiements dans l’application.",
+      "planLimit": "Votre abonnement au service de comptabilité n’en permet pas plus pour le moment, {number} n’a donc pas été accepté. Prenez-y une formule plus grande ou attendez le mois prochain, puis renvoyez. Ou saisissez cette écriture là-bas à la main et écartez-la ici."
     },
     "check": {
       "someOrders": "Une ou plusieurs commandes",

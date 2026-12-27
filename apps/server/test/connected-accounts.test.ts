@@ -1043,7 +1043,7 @@ for (const [dialect, reachable] of LEGS) {
     it('an account for the books passes to another person, and the one before is given back', async () => {
       const BOOKS = 'books-solo';
       const base = addOnManifest();
-      const solo = { ...base, key: BOOKS, name: 'Solo Books', addOn: { ...base.addOn, provides: [{ contract: 'accounting-provider', version: 1, server: 'dist/server.js' }], connect: { ...base.addOn.connect, accounts: 'install' } } };
+      const solo = { ...base, key: BOOKS, name: 'Solo Books', addOn: { ...base.addOn, hostApi: 1, pages: [{ ref: 'books-solo-start', title: { key: 'start', fallback: 'Accounting' }, icon: 'landmark', client: 'dist/client.js' }], provides: [{ contract: 'accounting-provider', version: 1, server: 'dist/server.js' }], connect: { ...base.addOn.connect, accounts: 'install' } } };
       const checked = validateManifest(solo);
       expect(checked.ok, JSON.stringify(checked)).toBe(true);
       const manifests = manifestsRepo(h.meta, addOnCredentialCryptoFromSecret(TEST_SECRET));
@@ -1053,7 +1053,7 @@ for (const [dialect, reachable] of LEGS) {
       const signIn = async (subject: string) => {
         const link = await staff('admin', 'POST', `/add-ons/${BOOKS}/connect/accounts/link`);
         const token = tokenOf((link.json() as { url: string }).url);
-        expect((await door('open', { token })).json()).toMatchObject({ about: 'books', calendar: null });
+        expect((await door('open', { token })).json()).toMatchObject({ about: 'books', calendar: null, home: '/add-ons/books-solo/books-solo-start' });
         const begun = await door('start', { token, provider: BOOKS });
         const authorize = new URL((begun.json() as { authorizeUrl: string }).authorizeUrl);
         return finish({ token, state: authorize.searchParams.get('state')!, cookie: (begun.headers['set-cookie'] as string).split(';')[0]! }, { subject });

@@ -184,6 +184,34 @@ describe('coming back from the provider', () => {
 describe('an account for the books', () => {
   const BOOKS = { ...LINK, person: null, address: null, about: 'books', providers: [{ key: 'books-demo', name: 'Demo Books' }] };
 
+  it('leads back to the add-on after connecting', async () => {
+    window.sessionStorage.setItem('adminium-connect-link', TOKEN);
+    replies['open'] = [{ status: 200, body: { ...BOOKS, home: '/add-ons/books-demo/books-demo-start' } }];
+    replies['complete'] = [{ status: 200, body: { outcome: 'connected', address: null, addressDiffers: false, testing: false } }];
+    await draw(`/x/connect/back#state=${'s'.repeat(20)}&code=abc`);
+    await heading(/Done — Lumen Studio is connected/);
+    expect(screen.getByRole('link', { name: 'Back to Adminium' }).getAttribute('href')).toBe('/add-ons/books-demo/books-demo-start');
+  });
+
+  it('leads to the guide when the service refuses the stored secret', async () => {
+    window.sessionStorage.setItem('adminium-connect-link', TOKEN);
+    replies['open'] = [{ status: 200, body: { ...BOOKS, home: '/add-ons/books-demo/books-demo-start' } }];
+    replies['complete'] = [{ status: 200, body: { outcome: 'setup' } }];
+    await draw(`/x/connect/back#state=${'s'.repeat(20)}&code=abc`);
+    await heading(/Demo Books didn’t accept this server’s keys/);
+    expect(screen.getByRole('link', { name: 'Open the guide' }).getAttribute('href')).toBe('/add-ons/books-demo/books-demo-start/guide');
+    expect(document.body.textContent).not.toMatch(/Ask Selma to check/);
+  });
+
+  it('speaks of your books while the business has no name', async () => {
+    replies['open'] = [{ status: 200, body: { ...BOOKS, business: '' } }];
+    await draw(`/x/connect#${TOKEN}`);
+    await heading(/^Connect your books$/);
+    expect(screen.getByText(/until you turn it on in Adminium/)).toBeTruthy();
+    expect(screen.getByText(/Adminium never sees your password/)).toBeTruthy();
+    expect(screen.queryByText(/Sent by/)).toBeNull();
+  });
+
   it('speaks of books, and never of a calendar', async () => {
     replies['open'] = [{ status: 200, body: BOOKS }];
     await draw(`/x/connect#${TOKEN}`);

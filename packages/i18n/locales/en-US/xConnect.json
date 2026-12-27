@@ -43,6 +43,7 @@
   "deadTitle": "This link doesn’t work any more",
   "deadBody": "It may have been used already, or be more than 7 days old. Nothing was changed. Ask whoever sent it for a new one.",
   "nothingBody": "That sign-in couldn’t be finished, so your calendar is unchanged. Try again from this page.",
+  "back": "Back to Adminium",
   "books": {
     "title": "Connect the books of {business}",
     "titleReconnect": "Sign in again for the books of {business}",
@@ -56,6 +57,13 @@
     "denied": "You didn’t allow access on {provider}’s page, so nothing was connected and your books are unchanged.",
     "partial": "{business} needs every box on {provider}’s page, or entries would silently go missing. Nothing was connected.",
     "other": "Another account is connected here already. Ask {who} to disconnect it first.",
-    "nothing": "That sign-in couldn’t be finished, so nothing was connected. Try again from this page."
+    "nothing": "That sign-in couldn’t be finished, so nothing was connected. Try again from this page.",
+    "titleOwn": "Connect your books",
+    "titleReconnectOwn": "Sign in again for your books",
+    "will1Own": "Your invoices and daily takings can go to your {account} account. Nothing is sent until you turn it on in Adminium.",
+    "doneTitleOwn": "Done — your books are connected to {provider}.",
+    "setupTitle": "{provider} didn’t accept this server’s keys",
+    "setupBody": "The client ID or the secret stored here is wrong or has expired. Nothing is wrong with your sign-in. Enter a new secret in the guide, then sign in again.",
+    "openGuide": "Open the guide"
   }
 }

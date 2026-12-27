@@ -144,6 +144,12 @@
   padding-inline: 16px;
 }
 
+.x-connect-back {
+  font-size: 13.5px;
+  color: var(--fg);
+  text-underline-offset: 3px;
+}
+
 .x-connect-sent {
   margin: 0 auto;
   max-width: 520px;

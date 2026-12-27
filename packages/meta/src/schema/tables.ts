@@ -2165,6 +2165,8 @@ export interface AdminiumOutsideSendsTable {
   /** A create was asked for and its end is not known. */
   putAt: Ts | null;
   puts: number;
+  /** How often the place refused to make it (wave 0291). Null: never. */
+  keyTurn: number | null;
   code: string | null;
   part: string | null;
   ref: string | null;

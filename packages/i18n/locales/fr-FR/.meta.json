@@ -583,6 +583,10 @@
     "status": "mt",
     "srcHash": "d858f9d0ebb8"
   },
+  "addOns.books.stuck.planLimit": {
+    "status": "mt",
+    "srcHash": "8f0d8fb326ab"
+  },
   "addOns.books.stuck.refused": {
     "status": "mt",
     "srcHash": "b69b986db92e"
@@ -75383,6 +75387,10 @@
     "status": "mt",
     "srcHash": "9ecaae96accc"
   },
+  "xConnect.back": {
+    "status": "mt",
+    "srcHash": "5bd010d2d0c6"
+  },
   "xConnect.books.denied": {
     "status": "mt",
     "srcHash": "cc174842d8d3"
@@ -75395,9 +75403,17 @@
     "status": "mt",
     "srcHash": "3cfb8e1a48f7"
   },
+  "xConnect.books.doneTitleOwn": {
+    "status": "mt",
+    "srcHash": "95c8ee38e2b3"
+  },
   "xConnect.books.nothing": {
     "status": "mt",
     "srcHash": "d3ed24fa8ad0"
+  },
+  "xConnect.books.openGuide": {
+    "status": "mt",
+    "srcHash": "6a3cb5624076"
   },
   "xConnect.books.other": {
     "status": "mt",
@@ -75407,6 +75423,14 @@
     "status": "mt",
     "srcHash": "6997d433e98b"
   },
+  "xConnect.books.setupBody": {
+    "status": "mt",
+    "srcHash": "18b02796abb4"
+  },
+  "xConnect.books.setupTitle": {
+    "status": "mt",
+    "srcHash": "7d56fcafe3d2"
+  },
   "xConnect.books.title": {
     "status": "mt",
     "srcHash": "5101abff90bd"
@@ -75414,6 +75438,10 @@
   "xConnect.books.titleBy": {
     "status": "mt",
     "srcHash": "3870177c8e2a"
+  },
+  "xConnect.books.titleOwn": {
+    "status": "mt",
+    "srcHash": "a95d84f61d4d"
   },
   "xConnect.books.titleReconnect": {
     "status": "mt",
@@ -75423,9 +75451,17 @@
     "status": "mt",
     "srcHash": "bf6a66b9144c"
   },
+  "xConnect.books.titleReconnectOwn": {
+    "status": "mt",
+    "srcHash": "e445a4589a6b"
+  },
   "xConnect.books.will1": {
     "status": "mt",
     "srcHash": "78019e35d210"
+  },
+  "xConnect.books.will1Own": {
+    "status": "mt",
+    "srcHash": "5f9761f31793"
   },
   "xConnect.books.will2": {
     "status": "mt",

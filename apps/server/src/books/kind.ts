@@ -112,6 +112,8 @@ export function refusalOf(error: AccountingError): Refused {
       return { ok: false, how: 'stuck', code: 'not-matched', part: error.part ?? null, ref: error.ref ?? null };
     case 'TARGET_MISSING':
       return { ok: false, how: 'stuck', code: 'target-missing' };
+    case 'PLAN_LIMIT':
+      return { ok: false, how: 'stuck', code: 'plan-limit' };
     case 'REFUSED':
       return { ok: false, how: 'stuck', code: 'refused' };
   }

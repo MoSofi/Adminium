@@ -19,6 +19,8 @@ export interface ConnectOpened {
   calendar: string | null;
   /** What the account is for. An older server does not say, and has calendars only. */
   about?: 'calendar' | 'books';
+  /** The add-on's first page in the dashboard, for the business's own account. */
+  home?: string | null;
   purpose: 'connect' | 'reconnect';
   providers: { key: string; name: string }[];
   /** The language of the reader's the server offers, which the page is drawn in. */

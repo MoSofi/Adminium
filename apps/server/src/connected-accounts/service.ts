@@ -54,8 +54,11 @@ import type { AddOnHttpClient } from '../add-ons/egress.js';
 import { AddOnOAuthError, exchangeAuthorizationCode } from '../add-ons/oauth.js';
 import { strangerBusiness } from '../forms/view.js';
 import { installOnConnection } from '../installs/resolve.js';
+import type { IdentityDeps } from '../legal/identity.js';
 import type { Reachability } from '../payments/reachability.js';
+import { ownBusinessName } from '../privacy/business.js';
 import { addressDigest } from '../reviews/link.js';
+import { addressKey } from '../surfaces/settings.js';
 import { mailConnected, mailConnectLink, tellClientRefused, tellConnected, tellSecretEnding, type AccountNoticeDeps } from './notices.js';
 import {
   accountSpecOf,
@@ -179,6 +182,8 @@ export interface OpenedLink {
   calendar: string | null;
   /** What the account is for, so the page speaks of that. */
   about: 'calendar' | 'books';
+  /** The add-on's own first page in the dashboard, for the business's own account. Null: whoever signs in here has no business there. */
+  home: string | null;
   providers: { key: string; name: string }[];
 }
 
@@ -202,6 +207,8 @@ export interface ConnectedAccountsDeps {
   /** Whether the outside can reach this server, for a request or with none. */
   reach(forwarded: boolean): Promise<Reachability>;
   notices?: Omit<AccountNoticeDeps, 'meta' | 'secret'>;
+  /** Reads the business's name from an app's own settings. */
+  identity?: Omit<IdentityDeps, 'meta'>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -443,11 +450,14 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
   }
 
   /** What a link opens, while its row is still there and on. */
-  async function resolveLink(link: ConnectLink): Promise<{ person: string | null; address: string | null; appKey: string | null; rule: ConnectedAccountsRule | null; books: boolean; providers: { key: string; name: string; manifestId: string }[] } | null> {
+  async function resolveLink(link: ConnectLink): Promise<{ person: string | null; address: string | null; appKey: string | null; rule: ConnectedAccountsRule | null; books: boolean; home: string | null; providers: { key: string; name: string; manifestId: string }[] } | null> {
     if (link.tableName === INSTALL_ACCOUNT_TABLE) {
       const held = await installOf(link.rowKey);
       if (held === null || !link.providers.includes(held.spec.key)) return null;
-      return { person: null, address: null, appKey: null, rule: null, books: isForBooks(held.manifest), providers: [{ key: held.spec.key, name: providerName(held.manifest), manifestId: link.rowKey }] };
+      const first = held.manifest.addOn.pages?.[0]?.ref;
+      const slug = (await manifests.findById(link.rowKey))?.row.instanceSlug;
+      const home = first === undefined ? null : `/add-ons/${encodeURIComponent(addressKey(held.spec.key, slug))}/${encodeURIComponent(first)}`;
+      return { person: null, address: null, appKey: null, rule: null, books: isForBooks(held.manifest), home, providers: [{ key: held.spec.key, name: providerName(held.manifest), manifestId: link.rowKey }] };
     }
     const table = await tableOf(link.connectionId, link.tableName);
     if (table === null) return null;
@@ -461,7 +471,7 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
       const found = await providerOn(link, table, key);
       if (found !== null) providers.push({ key, name: providerName(found.manifest), manifestId: found.install.row.id });
     }
-    return { person: person.name, address: person.address, appKey: table.appKey, rule: table.rule, books: false, providers };
+    return { person: person.name, address: person.address, appKey: table.appKey, rule: table.rule, books: false, home: null, providers };
   }
 
   /**
@@ -789,16 +799,18 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
       const resolved = await resolveLink(link).catch(() => null);
       if (resolved === null || resolved.providers.length === 0) return null;
       const { business } = await strangerBusiness(meta);
+      const name = resolved.books ? await ownBusinessName(meta, { origin: await deps.publicOrigin(), identity: deps.identity }).catch(() => business.name) : business.name;
       const sender = link.createdBy === null ? null : await usersRepo(meta).findById(link.createdBy).catch(() => null);
       return {
         link,
-        business: business.name,
+        business: name,
         contact: business.email,
         person: resolved.person,
         address: resolved.address,
         sentBy: sender?.name ?? null,
         calendar: resolved.rule === null || calendarNamer === null ? null : await calendarNamer(link).catch(() => null),
         about: resolved.books ? 'books' : 'calendar',
+        home: resolved.home,
         providers: resolved.providers.map(({ key, name }) => ({ key, name })),
       };
     },

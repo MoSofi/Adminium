@@ -142,6 +142,7 @@ export function connectDoorRoutes(deps: ConnectDoorDeps): FastifyPluginAsync {
         sentBy: opened.sentBy,
         calendar: opened.calendar,
         about: opened.about,
+        home: opened.home,
         purpose: opened.link.purpose,
         providers: opened.providers,
         // The language the page is drawn in, with the words people changed for it, and this server's languages.

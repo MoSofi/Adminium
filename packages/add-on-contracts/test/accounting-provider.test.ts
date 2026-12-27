@@ -180,6 +180,18 @@ describe('the demo books', () => {
     expect(backend.documents()).toHaveLength(2);
   });
 
+  it('remembers a refusal under its key too: what was put right meanwhile needs another one', async () => {
+    let at = 0;
+    const backend = createDemoAccountingBackend({ now: () => at });
+    const provider = backend.providerFor(SUBJECT);
+    backend.close(COMPANY, invoice.day);
+    expect(await provider.put(put(invoice))).toEqual(accountingError('CLOSED'));
+    backend.close(COMPANY, null);
+    expect(await provider.put(put(invoice))).toEqual(accountingError('CLOSED'));
+    expect(await provider.put({ ...put(invoice), repeatKey: 'another-key' })).toHaveProperty('saved');
+    expect(backend.documents()).toHaveLength(1);
+  });
+
   it('plays a lost, a silent, a late, a double and a changed answer', async () => {
     const backend = createDemoAccountingBackend();
     const provider = backend.providerFor(SUBJECT);

@@ -23,6 +23,11 @@
  *  - Of the error words only `UNAVAILABLE` may mean "perhaps it was saved".
  *    Every other one promises that nothing was.
  *
+ * ─── THE WAY BACK FROM THE SIGN-IN ──────────────────────────────────────────
+ * After its sign-in the person is led to the add-on's first page. Where the
+ * service refused the client ID or the secret, to `<first page>/guide`: the
+ * page shows its setup guide there, or itself where it has none.
+ *
  * ─── ANSWERS ARE DATA ───────────────────────────────────────────────────────
  * Every answer is parsed with the strict schema below before anyone believes
  * it. A refusal is an {@link AccountingError}, never a throw, and carries no
@@ -53,6 +58,8 @@ export const ACCOUNTING_ERROR_CODES = [
   'NUMBER_TAKEN',
   /** What this document belongs to (`on`) is not there, or takes nothing more. */
   'TARGET_MISSING',
+  /** The subscription the company has there allows no more of these for now: a person takes a larger one, or waits. */
+  'PLAN_LIMIT',
   'REFUSED',
 ] as const;
 export type AccountingErrorCode = (typeof ACCOUNTING_ERROR_CODES)[number];
@@ -200,7 +207,12 @@ export const accountingDocumentSchema = z
     decimals: z.number().int().min(0).max(4),
     /** Null: a day's takings, which name nobody. */
     party: accountingPartySchema.nullable(),
-    /** The books' own id of what a credit, a payment or a refund belongs to. */
+    /**
+     * The books' own id of what this belongs to. Of a credit and of a payment:
+     * the invoice. Of a refund: the payment that is given back where that one
+     * was sent, else the invoice; or a credit note. The id does not say which,
+     * so a provider that needs to know looks it up.
+     */
     on: remoteId.nullable(),
     lines: z.array(accountingLineSchema).max(500),
     /**
@@ -264,7 +276,11 @@ export interface PutInput {
   company: string;
   /** Kept on the document and given back by every read. The same for the same sale, for ever. */
   mark: string;
-  /** The service's own protection against a quick second try: the same for the same content. */
+  /**
+   * The service's own protection against a quick second try: the same for the
+   * same content while no answer came. After a refusal, and once a person has
+   * put something right, it is another one. At most 80 characters.
+   */
   repeatKey: string;
   document: AccountingDocument;
 }

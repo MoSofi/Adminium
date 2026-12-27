@@ -100,6 +100,8 @@ export interface OutsideSend {
   claimUntil: number | null;
   putAt: number | null;
   puts: number;
+  /** How often the place refused to make it: one that goes after that is another request. */
+  keyTurn: number;
   code: string | null;
   part: string | null;
   ref: string | null;
@@ -282,6 +284,7 @@ function sendOf(row: Selectable<AdminiumOutsideSendsTable>): OutsideSend {
     nextAt: Number(row.nextAt),
     claimUntil: num(row.claimUntil),
     putAt: num(row.putAt),
+    keyTurn: row.keyTurn ?? 0,
     sentAt: num(row.sentAt),
     blamed: row.blamed === null ? [] : row.blamed.split('\n'),
     driftAt: num(row.driftAt),
@@ -322,6 +325,7 @@ function newRow({ parts: _parts, as, code, needsId, correctsId, ...rest }: Prepa
     claimUntil: null,
     putAt: null,
     puts: 0,
+    keyTurn: null,
     ...(typeof as === 'object' ? { code: as.code, part: as.part ?? null, ref: as.ref ?? null, blamed: blamedOf(as.names) } : { ...NO_CODE, code: code ?? null }),
     remoteId: null,
     remoteVersion: null,
@@ -1252,9 +1256,11 @@ export function outsideSendsRepo(meta: MetaDb) {
     /** Ends a claim with what came of it. False: the claim was no longer this sender's. */
     async settle(id: string, token: string, from: 'looking' | 'putting', move: OutsideMove, at: number, figures?: OutsideFigures): Promise<boolean> {
       const tried = (move.to === 'approved' && move.tried) || move.to === 'unsure';
+      // The place said no, and made nothing: from here only a person, or other figures, lets it go again.
+      const refused = from === 'putting' && (move.to === 'closed-month' || (move.to === 'needs-you' && move.unknown !== true && move.remoteId == null));
       const done = await db
         .updateTable('adminium_outside_sends')
-        .set((eb) => ({ ...written(move, at), ...figures, ...(tried ? { tries: eb('tries', '+', 1) } : {}), claim: null, claimUntil: null, updatedAt: at }))
+        .set((eb) => ({ ...written(move, at), ...figures, ...(tried ? { tries: eb('tries', '+', 1) } : {}), ...(refused ? { keyTurn: eb(eb.fn.coalesce('keyTurn', eb.lit(0)), '+', 1) } : {}), claim: null, claimUntil: null, updatedAt: at }))
         .where('id', '=', id)
         .where('state', '=', from)
         .where('claim', '=', token)

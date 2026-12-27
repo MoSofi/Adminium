@@ -735,8 +735,14 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       await settle('putting', { to: 'approved', nextAt: now(), tried: false, code: null });
       return 'stop';
     }
+    /*
+     * The same request until there is an answer, so a create whose answer was
+     * lost is made once. After a refusal a person puts something right, and
+     * that is a new one: a place may repeat its old answer to the old request.
+     */
+    const repeatKey = `${send.mark}-${send.bodyHash.slice(0, 24)}${send.keyTurn === 0 ? '' : `-${String(send.keyTurn)}`}`;
     const put = await within(times.putMs, (signal) =>
-      link.put({ kind: send.kind, body: ready.body, on: base?.remoteId ?? null, mark: send.mark, repeatKey: `${send.mark}-${send.bodyHash.slice(0, 24)}` }, signal),
+      link.put({ kind: send.kind, body: ready.body, on: base?.remoteId ?? null, mark: send.mark, repeatKey }, signal),
     );
     if (put.ok) {
       const { saved } = put;

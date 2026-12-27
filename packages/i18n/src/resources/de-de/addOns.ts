@@ -162,7 +162,8 @@ export default {
       "void": "{number} wurde in der Buchhaltung storniert. Holen Sie es dort zurück, oder lassen Sie es hier aus.",
       "numberUsed": "Die Nummer {number} gehört in der Buchhaltung zu etwas anderem. Ändern Sie eine der beiden, oder sagen Sie hier, dass es dasselbe ist.",
       "notInFile": "Die Datei kann {number} nicht aufnehmen. Ändern Sie es in der App, oder tragen Sie es von Hand ein und lassen es hier aus.",
-      "sums": "Die Beträge von {number} gehen nicht auf, deshalb wurde es nicht gesendet. Prüfen Sie Positionen und Zahlungen in der App."
+      "sums": "Die Beträge von {number} gehen nicht auf, deshalb wurde es nicht gesendet. Prüfen Sie Positionen und Zahlungen in der App.",
+      "planLimit": "Ihr Tarif beim Buchhaltungsdienst lässt im Moment nicht mehr davon zu, darum wurde {number} nicht angenommen. Nehmen Sie dort einen größeren oder warten Sie auf den nächsten Monat, und senden Sie dann noch einmal. Oder tragen Sie es dort von Hand ein und lassen es hier aus."
     },
     "check": {
       "someOrders": "Eine oder mehrere Bestellungen",

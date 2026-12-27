@@ -152,7 +152,8 @@
       "void": "{number} blev annulleret i regnskabet. Hent den tilbage dér, eller udelad den her.",
       "numberUsed": "Nummeret {number} hører til noget andet i regnskabet. Ret et af de to, eller sig her, at det er den samme.",
       "notInFile": "Filen kan ikke rumme {number}. Ret posten i appen, eller indtast den i hånden og udelad den her.",
-      "sums": "Beløbene i {number} går ikke op, så den blev ikke sendt. Se linjer og betalinger efter i appen."
+      "sums": "Beløbene i {number} går ikke op, så den blev ikke sendt. Se linjer og betalinger efter i appen.",
+      "planLimit": "Dit abonnement hos regnskabstjenesten tillader ikke flere lige nu, så {number} blev ikke taget imod. Vælg et større abonnement dér, eller vent til næste måned, og send igen. Eller indtast posten dér i hånden og udelad den her."
     },
     "check": {
       "someOrders": "En eller flere ordrer",

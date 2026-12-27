@@ -43,6 +43,7 @@
   "deadTitle": "此链接已失效",
   "deadBody": "它可能已被使用或已超过 7 天。没有任何更改。请向发送者索取新链接。",
   "nothingBody": "无法完成此次登录，您的日历未更改。请在此页面重试。",
+  "back": "返回 Adminium",
   "books": {
     "title": "连接 {business} 的账簿",
     "titleReconnect": "重新登录 {business} 的账簿",
@@ -56,6 +57,13 @@
     "denied": "您没有在 {provider} 的页面上允许访问，因此未建立连接，您的账簿没有变化。",
     "partial": "{business} 需要勾选 {provider} 页面上的所有选项，否则条目会在无人察觉的情况下缺失。未建立连接。",
     "other": "这里已连接了另一个账户。请让{who}先断开它。",
-    "nothing": "登录未能完成，因此未建立连接。请在此页面重试。"
+    "nothing": "登录未能完成，因此未建立连接。请在此页面重试。",
+    "titleOwn": "连接您的账簿",
+    "titleReconnectOwn": "重新登录您的账簿",
+    "will1Own": "您的发票和每日营业额可以发送到您的 {account} 账户。在您于 Adminium 中开启之前，不会发送任何内容。",
+    "doneTitleOwn": "完成：您的账簿已连接到 {provider}。",
+    "setupTitle": "{provider} 没有接受此服务器的密钥",
+    "setupBody": "此处保存的客户端 ID 或密钥有误或已过期。您的登录没有问题。请在指南中输入新的密钥，然后重新登录。",
+    "openGuide": "打开指南"
   }
 }

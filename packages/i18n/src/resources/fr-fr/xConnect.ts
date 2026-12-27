@@ -53,6 +53,7 @@ export default {
   "deadTitle": "Ce lien ne fonctionne plus",
   "deadBody": "Il a peut-être déjà servi ou date de plus de 7 jours. Rien n’a été modifié. Demandez-en un nouveau à la personne qui l’a envoyé.",
   "nothingBody": "Cette connexion n’a pas pu aboutir, votre agenda est inchangé. Réessayez depuis cette page.",
+  "back": "Retour à Adminium",
   "books": {
     "title": "Connecter la comptabilité de {business}",
     "titleReconnect": "Se reconnecter pour la comptabilité de {business}",
@@ -66,6 +67,13 @@ export default {
     "denied": "Vous n’avez pas autorisé l’accès sur la page de {provider}. Rien n’a été connecté et votre comptabilité est inchangée.",
     "partial": "{business} a besoin de toutes les cases sur la page de {provider}, sinon des écritures manqueraient sans que personne ne le voie. Rien n’a été connecté.",
     "other": "Un autre compte est déjà connecté ici. Demandez à {who} de le déconnecter d’abord.",
-    "nothing": "Cette connexion n’a pas pu aboutir, rien n’a été connecté. Réessayez depuis cette page."
+    "nothing": "Cette connexion n’a pas pu aboutir, rien n’a été connecté. Réessayez depuis cette page.",
+    "titleOwn": "Connecter votre comptabilité",
+    "titleReconnectOwn": "Se reconnecter pour votre comptabilité",
+    "will1Own": "Vos factures et vos recettes du jour peuvent aller dans votre compte {account}. Rien n’est envoyé tant que vous ne l’avez pas activé dans Adminium.",
+    "doneTitleOwn": "C’est fait : votre comptabilité est connectée à {provider}.",
+    "setupTitle": "{provider} n’a pas accepté les clés de ce serveur",
+    "setupBody": "L’identifiant client ou le secret enregistré ici est faux ou a expiré. Votre connexion n’est pas en cause. Saisissez un nouveau secret dans le guide, puis reconnectez-vous.",
+    "openGuide": "Ouvrir le guide"
   }
 } as const;

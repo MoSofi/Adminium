@@ -107,7 +107,7 @@ export function ConnectApp(): ReactNode {
   }, []);
 
   useEffect(() => {
-    if (opened !== null) document.title = opened.business;
+    if (opened !== null) document.title = nameOf(opened);
   }, [opened]);
 
   useEffect(() => {
@@ -145,7 +145,7 @@ export function ConnectApp(): ReactNode {
     setView(opened === null ? { kind: 'dead' } : { kind: 'start' });
   }
 
-  const business: XBusiness = { name: opened?.business ?? '', legalName: null, email: opened?.contact ?? null, privacyNotice: null, hasLogo: false };
+  const business: XBusiness = { name: opened === null ? '' : nameOf(opened), legalName: null, email: opened?.contact ?? null, privacyNotice: null, hasLogo: false };
   const providers = opened?.providers ?? [];
   const single = providers.length === 1 ? providerWord(providers[0]!) : null;
   const sender = firstName(opened?.sentBy ?? null);
@@ -162,7 +162,7 @@ export function ConnectApp(): ReactNode {
           {view.kind === 'start' && opened !== null ? <Start opened={opened} t={t} heading={heading} leaving={leaving} onConnect={(key) => void connect(key)} /> : null}
           {view.kind !== 'loading' && view.kind !== 'start' ? <Ending view={view} opened={opened} provider={single} sender={sender} t={t} heading={heading} onAgain={again} /> : null}
         </main>
-        {opened?.sentBy != null ? (
+        {opened?.sentBy != null && opened.business !== '' ? (
           <p className="x-connect-sent">
             {t('xConnect:sentBy', 'Sent by {name} at {business}. You don’t need an account for this.', { name: opened.sentBy, business: opened.business })}
           </p>
@@ -240,8 +240,8 @@ function Start({ opened, t, heading, leaving, onConnect }: { opened: ConnectOpen
       </div>
       <p className="x-connect-note">
         {names.length === 1
-          ? t('xConnect:signInOne', '{provider} asks you to sign in on its own page. {business} never sees your password.', { provider: names[0]!, business: opened.business })
-          : t('xConnect:signInMany', '{providers} asks you to sign in on its own page. {business} never sees your password.', { providers: names.join(t('xConnect:or', ' or ')), business: opened.business })}
+          ? t('xConnect:signInOne', '{provider} asks you to sign in on its own page. {business} never sees your password.', { provider: names[0]!, business: nameOf(opened) })
+          : t('xConnect:signInMany', '{providers} asks you to sign in on its own page. {business} never sees your password.', { providers: names.join(t('xConnect:or', ' or ')), business: nameOf(opened) })}
       </p>
       {opened.address === null ? (
         <p className="x-connect-fine">{t('xConnect:worksOnce', 'This link works once.')}</p>
@@ -254,7 +254,11 @@ function Start({ opened, t, heading, leaving, onConnect }: { opened: ConnectOpen
   );
 }
 
+/** Who the page speaks for: the business, or the software itself while the business has no name here. */
+const nameOf = (opened: ConnectOpened): string => (opened.business === '' ? 'Adminium' : opened.business);
+
 function booksTitle(t: T, business: string, sender: string | null, reconnect: boolean): string {
+  if (business === '') return reconnect ? t('xConnect:books.titleReconnectOwn', 'Sign in again for your books') : t('xConnect:books.titleOwn', 'Connect your books');
   if (sender === null) return reconnect ? t('xConnect:books.titleReconnect', 'Sign in again for the books of {business}', { business }) : t('xConnect:books.title', 'Connect the books of {business}', { business });
   return reconnect
     ? t('xConnect:books.titleReconnectBy', '{sender} asked you to sign in again for the books of {business}', { sender, business })
@@ -265,7 +269,9 @@ function BooksLines({ t, business, account }: { t: T; business: string; account:
   return (
     <>
       <Line of={BookOpenCheck} tone="pos">
-        {t('xConnect:books.will1', 'Invoices and daily takings of {business} can go to your {account} account. Nothing is sent until someone at {business} turns it on.', { business, account })}
+        {business === ''
+          ? t('xConnect:books.will1Own', 'Your invoices and daily takings can go to your {account} account. Nothing is sent until you turn it on in Adminium.', { account })
+          : t('xConnect:books.will1', 'Invoices and daily takings of {business} can go to your {account} account. Nothing is sent until someone at {business} turns it on.', { business, account })}
       </Line>
       <Line of={FilePlus2} tone="pos">
         {t('xConnect:books.will2', 'New entries are only ever added. Nothing that is in your books is changed or deleted.')}
@@ -278,7 +284,7 @@ function BooksLines({ t, business, account }: { t: T; business: string; account:
 }
 
 function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view: Exclude<View, { kind: 'loading' | 'start' }>; opened: ConnectOpened | null; provider: string | null; sender: string | null; t: T; heading: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }): ReactNode {
-  const business = opened?.business ?? '';
+  const business = opened === null ? '' : nameOf(opened);
   const books = opened?.about === 'books';
   const who = provider ?? t('xConnect:theProvider', 'the provider');
   const ask = sender ?? t('xConnect:whoSent', 'whoever sent it');
@@ -287,6 +293,13 @@ function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view:
       <Icon of={RotateCcw} size={16} />
       <span>{t('xConnect:tryAgain', 'Try again')}</span>
     </button>
+  );
+  // The business's own account: whoever signs in came from the add-on's pages, and goes back there.
+  const home = opened?.home ?? null;
+  const back = home === null ? null : (
+    <a className={view.kind === 'done' ? 'x-button x-connect-action' : 'x-connect-back'} href={home}>
+      {t('xConnect:back', 'Back to Adminium')}
+    </a>
   );
   const mail = opened?.contact != null ? <MailLink email={opened.contact} icon /> : null;
   let tone: 'positive' | 'warning' | 'neutral' = 'neutral';
@@ -298,7 +311,11 @@ function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view:
     case 'done':
       tone = 'positive';
       icon = Check;
-      title = books ? t('xConnect:books.doneTitle', 'Done — {business} is connected to {provider}.', { business, provider: who }) : t('xConnect:doneTitle', 'Done — your {business} bookings will appear in a calendar called {calendar}.', { business, calendar: opened?.calendar ?? business });
+      title = books
+        ? opened?.business === ''
+          ? t('xConnect:books.doneTitleOwn', 'Done — your books are connected to {provider}.', { provider: who })
+          : t('xConnect:books.doneTitle', 'Done — {business} is connected to {provider}.', { business, provider: who })
+        : t('xConnect:doneTitle', 'Done — your {business} bookings will appear in a calendar called {calendar}.', { business, calendar: opened?.calendar ?? business });
       paras = [
         ...(books ? [t('xConnect:books.doneNext', 'Go back to {business} and choose the company. Nothing is sent before that.', { business })] : []),
         view.address === null ? t('xConnect:doneClose', 'You can close this page.') : t('xConnect:doneAs', 'Connected as {address}. You can close this page.', { address: '⁨' + view.address + '⁩' }),
@@ -348,6 +365,16 @@ function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view:
     case 'setup':
       tone = 'warning';
       icon = TriangleAlert;
+      if (books && home !== null) {
+        title = t('xConnect:books.setupTitle', '{provider} didn’t accept this server’s keys', { provider: who });
+        paras = [t('xConnect:books.setupBody', 'The client ID or the secret stored here is wrong or has expired. Nothing is wrong with your sign-in. Enter a new secret in the guide, then sign in again.')];
+        action = (
+          <a className="x-button x-connect-action" href={`${home}/guide`}>
+            {t('xConnect:books.openGuide', 'Open the guide')}
+          </a>
+        );
+        break;
+      }
       title = t('xConnect:setupTitle', 'This can’t be connected yet');
       paras = [t('xConnect:setupBody', '{business} still has to finish setting this up. Nothing is wrong on your side, and you don’t need to do anything. Ask {who} to check the setup.', { business: business === '' ? t('xConnect:theBusiness', 'The business') : business, who: ask })];
       action = mail;
@@ -395,6 +422,7 @@ function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view:
         </p>
       ))}
       {action}
+      {back}
     </section>
   );
 }

@@ -35,7 +35,7 @@ import { identityOf, named, storedIdentityOf, type IdentityDeps } from '../legal
 import { legalInstallOf, shownSet } from '../legal/store.js';
 import { installsOf } from '../installs/resolve.js';
 import { payAddress } from '../payments/links.js';
-import { normalizePublicOrigin } from '../security/public-origin.js';
+import { isLoopbackHost, normalizePublicOrigin } from '../security/public-origin.js';
 
 /** The pay page's settings document (`routes/payments/ways.ts` `PAY_PAGE_DOC`): only its name is read here. */
 export const PAY_PAGE_SETTINGS_DOC = 'pay-page';
@@ -89,14 +89,38 @@ export async function businessName(meta: MetaDb, opts: { origin?: string | null 
     // A partner's shop never speaks with the server's name: the host alone.
     if (!own.bare) return hostOf((await payAddress(meta)) ?? (opts.origin === undefined || opts.origin === null ? null : normalizePublicOrigin(opts.origin))) ?? '';
   }
-  const settings = settingsRepo(meta);
-  const page = await paymentSettingsRepo(meta).get(PAY_PAGE_SETTINGS_DOC, payPageNameSchema).catch(() => null);
-  const [setting, workspace] = await Promise.all([settings.get('privacy.businessName'), settings.get('branding.appName')]);
-  const parts: BusinessNameParts = { payPage: page?.shopName ?? null, setting, workspace, origin: null };
+  const parts = await partsOf(meta);
   const named = pickBusinessName(parts);
   if (named !== '') return named;
   const origin = (await payAddress(meta)) ?? (opts.origin === undefined || opts.origin === null ? null : normalizePublicOrigin(opts.origin));
   return pickBusinessName({ ...parts, origin });
+}
+
+/** The names kept for the whole server, without an address to fall back to. */
+async function partsOf(meta: MetaDb): Promise<BusinessNameParts> {
+  const settings = settingsRepo(meta);
+  const page = await paymentSettingsRepo(meta).get(PAY_PAGE_SETTINGS_DOC, payPageNameSchema).catch(() => null);
+  const [setting, workspace] = await Promise.all([settings.get('privacy.businessName'), settings.get('branding.appName')]);
+  return { payPage: page?.shopName ?? null, setting, workspace, origin: null };
+}
+
+/**
+ * The business's name for a page its own people read: the server's, else the
+ * one its apps agree on in their own settings, else its public host. Empty
+ * where there is none: an address like `localhost` names nobody.
+ */
+export async function ownBusinessName(meta: MetaDb, opts: { origin: string | null; identity?: Omit<IdentityDeps, 'meta'> | undefined }): Promise<string> {
+  const server = pickBusinessName(await partsOf(meta));
+  if (server !== '') return server;
+  const names = new Set<string>();
+  for (const install of await installsOf(meta).list('app')) {
+    if (install.row.status !== 'installed') continue;
+    const own = await installBusinessName(meta, install.row.id, opts.identity).catch(() => null);
+    if (own?.name != null) names.add(own.name);
+  }
+  if (names.size === 1) return [...names][0]!;
+  const host = hostOf(opts.origin);
+  return host === null || isLoopbackHost(host) ? '' : host;
 }
 
 /**

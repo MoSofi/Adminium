@@ -74,7 +74,7 @@ interface DemoCompany {
   documents: HeldDocument[];
   /** When a document was made or last changed. */
   changed: Map<string, number>;
-  keys: Map<string, { body: string; saved: HeldDocument; at: number }>;
+  keys: Map<string, { body: string; answer: HeldDocument | AccountingError; at: number }>;
 }
 
 export interface DemoAccountingBackend {
@@ -205,15 +205,22 @@ export function createDemoAccountingBackend(options: { now?: () => number; trait
           inside(input.company, (books) => {
             const body = JSON.stringify([input.mark, input.document]);
             const known = books.keys.get(input.repeatKey);
-            if (known !== undefined && now() - known.at < DEMO_REPEAT_KEY_MS) return known.body === body ? { saved: { ...known.saved } } : accountingError('REFUSED');
+            if (known !== undefined && now() - known.at < DEMO_REPEAT_KEY_MS) {
+              if (known.body !== body) return accountingError('REFUSED');
+              return 'accountingError' in known.answer ? { ...known.answer } : { saved: { ...known.answer } };
+            }
             const refused = refusalOf(books, input.document);
-            if (refused !== null) return refused;
+            if (refused !== null) {
+              // A refusal is remembered as well: the same key gets it again, whatever was put right meanwhile.
+              books.keys.set(input.repeatKey, { body, answer: refused, at: now() });
+              return refused;
+            }
             const { document } = input;
             const tax = behaviour?.how === 'retax' ? behaviour.tax : document.tax;
             const as = { ...document, tax, total: document.net + tax, party: document.party?.name ?? null };
             const saved = create(books, input.mark, as);
             if (behaviour?.how === 'twice') create(books, input.mark, as);
-            books.keys.set(input.repeatKey, { body, saved: { ...saved }, at: now() });
+            books.keys.set(input.repeatKey, { body, answer: { ...saved }, at: now() });
             return { saved: { ...saved } };
           }),
         ),

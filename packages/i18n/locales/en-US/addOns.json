@@ -152,7 +152,8 @@
       "void": "{number} was voided in the books. Bring it back there, or leave it out here.",
       "numberUsed": "The number {number} belongs to something else in the books. Change one of the two, or say here that it is the same.",
       "notInFile": "The file cannot hold {number}. Change it in the app, or enter it by hand and leave it out here.",
-      "sums": "The figures of {number} do not add up, so it was not sent. Check its lines and payments in the app."
+      "sums": "The figures of {number} do not add up, so it was not sent. Check its lines and payments in the app.",
+      "planLimit": "Your bookkeeping subscription allows no more of these for now, so {number} was not taken. Take a larger one there or wait for the next month, then send it again. Or enter it there by hand and leave it out here."
     },
     "check": {
       "someOrders": "One or more orders",

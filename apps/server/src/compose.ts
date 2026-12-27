@@ -3590,6 +3590,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         publicOrigin: await storedPublicOrigin(meta),
       }),
     notices: { hub: paymentWatchDeps.hub, logger: app.log },
+    identity: installIdentity,
   });
   registerConnectedAccountJobs(jobs.registry, connectedAccounts);
   jobs.scheduler.registerSchedule(

@@ -53,6 +53,7 @@ export default {
   "deadTitle": "Dieser Link funktioniert nicht mehr",
   "deadBody": "Er wurde vielleicht schon verwendet oder ist älter als 7 Tage. Es wurde nichts geändert. Bitten Sie die Person, die ihn gesendet hat, um einen neuen.",
   "nothingBody": "Diese Anmeldung konnte nicht abgeschlossen werden, Ihr Kalender ist unverändert. Versuchen Sie es auf dieser Seite noch einmal.",
+  "back": "Zurück zu Adminium",
   "books": {
     "title": "Buchhaltung von {business} verbinden",
     "titleReconnect": "Für die Buchhaltung von {business} neu anmelden",
@@ -66,6 +67,13 @@ export default {
     "denied": "Sie haben den Zugriff auf der Seite von {provider} nicht erlaubt. Es wurde nichts verbunden, Ihre Buchhaltung ist unverändert.",
     "partial": "{business} braucht jedes Häkchen auf der Seite von {provider}, sonst würden Einträge unbemerkt fehlen. Es wurde nichts verbunden.",
     "other": "Hier ist schon ein anderes Konto verbunden. Bitten Sie {who}, es zuerst zu trennen.",
-    "nothing": "Die Anmeldung konnte nicht abgeschlossen werden, es wurde nichts verbunden. Versuchen Sie es auf dieser Seite noch einmal."
+    "nothing": "Die Anmeldung konnte nicht abgeschlossen werden, es wurde nichts verbunden. Versuchen Sie es auf dieser Seite noch einmal.",
+    "titleOwn": "Ihre Buchhaltung verbinden",
+    "titleReconnectOwn": "Für Ihre Buchhaltung neu anmelden",
+    "will1Own": "Ihre Rechnungen und Tageseinnahmen können in Ihr {account}-Konto gehen. Nichts wird gesendet, bis Sie es in Adminium einschalten.",
+    "doneTitleOwn": "Fertig – Ihre Buchhaltung ist mit {provider} verbunden.",
+    "setupTitle": "{provider} hat die Schlüssel dieses Servers nicht angenommen",
+    "setupBody": "Die Client-ID oder das Geheimnis, das hier gespeichert ist, ist falsch oder abgelaufen. An Ihrer Anmeldung liegt es nicht. Tragen Sie in der Anleitung ein neues Geheimnis ein und melden Sie sich dann noch einmal an.",
+    "openGuide": "Anleitung öffnen"
   }
 } as const;

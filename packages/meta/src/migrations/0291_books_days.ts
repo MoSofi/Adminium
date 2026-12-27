@@ -22,7 +22,9 @@
  *  - `outside_sends`: the orders a stuck one is stuck for, by number
  *    (`blamed`); the page of its document in the service (`remote_url`); and
  *    what the nightly look found changed there (`drift_as`, the same for the
- *    same change) with the last such change a person has seen, who and when.
+ *    same change) with the last such change a person has seen, who and when;
+ *    and how often the service refused to make it (`key_turn`): a service may
+ *    remember its answer to a request, so the next one is another request.
  *  - `outside_channels.compared`: what the last comparison of a whole month
  *    came to, in counts, and when.
  */
@@ -60,6 +62,7 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     ['drift_seen', c.str(80)],
     ['drift_seen_by', c.str(200)],
     ['drift_seen_at', c.ts],
+    ['key_turn', c.int],
   ] as const) {
     if (!(await columnExists(db, c.dialect, sends, name))) await db.schema.alterTable(sends).addColumn(name, type).execute();
   }
