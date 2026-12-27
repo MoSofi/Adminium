@@ -281,7 +281,7 @@ export async function finishWithdrawal(deps: WithdrawalDeps, input: z.infer<type
             // The buyer's own move, told and judged as the door tells it, only later.
             announce: async (outcome) => {
               const after = (outcome.after as Row | null | undefined) ?? { ...before, [w.state.column]: w.state.to };
-              await afterRecordWrite(deps.app, { request: null, actor: { kind: 'system', id: null, label: WITHDRAW_LOOK }, meta, connectionId, table, action: 'update', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before, after, origin: 'public' });
+              await afterRecordWrite(deps.app, { request: null, actor: { kind: 'system', id: null, label: WITHDRAW_LOOK }, meta, connectionId, table, action: 'update', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: outcome.before ?? before, after, origin: 'public' });
             },
           });
         } catch (error) {

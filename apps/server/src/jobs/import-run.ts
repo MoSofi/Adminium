@@ -310,15 +310,16 @@ async function runImport(
           if ((await updateRows(tdb, dialect, table, values, match, within)) === 0 && (await handedOn(tdb, matchResolved.name, matchValue))) throw new NotFoundError('Record not found.');
           return hooked.update ? await readForAfter(tdb, match) : undefined;
         };
+        let left: Row | undefined;
         const stored = await writes.inBatch(writeTarget, {
           rows: [{ pk, values }],
           context,
           run: changeRow,
           // The whole row: the parent it fed before, when this update moves it to another.
-          written: (record) => [{ action: 'update', rows: [{ record: record ?? { ...existing, ...values, ...match }, before: existing }] }],
+          written: (record) => [{ action: 'update', rows: [{ record: record ?? { ...existing, ...values, ...match }, before: existing, ...(record === undefined ? {} : { left: (row: Row) => void (left = row) }) }] }],
         });
         updated += 1;
-        if (stored !== undefined) await writes.afterEach('update', writeTarget, context, [{ record: stored, before: existing }], { settled: true });
+        if (stored !== undefined) await writes.afterEach('update', writeTarget, context, [{ record: left ?? stored, before: existing }], { settled: true });
         return;
       }
       // A row made from a template, through the create path that gives it the template's rows in the same write (`crud/from-template.ts`).
@@ -331,7 +332,8 @@ async function runImport(
       }
       if (hooked.create) {
         const values = verdict.values;
-        const stored = await writes.inBatch(writeTarget, {
+        let stored: Row = {};
+        await writes.inBatch(writeTarget, {
           rows: [{ values }],
           context,
           run: async (tdb) => {
@@ -341,7 +343,7 @@ async function runImport(
             await writes.startsNew(target, [written], [made]);
             return made;
           },
-          written: (record) => [{ action: 'create', rows: [{ record, before: null }] }],
+          written: (record) => [{ action: 'create', rows: [{ record, before: null, left: (row) => void (stored = row) }] }],
         });
         inserted += 1;
         await writes.afterEach('create', writeTarget, context, [{ record: stored, before: null }], { settled: true });
@@ -357,14 +359,15 @@ async function runImport(
         await writes.startsNew(target, [current], made === undefined ? await insertRowsForKeys(tdb, dialect, table, [current]) : [made]);
         return { current, made };
       };
-      const { made } = await writes.inBatch(writeTarget, {
+      let left: Row | undefined;
+      await writes.inBatch(writeTarget, {
         rows: [{ values }],
         context,
         run: insertOne,
-        written: ({ current, made }) => [{ action: 'create', rows: [{ record: made ?? current, before: null }] }],
+        written: ({ current, made }) => [{ action: 'create', rows: [{ record: made ?? current, before: null, ...(made === undefined ? {} : { left: (row: Row) => void (left = row) }) }] }],
       });
       inserted += 1;
-      await told(made);
+      await told(left);
     } catch (error) {
       const message = await toldOf(error);
       if (!skipInvalid) fail(`row ${item.rowNumber}: ${message}`);

@@ -9,6 +9,7 @@
  * them and rows as the record pages name them; the hashing, the keys, their
  * versions and the encryption stay inside.
  */
+import type { Row } from '../crud/mask.js';
 import type {
   ConsentConfirmation,
   ConsentEvent,
@@ -194,8 +195,8 @@ export interface ConsentService {
    * with the reason `erased`.
    */
   eraseDisplay(address: string, opts?: { addIfMissing?: boolean | undefined; at?: number | undefined }): Promise<EraseDisplayResult>;
-  /** Mirror a log event into a declared yes/no column and its stamps, as the system, in one statement. */
-  applyToColumn(target: ConsentColumnTarget, event: ConsentEvent): Promise<ApplyColumnResult>;
+  /** Mirror a log event into a declared yes/no column and its stamps, as the system, in one statement. `told`: hears the row as this write found it and as it left it, once it is kept. */
+  applyToColumn(target: ConsentColumnTarget, event: ConsentEvent, told?: (row: { before: Row; after: Row }) => Promise<void>): Promise<ApplyColumnResult>;
   stop: {
     add(input: StopAddInput): Promise<{ entry: StopEntryView; added: boolean }>;
     remove(id: string): Promise<StopRemoveResult>;

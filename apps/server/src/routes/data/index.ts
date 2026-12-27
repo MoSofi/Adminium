@@ -2197,7 +2197,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         if (entry.action === 'update' && app.hasDecorator('outbox')) {
           for (const row of changed) {
             if (row.before === null) continue;
-            const after = row.record ?? (await fetchByPk(db, table, row.pk)) ?? null;
+            const after = row.now ?? null;
             if (after === null) continue;
             await app.outbox.onRecordEvent({ connectionId: entry.connectionId, table, action: 'update', entity: { connectionId: entry.connectionId, table: table.id, pk: row.pk, label: pkLabel(table, row.pk) }, before: row.before, after, origin: 'dashboard', cause: 'undo' });
           }
@@ -2205,7 +2205,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // What an add-on's row says again is told to the row it answers for.
         if (table.columns.has('receipt_id')) {
           for (const row of changed) {
-            const after = entry.action === 'create' ? null : (row.record ?? (await fetchByPk(db, table, row.pk)) ?? null);
+            const after = entry.action === 'create' ? null : (row.now ?? null);
             await tellAnswers({ connectionId: entry.connectionId, table, action: UNDO_WRITE[entry.action], pk: row.pk, before: entry.action === 'create' ? row.record : row.before, after });
           }
         }
@@ -2234,7 +2234,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               continue;
             }
             if (row.before === null) continue;
-            const after = await fetchByPk(db, table, row.pk);
+            const after = row.now;
             if (after === undefined) continue;
             await deps.files.reconcile({ connectionId: entry.connectionId, table: table.id, entity, before: row.before, after, ruled: ruledBlocksOf(table.columns.values()), restoring: true });
           }
@@ -2507,7 +2507,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
        * row somebody else was given since is not written by the one who had it.
        */
       rows: RowLimitContext | null = null,
-    ): Promise<{ restored: unknown[]; written: WrittenRow[]; changed: { pk: Row; before: Row | null; record: Row | null }[]; children: UndoneRows[] }> {
+    ): Promise<{ restored: unknown[]; written: WrittenRow[]; changed: { pk: Row; before: Row | null; record: Row | null; now?: Row | undefined }[]; children: UndoneRows[] }> {
       const { table } = target;
       const pkOf = (row: Row): Row => Object.fromEntries(entry.pkColumns.map((c) => [c, row[c]]));
       const conflict = (): never => {
@@ -2515,14 +2515,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           code: 'UNDO_CONFLICT',
         });
       };
-      const rules = tableRulesFor(target);
-      // Totals it feeds, or rows that follow it (an undone change of a stay's dates brings its extras back into step).
-      const settles = (rules?.rollupsInto?.length ?? 0) + (rules?.ownRollups?.length ?? 0) + (rules?.follows?.length ?? 0) > 0;
-      /** The rows as they stand once the undo has written them, for the totals they feed and for after hooks — read only when either needs them. */
+      /** The rows as they stand once the undo has written them, for the totals they feed, for after hooks and for whoever is told. */
       const standing: WrittenRow[] = [];
       const undo = async (tdb: Kysely<SourceDatabase>) => {
         const restored: unknown[] = [];
-        const written: { pk: Row; before: Row | null; record: Row | null }[] = [];
+        /** `now`: the row as the undo left it, once all it moves is settled. */
+        const written: { pk: Row; before: Row | null; record: Row | null; now?: Row | undefined }[] = [];
         const moved: UndoneRows[] = [];
         const theirs = async (pk: Row, action: RowAction): Promise<void> => {
           if (rows !== null && (await fetchVisible(rows, tdb, table, pk, action)) === undefined) conflict();
@@ -2599,12 +2597,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         context,
         run: async (tdb) => {
           const done = await undo(tdb);
-          // …and a consent column the log hears of (an undone tick is a tick taken back).
-          if (done.written.length > 0 && (settles || (await writes.wants('after', UNDO_WRITE[entry.action], target, context)) || (await writes.mirrors(target)))) {
-            for (const row of done.written) {
-              const record = row.record ?? (await fetchByPk(tdb, table, row.pk));
-              if (record !== undefined) standing.push({ record, before: row.before });
-            }
+          for (const row of done.written) {
+            const record = row.record ?? (await fetchByPk(tdb, table, row.pk));
+            if (record !== undefined) standing.push({ record, before: row.before, left: (now) => void (row.now = now) });
           }
           return done;
         },
@@ -2715,7 +2710,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 mapError: (error) => mapDbError(error, ctx.table),
                 ...withinReach(ctx, 'update'),
                 announce: async (result) => {
-                  await afterMutation(request, ctx, 'update', recordRef(ctx, pk), before, result.after ?? before);
+                  await afterMutation(request, ctx, 'update', recordRef(ctx, pk), result.before, result.after);
                   await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: result.effects, origin: 'dashboard', request });
                   await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: result.postings, origin: 'dashboard', request });
                 },
@@ -2826,7 +2821,6 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         const results: { id: unknown; ok: boolean; error?: string }[] = [];
         const beforeImages: Row[] = [];
-        const afterImages: Row[] = [];
         /*
          * O7 — a bulk write fires record triggers, per row, bounded by this
          * route's own 1,000-id cap. Collected inside the transaction and
@@ -2841,7 +2835,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
 
         // Written with the totals and the followers they move (`inBatch`).
         const written = (): Parameters<typeof writes.afterEach>[3] =>
-          events.map((event) => (action === 'delete' ? { record: event.before, before: null } : { record: event.after ?? event.before, before: event.before }));
+          events.map((event) => (action === 'delete' ? { record: event.before, before: null } : { record: event.after ?? event.before, before: event.before, left: (row) => void (event.after = row) }));
         const planned = live.map(({ pk, i }) => ({ pk, values: action === 'delete' ? undefined : prepared[i]?.values }));
         const changeRows = async (tdb: Kysely<SourceDatabase>): Promise<void> => {
           for (const [i, id] of request.body.ids.entries()) {
@@ -2872,7 +2866,6 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 const after = await fetchByPk(tdb, ctx.table, pk);
                 if (agrees !== null && after !== undefined) await agrees(tdb, after);
                 beforeImages.push(before);
-                if (after !== undefined) afterImages.push(after);
                 events.push({ pk, before, after: after ?? before });
                 effected.push(...(guardOf(turn.values)?.effected ?? []));
               }
@@ -2915,7 +2908,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 ctx,
                 action,
                 beforeImages,
-                afterImages,
+                action === 'delete' ? [] : events.map((event) => event.after ?? event.before),
                 action === 'update' && values !== null ? changedColumns(values, readied) : [],
                 trashedFileIds,
                 [],
@@ -3460,7 +3453,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               context,
               ...withinReach(ctx, 'update'),
               announce: async (result) => {
-                await afterMutation(request, ctx, 'update', recordRef(ctx, pk), before, result.after ?? before);
+                await afterMutation(request, ctx, 'update', recordRef(ctx, pk), result.before, result.after);
               },
             });
             stillThere(ctx, outcome.count, pk);
@@ -3882,7 +3875,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               }
               written.push(made);
             }
-            return written;
+            // What the rows move above them and in their own totals, in this same save; then each row as all of it left it.
+            await writes.settle('create', { ...ctx.target, db: tdb }, written.map((record) => ({ record, before: null })), { context });
+            return await writes.stored({ ...ctx.target, db: tdb }, written);
           });
           // The parents the new rows moved (`moveOnCreate`): such a save offers no Undo.
           const moved = prepared.flatMap((row) => effectsOf(row.values));
@@ -3898,11 +3893,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             ctx.target,
             context,
             rows.map((record) => ({ record, before: null })),
+            { settled: true },
           );
           // Told once the new rows are settled into them.
           await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: moved, origin: 'dashboard', request });
-          // The reply is the row as stored, its own totals settled after the commit.
-          const [first] = (await writes.stored(ctx.target, rows.slice(0, 1))) as [Row];
+          const [first] = rows as [Row];
           return reply
             .status(201)
             .send({ data: staffRow(ctx.dialect, first, ctx.readTable, ctx.unmasked), undoToken, created: rows.length });
@@ -4066,7 +4061,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const childEffects: EffectWritten[] = [];
         const numbered = children.map((requested) => ({ target: childTargetOf(ctx, requested.child, ctx.db), row: {} }));
         const agrees = await recordAgrees(ctx);
-        let inserted = await writes.transaction(ctx.target, [prepared.values], async (trx) => {
+        const inserted = await writes.transaction(ctx.target, [prepared.values], async (trx) => {
           const tdb = trx as unknown as Kysely<SourceDatabase>;
           const row = await (async () => {
             try {
@@ -4104,6 +4099,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             await sealRows(tdb, ctx.table, key, sealsOf(prepared.values), writeSeals);
             made = (await fetchByPk(tdb, ctx.table, key)) ?? row;
           }
+          // What the record moves above it and in its own totals, in this same save; then the record as all of it left it.
+          await writes.settle('create', { ...ctx.target, db: tdb }, [{ record: made, before: null }], { context });
+          made = (await writes.stored({ ...ctx.target, db: tdb }, [made]))[0] ?? made;
           // What the record agrees to be, on the row as written.
           if (agrees !== null) await agrees(tdb, made);
           return made;
@@ -4118,11 +4116,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         await tellChildMentions(request, ctx, childEvents);
         await tellChildRows(request, ctx, childEvents);
         await auditLinks(request, ctx, recordRef(ctx, pk), written);
-        await writes.afterEach('create', ctx.target, context, [{ record: inserted, before: null }]);
+        await writes.afterEach('create', ctx.target, context, [{ record: inserted, before: null }], { settled: true });
         // Told once the new row is settled into them.
         await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: moved, origin: 'dashboard', request });
-        // The reply is the row as stored, its own totals settled after the commit.
-        inserted = (await writes.stored(ctx.target, [inserted]))[0] ?? inserted;
         const once = onceFor(ctx.connectionId, request.user?.id ?? null, [{ table: ctx.table, row: inserted }]);
         return reply.status(201).send({ data: staffRow(ctx.dialect, inserted, ctx.readTable, ctx.unmasked), undoToken, ...(once === undefined ? {} : { once }) });
       },
@@ -4407,9 +4403,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           ...priced,
           ...withinReach(ctx, 'update'),
           announce: async (result) => {
+            // As the save found the row and left it: another save may have been in between since it was read above.
+            const was = result.before ?? before;
             const after = result.after ?? before;
-            if (result.postings === undefined && !pricedBy(result.adjusted)) undoToken = await issueUndo(request, ctx, 'update', [before], [after], Object.keys(result.values), [], [], [], result.effects ?? []);
-            await afterMutation(request, ctx, 'update', recordRef(ctx, pk), before, after);
+            if (result.postings === undefined && !pricedBy(result.adjusted)) undoToken = await issueUndo(request, ctx, 'update', [was], [after], Object.keys(result.values), [], [], [], result.effects ?? []);
+            await afterMutation(request, ctx, 'update', recordRef(ctx, pk), was, after);
             // The rows this move moved too (a room turned to cleaning), as changes of their own.
             await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: result.effects, origin: 'dashboard', request });
             await tellPostings(app, { connectionId: ctx.connectionId, view: ctx.view, postings: result.postings, origin: 'dashboard', request });
@@ -4492,10 +4490,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               },
             },
             announce: async (result) => {
+              const was = result.before ?? before;
               const after = result.after ?? before;
               // A hand-over that carried rows has no undo: no move back would take them back.
-              if (result.postings === undefined && !pricedBy(result.adjusted) && carried.length === 0) undoToken = await issueUndo(request, ctx, 'update', [before], [after], Object.keys(result.values), [], [], childWrites, [...(result.effects ?? []), ...childEffects]);
-              await afterMutation(request, ctx, 'update', recordRef(ctx, pk), before, after);
+              if (result.postings === undefined && !pricedBy(result.adjusted) && carried.length === 0) undoToken = await issueUndo(request, ctx, 'update', [was], [after], Object.keys(result.values), [], [], childWrites, [...(result.effects ?? []), ...childEffects]);
+              await afterMutation(request, ctx, 'update', recordRef(ctx, pk), was, after);
               await announceCarried(request, ctx, context, childCarried);
               for (const event of childEvents) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
               await keepChildRemovals(request, ctx, childEvents);
@@ -4507,7 +4506,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             },
           });
           stillThere(ctx, outcome.count, pk);
-          const stored = (await writes.stored(ctx.target, [outcome.after ?? before]))[0] ?? before;
+          const stored = outcome.after ?? before;
           const told = postingAnswers(outcome.postings);
           return { data: await unreadCodesOut(request, ctx, staffRow(ctx.dialect, stored, ctx.readTable, ctx.unmasked), before, stored), undoToken, ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings)) };
         }
@@ -4539,7 +4538,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       }));
       /** The record as the change found it. */
       let stood = before;
-      let after = await writes.transaction(ctx.target, [], async (trx) => {
+      const after = await writes.transaction(ctx.target, [], async (trx) => {
         const tdb = trx as unknown as Kysely<SourceDatabase>;
         if (Object.keys(prepared.values).length > 0) {
           let count = 0;
@@ -4554,9 +4553,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           // Handed to somebody else since it was read: nothing was written, and nothing below is.
           stillThere(ctx, count, pk);
           effected.push(...effectsOf(prepared.values));
-        } else if (ctx.rows !== null && (await startRow(ctx, pk, 'update', tdb)) === undefined) {
+        } else {
           // Only links or child rows change: the record itself is asked again, inside the transaction that changes them.
-          throw new NotFoundError('Record not found.', { pk });
+          if (ctx.rows !== null && (await startRow(ctx, pk, 'update', tdb)) === undefined) throw new NotFoundError('Record not found.', { pk });
+          // …and held, as its own change holds it: its totals move with the rows under it.
+          const turn = await heldRow(ctx, tdb, { action: 'update', pk, values: prepared.values, context });
+          if (turn.before === undefined) throw new NotFoundError('Record not found.', { pk });
+          stood = turn.before;
         }
         const row = (await fetchByPk(tdb, ctx.table, pk)) ?? before;
         for (const requested of links) {
@@ -4576,8 +4579,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         // A fingerprint covers the child rows this same save wrote: sealed again, last.
         if (children.length > 0) await sealRows(tdb, ctx.table, pk, sealsOf(prepared.values), writeSeals);
-        // As its children left it (a total over them has moved).
-        const changed = children.length === 0 ? row : ((await fetchByPk(tdb, ctx.table, pk)) ?? row);
+        // What the change moves above it and in its own totals, in this same save; then the record as all of it left it.
+        await writes.settle('update', { ...ctx.target, db: tdb }, [{ record: row, before: stood }], { context });
+        const changed = (await fetchByPk(tdb, ctx.table, pk)) ?? row;
         if (agrees !== null) await agrees(tdb, changed);
         return changed;
       }, numbered);
@@ -4605,10 +4609,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       await tellChildMentions(request, ctx, childEvents);
       await tellChildRows(request, ctx, childEvents);
       await auditLinks(request, ctx, recordRef(ctx, pk), written);
-      await writes.afterEach('update', ctx.target, context, [{ record: after, before: stood }]);
+      await writes.afterEach('update', ctx.target, context, [{ record: after, before: stood }], { settled: true });
       // The rows the record's and its child rows' moves moved too, as changes of their own: told once the record is settled into them.
       await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: effected, origin: 'dashboard', request });
-      after = (await writes.stored(ctx.target, [after]))[0] ?? after;
       return { data: await unreadCodesOut(request, ctx, staffRow(ctx.dialect, after, ctx.readTable, ctx.unmasked), before, after), undoToken };
     }
 
@@ -4717,17 +4720,19 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           ...withinReach(ctx, 'delete'),
           // A DELETE that matched nothing (somebody else's landed first) announces nothing: no file to the bin, no Undo.
           skipIfNone: true,
-          announce: async (_count, _before, adjusted) => {
+          announce: async (_count, held, adjusted) => {
             asked = adjusted;
+            // As the delete found it: what is told, logged and brought back is the row that went.
+            const gone = held ?? before;
             const entity = recordRef(ctx, pk);
             // The record is gone; its files go with it — sidecar
             // attachments AND anything its file columns named. Trashed, not
             // deleted, so the 60 s undo below can put them back and the
             // retention sweep owns the bytes.
-            const trashedFileIds = await trashRecordFiles(ctx, entity, before);
+            const trashedFileIds = await trashRecordFiles(ctx, entity, gone);
             // A line taken off an order moved its price: no Undo, as for any save that did.
-            if (!pricedBy(adjusted)) undoToken = await issueUndo(request, ctx, 'delete', [before], [], [], trashedFileIds);
-            await afterMutation(request, ctx, 'delete', entity, before, null, reason);
+            if (!pricedBy(adjusted)) undoToken = await issueUndo(request, ctx, 'delete', [gone], [], [], trashedFileIds);
+            await afterMutation(request, ctx, 'delete', entity, gone, null, reason);
           },
         });
         stillThere(ctx, removed, pk);

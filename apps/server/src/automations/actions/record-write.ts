@@ -419,7 +419,8 @@ export async function updateRecordAsRule(ctx: ActionContext, values: Row): Promi
           table: source.table,
           action: 'update',
           entity: source.record,
-          before,
+          // As the save found it: somebody may have changed the record since the run read it.
+          before: outcome.before ?? before,
           after,
         });
         // The rows this move moved too, as changes of their own made by the same rule.

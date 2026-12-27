@@ -213,7 +213,7 @@ class Look {
         announce: async () => undefined,
       });
       if (outcome.count === 0 || outcome.after === null) return false;
-      await tellBooked(deps, at, { by: 'job' }, { table, action: 'update', before, after: outcome.after, postings: outcome.postings });
+      await tellBooked(deps, at, { by: 'job' }, { table, action: 'update', before: outcome.before ?? before, after: outcome.after, postings: outcome.postings });
       return true;
     } catch (error) {
       if (isConnectionWideError(error)) throw error;

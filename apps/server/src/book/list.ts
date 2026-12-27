@@ -86,7 +86,7 @@ async function writeRow(deps: BookDeps, input: Pick<ListInput, 'at' | 'db' | 'co
     });
     if (outcome.count === 0 || outcome.after === null) return null;
     await how.entered?.(outcome.after);
-    await tellBooked(deps, at, how.teller ?? { by: 'job' }, { table: line.table, action: 'update', before: row, after: outcome.after });
+    await tellBooked(deps, at, how.teller ?? { by: 'job' }, { table: line.table, action: 'update', before: outcome.before ?? row, after: outcome.after });
     return outcome.after;
   } catch (error) {
     // Somebody else moved it on first.
@@ -254,7 +254,7 @@ async function endOffer(deps: BookDeps, input: ListInput, line: Line, row: Row, 
         announce: async () => undefined,
       });
       if (outcome.count === 0) return null;
-      await tellBooked(deps, at, { by: 'job' }, { table: at.table, action: 'update', before: booking!, after: outcome.after, postings: outcome.postings });
+      await tellBooked(deps, at, { by: 'job' }, { table: at.table, action: 'update', before: outcome.before ?? booking!, after: outcome.after, postings: outcome.postings });
     } catch (error) {
       if (error instanceof PaymentInFlight || error instanceof StateMoveRefused) return null;
       throw error;

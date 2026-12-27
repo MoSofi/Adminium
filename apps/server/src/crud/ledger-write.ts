@@ -399,7 +399,7 @@ export interface PostedOutcome {
    * turned low): each with the announced columns as they were before. Told
    * after the save, as a change of the row nobody made by hand.
    */
-  announced?: { table: ResolvedTable; pk: Row; was: Row; changed: string[] }[] | undefined;
+  announced?: { table: ResolvedTable; pk: Row; was: Row; changed: string[]; /** The whole row as the save left it, read in its own transaction. */ now?: Row | undefined }[] | undefined;
   /** The lines this call wrote a receipt for (`''`: the source row itself). */
   lines: string[];
   notes: { line: string; note: string; item?: string | undefined }[];

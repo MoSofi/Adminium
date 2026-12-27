@@ -93,8 +93,6 @@ async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRo
   if (pk === null) return;
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   const actor = { kind: 'system' as const, id: null, label: 'Refund' };
-  // The row as it stood, for what the stamp changed: the write itself reads none when no hook asks.
-  const was = deps.app === undefined ? null : await deps.sources.readRow(row.connectionId, row.table, row.rowKey);
   await writes.update({
     target: found.target,
     pk,
@@ -104,9 +102,9 @@ async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRo
     announce: async (outcome) => {
       if (outcome.count === 0 || outcome.after === null || outcome.after === undefined) return;
       // A sample row Adminium stamped is still the sample's own to take away.
-      await rehashSampleRow(deps.meta, found.target, pk, { before: outcome.before ?? was, after: outcome.after, set: new Set([rows.providerRef, rows.state]) }).catch(() => undefined);
+      await rehashSampleRow(deps.meta, found.target, pk, { before: outcome.before ?? null, after: outcome.after, set: new Set([rows.providerRef, rows.state]) }).catch(() => undefined);
       if (deps.app === undefined) return;
-      const before = outcome.before ?? was;
+      const before = outcome.before ?? null;
       // Written again as it stood: nothing changed, nothing to say.
       if (before !== null && before[rows.state] === outcome.after[rows.state] && before[rows.providerRef] === outcome.after[rows.providerRef]) return;
       await afterRecordWrite(deps.app, {

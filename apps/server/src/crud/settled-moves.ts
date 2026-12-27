@@ -4,9 +4,13 @@
  * (`settled-told.ts`): one entry a row, however many steps of the save moved
  * it, and none for a row the save's postings tell of already.
  */
+import type { Kysely } from 'kysely';
+
+import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { PostedOutcome } from './ledger-write.js';
 import type { Row } from './mask.js';
+import { fetchByPk } from './records.js';
 
 /** A figure a write's settle moved on another row (`rules.announce`): told after the commit, as a change nobody made by hand. */
 export interface SettledMove {
@@ -21,6 +25,8 @@ export interface SettledMove {
   made?: true | undefined;
   /** It was told as the save left it, so an open screen shows the figure already. */
   shown?: true | undefined;
+  /** The whole row as the save left it, read in its own transaction. */
+  now?: Row | undefined;
 }
 
 /** A row of a save, by its table and its key; `row`: as it was told. */
@@ -40,6 +46,7 @@ export function mergedMoves(moves: readonly SettledMove[]): SettledMove[] {
     else {
       seen.was = { ...move.was, ...seen.was };
       seen.changed = [...new Set([...seen.changed, ...move.changed])];
+      seen.now = move.now ?? seen.now;
     }
   }
   return [...rows.values()];
@@ -58,16 +65,52 @@ export function toldByPostings(moves: readonly SettledMove[], postings: readonly
       const moved = (call.announced ?? []).find((one) => savedRowId(one) === id);
       if (moved !== undefined) {
         moved.was = { ...moved.was, ...was };
+        moved.now ??= move.now;
         return false;
       }
       const wrote = call.written.find((one) => one.before !== null && savedRowId({ table: one.table, pk: Object.fromEntries(Object.keys(move.pk).map((column) => [column, one.row[column]])) }) === id);
       if (wrote !== undefined) {
         wrote.before = { ...wrote.before, ...was };
         // Told whoever listens to the ledger's own rows or not: a figure of it moved.
-        call.announced = [...(call.announced ?? []), { table: move.table, pk: move.pk, was, changed: move.changed }];
+        call.announced = [...(call.announced ?? []), { table: move.table, pk: move.pk, was, changed: move.changed, now: move.now }];
         return false;
       }
     }
     return true;
   });
+}
+
+/** How many rows one read names. */
+const AT_ONCE = 400;
+
+/** The rows named, each as it now stands, by {@link savedRowId}: those of one table read together, by the key they are named by. */
+export async function movedRowsNow(db: Kysely<SourceDatabase>, named: readonly SavedRow[]): Promise<Map<string, Row>> {
+  const out = new Map<string, Row>();
+  const asked = new Map(named.map((one) => [savedRowId(one), one]));
+  const tables = new Map<string, { id: string; keyColumn: string; key: unknown }[]>();
+  for (const [id, { table, pk }] of asked) {
+    const [keyColumn, ...more] = Object.keys(pk);
+    if (keyColumn === undefined || more.length > 0) continue;
+    const name = `${table.id}\u0000${keyColumn}`;
+    tables.set(name, [...(tables.get(name) ?? []), { id, keyColumn, key: pk[keyColumn] }]);
+  }
+  for (const [name, rows] of tables) {
+    if (rows.length < 2) continue;
+    const { keyColumn } = rows[0]!;
+    for (let from = 0; from < rows.length; from += AT_ONCE) {
+      const some = rows.slice(from, from + AT_ONCE);
+      const read = (await db.selectFrom(name.split('\u0000')[0]!).selectAll().where((eb) => eb(db.dynamic.ref(keyColumn), 'in', some.map((one) => one.key) as never)).execute()) as Row[];
+      const found = new Map(read.map((row) => [String(row[keyColumn]), row]));
+      for (const one of some) {
+        const row = found.get(String(one.key));
+        if (row !== undefined) out.set(one.id, row);
+      }
+    }
+  }
+  // One alone, or one whose key reads back spelled otherwise, is read by itself.
+  for (const [id, { table, pk }] of asked) {
+    const row = out.get(id) ?? (await fetchByPk(db, table, pk));
+    if (row !== undefined) out.set(id, row);
+  }
+  return out;
 }

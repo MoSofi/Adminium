@@ -5053,11 +5053,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                 table: found.table,
                 action: 'update',
                 entity: updatedRef,
-                // The before-image is read only when something needs it (a hook,
-                // a decided column, a table an app's email watches for a change),
-                // and then inside the scope; the UPDATE still carries the
-                // predicate itself. A rule's `when` evaluates on the after
-                // image, which is what it evaluates on for every other origin.
+                // As the save held the row and as it left it. A rule's `when`
+                // evaluates on the after image, as for every other origin.
                 before,
                 after,
                 origin: 'public',
@@ -5667,8 +5664,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             series: true,
             run: writeRows,
             written: ({ created, updated }) => [
-              { action: 'create', rows: created.map((record) => ({ record, before: null })) },
-              { action: 'update', rows: updated.flatMap((u) => (u.after === null ? [] : [{ record: u.after, before: u.before }])) },
+              { action: 'create', rows: created.map((record, i) => ({ record, before: null, left: (row) => void (created[i] = row) })) },
+              { action: 'update', rows: updated.flatMap((u) => (u.after === null ? [] : [{ record: u.after, before: u.before, left: (row) => void (u.after = row) }])) },
             ],
           });
         } catch (error) {
@@ -5679,7 +5676,6 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           // enforced: one opaque answer, no index, no name.
           return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
         }
-        for (const u of written.updated) u.after = (await fetchByPk(found.db, table, u.pk)) ?? null;
 
         const pkOf = (row: Row): Row => Object.fromEntries(keyColumns.map((c) => [c, row[c]]));
         await auditWrite(request, ok, 'public.record.batch', {
@@ -9661,7 +9657,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             announce: async (outcome) => {
               await auditWrite(request, ok, WITHDRAW_MOVED, { ref: request.params.ref, to: w.state.to }, entity);
               invalidateWidgetData(app, ok.key.connectionId, found.table.id);
-              await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: row, after: (outcome.after as Row | null | undefined) ?? { ...row, [w.state.column]: w.state.to }, origin: 'public' });
+              await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: outcome.before ?? row, after: (outcome.after as Row | null | undefined) ?? { ...row, [w.state.column]: w.state.to }, origin: 'public' });
             },
           });
           // The refund of what the app gives back, started on each online payment of the purchase, as far as each goes.
