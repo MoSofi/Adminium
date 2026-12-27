@@ -7,8 +7,8 @@
  */
 import type { ReactNode } from 'react';
 
-import type { FormElement, PartElement, SiteFormField } from '../document.js';
-import { BOOKING_FIELDS } from '../parts.js';
+import type { PartElement } from '../document.js';
+import { bookingForm } from '../parts.js';
 import type { Ctx, PriceListRows, SiteRow } from './context.js';
 import { Words } from './text.js';
 
@@ -101,24 +101,6 @@ function WhereWeAre({ node, ctx }: { node: PartElement; ctx: Ctx }) {
       <Note node={node} ctx={ctx} />
     </>
   );
-}
-
-/** A booking request: a form with a date and a time, answered by the forms door like any site form. */
-export function bookingForm(node: PartElement): FormElement | null {
-  const s = node.settings;
-  const entry = str(s['entry']);
-  const submit = str(s['submit']);
-  const done = str(s['done']);
-  if (entry === undefined || submit === undefined || done === undefined) return null;
-  const fields: SiteFormField[] = [];
-  for (const field of BOOKING_FIELDS) {
-    const column = s[field.setting];
-    if (typeof column !== 'string') continue;
-    // The way back to the visitor: an e-mail address or a phone number when the part says which.
-    const kind: SiteFormField['kind'] = field.setting === 'contact' && (s['contactAs'] === 'email' || s['contactAs'] === 'tel') ? s['contactAs'] : field.kind;
-    fields.push({ column, kind, label: field.label, ...(field.required ? { required: true as const } : {}) });
-  }
-  return { id: node.id, kind: 'form', entry, fields, submit, done };
 }
 
 function BookingRequest({ node, ctx }: { node: PartElement; ctx: Ctx }) {
