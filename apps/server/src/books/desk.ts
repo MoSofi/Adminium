@@ -111,6 +111,35 @@ function withAccounts(sides: Pick<AppSides, 'lines' | 'money'>, of: (line: strin
   };
 }
 
+/** A comparison in counts: what the start page says of it without comparing again. */
+export interface BooksCompared {
+  from: string;
+  to: string;
+  /** When it was compared. What was sold or sent since is not in it. */
+  at: number;
+  equal: boolean;
+  /** Every app's days are, whatever has no day. */
+  same: boolean;
+  counts: Record<'differ' | 'waiting' | 'apart' | 'tried' | 'open' | 'seen' | 'undated', number>;
+  /** There is more without a day than was counted. */
+  more: boolean;
+}
+export function comparedOf(found: { apps: readonly BooksProof[]; undated: readonly BooksUndated[] }): Pick<BooksCompared, 'equal' | 'same' | 'counts' | 'more'> {
+  const sum = (of: (one: BooksProof) => readonly unknown[]): number => found.apps.reduce((all, one) => all + of(one).length, 0);
+  const undated = found.undated.reduce((all, one) => all + one.rows.length, 0);
+  const more = found.undated.some((one) => one.more);
+  const same = found.apps.every((one) => one.equal);
+  return {
+    equal: same && undated === 0 && !more,
+    same,
+    counts: { differ: sum((one) => one.differ), waiting: sum((one) => one.waiting), apart: sum((one) => one.apart), tried: sum((one) => one.tried), open: sum((one) => one.open), seen: sum((one) => one.seen) + found.undated.reduce((all, one) => all + one.seen.length, 0), undated },
+    more,
+  };
+}
+const keptOf = (channel: OutsideChannel): BooksCompared | null => (channel.compared?.startsWith('{') === true ? (JSON.parse(channel.compared) as BooksCompared) : null);
+/** A month from its first day to its last. */
+const isWholeMonth = ({ from, to }: { from: string; to: string }): boolean => from.endsWith('-01') && to === isoDay(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)), 0));
+
 export interface EntryEvent {
   what: 'written-down' | 'approved' | 'asked' | 'sent' | 'looked-at' | 'changed' | 'seen' | 'left-out';
   at: number;
@@ -308,6 +337,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
           troubleSince: channel.troubleSince,
           last: last === null ? null : { kind: last.kind, number: last.number, day: last.day, sentAt: last.sentAt },
           lookedAt: channel.lookedAt,
+          compared: keptOf(channel),
           counts: Object.fromEntries(BOOKS_LISTS.map((list) => [list, list === 'changed' ? changed : of(LIST_STATES[list])])) as Record<BooksList, number>,
           rules: rules.map(({ rule, words }) => ({ rule, words, gear: set.get(rule)?.gear ?? ('off' as const), sinceDay: set.get(rule)?.sinceDay ?? null, waits: standing.asks.filter((one) => one.needed?.rules.includes(rule) === true).map((one) => one.question), open: questions.filter((one) => one.needed?.rules.includes(rule) === true && standing.answers.get(one.question) !== one.needed.answer).map((one) => one.question) })),
           questions: questions.map((one) => {
@@ -544,7 +574,16 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     /** The apps' rows of a time against what is in the books: what differs, what was taken out, and what a sale left open. */
     async proof(id: string, span: { from: string; to: string }): Promise<{ apps: readonly BooksProof[]; undated: readonly BooksUndated[] }> {
       const channel = await theChannel(id);
-      return { apps: (await sources.proof?.(channel, spanOf(span))) ?? [], undated: await undatedOf(channel) };
+      const at = now();
+      const found = { apps: (await sources.proof?.(channel, spanOf(span))) ?? [], undated: await undatedOf(channel) };
+      // A large shop's month takes seconds to compare: the newest one that is over is kept, for the start page.
+      if (isWholeMonth(span) && span.to < isoDay(at) && span.to >= (keptOf(channel)?.to ?? '')) await repo.compared(channel.id, channel.compared, JSON.stringify({ ...span, at, ...comparedOf(found) } satisfies BooksCompared));
+      return found;
+    },
+
+    /** Something was changed by hand: what was compared before says nothing any more. */
+    async compareAnew(): Promise<void> {
+      for (const channel of await repo.openChannels()) if (channel.kind === BOOKS_CHANNEL) await repo.compareAnew(channel.id, now());
     },
 
     /** What has no day, and so is in no month. */

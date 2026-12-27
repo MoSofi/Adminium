@@ -163,7 +163,11 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     }
     return out;
   }
-  const pks = (table: ResolvedTable, keys: readonly string[]): unknown[] => keys.flatMap((key) => (pkOfRowKey(table, key) === null ? [] : [pkOfRowKey(table, key)![table.primaryKey[0]!]]));
+  const pks = (table: ResolvedTable, keys: readonly string[]): unknown[] =>
+    keys.flatMap((key) => {
+      const pk = pkOfRowKey(table, key);
+      return pk === null ? [] : [pk[table.primaryKey[0]!]];
+    });
 
   /** The rows with this moment in the span, by the column's own way of keeping one. */
   async function within(table: ResolvedTable, column: string, span: Span, columns: readonly (string | null | undefined)[], notNought: string | null = null): Promise<Row[]> {
@@ -540,18 +544,37 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
   async function openBefore(start: string, back: number): Promise<string[]> {
     const span = { from: shiftDay(start, -back), to: shiftDay(start, -1) };
     const cheap = [word.sold.when.column, word.sold.at, word.total, word.paid?.column];
-    const early = await among(orders, orderPk, pks(orders, [...new Set(keysOf(await byWeek(payments, pay.at, span, [pay.link]), pay.link))]), cheap);
-    const sold = word.sold.at === 'paid' ? [] : await byWeek(orders, word.sold.at, span, cheap);
-    const settled = (row: Row): boolean => {
+    // A year of a busy shop is most of a million orders: they are gone through a few at a time, and read once.
+    const sold = new Map<string, Row>();
+    for (const row of word.sold.at === 'paid' ? [] : await byWeek(orders, word.sold.at, span, cheap)) {
+      sold.set(rowKeyOf(orders, row), row);
+      if (sold.size % CHUNK === 0) await breathe();
+    }
+    const others = new Set<string>();
+    for (const row of await byWeek(payments, pay.at, span, [pay.link])) if (row[pay.link] !== null && row[pay.link] !== undefined && !sold.has(String(row[pay.link]))) others.add(String(row[pay.link]));
+    const early = await among(orders, orderPk, pks(orders, [...others]), cheap);
+    /** `inSpan`: it was found by its own day, which is before the start. */
+    const settled = (row: Row, inSpan: boolean): boolean => {
       if (word.sold.at === 'paid' || word.paid === undefined || !word.sold.when.in.includes(text(row[word.sold.when.column]))) return false;
-      const { day } = whenOf(orders, word.sold.at, row, clock);
-      return day !== null && day < start && word.rest === undefined && minorOf(row[word.paid.column], 6) === minorOf(row[word.total], 6);
+      if (word.rest !== undefined) return false;
+      const day = inSpan ? null : whenOf(orders, word.sold.at, row, clock).day;
+      return (inSpan || (day !== null && day < start)) && minorOf(row[word.paid.column], 6) === minorOf(row[word.total], 6);
     };
     // One paid in full may have been paid after the start: whoever counts it asks its payments.
-    const late = new Set(keysOf(await byWeek(payments, pay.at, { from: start, to: shiftDay(dayAt(Date.now(), clock), 1) }, [pay.link]), pay.link));
+    const late = new Set<string>();
+    for (const row of await byWeek(payments, pay.at, { from: start, to: shiftDay(dayAt(Date.now(), clock), 1) }, [pay.link])) if (row[pay.link] !== null && row[pay.link] !== undefined) late.add(String(row[pay.link]));
     // And one that a payment was only tried on may look paid, and is not.
     for (const key of await attempts.triedOn(connectionId, orders.id, NOT_REAL)) late.add(key);
-    return [...new Set([...early, ...sold].filter((row) => !settled(row) || late.has(rowKeyOf(orders, row))).map((row) => rowKeyOf(orders, row)))];
+    const out = new Set<string>();
+    let seen = 0;
+    for (const [rows, inSpan] of [[early, false], [sold.values(), true]] as const) {
+      for (const row of rows) {
+        const key = rowKeyOf(orders, row);
+        if (late.has(key) || !settled(row, inSpan)) out.add(key);
+        if ((seen += 1) % CHUNK === 0) await breathe();
+      }
+    }
+    return [...out];
   }
 
   /** The rates and places in use, and the ways of paying, since a day: what has to be matched. */

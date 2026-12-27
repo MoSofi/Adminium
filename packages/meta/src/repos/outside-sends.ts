@@ -68,6 +68,8 @@ export interface OutsideChannel {
   sentAt: number | null;
   lookedAt: number | null;
   lookToldAt: number | null;
+  /** What its kind wrote down of the last comparison, for it alone to read. */
+  compared: string | null;
   createdBy: string | null;
   createdAt: number;
   updatedAt: number;
@@ -501,6 +503,7 @@ export function outsideSendsRepo(meta: MetaDb) {
         sentAt: null,
         lookedAt: null,
         lookToldAt: null,
+        compared: null,
         createdAt: at,
         updatedAt: at,
       };
@@ -560,6 +563,16 @@ export function outsideSendsRepo(meta: MetaDb) {
     /** Every line of a kind, the closed ones too. */
     async channelsOf(kind: string): Promise<OutsideChannel[]> {
       return (await db.selectFrom('adminium_outside_channels').selectAll().where('kind', '=', kind).orderBy('id').execute()).map(channelOf);
+    },
+
+    /** Writes down what a comparison came to. False: something was written there since `was` was read, and stays. */
+    async compared(id: string, was: string | null, is: string): Promise<boolean> {
+      const change = db.updateTable('adminium_outside_channels').set({ compared: is }).where('id', '=', id);
+      return affected((await (was === null ? change.where('compared', 'is', null) : change.where('compared', '=', was)).executeTakeFirst()).numUpdatedRows) === 1;
+    },
+    /** A person changed something: what a comparison says that began before is of no use. */
+    async compareAnew(id: string, at: number): Promise<void> {
+      await db.updateTable('adminium_outside_channels').set({ compared: `anew:${String(at)}:${newId('och').slice(-10)}` }).where('id', '=', id).execute();
     },
 
     async openChannels(): Promise<OutsideChannel[]> {

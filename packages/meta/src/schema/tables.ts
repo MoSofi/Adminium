@@ -2131,6 +2131,8 @@ export interface AdminiumOutsideChannelsTable {
   sentAt: Ts | null;
   lookedAt: Ts | null;
   lookToldAt: Ts | null;
+  /** What the last comparison of a whole month came to: counts as JSON (wave 0291). */
+  compared: string | null;
   createdBy: string | null;
   createdAt: Ts;
   updatedAt: Ts;

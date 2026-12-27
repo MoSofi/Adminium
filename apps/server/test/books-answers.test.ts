@@ -219,6 +219,45 @@ for (const [dialect, available] of LEGS) {
     });
   });
 
+  describe.skipIf(!available)(`the last month on the start page, on ${dialect}`, () => {
+    it('keeps what it came to, with its time, until somebody changes something', async () => {
+      const shop = await openShop(dialect, '2026-03-02');
+      try {
+        await signIn(shop, 'ben', [await desk(shop)]);
+        const kept = async () => (await ask<{ company: { compared: Record<string, unknown> | null } }>(shop, 'ben', '')).company.compared;
+        const proof = (from: string, to: string) => ask<{ equal: boolean; say: string }>(shop, 'ben', `/company/${shop.channel.id}/proof?from=${from}&to=${to}`);
+        await shop.answer(`one-rate:${shop.place}`, 'yes');
+        await shop.gear(`days:${shop.place}`, 'self');
+        const key = await shop.put('tickets', { number: 'T1', status: 'paid', books_rate: '19', net: '10.00', tax: '1.90', total: '11.90', paid: '11.90', closed_at: '2026-03-02T12:00:00.000Z' });
+        await shop.put('till_payments', { order_id: key, method: 'cash', amount: '11.90', took: '11.90', paid_at: '2026-03-02T12:00:00.000Z' });
+        await shop.at('2026-03-20T10:00:00Z');
+        await shop.at('2026-03-20T10:20:00Z');
+        // A month that goes on, and a part of one, are not kept.
+        await proof('2026-03-01', '2026-03-31');
+        await proof('2026-03-01', '2026-03-10');
+        expect(await kept()).toBeNull();
+        await shop.at('2026-04-01T10:00:00Z');
+        const { say } = await proof('2026-03-01', '2026-03-31');
+        const march = { from: '2026-03-01', to: '2026-03-31', at: Date.now(), equal: true, say, counts: { differ: 0, waiting: 0, apart: 0, tried: 0, open: 0, seen: 0, undated: 0 } };
+        expect(await kept()).toEqual(march);
+        // An older month does not take its place, and what is sold meanwhile leaves it as it was, at its time.
+        await shop.at('2026-04-02T10:00:00Z');
+        await proof('2026-02-01', '2026-02-28');
+        await shop.set('tickets', key, { net: '20.00', tax: '3.80', total: '23.80' });
+        expect(await kept()).toEqual(march);
+        const changed = await proof('2026-03-01', '2026-03-31');
+        expect(await kept()).toMatchObject({ at: Date.now(), equal: changed.equal, say: changed.say });
+        // One that began before a person changed something is not kept.
+        const real = shop.s.books.desk.proof(shop.channel.id, { from: '2026-03-01', to: '2026-03-31' });
+        await shop.gear('corrections', 'self');
+        await real;
+        expect(await kept()).toBeNull();
+      } finally {
+        await shop.close();
+      }
+    }, 240_000);
+  });
+
   describe.skipIf(!available)(`whose invoice it is, on ${dialect}`, () => {
     let shop: Shop;
     beforeAll(async () => {

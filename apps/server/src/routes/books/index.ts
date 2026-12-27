@@ -22,8 +22,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
-import { BOOKS_LISTS, BooksRefused, type BooksPerson, type EntryMore, type EntrySides } from '../../books/desk.js';
-import { BOOKS_WHYS, BOOKS_WORD, type BooksUndated, type ProvedRow, type SeenRow } from '../../books/sources.js';
+import { BOOKS_LISTS, BooksRefused, comparedOf, type BooksCompared, type BooksPerson, type EntryMore, type EntrySides } from '../../books/desk.js';
+import { BOOKS_WHYS, BOOKS_WORD, type ProvedRow, type SeenRow } from '../../books/sources.js';
 import { plus, tidy, type Figures } from '../../books/takings/figures.js';
 import type { BooksWords } from '../../books/words.js';
 import type { Books } from '../../books/wiring.js';
@@ -73,6 +73,10 @@ const stateReply = z.object({
       troubleSince: z.number().nullable(),
       last: z.object({ kind: z.string(), number: z.string(), day: z.string(), sentAt: z.number().nullable() }).nullable(),
       lookedAt: z.number().nullable(),
+      /** The last comparison of a whole month that is over, as it was then: `at` says when. Null: none since something was changed here. */
+      compared: z
+        .object({ from: z.string(), to: z.string(), at: z.number(), equal: z.boolean(), say: z.string(), counts: z.object({ differ: z.number(), waiting: z.number(), apart: z.number(), tried: z.number(), open: z.number(), seen: z.number(), undated: z.number() }) })
+        .nullable(),
       counts: z.object({ waiting: z.number(), 'needs-you': z.number(), 'on-its-way': z.number(), sent: z.number(), changed: z.number(), 'left-out': z.number() }),
       rules: z.array(z.object({ rule: z.string(), words, gear: z.enum(BOOKS_GEARS), sinceDay: z.string().nullable(), waits: z.array(z.string()), /** The questions it needs an answer to, also while it is off. */ open: z.array(z.string()) })),
       questions: z.array(
@@ -258,7 +262,7 @@ function pageOf<T extends ProvedRow>(rows: readonly T[], at: number, words: Book
   return sorted.slice((at - 1) * PROOF_PAGE, at * PROOF_PAGE).map(({ one: { byHand: _byHand, ...one } }) => ({ ...one, say: words.why(one.why) }));
 }
 const seenPage = (rows: readonly SeenRow[], at: number, words: BooksWords) => pageOf(rows, at, words) as z.infer<typeof seenOut>[];
-const undatedCount = (some: readonly BooksUndated[]) => ({ count: some.reduce((sum, one) => sum + one.rows.length, 0), seen: some.reduce((sum, one) => sum + one.seen.length, 0), more: some.some((one) => one.more) });
+const comparison = ({ same, counts, more }: Pick<BooksCompared, 'same' | 'counts' | 'more'>, words: BooksWords): string => words.proof({ equal: same, seen: counts.seen, undated: counts.undated, more });
 
 export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick<Books, 'desk' | 'demo' | 'attachDemo' | 'wordsFor' | 'whoReads'>): FastifyPluginAsyncZod {
   /** Entries as they are shown to this reader: a customer's name only where they may read it in the app. */
@@ -300,14 +304,29 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
 
   return async (app) => {
     const write = { audit: audited('rbac') } as const;
-    const record = (request: FastifyRequest, action: string, after: Record<string, unknown>) => app.rbac.audit(request, { category: 'add-on', action: `books.${action}`, changes: { after } });
+    /** Every change by hand comes by here, once it is done. */
+    const record = async (request: FastifyRequest, action: string, after: Record<string, unknown>): Promise<void> => {
+      await desk.compareAnew();
+      await app.rbac.audit(request, { category: 'add-on', action: `books.${action}`, changes: { after } });
+    };
     const entryOf = (send: OutsideSend) => ({ entry: send.id, kind: send.kind, number: send.number });
 
     app.get('/books', { preHandler: app.requireAuth, schema: { response: { 200: stateReply } } }, async (request) => {
       await reader(request);
       const { company, ...state } = await desk.state();
-      const holdSay = company === null || company.hold === null ? null : (await wordsOf(request)).hold(company.hold, company.name, company.holdAbout);
-      return { ...state, mayDecide: await request.can(PERMISSIONS.booksManage), company: company === null ? null : { ...company, holdSay } };
+      const mayDecide = await request.can(PERMISSIONS.booksManage);
+      if (company === null) return { ...state, mayDecide, company };
+      const words = await wordsOf(request);
+      const { compared, hold } = company;
+      return {
+        ...state,
+        mayDecide,
+        company: {
+          ...company,
+          holdSay: hold === null ? null : words.hold(hold, company.name, company.holdAbout),
+          compared: compared === null ? null : { from: compared.from, to: compared.to, at: compared.at, equal: compared.equal, counts: compared.counts, say: comparison(compared, words) },
+        },
+      };
     });
 
     // ─── The company ────────────────────────────────────────────────────────
@@ -464,15 +483,13 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
         const words = await wordsOf(request);
         const { from, to, page: at } = request.query;
         const found = await desk.proof(request.params.id, { from, to }).catch(asRefusal(request));
-        const undated = undatedCount(found.undated);
-        const same = found.apps.every((one) => one.equal);
+        const sum = comparedOf(found);
         const apps = found.apps.map((one) => ({
           ...one,
           ...{ differ: pageOf(one.differ, at, words), waiting: pageOf(one.waiting, at, words), apart: pageOf(one.apart, at, words), tried: pageOf(one.tried, at, words), open: pageOf(one.open, at, words), seen: seenPage(one.seen, at, words), real: seenPage(one.real, at, words) },
           whole: Object.fromEntries(PROOF_LISTS.map((list) => [list, wholeOf(one[list])])) as z.infer<typeof proofOut>['whole'],
         }));
-        const seen = found.apps.reduce((sum, one) => sum + one.seen.length, 0) + undated.seen;
-        return { equal: same && undated.count === 0 && !undated.more, say: words.proof({ equal: same, seen, undated: undated.count, more: undated.more }), apps, undated };
+        return { equal: sum.equal, say: comparison(sum, words), apps, undated: { count: sum.counts.undated, seen: found.undated.reduce((all, one) => all + one.seen.length, 0), more: sum.more } };
       },
     );
 

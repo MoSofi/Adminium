@@ -148020,6 +148020,78 @@
                                 "null"
                               ]
                             },
+                            "compared": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "equal": {
+                                      "type": "boolean"
+                                    },
+                                    "say": {
+                                      "type": "string"
+                                    },
+                                    "counts": {
+                                      "type": "object",
+                                      "properties": {
+                                        "differ": {
+                                          "type": "number"
+                                        },
+                                        "waiting": {
+                                          "type": "number"
+                                        },
+                                        "apart": {
+                                          "type": "number"
+                                        },
+                                        "tried": {
+                                          "type": "number"
+                                        },
+                                        "open": {
+                                          "type": "number"
+                                        },
+                                        "seen": {
+                                          "type": "number"
+                                        },
+                                        "undated": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "differ",
+                                        "waiting",
+                                        "apart",
+                                        "tried",
+                                        "open",
+                                        "seen",
+                                        "undated"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to",
+                                    "at",
+                                    "equal",
+                                    "say",
+                                    "counts"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "counts": {
                               "type": "object",
                               "properties": {
@@ -148213,6 +148285,7 @@
                             "troubleSince",
                             "last",
                             "lookedAt",
+                            "compared",
                             "counts",
                             "rules",
                             "questions"

@@ -23,6 +23,8 @@
  *    (`blamed`); the page of its document in the service (`remote_url`); and
  *    what the nightly look found changed there (`drift_as`, the same for the
  *    same change) with the last such change a person has seen, who and when.
+ *  - `outside_channels.compared`: what the last comparison of a whole month
+ *    came to, in counts, and when.
  */
 import { sql, type Kysely } from 'kysely';
 
@@ -46,6 +48,9 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
   const owner = c.dialect === 'mysql' ? sql.raw(`varchar(${String(OUTSIDE_OWNER_WIDTH)}) character set utf8mb4 collate utf8mb4_bin`) : c.str(OUTSIDE_OWNER_WIDTH);
   if (!(await columnExists(db, c.dialect, parts, 'owner'))) await db.schema.alterTable(parts).addColumn('owner', owner as never).execute();
   await createIndexUnlessMade(db, c.dialect, 'ix_adminium_outside_parts_owner', parts, ['channel_id', 'owner']);
+
+  const channels = metaTable('outside_channels');
+  if (!(await columnExists(db, c.dialect, channels, 'compared'))) await db.schema.alterTable(channels).addColumn('compared', c.str(500)).execute();
 
   const sends = metaTable('outside_sends');
   for (const [name, type] of [
