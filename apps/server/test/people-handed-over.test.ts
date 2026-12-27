@@ -493,4 +493,52 @@ describe('an add-on that does not say what its rows hold of people', () => {
       await h.close();
     }
   }, 120_000);
+
+  it('may not stay behind at its old version when the shop moves to one that hands it people', async () => {
+    const h = await addOnHarness(dialect, { unbuiltWords: {} });
+    try {
+      const silent = vanKit(null, '1.0.0');
+      const says = vanKit(HOLDS_PEOPLE, '1.1.0');
+      const { people: _people, ...before } = shop();
+      const next = shop();
+      const newer = { ...next, addOns: { ...(next['addOns'] as Doc), suggests: [{ key: 'van-kit', range: '^1.1.0', reason: { 'en-US': 'Plans your own van.' } }] } };
+      await h.stageAddOn(silent, { bundled: true, files: vanKitFiles(silent) });
+      await h.stageApp({ ...before, version: '0.9.0' });
+      const first = await h.install('shop', '0.9.0', { addOns: [{ key: 'van-kit', version: '1.0.0' }] });
+      expect(first.statusCode, first.body).toBe(200);
+      // Downloaded, and not ticked: the one connected is still 1.0.0.
+      await h.stageAddOn(says, { bundled: true, files: vanKitFiles(says) });
+      await h.stageApp(newer);
+      const plan = await h.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'shop', version: '1.0.0', connectionId: h.connectionId } });
+      expect(plan.statusCode, plan.body).toBe(200);
+      const checked = (plan.json() as { data?: Doc; plan?: Doc })['plan'] as { installable: boolean; problems: Doc[]; addOns: Doc[] };
+      expect(checked.problems).toEqual([]);
+      expect(checked.installable).toBe(true);
+      expect(checked.addOns.find((row) => row['key'] === 'van-kit')).toMatchObject({ action: 'update', leftBehind: { code: 'PEOPLE_NOT_REACHED' } });
+      const left = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: {} });
+      expect(left.statusCode, left.body).toBe(409);
+      expect(left.body).toContain('PEOPLE_NOT_REACHED');
+      expect((await h.meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'version', 'status']).where('manifestKey', '=', 'shop').execute())).toEqual([{ manifestKey: 'shop', version: '0.9.0', status: 'installed' }]);
+      const both = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { addOns: [{ key: 'van-kit', version: '1.1.0', update: true }] } });
+      expect(both.statusCode, both.body).toBe(200);
+    } finally {
+      await h.close();
+    }
+  }, 120_000);
+
+  it('is no matter while it is there and not connected to the shop', async () => {
+    const h = await addOnHarness(dialect, { unbuiltWords: {} });
+    try {
+      const silent = vanKit(null, '1.0.0');
+      const next = shop();
+      const newer = { ...next, addOns: { ...(next['addOns'] as Doc), suggests: [{ key: 'van-kit', range: '^2.0.0', reason: { 'en-US': 'Plans your own van.' } }] } };
+      await h.stageAddOn(silent, { bundled: true, files: vanKitFiles(silent) });
+      expect((await h.inject({ method: 'POST', url: '/add-ons', payload: { key: 'van-kit', version: '1.0.0', attachTo: [] } })).statusCode).toBe(200);
+      await h.stageApp(newer);
+      const alone = await h.install('shop', '1.0.0');
+      expect(alone.statusCode, alone.body).toBe(200);
+    } finally {
+      await h.close();
+    }
+  }, 120_000);
 });

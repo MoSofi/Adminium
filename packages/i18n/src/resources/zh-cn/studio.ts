@@ -1152,7 +1152,9 @@ export default {
         "link": "打开附加组件"
       },
       "addOnsSubtitle": "检查此版本需要的附加组件。",
-      "widerSubtitle": "检查此版本向访客显示的内容。"
+      "widerSubtitle": "检查此版本向访客显示的内容。",
+      "refused": "暂时无法安装此版本",
+      "refusedHold": "暂时无法安装此版本。原因见上方。"
     },
     "veto": {
       "title": "此部署无法在线浏览",
@@ -1322,6 +1324,9 @@ export default {
         "title": "将 {app} 安装到另一个数据库",
         "body": "{app} {version} 已安装在 {databases} 上。每个数据库都可以有自己的一份。"
       }
+    },
+    "problem": {
+      "people": "{app} 会把人员的姓名和地址交给 {addOn}，而这个版本的 {addOn} 无法再将其删除。请先更新 {addOn}，或断开它与 {app} 的连接。"
     }
   },
   "hub": {
@@ -4681,6 +4686,7 @@ export default {
     "alsoUsedBy": "{apps} 也在使用",
     "block": {
       "download": "请先下载 {addOn}：它在附加组件目录中，尚未在此服务器上。",
+      "leftBehind": "请勾选 {addOn}，让它一并更新：这里的版本无法删除 {app} 现在交给它的个人数据。",
       "noVersion": "{app} 需要 {addOn} {version}，但这里没有这样的版本。",
       "problem": "无法随 {app} 安装 {addOn}。原因见其所在行。",
       "tooOld": "{app} 需要 {addOn} {version}。",
@@ -6024,14 +6030,17 @@ export default {
         "heldValues": "{label} 中有 {count, plural, other {# 个套餐、礼品卡或储值}}仍有余额，持有人可继续使用。",
         "heldValuesKept": "用完或过期后，其姓名和地址将被删除。",
         "memberships": "{label} 中有 {count, plural, other {# 个进行中的会员资格}}，连同会员所在行一并保留，直到已付费周期结束。届时将取消，并通知会员。",
-        "membershipsKept": "会员资格结束后，其姓名和地址将被删除。",
+        "membershipsKept": "会员资格结束后，其中的地址将被删除。",
         "heldIn": "{label} 中 {count} 项",
         "heldMany": "仍有余额的套餐、卡或储值，以便持有人使用：{list}。",
         "heldManyKept": "每一项用完或过期后，姓名和地址即被移除。",
         "otherAddress": "在其收信地址下：{list}。此人从未用该地址登录，因此不包括在内。请也搜索该地址。",
         "otherNumber": "带有此人的号码但没有地址：{list}。可能是其他人，因此不包括在内。请也搜索该号码。",
         "other": "{count, plural, =0 {其他条目。} other {# 个其他条目。}}",
-        "lawOther": "{label} 中的 {count, plural, other {# 行}}，因为法律要求保留。"
+        "lawOther": "{label} 中的 {count, plural, other {# 行}}，因为法律要求保留。",
+        "membershipsLinked": "{label} 中有 {count, plural, other {# 个进行中的会员资格}}，保留到已付费周期结束。届时将取消，并向其中登记的地址发送消息。",
+        "membershipsAddress": "此人自己的记录现在就会清空。只有会员资格上的地址会保留到其结束。",
+        "membershipsPayer": "此人自己的记录现在就会清空。会员资格上的地址属于付费人，会保留。"
       },
       "mismatch": "地址不一致。请重新输入。",
       "nameMismatch": "姓名不一致。请重新输入。",
@@ -6063,7 +6072,8 @@ export default {
         "open": "此人还有 {count, plural, other {# 个请求}}未关闭：{codes}。删除之后就没有可以回复的地址了。",
         "mailbox": "此人的 {count, plural, other {# 封电子邮件}}仍保留在邮箱 {mailbox} 中。请自行在那里删除。",
         "notes": "其请求中的 {count, plural, other {# 条内部备注}}可能提到此人。请通读并删除与其有关的内容。"
-      }
+      },
+      "leftColumn": "{table}：{column}"
     },
     "title": "隐私与公开页面",
     "tab": {

@@ -294,12 +294,9 @@ export function createTickConfirm(deps: TickConfirmDeps) {
     try {
       const found = await deps.tables.table(target.connectionId, target.table);
       if (found === null) return;
-      const pk = pkOfRowKey(found.table, target.key);
-      const before = pk === null ? undefined : await fetchByPk(found.db, found.table, pk);
-      if (pk === null || before === undefined) return;
-      if ((await consent.applyToColumn({ connectionId: target.connectionId, table: found.table.id, key: target.key, column: target.column, keep: target.keep }, event)) !== 'written') return;
-      const after = await fetchByPk(found.db, found.table, pk);
-      if (after !== undefined) await deps.announce?.({ connectionId: target.connectionId, table: found.table, before, after });
+      await consent.applyToColumn({ connectionId: target.connectionId, table: found.table.id, key: target.key, column: target.column, keep: target.keep }, event, async ({ before, after }) => {
+        await deps.announce?.({ connectionId: target.connectionId, table: found.table, before, after });
+      });
     } catch (error) {
       deps.logger?.warn({ err: error, table: target.table }, 'a confirmed tick could not be written into its column');
     }

@@ -27,7 +27,7 @@ import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { unzipSync } from 'fflate';
 import { createConsentService } from '../src/consent/service.js';
 import { erasePerson, previewErasure } from '../src/privacy/erase.js';
-import { personZip } from '../src/privacy/export.js';
+import { personZip } from './helpers/person-zip.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { TEST_SECRET } from './helpers.js';
 import { RealtimeHub } from '../src/realtime/hub.js';
@@ -267,7 +267,7 @@ describe.each(LEGS)("a customer's review of a shipped order line — %s", (diale
     // Ben's are not hers.
     expect(theirs!.rows.every((row) => row['shown_name'] === 'Priya R.')).toBe(true);
     // In the download: one file of them.
-    const files = Object.keys(unzipSync(personZip(found, Date.now())));
+    const files = Object.keys(unzipSync(await personZip(found, Date.now())));
     expect(files.some((name) => name.startsWith(theirs!.id))).toBe(true);
     const preview = await previewErasure({ meta: h.meta, manager: h.manager, consent, storage: null as never, secret: TEST_SECRET, reviewInstalls }, 'priya@example.com');
     expect(preview.goes.find((item) => item.kind === 'reviews')).toMatchObject({ count: 2, app: REVIEWS_KIT });

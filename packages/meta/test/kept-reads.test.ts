@@ -4,7 +4,7 @@ import BetterSqlite3 from 'better-sqlite3';
 import { sql } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createSqliteMetaDb, firstRun, KEPT_READS_MS, keptRead, optionListsRepo, withKeptReads, withPlainReads, type MetaDb } from '../src/index.js';
+import { createSqliteMetaDb, firstRun, KEPT_READS_MS, keptAnswer, keptRead, optionListsRepo, withKeptReads, withPlainReads, type MetaDb } from '../src/index.js';
 
 let meta: MetaDb;
 let asked: number;
@@ -95,6 +95,19 @@ describe('a kept read', () => {
       });
       expect(await lists()).toBe(before + 1);
     });
+  });
+
+  it('answers a narrower question only while a wider one still stands in the same save', async () => {
+    const known = () => keptAnswer<number>(meta, ['adminium_option_lists'], 'lists');
+    expect(known()).toBeUndefined();
+    await withKeptReads(async () => {
+      expect(known()).toBeUndefined();
+      await lists();
+      expect(await known()).toBe(0);
+      await add('colours');
+      expect(known()).toBeUndefined();
+    });
+    await withKeptReads(async () => expect(known()).toBeUndefined());
   });
 
   it('keeps nothing of a read that failed', async () => {

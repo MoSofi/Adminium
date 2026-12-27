@@ -139,7 +139,7 @@ import {
   type TableRules,
 } from './column-rules.js';
 import { inTransaction, withNamedLock } from './capacity-guard.js';
-import { mergedMoves, savedRowId, toldByPostings, type SavedRow, type SettledMove } from './settled-moves.js';
+import { mergedMoves, movedRowsNow, savedRowId, toldByPostings, type SavedRow, type SettledMove } from './settled-moves.js';
 import { evaluateAll, placesFor, touchedFormulas, workOut } from './formulas.js';
 import { refuseSecondFactorWrite, withSecondFactors, type SecondFactorOf } from './second-factor.js';
 import { bandMoved, bandsAfterFormulas, bandsOf, bandsOnHeld, settleBands } from './band.js';
@@ -147,7 +147,7 @@ import { byTheirKeys } from './by-their-keys.js';
 import { withoutMatched } from './link-by.js';
 import { claimsNumbers, insertNumbered, numberLockName, prepareNumbers, seriesOf, withSeriesLocks } from './gapless.js';
 import { defaultOfColumn, fillFromElsewhere, fillLinksFromElsewhere, settingsReaderOn, type RuleSettingsStore } from './rule-settings.js';
-import { attachInSave, inSaveOf, leftFrom, nothingInSave, type InSave } from './in-save.js';
+import { attachInSave, inSaveOf, nothingInSave, type InSave } from './in-save.js';
 import { attachSeals, sealRows, sealsOf, type WriteSeals } from './seal.js';
 import { balanceSet, balancesTogether, maySettleApart, overBalances, roundedSql, settleBalancesOf, settleParents, settlesTogether } from './settle-many.js';
 import { attachExpect, attachGuard, createdBy, dayOf, deleteRefusal, expectOf, guardOf, guardedDelete, holdLinkedFirst, holdParentsFirst, instantOf, guardedInsert, guardedUpdate, movesParentsOnCreate, rowMoved, StateMoveRefused, supersedesOnCreate, tiedToStates, type ClearColumns, type EffectWriter, type EffectWritten, type GivingWriter, type StateGuard } from './states.js';
@@ -683,7 +683,6 @@ export async function updateRows(
       const raised = await raisedRevision(tx, table, values, match, set);
       let count = await statement(tx, raised, besides?.asRead);
       let run = besides?.run ?? null;
-      if (besides !== undefined) besides.stood = undefined;
       // Not as it was judged: held, read again, and judged by what it holds now.
       if (count === 0 && besides !== undefined) {
         const again = async (held: Db): Promise<number> => {
@@ -691,7 +690,6 @@ export async function updateRows(
           if (stood === undefined) return 0;
           run = besides.anew(stood)?.run ?? null;
           const made = await statement(held, raised);
-          if (made > 0) besides.stood = stood;
           if (made > 0 && run !== null) await run(held, values);
           return made;
         };
@@ -743,6 +741,8 @@ export async function deleteRows(
   released?: readonly ReleasedLink[] | undefined,
   /** Told of the messages that lost their link with the row. */
   freed?: ((messages: readonly Released[]) => void) | undefined,
+  /** Told the row as the statement removed it. Postgres alone can say (`RETURNING`); elsewhere it is never called. */
+  went?: ((row: Row) => void) | undefined,
 ): Promise<number> {
   const key = table.primaryKey.length === 1 ? table.primaryKey[0] : undefined;
   const named = key === undefined || Object.keys(match).length !== 1 ? undefined : match[key];
@@ -755,8 +755,14 @@ export async function deleteRows(
       query = query.where((eb) => eb(tx.dynamic.ref(column), '=', value));
     }
     if (refine !== undefined) query = refine(query);
-    const result = await query.executeTakeFirst();
-    const count = Number(result.numDeletedRows);
+    let count: number;
+    if (went !== undefined && judged?.dialect === 'postgres') {
+      const rows = await (query as unknown as { returningAll: () => { execute: () => Promise<Row[]> } }).returningAll().execute();
+      for (const row of rows) went(row);
+      count = rows.length;
+    } else {
+      count = Number((await query.executeTakeFirst()).numDeletedRows);
+    }
     // The row did not go (out of the caller's reach, or gone already): its messages are as they were.
     if (count === 0 && loosed.length > 0) await restoreLinks(tx, loosed);
     if (count > 0 && loosed.length > 0) freed?.(loosed);
@@ -1192,6 +1198,11 @@ export async function fetchHeld(db: Db, target: WriteTarget, pk: Row, stays: boo
   return (await query.executeTakeFirst()) as Row | undefined;
 }
 
+/** The key a changed row is found by: as it was named, but for a part of it the change itself writes. */
+export function keyAfter(pk: Row, values: Row): Row {
+  return Object.fromEntries(Object.entries(pk).map(([column, value]) => [column, values[column] ?? value]));
+}
+
 /** A row's key. */
 function pkOf(table: ResolvedTable, row: Row): Row {
   return Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
@@ -1339,6 +1350,13 @@ function climbsOf(level: ChainLevel): RollupInto[] {
 }
 
 /** A write-conflict refusal: a row moved between being found and being held. */
+/** A race lost by a transaction that had written nothing yet: it may begin again. */
+class NothingWritten extends Error {
+  constructor(readonly lost: unknown) {
+    super('A race was lost before anything was written.');
+  }
+}
+
 function climbMoved(table: string): ConflictError {
   return new ConflictError('A row these totals climb through moved at the same moment. Try again.', 'WRITE_CONFLICT', { retry: true, table });
 }
@@ -1417,8 +1435,11 @@ async function rowsByKey(db: Db, dialect: Dialect, table: string, keyColumn: str
  */
 export const holdChain: HoldChain = (db, dialect, start, currency) => holdChainWith(db, dialect, start, currency, true);
 
-/** {@link holdChain}; `catchUp: false` holds the first height without adding its totals up again (it is read again later). */
-async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStart[], currency: CurrencyOf, catchUp: boolean): Promise<HeldBalances> {
+/**
+ * {@link holdChain}; `catchUp: false` holds the first height without adding its totals up again (it is read again later).
+ * `later`: tables of the first height whose rows are held afterwards, in their own place ({@link RowsBelow}).
+ */
+async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStart[], currency: CurrencyOf, catchUp: boolean, later?: ReadonlySet<string>): Promise<HeldBalances> {
   const held: HeldBalances = new Map();
   const first = chainLevel(start);
   // Peek up: the heights above the first, and the link each row was found through.
@@ -1482,6 +1503,7 @@ async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStar
   }
   // The first height, as a single-row write always held it.
   for (const level of sorted(first)) {
+    if (later?.has(level.table) === true) continue;
     const rollup = level.rollups[0]!;
     const vias = dialect === 'sqlite' ? [] : [...new Set(climbsOf(level).map((climb) => climb.via))];
     const found = await rowsByKey(db, dialect, level.table, level.keyColumn, level.keys.values(), [...vias, ...rollup.balances.map((b) => b.column)], true);
@@ -1953,17 +1975,23 @@ export interface UpdateRecordInput {
    * transaction, written inside it once the row is changed, and judged under
    * those locks. `write` answers the rows it wrote or changed.
    */
-  children?: { names(): Promise<LockNameRow[]>; write(db: Kysely<SourceDatabase>, after: Row, values: Row): Promise<JudgedRow[]> } | undefined;
+  children?: { names(): Promise<LockNameRow[]>; /** What the rows feed besides this row. */ above?: readonly RowsBelow[] | undefined; write(db: Kysely<SourceDatabase>, after: Row, values: Row): Promise<JudgedRow[]> } | undefined;
   /** A public entry's windows read from moments: the change is refused outside them, judged holding the row. */
   windows?: readonly StateWindow[] | undefined;
   /** Named locks of the door's own, taken with the change's in the one sorted call (a person whose bookings it counts). */
   locks?: readonly NamedLock[] | undefined;
 }
 
+/**
+ * What a change did: `before` is the row as the save held it and `after` as
+ * it left it, both read in its own transaction. Whoever tells of the change,
+ * logs it or takes it back goes by these two, never by a row read before the
+ * save: another save may have come in between.
+ */
 export interface UpdateOutcome {
-  /** The row before the write; null when nobody read it (the public API without hooks). */
+  /** Null when no row matched and nobody had read one. */
   before: Row | null;
-  /** The row after the write, read again; null when it cannot be found. */
+  /** Null when no row matched. */
   after: Row | null;
   values: Row;
   count: number;
@@ -2138,11 +2166,32 @@ class UpdateQuoted extends Error {
 /** The balances of the rows a write holds, per parent table, per key, as they were before it. */
 type Held = Map<string, Map<string, Row>>;
 
+/** A row a write of several statements is about to write: a changed or deleted one by its key, a new one by its values. */
+export interface RowAbout {
+  pk?: Row | undefined;
+  values?: Row | undefined;
+  /** The row as the writer just read it, in the same transaction; read by its key without it. */
+  stored?: Row | undefined;
+}
+
+/**
+ * The rows below a record that are written in its save: read on the write's
+ * own handle, and only when they feed a total of some other row than the
+ * record. Such a row is held with the rows above the record where a save of
+ * the lower row alone would hold it before the record: rows of one height go
+ * by their tables' names, for every writer.
+ */
+export interface RowsBelow {
+  target: WriteTarget;
+  rows: (db: Db) => Promise<readonly RowAbout[]>;
+}
+
 /** A multi-row write, for {@link RecordWriteService.inBatch}. */
 export interface BatchWrite<T> {
   /** The rows as readied: a changed or deleted one by its key, a new one by its values. */
-  rows: readonly { pk?: Row | undefined; values?: Row | undefined }[];
+  rows: readonly RowAbout[];
   context: WriteContext;
+  below?: readonly RowsBelow[] | undefined;
   /** The new rows take numbers of a series without gaps, held until they are in. */
   series?: true;
   run: (db: Kysely<SourceDatabase>) => Promise<T>;
@@ -2159,13 +2208,15 @@ export interface RowTurn {
   context: WriteContext;
   /** What the writer sent for the row: an import that brings a price of its own keeps it. */
   sent?: Row | undefined;
-  /** Reads the row holding it, where the writer reaches only some rows; `fetchHeld` without it. */
-  read?: (() => Promise<Row | undefined>) | undefined;
+  /** Reads the row, where the writer reaches only some rows; `fetchHeld` without it. `hold`: holding it, which every turn asks for but a delete by a role that may not. */
+  read?: ((hold: boolean) => Promise<Row | undefined>) | undefined;
 }
 
 export interface WrittenRow {
   record: Row;
   before: Row | null;
+  /** Told the row as the whole write leaves it, inside its transaction ({@link RecordWriteService.inBatch}). */
+  left?: ((record: Row) => void) | undefined;
 }
 
 /** The packs of a table's price add-on, for a place that a pack may pay for. */
@@ -2316,6 +2367,16 @@ export interface RecordWriteService {
    */
   heldRow(target: WriteTarget, turn: RowTurn): Promise<{ before: Row | undefined; values: CheckedRow }>;
   /**
+   * The rows above `rows`, held on the transaction's handle (`target.db`)
+   * before any of them is written: a write that settles inside
+   * {@link transaction} calls it before it holds or writes anything, as
+   * {@link inBatch} does itself: lost to another save there, the whole
+   * transaction begins again.
+   * The rows below a record held already are asked for by their own table
+   * once more, before the first of them is written: the rest is held then.
+   */
+  holdAbove(target: WriteTarget, rows: readonly RowAbout[], context: WriteContext, below?: readonly RowsBelow[]): Promise<void>;
+  /**
    * Whether a write to this table is told to the consent log (its app
    * declares a consent column for it, `WriteServiceOptions.people`): a path
    * that writes rows by itself (an import's chunk) then goes row by row and
@@ -2406,8 +2467,15 @@ const asideOf =
     if (all === undefined) ASIDE.set(context, [moved]);
     else all.push(moved);
   };
+interface MovedByEffect {
+  target: WriteTarget;
+  rules: TableRules | null;
+  effect: EffectWritten;
+  /** The columns its own statement wrote. */
+  set: readonly string[];
+}
 /** The rows each write's moves moved whose own totals the write may still settle: `after` is read again once it has. */
-const EFFECTED = new WeakMap<WriteContext, { table: ResolvedTable; effect: EffectWritten }[]>();
+const EFFECTED = new WeakMap<WriteContext, MovedByEffect[]>();
 const settledBy = (context: WriteContext): SettledMove[] => {
   let moves = SETTLED.get(context);
   if (moves === undefined) {
@@ -2662,6 +2730,11 @@ export interface PaymentRowRule {
    * money; it is checked before the write commits.
    */
   refund?: { sendsMoney: (row: Row) => boolean; mayRefund: (context: WriteContext) => Promise<boolean> } | undefined;
+  /**
+   * An app that keeps recording a payment to some of its staff (`payments/record-right.ts`): whether the writer may make,
+   * change or delete this row. `before` is null for a new one, `after` for one that goes.
+   */
+  mayRecord?: ((context: WriteContext, before: Row | null, after: Row | null) => Promise<boolean>) | undefined;
 }
 
 /** Whether a write may make or change a payment taken online: the payment itself, and an app's own sample or seed rows. */
@@ -3194,6 +3267,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const sends = rule.refund.sendsMoney(after) && (before === null || !rule.refund.sendsMoney(before));
         if (sends && !(await rule.refund.mayRefund(context))) {
           throw new ForbiddenError('Sending money back needs the right to refund payments.', 'PAYMENT_REFUND_NOT_ALLOWED', { table: target.table.id });
+        }
+      }
+      if (rule.mayRecord !== undefined) {
+        const before = action === 'create' ? null : await row.stored();
+        if (!(await rule.mayRecord(context, before, action === 'delete' ? null : { ...(before ?? {}), ...row.values }))) {
+          throw new ForbiddenError('Only some roles may record a payment here.', 'PAYMENT_RECORD_NOT_ALLOWED', { table: target.table.id });
         }
       }
       if (action === 'create' || rule.reference === null) continue;
@@ -4219,19 +4298,51 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (sealing !== undefined) await sealRows(db, within.table, row.one.pk, sealing, writeSeals);
       row.after = (await fetchByPk(db, within.table, row.one.pk)) ?? null;
     }
-    const effects = written.map((row): EffectWritten => ({ table, pk: row.one.pk, before: row.one.before, after: row.after }));
+    const effects = written.map((row): MovedByEffect => ({ target: within, rules, effect: { table, pk: row.one.pk, before: row.one.before, after: row.after }, set: Object.keys(row.one.checked) }));
     // The row that moved it may be one its totals add up, and is settled only after this.
-    if (keepsOwnTotals(rules)) EFFECTED.set(context, [...(EFFECTED.get(context) ?? []), ...effects.map((effect) => ({ table: within.table, effect }))]);
-    return effects;
+    if (keepsOwnTotals(rules)) EFFECTED.set(context, [...(EFFECTED.get(context) ?? []), ...effects]);
+    return effects.map((one) => one.effect);
+  }
+
+  /**
+   * What a write leaves of the rows it moved beside its own, read at the end
+   * of its transaction: whoever hears of one is told what this write left,
+   * never what another made of it since.
+   */
+  async function readLeft(db: Db, context: WriteContext | undefined, posted: readonly PostedOutcome[] = [], moves: readonly SettledMove[] = []): Promise<void> {
+    if (context === undefined) return;
+    await effectsAgain(db, context);
+    // (A file's figures are told as tables that moved, never as rows.)
+    const settled = opts.settled === undefined || context.origin === 'import' ? [] : [...(SETTLED.get(context) ?? []), ...moves];
+    const figures = [...settled, ...posted.flatMap((call) => call.announced ?? [])];
+    if (figures.length === 0) return;
+    const rows = await movedRowsNow(db, figures);
+    for (const one of figures) one.now = rows.get(savedRowId(one));
   }
 
   /** The rows the write's moves moved too, as its settles left them: whoever hears of one is told the totals it ended with. */
-  async function effectsAgain(db: Db, context: WriteContext | undefined): Promise<void> {
-    const all = context === undefined ? undefined : EFFECTED.get(context);
+  async function effectsAgain(db: Db, context: WriteContext): Promise<void> {
+    const all = EFFECTED.get(context);
     if (all === undefined) return;
-    // A row moved twice ends as its last move left it.
-    const last = new Map(all.map((one) => [`${one.effect.table}|${pkLabel(one.table, one.effect.pk)}`, one]));
-    for (const { table, effect } of last.values()) effect.after = (await fetchByPk(db, table, effect.pk)) ?? effect.after;
+    const rows = new Map<string, MovedByEffect[]>();
+    for (const one of all) {
+      const name = `${one.effect.table}|${pkLabel(one.target.table, one.effect.pk)}`;
+      rows.set(name, [...(rows.get(name) ?? []), one]);
+    }
+    for (const moves of rows.values()) {
+      const last = moves.at(-1)!;
+      last.effect.after = (await fetchByPk(db, last.target.table, last.effect.pk)) ?? last.effect.after;
+      // A row moved twice: each move is told with the totals the write ends with, and with what the next move changed as it stood before that.
+      for (let i = moves.length - 1; i > 0; i -= 1) {
+        const { effect, rules, set, target } = moves[i]!;
+        if (effect.after === null) break;
+        const between = { ...effect.after, ...Object.fromEntries(set.map((column) => [column, effect.before[column]])) };
+        const again = touchedFormulas(rules?.formulas ?? [], set);
+        Object.assign(between, evaluateAll(again, between, rules?.currencyColumn, readsCurrency(rules) ? await currencyFor(target)() : null));
+        effect.before = between;
+        moves[i - 1]!.effect.after = between;
+      }
+    }
   }
 
   /**
@@ -4395,7 +4506,6 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     values: Row,
     setDays: (days: readonly string[]) => void,
     write: (db: Db) => Promise<number>,
-    rolls: boolean,
     mapError: ((error: unknown) => never) | undefined,
   ): Promise<number> {
     for (let attempt = 0; ; attempt += 1) {
@@ -4403,7 +4513,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const need = current === null ? null : bookingNeed(booking, values, current);
       if (need === null) {
         setDays([]);
-        return rolls ? await atomically(target, write) : await write(target.db);
+        return await atomically(target, write);
       }
       const days = lockDays(booking, { ...current, ...values }, zone ?? 'UTC');
       if (days.length === 0) await guarded(() => Promise.reject(bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(booking))), mapError);
@@ -4476,6 +4586,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (bands.length === 0) return [];
       const again = await guardedValue(() => bandsOnHeld(target.db, bands, written, prior, how.origin === 'import'), how.mapError);
       if (again.values !== written) written = brand(forgetCopiesThrough(again.values, bands.map((band) => band.column)));
+      // What the writer gave, written over by a pick that no longer stands: judged now, as it would have been.
+      if (again.typed.length > 0) {
+        const given = Object.fromEntries(again.typed.map((column) => [column, written[column]]));
+        const issues = checkRow(rules, 'update', given, { dialect: target.dialect, stored: { ...prior, ...written }, columns: target.table.columns });
+        if (issues !== null) await guardedValue(() => Promise.reject(refusal(issues)), how.mapError);
+      }
       return again.moved;
     };
     const workedOut = async (which: readonly ColumnFormula[]): Promise<void> => {
@@ -4519,14 +4635,115 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * MySQL). The row is read as it is, without a lock, only to learn which
    * parents; SQLite writes one transaction at a time and needs none of it.
    */
-  async function holdFirst(rules: TableRules | null, target: WriteTarget, pk: Row, values?: Row, also: readonly ClimbStart[] = []): Promise<void> {
+  async function holdFirst(rules: TableRules | null, target: WriteTarget, pk: Row, values?: Row, also: readonly ClimbStart[] = [], later?: ReadonlySet<string>): Promise<void> {
     if (target.dialect === 'sqlite') return;
     if ((rules?.rollupsInto?.length ?? 0) > 0 || also.length > 0) {
       const peek = (rules?.rollupsInto?.length ?? 0) > 0 ? ((await fetchByPk(target.db, target.table, pk)) ?? null) : null;
       // The whole chain above the row — and above the rows its effects move — top-down; the balances are read again once the row is held.
-      await holdChainWith(target.db, target.dialect, [...chainStarts(rules, [{ record: values ?? null, before: peek }]), ...also], NO_CURRENCY, false);
+      await holdChainWith(target.db, target.dialect, [...chainStarts(rules, [{ record: values ?? null, before: peek }]), ...also], NO_CURRENCY, false, later);
     }
     await holdParentsFirst(target.db, target.dialect, target.table, pk, values);
+  }
+
+  /**
+   * The rows above the rows a write of several statements is about to write,
+   * held before the first of them, top-down, as every save of one row holds
+   * them ({@link holdFirst}): each total they feed, and the totals the rows
+   * their making or their move moves climb into. Held later — by the settle, once the
+   * rows are in — two such writes under one parent would each hold a row the
+   * other waits for. SQLite writes one transaction at a time.
+   */
+  async function holdAbove(target: WriteTarget, rows: readonly RowAbout[], context: WriteContext, below: readonly RowsBelow[] = []): Promise<void> {
+    if (target.dialect === 'sqlite') return;
+    if (!unwritten.delete(target.db)) return holdRowsAbove(target, rows, context, below);
+    try {
+      await holdRowsAbove(target, rows, context, below);
+    } catch (error) {
+      if (isWriteConflict(error) || (error instanceof ConflictError && error.code === 'WRITE_CONFLICT')) throw new NothingWritten(error);
+      throw error;
+    }
+  }
+
+  /**
+   * A transaction whose first statement holds the rows above ({@link holdAbove}), begun again when that lost a race: a
+   * row it climbs through moved meanwhile, or two waited for each other. Nothing was written, judged or told by then,
+   * so it is as if the save had come a moment later. Anything lost after that is the caller's to answer.
+   */
+  async function beginning<T>(target: WriteTarget, begin: (first: (db: Db) => void) => Promise<T>): Promise<T> {
+    if (target.dialect === 'sqlite' || inTransaction(target.db)) return begin(() => undefined);
+    try {
+      return await retryLockRace(() => begin((db) => void unwritten.add(db)), { tries: SETTLE_TRIES, waits: 2, also: (error) => error instanceof NothingWritten, stop: (error) => !(error instanceof NothingWritten) });
+    } catch (error) {
+      throw error instanceof NothingWritten ? error.lost : error;
+    }
+  }
+
+  /** The transactions in which nothing is written yet, and whose begin is watched ({@link beginning}). */
+  const unwritten = new WeakSet<Db>();
+
+  async function holdRowsAbove(target: WriteTarget, rows: readonly RowAbout[], context: WriteContext, below: readonly RowsBelow[]): Promise<void> {
+    const starts = await startsOf(target, rows);
+    if (context.origin !== 'import' && context.origin !== 'undo') {
+      const clock = writeClock(context);
+      for (const row of rows) {
+        const { pk, values } = row;
+        if (values === undefined) continue;
+        try {
+          if (pk === undefined) {
+            if (movesOnCreate(target.table)) starts.push(...(await parentMoveStarts(target.db, target, context, clock, values)), ...(await supersedeStarts(target.db, target, context, clock, values)));
+          } else if (effectTablesOf(target, values).some(holdsParent)) {
+            starts.push(...effectStarts(await effectRows(target.db, target, context, clock, values, fetchByPk(target.db, target.table, pk).then((stored) => stored ?? null))));
+          }
+        } catch (error) {
+          // A move that is refused is refused where the row is written, and named there.
+          if (!(error instanceof AppError)) throw error;
+        }
+      }
+    }
+    const under = await startsBelow(target, below, starts);
+    if (starts.length + under.starts.length > 0) await holdChainWith(target.db, target.dialect, [...starts, ...under.starts], NO_CURRENCY, false, under.later);
+  }
+
+  /** The totals the rows a move's effects move climb into: as they would stand, and as they stand. */
+  const effectStarts = (effects: readonly PreparedEffect[]): ClimbStart[] =>
+    effects
+      .filter((effect) => movesTotal(effect.rules, effect.rules?.rollupsInto ?? [], effect.checked))
+      .flatMap((effect) => chainStarts(effect.rules, [{ record: { ...effect.before, ...effect.checked }, before: effect.before }]));
+
+  /** The totals rows about to be written feed: as they will stand, and as they stand. */
+  async function startsOf(target: WriteTarget, rows: readonly RowAbout[]): Promise<ClimbStart[]> {
+    const rules = rulesOf(target);
+    if (!holdsParent(rules)) return [];
+    const sides: { record: Row | null; before: Row | null }[] = [];
+    for (const row of rows) sides.push({ record: row.values ?? null, before: row.stored ?? (row.pk === undefined ? null : ((await fetchByPk(target.db, target.table, row.pk)) ?? null)) });
+    return chainStarts(rules, sides);
+  }
+
+  /** What the rows below a record feed besides it, and which of those tables are held after the record ({@link RowsBelow}). */
+  async function startsBelow(target: WriteTarget, below: readonly RowsBelow[], own: readonly ClimbStart[] = []): Promise<{ starts: ClimbStart[]; later: ReadonlySet<string> }> {
+    const starts: ClimbStart[] = [];
+    const later = new Set<string>();
+    if (target.dialect === 'sqlite') return { starts, later };
+    for (const one of below) {
+      if (!(rulesOf(one.target)?.rollupsInto ?? []).some((rollup) => rollup.parent !== target.table.id)) continue;
+      const theirs = await startsOf({ ...one.target, db: target.db }, await one.rows(target.db));
+      starts.push(...theirs);
+      if (!theirs.some((start) => start.rollup.parent === target.table.id)) continue;
+      for (const { rollup } of theirs) if (rollup.parent >= target.table.id && !own.some((start) => start.rollup.parent === rollup.parent)) later.add(rollup.parent);
+    }
+    return { starts, later };
+  }
+
+  /**
+   * Whether the connection's role may hold a row it is about to delete:
+   * Postgres lets only a role that may change a row hold it, and one that may
+   * delete and not change is told what went by the DELETE itself, or by a
+   * plain read just before it.
+   */
+  async function mayHoldGone(target: WriteTarget): Promise<boolean> {
+    if (target.dialect !== 'postgres') return true;
+    const rights = target.rights !== undefined ? target.rights : ((await opts.rights?.(target.connectionId, target.table.id)) ?? null);
+    return rights === null || rights.update || Object.values(rights.columns ?? {}).some((column) => column.update);
   }
 
   /** Hold a row whose own capped balance a write moves; add its totals up again; read its balances. */
@@ -4896,7 +5113,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * there. A total that keeps a balance is settled holding its parent row, in
    * a transaction of its own when there is none.
    */
-  async function settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], settleOpts?: { cap?: boolean; judged?: boolean; context?: WriteContext; statements?: { made: number }; quote?: boolean | undefined }): Promise<void> {
+  async function settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], settleOpts?: { cap?: boolean; judged?: boolean; context?: WriteContext; statements?: { made: number }; quote?: boolean | undefined; /** The caller reads what the write leaves, once, at its own end. */ inside?: true }): Promise<void> {
     const rules = rulesOf(target);
     // A change of rows other rows follow (a bulk edit of stays, an import's updates, an undo): the followers are brought into step too.
     const following = action === 'update' && rows.some((row) => row.before !== null && (rules?.follows ?? []).some((follow) => !sameValue(row.before![follow.from], row.record[follow.from])));
@@ -4933,7 +5150,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     };
     const run = async (db: Db): Promise<void> => {
       await settled(db);
-      await effectsAgain(db, settleOpts?.context);
+      if (settleOpts?.inside !== true) await readLeft(db, settleOpts?.context);
     };
     if (inTransaction(target.db)) return run(target.db);
     // The rows are kept already, so a total lost to a race for its row is added up again, never left as it was.
@@ -4959,11 +5176,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * A table whose rows post into a ledger (as a source, a line, or the parent of lines) is saved reading what is committed
    * (`WriteTarget.committedReads`). So is a table whose rows are orders an add-on prices, or part of one: such a save
    * waits for the order's row, then reads the order's lines and codes — which another save may have written while it waited.
+   * So is a table with totals, its own or above it: adding one up would otherwise lock the gaps between the rows it
+   * reads, where another save's new row waits while holding what this one asks for next (a deadlock).
    */
   function freshReads<T extends WriteTarget>(target: T, posts?: boolean): T {
     if (target.dialect !== 'mysql' || target.committedReads === true) return target;
     const rules = rulesOf(target);
-    return posts === true || postingScope(rules) !== null || rules?.adjust !== undefined || (rules?.adjustParents?.length ?? 0) > 0 ? { ...target, committedReads: true } : target;
+    return posts === true || holdsParent(rules) || keepsOwnTotals(rules) || postingScope(rules) !== null || rules?.adjust !== undefined || (rules?.adjustParents?.length ?? 0) > 0 ? { ...target, committedReads: true } : target;
   }
 
   /**
@@ -5951,7 +6170,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // SEAL again over the row's own totals, once they are added up.
         const sealing = sealsOf(checked);
         if (sealing !== undefined && keepsOwnTotals(rules)) await sealRows(db, target.table, pkOf(target.table, out.row), sealing, writeSeals);
-        await effectsAgain(db, context);
+        await readLeft(db, context, posted);
         // The row as its own totals left it: the INSERT returned it before they were added up.
         // …or as an amount decided for it left it.
         // …or as the price left it.
@@ -6596,7 +6815,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const left = await rowsAgain(trx, moved.map((row) => ({ of: row, table: row.target.table, row: written.get(row)! })));
         const rows: TreeWritten[] = everyRow.map((row) => ({ node: row.node, record: left.get(row) ?? written.get(row)! }));
         // The parents outside the tree its rows moved as they were made (`moveOnCreate`), for the caller to announce.
-        await effectsAgain(trx, context);
+        if (!dry) await readLeft(trx, context, posted, figures);
         const effects = [...preparedOf.values()].flatMap((checked) => guardOf(checked)?.effected ?? []);
         const outcome: TreeOutcome = { mode, root: rows[0]!.record, rows, capacity, replayed: false, ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }), ...(effects.length === 0 ? {} : { effects }) };
         // 11. The price the caller expected (a save only), then 12: commit — or a quote rolled back.
@@ -6815,32 +7034,30 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       let posted: PostedOutcome[] = [];
       /** A leave request as its verb left it in the last try: the state and the dates are the verb's to set, so no look before the locks sees them. */
       let asDecided: Row | null = null;
-      /** A change judged on the state it found (`in-save.ts`) says which state it left: read in its own transaction. */
-      const tellsItsState = (): boolean => inSaveOf(checkedValues) !== undefined;
+      /** The row as this save held it, and as it left it. */
+      let heldAs = null as Row | null;
       let leftAs = null as Row | null;
       const writeRow = async (db: Db) => {
         // A try that is run again starts from nothing: what an undone try posted was undone with it.
         posted = [];
+        heldAs = null;
         leftAs = null;
         leaveAfter = null;
         // (An attempt that is made again starts with nothing priced: what an earlier one asked was rolled back with it.)
         adjusted = [];
         const within = { ...target, db, timezone: zone, origin: context.origin };
-        // The row as stored, read under the lock: what the guard leaves out
-        // of its sum, the parent a moved child leaves, and what a formula
-        // reads. Held too when it feeds a parent's total or works a formula
-        // out: a writer moving it meanwhile would leave this one settling the
-        // wrong parent, and a line settled meanwhile a subtotal read too early.
+        // The row as stored is read holding it: what the guard leaves out of
+        // its sum, the parent a moved child leaves, what a formula reads, and
+        // what the change is told from.
         // The document before its line: every writer takes the parent first (see `holdFirst`).
         // A quote holds neither: it reads as things are (the rows its own statements write aside).
         if (!dry) {
           // The totals the rows its effects move climb into, named from a look at them now (held again, and judged, when they move).
           const also = effectTotals
-            ? (await statement(() => effectRows(db, within, context, clock, checkedValues, fetchByPk(db, target.table, pk).then((row) => row ?? null)), input.mapError))
-                .filter((effect) => movesTotal(effect.rules, effect.rules?.rollupsInto ?? [], effect.checked))
-                .flatMap((effect) => chainStarts(effect.rules, [{ record: { ...effect.before, ...effect.checked }, before: effect.before }]))
+            ? effectStarts(await statement(() => effectRows(db, within, context, clock, checkedValues, fetchByPk(db, target.table, pk).then((row) => row ?? null)), input.mapError))
             : [];
-          await holdFirst(rules, within, pk, checkedValues, also);
+          const under = await startsBelow(within, input.children?.above ?? []);
+          await holdFirst(rules, within, pk, checkedValues, [...also, ...under.starts], under.later);
         }
         // Then the rows its links point at (its conditions, its effects' rows): before its own row, held next.
         if (!dry) await holdLinkedFirst(db, target.dialect, target.table, checkedValues, pk);
@@ -6853,10 +7070,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const stood = posts === null && ownPricing === undefined ? null : ((dry ? await fetchByPk(db, target.table, pk) : await fetchHeld(db, target, pk, true)) ?? null);
         // What an open posting read of the row stays as it was read.
         if (posts !== null && stood !== null) await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'update', stood, values: checkedValues }), about, input.mapError);
-        const prior =
-          limits || booking !== undefined || rolls || leaveStep !== null
-            ? (stood ?? (!dry && (holdsParent(rules) || worked.length > 0 || banded || limits || repricing || following || leaveStep !== null) ? await fetchHeld(db, target, pk, true) : await fetchByPk(db, target.table, pk)) ?? null)
-            : null;
+        // Held by every save, whatever it changes: what it says the row was is the row it changed, never one somebody else has changed since.
+        const prior = stood ?? (dry ? await fetchByPk(db, target.table, pk) : await fetchHeld(db, target, pk, true)) ?? null;
+        heldAs = prior;
         if (limits && prior !== null) {
           // A quote of the change counts the same pools, holding none: its own places are left out by its key.
           await judgeRows(db, [{ target: within, pk, row: { ...prior, ...checkedValues }, before: prior, values: checkedValues }], { clock, origin: context.origin, aside: asideOf(context), mode: dry ? 'dry' : 'save' }, input.mapError);
@@ -6891,14 +7107,16 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const renewing = await statement(() => withRenewRetry(db, target.dialect, written, (row) => updateRows(db, target.dialect, target.table, row, pk, input.refine)), input.mapError);
         written = renewing.values;
         const changed = renewing.result;
+        // Its key too may have been changed: from here on the row is found by the key it has now.
+        const at = changed > 0 ? keyAfter(pk, written) : pk;
         // The state guard was judged in that statement: what the move does to the days comes after it, and a refusal takes it back.
         if (leaveStep !== null && changed > 0) {
-          const movedRow = (await fetchByPk(db, target.table, pk)) ?? null;
+          const movedRow = (await fetchByPk(db, target.table, at)) ?? null;
           if (movedRow !== null) leaveAfter = await guardedValue(() => leave!.write(db, { ...leaveStep, target: within, values: written }, movedRow, prior, (starts) => settleChain(db, target.dialect, starts, NO_CURRENCY, { cap: 'strict' })), input.mapError);
         }
         // The design a line names, asked again once the change is in: before its price and its totals.
         if (checks.length > 0 && changed > 0) {
-          const now = (await fetchByPk(db, target.table, pk)) ?? null;
+          const now = (await fetchByPk(db, target.table, at)) ?? null;
           const asked = designCheck.linesOf(within, now, checkStood, Object.keys(written));
           if (asked.length > 0) await guarded(() => designCheck.run(db, asked, { mode: dry ? 'dry' : 'save', context }), input.mapError);
         }
@@ -6910,7 +7128,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (ownPricing !== undefined && stood !== null) {
             let followed = false;
             if (rolls && following && prior !== null) {
-              const now = (await fetchByPk(db, target.table, pk)) ?? null;
+              const now = (await fetchByPk(db, target.table, at)) ?? null;
               if (now !== null) {
                 const moved = await guardedValue(() => followAndSettle(within, rules, prior, now, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', false, undefined, context), input.mapError);
                 // The order's own lines alone: a mark or a fee that follows it is nothing its price rests on.
@@ -6934,7 +7152,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (followedFirst && stood !== null) await guarded(() => settleOwn(rules, within, 'create', { ...stood, ...written }, {}, currency, prior ?? stood), input.mapError);
         }
         if (changed > 0 && rolls) {
-          const after = (await fetchByPk(db, target.table, pk)) ?? null;
+          const after = (await fetchByPk(db, target.table, at)) ?? null;
           await guarded(async () => {
             // The rows that follow this one (a stay's extras), brought into step, and their totals settled into it — before its own balances are judged.
             if (following && !followedFirst && prior !== null && after !== null) await followAndSettle(within, rules, prior, after, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', true, undefined, context);
@@ -6944,22 +7162,22 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           }, input.mapError);
           // SEAL again over the totals the settle just wrote beside the row.
           const sealing = sealsOf(written);
-          if (sealing !== undefined) await sealRows(db, target.table, pk, sealing, writeSeals);
+          if (sealing !== undefined) await sealRows(db, target.table, at, sealing, writeSeals);
         } else if (changed > 0 && adjusted.some((one) => one.table === target.table.id && Object.keys(one.wrote).length > 0)) {
           // …and over the reduction the price just wrote on it.
           const sealing = sealsOf(written);
-          if (sealing !== undefined) await sealRows(db, target.table, pk, sealing, writeSeals);
+          if (sealing !== undefined) await sealRows(db, target.table, at, sealing, writeSeals);
         }
         if (written !== checkedValues) values = written;
         // A form's child rows, written under the same locks and judged there.
         if (input.children !== undefined && changed > 0) {
-          const after = (await fetchByPk(db, target.table, pk)) ?? null;
+          const after = (await fetchByPk(db, target.table, at)) ?? null;
           // A quote's rows are judged as they would stand, holding nothing.
           if (after !== null) await judgeRows(db, await input.children.write(db, after, written), { clock, origin: context.origin, aside: asideOf(context), mode: dry ? 'dry' : 'save' }, input.mapError);
         }
         // What the change hands to a ledger: after the row and its totals, on the same transaction — a refusal undoes the change too.
         if (posts !== null && stood !== null && changed > 0) {
-          const after = (await fetchByPk(db, target.table, pk)) ?? null;
+          const after = (await fetchByPk(db, target.table, at)) ?? null;
           const peeked = posting;
           if (after !== null) {
             if (leaveStep !== null) {
@@ -6974,11 +7192,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         }
         // A quote of a change that would post: what each ledger would say, with nothing of the add-on's written and no lock named.
         if (dry && watching !== null && before !== null && changed > 0) {
-          const quotedRow = (await fetchByPk(db, target.table, pk)) ?? null;
+          const quotedRow = (await fetchByPk(db, target.table, at)) ?? null;
           if (quotedRow !== null) posted = await ledgerStep(() => ledgerWriter.quoteStep(db, { target: { ...target, timezone: zone }, rules, action: 'update', before, row: quotedRow, context, clock }), about, input.mapError);
         }
         if (quoted && changed > 0) {
-          const after = (await fetchByPk(db, target.table, pk)) ?? null;
+          const after = (await fetchByPk(db, target.table, at)) ?? null;
           if (after !== null) await input.inside?.(db, after);
           if (!dry && after !== null) await input.expect?.(db, after, adjusted);
           // The price is as the caller was shown it without the code that no longer stands: the code is refused after all.
@@ -6987,9 +7205,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           // A quote ends here: nothing it wrote is kept.
           if (dry) throw new UpdateQuoted(after, changed);
         }
-        if (changed > 0) await effectsAgain(db, context);
+        if (changed > 0) await readLeft(db, context, posted);
         // What the save left is read while it holds the row: read once it has let go, it may be what another save made of it.
-        if (changed > 0 && tellsItsState()) leftAs = (await fetchHeld(db, target, pk, true)) ?? null;
+        // (Counted as none and there all the same: a trigger kept it, and it is told as it stands.)
+        if (changed > 0 || (prior !== null && input.refine === undefined)) leftAs = (await fetchHeld(db, target, at, true)) ?? null;
         return changed;
       };
       // A page published at an address: written under that address's lock, judged again there (`landing/seal.ts`).
@@ -7062,18 +7281,21 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (booking !== undefined) {
             return await withDeciders(checks, () => bookedUpdate(booking, target, zone, pk, checkedValues, (days) => {
               lockedDays = days;
-            }, write, rolls || quoted || checks.length > 0 || tellsItsState(), input.mapError));
+            }, write, input.mapError));
           }
-          // A change whose design is asked about is one transaction: a refused design takes the change back with it.
-          return await withDeciders(checks, () => (rolls || quoted || effectTotals || checks.length > 0 || tellsItsState() ? atomically(target, write) : write(target.db)));
+          // One transaction, whatever it changes: the row is held, changed and read again in it.
+          // (A page's address is held by a name taken before the transaction opens: MySQL takes none once one is open.)
+          return await withDeciders(checks, () => (judgedSlugs.has(given) ? write(target.db) : atomically(target, write)));
         }, input.mapError);
       } catch (error) {
         if (!(error instanceof UpdateQuoted)) throw error;
-        return { before, after: error.after, values, count: error.count, ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
+        return { before: heldAs ?? before, after: error.after, values, count: error.count, ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
       }
-      if (count === 0 && input.skipIfNone === true) return { before, after: null, values, count };
-      const after = leftAs ?? (await fetchByPk(target.db, target.table, pk)) ?? null;
-      if (count > 0) leftFrom(after, checkedValues);
+      // The row is gone, or the caller does not reach it: nothing changed, and nobody is told of a change.
+      if (count === 0 && (input.skipIfNone === true || heldAs === null)) return { before, after: null, values, count };
+      const after = leftAs;
+      // (A trigger may keep the row and have the database count none: it is there, and answered as saved.)
+      before = heldAs;
       (leaveAfter as (() => void) | null)?.();
       const effects = guardOf(checkedValues)?.effected;
       const outcome: UpdateOutcome = { before, after, values, count, ...(effects === undefined || effects.length === 0 ? {} : { effects }), ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
@@ -7185,7 +7407,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                       recording === null || !recordsUses(recording, peeked?.calls)
                         ? []
                         : await ledgerStep(() => adjustHeld(db, [{ for: recording, key: held[recording.adjust.key], stood: held, touches: false, settled: false, point: 'post' }], { mode: 'save', context, clock }), about, input.mapError);
-                    return await ledgerStep(() => ledgerWriter.postStep(db, peeked, { target: at, rules, action: 'update', before: stored, row: stored!, context, clock, only, uses: usesRecorded(adjusted) }).catch(usesRefused(adjusted, context)), about, input.mapError);
+                    const done = await ledgerStep(() => ledgerWriter.postStep(db, peeked, { target: at, rules, action: 'update', before: stored, row: stored!, context, clock, only, uses: usesRecorded(adjusted) }).catch(usesRefused(adjusted, context)), about, input.mapError);
+                    await readLeft(db, context, done);
+                    return done;
                   },
                   clock,
                 ),
@@ -7254,6 +7478,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                   posted.push(...(await ledgerStep(() => ledgerWriter.postStep(db, looks.get(key) ?? null, { target: at, rules, action: 'update', before, row, context, clock }), about, undefined)));
                   await ledgerWriter.closeHeld(db, { target, rules, before, row });
                 }
+                await readLeft(db, context, posted);
                 return done;
               },
               clock,
@@ -7279,7 +7504,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       await refuseQuizFormChange(target, context, 'delete', [{ match: pk }]);
       const hooks = current();
       await refuseSealedDelete(target, context);
-      const before = input.before ?? (input.load === undefined ? null : await input.load());
+      let before = input.before ?? (input.load === undefined ? null : await input.load());
       if (before === null && input.load !== undefined && input.skipIfNone === true) return 0;
       // A row the caller's read could not see is not looked at here: the DELETE below matches nothing.
       await refusePaymentRows('delete', target, context, [
@@ -7312,26 +7537,34 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (outbox !== null) for (const row of rows) asideOf(context)({ table: outbox, pk: { [link.key]: row.key }, before: { [link.link]: id, ...(link.status === undefined ? {} : { [link.status]: row.status }), ...(reason === undefined ? {} : { [reason]: row.reason }) } });
         }
       };
-      const count = rolls || posts !== null || pricing !== null || leaving !== null
-        ? await conflicted(() => withDeciders([...new Set([...(pricing?.addOns ?? []), ...(leaving === null ? [] : [leaving.adjuster.addOn])])].sort(), () => atomically(target, async (db) => {
+      // The row as this delete held it: what it is told, logged and brought back from.
+      let heldAs = null as Row | null;
+      // Nothing is worked out from the row before it goes: the statement that removes it says what went, and no other is needed.
+      const saysWhatWent = target.dialect === 'postgres' && judged !== undefined && !rolls && posts === null && pricing === null && leaving === null;
+      const mayHold = saysWhatWent || (await mayHoldGone(target));
+      const count = await conflicted(() => withDeciders([...new Set([...(pricing?.addOns ?? []), ...(leaving === null ? [] : [leaving.adjuster.addOn])])].sort(), () => atomically(target, async (db) => {
             // The parent the row fed, held first; then the row, read — and held — before it goes.
             const within = { ...target, db };
             await holdFirst(rules, within, pk);
             // The order a line, a typed code or a refund is part of: before the row itself.
             const orders = pricing === null ? [] : await holdOrders(db, pricing, { target: within, rules, rows: [(await fetchByPk(db, target.table, pk)) ?? null], gone: true });
             if (posts !== null && (rules?.asLine?.length ?? 0) > 0) await ledgerWriter.holdParents(db, target, rules, [(await fetchByPk(db, target.table, pk)) ?? null]);
-            const gone = (await fetchHeld(db, target, pk, false)) ?? null;
+            const gone = saysWhatWent ? null : ((mayHold ? await fetchHeld(db, target, pk, false) : await fetchByPk(db, target.table, pk)) ?? null);
+            heldAs = gone;
             if (posts !== null && gone !== null) await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'delete', stood: gone }), { target, context }, input.mapError);
             const held = await holdParents(rules, within, [{ record: null, before: gone }], currency);
-            const removed = await statement(() => deleteRows(db, target.table, pk, input.refine, judged, released, freed), input.mapError);
+            const removed = await statement(() => deleteRows(db, target.table, pk, input.refine, judged, released, freed, (row) => void (heldAs = row)), input.mapError);
             // The price, asked once the row is gone and before any total is worked out.
             if (removed > 0 && orders.length > 0) adjusted = await ledgerStep(() => adjustHeld(db, orders, { mode: 'save', context, clock }), { target, context }, input.mapError);
             if (removed > 0 && leaving !== null && gone !== null) await adjuster.forget(db, leaving, gone[leaving.adjust.key]);
             if (removed > 0) await guarded(() => settleRows(rules, within, [{ record: null, before: gone }], currency, held, { context, clock }), input.mapError);
+            if (removed > 0) await readLeft(db, context);
             return removed;
-          })), input.mapError)
-        : await conflicted(() => statement(() => deleteRows(target.db, target.table, pk, input.refine, judged, released, freed), input.mapError), input.mapError);
-      if (count === 0 && input.skipIfNone === true) return 0;
+          })), input.mapError);
+      // Nothing went — somebody else's delete landed first, or the caller does not reach the row: nobody is told of one.
+      // (A row still there was kept by a trigger, which may have marked it instead: told, unless the caller asks not to be.)
+      if (count === 0 && (input.skipIfNone === true || (await fetchByPk(target.db, target.table, pk)) === undefined)) return 0;
+      before = heldAs ?? before;
       await input.announce(count, before, adjusted);
       await tellSettled(target, context);
       if (count > 0 && before !== null && (await hooks.wants('after', 'delete', target, context))) {
@@ -7533,34 +7766,39 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       return prepared;
     },
 
-    async inBatch(target, { rows, context, series, run, written }) {
+    async inBatch(target, { rows, context, below, series, run, written }) {
       const rules = rulesOf(target);
-      const moves = settles(rules) || (rules?.follows?.length ?? 0) > 0;
       if (target.view !== undefined) await refuseTooManyTogether(target.db, target.view, rules, target.table, rows, FOLLOW_BATCH_MAX);
       const statements = { made: 0 };
       const names = series === true && target.dialect === 'mysql' ? rows.flatMap((row) => (row.pk === undefined && row.values !== undefined ? (numberLockName(target.table, row.values) ?? []) : [])) : [];
-      // MySQL: a total is added up from the rows as they are once their parent is held, not as they were when the batch began.
-      const own = (moves || rules?.perNight !== undefined) && target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target;
-      const done = await withNamedLocks(own, names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), async (db) => {
-        if (holdsParent(rules) && target.dialect !== 'sqlite') {
-          const sides: { record: Row | null; before: Row | null }[] = [];
-          for (const row of rows) sides.push({ record: row.values ?? null, before: row.pk === undefined ? null : ((await fetchByPk(db, target.table, row.pk)) ?? null) });
-          await holdChainWith(db, target.dialect, chainStarts(rules, sides), NO_CURRENCY, false);
-        }
+      // MySQL: a total is added up from the rows as they are once their parent is held, and a row is told as it stands once it is held, not as either was when the batch began.
+      const own = target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target;
+      const done = await beginning(target, (first) => withNamedLocks(own, names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), async (db) => {
+        first(db);
+        await holdAbove({ ...target, db }, rows, context, below);
         const out = await run(db);
-        for (const part of written(out)) await settle(part.action, { ...target, db }, part.rows, { judged: true, context, statements });
+        const parts = written(out);
+        for (const part of parts) await settle(part.action, { ...target, db }, part.rows, { judged: true, context, statements, inside: true });
+        // Each row as the write leaves it: the settles above, and the moves of the rows beside it, may have changed it since its own statement.
+        const told = parts.flatMap((part) => (part.action === 'delete' ? [] : part.rows.filter((row) => row.left !== undefined)));
+        const now = await rowsAgain(db, told.map((row) => ({ of: row, table: target.table, row: row.record })));
+        for (const row of told) row.left!(now.get(row) ?? row.record);
+        await readLeft(db, context);
         return out;
-      });
+      }));
       // A file's rows are announced to nobody, so nobody's telling comes after them: what they moved is told here.
       if (context.origin === 'import' && !inTransaction(target.db)) await tellSettled(target, context);
       return done;
     },
 
+    holdAbove,
+
     async heldRow(target, { action, pk, values, context, sent, read }) {
       const { db, dialect, table } = target;
       await holdParentsFirst(db, dialect, table, pk, action === 'update' ? values : undefined);
       if (action === 'update') await holdLinkedFirst(db, dialect, table, values, pk);
-      const before = read === undefined ? await fetchHeld(db, target, pk, action === 'update') : await read();
+      const holds = action === 'update' || (await mayHoldGone(target));
+      const before = read !== undefined ? await read(holds) : holds ? await fetchHeld(db, target, pk, action === 'update') : await fetchByPk(db, table, pk);
       if (before === undefined || action === 'delete' || context.origin === 'undo') return { before, values };
       const rules = rulesOf(target);
       const perNight = rules?.perNight;
@@ -7608,15 +7846,18 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     },
 
     transaction: (target, rows, run, children = []) =>
-      withSeriesLocks(
-        target.db,
-        target.dialect,
+      beginning(target, (first) => withSeriesLocks(
+        // MySQL: a row changed here, and the rows under it, are read as they stand once they are held.
+        target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target,
         [
           ...rows.flatMap((row) => numberLockName(target.table, row) ?? []),
           ...children.flatMap((child) => seriesOf(rulesOf(child.target), child.target.table, child.row)),
         ],
-        run,
-      ),
+        (db) => {
+          first(db);
+          return run(db);
+        },
+      )),
 
     async stored(target, rows) {
       if (!keepsOwnTotals(rulesOf(target))) return [...rows];

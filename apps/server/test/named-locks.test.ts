@@ -104,7 +104,7 @@ for (const leg of LEGS) {
     it('keeps the one-name and the series helpers answering as before', async () => {
       expect(await withNamedLock(target(), `${unique}:one`, 'NUMBER_BUSY', async (trx) => [...heldNames(trx)])).toEqual([`${unique}:one`]);
       // A series is locked by name on MySQL only: Postgres takes it at the INSERT, SQLite has one writer.
-      const series = await withSeriesLocks(db, leg.dialect, [`${unique}:s2`, `${unique}:s1`], async (trx) => [...heldNames(trx)].sort());
+      const series = await withSeriesLocks(target(), [`${unique}:s2`, `${unique}:s1`], async (trx) => [...heldNames(trx)].sort());
       expect(series).toEqual(leg.dialect === 'mysql' ? [`${unique}:s1`, `${unique}:s2`] : []);
     });
 

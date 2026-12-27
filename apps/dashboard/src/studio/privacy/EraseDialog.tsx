@@ -25,7 +25,7 @@ import { Alert, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Skele
 import { ApiError } from '../../app/api.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { appNamesQuery, erasePeople, previewErasure, type Asked, type EraseResult, type StaysItem } from './privacyApi.js';
-import { confirmMatches, deskLeftWords, elsewhereWords, goesWords, heldStayWords, isStaffAddress, listed, lockedWords, nameMatches, peopleChanged, peopleChangedWords, phoneConfirmMatches, staffAddressWords, staysWords } from './privacyWords.js';
+import { confirmMatches, deskLeftWords, elsewhereWords, goesWords, heldStayWords, isStaffAddress, leftColumnWords, listed, lockedWords, nameMatches, peopleChanged, peopleChangedWords, phoneConfirmMatches, staffAddressWords, staysWords } from './privacyWords.js';
 
 /** Digits in mono, the words around them as they are (the comp's counts). */
 function Numbered({ text }: { text: string }): ReactNode {
@@ -235,9 +235,7 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
                 <ul className="flex flex-col gap-1 text-body-sm">
                   {left.map((one) => (
                     <li key={`${one.connectionId}-${one.table}-${one.column}`}>
-                      <span dir="ltr" className="font-mono text-[12px]">
-                        {one.table}.{one.column}
-                      </span>{' '}
+                      <span className="font-semibold">{leftColumnWords(one)}</span>{' '}
                       <span className="text-fg-muted">
                         <Numbered text={t('studio:privacy.erase.leftRows', '{count, plural, one {# row} other {# rows}}', { count: one.rows })} />
                       </span>

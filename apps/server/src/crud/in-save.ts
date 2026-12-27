@@ -18,8 +18,6 @@ export interface InSave {
   /** Null where there is nothing to do. `written`: the values as the statement wrote them. */
   run: ((db: Kysely<SourceDatabase>, written: Row) => Promise<void>) | null;
   anew: (stored: Row) => InSave | null;
-  /** The row as the statement held it, where another save had changed what it was judged on. */
-  stood?: Row | undefined;
 }
 
 const IN_SAVE = Symbol('adminium.in-save');
@@ -35,18 +33,6 @@ export function attachInSave<T extends Row>(row: T, run: InSave): T {
 export function inSaveOf(row: Row): InSave | undefined {
   return (row as Carrier)[IN_SAVE];
 }
-
-/** Rows as a save left them, with what each was as that save held it: only where that is not what its writer had read. */
-const LEFT = new WeakMap<Row, Row>();
-
-/** Kept with the row a change is announced with. */
-export function leftFrom(after: Row | null, values: Row): void {
-  const stood = inSaveOf(values)?.stood;
-  if (after !== null && stood !== undefined) LEFT.set(after, stood);
-}
-
-/** The row a change really left; undefined where its writer had read it as it was. */
-export const reallyLeft = (after: Row | null): Row | undefined => (after === null ? undefined : LEFT.get(after));
 
 /** A row that is tried and rolled back does nothing besides. */
 export function nothingInSave(row: Row): void {

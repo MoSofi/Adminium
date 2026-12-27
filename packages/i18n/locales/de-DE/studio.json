@@ -1142,7 +1142,9 @@
         "link": "Add-ons öffnen"
       },
       "addOnsSubtitle": "Prüfen Sie die Add-ons, die diese Version braucht.",
-      "widerSubtitle": "Prüfen Sie, was diese Version Besuchern zeigt."
+      "widerSubtitle": "Prüfen Sie, was diese Version Besuchern zeigt.",
+      "refused": "Diese Version kann noch nicht installiert werden",
+      "refusedHold": "Diese Version kann noch nicht installiert werden. Der Grund steht oben."
     },
     "veto": {
       "title": "Diese Installation kann nicht online suchen",
@@ -1312,6 +1314,9 @@
         "title": "{app} in einer anderen Datenbank installieren",
         "body": "{app} {version} ist auf {databases} installiert. Jede Datenbank kann ihre eigene Kopie haben."
       }
+    },
+    "problem": {
+      "people": "{app} gibt {addOn} Namen und Adressen von Personen, und diese Version von {addOn} kann sie nicht wieder löschen. Aktualisieren Sie zuerst {addOn}, oder trennen Sie es von {app}."
     }
   },
   "hub": {
@@ -4671,6 +4676,7 @@
     "alsoUsedBy": "Auch verwendet von {apps}",
     "block": {
       "download": "Laden Sie zuerst {addOn} herunter: Es ist im Add-on-Katalog, aber noch nicht auf diesem Server.",
+      "leftBehind": "Setzen Sie das Häkchen bei {addOn}, damit es ebenfalls aktualisiert wird: Die Version hier kann die personenbezogenen Daten, die {app} ihm jetzt gibt, nicht löschen.",
       "noVersion": "{app} braucht {addOn} {version}, und eine solche Version ist hier nicht verfügbar.",
       "problem": "{addOn} kann nicht mit {app} installiert werden. Der Grund steht in seiner Zeile.",
       "tooOld": "{app} braucht {addOn} {version}.",
@@ -6014,14 +6020,17 @@
         "heldValues": "{count, plural, one {# Paket, Geschenkkarte oder Guthaben} other {# Pakete, Geschenkkarten oder Guthaben}} in {label} mit Restguthaben, damit die Person es nutzen kann.",
         "heldValuesKept": "Name und Adresse werden entfernt, sobald es aufgebraucht oder abgelaufen ist.",
         "memberships": "{count, plural, one {# laufende Mitgliedschaft} other {# laufende Mitgliedschaften}} in {label}, samt der Zeile des Mitglieds, damit sie bis zum Ende des bezahlten Zeitraums läuft. Dort wird sie gekündigt, und das Mitglied wird informiert.",
-        "membershipsKept": "Name und Adresse werden entfernt, sobald die Mitgliedschaft beendet ist.",
+        "membershipsKept": "Die Adresse darauf wird entfernt, sobald die Mitgliedschaft beendet ist.",
         "heldIn": "{count} in {label}",
         "heldMany": "Pakete, Karten oder Guthaben mit Restguthaben, damit die Person sie nutzen kann: {list}.",
         "heldManyKept": "Name und Adresse werden entfernt, sobald alles jeweils aufgebraucht oder abgelaufen ist.",
         "otherAddress": "Unter der Adresse, an die ihre Post geht: {list}. Damit hat sich diese Person nie angemeldet, darum bleibt es. Suchen Sie auch nach dieser Adresse.",
         "otherNumber": "Mit einer ihrer Nummern und ohne Adresse: {list}. Das kann jemand anderes sein, darum bleibt es. Suchen Sie auch nach dieser Nummer.",
         "other": "{count, plural, =0 {Weitere Einträge.} one {# weiterer Eintrag.} other {# weitere Einträge.}}",
-        "lawOther": "{count, plural, one {# Zeile} other {# Zeilen}} in {label}, weil das Gesetz sie verlangt."
+        "lawOther": "{count, plural, one {# Zeile} other {# Zeilen}} in {label}, weil das Gesetz sie verlangt.",
+        "membershipsLinked": "{count, plural, one {# laufende Mitgliedschaft} other {# laufende Mitgliedschaften}} in {label}, bis zum Ende des bezahlten Zeitraums. Dort wird sie gekündigt, und an die Adresse in der Mitgliedschaft geht eine Nachricht.",
+        "membershipsAddress": "Der eigene Datensatz der Person wird jetzt geleert. Nur die Adresse in der Mitgliedschaft bleibt, bis sie beendet ist.",
+        "membershipsPayer": "Der eigene Datensatz der Person wird jetzt geleert. Die Adresse in der Mitgliedschaft gehört der Person, die dafür zahlt, und bleibt."
       },
       "mismatch": "Das ist nicht dieselbe Adresse. Geben Sie sie erneut ein.",
       "nameMismatch": "Das ist nicht derselbe Name. Geben Sie ihn noch einmal ein.",
@@ -6053,7 +6062,8 @@
         "open": "{count, plural, one {# Anfrage der Person ist} other {# Anfragen der Person sind}} noch offen: {codes}. Danach gibt es keine Adresse mehr, an die man antworten kann.",
         "mailbox": "{count, plural, one {# E-Mail der Person bleibt} other {# E-Mails der Person bleiben}} im Postfach {mailbox}. Löschen Sie sie dort selbst.",
         "notes": "{count, plural, one {# interne Notiz zu ihren Anfragen nennt} other {# interne Notizen zu ihren Anfragen nennen}} die Person vielleicht. Lesen Sie nach und nehmen Sie heraus, was zu ihr gehört."
-      }
+      },
+      "leftColumn": "{table}: {column}"
     },
     "title": "Datenschutz & öffentliche Seiten",
     "tab": {

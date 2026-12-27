@@ -67,6 +67,7 @@ import { legalForRefs, servedLegal, serverLanguageOf } from '../../legal/served.
 import { LegalVersionRefused } from '../../legal/order-version.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
+import { withTold } from '../../privacy/erase-rows.js';
 import { forgetChoice, ForgetStepGone, type ForgetChoice, type ForgottenRow } from '../../privacy/forget-choice.js';
 import { filesOf, LET_GO_JOB, letGoOf, noteLetGo, registerLetGoJob, type LetGoDeps } from '../../privacy/let-go.js';
 import { askedToForget, holdsOver, type TouchedRow } from '../../privacy/forget-later.js';
@@ -274,6 +275,7 @@ import { installedCustomerKey } from '../../public-api/customer-key.js';
 import { provedAddressOf } from '../../public-api/proved-address.js';
 import { countsOf, personZip } from '../../privacy/export.js';
 import { aboutMyData, myDataOf } from '../../privacy/my-data.js';
+import { givenByVisitor, withFiles } from '../../privacy/person-files.js';
 import type { PrivacyFindDeps } from '../../privacy/sources.js';
 import { createSwitches, type Switches } from '../../public-api/switches.js';
 import { dsnCryptoFromSecret } from '../../connections/crypto.js';
@@ -5053,11 +5055,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                 table: found.table,
                 action: 'update',
                 entity: updatedRef,
-                // The before-image is read only when something needs it (a hook,
-                // a decided column, a table an app's email watches for a change),
-                // and then inside the scope; the UPDATE still carries the
-                // predicate itself. A rule's `when` evaluates on the after
-                // image, which is what it evaluates on for every other origin.
+                // As the save held the row and as it left it. A rule's `when`
+                // evaluates on the after image, as for every other origin.
                 before,
                 after,
                 origin: 'public',
@@ -5667,8 +5666,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             series: true,
             run: writeRows,
             written: ({ created, updated }) => [
-              { action: 'create', rows: created.map((record) => ({ record, before: null })) },
-              { action: 'update', rows: updated.flatMap((u) => (u.after === null ? [] : [{ record: u.after, before: u.before }])) },
+              { action: 'create', rows: created.map((record, i) => ({ record, before: null, left: (row) => void (created[i] = row) })) },
+              { action: 'update', rows: updated.flatMap((u) => (u.after === null ? [] : [{ record: u.after, before: u.before, left: (row) => void (u.after = row) }])) },
             ],
           });
         } catch (error) {
@@ -5679,7 +5678,6 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           // enforced: one opaque answer, no index, no name.
           return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
         }
-        for (const u of written.updated) u.after = (await fetchByPk(found.db, table, u.pk)) ?? null;
 
         const pkOf = (row: Row): Row => Object.fromEntries(keyColumns.map((c) => [c, row[c]]));
         await auditWrite(request, ok, 'public.record.batch', {
@@ -9061,7 +9059,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const install = new Set([installId]);
         // By the address they proved and their own row: never by one somebody typed for letters, on this row or another's
         // (`privacy/whose.ts`), and never what has somebody else's name on it (`privacy/my-data.ts`).
-        const { found: kept, byAddressAlone } = await myDataOf(reach, { address, own: { connectionId: ok.key.connectionId, table: found.table.id, key: rowKeyOf(found.table, row) } }, install);
+        const { found: mine, byAddressAlone } = await myDataOf(reach, { address, own: { connectionId: ok.key.connectionId, table: found.table.id, key: rowKeyOf(found.table, row) } }, install);
+        // The pictures and papers they gave, on rows that are surely theirs: not what the business put there, nor what the address alone led to.
+        const alone = (source: string, key: string) => byAddressAlone.some((one) => one.file === source && (one.keys.length === 0 || one.keys.includes(key)));
+        const { found: kept, files } = deps.storage === undefined ? { found: mine, files: [] } : await withFiles(mine, { meta, storage: deps.storage, may: (file, source, key) => givenByVisitor(file) && !alone(source.id, key) });
         const { t } = await translatorForLocale(meta, negotiateLocale(request.headers['accept-language']) ?? (await recipientLocale(meta, null)));
         // Logged before the file is answered, as the privacy download logs it: the person themselves, by this key.
         if (kept.loggedRows.length > 0) {
@@ -9073,7 +9074,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         void reply.header('cache-control', 'no-store');
         void reply.header('content-type', 'application/zip');
         void reply.header('content-disposition', `attachment; filename="my-data-${new Date(now).toISOString().slice(0, 10)}.zip"`);
-        return reply.send(Buffer.from(personZip(kept, now, [], [aboutMyData(t, byAddressAlone)])) as unknown as never);
+        // Written as it is made: one file of theirs in memory at a time (`personZip`).
+        return reply.send(Readable.from(personZip(kept, now, [], [aboutMyData(t, byAddressAlone), ...files]), { objectMode: false }) as unknown as never);
       },
     );
 
@@ -9269,7 +9271,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // …and what an add-on was handed of them, by the same word.
         const handing = forget.copies === true && found.table.primaryKey.length === 1;
         const erasedName = ownCopies.length === 0 && !handing ? '' : await erasedNameOf(meta);
-        const handedOver = async (db: Kysely<SourceDatabase>) => (handing ? handedOverRows({ meta, connectionId: ok.key.connectionId, db, dialect: found.dialect, view: found.view, person: found.table, row, erasedName }) : []);
+        const handedOver = async (db: Kysely<SourceDatabase>) => (handing ? handedOverRows({ meta, connectionId: ok.key.connectionId, db, dialect: found.dialect, view: found.view, person: found.table, row, erasedName, currency: ok.key.scope.currency }) : []);
         // What they still hold on an add-on's table (a pack, a gift card): emptied if its value has ended, kept and marked if not (`privacy/held-values.ts`).
         const heldTables = found.table.primaryKey.length === 1 ? await holderTablesOn(meta, ok.key.connectionId, found.view) : [];
         const heldAddress = heldTables.length === 0 ? null : provedAddressOf(ok.key.scope, session, row, addressSecret);
@@ -9294,7 +9296,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                     // Read before their own copies are emptied, which say whose each row is.
                     const handed = await handedOver(db);
                     gone = handed.flatMap((one) => (one.whole ? [{ table: one.table, row: one.before }] : []));
-                    blanked = [...(await blankOwnCopies(db, found.dialect, ownCopies, personKey, erasedName)), ...(await clearHandedOver(db, handed))];
+                    blanked = [...(await blankOwnCopies(db, found.dialect, ownCopies, personKey, erasedName, ok.key.scope.currency)), ...(await clearHandedOver(db, handed))];
                     if (chosen !== null) left = await chosen.inside(db);
                     if (heldAddress !== null && heldNames !== null) {
                       const asker = { address: heldAddress, key: installedCustomerKey(ok.key.connectionId, heldAddress), person: { table: found.table, key: row[found.table.primaryKey[0]!] } };
@@ -9371,7 +9373,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const byTable = new Map<string, Set<string>>();
           for (const one of blanked) byTable.set(one.table.id, (byTable.get(one.table.id) ?? new Set<string>()).add(one.key));
           const images: ImageTarget[] = [
-            { connectionId: ok.key.connectionId, table: found.table.id, keys: [ownKey], columns: new Map([[ownKey, [...forget.columns]]]), own: true },
+            { connectionId: ok.key.connectionId, table: found.table.id, keys: [ownKey], columns: new Map([[ownKey, withTold(found.table, forget.columns)]]), own: true },
             ...[...byTable].map(([table, keys]): ImageTarget => ({ connectionId: ok.key.connectionId, table, keys: [...keys], columns: new Map([...keys].map((key) => [key, [...(copied.get(table) ?? [])]])), own: false })),
           ];
           const removedImages = await scrubRemovedRows(meta, images, []);
@@ -9661,7 +9663,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             announce: async (outcome) => {
               await auditWrite(request, ok, WITHDRAW_MOVED, { ref: request.params.ref, to: w.state.to }, entity);
               invalidateWidgetData(app, ok.key.connectionId, found.table.id);
-              await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: row, after: (outcome.after as Row | null | undefined) ?? { ...row, [w.state.column]: w.state.to }, origin: 'public' });
+              await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: outcome.before ?? row, after: (outcome.after as Row | null | undefined) ?? { ...row, [w.state.column]: w.state.to }, origin: 'public' });
             },
           });
           // The refund of what the app gives back, started on each online payment of the purchase, as far as each goes.

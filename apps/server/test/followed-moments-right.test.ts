@@ -95,7 +95,7 @@ for (const [dialect, reachable] of LEGS) {
 
     beforeAll(async () => {
       s = await wholeServer(dialect, withReminder(), { smtp: true });
-      expect(said(await s.make('owner', 'buyers', { id: 1, email: 'ava@guests-of-the-hall.org', name: 'Ava' }))).toBe('ok');
+      expect(said(await s.make('owner', 'buyers', { id: 1, email: 'ava@guests-of-the-hall.org', name: 'Ava Lindqvist' }))).toBe('ok');
       expect(said(await s.make('owner', 'shows', { id: 1, name: 'To come', doors_at: DOORS }))).toBe('ok');
       expect(said(await s.make('owner', 'shows', { id: 2, name: 'Over', doors_at: OVER }))).toBe('ok');
       for (const [key, show] of [[1, 1], [2, 1], [3, 1], [4, 2]]) {
@@ -237,7 +237,8 @@ for (const [dialect, reachable] of LEGS) {
       const payload = (typeof asked[0]!.payload === 'string' ? JSON.parse(asked[0]!.payload) : asked[0]!.payload) as Row;
       // The row it is about, by its key: no address, and no name.
       expect(payload).toMatchObject({ kind: 'tomorrow', pk: 5017 });
-      expect(JSON.stringify(payload)).not.toMatch(/ava/i);
+      // The whole name: the payload holds ids made at random, and three letters of them may spell a short one.
+      expect(JSON.stringify(payload)).not.toMatch(/ava lindqvist|ava@guests-of-the-hall/i);
       const again = () => (s.app as unknown as { outbox: { queueAgain(payload: unknown): Promise<boolean> } }).outbox.queueAgain(payload);
       expect(await again()).toBe(true);
       expect(await again()).toBe(false);
@@ -302,7 +303,7 @@ for (const [dialect, reachable] of LEGS) {
     it('looks before anything is sent, also when the sender comes first', async () => {
       const other = await wholeServer(dialect, withReminder(), { smtp: true });
       try {
-        expect(said(await other.make('owner', 'buyers', { id: 1, email: 'ava@guests-of-the-hall.org', name: 'Ava' }))).toBe('ok');
+        expect(said(await other.make('owner', 'buyers', { id: 1, email: 'ava@guests-of-the-hall.org', name: 'Ava Lindqvist' }))).toBe('ok');
         expect(said(await other.make('owner', 'shows', { id: 1, name: 'Later now', doors_at: DOORS }))).toBe('ok');
         expect(said(await other.make('owner', 'tickets', { id: 1, show_id: 1, buyer_id: 1 }))).toBe('ok');
         expect(said(await other.change('owner', 'tickets', 1, { status: 'paid' }))).toBe('ok');

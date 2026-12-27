@@ -56,7 +56,6 @@ import {
 
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
-import { reallyLeft } from './in-save.js';
 import { keptImages, type Row } from './mask.js';
 import { forgetNotesOf } from '../ledgers/shared-notes.js';
 import { actorOfRequest, keepRemoved, reasonEntry, type RemovalActor } from './removals.js';
@@ -73,8 +72,10 @@ import type { WidgetDataCache } from '../widget-data/cache.js';
 export type RecordWriteAction = 'create' | 'update' | 'delete';
 
 /**
- * What happened to one row, as every consumer downstream sees it. `before`
- * and `after` are UNMASKED — the automation runner has to be able to address
+ * What happened to one row, as every consumer downstream sees it. `before` is
+ * the row as the save held it and `after` as the save left it, both as the
+ * write service hands them out (`UpdateOutcome`): a row read before the save
+ * may have been changed by another since. Both are UNMASKED — the automation runner has to be able to address
  * the email and read the value it is about to compare — and masking happens
  * at each consumer's own boundary (the audit images here, the trace in
  * `automations/trace.ts`).
@@ -289,10 +290,7 @@ export function heardOrigin(origin: WriteOrigin): AutomationOrigin {
  * from the caller's point of view, and the work itself is a job the queue
  * picks up afterwards.
  */
-export async function emitRecordEvent(app: FastifyInstance, told: RecordWriteEvent): Promise<void> {
-  // Another save was in between: the change is one of the row as this save held it, never of what its writer had read.
-  const left = told.action === 'update' ? reallyLeft(told.after) : undefined;
-  const event = left === undefined ? told : { ...told, before: left };
+export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEvent): Promise<void> {
   /*
    * A removed row of a table that keeps them, by whichever door it went:
    * kept under the rows it linked to (`crud/removals.ts`). Every door that

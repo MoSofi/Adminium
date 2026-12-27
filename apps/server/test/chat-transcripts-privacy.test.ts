@@ -26,7 +26,7 @@ import { bindWriteValue } from '../src/crud/write-values.js';
 import type { FileStore } from '../src/files/store.js';
 import { findChatRows } from '../src/privacy/chat-transcripts.js';
 import { erasePerson, previewErasure } from '../src/privacy/erase.js';
-import { personZip } from '../src/privacy/export.js';
+import { personZip } from './helpers/person-zip.js';
 import { chatTranscriptsKeeping } from '../src/privacy/keeping.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
@@ -141,7 +141,7 @@ describe.each(LEGS)('website chats in a person\'s data — %s', (dialect, availa
   });
 
   it.skipIf(!available)('the download writes her conversations, their messages and the choices', async () => {
-    const files = unzipSync(personZip(await findPerson(deps(), MARTA), NOW));
+    const files = unzipSync(await personZip(await findPerson(deps(), MARTA), NOW));
     expect(Object.keys(files).filter((name) => name.startsWith('chat-')).sort()).toEqual([
       'chat-choices-live-chat.csv',
       'chat-choices-live-chat.json',

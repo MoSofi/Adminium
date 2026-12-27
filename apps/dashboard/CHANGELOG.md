@@ -1,5 +1,31 @@
 # @adminium/dashboard
 
+## 0.4.20
+
+### Patch Changes
+
+- 1a94fee: When an app can't be updated yet, the update window says why instead of only greying out its button. An add-on that was downloaded and never connected to the app no longer stops an update. An add-on that has to be updated together with the app is named, and updating both at once now works when the new version also brings new tables.
+- 52d0da5: - A site's booking part draws its form, and its requests land in the table it names, as any form of the site does.
+  - "Show it at this computer's address" opens: the site answers on this computer before it has a public address, and the canvas links to it.
+  - The visual editor shows the site's pictures, lists them under Assets, and "Add a picture" works.
+  - "Continue" on a site made from a template file opens the visual editor, not a chat.
+  - A skin added from a file has "Use on…" for each shop it can dress, in Studio's Add-ons.
+  - The visit counting line at the foot of a site reads on dark colours.
+- 5c6b36a: Studio on a phone: the page of your installed apps fits the screen, and its update window is no longer cut off. The document mappings page has margins and its own name in the bar above.
+- 1c14869: Before you erase somebody with a running membership, the Privacy page now says truly what happens when: their own record is emptied at once, and only the address on the membership stays until it has ended. Tables and columns are called by the names you know, not by the ones in the database.
+- Updated dependencies [1a94fee]
+- Updated dependencies [1c14869]
+  - @adminium/i18n@0.4.20
+  - @adminium/legal-kit@0.4.20
+  - @adminium/widgets@0.4.20
+  - @adminium/charts@0.4.20
+  - @adminium/engine@0.4.20
+  - @adminium/add-on-contracts@0.4.20
+  - @adminium/app-kit@0.4.20
+  - @adminium/site@0.4.20
+  - @adminium/tokens@0.4.20
+  - @adminium/ui@0.4.20
+
 ## 0.4.19
 
 ### Patch Changes

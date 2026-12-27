@@ -35751,6 +35751,10 @@
     "status": "mt",
     "srcHash": "cc8975bff353"
   },
+  "studio.appAddOns.block.leftBehind": {
+    "status": "mt",
+    "srcHash": "c6217f577cae"
+  },
   "studio.appAddOns.block.noVersion": {
     "status": "mt",
     "srcHash": "36d0b35b3f18"
@@ -40859,6 +40863,10 @@
     "status": "mt",
     "srcHash": "63593d0d5d43"
   },
+  "studio.hostedApps.problem.people": {
+    "status": "mt",
+    "srcHash": "d6fcba8165da"
+  },
   "studio.hostedApps.refusal.back": {
     "status": "mt",
     "srcHash": "b52b36b7269f"
@@ -41506,6 +41514,14 @@
   "studio.hostedApps.update.pickFirst": {
     "status": "mt",
     "srcHash": "671f9e83074f"
+  },
+  "studio.hostedApps.update.refused": {
+    "status": "mt",
+    "srcHash": "07b08e38a7f8"
+  },
+  "studio.hostedApps.update.refusedHold": {
+    "status": "mt",
+    "srcHash": "8ed0cf5df2d7"
   },
   "studio.hostedApps.update.reviewSubtitle": {
     "status": "mt",
@@ -51519,6 +51535,10 @@
     "status": "mt",
     "srcHash": "2082eb13ae8d"
   },
+  "studio.privacy.erase.leftColumn": {
+    "status": "mt",
+    "srcHash": "a58edd777f6c"
+  },
   "studio.privacy.erase.leftLabel": {
     "status": "mt",
     "srcHash": "e90368b33b0d"
@@ -51659,9 +51679,21 @@
     "status": "mt",
     "srcHash": "acb55273a701"
   },
+  "studio.privacy.erase.stays.membershipsAddress": {
+    "status": "mt",
+    "srcHash": "4d75fc40543a"
+  },
   "studio.privacy.erase.stays.membershipsKept": {
     "status": "mt",
     "srcHash": "57a80de48d0a"
+  },
+  "studio.privacy.erase.stays.membershipsLinked": {
+    "status": "mt",
+    "srcHash": "119bd9042a50"
+  },
+  "studio.privacy.erase.stays.membershipsPayer": {
+    "status": "mt",
+    "srcHash": "8422d338bd71"
   },
   "studio.privacy.erase.stays.notifications": {
     "status": "mt",

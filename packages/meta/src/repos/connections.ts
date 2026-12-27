@@ -12,7 +12,7 @@ import type { Selectable } from 'kysely';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
-import { keptRead } from '../kept-reads.js';
+import { keptAnswer, keptRead } from '../kept-reads.js';
 import {
   connectionEngineSchema,
   connectionSettingsSchema,
@@ -208,6 +208,9 @@ export async function connectionTenantConfig(
   meta: MetaDb,
   connectionId: string,
 ): Promise<{ timezone: string | null; timezoneSource: string | null; currency: string | null } | null> {
+  // A save has the connection's whole row from finding its database (`connection:`, the server's connection manager).
+  const known = await keptAnswer<Connection | null>(meta, ['adminium_connections'], `connection:${connectionId}`);
+  if (known !== undefined && known !== null) return { timezone: known.timezone, timezoneSource: known.timezoneSource ?? null, currency: known.currency };
   const row = await keptRead(meta, ['adminium_connections'], `tenant-config:${connectionId}`, () =>
     meta.db
       .selectFrom('adminium_connections')

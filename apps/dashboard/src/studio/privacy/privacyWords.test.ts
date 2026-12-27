@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { FoundSource, GoesItem, StaysItem } from './privacyApi.js';
-import { elsewhereWords, goesWords, heldStayWords, sourceLabel, staysWords } from './privacyWords.js';
+import { elsewhereWords, goesWords, heldStayWords, leftColumnWords, sourceLabel, staysWords } from './privacyWords.js';
 
 const notifications: StaysItem = { kind: 'notifications', reason: 'kept-a-while', count: 3, keptDays: 90, forever: false };
 
@@ -58,6 +58,30 @@ describe('several lists with a balance left', () => {
   it('leave a single one worded as itself', () => {
     expect(heldStayWords([held('Cards', 2), notifications])).toBeNull();
     expect(staysWords(held('Cards', 2)).line).toBe('2 packs, gift cards or credits in Cards still with a balance, so the holder can use it.');
+  });
+});
+
+describe('a live membership', () => {
+  const live = (more: Partial<StaysItem>): StaysItem => ({ kind: 'memberships', reason: 'live-membership', count: 1, keptDays: null, forever: false, table: 'main.r1_memberships', label: 'Memberships', ...more });
+
+  it('says when the name goes and when the address does', () => {
+    expect(staysWords(live({ holds: 'address' }))).toEqual({
+      line: '1 live membership in Memberships, to the end of the period paid for. It is cancelled there, and a message goes to the address on it.',
+      kept: 'Their own record is emptied now. Only the address on the membership stays, until it has ended.',
+    });
+    expect(staysWords(live({ holds: 'payer' })).kept).toBe('Their own record is emptied now. The address on the membership belongs to whoever pays for it, and stays.');
+  });
+
+  it('promises only the address where their record is the membership', () => {
+    expect(staysWords(live({})).kept).toBe('The address on it goes once the membership has ended.');
+  });
+});
+
+describe('a column that stays as it is', () => {
+  it('is named as people know it, and by its plain names for an older server', () => {
+    const left = { connectionId: 'con_1', table: 'contacts', column: 'joined_on', rows: 1 };
+    expect(leftColumnWords({ ...left, label: 'Contacts', columnLabel: 'Joined on' })).toBe('Contacts: Joined on');
+    expect(leftColumnWords(left)).toBe('contacts: joined_on');
   });
 });
 

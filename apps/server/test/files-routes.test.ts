@@ -10,7 +10,6 @@
  * the rule were "everyone may" — so each also checks the refusal.
  */
 import BetterSqlite3 from 'better-sqlite3';
-import { SqliteDialect } from 'kysely';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -47,6 +46,7 @@ import {
   introspectViaApi,
   type DataTestContext,
 } from './connections-helpers.js';
+import { UnlockedSqliteDialect } from './unlocked-sqlite.helpers.js';
 
 const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(400, 0x20)]);
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(120, 7)]);
@@ -125,7 +125,7 @@ function makeFakeRegistry(sqlite: BetterSqlite3.Database): AdapterRegistry<Adapt
     dialect: 'postgres',
     create: (config) => makeAdapter(config.role) as never,
     createQueryEngine: () => ({
-      dialect: new SqliteDialect({ database: sqlite }),
+      dialect: new UnlockedSqliteDialect({ database: sqlite }),
       identifiers: { quote: (identifier: string) => `"${identifier}"`, maxLength: 63 },
       serializers: {},
       destroy: async () => undefined,

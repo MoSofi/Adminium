@@ -401,7 +401,7 @@ export async function runUpdateAction(
 export async function updateRecordAsRule(ctx: ActionContext, values: Row): Promise<Row> {
   const source = sourceOf(ctx);
   const before = source.row;
-  await asStep(() =>
+  const { count, after } = await asStep(() =>
     writesOf(ctx).update({
       target: source,
       pk: source.record.pk as Row,
@@ -419,7 +419,8 @@ export async function updateRecordAsRule(ctx: ActionContext, values: Row): Promi
           table: source.table,
           action: 'update',
           entity: source.record,
-          before,
+          // As the save found it: somebody may have changed the record since the run read it.
+          before: outcome.before ?? before,
           after,
         });
         // The rows this move moved too, as changes of their own made by the same rule.
@@ -442,6 +443,7 @@ export async function updateRecordAsRule(ctx: ActionContext, values: Row): Promi
       },
     }),
   );
+  if (count === 0 && after === null) throw new ActionFailure('The record was removed meanwhile, so nothing was changed.');
   return source.row;
 }
 

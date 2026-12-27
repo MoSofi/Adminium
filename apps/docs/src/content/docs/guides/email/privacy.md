@@ -111,6 +111,13 @@ Every row is counted. A file holds the first 2,000 rows of a source; when there 
 more, `not-in-this-file.json` says of which source, how many were found and how many
 are left out.
 
+The pictures and papers on their rows are in the file themselves, under `files/`;
+`files.json` lists each with its place there (`file`). One larger than 25 MB, or past
+200 MB of files in one download, is named only, and `whyNot` says so. Files given with a
+form's answers are named only. When a person downloads their own data on an app's page,
+the file holds the pictures and papers they gave there; what the business put on their row
+is named, and they can ask for it.
+
 What a person holds on an add-on's tables (a card, a pass, a membership) comes with
 what happened to it: the add-on's rows that link to it, up to three links away, each
 table a source of its own (`held: "trail"` in the search). While another person is on
@@ -139,6 +146,7 @@ reason the screen words in your language:
 | Rule runs, staff notifications | kept a while | their own retention settings |
 | Data exports of a table | kept a while | until each expires |
 | The do-not-email list | so they are never e-mailed again | for good, as a code, never the address |
+| The address on a membership that still runs (`memberships`). Their own record is emptied at once, unless it is the membership itself | the period is paid for; it is cancelled at its end, and the message about it goes to that address | until the membership has ended. An address of somebody else who pays stays |
 | What stands under the address their letters go to (`other-address`) | they never signed in with that address | until it is erased: search for that address too |
 | What holds a number of theirs with somebody's name on it and no address (`other-number`) | it may be somebody else | until it is erased: search for that number too |
 
@@ -179,6 +187,9 @@ follows another row is never moved.
   (`erased-…@erased.invalid` for an address, a domain no mail goes to). A
   column that can be none of these (a date that may not be empty) is left,
   and the answer lists it under `left`.
+- **What Adminium worked out from those fields** on the same row (a formula: a
+  short name, an address joined into one line) is worked out again from what is
+  left. A unique one is emptied, and so is one marked personal.
 - **Copies of them** the app declares on other tables. A row is theirs when
   one of their copies on it links to one of their rows, holds their address,
   or holds one of their phone numbers and names nobody (a number written

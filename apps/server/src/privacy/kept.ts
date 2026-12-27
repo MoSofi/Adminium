@@ -20,7 +20,7 @@ import type { MetaDb } from '@adminium/meta';
 
 import type { ConnectionManager } from '../connections/manager.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
-import type { PersonRow } from '../memberships/privacy.js';
+import type { LiveMembers, PersonRow } from '../memberships/privacy.js';
 import { storedDefaultCountry } from '../sms/country.js';
 import { phoneColumnsOf } from './copy-rows.js';
 import { countHeldOf } from './held-values.js';
@@ -45,7 +45,7 @@ export const keptItems = (items: readonly StaysItem[]): KeptItem[] =>
   items.map(({ connectionId: _connectionId, ...item }) => item);
 
 /** The memberships that go on, asked by the erasure's own door. */
-type LiveMemberships = (rows: readonly PersonRow[]) => Promise<{ connectionId: string; table: string; count: number }[]>;
+type LiveMemberships = (rows: readonly PersonRow[]) => Promise<LiveMembers[]>;
 
 /** Everything of a person that an erasure keeps. Read before it: afterwards nothing says any more whose it is. */
 export async function staysOf(deps: KeptDeps, person: Person, apps: AppScope, memberships?: LiveMemberships): Promise<StaysItem[]> {
@@ -53,7 +53,12 @@ export async function staysOf(deps: KeptDeps, person: Person, apps: AppScope, me
   // Nothing is said of them where nothing says who they are: a number alone.
   const items = person.address === '' && person.rows.length === 0 ? [] : await whatStays(deps.meta, found, apps === null && person.address !== '');
   const rows = found.sources.filter((source) => (source.kind === 'people' || source.kind === 'copy') && source.connectionId !== null && source.table !== null).flatMap((source) => source.keys.map((key) => ({ connectionId: source.connectionId!, table: source.table!, key })));
-  for (const one of memberships === undefined ? [] : await memberships(rows)) items.push({ kind: 'memberships', reason: 'live-membership', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table });
+  for (const one of memberships === undefined ? [] : await memberships(rows)) {
+    // Their own row, where the membership only links to it, is emptied by the erasure itself: what stays of them is the address on the membership.
+    const emptied = one.person !== undefined && found.sources.some((source) => source.kind === 'people' && source.connectionId === one.connectionId && source.table === one.person && source.keptByLaw === null);
+    const holds = !emptied ? undefined : one.paidByOther === true ? 'payer' : 'address';
+    items.push({ kind: 'memberships', reason: 'live-membership', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table, ...(one.app === undefined ? {} : { app: one.app }), ...(one.label === undefined ? {} : { label: one.label }), ...(holds === undefined ? {} : { holds }) });
+  }
   for (const one of await countHeldOf({ meta: deps.meta, manager: deps.manager, now: deps.now ?? Date.now }, person, apps)) {
     if (one.kept > 0) items.push({ kind: 'held-values', reason: 'live-balance', count: one.kept, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table, app: one.addOn, label: one.label });
   }

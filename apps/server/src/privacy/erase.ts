@@ -80,7 +80,7 @@
  * of a table the law keeps (an invoice), the documents and payments Adminium
  * keeps, the stores kept for a set time, and the do-not-email entry.
  */
-import { auditEntityKeyPart, holdsRepo, isRowHeld, privacyExportsRepo, filesRepo, surfaceMembersRepo, type ConsentPerson, type MetaDb } from '@adminium/meta';
+import { auditEntityKeyPart, connectionTenantConfig, holdsRepo, isRowHeld, privacyExportsRepo, filesRepo, surfaceMembersRepo, type ConsentPerson, type MetaDb } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
 import { again } from './again.js';
@@ -99,7 +99,7 @@ import { textSubject } from '../sms/consent/service.js';
 import type { TextErased, TextErasure } from '../sms/erasure.js';
 import type { MailErasure } from '../email/inbound/erasure.js';
 import { blankCampaignSends, campaignSendIds, copyFileIds, purgeRowFiles, rowFileIds, scrubAuditImages, scrubRemovedRows, sweepAddress, sweepMailAddress, type BesideAddress, type CopyLink, type CopyRowFiles, type ImageTarget, type PersonRowRef } from './erase-meta.js';
-import { blankRow, findPersonRows, pkOf, plannedRows, rowsOnList, textTargets, writePersonRows, type ErasedSource, type GivenRow, type LeftColumn, type PersonRows } from './erase-rows.js';
+import { blankRow, peopleRefs, findPersonRows, leftColumn, pkOf, plannedRows, rowsOnList, textTargets, withTold, writePersonRows, type ErasedSource, type GivenRow, type LeftColumn, type PersonRows } from './erase-rows.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { eraseFormRows, findFormRows, formImageTargets } from './form-answers.js';
 import type { Others } from './others.js';
@@ -119,7 +119,7 @@ import { phoneColumnsOf } from './copy-rows.js';
 import { keptItems, staysOf, type KeptItem } from './kept.js';
 import { rowsWithNumber, searchedNumber } from './number-rows.js';
 import { peopleAt, peopleWith, type PeopleList } from './people-list.js';
-import { rowSubject, sameRow, targetOf, type PhoneTarget, type RowTarget } from './reading.js';
+import { rowSubject, sameRow, tableOf, targetOf, type PhoneTarget, type RowTarget } from './reading.js';
 import { erasedNameOf, findPerson, searchAddress, type PersonFound } from './sources.js';
 import type { StillRunning } from './still-running.js';
 import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipping/labels.js';
@@ -265,7 +265,7 @@ async function withSoleTraders(deps: EraseDeps, rows: PersonRows, found: readonl
     if (one.companies.length === 0) continue;
     let database = out.databases.find((held) => held.connectionId === one.connectionId);
     if (database === undefined) {
-      database = { connectionId: one.connectionId, db: one.db, dialect: one.dialect, view: await loadSnapshotView(deps.meta, one.connectionId, { forPrivacy: true }), sources: [] };
+      database = { connectionId: one.connectionId, db: one.db, dialect: one.dialect, currency: (await connectionTenantConfig(deps.meta, one.connectionId))?.currency ?? null, view: await loadSnapshotView(deps.meta, one.connectionId, { forPrivacy: true }), sources: [] };
       out.databases.push(database);
     } else {
       database = { ...database, sources: [...database.sources] };
@@ -273,7 +273,7 @@ async function withSoleTraders(deps: EraseDeps, rows: PersonRows, found: readonl
     }
     const left = new Map<string, number>();
     for (const company of one.companies) {
-      const blank = blankRow(company.table, company.row, company.columns, one.dialect, erasedName, left);
+      const blank = blankRow(company.table, company.row, company.columns, one.dialect, erasedName, left, database.currency);
       database.sources.push({
         id: `found-people-company-${one.addOn.key}`,
         kind: 'copy',
@@ -284,7 +284,7 @@ async function withSoleTraders(deps: EraseDeps, rows: PersonRows, found: readonl
         label: company.table.table.label ?? company.table.name,
         rows: [{ key: company.key, pk: pkOf(company.table, company.row), before: company.row, roles: company.columns, ...blank }],
       });
-      for (const [column, count] of left) out.left.push({ connectionId: one.connectionId, table: company.table.id, column, rows: count });
+      for (const [column, count] of left) out.left.push(leftColumn(one.connectionId, company.table, column, count));
       left.clear();
     }
   }
@@ -430,13 +430,6 @@ const lettingGoOf = (people: readonly PersonRowRef[], rows: PersonRows): (Lettin
   ...copyRows(rows).map((row) => ({ connectionId: row.connectionId, table: row.table.id, key: row.key, columns: row.columns })),
 ];
 
-/** Their own rows, as Adminium's stores find a row (by the table's id or its name). */
-function peopleRefs(rows: PersonRows): PersonRowRef[] {
-  return rows.databases.flatMap((database) =>
-    database.sources.filter((source) => source.kind === 'people').flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, tableName: source.table.name, key: row.key }))),
-  );
-}
-
 /** Two lists of rows as one, each row once: as the first says it. */
 function joinedRows<Row extends RowTarget>(first: readonly Row[], second: readonly Row[]): Row[] {
   const keyOf = (row: RowTarget): string => JSON.stringify([row.connectionId, row.table, row.key]);
@@ -502,7 +495,10 @@ function copyLinks(rows: PersonRows): CopyLink[] {
         held.columns.push(copy.column);
         byLink.set(id, held);
       }
-      for (const link of byLink.values()) out.push({ connectionId: source.connectionId, copyTable: link.table, via: link.via, columns: link.columns, parentTable: source.table.id, parentKeys });
+      for (const link of byLink.values()) {
+        const table = tableOf(database.view, link.table);
+        out.push({ connectionId: source.connectionId, copyTable: link.table, via: link.via, columns: table === null ? link.columns : withTold(table, link.columns), parentTable: source.table.id, parentKeys });
+      }
     }
     // A copy reached through a parent of theirs: removed while it linked to that parent (an order line off their order).
     out.push(...(database.chainLinks ?? []));
@@ -685,7 +681,7 @@ export const whatStaysOf = async (deps: EraseDeps, people: readonly Person[], ap
 /** What stays of several people as one list: a table once, with the count of all. */
 function staysTogether(out: StaysItem[], more: readonly StaysItem[]): StaysItem[] {
   for (const item of more) {
-    const held = out.find((one) => one.kind === item.kind && one.reason === item.reason && one.connectionId === item.connectionId && one.table === item.table && one.source === item.source);
+    const held = out.find((one) => one.kind === item.kind && one.reason === item.reason && one.connectionId === item.connectionId && one.table === item.table && one.source === item.source && one.holds === item.holds);
     if (held === undefined) out.push({ ...item });
     else if (held.count !== null && item.count !== null) held.count += item.count;
   }
@@ -806,7 +802,7 @@ export async function previewPersonErasure(deps: EraseDeps, person: Person, scop
   for (const one of desk?.goes ?? []) goes.push({ kind: 'desk', count: one.count, connectionId: one.connectionId, table: one.table, label: one.label });
   const found = goes.length > 0 || stays.some((item) => item.count !== null && item.count > 0) || (texts?.stopEntry ?? 0) > 0 || (byAddress && (await deps.consent.stop.entryFor(address)) !== null);
   // A membership Adminium runs is ended by the erasure, with what was paid for: "What stays" says so, and it does not run on.
-  const endedOn = (one: StillRunning): number => stays.find((item) => item.kind === 'memberships' && item.connectionId === one.connectionId && item.table === one.table)?.count ?? 0;
+  const endedOn = (one: StillRunning): number => stays.reduce((sum, item) => (item.kind === 'memberships' && item.connectionId === one.connectionId && item.table === one.table ? sum + (item.count ?? 0) : sum), 0);
   const running = everything.running.flatMap((one) => (one.count > endedOn(one) ? [{ ...one, count: one.count - endedOn(one) }] : []));
   // A number of theirs another person's row still holds: its conversations and records stay with that person.
   return { address, found, goes, stays, left: rows.left, sharedNumbers: (texts?.shared ?? []).map(maskPhone), running, ...(deps.desk === undefined ? {} : { desk: desk?.desk ?? null }) };
@@ -865,7 +861,7 @@ function resultTogether(a: EraseResult, b: EraseResult): EraseResult {
   for (const [kind, count] of Object.entries(b.counts)) counts[kind] = (counts[kind] ?? 0) + count;
   const kept = a.kept.map((item) => ({ ...item }));
   for (const item of b.kept) {
-    const held = kept.find((one) => one.kind === item.kind && one.reason === item.reason && one.table === item.table && one.source === item.source);
+    const held = kept.find((one) => one.kind === item.kind && one.reason === item.reason && one.table === item.table && one.source === item.source && one.holds === item.holds);
     if (held === undefined) kept.push({ ...item });
     else if (held.count !== null && item.count !== null) held.count += item.count;
   }

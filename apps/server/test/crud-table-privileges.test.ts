@@ -57,6 +57,9 @@ describe.skipIf(!(adapterReady && pgAvailable()))('table grants of the data role
     // A column Adminium stamps on every update, on a table granted one column.
     psql(pg.database, 'ALTER TABLE territories ADD COLUMN updated_at timestamptz');
     psql(pg.database, `GRANT UPDATE (territory_description) ON territories TO ${role}`);
+    // One that takes rows and lets them go, and changes none.
+    psql(pg.database, 'CREATE TABLE notes_kept (id int PRIMARY KEY, body text)');
+    psql(pg.database, `GRANT SELECT, INSERT, DELETE ON notes_kept TO ${role}`);
     t = await buildDataTestApp();
     connId = await createConnectionViaApi(t, `postgres://${role}:dml_secret@${PG_HOST}:${PG_PORT}/${pg.database}`);
     await introspectViaApi(t, connId);
@@ -178,6 +181,24 @@ describe.skipIf(!(adapterReady && pgAvailable()))('table grants of the data role
       details: { table: 'public.territories', columns: ['region_id'], reason: 'privileges' },
     });
     expect(psql(pg.database, "SELECT region_id FROM territories WHERE territory_id = '01581'").trim()).toBe('1');
+  });
+
+  it('makes and deletes rows of a table the role may not change, one by one and together, and brings one back', async () => {
+    const at = `/api/v1/data/${connId}/public.notes_kept`;
+    const send = (method: 'POST' | 'DELETE', url: string, payload?: Record<string, unknown>) => t.app.inject({ method, url, headers: asUser(t.users.admin), ...(payload === undefined ? {} : { payload }) });
+    for (const id of [1, 2, 3]) {
+      const made = await send('POST', at, { values: { id, body: `note ${String(id)}` } });
+      expect(made.statusCode, made.body).toBe(201);
+    }
+    const gone = await send('DELETE', `${at}/1`);
+    expect([gone.statusCode, gone.json().data.body], gone.body).toEqual([200, 'note 1']);
+    const undone = await send('POST', `/api/v1/data/undo/${String(gone.json().undoToken)}`, {});
+    expect([undone.statusCode, psql(pg.database, 'SELECT body FROM notes_kept WHERE id = 1').trim()], undone.body).toEqual([200, 'note 1']);
+    const bulk = await send('POST', `${at}/bulk`, { action: 'delete', ids: [1, 2] });
+    expect([bulk.statusCode, count('notes_kept')], bulk.body).toEqual([200, 1]);
+    // And one it may not change stays as it is, by name.
+    const change = await t.app.inject({ method: 'PATCH', url: `${at}/3`, headers: asUser(t.users.admin), payload: { values: { body: 'other' } } });
+    expect([change.statusCode, change.json().error.code]).toEqual([403, 'READ_ONLY_MODE']);
   });
 
   it("tells the form which columns each mode may set", async () => {

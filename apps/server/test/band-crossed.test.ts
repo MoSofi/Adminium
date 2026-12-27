@@ -130,6 +130,16 @@ describe.each(LEGS)('a band, when another save of the row came in between — %s
     expect([num(row['size_id']), num(row['fee']), num(row['charge'])]).toEqual([1, 7, 14]);
   });
 
+  it.skipIf(!available).each(['one', 'bulk'] as const)('%s: a price typed with a number that stays in its band by then is kept', async (how) => {
+    // Seen in the band of 4, so 1 is a move; brought back to that of 1 meanwhile: the price typed beside it stands.
+    const key = await line({ qty: 4 });
+    const row = priced(await crossed(how, 'lines', key, { qty: 2, multiplier: 0.9 }, { qty: 1 }));
+    expect([row[0], row[2]]).toEqual([2, 0.9]);
+    // …and the amount follows it: 2 of the first product at its price, times 0.9.
+    const again = await stored('lines', key);
+    expect(num(again['line_total'])).toBeCloseTo(2 * num(again['unit_price'])! * 0.9, 2);
+  });
+
   it.skipIf(!available)('a quote of a change says what the change then comes to', async () => {
     const key = await line({ qty: 4 });
     const quoted = priced(await plain('lines', key, { qty: 9 }, 'dry'));

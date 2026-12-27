@@ -233,7 +233,7 @@ export interface NamedLockOptions {
  */
 /** A transaction on `db`: on MySQL, for a target that asks for it, one that reads what is committed at each statement. */
 export function beginOn(db: Db, target: { dialect: Dialect; committedReads?: true | undefined }) {
-  const transaction = db.transaction();
+  const transaction = target.dialect === 'sqlite' ? db.transaction().setAccessMode('read write') : db.transaction();
   return target.dialect === 'mysql' && target.committedReads === true ? transaction.setIsolationLevel('read committed') : transaction;
 }
 

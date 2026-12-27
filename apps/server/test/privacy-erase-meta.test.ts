@@ -27,6 +27,7 @@ import type { ResolvedTable } from '../src/crud/identifiers.js';
 import type { FileStore } from '../src/files/store.js';
 import { blankCampaignSends, campaignSendIds, copyFileIds, nullAddress, nullColumns, purgeRowFiles, rowFileIds, scrubAuditImages, scrubRemovedRows, sweepAddress } from '../src/privacy/erase-meta.js';
 import { alreadyBlank, blankValue, type ColumnFacts } from '../src/privacy/erase-values.js';
+import { leftColumn } from '../src/privacy/erase-rows.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
@@ -70,6 +71,12 @@ describe('what an erased field becomes', () => {
     expect(blankValue(facts({ choice: true }), 'other', 'sqlite', NAME)).toEqual({ left: true });
     expect(blankValue(facts({ choice: true, nullable: true }), 'other', 'sqlite', NAME)).toEqual({ value: null });
     expect(blankValue(facts({ nullable: true, generated: true }), 'name', 'sqlite', NAME)).toEqual({ left: true });
+  });
+
+  it('names a column it leaves by the table and column people know, else by the plain names', () => {
+    const table = (label?: string) => ({ id: 'main.r1_fitness_members', name: 'r1_fitness_members', table: { ...(label === undefined ? {} : { label }), columns: [{ name: 'joined_on', ...(label === undefined ? {} : { label: 'Joined on' }) }] } }) as never;
+    expect(leftColumn('con_1', table('Members'), 'joined_on', 2)).toEqual({ connectionId: 'con_1', table: 'main.r1_fitness_members', column: 'joined_on', rows: 2, label: 'Members', columnLabel: 'Joined on' });
+    expect(leftColumn('con_1', table(), 'joined_on', 2)).toMatchObject({ label: 'r1_fitness_members', columnLabel: 'joined_on' });
   });
 
   it('JSON of theirs reads as an empty value of its kind where it may not be empty, on every engine, and null where it may', () => {

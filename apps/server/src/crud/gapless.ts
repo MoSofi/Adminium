@@ -200,10 +200,10 @@ export function numberLockName(table: ResolvedTable, row: Row): string | null {
  * else makes (`withNamedLocks`). On Postgres each INSERT takes its series'
  * transaction lock itself; SQLite has one writer.
  */
-export async function withSeriesLocks<T>(db: Db, dialect: Dialect, series: readonly string[], run: (db: Db) => Promise<T>): Promise<T> {
+export async function withSeriesLocks<T>(target: { db: Db; dialect: Dialect; committedReads?: true | undefined }, series: readonly string[], run: (db: Db) => Promise<T>): Promise<T> {
   // Held by name, sorted, so two writers holding the same two series never wait on each other crosswise.
-  const locks = dialect === 'mysql' ? series.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })) : [];
-  return withNamedLocks({ db, dialect }, locks, run, { openTransaction: 'run' });
+  const locks = target.dialect === 'mysql' ? series.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })) : [];
+  return withNamedLocks(target, locks, run, { openTransaction: 'run' });
 }
 
 /** The rows of this series: the whole table, or one parent's rows. */

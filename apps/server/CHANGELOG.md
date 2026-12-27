@@ -1,5 +1,43 @@
 # @adminium/server
 
+## 0.4.20
+
+### Patch Changes
+
+- 9c31a88: Changing a record somebody else has just deleted now says that it is gone. Before, the save answered as if it had worked, and the activity log and automations heard of a change that never was. A change of a record's own key is answered, logged and undone as what it is.
+- 1a94fee: When an app can't be updated yet, the update window says why instead of only greying out its button. An add-on that was downloaded and never connected to the app no longer stops an update. An add-on that has to be updated together with the app is named, and updating both at once now works when the new version also brings new tables.
+- 32a95f4: After a person is removed, what Adminium worked out from their details (a short name, an address joined into one line) is worked out again, so nothing of them stays there; the activity log loses it too.
+- b7fa0ea: A form whose lines also count towards another record (an order's lines that add to a customer's total) no longer answers "Someone else changed this at the same moment" when several people save such lines together: the saves wait for each other, and each one is kept. The same goes for taking such a form back with Undo.
+- 07f9c7f: On MySQL, new rows saved at the same moment under one record are no longer refused now and then: a save that moves a total reads what is committed (it needs `binlog_format` `ROW` or `MIXED`, as other saves did). A form whose record changes hands just as it is saved begins again by itself.
+- 8ac5524: A line that somebody else adds to a record while your form is being saved is kept. Before, a form whose change goes on to its lines (a new price, for example) deleted it without a word, and brought back a line they had removed. If they moved or removed one of your lines meanwhile, nothing is saved and the form asks to be loaded again.
+- 32a95f4: A person's download now holds their pictures and papers themselves, not only the names. When people download their own data on an app's page, they get back the files they gave there.
+- 52d0da5: - A site's booking part draws its form, and its requests land in the table it names, as any form of the site does.
+  - "Show it at this computer's address" opens: the site answers on this computer before it has a public address, and the canvas links to it.
+  - The visual editor shows the site's pictures, lists them under Assets, and "Add a picture" works.
+  - "Continue" on a site made from a template file opens the visual editor, not a chat.
+  - A skin added from a file has "Use on…" for each shop it can dress, in Studio's Add-ons.
+  - The visit counting line at the foot of a site reads on dark colours.
+- cdd56b3: When two people save the same record at the same moment, everything that follows a save now goes by what that save really changed: the activity log, Undo, emails, automations, refunds, live screens and add-ons. Before, some of them could name an amount the other save had already changed, and Undo could bring back such an amount. A record moved twice in one save is told with its final totals, and a price typed by hand is kept when its quantity is back in the same price band.
+- 1c14869: Before you erase somebody with a running membership, the Privacy page now says truly what happens when: their own record is emptied at once, and only the address on the membership stays until it has ended. Tables and columns are called by the names you know, not by the ones in the database.
+- a5dbb66: An app can say who may record a payment by hand: `payments.payables[].recordBy` names its roles, or the right to give refunds. It is asked everywhere a payment can be written: on the Payment panel, for a membership at the desk, in the payments table, in an import and with an API key. Apps that say nothing work as before, and `app check` tells their author which roles could record a payment though they have no other right to money.
+- Updated dependencies [1a94fee]
+- Updated dependencies [cdd56b3]
+- Updated dependencies [1c14869]
+- Updated dependencies [a5dbb66]
+  - @adminium/manifest@0.4.20
+  - @adminium/i18n@0.4.20
+  - @adminium/adapter-sqlite@0.4.20
+  - @adminium/meta@0.4.20
+  - @adminium/legal-kit@0.4.20
+  - @adminium/engine@0.4.20
+  - @adminium/llm@0.4.20
+  - @adminium/adapter-mysql@0.4.20
+  - @adminium/adapter-postgres@0.4.20
+  - @adminium/schema-import@0.4.20
+  - @adminium/add-on-contracts@0.4.20
+  - @adminium/site@0.4.20
+  - @adminium/skin-kit@0.4.20
+
 ## 0.4.19
 
 ### Patch Changes

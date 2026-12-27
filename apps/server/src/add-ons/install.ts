@@ -147,12 +147,12 @@ export interface HostProblem {
  * What an app hands of its people to these add-ons while they do not say which of their rows then hold them
  * (`holdsPeople`): erasing somebody would pass those rows by, so the two are not put together.
  */
-export function peopleNotReached(app: Manifest | null, addOns: readonly AddOnManifest[]): string[] {
+export function peopleNotReached(app: Manifest | null, addOns: readonly AddOnManifest[]): { addOn: string; message: string }[] {
   if (app === null || app.kind !== 'app') return [];
   return postedCopyMisfits(app, (key) => {
     const addOn = addOns.find((one) => one.key === key);
     return addOn === undefined ? null : { name: addOn.name, ledgers: ledgersOf(addOn) };
-  }).map((one) => one.message);
+  }).map((one) => ({ addOn: addOns.find((addOn) => addOn.key === one.addOn)?.name ?? one.addOn, message: one.message }));
 }
 
 /** An add-on plan, with the attach checks folded in. */
@@ -383,7 +383,7 @@ export function hostProblems(manifest: AddOnManifest, hosts: readonly HostApp[])
       const misfit = host.skinContract === null ? takesNoSkin(host) : fitProblem(`${manifest.name}`, host.skinContract, skin.of.contract);
       if (misfit !== null) problems.push({ code: 'SKIN_CONTRACT', table: host.key, message: misfit });
     }
-    for (const message of peopleNotReached(host.document ?? null, [manifest])) problems.push({ code: 'PEOPLE_NOT_REACHED', table: host.key, message });
+    for (const { message } of peopleNotReached(host.document ?? null, [manifest])) problems.push({ code: 'PEOPLE_NOT_REACHED', table: host.key, message });
   }
   return problems;
 }
@@ -1010,7 +1010,7 @@ export async function upgradeRangeRefusal(
       return new AppError(409, 'ADD_ON_RANGE', outOfRange, { addOn: manifest.key, app: host.key, version: manifest.version });
     }
     const unreached = peopleNotReached(host.document ?? null, [manifest])[0];
-    if (unreached !== undefined) return new AppError(409, 'PEOPLE_NOT_REACHED', `${unreached}.`, { addOn: manifest.key, app: host.key, version: manifest.version });
+    if (unreached !== undefined) return new AppError(409, 'PEOPLE_NOT_REACHED', `${unreached.message}.`, { addOn: manifest.key, app: host.key, version: manifest.version });
   }
   for (const need of await needsOf(deps.meta, manifest.key)) {
     if (need.app === opts.except) continue;

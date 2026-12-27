@@ -139,7 +139,7 @@ export async function cancelPlace(deps: BookDeps, input: CancelInput): Promise<C
         announce: async () => undefined,
       });
       if (outcome.count === 0 || outcome.after === null) continue;
-      await tellBooked(deps, at, input.teller, { table: at.table, action: 'update', before: row, after: outcome.after, postings: outcome.postings });
+      await tellBooked(deps, at, input.teller, { table: at.table, action: 'update', before: outcome.before ?? row, after: outcome.after, postings: outcome.postings });
       return { row: outcome.after, late: is === 'late' && !studio, gaveBack: backOf(at, outcome.after), loses: is === 'late' && !studio ? loses : NO_LOSS, already: false };
     } catch (error) {
       if (error instanceof PaymentInFlight) throw new BookRefused('paying');

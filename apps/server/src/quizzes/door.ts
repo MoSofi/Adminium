@@ -268,7 +268,7 @@ export function createQuizDoor(deps: QuizDoorDeps) {
     return out;
   };
   const target = (at: QuizAt, table: ResolvedTable) => ({ connectionId: at.connectionId, view: at.view, table, db: at.db, dialect: at.dialect, timezone: at.timezone });
-  const announced = (at: QuizAt, table: ResolvedTable, action: 'create' | 'update') => async (row: Row): Promise<void> => {
+  const announced = (at: QuizAt, table: ResolvedTable, action: 'create' | 'update') => async (row: Row, before: Row | null = null): Promise<void> => {
     if (deps.app === undefined) return;
     const pk = pkOf(table, row);
     await afterRecordWrite(deps.app, {
@@ -279,14 +279,14 @@ export function createQuizDoor(deps: QuizDoorDeps) {
       table,
       action,
       entity: { connectionId: at.connectionId, table: table.id, pk, label: pkLabel(table, pk) },
-      before: null,
+      before,
       after: row,
       // To the rules, the quiz door's write is the server's own, as a membership's is.
       origin: 'schedule',
     });
   };
   const update = async (at: QuizAt, table: ResolvedTable, row: Row, values: Row): Promise<void> => {
-    await deps.writes.update({ target: target(at, table), pk: pkOf(table, row), values: prepared(table, values), context: context(), before: row, announce: announced(at, table, 'update') as never });
+    await deps.writes.update({ target: target(at, table), pk: pkOf(table, row), values: prepared(table, values), context: context(), before: row, announce: async (outcome) => (outcome.after === null ? undefined : announced(at, table, 'update')(outcome.after, outcome.before)) });
   };
   const reread = async (at: QuizAt, row: Row): Promise<Row> =>
     ((await at.db.selectFrom(at.setup.attempts.id).selectAll().where((eb) => eb.and(at.setup.attempts.primaryKey.map((column) => eb(ref(at.db, column), '=', row[column] as never)))).executeTakeFirst()) as Row | undefined) ?? row;

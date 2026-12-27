@@ -144,6 +144,8 @@ const staysItem = z.object({
   label: z.string().optional(),
   /** For `other-address` and `other-number`: what stands there. */
   source: z.enum(SOURCE_KINDS).optional(),
+  /** For `memberships`: `address`, their own row is emptied at once and only the address on the membership waits for its end; `payer`, that address is of whoever pays. Absent: their row stays whole. */
+  holds: z.enum(['address', 'payer']).optional(),
 });
 
 export const whatStaysReply = z.object({ data: z.object({ items: z.array(staysItem) }) });
@@ -156,7 +158,7 @@ export const eraseBody = askedBody.extend({
 });
 
 /** A column of theirs that cannot be emptied (not null, and neither text nor yes/no): left as it is. */
-const leftColumn = z.object({ connectionId: z.string(), table: z.string(), column: z.string(), rows: z.number() });
+const leftColumn = z.object({ connectionId: z.string(), table: z.string(), column: z.string(), rows: z.number(), label: z.string().optional(), columnLabel: z.string().optional() });
 
 /** A support desk's part of an erasure (`desk/erase.ts`). */
 const deskErasePart = z.object({

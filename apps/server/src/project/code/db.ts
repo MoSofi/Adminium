@@ -249,8 +249,8 @@ export function createProjectDb(deps: ProjectDbDeps, scope: ProjectDbScope): Pro
           values: valuesFor(resolved, values),
           before,
           context: scope.context,
-          announce: async ({ after, effects, postings }) => {
-            await announce(resolved, 'update', before, before, after ?? before);
+          announce: async ({ before: found, after, effects, postings }) => {
+            await announce(resolved, 'update', before, found ?? before, after ?? before);
             await tellPostings(deps.app, { connectionId: resolved.connection.id, view: resolved.view, postings, origin, ...attribution(scope.context), hops: scope.context.hops });
             // The rows this move moved too, as changes of their own made by the same code.
             await announceEffects(deps.app, {
@@ -278,7 +278,7 @@ export function createProjectDb(deps: ProjectDbDeps, scope: ProjectDbScope): Pro
           pk,
           before,
           context: scope.context,
-          announce: () => announce(resolved, 'delete', before, before, null),
+          announce: (_count, gone) => announce(resolved, 'delete', before, gone ?? before, null),
         });
         return count > 0;
       },

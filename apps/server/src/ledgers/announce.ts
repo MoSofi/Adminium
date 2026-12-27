@@ -96,7 +96,7 @@ export async function announcePostings(app: FastifyInstance, input: PostingsAnno
     if (row.written) {
       // The ledger's own rows: to the screens always, to rules and emails when something listens.
       await safely('telling its rows', async () => {
-        const after = row.moved === null ? row.after! : ((await fetchByPk((await handle()).db, row.table, row.pk)) ?? row.after!);
+        const after = row.moved === null ? row.after! : (row.now ?? (await fetchByPk((await handle()).db, row.table, row.pk)) ?? row.after!);
         const action = row.before === null ? 'create' : 'update';
         if (row.moved !== null) invalidateWidgetData(app, connectionId, row.table.id);
         publishChildWrite(app, { connectionId, table: row.table, action, pk: row.pk, row: after, ...(row.before === null ? {} : { before: row.before }) });
@@ -108,8 +108,7 @@ export async function announcePostings(app: FastifyInstance, input: PostingsAnno
     }
     // The rows whose announced figures moved: a change of the row, said to be nobody's.
     await safely('telling a figure it moved', async () => {
-      const at = await handle();
-      const after = (await fetchByPk(at.db, row.table, row.pk)) ?? null;
+      const after = row.now ?? (await fetchByPk((await handle()).db, row.table, row.pk)) ?? null;
       if (after === null) return;
       const was = row.moved!;
       // Moved, and moved back within the save: no announced figure moved.
@@ -131,6 +130,8 @@ interface ToldRow {
   after: Row | null;
   /** Its announced figures as they stood before the first call moved them; null when no call moved one. */
   moved: Row | null;
+  /** The whole row as the save left it, where a call moved a figure of it. */
+  now?: Row | undefined;
 }
 
 /** The key a row is merged by: its table and its key, however a value is spelled. */
@@ -166,9 +167,12 @@ function rowsOf(calls: readonly PostedOutcome[]): ToldRow[] {
     for (const moved of call.announced ?? []) {
       const key = rowKey(moved.table, moved.pk);
       const seen = rows.get(key);
-      if (seen === undefined) rows.set(key, { table: moved.table, pk: moved.pk, written: false, before: null, after: null, moved: { ...moved.was } });
+      if (seen === undefined) rows.set(key, { table: moved.table, pk: moved.pk, written: false, before: null, after: null, moved: { ...moved.was }, now: moved.now });
       // The figures as the first move found them win: a later move found them already moved.
-      else seen.moved = { ...moved.was, ...(seen.moved ?? {}) };
+      else {
+        seen.moved = { ...moved.was, ...(seen.moved ?? {}) };
+        seen.now = moved.now ?? seen.now;
+      }
     }
   }
   return [...rows.values()];

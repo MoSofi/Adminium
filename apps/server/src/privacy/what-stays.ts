@@ -58,6 +58,8 @@ export interface StaysItem {
   label?: string;
   /** For `other-address` and `other-number`: what it is, as the search names it (`types.ts`). */
   source?: SourceKind;
+  /** For `memberships`: what of them is left on it. `address`: that alone, their own row is emptied at once; `payer`: only the address of whoever pays. Absent: their row, whole. */
+  holds?: 'address' | 'payer';
 }
 
 /** What stays of a person once erased (see the header). `listed`: whether an erasure puts their address on the do-not-email list. */

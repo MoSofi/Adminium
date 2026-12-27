@@ -1047,7 +1047,7 @@ function DomainsCard({
           </ul>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="ghost"
             disabled={first === undefined && pageHomes.length === 0}

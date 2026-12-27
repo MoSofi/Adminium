@@ -25,7 +25,7 @@
 import type { Selectable } from 'kysely';
 
 import { newId } from '../ids.js';
-import { keptRead } from '../kept-reads.js';
+import { keptAnswer, keptRead } from '../kept-reads.js';
 import type { MetaDb } from '../connect.js';
 import type { AdminiumAppTablesTable } from '../schema/tables.js';
 import { packJson, readBool, readJson, rowsInOrder, writeBool } from './util.js';
@@ -212,17 +212,9 @@ export function appTablesRepo(meta: MetaDb) {
     /** Every record on one connection, of every app. */
     async forConnection(connectionId: string): Promise<AppTableRecord[]> {
       const records = await keptRead(meta, ['adminium_app_tables'], `app-tables:${connectionId}`, async () => {
-        const rows = await rowsInOrder(
-          db,
-          'adminium_app_tables',
-          db
-            .selectFrom('adminium_app_tables')
-            .select('id')
-            .where('connectionId', '=', connectionId)
-            .orderBy('createdAt', 'asc')
-            .orderBy('id', 'asc'),
-        );
-        return rows.map(toRecord);
+        // Put in order here: a sorted read of whole rows is more than a small MySQL's sort holds, and a second read costs every save one.
+        const rows = await db.selectFrom('adminium_app_tables').selectAll().where('connectionId', '=', connectionId).execute();
+        return rows.toSorted((a, b) => Number(a.createdAt) - Number(b.createdAt) || (a.id < b.id ? -1 : 1)).map(toRecord);
       });
       return [...records];
     },
@@ -237,6 +229,9 @@ export function appTablesRepo(meta: MetaDb) {
       const dot = real.indexOf('.');
       const schemaName = dot < 0 ? null : real.slice(0, dot);
       const tableName = dot < 0 ? real : real.slice(dot + 1);
+      // A save that has read the connection's records already finds its table among them.
+      const known = (await keptAnswer<AppTableRecord[]>(meta, ['adminium_app_tables'], `app-tables:${connectionId}`))?.filter((record) => record.tableName === tableName && (record.schemaName ?? null) === schemaName) ?? [];
+      if (known.length > 0) return known;
       const records = await keptRead(meta, ['adminium_app_tables'], `app-tables:${connectionId}:${real}`, async () => {
         const rows = await db
           .selectFrom('adminium_app_tables')

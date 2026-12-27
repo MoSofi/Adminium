@@ -421,7 +421,7 @@ async function writeRefusals(deps: TimetableDeps, target: TimetableTarget, facts
     const pk = { [table.primaryKey[0]!]: row[table.primaryKey[0]!] };
     if (now === undefined) {
       if (stillWaits(target, facts, row)) continue;
-      await attempt(() => deps.writes.delete({ target: writeTarget(target, table), pk, before: row, context: contextOf(), skipIfNone: true, announce: async (count) => (count > 0 ? announce(deps, target, table, 'delete', row, null) : undefined) }));
+      await attempt(() => deps.writes.delete({ target: writeTarget(target, table), pk, before: row, context: contextOf(), skipIfNone: true, announce: async (count, gone) => (count > 0 ? announce(deps, target, table, 'delete', gone ?? row, null) : undefined) }));
       continue;
     }
     wanted.delete(name);

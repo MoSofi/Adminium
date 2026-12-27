@@ -286,7 +286,7 @@ describe.each(LEGS)('the publish seal of a landing page — %s', (dialect, avail
   });
 
   it.skipIf(!available)('lets only one of two pages published at the same address at the same moment go live', async () => {
-    for (let round = 0; round < 4; round += 1) {
+    for (let round = 0; round < 12; round += 1) {
       const slug = `race-${String(round)}`;
       const [a, b] = [await draft(`${slug}-a`), await draft(`${slug}-b`)];
       // Both move to the address and go live at once.

@@ -76,7 +76,7 @@ function appTables() {
   ]);
   let next = 100;
   const columns = [...new Set(['id', 'staff_note', ...Object.values(mapping.member).flatMap((one) => (typeof one === 'string' ? [one] : [])), mapping.member.status.column, 'legal_version', 'terms_accepted_at', 'early_start', ...Object.values(mapping.periods).flatMap((one) => (typeof one === 'string' ? [one] : [])), mapping.periods.state.column])];
-  const tableOf = (name: string) => ({ id: name, name, schema: 'main', primaryKey: ['id'], columns: new Map(columns.map((column) => [column, { name: column, logicalType: column === 'id' ? 'integer' : 'text' }])) });
+  const tableOf = (name: string) => ({ id: name, name, table: {}, schema: 'main', primaryKey: ['id'], columns: new Map(columns.map((column) => [column, { name: column, logicalType: column === 'id' ? 'integer' : 'text' }])) });
   const sources = {
     table: async (connectionId: string, name: string) => (rows.has(name) ? ({ table: tableOf(name), target: { connectionId, timezone: 'UTC', table: tableOf(name) } } as never) : null),
     readRow: async (_connectionId: string, name: string, key: string) => rows.get(name)?.find((row) => String(row['id']) === key) ?? null,
@@ -853,7 +853,7 @@ for (const engine of META_ENGINES) {
       const email = mapping.member.email;
       app.rows.get('memberships')![0]![email] = 'Ana@Example.test';
       const privacy = () => ({ ...deps(), manager: { data: async () => { throw new Error('no database'); } } as never, membersOf: async (_c: string, table: string, column: string, address: string) => app.rows.get(table)!.filter((row) => String(row[column] ?? '').toLowerCase() === address).map((row) => String(row['id'])) });
-      expect(await liveMembershipsOf(privacy(), 'ana@example.test')).toEqual([{ connectionId, table: 'memberships', count: 1 }]);
+      expect(await liveMembershipsOf(privacy(), 'ana@example.test')).toMatchObject([{ connectionId, table: 'memberships', count: 1 }]);
       expect(await liveMemberRowsOf(privacy(), 'ana@example.test')).toEqual([{ connectionId, table: 'memberships', key: '1' }]);
       expect(await forgetMemberships(privacy(), 'ANA@example.test')).toEqual({ kept: 1, emptied: 0 });
       expect(await repo().get(one.id)).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true, forgottenAt: clock });

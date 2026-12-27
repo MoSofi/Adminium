@@ -804,6 +804,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.family',
   // The ways staff record money by hand (payments/hand-ways.ts).
   'payments.handWays',
+  // Who records a payment by hand (payments/record-right.ts; crud/payment-rows.ts, routes/payments).
+  'payments.recordBy',
   'payments.receipt',
   // A pass read at the door (passes/judge.ts, routes/passes, routes/public/passes.ts); a screen held to its staff member's rows (public-api/visible-with.ts).
   'lookUp',

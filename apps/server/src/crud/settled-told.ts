@@ -22,8 +22,8 @@ import type { ConnectionManager } from '../connections/manager.js';
 import { sameFigure } from '../ledgers/announce.js';
 import { emitRecordEvent, heardOrigin, publishChildWrite, publishTablesMoved, type RecordWriteEvent } from './after-record-write.js';
 import type { Row } from './mask.js';
-import { fetchByPk, pkLabel } from './records.js';
-import type { SettledMove } from './settled-moves.js';
+import { pkLabel } from './records.js';
+import { movedRowsNow, savedRowId, type SettledMove } from './settled-moves.js';
 import type { WriteContext } from './write-context.js';
 
 /** How many moved rows one read names. */
@@ -46,7 +46,7 @@ export async function tellSettledMoves(
   const origin = heardOrigin(context.origin);
   for (let from = 0; from < moves.length; from += AT_ONCE) {
     const some = moves.slice(from, from + AT_ONCE);
-    const rows = await rowsNow(input.manager, connectionId, some).catch((error: unknown) => {
+    const rows = await leftRows(input.manager, connectionId, some).catch((error: unknown) => {
       app.log.warn({ err: error, connectionId }, 'settled figures were not told');
       return null;
     });
@@ -77,25 +77,9 @@ export async function tellSettledMoves(
   }
 }
 
-/** Each moved row as it now stands, in the order given: the rows of one table in one read. */
-async function rowsNow(manager: Pick<ConnectionManager, 'data'>, connectionId: string, moves: readonly SettledMove[]): Promise<(Row | undefined)[]> {
-  const { db } = await manager.data(connectionId);
-  const tables = new Map<string, { keyColumn: string; keys: unknown[] }>();
-  for (const { table, pk } of moves) {
-    const [keyColumn, ...more] = Object.keys(pk);
-    if (keyColumn === undefined || more.length > 0) continue;
-    const of = tables.get(table.id) ?? { keyColumn, keys: [] };
-    of.keys.push(pk[keyColumn]);
-    tables.set(table.id, of);
-  }
-  const found = new Map<string, Row>();
-  for (const [table, { keyColumn, keys }] of tables) {
-    if (keys.length < 2) continue;
-    const rows = (await db.selectFrom(table).selectAll().where((eb) => eb(db.dynamic.ref(keyColumn), 'in', keys as never)).execute()) as Row[];
-    for (const row of rows) found.set(`${table}\u0000${String(row[keyColumn])}`, row);
-  }
-  const out: (Row | undefined)[] = [];
-  // One alone, or one whose key reads back spelled otherwise, is read by itself.
-  for (const { table, pk } of moves) out.push(found.get(`${table.id}\u0000${String(Object.values(pk)[0])}`) ?? (await fetchByPk(db, table, pk)));
-  return out;
+/** Each moved row as its save left it, in the order given; one the save did not read is read as it stands. */
+async function leftRows(manager: Pick<ConnectionManager, 'data'>, connectionId: string, moves: readonly SettledMove[]): Promise<(Row | undefined)[]> {
+  const unread = moves.filter((move) => move.now === undefined);
+  const rows = unread.length === 0 ? new Map<string, Row>() : await movedRowsNow((await manager.data(connectionId)).db, unread);
+  return moves.map((move) => move.now ?? rows.get(savedRowId(move)));
 }

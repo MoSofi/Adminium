@@ -23,7 +23,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createConsentService } from '../src/consent/service.js';
-import { personZip } from '../src/privacy/export.js';
+import { personZip } from './helpers/person-zip.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { TEST_SECRET } from './helpers.js';
@@ -216,7 +216,7 @@ describe.each(LEGS)("a shopper's saved design, changed in place and found again 
     expect(sources.find((source) => source.kind === 'copy' && (source.table ?? '').endsWith('design_kit_designs'))?.keys).toEqual([String(saved.id)]);
     // Her download carries her words as she wrote them, the same on every engine.
     const person = await findPerson({ meta: h.meta, manager: h.manager, consent: createConsentService({ meta: h.meta, secret: TEST_SECRET }) }, MARTA);
-    const zip = unzipSync(personZip(person, Date.now()));
+    const zip = unzipSync(await personZip(person, Date.now()));
     const designs = JSON.parse(strFromU8(zip['copy-printing-customers-design-kit-designs.json']!)) as Record<string, unknown>[];
     expect(designs).toEqual([{ id: saved.id, name_text: 'Draft', values: WORDS }]);
     const erased = await send('/privacy/erase', { address: MARTA, confirm: MARTA });

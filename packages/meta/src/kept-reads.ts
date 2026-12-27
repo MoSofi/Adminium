@@ -66,17 +66,10 @@ export function withPlainReads<T>(run: () => T): T {
  * asked). The answer is shared: a caller must not change it.
  */
 export function keptRead<T>(meta: { db: object }, tables: readonly string[], key: string, read: () => Promise<T>): Promise<T> {
-  const save = saves.getStore();
-  const written = save === undefined ? undefined : writesOf.get(meta.db);
-  if (save === undefined || written === undefined) return read();
-  let kept = save.get(meta.db);
-  if (kept === undefined) save.set(meta.db, (kept = new Map()));
-  let writes = written.all;
-  for (const table of tables) writes += written.of.get(table) ?? 0;
-  const at = Date.now();
-  const held = kept.get(key);
-  // A clock set back makes an answer look new for longer than it is: such an answer is not used.
-  if (held !== undefined && held.writes === writes && at >= held.at && at - held.at < KEPT_READS_MS) return held.answer as Promise<T>;
+  const look = lookAt(meta, tables, key);
+  if (look === undefined) return read();
+  const { kept, writes, at, held } = look;
+  if (held !== undefined) return held as Promise<T>;
   const answer = read();
   const entry: Kept = { at, writes, answer };
   kept.set(key, entry);
@@ -85,6 +78,26 @@ export function keptRead<T>(meta: { db: object }, tables: readonly string[], key
     if (kept.get(key) === entry) kept.delete(key);
   });
   return answer;
+}
+
+/** What this save was told already by a wider question ({@link keptRead}'s `key`), while that answer still stands; undefined where it never asked it. */
+export function keptAnswer<T>(meta: { db: object }, tables: readonly string[], key: string): Promise<T> | undefined {
+  return lookAt(meta, tables, key)?.held as Promise<T> | undefined;
+}
+
+function lookAt(meta: { db: object }, tables: readonly string[], key: string): { kept: Map<string, Kept>; writes: number; at: number; held: Promise<unknown> | undefined } | undefined {
+  const save = saves.getStore();
+  const written = save === undefined ? undefined : writesOf.get(meta.db);
+  if (save === undefined || written === undefined) return undefined;
+  let kept = save.get(meta.db);
+  if (kept === undefined) save.set(meta.db, (kept = new Map()));
+  let writes = written.all;
+  for (const table of tables) writes += written.of.get(table) ?? 0;
+  const at = Date.now();
+  const held = kept.get(key);
+  // A clock set back makes an answer look new for longer than it is: such an answer is not used.
+  const stands = held !== undefined && held.writes === writes && at >= held.at && at - held.at < KEPT_READS_MS;
+  return { kept, writes, at, held: stands ? held.answer : undefined };
 }
 
 /** The table a write names, `null` for a read, `'*'` when it cannot be told. */

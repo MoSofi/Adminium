@@ -1,5 +1,12 @@
 # @adminium/meta
 
+## 0.4.20
+
+### Patch Changes
+
+- cdd56b3: When two people save the same record at the same moment, everything that follows a save now goes by what that save really changed: the activity log, Undo, emails, automations, refunds, live screens and add-ons. Before, some of them could name an amount the other save had already changed, and Undo could bring back such an amount. A record moved twice in one save is told with its final totals, and a price typed by hand is kept when its quantity is back in the same price band.
+- a5dbb66: An app can say who may record a payment by hand: `payments.payables[].recordBy` names its roles, or the right to give refunds. It is asked everywhere a payment can be written: on the Payment panel, for a membership at the desk, in the payments table, in an import and with an API key. Apps that say nothing work as before, and `app check` tells their author which roles could record a payment though they have no other right to money.
+
 ## 0.4.19
 
 No changes in this release.

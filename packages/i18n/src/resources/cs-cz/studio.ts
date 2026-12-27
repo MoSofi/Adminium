@@ -1152,7 +1152,9 @@ export default {
         "link": "Otevřít doplňky"
       },
       "addOnsSubtitle": "Zkontrolujte doplňky, které tato verze potřebuje.",
-      "widerSubtitle": "Zkontrolujte, co tato verze ukazuje návštěvníkům."
+      "widerSubtitle": "Zkontrolujte, co tato verze ukazuje návštěvníkům.",
+      "refused": "Tuto verzi zatím nelze nainstalovat",
+      "refusedHold": "Tuto verzi zatím nelze nainstalovat. Důvod je uveden výše."
     },
     "veto": {
       "title": "Toto nasazení nemůže procházet online",
@@ -1322,6 +1324,9 @@ export default {
         "title": "Nainstalovat {app} do jiné databáze",
         "body": "{app} {version} je nainstalována na {databases}. Každá databáze může mít vlastní kopii."
       }
+    },
+    "problem": {
+      "people": "{app} předává doplňku {addOn} jména a adresy lidí a tato verze {addOn} je neumí zase smazat. Nejprve aktualizujte {addOn}, nebo ho od {app} odpojte."
     }
   },
   "hub": {
@@ -4681,6 +4686,7 @@ export default {
     "alsoUsedBy": "Používá ho také: {apps}",
     "block": {
       "download": "Nejprve stáhněte {addOn}: je v katalogu doplňků, ale na tomto serveru zatím není.",
+      "leftBehind": "Zaškrtněte {addOn}, aby se aktualizoval také: jeho zdejší verze neumí smazat osobní údaje, které mu {app} nově předává.",
       "noVersion": "{app} potřebuje {addOn} {version} a žádná taková verze tu není k dispozici.",
       "problem": "{addOn} nelze nainstalovat s {app}. Důvod je uveden v jeho řádku.",
       "tooOld": "{app} potřebuje {addOn} {version}.",
@@ -6024,14 +6030,17 @@ export default {
         "heldValues": "{count, plural, one {# balíček, dárková karta nebo kredit} few {# balíčky, dárkové karty nebo kredity} many {# balíčku, dárkové karty nebo kreditu} other {# balíčků, dárkových karet nebo kreditů}} v {label} se zůstatkem, aby je držitel mohl použít.",
         "heldValuesKept": "Jméno a adresa zmizí, jakmile bude vyčerpán nebo mu skončí platnost.",
         "memberships": "{count, plural, one {# běžící členství} few {# běžící členství} many {# běžícího členství} other {# běžících členství}} v {label} i s řádkem člena, aby trvalo do konce zaplaceného období. Tam se zruší a člen dostane zprávu.",
-        "membershipsKept": "Jméno a adresa zmizí, jakmile členství skončí.",
+        "membershipsKept": "Adresa u něj zmizí, jakmile členství skončí.",
         "heldIn": "{count} v {label}",
         "heldMany": "Balíčky, karty nebo kredity se zůstatkem, aby je držitel mohl použít: {list}.",
         "heldManyKept": "Jméno a adresa zmizí, jakmile bude každý vyčerpán nebo mu skončí platnost.",
         "otherAddress": "Pod adresou, kam jí chodí pošta: {list}. Nikdy se s ní nepřihlásila, proto to zůstává. Vyhledejte i tuto adresu.",
         "otherNumber": "S jejím číslem a bez adresy: {list}. Může jít o někoho jiného, proto to zůstává. Vyhledejte i toto číslo.",
         "other": "{count, plural, =0 {Další záznamy.} one {# další záznam.} few {# další záznamy.} many {# dalšího záznamu.} other {# dalších záznamů.}}",
-        "lawOther": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}} v {label}, protože to vyžaduje zákon."
+        "lawOther": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}} v {label}, protože to vyžaduje zákon.",
+        "membershipsLinked": "{count, plural, one {# běžící členství} few {# běžící členství} many {# běžícího členství} other {# běžících členství}} v {label} do konce zaplaceného období. Tam se zruší a na adresu uvedenou u členství odejde zpráva.",
+        "membershipsAddress": "Vlastní záznam osoby se vyprázdní hned. Zůstane jen adresa u členství, dokud neskončí.",
+        "membershipsPayer": "Vlastní záznam osoby se vyprázdní hned. Adresa u členství patří tomu, kdo za ně platí, a zůstane."
       },
       "mismatch": "To není stejná adresa. Zadejte ji znovu.",
       "nameMismatch": "To není stejné jméno. Napište ho znovu.",
@@ -6063,7 +6072,8 @@ export default {
         "open": "{count, plural, one {# požadavek této osoby je stále otevřený} few {# požadavky této osoby jsou stále otevřené} many {# požadavku této osoby je stále otevřeno} other {# požadavků této osoby je stále otevřených}}: {codes}. Potom už nebude žádná adresa, na kterou odpovědět.",
         "mailbox": "{count, plural, one {# e-mail této osoby zůstává} few {# e-maily této osoby zůstávají} many {# e-mailu této osoby zůstává} other {# e-mailů této osoby zůstává}} ve schránce {mailbox}. Smažte je tam sami.",
         "notes": "{count, plural, one {# interní poznámka k jejich požadavkům je možná jmenuje} few {# interní poznámky k jejich požadavkům je možná jmenují} many {# interní poznámky k jejich požadavkům je možná jmenuje} other {# interních poznámek k jejich požadavkům je možná jmenuje}}. Projděte je a odstraňte, co se jich týká."
-      }
+      },
+      "leftColumn": "{table}: {column}"
     },
     "title": "Soukromí a veřejné stránky",
     "tab": {

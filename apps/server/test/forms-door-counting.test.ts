@@ -54,7 +54,7 @@ import { createConsentService } from '../src/consent/index.js';
 import { bindWriteValue } from '../src/crud/write-values.js';
 import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
-import { personZip } from '../src/privacy/export.js';
+import { personZip } from './helpers/person-zip.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
@@ -424,7 +424,7 @@ describe.each(LEGS)('visitor counting at the forms door — %s', (dialect, avail
     const found = await findPerson(deps, 'tessa@meridian.example');
     const seen = found.sources.find((one) => one.kind === 'page-visits');
     expect(seen).toMatchObject({ id: 'page-visits', group: 'held', count: 1 });
-    const zip = unzipSync(personZip(found, Date.now()));
+    const zip = unzipSync(await personZip(found, Date.now()));
     expect(JSON.parse(strFromU8(zip['page-visits.json']!))).toEqual([expect.objectContaining({ kind: 'form-page', page: '41', install: installId, day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })]);
     const preview = await composed.app.inject({ method: 'POST', url: '/api/v1/privacy/erase/preview', headers: { cookie: owner }, payload: { address: 'tessa@meridian.example' } });
     expect((preview.json() as Doc).data.goes).toEqual(expect.arrayContaining([{ kind: 'page-visits', count: 1 }]));
