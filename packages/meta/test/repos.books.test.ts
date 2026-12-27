@@ -45,7 +45,35 @@ for (const dialect of TEST_DIALECTS) {
       await Promise.all(['self', 'first'].map((gear) => store.setRule(id, { rule: 'invoice', gear: gear as 'self', sinceDay: '2026-02-01' }, 'usr', T0)));
       expect(await store.rules(id)).toHaveLength(1);
       await store.setRule(id, { rule: 'invoice', gear: 'off', sinceDay: '2026-03-01' }, 'usr2', T0 + 1);
-      expect(await store.rules(id)).toEqual([{ rule: 'invoice', gear: 'off', sinceDay: '2026-03-01', setBy: 'usr2', setAt: T0 + 1 }]);
+      expect(await store.rules(id)).toEqual([{ rule: 'invoice', gear: 'off', sinceDay: '2026-03-01', setBy: 'usr2', setAt: T0 + 1, doneTo: null }]);
+    });
+
+    it('keeps to which day a switch is done, which only ever goes on, until it begins anew', async () => {
+      const store = booksRepo(meta());
+      const done = async (of = id) => (await store.rules(of)).map((one) => [one.rule, one.doneTo]);
+      for (const rule of ['days:a', 'days:b']) await store.setRule(id, { rule, gear: 'self', sinceDay: '2026-02-01' }, 'usr', T0);
+      await store.setRule(other, { rule: 'days:a', gear: 'self', sinceDay: '2026-02-01' }, 'usr', T0);
+      await store.doneTo(id, 'days:a', '2026-02-09');
+      await store.doneTo(id, 'days:a', '2026-02-03');
+      await store.doneTo(id, 'days:b', '2026-02-04');
+      await store.setRule(id, { rule: 'days:a', gear: 'first', sinceDay: '2026-02-01' }, 'usr', T0 + 1);
+      expect([await done(), await done(other)]).toEqual([[['days:a', '2026-02-09'], ['days:b', '2026-02-04']], [['days:a', null]]]);
+      await store.doneTo(id, 'days:a', null);
+      expect(await done()).toEqual([['days:a', null], ['days:b', '2026-02-04']]);
+      for (const place of ['a', 'b']) await store.note(id, place, '2026-02-03', [{ entry: 'tickets', rowKey: '7' }], T0);
+      await store.forgetNotes(id, 'a');
+      expect([(await store.notesOn(id, 'a', '2026-02-03')).length, (await store.notesOn(id, 'b', '2026-02-03')).length]).toEqual([0, 1]);
+      await store.beginAnew(id);
+      expect([await done(), await store.notesOn(id, 'b', '2026-02-03')]).toEqual([[['days:a', null], ['days:b', null]], []]);
+    });
+
+    it('keeps who called an order a real sale, and when: the first one', async () => {
+      const store = booksRepo(meta());
+      const order = { place: 'till.1', entry: 'tickets', rowKey: '7' };
+      await store.sayReal(id, order, { id: 'usr', name: 'Anna Berg' }, T0);
+      await store.sayReal(id, order, { id: 'usr2', name: 'Ben' }, T0 + 1);
+      expect(await store.realSales(id, 'till.1')).toEqual([{ entry: 'tickets', rowKey: '7', setBy: 'usr', setName: 'Anna Berg', setAt: T0 }]);
+      expect([await store.realSales(id, 'till.2'), await store.realSales(other, 'till.1')]).toEqual([[], []]);
     });
 
     it('keeps an answer with the name and the moment, and what was asked without one', async () => {

@@ -1039,10 +1039,12 @@ export function outsideSendsRepo(meta: MetaDb) {
       return (await sends(channelId).where('state', '=', 'approved').where('kind', 'in', [...kinds]).where('day', '>=', from).where('day', '<=', to).orderBy('day').orderBy('id').execute()).map(sendOf);
     },
 
-    /** How many of these days still wait for a person. */
-    async openIn(channelId: string, from: string, to: string): Promise<number> {
+    /** How many of these days still wait for a person, and the first of them by number. */
+    async openIn(channelId: string, from: string, to: string): Promise<{ count: number; numbers: string[] }> {
+      const waiting = sends(channelId).where('state', 'in', ['prepared', 'needs-you', 'closed-month']).where('day', '>=', from).where('day', '<=', to);
+      const numbers = (await waiting.orderBy('day').orderBy('id').limit(6).execute()).map((one) => one.number);
       const row = await db.selectFrom('adminium_outside_sends').select((eb) => eb.fn.countAll().as('n')).where('channelId', '=', channelId).where('state', 'in', ['prepared', 'needs-you', 'closed-month']).where('day', '>=', from).where('day', '<=', to).executeTakeFirst();
-      return Number(row?.n ?? 0);
+      return { count: Number(row?.n ?? 0), numbers };
     },
 
     /** Claims this one, where what it needs has gone, or stands in the same file (`beside`). */

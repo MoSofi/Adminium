@@ -69,15 +69,32 @@ for (const dialect of TEST_DIALECTS) {
         await yes(other);
         await claim(a);
         const id = (await repo.intoFile({ ...file, channelId: channel.id }, [{ id: a, line: 3 }], 'me', T0))!;
-        expect(await repo.unfile(id, T0 + 1)).toBe(true);
+        expect(await repo.unfile(id, T0 + 1)).toMatchObject({ file: { id }, stood: [{ id: a }] });
         expect(await repo.send(a)).toMatchObject({ state: 'approved', how: null, remoteId: null, sentAt: null });
         await claim(a);
         const again = (await repo.intoFile({ ...file, channelId: channel.id }, [{ id: a, line: 3 }], 'me', T0))!;
         const store = booksRepo(meta());
         expect(await store.handFile(again, 'usr', T0 + 2)).toBe(true);
         expect(await store.handFile(again, 'usr2', T0 + 3)).toBe(false);
-        expect(await repo.unfile(again, T0 + 4)).toBe(false);
+        expect(await repo.unfile(again, T0 + 4)).toBeNull();
         expect([await state(a), (await store.files(channel.id)).map((one) => [one.id, one.handedBy])]).toEqual(['sent', [[again, 'usr']]]);
+      });
+
+      it('stands again as it was where no other took its place, and only then', async () => {
+        await repo.takeLease(channel.id, 'me', T0, T0 + MIN);
+        const [a, b] = [await made('1'), await made('2')];
+        for (const one of [a, b]) await claim(one);
+        const id = (await repo.intoFile({ ...file, channelId: channel.id }, [{ id: a, line: 3 }, { id: b, line: 4 }], 'me', T0))!;
+        const before = [await repo.send(a), await repo.send(b), await booksRepo(meta()).file(id)];
+        const same = (all: readonly unknown[]) => all.map((one) => ({ ...(one as object), updatedAt: 0, nextAt: 0 }));
+        const back = (await repo.unfile(id, T0 + 1))!;
+        expect(await repo.refile(back, T0 + 2)).toBe(true);
+        expect(same([await repo.send(a), await repo.send(b), await booksRepo(meta()).file(id)])).toEqual(same(before));
+        // One of the two goes another way meanwhile: neither the file nor the other one stands again.
+        const again = (await repo.unfile(id, T0 + 3))!;
+        await claim(b);
+        expect(await repo.refile(again, T0 + 4)).toBe(false);
+        expect([await state(a), await state(b), await booksRepo(meta()).files(channel.id)]).toEqual(['approved', 'looking', []]);
       });
 
       it('is not made on a line that a person holds, nor of one whose base has not gone', async () => {
@@ -96,7 +113,7 @@ for (const dialect of TEST_DIALECTS) {
         await made('2', { as: { code: 'no-match' } });
         await made('3');
         await made('4', { as: 'prepared', day: '2026-04-01' });
-        expect(await repo.openIn(channel.id, '2026-03-01', '2026-03-31')).toBe(2);
+        expect(await repo.openIn(channel.id, '2026-03-01', '2026-03-31')).toEqual({ count: 2, numbers: [expect.any(String), expect.any(String)] });
       });
     });
 
@@ -157,7 +174,7 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.forget(stuck.id)).toBe(true);
       expect(await repo.prepare(item('2026-03-14', { kind: 'takings', parts: [part('8')] }), T0)).toMatchObject({ made: true });
       expect(await repo.prepare(item('fee-1', { kind: 'fee', parts: [part('1', 'fee')] }), T0)).toMatchObject({ made: true });
-      expect(await repo.partsOf(first)).toEqual([{ connectionId: 'con_1', tableName: 'invoices', rowKey: '1', aspect: 'whole', figures: null }]);
+      expect(await repo.partsOf(first)).toEqual([{ connectionId: 'con_1', tableName: 'invoices', rowKey: '1', aspect: 'whole', figures: null, owner: null }]);
       // Case is a difference on every engine.
       expect(await repo.prepare(item('a'), T0)).toMatchObject({ made: true });
       expect(await repo.prepare(item('A'), T0)).toMatchObject({ made: true });
@@ -267,6 +284,38 @@ for (const dialect of TEST_DIALECTS) {
       expect(await state(byHand)).toBe('left-out');
       expect(await repo.fresh(channel.id, 'invoice', ['1', '2', '3'])).toEqual(['1']);
       expect(await repo.prepare(item('1'), T0)).toMatchObject({ made: true });
+    });
+
+    it('knows whose rows went, by order, by day and by line', async () => {
+      const row = (rowKey: string, aspect: string, owner: string | null, figures: Record<string, number | [number, number]>) => ({ connectionId: 'con_1', tableName: 'tickets', rowKey, aspect, owner, figures });
+      const day = await made('till~2026-03-14~EUR', { kind: 'takings', parts: [row('1', 'sale', 'till~t~1', { 'sales.1900': [1000, 190] }), row('9', 'money', 'till~t~1', { 'm.cash': 1190 }), row('5', 'drawer', null, { 'm.cash': -50 })] });
+      await made('till~2026-03-20~EUR', { kind: 'takings', number: 'INV-8', day: '2026-03-20', as: 'prepared', parts: [row('2', 'sale', 'till~t~2', { cards: [5000, 0] })] });
+      expect((await repo.bookedOf(channel.id, ['till~t~1', 'till~t~3'])).map((one) => [one.rowKey, one.owner, one.state, one.sendId])).toEqual([['1', 'till~t~1', 'approved', day], ['9', 'till~t~1', 'approved', day]]);
+      const { owners, rows } = await repo.inDays(channel.id, 'takings', 'till~', '2026-03-01', '2026-03-31');
+      expect([owners.sort(), rows]).toEqual([['till~t~1', 'till~t~2'], [{ tableName: 'tickets', rowKey: '5' }]]);
+      expect(await repo.inDays(channel.id, 'takings', 'shop~', '2026-03-01', '2026-03-31')).toEqual({ owners: [], rows: [] });
+      expect((await repo.entriesIn(channel.id, ['takings'], 'till~', '2026-03-15', '2026-03-31')).map((one) => one.number)).toEqual(['INV-8']);
+
+      // A line counts once its entry is on its way: one that only waits can still be put together anew.
+      expect([await repo.hasLine(channel.id, 'till~', 'sales.1900'), await repo.hasLine(channel.id, 'till~', 'cards')]).toEqual([false, false]);
+      expect((await claimed()).id).toBe(day);
+      expect([await repo.hasLine(channel.id, 'till~', 'sales.1900'), await repo.hasLine(channel.id, 'till~', 'sales.19'), await repo.hasLine(channel.id, 'shop~', 'sales.1900')]).toEqual([true, false, false]);
+      expect((await repo.notThere(channel.id, '2026-03-01', '2026-03-31')).length).toBe(2);
+    });
+
+    it('forgets the sources of one rule only while none of them went and nobody decided', async () => {
+      const day = (n: number, change: Partial<PrepareInput> = {}) => made(`till~${String(n)}`, { kind: 'takings', number: `T-${String(n)}`, as: 'prepared', parts: [part(`t${String(n)}`)], ...change });
+      const all = async () => (await repo.entriesIn(channel.id, ['takings', 'invoice'], '', '2026-01-01', '2026-12-31')).map((one) => one.number).sort();
+      await day(1);
+      await day(2, { as: 'left-out', code: 'test-payment' });
+      await made('till~3', { number: 'I-3' });
+      expect(await repo.forgetUnsent(channel.id, { kinds: ['takings'], prefix: 'till~' })).toBe(true);
+      expect(await all()).toEqual(['I-3']);
+      await day(4);
+      const said = await day(5);
+      await yes(said);
+      expect(await repo.forgetUnsent(channel.id, { kinds: ['takings'], prefix: 'till~' })).toBe(false);
+      expect(await all()).toEqual(['I-3', 'T-4', 'T-5']);
     });
 
     it('takes another first day only while nothing went and nobody decided', async () => {
