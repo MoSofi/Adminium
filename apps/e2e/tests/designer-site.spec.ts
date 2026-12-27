@@ -265,7 +265,16 @@ test('Publish puts the site online, and a stranger reads the menu from the table
   const looked = dialog.getByRole('checkbox', { name: 'I’ve looked at these' });
   if (await looked.isVisible()) await looked.check();
   await dialog.getByRole('button', { name: 'Publish' }).click();
-  await expect(page.getByText('Published: visitors see it now.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Published. It’s at this computer’s address now.')).toBeVisible({ timeout: 30_000 });
+  // It opens there at once, with no public address set: on the preview's name, not the Designer's.
+  const here = `${PROJECT_URL.replace('127.0.0.1', 'localhost')}/apps/${appKey}/customer/`;
+  const opened = page.context().waitForEvent('page');
+  await bar.getByRole('link', { name: 'Open the site' }).click();
+  const site = await opened;
+  await expect(site).toHaveURL(here);
+  await expect(site.getByRole('heading').first()).toBeVisible({ timeout: 30_000 });
+  await expect(site.getByText('This page isn’t available')).toHaveCount(0);
+  await site.close();
   // Preview as visitor draws the published copy.
   await bar.getByRole('button', { name: 'Preview as visitor' }).click();
   await expect(page.getByText(/^Preview as visitor: what visitors see now · published /)).toBeVisible({ timeout: 15_000 });

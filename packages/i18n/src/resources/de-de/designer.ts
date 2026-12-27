@@ -1675,7 +1675,9 @@ export default {
       "stale": "Die Website hat sich beim Veröffentlichen geändert. Sieh sie dir noch einmal an und veröffentliche dann.",
       "failed": "Konnte nicht veröffentlichen: {reason}",
       "previewSoon": "Die veröffentlichte Fassung kann hier noch nicht gezeigt werden. Besucher sehen sie unter der Adresse der Website.",
-      "whenRev": "als Version {rev}"
+      "whenRev": "als Version {rev}",
+      "doneHere": "Veröffentlicht. Die Website ist jetzt unter der Adresse dieses Computers zu sehen.",
+      "openHere": "Website öffnen"
     },
     "preview": "Als Besucher ansehen",
     "cancel": "Abbrechen",

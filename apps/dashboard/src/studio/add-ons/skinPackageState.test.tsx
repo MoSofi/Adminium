@@ -5,7 +5,8 @@
  * server gave (comp map CD26). Never "broken": the shop's own look stands in.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '../../app/query.js';
@@ -25,7 +26,7 @@ function draw(state: SkinState) {
   vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, state)));
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <SkinPackageState addOnKey={state.key} />
+      <SkinPackageState addOnKey={state.key} version="1.0.0" />
     </QueryClientProvider>,
   );
 }
@@ -53,5 +54,37 @@ describe('a skin package on its shops', () => {
   it('says when it isn\'t attached to a shop yet', async () => {
     draw({ key: 'local-fern-skin', wants: '1.0', shops: [] });
     expect(await screen.findByText(/Not attached to a shop yet/)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('puts it on a shop of its app from here, and says why it could not', async () => {
+    const asked: unknown[] = [];
+    let state: SkinState = { key: 'local-fern-skin', wants: '1.0', free: ['ecommerce-shop', 'ecommerce-shop~kiln'], shops: [] };
+    let refuse = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost').pathname;
+        const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+        if (method !== 'POST') return jsonResponse(200, state);
+        asked.push([url, JSON.parse(String(init?.body ?? (input instanceof Request ? await input.text() : '')))]);
+        if (refuse) return jsonResponse(409, { error: { code: 'CONFLICT', message: 'Another change is running.' } });
+        state = { ...state, free: ['ecommerce-shop~kiln'], shops: [shop({})] };
+        return jsonResponse(200, { key: state.key, version: '1.0.0', app: 'ecommerce-shop', installs: [{ address: 'ecommerce-shop', change: 'attached' }] });
+      }),
+    );
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <SkinPackageState addOnKey="local-fern-skin" version="1.0.0" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('button', { name: 'Use on ecommerce-shop (kiln)' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Use on ecommerce-shop' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('It could not be put on that shop: Another change is running.');
+    refuse = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Use on ecommerce-shop' }));
+    expect(await screen.findByText('ecommerce-shop wears this skin.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Use on ecommerce-shop' })).toBeNull());
+    expect(asked[1]).toEqual(['/api/v1/add-ons/skins/local-fern-skin/use', { version: '1.0.0', installs: ['ecommerce-shop'] }]);
   });
 });

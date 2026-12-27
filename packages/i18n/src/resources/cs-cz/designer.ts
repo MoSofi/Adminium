@@ -1675,7 +1675,9 @@ export default {
       "stale": "Web se během zveřejňování změnil. Podívejte se znovu a pak zveřejněte.",
       "failed": "Nepodařilo se zveřejnit: {reason}",
       "previewSoon": "Zveřejněnou verzi tu zatím nelze ukázat. Návštěvníci ji vidí na adrese webu.",
-      "whenRev": "jako verze {rev}"
+      "whenRev": "jako verze {rev}",
+      "doneHere": "Zveřejněno. Web je teď na adrese tohoto počítače.",
+      "openHere": "Otevřít web"
     },
     "preview": "Zobrazit jako návštěvník",
     "cancel": "Zrušit",

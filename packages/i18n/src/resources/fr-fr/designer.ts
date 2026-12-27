@@ -1675,7 +1675,9 @@ export default {
       "stale": "Le site a changé pendant la publication. Regardez à nouveau, puis publiez.",
       "failed": "Impossible de publier : {reason}",
       "previewSoon": "La version publiée ne peut pas encore être affichée ici. Les visiteurs la voient à l’adresse du site.",
-      "whenRev": "en version {rev}"
+      "whenRev": "en version {rev}",
+      "doneHere": "Publié. Le site est maintenant à l’adresse de cet ordinateur.",
+      "openHere": "Ouvrir le site"
     },
     "preview": "Voir comme un visiteur",
     "cancel": "Annuler",

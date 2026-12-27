@@ -29,7 +29,9 @@
  *   preview), as the public API and the pages door ask;
  * - a host mapped to anything (another app, a staff side, the add-on pages)
  *   answers only for the install it is mapped to;
- * - the outside can reach this server (the forms door's own rule).
+ * - the outside can reach this server (the forms door's own rule), or, under
+ *   `adminium design`, this very computer asks: "Show it at this computer's
+ *   address" opens the site to its maker before anyone else can come.
  *
  * A SITE'S FORM writes as the forms door writes an answer that becomes a
  * row: the human check bound to the install and the form's element, spent
@@ -69,7 +71,7 @@
 import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
 
-import { findNode, nodesOf, settingsNamed, type FormElement, type SiteDocument } from '@adminium/site';
+import { bookingForm, findNode, nodesOf, settingsNamed, type FormElement, type SiteDocument } from '@adminium/site';
 
 import { SHOPPER_OFFSET_MOST, SHOPPER_SEARCH_MIN } from '@adminium/manifest';
 
@@ -140,6 +142,8 @@ export interface SitesDoorDeps {
   surfaceSettings: () => Promise<SurfaceSettings>;
   /** Whether this request is the owner's preview of an address that is Coming soon (`surfaces/coming-soon.ts`). */
   previewHolds: (request: FastifyRequest, address: string, surface: string) => Promise<boolean>;
+  /** Under `adminium design`: whether this very computer asks (`designer/design-mode.ts` `askedOnThisComputer`). Absent anywhere else. */
+  thisComputer?: ((request: FastifyRequest) => boolean) | undefined;
   now?: () => number;
   /** What the door keeps of its answers; absent, nothing is kept. */
   cache?: SiteReadCache | undefined;
@@ -241,9 +245,13 @@ export function siteFormKeyId(installId: string, element: string): string {
 /** The key a spent proof is kept under (`adminium_public_proofs.key_id` holds 36): the form's key, hashed. */
 const spentKeyOf = (keyId: string): string => `sit${createHash('sha256').update(keyId).digest('hex').slice(0, 33)}`;
 
-/** A form element of a site: one that writes through an app's `forms` entry (a Landing page's add-on form is not one). */
+/**
+ * A form of a site, by its element: a form that writes through an app's `forms` entry (a Landing page's add-on form is
+ * not one), or a booking request, read as the form the renderer draws.
+ */
 function siteFormIn(document: SiteDocument, element: string): Extract<FormElement, { entry: string }> | null {
   const node = findNode(document, element)?.node;
+  if (node?.kind === 'part' && node.part === 'booking-request') return bookingForm(node);
   return node !== undefined && node.kind === 'form' && 'entry' in node ? node : null;
 }
 
@@ -304,7 +312,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
       // The bare install's address: a site app answers at its own key.
       const side = siteSideOn(await deps.surfaceSettings(), appKey, request.host);
       if (side.state === 'off' || (side.state === 'soon' && !(await deps.previewHolds(request, appKey, side.surface).catch(() => false)))) return false;
-      return (await formsReach(deps.meta, deps, request)).state === 'reachable';
+      return deps.thisComputer?.(request) === true || (await formsReach(deps.meta, deps, request)).state === 'reachable';
     }
 
     app.get(

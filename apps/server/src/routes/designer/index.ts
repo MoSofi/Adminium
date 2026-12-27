@@ -18,7 +18,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Designer } from '../../designer/service.js';
 import type { Starter } from '../../designer/start-with-app.js';
 import type { OfferedTemplate } from '../../designer/offer-template.js';
-import { sitesEnabled } from '../../sites/document.js';
+import { sitesEnabled, workingFile } from '../../sites/document.js';
 import type { PhoneService } from '../../designer/phone-service.js';
 import { sourceArchiveUrl } from '../../project/apps/source-archive.js';
 import type { Actor } from '../../designer/runner.js';
@@ -369,12 +369,14 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       return {
         apps: listAppKeys(deps.root).map((key) => {
           const newest = sessions.find((session) => session.appKey === key) ?? null;
+          const site = sitesEnabled() && existsSync(workingFile(join(deps.root, 'apps', key)));
           return {
             key,
             name: appName(deps.root, key),
             version: newest?.version ?? null,
             editedAt: newest?.updatedAt ?? null,
-            sessionId: newest?.id ?? null,
+            sessionId: (site ? sessions.find((session) => session.appKey === key && session.kind === 'site') : newest)?.id ?? null,
+            site,
             sessions: sessions
               .filter((session) => session.appKey === key)
               .slice(0, 50)

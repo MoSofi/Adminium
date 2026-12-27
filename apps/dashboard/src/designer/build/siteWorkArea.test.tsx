@@ -51,6 +51,8 @@ let publishedCopy: { rev: number; document: SiteDocument; at?: string } | null =
 let reachState: string | null = null;
 /** The server's Designer mode; null: no system info. */
 let designerMode: 'local' | 'live' | null = null;
+/** The session's picture spots. */
+let spots: unknown[] = [];
 /** The render reports the canvas sent. */
 let rendered: Record<string, unknown>[] = [];
 
@@ -104,6 +106,7 @@ vi.mock('../api.js', async (importOriginal) => {
         if (file === undefined) throw new ApiError(404, 'NOT_FOUND', 'Not found', null);
         return { path, content: file.content, hash: 'h0' };
       },
+      pictures: async () => ({ spots }),
       site: async () => {
         if (route === null) throw new ApiError(404, 'NOT_FOUND', 'Not found', null);
         return { ...route, published: null };
@@ -129,6 +132,7 @@ vi.mock('../api.js', async (importOriginal) => {
 const { readSite, SiteWorkArea, siteOpsOf } = await import('./SiteWorkArea.js');
 const { useSiteSave } = await import('../canvas/site/siteSave.js');
 const { sitePublishedOf } = await import('../canvas/site/sitePublish.js');
+const { sitePictures } = await import('./SiteWorkArea.js');
 const { publishedWhen } = await import('./SiteWorkArea.js');
 const { forgetDesktopProject } = await import('../parts/DesktopProject.js');
 
@@ -150,6 +154,7 @@ beforeEach(() => {
   reachState = null;
   designerMode = null;
   rendered = [];
+  spots = [];
   forgetDesktopProject();
   Reflect.deleteProperty(window, 'adminiumDesktop');
 });
@@ -210,6 +215,35 @@ describe('the site work area', () => {
     files = [];
     renderArea();
     expect((await screen.findByRole('alert')).textContent).toBe('This session’s site can’t be read. Ask the Designer to check it.');
+  });
+});
+
+describe('a site’s pictures', () => {
+  const spot = (id: string, more: Record<string, unknown> = {}) => ({ id, label: `The ${id}`, thumb: `/files/${id}.webp`, licence: { code: 'own', name: '', title: '', creator: '' }, ...more });
+
+  it('are drawn by their file, under the document’s own alt text, and one with no file is left to its description', () => {
+    const site = { ...sampleSite(), logo: { src: 'oven', alt: 'site.name' } } as SiteDocument;
+    const { slot, tiles } = sitePictures([spot('oven'), spot('door'), spot('empty', { thumb: null, licence: null })] as never, site);
+    const { container } = render(<>{slot({ src: 'oven', alt: 'site.name' }, { alt: 'An oven', decorative: false })}</>);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/files/oven.webp');
+    expect(container.querySelector('img')?.getAttribute('alt')).toBe('An oven');
+    expect(slot({ src: 'empty', decorative: true }, { alt: '', decorative: true })).toBeNull();
+    expect(slot({ src: 'gone', decorative: true }, { alt: '', decorative: true })).toBeNull();
+    // A tile puts the picture as the site already words it, or as one that only decorates.
+    expect(tiles.map((one) => [one.id, one.picture])).toEqual([
+      ['oven', { src: 'oven', alt: 'site.name' }],
+      ['door', { src: 'door', decorative: true }],
+    ]);
+  });
+
+  it('are listed under Assets', async () => {
+    spots = [spot('oven')];
+    const user = userEvent.setup();
+    renderArea();
+    await screen.findByRole('group', { name: 'Desktop frame, editing' });
+    await user.click(screen.getByRole('tab', { name: 'Assets' }));
+    expect(await screen.findByText('The oven')).toBeTruthy();
+    expect(screen.queryByText('No pictures yet.')).toBeNull();
   });
 });
 
@@ -535,6 +569,11 @@ describe('publishing', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'I’ve looked at these' }));
     await user.click(publishIn(dialog));
     await waitFor(() => expect(published).toEqual([{ rev: 5 }]));
+    // It says where, and opens it there: the preview's name, not the Designer's own.
+    const address = `http://localhost${window.location.port === '' ? '' : `:${window.location.port}`}/apps/pizza/customer/`;
+    expect(await screen.findByText('Published. It’s at this computer’s address now.')).toBeTruthy();
+    expect(screen.getByText(address)).toBeTruthy();
+    expect((await within(bar()).findByRole('link', { name: 'Open the site' })).getAttribute('href')).toBe(address);
   });
 
   it('in the desktop app, puts it online through Share, or Export on an app older than sharing', async () => {

@@ -145,9 +145,14 @@ describe.each(LEGS)('a skin tried on a live shop — %s', (dialect, available) =
   });
 
   it.skipIf(!available)('uses a skin on every install, chooses it for every install, and keeps its last copy while chosen', async () => {
+    // An installed skin on no shop yet names the shops of its app it can be put on, and none once it is there.
+    const state = async (key: string) => (await staff('GET', `/add-ons/${key}/skin`, desk)).json() as { free: string[]; shops: { app: string }[] };
+    expect(await state('local-salt-skin')).toMatchObject({ free: ['studio'], shops: [] });
+    expect((await state('local-elsewhere-skin')).free).toEqual([]);
     // A shop that already wears one skin wears the one used on it next: "Use on this shop" is its own choice.
     expect((await staff('POST', '/add-ons/skins/local-salt-skin/use', desk, { version: '1.0.0', installs: ['studio'] })).statusCode).toBe(200);
     expect(((await config()).json().skin as { key: string }).key).toBe('local-salt-skin');
+    expect(await state('local-salt-skin')).toMatchObject({ free: [], shops: [{ app: 'studio' }] });
     const use = await staff('POST', '/add-ons/skins/local-kiln-skin/use', desk, { version: '1.0.0', installs: 'all' });
     expect(use.statusCode, use.body).toBe(200);
     expect((use.json() as { app: string; installs: { address: string }[] }).installs.map((i) => i.address)).toEqual(['studio']);

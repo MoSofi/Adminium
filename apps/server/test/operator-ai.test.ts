@@ -913,6 +913,12 @@ describe.skipIf(!canBuildSides)('a Designer turn on the operator’s AI', { time
     expect(Math.abs(Date.parse(at) - Date.now())).toBeLessThan(60_000);
     const told = ((await client.call('GET', `${base}/events-since?after=0`)).body['events'] as EventRow[]).filter((event) => event.kind === 'site-published');
     expect(told).toEqual([expect.objectContaining({ kind: 'site-published', rev: rev + 1 })]);
+    // At this computer's address (the preview's name) its maker sees it before any stranger can: not on the Designer's own name.
+    const here = (host: string) => composed!.app.inject({ method: 'GET', url: '/x/sites/api/rosa-flowers/site', headers: { host } });
+    expect((await here(`localhost:${String(DESIGN_PORT)}`)).json()).toMatchObject({ state: 'live', document: { rev: rev + 1 } });
+    expect((await here(HOST)).statusCode).toBe(404);
+    // "Your apps" knows it as a site, and continues it in its site session.
+    expect((await client.call('GET', '/api/v1/designer/sessions')).body['apps']).toContainEqual(expect.objectContaining({ key: 'rosa-flowers', site: true, sessionId: id }));
     // The site door serves the new copy, to strangers this server says it reaches.
     await settingsRepo(client.meta).set('system.publicOrigin', 'https://rosa.example.com', { updatedBy: null });
     const door = await composed!.app.inject({ method: 'GET', url: '/x/sites/api/rosa-flowers/site', headers: { host: HOST } });

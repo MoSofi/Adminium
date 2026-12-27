@@ -133,6 +133,21 @@ describe('the site door', () => {
     expect(bodies.size).toBe(1);
   });
 
+  it('answers its maker on this computer though strangers can\'t reach the server, and nobody else', async () => {
+    useSites(true);
+    const ask = async (over: Partial<SitesDoorDeps>) => {
+      const { app } = await door({ networkFeatures: false, ...over });
+      const answer = await app.inject({ method: 'GET', url: '/x/sites/api/bakery/site' });
+      await app.close();
+      return answer.statusCode;
+    };
+    expect(await ask({ thisComputer: () => true })).toBe(200);
+    expect(await ask({ thisComputer: () => false })).toBe(404);
+    // The operator's switch, and a side switched off, still close it.
+    expect(await ask({ thisComputer: () => true, open: false })).toBe(404);
+    expect(await ask({ thisComputer: () => true, surfaceSettings: async () => ({ ...INSTALLED, statuses: {} }) })).toBe(404);
+  });
+
   it('answers only while the side and the surface this host serves are open, and a mapped host only for its own install', async () => {
     useSites(true);
     const ask = async (settings: SurfaceSettings, host?: string, preview = false) => {

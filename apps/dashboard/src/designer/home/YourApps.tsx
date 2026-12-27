@@ -3,7 +3,8 @@
  * "Your apps" on Designer Home: every app of the project folder, with the
  * newest session that built it. "Continue" opens that session; an app no
  * session built (copied in, or made by hand) gets a new session, with no
- * first message, on the model in use.
+ * first message, on the model in use. A site's is a site session: it opens
+ * the visual editor, not a chat.
  */
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
@@ -49,7 +50,8 @@ export function YourApps({ apps, model, target }: { apps: YourApp[]; model: Pick
     mutationFn: async ({ app, fresh }: { app: YourApp; fresh: boolean }) => {
       if (app.sessionId !== null && !fresh) return app.sessionId;
       if (model === null) throw new Error(t('designer:home.noModel', 'Adminium Designer uses your own AI model. Add one to begin.'));
-      const created = await designerApi.createSession({ appKey: app.key, name: app.name, target, connectionId: model.connectionId, model: model.model });
+      const on = { connectionId: model.connectionId, model: model.model };
+      const created = app.site === true ? await designerApi.createSiteSession({ ...on, site: { appKey: app.key } }) : await designerApi.createSession({ appKey: app.key, name: app.name, target, ...on });
       return created.session.id;
     },
     onSuccess: async (sessionId) => {

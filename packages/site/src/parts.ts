@@ -25,7 +25,7 @@
  *
  * Pure.
  */
-import type { SitePartName, SiteTextUse } from './document.js';
+import type { FormElement, PartElement, SiteFormField, SitePartName, SiteTextUse } from './document.js';
 import { COLUMN_RE, ENTRY_RE, SETTING_RE, WORD_KEY_RE } from './links.js';
 
 type Setting = { kind: 'setting' } | { kind: 'entry' } | { kind: 'column' } | { kind: 'word' } | { kind: 'currency' } | { kind: 'switch' } | { kind: 'choice'; values: readonly string[] };
@@ -93,6 +93,29 @@ export const BOOKING_FIELDS = [
   { setting: 'people', kind: 'number', required: false, label: 'booking.people' },
   { setting: 'note', kind: 'long', required: false, label: 'booking.note' },
 ] as const;
+
+/**
+ * A booking request as the form it is: a date and a time beside who asks,
+ * under the part's own id. The renderer draws it, and the site door answers
+ * it, from this one reading. Null while the part lacks an entry or its words.
+ */
+export function bookingForm(node: PartElement): Extract<FormElement, { entry: string }> | null {
+  const s = node.settings;
+  const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+  const entry = str(s['entry']);
+  const submit = str(s['submit']);
+  const done = str(s['done']);
+  if (entry === undefined || submit === undefined || done === undefined) return null;
+  const fields: SiteFormField[] = [];
+  for (const field of BOOKING_FIELDS) {
+    const column = s[field.setting];
+    if (typeof column !== 'string') continue;
+    // The way back to the visitor: an e-mail address or a phone number when the part says which.
+    const kind: SiteFormField['kind'] = field.setting === 'contact' && (s['contactAs'] === 'email' || s['contactAs'] === 'tel') ? s['contactAs'] : field.kind;
+    fields.push({ column, kind, label: field.label, ...(field.required ? { required: true as const } : {}) });
+  }
+  return { id: node.id, kind: 'form', entry, fields, submit, done };
+}
 
 /** The label word keys a booking request's settings draw: one for each field whose setting names a column. */
 export function bookingLabelKeys(settings: Readonly<Record<string, unknown>>): string[] {

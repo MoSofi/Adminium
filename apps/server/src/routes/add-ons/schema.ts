@@ -1012,6 +1012,8 @@ export const skinStateReply = z.object({
   key: z.string(),
   /** The contract the skin is written for. */
   wants: z.string(),
+  /** The installs (shops) of its app, by address, it is attached to in no way yet: each can be given it (`POST …/skins/:key/use`). */
+  free: z.array(z.string()),
   shops: z.array(
     z.object({
       app: z.string(),

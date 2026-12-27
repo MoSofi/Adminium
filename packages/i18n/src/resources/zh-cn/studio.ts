@@ -230,7 +230,9 @@ export default {
       "worn": "{shop} 正在使用此外观。",
       "off": "已为 {shop} 关闭：商店显示其自身的样式。",
       "refused": "未在 {shop} 上显示：在外观修复并重新上传之前，商店显示其自身的样式。",
-      "more": "另有 {n} 项"
+      "more": "另有 {n} 项",
+      "use": "用于 {shop}",
+      "useFailed": "无法用于该商店：{reason}"
     },
     "skins": {
       "fits": "适用于此服务器上的 {app}",
