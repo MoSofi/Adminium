@@ -152,7 +152,8 @@ export class Reading {
     readonly currency: string | null,
     /** "Erased person" in every language: the install's may have changed since. */
     readonly names: readonly string[],
-    readonly held: HeldKeys,
+    /** The holds there were when they were last read; `write` asks for its own row once more. */
+    public held: HeldKeys,
     /** The log is in the same SQLite file, which takes one writer at a time. */
     private readonly oneFile: boolean,
   ) {}
@@ -253,11 +254,13 @@ export class Reading {
 
   /**
    * One row, read again holding it and written, with the log's entries about
-   * it: both or neither. `only`: these columns and no others. Answers whether
-   * anything of it still was as it was found, and the log entries changed.
+   * it: both or neither. `only`: these columns and no others. A hold is asked
+   * for with the row in hand, so one placed a moment ago is kept to. Answers
+   * whether anything of it still was as it was found, and the log entries changed.
    */
-  async write(meta: MetaDb, table: ResolvedTable, pk: Row, roles: Roles, only?: ReadonlySet<string>): Promise<{ written: boolean; audit: number }> {
+  async write(meta: MetaDb, table: ResolvedTable, pk: Row, roles: Roles, only?: ReadonlySet<string>): Promise<{ written: boolean; audit: number; held: boolean }> {
     const key = rowKeyOf(table, pk);
+    const isHeld = (): Promise<boolean> => holdsRepo(meta).holdsRow(this.connectionId, table.id, key);
     const log = (told: readonly string[]): Promise<number> =>
       told.length === 0 ? Promise.resolve(0) : scrubAuditImages(meta, [{ connectionId: this.connectionId, table: table.id, keys: [key], columns: new Map([[key, told]]), own: false }]);
     const now = (row: Row | undefined): Left => {
@@ -271,10 +274,16 @@ export class Reading {
       return now((await query.executeTakeFirst()) as Row | undefined);
     };
     let audit = 0;
-    if (this.oneFile) audit += await log((await read(this.db, false)).told);
+    let held = false;
+    if (this.oneFile) {
+      if (await isHeld()) return { written: false, audit, held: true };
+      audit += await log((await read(this.db, false)).told);
+    }
     const written = await again(() =>
       this.db.transaction().execute(async (trx) => {
         const { values, told } = await read(trx, true);
+        held = await isHeld();
+        if (held) return false;
         if (Object.keys(values).length === 0) return false;
         let update = trx.updateTable(table.id as never).set(values as never);
         for (const [column, value] of Object.entries(pk)) update = update.where(sql.ref(column), '=', value as never);
@@ -283,7 +292,7 @@ export class Reading {
         return true;
       }),
     );
-    return { written, audit };
+    return { written, audit, held };
   }
 }
 
@@ -345,6 +354,18 @@ export async function lookAt(deps: Pick<WorkedOutAgainDeps, 'meta' | 'manager'>,
   return { view, here, declared, theirs, forgets, kept: await keptTablesOf(meta, connectionId, apps, view), names };
 }
 
+/** What says who somebody is on a people table. */
+export function whoOf({ view, forgets }: Pick<Look, 'view' | 'forgets'>, entry: DeclaredPeopleTable, own: ResolvedTable): Map<string, ErasedRole> {
+  const first = entry.firstName !== null && typeof entry.firstName === 'object' ? entry.firstName.column : null;
+  return whoColumns(own, [entry.email, entry.signIn, entry.name, first, ...phoneColumnsOf(own, entry.phone)], ownColumns(view, own, entry, forgets));
+}
+
+/** The app's "deleted their details at" column of a people table. */
+export function stampOf({ forgets }: Pick<Look, 'forgets'>, own: ResolvedTable): string | null {
+  const stamp = forgetOf(forgets, own.id)?.stamp;
+  return stamp !== undefined && own.columns.has(stamp) ? stamp : null;
+}
+
 /** What was done, kept from one try to the next. */
 interface Done {
   rows: number;
@@ -368,11 +389,17 @@ class TakenOver extends Error {}
 /** The database does not answer. */
 class Away extends Error {}
 
+/** One row of the list, by where it is. */
+export const listId = (row: Pick<Maybe, 'connection' | 'table' | 'key'>): string => JSON.stringify([row.connection, row.table, row.key]);
+
+/** Whether a database may be looked through again: what somebody said of its rows is remembered until then. */
+export const looksAgain = (state: Pick<State, 'left' | 'held'>, connectionId: string): boolean => state.left.includes(connectionId) || (state.held ?? []).some((one) => one.connection === connectionId);
+
 /** Rows once each, with every column named for them. */
 function onceEach(rows: readonly Maybe[]): Maybe[] {
   const by = new Map<string, Maybe>();
   for (const row of rows) {
-    const id = JSON.stringify([row.connection, row.table, row.key]);
+    const id = listId(row);
     const held = by.get(id);
     by.set(id, held === undefined ? row : { ...held, columns: [...new Set([...held.columns, ...row.columns])] });
   }
@@ -384,8 +411,11 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
   const now = deps.now ?? Date.now;
   const once = onceState(meta, SETTING, now);
 
-  /** One database looked through; what is done is counted in `done` as it goes. `turn`: between two portions. */
-  async function lookThrough(connectionId: string, done: Done, turn: () => Promise<void>): Promise<Found> {
+  /**
+   * One database looked through; what is done is counted in `done` as it goes.
+   * `right`: the rows somebody said are right, left alone. `pause`: between two portions.
+   */
+  async function lookThrough(connectionId: string, done: Done, right: ReadonlySet<string>, pause: () => Promise<void>): Promise<Found> {
     const out: Found = { held: 0, refused: [], maybe: [], more: 0 };
     const alive = async (): Promise<void> => {
       try {
@@ -401,9 +431,10 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
     const reads = (table: ResolvedTable | null): boolean => readsOn(theirs, table);
     /** The tables an app made itself: on one that was there before, a stamp may be another program's. */
     const made = new Set((await appTablesRepo(meta).forConnection(connectionId)).flatMap((record) => (record.owned ? (tableIdOrNull(view.model, realTableOf(record)) ?? []) : [])));
-    const stampOf = (own: ResolvedTable): string | null => {
-      const stamp = forgetOf(forgets, own.id)?.stamp;
-      return stamp !== undefined && own.columns.has(stamp) ? stamp : null;
+    // A look at a big database takes minutes: a hold placed meanwhile counts from the next portion on.
+    const turn = async (): Promise<void> => {
+      await pause();
+      here.held = await holdsRepo(meta).heldKeys();
     };
     const isHeld = (table: ResolvedTable, key: string): boolean => isRowHeld(here.held, connectionId, table.id, key);
     const list = (table: ResolvedTable, key: string, left: Left): void => {
@@ -420,6 +451,7 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
         if (left.told.length === 0 && !behind) continue;
         if (!sure && !left.stale) continue;
         const key = rowKeyOf(table, row);
+        if (right.has(listId({ connection: connectionId, table: table.id, key }))) continue;
         if (isHeld(table, key)) {
           if (behind) out.held += 1;
           continue;
@@ -433,8 +465,9 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
           continue;
         }
         try {
-          const { written, audit } = await here.write(meta, table, pkOf(table, row), roles);
+          const { written, audit, held } = await here.write(meta, table, pkOf(table, row), roles);
           if (written) done.rows += 1;
+          if (held) out.held += 1;
           done.audit += audit;
         } catch (error) {
           await alive();
@@ -470,22 +503,16 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
     const maybe = onceEach(out.maybe);
     return { ...out, maybe: maybe.slice(0, LISTED), more: out.more + Math.max(0, maybe.length - LISTED) };
 
-    /** What says who somebody is on a people table. */
-    function whoOf(entry: DeclaredPeopleTable, own: ResolvedTable): Map<string, ErasedRole> {
-      const first = entry.firstName !== null && typeof entry.firstName === 'object' ? entry.firstName.column : null;
-      return whoColumns(own, [entry.email, entry.signIn, entry.name, first, ...phoneColumnsOf(own, entry.phone)], ownColumns(view, own, entry, forgets));
-    }
-
     /** Whether a row says by itself that its person was removed. */
     function isSure(own: ResolvedTable, row: Row, who: Roles): boolean {
-      const stamp = stampOf(own);
+      const stamp = stampOf({ forgets }, own);
       return here.gone(own, row, who).sure || (stamp !== null && made.has(own.id) && !EMPTY(row[stamp]));
     }
 
     /** The removed people of one table, with everything that links to them. */
     async function theirRows(entry: DeclaredPeopleTable, own: ResolvedTable): Promise<void> {
-      const who = whoOf(entry, own);
-      const stamped = stampOf(own);
+      const who = whoOf({ view, forgets }, entry, own);
+      const stamped = stampOf({ forgets }, own);
       if (who.size === 0 && stamped === null) return;
       const conditions = [...(who.size === 0 ? [] : [here.whereGone(own, who)]), ...(stamped === null ? [] : [sql<boolean>`${sql.ref(stamped)} is not null`])];
       for await (const page of here.portions(own, sql<boolean>`(${sql.join(conditions, sql` or `)})`)) {
@@ -564,7 +591,7 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
       for (const entry of declared) {
         const own = tableOf(view, entry.table);
         if (entry.kind === 'people' && own !== null) {
-          const who = whoOf(entry, own);
+          const who = whoOf({ view, forgets }, entry, own);
           sign(own, (image) => isSure(own, image, who));
         }
         for (const { table, who } of unlinked(entry)) sign(table, (image) => here.gone(table, image, who).sure);
@@ -633,12 +660,14 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
     let held = before.filter((one) => there(one) && !freed.includes(one.connection));
     let maybe = (seen.state?.maybe ?? []).filter(there);
     let more = (seen.state?.more ?? []).filter(there);
+    const right = (seen.state?.right ?? []).filter(there);
     const tries = new Map((seen.state?.tries ?? []).filter(there).map(({ connection, ...one }) => [connection, one]));
     const by = randomUUID();
     let at = now();
     let stamp = seen.stamp;
     const write = async (working: boolean): Promise<void> => {
       const begun = [...tries].filter(([, one]) => Object.values(one).some((count) => count > 0)).map(([connection, one]) => ({ connection, ...one }));
+      const said = right.filter((one) => looksAgain({ left, held }, one.connection));
       const next: State = {
         left,
         by: working ? { id: by, at: now() } : null,
@@ -646,6 +675,7 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
         ...(begun.length === 0 ? {} : { tries: begun }),
         ...(maybe.length === 0 ? {} : { maybe }),
         ...(more.length === 0 ? {} : { more }),
+        ...(said.length === 0 ? {} : { right: said }),
       };
       const moved = await once.write(next, stamp);
       if (moved === null) throw new TakenOver();
@@ -664,7 +694,7 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
       const inForceBefore = await holds.active();
       let found: Found | null = null;
       try {
-        found = await lookThrough(connectionId, mine, turn);
+        found = await lookThrough(connectionId, mine, new Set(right.map(listId)), turn);
       } catch (error) {
         if (error instanceof TakenOver) throw error;
         if (error instanceof Away) {

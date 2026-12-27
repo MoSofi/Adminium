@@ -364,6 +364,8 @@ const workedOutAgainSchema = z.object({
   tries: z.array(z.object({ connection: z.string(), times: z.number().int(), rows: z.number().int(), audit: z.number().int(), removedRows: z.number().int() })).optional(),
   /** Rows that may be a removed person's, for a person to decide on: their keys and columns, never a value. */
   maybe: z.array(z.object({ connection: z.string(), table: z.string(), key: z.string(), columns: z.array(z.string()) })).optional(),
+  /** Rows of that list somebody said are right, kept while their database may be looked through again. */
+  right: z.array(z.object({ connection: z.string(), table: z.string(), key: z.string() })).optional(),
   /** How many such rows of a database are not among them. */
   more: z.array(z.object({ connection: z.string(), count: z.number().int() })).optional(),
 });

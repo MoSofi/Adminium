@@ -22,6 +22,7 @@ import { auditRepo, holdsRepo, settingsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CLAIM_MS } from '../src/meta/once-state.js';
+import { createMaybeRemoved } from '../src/privacy/maybe-removed.js';
 import { createWorkedOutAgain, LISTED, PORTION, TRIES, WORKED_OUT_AGAIN } from '../src/privacy/worked-out-again.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
@@ -113,6 +114,25 @@ for (const [dialect, reachable] of LEGS) {
       await s.meta.db.deleteFrom('adminium_settings').where('key', '=', SETTING).execute();
       await s.meta.db.deleteFrom('adminium_audit_log').where('action', 'in', [WORKED_OUT_AGAIN, 'privacy.texts-left.empty', 'privacy.texts-left.keep']).execute();
       await s.meta.db.deleteFrom('adminium_holds' as never).execute();
+    };
+
+    const pick = (ref: string, key: string) => ({ connectionId: s.connectionId, table: s.t(ref), key });
+    const texts = (manager?: WholeServer['manager']) => createMaybeRemoved({ meta: s.meta, manager: manager ?? s.manager });
+    const place = (personKey: string) => holdsRepo(s.meta).place({ connectionId: s.connectionId, personTable: s.t('contacts'), personKey, appKey: 'gym', reason: 'A dispute', placedBy: s.ids['owner']! });
+    /** The manager, with something done first at the n-th transaction, or before the database is handed over. */
+    const meddled = (on: { data?: () => Promise<void>; write?: (n: number) => Promise<void> }) => {
+      let writes = 0;
+      return {
+        data: async (connectionId: string) => {
+          await on.data?.();
+          const real = await s.manager.data(connectionId);
+          const db = new Proxy(real.db, { get: (target, name) => {
+            if (name !== 'transaction' || on.write === undefined) { const value = Reflect.get(target, name) as unknown; return typeof value === 'function' ? (value.bind(target) as unknown) : value; }
+            return () => ({ execute: async (run: never) => { writes += 1; await on.write!(writes); return target.transaction().execute(run); } });
+          } });
+          return { ...real, db };
+        },
+      } as unknown as WholeServer['manager'];
     };
 
     beforeAll(async () => {
@@ -232,7 +252,6 @@ for (const [dialect, reachable] of LEGS) {
 
     it('leaves a row on hold, says how many, and does it once the hold has ended', async () => {
       const holds = holdsRepo(s.meta);
-      const place = (personKey: string) => holds.place({ connectionId: s.connectionId, personTable: s.t('contacts'), personKey, appKey: 'gym', reason: 'A dispute', placedBy: s.ids['owner']! });
       const hers = await place('1');
       const another = await place('2');
       await again();
@@ -257,6 +276,18 @@ for (const [dialect, reachable] of LEGS) {
       expect((await row('contacts', 1))['short_name']).toBe('Erased P.');
       expect(await state()).toMatchObject({ left: [], by: null });
       expect((await state())!.held).toBeUndefined();
+    });
+
+    it('keeps to a hold placed while the database is looked through, and does the row once it has ended', async () => {
+      const placed: string[] = [];
+      await about('contacts', 1, { short_name: 'Marta K.' });
+      await again({ manager: meddled({ write: async (n) => { if (n === 1) for (const key of ['1', '3']) placed.push((await place(key)).id); } }) });
+      expect([(await row('contacts', 1))['short_name'], (await row('contacts', 3))['short_name']]).toEqual(['Marta K.', 'Uwe H.']);
+      expect(await logged()).toContain('Marta K.');
+      expect((await state())!.held).toEqual([{ connection: s.connectionId, holds: expect.arrayContaining(placed) }]);
+      for (const one of placed) await holdsRepo(s.meta).lift(one, s.ids['owner']!);
+      await again();
+      expect([(await row('contacts', 1))['short_name'], (await row('contacts', 3))['short_name']]).toEqual(['Erased P.', 'Gelöschte P.']);
     });
 
     it('passes over a row the database refuses, says so once, and gives up after a few tries', async () => {
@@ -401,7 +432,6 @@ for (const [dialect, reachable] of LEGS) {
       const URL = '/api/v1/privacy/texts-left';
       interface Shown { table: string; key: string; texts: { column: string; text: string; after: string | null }[] }
       const look = async (who = 'owner') => ((await s.send(who, 'GET', URL)).json() as { data: { looking: boolean; total: number; more: number; rows: Shown[] } }).data;
-      const pick = (ref: string, key: string) => ({ connectionId: s.connectionId, table: s.t(ref), key });
       const decide = (action: 'empty' | 'keep', rows: unknown[], who = 'owner') => s.send(who, 'POST', URL, { action, rows });
 
       it('shows each text as it stands and as it would be, and to nobody who may not erase people', async () => {
@@ -452,6 +482,57 @@ for (const [dialect, reachable] of LEGS) {
         } finally {
           await readOnly(false);
         }
+        expect((await row('people', 1))['short_name']).toBe('Nina B.');
+      });
+
+      it('never lists a row again that somebody said is right, and looks at it no more once a hold has ended', async () => {
+        const hold = await place('1');
+        await again();
+        expect((await decide('keep', [pick('people', '1')])).json()).toEqual({ data: { rows: 1, kept: 0 } });
+        const listed = async () => (await state())!.maybe!.map((one) => `${one.table} ${one.key}`).sort();
+        const before = await listed();
+        expect((await state())!.right).toEqual([{ connection: s.connectionId, table: s.t('people'), key: '1' }]);
+        await holdsRepo(s.meta).lift(hold.id, s.ids['owner']!);
+        await again();
+        expect(await listed()).toEqual(before);
+        expect((await row('contacts', 1))['short_name']).toBe('Erased P.');
+        expect((await row('people', 1))['short_name']).toBe('Nina B.');
+        // Nothing of it is looked through again: there is nothing more to remember.
+        expect((await state())!.right).toBeUndefined();
+      });
+
+      it('two people decide on the same rows at once: each row once', async () => {
+        await about('people', 1, { short_name: 'Nina B.' });
+        await again();
+        const rows = [pick('people', '1'), pick('visits', '3'), pick('guests', '2')];
+        const both = await Promise.all([texts().decide(null, 'empty', rows), texts().decide(null, 'empty', rows)]);
+        expect(both[0]!.rows + both[1]!.rows).toBe(3);
+        expect(await state()).toEqual({ left: [], by: null });
+        expect(await logged()).not.toContain('Nina B.');
+      });
+
+      it('reaches only the rows of the apps a person has the people of', async () => {
+        await again();
+        const before = JSON.stringify([await all(), await state()]);
+        for (const scope of [new Set<string>(), new Set(['another'])]) {
+          expect(await texts().list(scope)).toMatchObject({ rows: [], total: 0, more: 0 });
+          for (const action of ['empty', 'keep'] as const) expect(await texts().decide(scope, action, [pick('people', '1'), pick('guests', '2')])).toEqual({ rows: 0, audit: 0, kept: 0 });
+        }
+        expect(JSON.stringify([await all(), await state()])).toBe(before);
+      });
+
+      it('lets go of a row whose person has an address again, and of the copies that link to them', async () => {
+        await again();
+        await s.rows(`UPDATE gym_people SET email = 'nina@here.example' WHERE id = 1`);
+        expect((await look()).rows.map((one) => one.table)).toEqual([s.t('guests')]);
+        expect((await decide('empty', [pick('people', '1'), pick('visits', '3')])).json()).toEqual({ data: { rows: 0, kept: 2 } });
+        expect([(await row('people', 1))['short_name'], (await row('visits', 3))['line']]).toEqual(['Nina B.', 'Wed Nina Berg']);
+      });
+
+      it('a hold placed as a chosen row is written is kept to', async () => {
+        await again();
+        const hold = () => holdsRepo(s.meta).place({ connectionId: s.connectionId, personTable: s.t('people'), personKey: '1', appKey: 'gym', reason: 'A dispute', placedBy: s.ids['owner']! });
+        expect(await texts(meddled({ write: async () => void (await hold()) })).decide(null, 'empty', [pick('people', '1')])).toEqual({ rows: 0, audit: 0, kept: 1 });
         expect((await row('people', 1))['short_name']).toBe('Nina B.');
       });
 
