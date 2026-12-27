@@ -1111,6 +1111,8 @@ export default {
       "cancel": "Cancel",
       "confirm": "Update",
       "close": "Close",
+      "checking": "Checking {app} v{version} against your database",
+      "checkingBody": "This can take a few seconds. Nothing is changed until you say so.",
       "done": "{app} updated to v{version}",
       "missingColumns": "Missing: {tables}.",
       "accessSubtitle": "Check what this version lets the app’s customers do.",

@@ -84,6 +84,7 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
+import { sharingCatalogues } from '../../add-ons/schema-target.js';
 import { AddOnCatalogError, pickLocalized } from '../../add-ons/catalog.js';
 import {
   addOnNeedsOf,
@@ -1262,7 +1263,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
        * sentence is why this route exists for apps, and why the install route
        * recomputes the plan rather than trusting what came back from here.
        */
-      async (request) => {
+      // It asks each database for its catalogue once, for the app and every add-on's plan.
+      async (request) => sharingCatalogues(async () => {
         const { key, version, connectionId, choices, altPrefix, shares, pages, existing } = request.body;
         const declared = await verifiedManifest(key, version);
         // The preview an update is checked with: the same refusal the update
@@ -1335,7 +1337,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             ...(declared.kind !== 'app' || declared.modules === undefined ? {} : { modules: planModulesOf(declared, leftOut, installed === undefined ? null : readAppModules(installed.row.modules)), whole: planWholeOf(declared) }),
           },
         };
-      },
+      }),
     );
 
     app.post(

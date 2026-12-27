@@ -1111,6 +1111,8 @@ export default {
       "cancel": "Annullér",
       "confirm": "Opdatér",
       "close": "Luk",
+      "checking": "Kontrollerer {app} v{version} mod din database",
+      "checkingBody": "Det kan tage et par sekunder. Intet ændres, før du siger ja.",
       "done": "{app} opdateret til v{version}",
       "missingColumns": "Mangler: {tables}.",
       "accessSubtitle": "Tjek, hvad denne version lader appens kunder gøre.",

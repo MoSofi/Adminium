@@ -1101,6 +1101,8 @@
       "cancel": "取消",
       "confirm": "更新",
       "close": "关闭",
+      "checking": "正在对照您的数据库检查 {app} v{version}",
+      "checkingBody": "可能需要几秒钟。在您确认之前不会更改任何内容。",
       "done": "{app} 已更新到 v{version}",
       "missingColumns": "缺少：{tables}。",
       "accessSubtitle": "检查此版本允许应用的客户做什么。",

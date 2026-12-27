@@ -1111,6 +1111,8 @@ export default {
       "cancel": "Annuler",
       "confirm": "Mettre à jour",
       "close": "Fermer",
+      "checking": "Vérification de {app} v{version} avec votre base de données",
+      "checkingBody": "Cela peut prendre quelques secondes. Rien n’est modifié sans votre accord.",
       "done": "{app} mise à jour vers v{version}",
       "missingColumns": "Manquant : {tables}.",
       "accessSubtitle": "Vérifiez ce que cette version permet aux clients de l’application.",

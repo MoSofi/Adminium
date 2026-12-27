@@ -1111,6 +1111,8 @@ export default {
       "cancel": "إلغاء",
       "confirm": "تحديث",
       "close": "إغلاق",
+      "checking": "جارٍ فحص {app} v{version} مقابل قاعدة بياناتك",
+      "checkingBody": "قد يستغرق ذلك بضع ثوانٍ. لن يتغير شيء قبل موافقتك.",
       "done": "تم تحديث {app} إلى v{version}",
       "missingColumns": "ناقص: {tables}.",
       "accessSubtitle": "افحص ما يتيحه هذا الإصدار لعملاء التطبيق.",

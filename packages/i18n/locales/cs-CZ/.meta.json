@@ -41423,6 +41423,14 @@
     "status": "mt",
     "srcHash": "38a1f708f1de"
   },
+  "studio.hostedApps.update.checking": {
+    "status": "mt",
+    "srcHash": "806789ea778d"
+  },
+  "studio.hostedApps.update.checkingBody": {
+    "status": "mt",
+    "srcHash": "071839c85c9a"
+  },
   "studio.hostedApps.update.close": {
     "status": "mt",
     "srcHash": "bbfa773e5a63"

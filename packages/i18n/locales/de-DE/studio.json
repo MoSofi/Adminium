@@ -1101,6 +1101,8 @@
       "cancel": "Abbrechen",
       "confirm": "Aktualisieren",
       "close": "Schließen",
+      "checking": "{app} v{version} wird mit Ihrer Datenbank abgeglichen",
+      "checkingBody": "Das kann einige Sekunden dauern. Es wird nichts geändert, bevor Sie zustimmen.",
       "done": "{app} auf v{version} aktualisiert",
       "missingColumns": "Es fehlen: {tables}.",
       "accessSubtitle": "Prüfen Sie, was diese Version den Kunden der App erlaubt.",

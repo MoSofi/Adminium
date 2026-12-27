@@ -1111,6 +1111,8 @@ export default {
       "cancel": "Zrušit",
       "confirm": "Aktualizovat",
       "close": "Zavřít",
+      "checking": "Kontroluje se {app} v{version} proti vaší databázi",
+      "checkingBody": "Může to trvat několik sekund. Dokud to nepotvrdíte, nic se nezmění.",
       "done": "{app} aktualizováno na v{version}",
       "missingColumns": "Chybí: {tables}.",
       "accessSubtitle": "Zkontrolujte, co tato verze umožní zákazníkům aplikace.",

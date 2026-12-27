@@ -1111,6 +1111,8 @@ export default {
       "cancel": "取消",
       "confirm": "更新",
       "close": "關閉",
+      "checking": "正在對照您的資料庫檢查 {app} v{version}",
+      "checkingBody": "可能需要幾秒鐘。在您確認之前不會變更任何內容。",
       "done": "{app} 已更新至 v{version}",
       "missingColumns": "缺少：{tables}。",
       "accessSubtitle": "檢查此版本讓應用程式的客戶可以做什麼。",

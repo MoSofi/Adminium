@@ -89,6 +89,8 @@ let job: { status: string; lastError: string | null };
 let plan: Record<string, unknown>;
 /** Plans handed out before `plan`, first one first. */
 let planReplies: Record<string, unknown>[];
+/** What a check waits for before it answers; null answers at once. */
+let planHeld: Promise<void> | null = null;
 /** Rename-to-prefix replies handed out before a success, first one first. */
 let renameReplies: { status: number; body: unknown }[];
 let updateReply: { status: number; body: unknown };
@@ -123,6 +125,7 @@ beforeEach(() => {
   schemaAuthoring = undefined;
   bootstrapWorkspaces = undefined;
   planReplies = [];
+  planHeld = null;
   renameReplies = [];
   updateReply = {
     status: 200,
@@ -229,7 +232,7 @@ function stubFetch() {
       return Promise.resolve(jsonResponse(200, { overrides: [] }));
     }
     if (url === '/api/v1/apps/plan' && method === 'POST') {
-      return Promise.resolve(jsonResponse(200, { plan: planReplies.shift() ?? plan }));
+      return Promise.resolve(planHeld).then(() => jsonResponse(200, { plan: planReplies.shift() ?? plan }));
     }
     if (url === '/api/v1/apps/clinic/rename-tables/plan' && method === 'POST') {
       return Promise.resolve(
@@ -647,6 +650,24 @@ describe('updating an installed app', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     // The update names its copy by the database it is on: a key may be installed once per database.
     expect(copies).toEqual([INSTALLED.connectionId]);
+  });
+
+  it('says that it is checking for as long as the check of the database takes', async () => {
+    withUpdate({ updateStaged: true });
+    let answer = (): void => undefined;
+    planHeld = new Promise((resolve) => {
+      answer = resolve;
+    });
+    await renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Update' }));
+
+    const said = await screen.findByText(/v0\.1\.2 against your database$/);
+    expect(said.closest('[role="status"]')?.textContent).toContain('This can take a few seconds. Nothing is changed until you say so.');
+    // Nobody can say how far it is.
+    expect(said.closest('[role="status"]')?.textContent).not.toContain('%');
+    answer();
+    expect(await screen.findByText('clinic updated to v0.1.2')).toBeTruthy();
+    expect(screen.queryByText(/against your database$/)).toBeNull();
   });
 
   it('offers to finish a copy’s stopped update after a reload, in its review, and sends what is ticked there', async () => {
