@@ -285,7 +285,7 @@ export const PEOPLE_DATA_FLOOR = '0.4.17';
 export const REMINDER_MADE_AT_FLOOR = '0.4.17';
 
 /** The first Adminium that reads what an app has for the books (`books`, a shape's `books`). The release round sets the real version here, in this one edit. */
-export const BOOKS_FLOOR = '0.4.20';
+export const BOOKS_FLOOR = '0.4.21';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
