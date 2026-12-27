@@ -35,6 +35,8 @@ import { emailSendGate, useCapabilities } from '../../app/capabilityGates.js';
 import { RenderForRow } from './RenderForRow.js';
 import { NoCurrencyNote } from '../../documents/NoCurrencyNote.js';
 import { getI18nInstance, t as studioT } from '../../i18n/t.js';
+import { PageActions } from '../../shell/PageActionsProvider.js';
+import { PageSurface } from '../../shell/PageSurface.js';
 import {
   createProfile,
   deleteProfile,
@@ -85,7 +87,24 @@ function currentLocale(): string {
   return getI18nInstance()?.language ?? 'en-US';
 }
 
+/** The page as Studio's others are: its own name in the bar above, and their margins. */
 export function DocumentProfilesPage() {
+  return (
+    <PageSurface width="page" className="mx-auto flex w-full max-w-[976px] flex-col gap-6">
+      <PageActions
+        title={studioT('studio:documents.title', 'Document mappings')}
+        subtitle={studioT(
+          'studio:documents.intro',
+          'A mapping says which columns of which table make one kind of document, what draws it, and where it goes.',
+        )}
+        backTo="/studio/settings"
+      />
+      <Mappings />
+    </PageSurface>
+  );
+}
+
+function Mappings() {
   const kinds = useQuery({ queryKey: [...documentsKey, 'kinds'], queryFn: fetchKinds });
   const profiles = useQuery({ queryKey: [...documentsKey, 'profiles'], queryFn: fetchProfiles });
   /*
@@ -107,31 +126,18 @@ export function DocumentProfilesPage() {
      * provider installed, and saying it anyway would be advertising.
      */
     return (
-      <Alert tone="info" title={studioT('studio:documents.title', 'Document mappings')}>
-        {studioT(
+      <Alert
+        tone="info"
+        title={studioT(
           'studio:documents.noProvider',
           'No installed add-on can draw documents yet. Install one from Add-ons, and the mappings you can make will appear here.',
         )}
-      </Alert>
+      />
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-semibold">
-            {studioT('studio:documents.title', 'Document mappings')}
-          </h1>
-          <p className="mt-1 max-w-prose text-sm text-fg-muted">
-            {studioT(
-              'studio:documents.intro',
-              'A mapping says which columns of which table make one kind of document, what draws it, and where it goes.',
-            )}
-          </p>
-        </div>
-      </header>
-
+    <>
       {editing === null ? (
         <>
           {(profiles.data ?? []).some((profile) => profile.enabled && profile.noCurrency === true) && <NoCurrencyNote />}
@@ -175,7 +181,7 @@ export function DocumentProfilesPage() {
           onDone={() => setEditing(null)}
         />
       )}
-    </div>
+    </>
   );
 }
 
