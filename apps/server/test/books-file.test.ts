@@ -4,8 +4,13 @@
  * of documents, that stay as they were made. Until somebody says that the
  * adviser has one it is made again; after that, what is new goes into the next.
  */
+import { ACCOUNTING_FILE_CONTRACT, ACCOUNTING_FILE_VERSION, ACCOUNTING_FILE_WRITER, demoAccountingFile } from '@adminium/add-on-contracts';
+import { addOnSettingsRepo, manifestsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import type { AddOnRuntimeState } from '../src/add-ons/runtime.js';
+import { createBooksFiles } from '../src/books/file.js';
+import { NO_SECRETS } from '../src/privacy/sources.js';
 import { BILLER, INVOICES_ADD_ON, openShop, type Shop } from './books-days.helpers.js';
 import { LEGS } from './whole-server.helpers.js';
 
@@ -124,6 +129,36 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-04-02T12:00:00Z');
       await shop.s.books.sends.runLook(shop.channel.id);
       expect((await shop.sends()).filter((one) => one.drift !== null).map((one) => [one.number, one.drift])).toEqual([['A-1', 'app']]);
+    });
+
+    it('finds the books by name when the add-on is there once for each database', async () => {
+      const { meta } = shop.s;
+      const repo = manifestsRepo(meta, NO_SECRETS);
+      const install = async (at: string, company: string) => {
+        const { row } = await repo.install({ manifestKey: 'month-file', version: '1.0.0', kind: 'add-on', source: 'file', document: { name: 'Month file' }, scopeKey: at, instanceSlug: at });
+        await addOnSettingsRepo(meta).patch({ manifestId: row.id, addOnKey: 'month-file' }, { company }, [{ key: 'company' }]);
+        return row.id;
+      };
+      const [north, south] = [await install('north', 'North GmbH'), await install('south', 'South GmbH')];
+      const entry = { addOnKey: 'month-file', module: { [ACCOUNTING_FILE_WRITER]: demoAccountingFile } };
+      const state = { providers: new Map([[`${ACCOUNTING_FILE_CONTRACT}@${ACCOUNTING_FILE_VERSION}`, [entry]]]) } as unknown as AddOnRuntimeState;
+      const writers = createBooksFiles({ meta, runtime: () => state, practice: false });
+      const idOf = async (company: string) => {
+        const found = await writers.writerFor('month-file', company);
+        return found === null || found === 'switched-off' ? found : found.manifestId;
+      };
+
+      expect((await writers.all()).map((one) => one.about.company?.name).sort()).toEqual(['North GmbH', 'South GmbH']);
+      expect([await idOf('North GmbH'), await idOf('South GmbH')]).toEqual([north, south]);
+
+      // Switched off, it writes nothing, and the other one never writes in its place.
+      await repo.setStatus(south, 'disabled');
+      const line = { ...shop.channel, remoteKey: 'file.month-file:South GmbH', manifestId: south } as unknown as Parameters<typeof writers.write>[0];
+      expect(await writers.of(line)).toBe('switched-off');
+      expect(await writers.write(line, { from: '2026-03-01', to: '2026-03-31', madeAt: 0, part: 1, sends: [] } as unknown as Parameters<typeof writers.write>[1])).toBeNull();
+      expect(await idOf('North GmbH')).toBe(north);
+      await repo.setStatus(north, 'disabled');
+      expect(await idOf('North GmbH')).toBe('switched-off');
     });
   });
 }

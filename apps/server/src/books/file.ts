@@ -18,7 +18,7 @@ import {
   type AccountingFileWriter,
   type GuardedAccountingFileWriter,
 } from '@adminium/add-on-contracts';
-import { addOnSettingsRepo, manifestsRepo, type MetaDb, type OutsideChannel } from '@adminium/meta';
+import { addOnSettingsRepo, manifestsRepo, type InstalledManifest, type MetaDb, type OutsideChannel } from '@adminium/meta';
 
 import { providerByKey, providersFor, type AddOnRuntimeState } from '../add-ons/runtime.js';
 import type { FileMade, FileWish } from '../outside-sends/service.js';
@@ -59,19 +59,12 @@ export function createBooksFiles(deps: BooksFilesDeps) {
   const plain = (values: Record<string, unknown>): AccountingFileSettings =>
     Object.fromEntries(Object.entries(values).filter((one): one is [string, string | number | boolean | null] => one[1] === null || ['string', 'number', 'boolean'].includes(typeof one[1])));
 
-  /** An add-on that writes files, with what its settings say. `switched-off`: it is there and may not. */
-  async function here(addOn: string, company?: string): Promise<FileWriterHere | 'switched-off' | null> {
-    if (addOn === DEMO_ACCOUNTING_FILE_KEY) {
-      if (!deps.practice) return null;
-      const settings = { company: company ?? 'Practice books' };
-      return { addOn, name: 'Practice file', manifestId: null, about: demoAccountingFile.about(settings), writer: guardAccountingFile(demoAccountingFile, deps.log), settings };
-    }
-    const install = (await manifests.list('add-on')).find((one) => one.row.manifestKey === addOn);
-    if (install === undefined) return null;
+  /** One install of an add-on that writes files, with what its own settings say. */
+  async function read(install: InstalledManifest): Promise<FileWriterHere | 'switched-off' | null> {
     if (install.row.status !== 'installed') return 'switched-off';
+    const addOn = install.row.manifestKey;
     const state = deps.runtime();
-    const module = state === null ? null : (providerByKey(state, ACCOUNTING_FILE_CONTRACT, ACCOUNTING_FILE_VERSION, addOn)?.module ?? null);
-    const found = writerOf(module);
+    const found = writerOf(state === null ? null : (providerByKey(state, ACCOUNTING_FILE_CONTRACT, ACCOUNTING_FILE_VERSION, addOn)?.module ?? null));
     if (found === null) return null;
     const settings = plain(await addOnSettingsRepo(deps.meta).valuesForInstall(install.row.id));
     const writer = guardAccountingFile(found, deps.log);
@@ -79,18 +72,42 @@ export function createBooksFiles(deps: BooksFilesDeps) {
     return about === null ? null : { addOn, name: (install.document as { name?: string }).name ?? addOn, manifestId: install.row.id, about, writer, settings };
   }
 
-  return {
-    here,
-    of: (channel: Pick<OutsideChannel, 'remoteKey'>) => here(addOnOf(channel), channel.remoteKey.slice(channel.remoteKey.indexOf(':') + 1)),
+  function practice(): FileWriterHere {
+    const settings = { company: 'Practice books' };
+    return { addOn: DEMO_ACCOUNTING_FILE_KEY, name: 'Practice file', manifestId: null, about: demoAccountingFile.about(settings), writer: guardAccountingFile(demoAccountingFile, deps.log), settings };
+  }
 
-    /** Every add-on that writes files, and whose books its settings name. */
+  /**
+   * The writer for one company's books. An add-on may be there once for each
+   * database, each with settings of its own: the install that names these books
+   * is the one, the line's own first. None does: the line's own, or any, so
+   * that the caller can say whose it names instead.
+   */
+  async function writerFor(addOn: string, company: string, manifestId: string | null = null): Promise<FileWriterHere | 'switched-off' | null> {
+    if (addOn === DEMO_ACCOUNTING_FILE_KEY) return deps.practice ? practice() : null;
+    const installs = await manifests.listByKey(addOn);
+    const found: (FileWriterHere | 'switched-off' | null)[] = [];
+    for (const install of [...installs.filter((one) => one.row.id === manifestId), ...installs.filter((one) => one.row.id !== manifestId)]) found.push(await read(install));
+    const there = found.filter((one) => one !== null && one !== 'switched-off');
+    const named = there.find((one) => one.about.company?.id === company);
+    if (named !== undefined) return named;
+    const ownIsOff = installs.some((one) => one.row.id === manifestId) && found[0] === 'switched-off';
+    return ownIsOff ? 'switched-off' : (there[0] ?? (found.includes('switched-off') ? 'switched-off' : null));
+  }
+
+  return {
+    writerFor,
+    of: (channel: Pick<OutsideChannel, 'remoteKey' | 'manifestId'>) => writerFor(addOnOf(channel), channel.remoteKey.slice(channel.remoteKey.indexOf(':') + 1), channel.manifestId),
+
+    /** Every install that writes files, and whose books its settings name. */
     async all(): Promise<FileWriterHere[]> {
       const state = deps.runtime();
-      const keys = [...(deps.practice ? [DEMO_ACCOUNTING_FILE_KEY] : []), ...(state === null ? [] : providersFor(state, ACCOUNTING_FILE_CONTRACT, ACCOUNTING_FILE_VERSION).map((entry) => entry.addOnKey))];
-      const out: FileWriterHere[] = [];
-      for (const key of new Set(keys)) {
-        const found = await here(key);
-        if (found !== null && found !== 'switched-off') out.push(found);
+      const out: FileWriterHere[] = deps.practice ? [practice()] : [];
+      for (const key of new Set(state === null ? [] : providersFor(state, ACCOUNTING_FILE_CONTRACT, ACCOUNTING_FILE_VERSION).map((entry) => entry.addOnKey))) {
+        for (const install of await manifests.listByKey(key)) {
+          const found = await read(install);
+          if (found !== null && found !== 'switched-off') out.push(found);
+        }
       }
       return out;
     },
@@ -98,6 +115,7 @@ export function createBooksFiles(deps: BooksFilesDeps) {
     async write(channel: OutsideChannel, wish: FileWish): Promise<FileMade | null> {
       const found = await this.of(channel);
       if (found === null || found === 'switched-off') return null;
+      if (found.about.company?.id !== channel.remoteKey.slice(channel.remoteKey.indexOf(':') + 1)) return null;
       const documents = wish.sends.map((one): AccountingFileDocument => ({ ...(one.body as Omit<AccountingDocument, 'on'>), kind: one.kind as AccountingDocument['kind'], on: one.on, key: one.id }));
       const file = found.writer.build({ settings: found.settings, from: wish.from, to: wish.to, madeAt: new Date(wish.madeAt).toISOString(), part: wish.part, documents });
       if (file === null) return null;

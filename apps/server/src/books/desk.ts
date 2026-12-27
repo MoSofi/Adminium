@@ -288,7 +288,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     /** Opens the line to books that get a file. Whose they are stands in the add-on's settings, and is typed once more here. */
     async pinFile(input: { addOn: string; company: string; startDay: string }, by: BooksPerson): Promise<OutsideChannel> {
       if (!isDay(input.startDay)) throw new BooksRefused('bad-day');
-      const found = await deps.files.here(input.addOn);
+      const found = await deps.files.writerFor(input.addOn, input.company.trim());
       if (found === null || found === 'switched-off') throw new BooksRefused(found ?? 'no-account', found === null ? 'missing' : 'now');
       const { company, problems } = found.about;
       if (company === null || problems.length > 0) throw new BooksRefused('setup', 'now', { settings: problems.map((one) => one.setting) });
