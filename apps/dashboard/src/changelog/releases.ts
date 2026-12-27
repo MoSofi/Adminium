@@ -67,6 +67,23 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.22',
+    date: '2026-12-28',
+    title: 'Accounting, the first part',
+    summary:
+      'What your apps sell and take in can go into your bookkeeping. This version is Adminium’s side of it: it needs an accounting add-on and a new version of your app, and both come later. Until then nothing changes for you.',
+    changes: [
+      { tag: 'New', text: 'A till’s or a shop’s day goes to the books as one entry, each invoice as an invoice, or a whole month as a file for your adviser. Every kind of entry has its own switch, and all are off at first.' },
+      { tag: 'New', text: 'Compare a month with your books: what is missing goes with a later day or stands in a list, with the reason and what to do.' },
+      { tag: 'New', text: 'The role “Bookkeeper” opens the accounting pages and nothing else of the dashboard.' },
+      { tag: 'New', text: 'An app’s page in Studio leads to the looks the app itself brings: “Change the look”.' },
+      { tag: 'Fixed', text: 'People removed before 0.4.20: texts worked out from their details, such as a short name, are worked out again once. Where it is not certain, Privacy lists the records and you decide.' },
+      { tag: 'Fixed', text: 'Two pages can no longer be live at one address, whoever publishes, renames or changes many at once.' },
+      { tag: 'Improved', text: 'If MySQL refuses a save because of its “binlog_format”, the message says which setting to change and where.' },
+      { tag: 'Improved', text: 'The delete window names tables as people know them, and checking an app before an update is quicker on a large database.' },
+    ],
+  },
+  {
     version: '0.4.21',
     date: '2026-12-28',
     title: 'Demos to try looks and sites in',
