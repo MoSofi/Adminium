@@ -43,7 +43,7 @@ import { createAppRouter } from '../../app/router.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../../test/fixtures.js';
 import { sampleCustom } from '../../tracking/trackingSamples.js';
-import type { EmbedApp, EraseResult, KeepingRow, ListedWebsite, PeopleErasePreview, PersonLine, PrivacyExport, PrivacyNotice, PublicReach } from './privacyApi.js';
+import type { EmbedApp, EraseResult, KeepingRow, ListedWebsite, PeopleErasePreview, PersonLine, PrivacyExport, PrivacyNotice, PublicReach, TextsLeft } from './privacyApi.js';
 
 class FakeWebSocket {
   onopen: (() => void) | null = null;
@@ -81,6 +81,8 @@ let previewAsks: Partial<PeopleErasePreview> = {};
 /** An erasure about it was cut short. */
 let foundUnfinished = false;
 let reach: PublicReach;
+/** The rows with texts that may be left from people removed earlier. */
+let textsLeft: TextsLeft = { looking: false, total: 0, more: 0, rows: [] };
 let websites: ListedWebsite[];
 let embedApps: EmbedApp[] = [];
 /** What the next add answers instead of adding (the server found the list changed). */
@@ -190,6 +192,14 @@ function stub(): Call[] {
         exportsList = [made, ...exportsList];
         return ok({ data: { ...made, jobId: 'job_1' } }, 202);
       }
+      if (url === '/api/v1/privacy/texts-left' && method === 'GET') return ok({ data: textsLeft });
+      if (url === '/api/v1/privacy/texts-left') {
+        const sent = (body as { rows: { key: string }[] }).rows.map((one) => one.key);
+        const left = textsLeft.rows.filter((one) => !sent.includes(one.key) || one.key === '66');
+        const kept = sent.filter((key) => key === '66').length;
+        textsLeft = { ...textsLeft, rows: left, total: left.length };
+        return ok({ data: { rows: sent.length - kept, kept } });
+      }
       if (url === '/api/v1/privacy/reach') return ok({ data: reach });
       if (url === '/api/v1/privacy/app-names') return ok({ data: { names: { 'sales-crm': 'Sales CRM', forms: 'Forms' } } });
       if (url === '/api/v1/privacy/embeds') return ok({ data: { apps: embedApps } });
@@ -247,6 +257,7 @@ afterAll(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  textsLeft = { looking: false, total: 0, more: 0, rows: [] };
   notice = { businessName: 'Meridian Workplace Ltd', noticeUrl: 'https://www.meridian.example/privacy', ready: true, shownName: 'Meridian Workplace Ltd', dpoContact: null, peopleFound: [] };
   exportsList = [];
   eraseReply = { status: 200, body: { data: { counts: { 'people-crm-contacts': 1, consent: 4 }, left: [], filesFailed: 0, done: true, kept: [], since: [] } satisfies EraseResult } };
@@ -1034,5 +1045,52 @@ describe('how long the counts are kept', () => {
     await userEvent.click(screen.getByTestId('privacy-keeping-view-counts'));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'tracking', part: 'keeping' }));
     expect(await screen.findByTestId('tracking-keeping')).toBeDefined();
+  });
+});
+
+describe('texts that may be left from removed people', () => {
+  const left = (key: string, text: string, after: string | null = null) => ({ connectionId: 'con_1', database: 'Shop', table: 'public.clients', tableLabel: 'Clients', key, texts: [{ column: 'full_name', label: 'Full name', text, after }] });
+
+  it('is not there while there is nothing to decide', async () => {
+    asSuperAdmin();
+    const { calls } = await renderAt('/studio/privacy?tab=person');
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/v1/privacy/texts-left')).toBe(true));
+    expect(screen.queryByTestId('texts-left')).toBeNull();
+  });
+
+  it('shows each text, and empties the chosen ones only after a warning that it can’t be undone', async () => {
+    asSuperAdmin();
+    textsLeft = { looking: false, total: 3, more: 0, rows: [left('1', 'Acme Ltd'), left('2', 'Mon Marta', 'Mon'), left('66', 'On hold')] };
+    const { calls } = await renderAt('/studio/privacy?tab=person');
+    const card = await screen.findByTestId('texts-left');
+    expect(within(card).getAllByTestId('texts-left-row').map((row) => row.textContent)).toEqual(['Clients, row 1Full name: Acme Ltd (would be empty)', 'Clients, row 2Full name: Mon Marta (would be “Mon”)', 'Clients, row 66Full name: On hold (would be empty)']);
+    const empty = within(card).getByRole<HTMLButtonElement>('button', { name: 'Empty the chosen texts…' });
+    expect(empty.disabled).toBe(true);
+
+    await userEvent.click(within(card).getByRole('checkbox', { name: 'Clients, row 2' }));
+    await userEvent.click(within(card).getByRole('checkbox', { name: 'Clients, row 66' }));
+    await userEvent.click(empty);
+    const dialog = await screen.findByRole('dialog', { name: 'Empty the texts on 2 rows?' });
+    expect(dialog.textContent).toContain('This can’t be undone.');
+    expect(dialog.textContent).toContain('If one of them is a customer’s name, that name is lost.');
+    expect(calls.some((call) => call.method === 'POST' && call.url === '/api/v1/privacy/texts-left')).toBe(false);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Empty them for good' }));
+
+    expect(await screen.findByText('Texts emptied on 1 row')).toBeTruthy();
+    expect(screen.getByText('1 row was left as they are: on hold, changed meanwhile, or refused by the database.')).toBeTruthy();
+    expect(calls.find((call) => call.method === 'POST' && call.url === '/api/v1/privacy/texts-left')!.body).toEqual({ action: 'empty', rows: [{ connectionId: 'con_1', table: 'public.clients', key: '2' }, { connectionId: 'con_1', table: 'public.clients', key: '66' }] });
+    await waitFor(() => expect(within(screen.getByTestId('texts-left')).getAllByTestId('texts-left-row')).toHaveLength(2));
+  });
+
+  it('takes those that are right off the list, all shown at once', async () => {
+    asSuperAdmin();
+    textsLeft = { looking: false, total: 2, more: 0, rows: [left('1', 'Acme Ltd'), left('3', 'Old Smithy')] };
+    const { calls } = await renderAt('/studio/privacy?tab=person');
+    const card = await screen.findByTestId('texts-left');
+    await userEvent.click(within(card).getByRole('checkbox', { name: 'Choose all rows shown' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'They are right, take them off the list' }));
+    expect(await screen.findByText('2 rows taken off the list')).toBeTruthy();
+    expect(calls.find((call) => call.method === 'POST' && call.url === '/api/v1/privacy/texts-left')!.body).toMatchObject({ action: 'keep' });
+    await waitFor(() => expect(screen.queryByTestId('texts-left')).toBeNull());
   });
 });

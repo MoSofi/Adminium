@@ -98,8 +98,8 @@ import { maskPhone } from '../sms/consent/redact.js';
 import { textSubject } from '../sms/consent/service.js';
 import type { TextErased, TextErasure } from '../sms/erasure.js';
 import type { MailErasure } from '../email/inbound/erasure.js';
-import { blankCampaignSends, campaignSendIds, copyFileIds, purgeRowFiles, rowFileIds, scrubAuditImages, scrubRemovedRows, sweepAddress, sweepMailAddress, type BesideAddress, type CopyLink, type CopyRowFiles, type ImageTarget, type PersonRowRef } from './erase-meta.js';
-import { blankRow, peopleRefs, findPersonRows, leftColumn, pkOf, plannedRows, rowsOnList, textTargets, withTold, writePersonRows, type ErasedSource, type GivenRow, type LeftColumn, type PersonRows } from './erase-rows.js';
+import { blankCampaignSends, campaignSendIds, copyFileIds, purgeRowFiles, rowFileIds, scrubAuditImages, scrubRemovedRows, sweepAddress, sweepMailAddress, type BesideAddress, type CopyRowFiles, type ImageTarget, type PersonRowRef } from './erase-meta.js';
+import { blankRow, copyLinks, peopleRefs, findPersonRows, leftColumn, pkOf, plannedRows, rowsOnList, textTargets, writePersonRows, type ErasedSource, type GivenRow, type LeftColumn, type PersonRows } from './erase-rows.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { eraseFormRows, findFormRows, formImageTargets } from './form-answers.js';
 import type { Others } from './others.js';
@@ -119,7 +119,7 @@ import { phoneColumnsOf } from './copy-rows.js';
 import { keptItems, staysOf, type KeptItem } from './kept.js';
 import { rowsWithNumber, searchedNumber } from './number-rows.js';
 import { peopleAt, peopleWith, type PeopleList } from './people-list.js';
-import { rowSubject, sameRow, tableOf, targetOf, type PhoneTarget, type RowTarget } from './reading.js';
+import { rowSubject, sameRow, targetOf, type PhoneTarget, type RowTarget } from './reading.js';
 import { erasedNameOf, findPerson, searchAddress, type PersonFound } from './sources.js';
 import type { StillRunning } from './still-running.js';
 import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipping/labels.js';
@@ -479,32 +479,6 @@ const imageTarget = (source: ErasedSource): ImageTarget => ({
   columns: new Map(source.rows.map((row) => [row.key, row.columns])),
   own: source.kind === 'people',
 });
-
-/** Each declared copy kept through a link to one of their rows: a removed copy of it is theirs too. */
-function copyLinks(rows: PersonRows): CopyLink[] {
-  const out: CopyLink[] = [];
-  for (const database of rows.databases) {
-    for (const source of database.sources) {
-      if (source.kind !== 'people' || source.entry === undefined) continue;
-      const parentKeys = source.rows.map((row) => row.key);
-      const byLink = new Map<string, { table: string; via: string; columns: string[] }>();
-      for (const copy of source.entry.copies) {
-        if (copy.via === null) continue;
-        const id = `${copy.table}\u0000${copy.via}`;
-        const held = byLink.get(id) ?? { table: copy.table, via: copy.via, columns: [] };
-        held.columns.push(copy.column);
-        byLink.set(id, held);
-      }
-      for (const link of byLink.values()) {
-        const table = tableOf(database.view, link.table);
-        out.push({ connectionId: source.connectionId, copyTable: link.table, via: link.via, columns: table === null ? link.columns : withTold(table, link.columns), parentTable: source.table.id, parentKeys });
-      }
-    }
-    // A copy reached through a parent of theirs: removed while it linked to that parent (an order line off their order).
-    out.push(...(database.chainLinks ?? []));
-  }
-  return out;
-}
 
 /** Every row the search found of theirs, those of a table the law keeps too. */
 function rowsInSources(found: PersonFound): LabelPersonRow[] {

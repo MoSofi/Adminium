@@ -17,6 +17,8 @@
  *   GET  /privacy/exports/:id/download   its file, for the person who asked alone
  *   POST /privacy/erase/preview          what an erasure would do: what goes and what stays, with counts
  *   POST /privacy/erase                  erase them in place, confirmed by the address, the number or the name typed again
+ *   GET  /privacy/texts-left             texts that may be left from people removed earlier (`maybe-removed.ts`)
+ *   POST /privacy/texts-left             empty the chosen ones for good, or keep them
  *   GET  /privacy/staff?q=               staff accounts by name or sign-in name: the finder of a person who has one
  *   POST /privacy/staff/erase/preview    what erasing a staff person would do, by their account
  *   POST /privacy/staff/erase            erase them, confirmed by their sign-in name or address typed again
@@ -157,6 +159,7 @@ import {
   whatStaysReply,
 } from './schema.js';
 import { tagRoutes } from '../../security/route-audience.js';
+import { registerMaybeRemoved } from './maybe-removed.js';
 
 export interface PrivacyRoutesDeps {
   meta: MetaDb;
@@ -740,6 +743,9 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         return { data: { ...eraseView(result), namelessRows } };
       },
     );
+
+    // ── texts that may be left from people removed earlier ──────────────────
+    registerMaybeRemoved(app, { meta, manager: deps.manager, people, personOf });
 
     // ── erasing a person who has a staff account ────────────────────────────
     // By the account, never a made-up address, and only for whoever manages privacy for the whole server:

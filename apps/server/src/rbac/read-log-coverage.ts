@@ -178,6 +178,8 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'GET /api/v1/privacy/exports/:id/download': logs('A file that holds logged rows is logged again at each download, before a byte is sent.'),
   'POST /api/v1/privacy/erase/preview': readsNone('Answers what would go, as kinds and counts: no value of a logged row.'),
   'POST /api/v1/privacy/erase': readsNone('Empties a person\'s rows in place and answers counts: no value of a logged row leaves.'),
+  'GET /api/v1/privacy/texts-left': logs('Each row of a logged table on the list is written to the log before its texts are sent.'),
+  'POST /api/v1/privacy/texts-left': readsNone('Works the chosen texts out again in place and answers counts: no value of a logged row leaves.'),
   'POST /api/v1/privacy/staff/erase/preview': readsNone('Answers what would go, as kinds and counts: no value of a logged row.'),
   'POST /api/v1/privacy/staff/erase': readsNone('Empties the rows of their account in place and answers counts: no value of a logged row leaves.'),
   'POST /api/v1/privacy/staff/exports': logs('The job writes one read-log row per logged row of theirs, before the file exists.'),

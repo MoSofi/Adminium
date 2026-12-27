@@ -276,6 +276,42 @@ export async function finishErasure(asked: Asked): Promise<EraseResult> {
   return (await api.post<{ data: EraseResult }>('/api/v1/privacy/erase', { ...asked, confirm: 'address' in asked ? asked.address : asked.phone, finish: true })).data;
 }
 
+// --- texts that may be left from people removed earlier ---------------------------
+
+/** A row whose person's fields are blank while a text worked out from them still says something. */
+export interface TextsLeftRow {
+  connectionId: string;
+  database: string;
+  table: string;
+  tableLabel: string;
+  key: string;
+  /** Each text as it stands, and as it would be; null: empty. */
+  texts: { column: string; label: string; text: string; after: string | null }[];
+}
+
+export interface TextsLeft {
+  /** Adminium is looking through a database now: nothing is decided meanwhile. */
+  looking: boolean;
+  total: number;
+  /** Found, but more than the list has room for. */
+  more: number;
+  rows: TextsLeftRow[];
+}
+
+export const TEXTS_LEFT_QUERY_KEY = ['privacy', 'texts-left'] as const;
+
+export function textsLeftQuery() {
+  return queryOptions({
+    queryKey: TEXTS_LEFT_QUERY_KEY,
+    queryFn: async () => (await api.get<{ data: TextsLeft }>('/api/v1/privacy/texts-left')).data,
+  });
+}
+
+/** Empties the chosen texts for good, or keeps them and takes them off the list. */
+export async function decideTextsLeft(action: 'empty' | 'keep', rows: readonly TextsLeftRow[]): Promise<{ rows: number; kept: number }> {
+  return (await api.post<{ data: { rows: number; kept: number } }>('/api/v1/privacy/texts-left', { action, rows: rows.map(({ connectionId, table, key }) => ({ connectionId, table, key })) })).data;
+}
+
 // --- a person with a staff account -------------------------------------------------
 
 /** A staff account the finder found: who they are, and whether they could still sign in. */

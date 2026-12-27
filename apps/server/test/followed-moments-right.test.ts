@@ -114,6 +114,11 @@ for (const [dialect, reachable] of LEGS) {
 
     it('puts right the tickets of a show still to come, and times what waits by them again', async () => {
       expect(await eve(2)).toBe(OLD);
+      // Where Adminium doesn't write, nothing is put right by itself, and it is not ticked off.
+      await s.manager.connections.update(s.connectionId, { readOnly: true });
+      await scan(NOW - 3_600_000);
+      expect([await eve(2), await settingsRepo(s.meta).get('apps.followedMomentsRight')]).toEqual([OLD, []]);
+      await s.manager.connections.update(s.connectionId, { readOnly: false });
       await scan(NOW);
       for (const key of [1, 2, 3, 1000, 999 + MANY]) expect(await eve(key), String(key)).toBe(EVE);
       expect(await s.rows('SELECT COUNT(*) AS n FROM gig_tickets WHERE show_id = 1 GROUP BY eve_at')).toHaveLength(1);

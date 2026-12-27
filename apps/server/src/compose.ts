@@ -3836,9 +3836,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     app.addHook('onReady', async () => {
       void firstStarts.settle();
       void workedOutAgain.settle();
+      void warnOfBinlogs({ manager, logger: app.log });
     });
     jobs.scheduler.registerSchedule('privacy.worked-out-again', '23 * * * *', () => workedOutAgain.settle(), { jitterMs: 60_000 });
-      void warnOfBinlogs({ manager, logger: app.log });
   }
   jobs.scheduler.registerSchedule(
     AUTOMATION_SCHEDULE_SCAN_NAME,

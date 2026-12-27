@@ -408,7 +408,8 @@ export function createOldReceiptLooks(deps: OldReceiptsDeps & { manager: Pick<Co
       if (connection.disabled) continue;
       try {
         await saySetAside(deps, connection.id);
-        if (now.has(connection.id)) continue;
+        // A database Adminium doesn't write to stays as it is, until it does.
+        if (now.has(connection.id) || connection.readOnly) continue;
         await lookForOldReceipts(deps, connection.id);
         now.add(connection.id);
       } catch (error) {

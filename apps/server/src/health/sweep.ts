@@ -26,6 +26,7 @@ import type { FastifyBaseLogger } from 'fastify';
 
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
+import { writableConnections } from '../connections/own-writes.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
@@ -72,7 +73,10 @@ export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record
   const stored = await storedFormsAddOns(deps.meta);
   const out: Partial<Record<Why | 'reminded', number>> = {};
   const installs = await deps.installs();
+  const writable = await writableConnections(deps.meta);
   for (const connectionId of [...new Set(stored.filter((one) => one.block.health !== undefined).map((one) => one.connectionId))].sort()) {
+    // Adminium never writes to a read-only connection, by itself least of all.
+    if (!writable.has(connectionId)) continue;
     let view: SnapshotView;
     let db: Kysely<SourceDatabase>;
     let dialect: Dialect;

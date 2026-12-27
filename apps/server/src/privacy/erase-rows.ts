@@ -450,6 +450,32 @@ export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?
   return out;
 }
 
+/** Each declared copy kept through a link to one of their rows: a removed copy of it is theirs too. */
+export function copyLinks(rows: Pick<PersonRows, 'databases'>): CopyLink[] {
+  const out: CopyLink[] = [];
+  for (const database of rows.databases) {
+    for (const source of database.sources) {
+      if (source.kind !== 'people' || source.entry === undefined) continue;
+      const parentKeys = source.rows.map((row) => row.key);
+      const byLink = new Map<string, { table: string; via: string; columns: string[] }>();
+      for (const copy of source.entry.copies) {
+        if (copy.via === null) continue;
+        const id = `${copy.table}\u0000${copy.via}`;
+        const held = byLink.get(id) ?? { table: copy.table, via: copy.via, columns: [] };
+        held.columns.push(copy.column);
+        byLink.set(id, held);
+      }
+      for (const link of byLink.values()) {
+        const table = tableOf(database.view, link.table);
+        out.push({ connectionId: source.connectionId, copyTable: link.table, via: link.via, columns: table === null ? link.columns : withTold(table, link.columns), parentTable: source.table.id, parentKeys });
+      }
+    }
+    // A copy reached through a parent of theirs: removed while it linked to that parent (an order line off their order).
+    out.push(...(database.chainLinks ?? []));
+  }
+  return out;
+}
+
 /** The rows found, as the plan keeps them: the names, addresses and numbers on each, and nothing else of it. */
 export const plannedRows = (rows: PersonRows): PlannedRow[] =>
   rows.databases.flatMap((database) =>

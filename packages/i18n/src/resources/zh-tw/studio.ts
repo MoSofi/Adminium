@@ -5887,6 +5887,28 @@ export default {
     }
   },
   "privacy": {
+    "textsLeft": {
+      "title": "可能是已移除人員留下的文字",
+      "sub": "這些列中已沒有個人資料，但 Adminium 由這些資料產生的文字仍有內容。它可能來自已移除的人員，也可能來自只登記了全名的客戶。Adminium 無法分辨，因此不會自行變更任何一列。",
+      "looking": "Adminium 正在檢查一個資料庫。請幾分鐘後再來。",
+      "all": "選取顯示的所有列",
+      "row": "{table}，第 {key} 列",
+      "rowIn": "{table}，第 {key} 列 · {database}",
+      "toEmpty": "（將為空）",
+      "toText": "（將為「{text}」）",
+      "tooMany": "{count, plural, other {另外還找到 # 列。}}每個資料庫的清單最多容納 500 列；隱私權指南說明了如何找到其餘的列。",
+      "next": "{count, plural, other {處理完這些後，還有 # 列。}}",
+      "keep": "它們是正確的，從清單中移除",
+      "empty": "清空所選文字…",
+      "askTitle": "清空 {count, plural, other {# 列}}中的文字？",
+      "askBody": "此操作無法復原。文字將從這些列和活動記錄中刪除。如果其中有客戶的姓名，該姓名將會遺失。",
+      "cancel": "取消",
+      "confirm": "永久清空",
+      "emptied": "已清空 {count, plural, other {# 列}}中的文字",
+      "taken": "已從清單中移除 {count, plural, other {# 列}}",
+      "kept": "{count, plural, other {# 列}}保持不變：被保留、期間已變更或被資料庫拒絕。",
+      "failed": "未做任何變更。請再試一次。"
+    },
     "erasedPerson": "已刪除的人員",
     "removedAtRequest": "[應客戶要求已刪除]",
     "notice": {

@@ -5887,6 +5887,28 @@ export default {
     }
   },
   "privacy": {
+    "textsLeft": {
+      "title": "Texte, die von entfernten Personen übrig sein können",
+      "sub": "In diesen Zeilen stehen keine Angaben mehr, aber ein Text, den Adminium daraus gebildet hat, sagt noch etwas. Er kann von einer entfernten Person stammen oder von einem Kunden, der nur mit vollem Namen eingetragen wurde. Adminium kann das nicht erkennen und ändert deshalb von sich aus nichts.",
+      "looking": "Adminium sieht gerade eine Datenbank durch. Kommen Sie in ein paar Minuten wieder.",
+      "all": "Alle angezeigten Zeilen auswählen",
+      "row": "{table}, Zeile {key}",
+      "rowIn": "{table}, Zeile {key} · {database}",
+      "toEmpty": "(wäre leer)",
+      "toText": "(wäre „{text}“)",
+      "tooMany": "{count, plural, one {# weitere wurde gefunden.} other {# weitere wurden gefunden.}} Die Liste fasst 500 je Datenbank; wie Sie die übrigen finden, steht in der Datenschutz-Anleitung.",
+      "next": "{count, plural, one {# weitere folgt} other {# weitere folgen}}, sobald über diese entschieden ist.",
+      "keep": "Sie stimmen, von der Liste nehmen",
+      "empty": "Ausgewählte Texte leeren …",
+      "askTitle": "Texte in {count, plural, one {# Zeile} other {# Zeilen}} leeren?",
+      "askBody": "Das lässt sich nicht rückgängig machen. Die Texte verschwinden aus den Zeilen und aus dem Aktivitätsprotokoll. Ist einer davon der Name eines Kunden, ist dieser Name verloren.",
+      "cancel": "Abbrechen",
+      "confirm": "Endgültig leeren",
+      "emptied": "Texte in {count, plural, one {# Zeile} other {# Zeilen}} geleert",
+      "taken": "{count, plural, one {# Zeile} other {# Zeilen}} von der Liste genommen",
+      "kept": "{count, plural, one {# Zeile blieb} other {# Zeilen blieben}} unverändert: gesperrt, inzwischen geändert oder von der Datenbank abgelehnt.",
+      "failed": "Es wurde nichts geändert. Versuchen Sie es erneut."
+    },
     "erasedPerson": "Gelöschte Person",
     "removedAtRequest": "[Auf Wunsch des Kunden entfernt]",
     "notice": {

@@ -191,7 +191,11 @@ follows another row is never moved.
   short name, an address joined into one line) is worked out again from what is
   left. A unique one is emptied, and so is one marked personal.
   For people removed before 0.4.20 this is done once, after the first start of a
-  newer version: the audit log then has one entry that says how many rows it was.
+  newer version, wherever a removal left a sure sign on the row: the words or the
+  address it writes, or the app's own "deleted at" stamp. The audit log then has
+  one entry that says how many rows it was. See
+  [Texts that may be left from removed people](#texts-that-may-be-left-from-removed-people)
+  for the others.
 - **Copies of them** the app declares on other tables. A row is theirs when
   one of their copies on it links to one of their rows, holds their address,
   or holds one of their phone numbers and names nobody (a number written
@@ -247,6 +251,33 @@ number you asked before. The answer says `done: true` only when nothing is left 
 search by that address says `unfinished: true` until then, and
 `POST /api/v1/privacy/erase` with `finish: true` goes on with it. The list is
 emptied as soon as the erasure is done.
+
+### Texts that may be left from removed people
+
+A removal before 0.4.20 left the texts Adminium had worked out from the person's
+details: a short name, a full name joined from two columns. After an update they
+are worked out again by themselves only where the row says for sure that a person
+was removed there. A row that is just blank next to such a text proves nothing:
+another program may have written a customer down with a full name and no more.
+Adminium never changes such a row by itself.
+
+It lists them under **Privacy → A person's data → Texts that may be left from
+removed people**, each text as it stands and as it would be. The list is there
+only while there is something to decide. Whoever may erase people chooses rows
+and says one of two things:
+
+- **Empty the chosen texts**: they are worked out again from what is left on the
+  row, and the old text goes from the activity log. This can't be undone.
+- **They are right**: the rows stay as they are and go off the list.
+
+A row on hold, or whose person has a name again, is not shown and never changed.
+The list holds up to 500 rows for each database and shows 50 at a time. If more
+were found, look for the rest in the table itself: filter for rows whose name and
+address are empty while the worked-out text is not, and clear them there.
+
+A database that is read-only or paused, or whose app is not fully installed, is
+left alone until that has changed. A row the database refuses to change is tried
+five times, then listed too.
 
 ## How long we keep things
 
