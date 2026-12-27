@@ -111,7 +111,7 @@ afterEach(async () => {
 const rows = (): Row[] => raw.prepare('SELECT id, qty, price, total, status, shipped FROM orders ORDER BY id').all() as Row[];
 
 describe('with no hooks', () => {
-  it('sends the same statements as before, and nothing more', async () => {
+  it('reads the row it changes or deletes, the changed one once more, and sends nothing else', async () => {
     const writes = createWriteService();
     expect(writes.hooks).toBe(NO_RECORD_HOOKS);
 
@@ -124,13 +124,14 @@ describe('with no hooks', () => {
     const outcome = await writes.update({ target, pk: { id: 1 }, values: { qty: 3 }, before, context, announce: async () => {} });
     expect(outcome).toMatchObject({ count: 1, after: { qty: 3 }, before });
     expect(sink.queries).toEqual([
+      'select * from "main"."orders" where "id" = ?',
       'update "main"."orders" set "qty" = ? where "id" = ?',
       'select * from "main"."orders" where "id" = ?',
     ]);
 
     sink.queries.length = 0;
     await writes.delete({ target, pk: { id: 2 }, before: created, context, announce: async () => {} });
-    expect(sink.queries).toEqual(['delete from "main"."orders" where "id" = ?']);
+    expect(sink.queries).toEqual(['select * from "main"."orders" where "id" = ?', 'delete from "main"."orders" where "id" = ?']);
 
     sink.queries.length = 0;
     const prepared = await writes.beforeEach('update', target, context, [{ match: { id: 1 }, values: { qty: 4 } }]);
@@ -378,16 +379,18 @@ describe('with hooks', () => {
     const before = rows()[0] as Row;
     await writes.update({ target, pk: { id: 1 }, values: { status: 'paid' }, before, context, announce: async () => {} });
     expect(events).toHaveLength(1);
-    expect(events[0]?.before).toBe(before);
+    // As this save found it, not as its caller read it.
+    expect(events[0]?.before).toMatchObject(before);
     expect(events[0]?.record).toMatchObject({ id: 1, status: 'paid' });
   });
 
-  it('asks before reading or copying anything', async () => {
+  it('reads and copies nothing for a hook that wants nothing', async () => {
     const hooks = fakeHooks({ wants: () => false });
     const writes = createWriteService({ hooks: () => hooks });
     await writes.update({ target, pk: { id: 1 }, values: { qty: 5 }, context, announce: async () => {} });
     expect(hooks.seen).toEqual([]);
-    expect(sink.queries.filter((sql) => sql.startsWith('select'))).toHaveLength(1);
+    // The row as the change found it and as it left it: what every save reads.
+    expect(sink.queries.filter((sql) => sql.startsWith('select'))).toHaveLength(2);
   });
 
   it('prepares several rows before any is written, and follows them after', async () => {
