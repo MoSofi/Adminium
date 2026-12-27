@@ -169,6 +169,13 @@
   color: var(--danger);
 }
 
+/* On a site the lines at its foot stand on the site's own ground, in its own words' colour: the page's grey is unreadable on a dark one. */
+.site-root .x-vc-foot,
+.site-root .x-vc-said,
+.site-root .x-vc-failed {
+  color: var(--site-fg-muted);
+}
+
 .x-vc-scrim {
   position: fixed;
   inset: 0;
