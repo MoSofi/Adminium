@@ -667,6 +667,10 @@ describe('the table check', () => {
     expect(visits.textContent).toContain('tip');
     // The column count and the column list come from the same place.
     expect(screen.getByTestId('check-table-clinicians').textContent).toContain('2 columns');
+    // A long name goes on in the next line after an underscore, never into the count beside it.
+    const real = within(visits).getByText('clinic_visits');
+    expect(real.querySelectorAll('wbr')).toHaveLength(1);
+    expect(real.className).toContain('overflow-wrap:anywhere');
   });
 
   it('says a column is made one of a kind, alone or for one parent row', async () => {

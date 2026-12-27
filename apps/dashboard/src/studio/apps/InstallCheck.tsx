@@ -32,7 +32,7 @@
  *  "Use {app}'s menu" (recommended) or "Keep a separate menu" — and a shared
  *  table's badge names the other app.
  */
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Badge, Button, MonoText, RadioCard, RadioGroup, Spinner } from '@adminium/ui';
 import {
   Ban,
@@ -233,6 +233,20 @@ export function TableCheck(props: TableCheckProps) {
   );
 }
 
+/** A table's name that may go on in the next line after an underscore, where a phone has no room for it beside its columns. */
+function breakable(name: string): ReactNode {
+  return name.split('_').map((part, at) => (
+    <Fragment key={at}>
+      {at === 0 ? null : (
+        <>
+          _<wbr />
+        </>
+      )}
+      {part}
+    </Fragment>
+  ));
+}
+
 function TableRow({ table, ...props }: TableCheckProps & { table: PlannedAppTable }) {
   const expanded = props.open[table.ref] === true;
   const undecided = table.action === 'undecided';
@@ -270,8 +284,8 @@ function TableRow({ table, ...props }: TableCheckProps & { table: PlannedAppTabl
       >
         <Table2 aria-hidden className="size-4 shrink-0 text-fg-subtle" />
         <span className="min-w-[130px] flex-1">
-          <span className="block text-[13px] font-bold leading-[normal] tracking-[-0.01em]">{table.ref}</span>
-          <MonoText className="mt-0.5 block text-[11.5px] leading-[normal] text-fg-muted">{table.table}</MonoText>
+          <span className="block text-[13px] font-bold leading-[normal] tracking-[-0.01em] [overflow-wrap:anywhere]">{breakable(table.ref)}</span>
+          <MonoText className="mt-0.5 block text-[11.5px] leading-[normal] text-fg-muted [overflow-wrap:anywhere]">{breakable(table.table)}</MonoText>
         </span>
         <MonoText className="shrink-0 text-[11.5px] leading-[normal] text-fg-subtle">
           {t('studio:hostedApps.install.check.columns', '{count, plural, one {# column} other {# columns}}', { count: table.columns.length })}

@@ -506,7 +506,7 @@ function TableRow({
     <div data-part="include-table" className="flex flex-col gap-[9px] border-t border-border px-5 py-[13px]">
       <div className="flex flex-wrap items-center gap-3">
         <Checkbox id={control} checked={included} onCheckedChange={(next) => onTick(next === true)} />
-        <label htmlFor={control} className="min-w-[140px] flex-1 font-mono text-[13px] font-semibold">
+        <label htmlFor={control} className="min-w-[140px] flex-1 font-mono text-[13px] font-semibold [overflow-wrap:anywhere]">
           {table.name}
         </label>
         <span className="text-[12.5px] text-fg-subtle">
