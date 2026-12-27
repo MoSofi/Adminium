@@ -81,7 +81,7 @@ const RAW: unknown = [
       ],
     },
     changes: [
-      { tag: 'Fixed', text: 'A refund could start by itself although none was due, when somebody saved a record at the same moment another person cancelled it, or put it on hold and cancelled it. The save took the cancellation for its own. Now each save goes only by what it did itself.' },
+      { tag: 'Fixed', text: 'A refund could start by itself although none was due, when somebody saved a record at the same moment another person cancelled it, or put it on hold and cancelled it. The save took the cancellation for its own. A cancellation that should have waited for somebody who may refund could be refunded in the same way. Now each save goes only by what it did itself.' },
       { tag: 'Fixed', text: 'The thank-you page after an online payment could show the right amount in the wrong currency. The payment itself was right.' },
       { tag: 'Fixed', text: 'Invoices, receipts and statements are in the currency the record is paid in. Where none is known they show plain numbers, never dollars by guess, and Adminium tells you where to set one.' },
       { tag: 'Fixed', text: 'A price that depends on a number, such as from 10 pieces, is picked by the number as it is saved, also when two people save at once.' },
