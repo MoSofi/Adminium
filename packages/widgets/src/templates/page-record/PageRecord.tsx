@@ -4,8 +4,6 @@ import {
   Button,
   ConfirmModal,
   EmptyState,
-  KeyValueList,
-  KeyValueRow,
   MonoText,
   Spinner,
   Tabs,
@@ -27,6 +25,7 @@ import type { ColumnFacts, ListOptionsResolver } from '../page-crud/field-mappin
 import type { CrudFormConfig, FormColumnFact, FormRelationFact } from '../../page-config/index.js';
 import { editableColumnsOf, editFormDocumentOf, listedChildFacts, readRecordLinks, readChildFacts, readRelations, useEditChildren, type RecordLinks } from '../page-crud/edit-form.js';
 import type { ChildFacts, ChildRow, StateMovesFact } from '../page-crud/RecordForm.js';
+import { DeleteConsequences } from '../page-crud/DeleteConsequences.js';
 import { DELETE_REASON_MAX, isDeletePreview } from '../page-crud/crud-api.js';
 import type { PageCrudFiles } from '../page-crud/PageCrud.js';
 import type { ResolvedFile } from '../../families/tables/cells.js';
@@ -1699,19 +1698,7 @@ function PageRecordPage({
             ) : deleteTarget.references.length === 0 ? (
               t('ui:templates.crud.deleteNoReferences', 'This row has no inbound references.')
             ) : (
-              <div className="flex flex-col gap-2">
-                <span>{t('ui:templates.crud.deleteConsequencesIntro', 'Deleting this row also affects:')}</span>
-                <KeyValueList data-part="delete-consequences">
-                  {deleteTarget.references.map((reference) => (
-                    <KeyValueRow key={reference.relationId} label={`${reference.table}.${reference.column}`} mono>
-                      {t('ui:templates.crud.referenceRows', '{count, plural, one {{n} row} other {{n} rows}}', {
-                        count: reference.count,
-                        n: String(reference.count),
-                      })}
-                    </KeyValueRow>
-                  ))}
-                </KeyValueList>
-              </div>
+              <DeleteConsequences references={deleteTarget.references} />
             )
           }
           confirmWord={displayValueOf(columns, record)}

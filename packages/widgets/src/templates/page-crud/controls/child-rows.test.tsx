@@ -216,3 +216,49 @@ describe('the line-items repeater', () => {
     expect(screen.queryByTestId('child-rows')).toBeNull();
   });
 });
+
+describe('a line that names a row of another table', () => {
+  const ITEMS = [{ value: '1', label: 'Cable' }, { value: '2', label: 'Lamp' }];
+  const facts: Record<string, ChildFacts> = {
+    [RELATION]: {
+      ...CHILD_FACTS[RELATION]!,
+      columns: [
+        LINE_COLUMNS[0]!,
+        spec({ name: 'item_id', label: 'Item', logicalType: 'integer', fk: { table: 'main.items', column: 'id', display: 'name', label: 'Items' } }),
+        LINE_COLUMNS[2]!,
+      ],
+    },
+  };
+  const document = {
+    ...DOCUMENT,
+    sections: [{ id: 'main', columns: 1, fields: [{ column: 'who' }, { relation: RELATION, control: 'child-rows', columns: [{ column: 'item_id' }, { column: 'qty' }] }] }],
+  } as CrudFormConfig;
+  const makeLookup = () =>
+    vi.fn(async (_fk: unknown, query: string, fields?: { where?: { value: unknown } }) =>
+      ITEMS.filter((one) => (fields?.where === undefined ? one.label.toLowerCase().includes(query.toLowerCase()) : one.value === String(fields.where.value))),
+    );
+
+  it('is chosen by its name, and saved by its key', async () => {
+    const lookup = makeLookup();
+    const { onSubmit, user } = renderForm({ childFacts: facts, document, lookup });
+    await user.type(screen.getByLabelText(/^Customer/), 'Initech');
+    await user.click(screen.getByTestId('child-add'));
+    await user.click(screen.getByRole('combobox', { name: 'Item 1' }));
+    await user.click(await screen.findByRole('option', { name: /Lamp/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(JSON.stringify(onSubmit.mock.calls[0])).toContain('"item_id":"2"');
+  });
+
+  it('reads the names of the lines there are, and asks for the first choices once', async () => {
+    const lookup = makeLookup();
+    renderForm({ childFacts: facts, document, lookup, mode: 'edit', initialValues: { id: 7, who: 'Initech' }, initialChildren: { [RELATION]: [{ key: { id: 1 }, values: { item_id: 1, qty: 3 } }, { key: { id: 2 }, values: { item_id: 2, qty: 1 } }, { key: { id: 3 }, values: { item_id: 1, qty: 2 } }] } });
+    await waitFor(() => expect(screen.getAllByRole('combobox').map((one) => (one as HTMLInputElement).value)).toEqual(['Cable', 'Lamp', 'Cable']));
+    expect(lookup.mock.calls.filter(([, query, fields]) => query === '' && fields?.where === undefined)).toHaveLength(1);
+  });
+
+  it('is typed by its key where nothing can be looked up', () => {
+    renderForm({ childFacts: facts, document, mode: 'edit', initialValues: { id: 7, who: 'Initech' }, initialChildren: { [RELATION]: [{ key: { id: 1 }, values: { item_id: 1, qty: 3 } }] } });
+    expect((screen.getByLabelText('Item 1') as HTMLInputElement).value).toBe('1');
+  });
+});

@@ -880,6 +880,7 @@ export function RecordForm({
             rows={children[relationId] ?? []}
             onChange={(rows) => setChildren((current) => ({ ...current, [relationId]: rows }))}
             label={relationField.label ?? fact.label}
+            {...(lookup === undefined ? {} : { lookup })}
             {...(currency === undefined ? {} : { currency })}
             {...(locale === undefined ? {} : { locale })}
           />

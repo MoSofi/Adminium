@@ -37,6 +37,7 @@ import type {
 } from '../../../page-config/index.js';
 import type { GridColumnSpec } from '../../../families/tables/column-spec.js';
 import { CONTROL_COMPONENTS } from './index.js';
+import type { CrudApi, CrudLookupOption } from '../crud-api.js';
 import { controlForColumn, type ColumnFacts } from '../field-mapping.js';
 import type { ControlOption } from './types.js';
 
@@ -57,6 +58,8 @@ export interface ChildRowsControlProps {
   disabled?: boolean | undefined;
   currency?: string | undefined;
   locale?: string | undefined;
+  /** Reference lookups, as the form's own fields have them; absent ⇒ a line's link is typed by its key. */
+  lookup?: CrudApi['lookup'] | undefined;
 }
 
 export function ChildRowsControl({
@@ -69,8 +72,10 @@ export function ChildRowsControl({
   disabled,
   currency,
   locale,
+  lookup,
 }: ChildRowsControlProps) {
   const t = useMaybeT();
+  const lookupOnce = useSharedLookup(lookup);
   const byName = useMemo(() => new Map(columns.map((column) => [column.name, column])), [columns]);
   const specs: CrudFormChildColumn[] = field.columns ?? [];
   const totals: CrudFormChildTotals | undefined = field.totals;
@@ -166,6 +171,7 @@ export function ChildRowsControl({
                   mode="create"
                   aria-label={`${spec.label ?? column.label ?? spec.column} ${String(index + 1)}`}
                   {...(disabled === true ? { disabled: true } : {})}
+                  {...(lookupOnce === undefined ? {} : { lookup: lookupOnce })}
                   {...(currency === undefined ? {} : { currency })}
                   {...(locale === undefined ? {} : { locale })}
                 />
@@ -221,6 +227,28 @@ export function ChildRowsControl({
       </div>
     </div>
   );
+}
+
+/**
+ * Every line's picker opens with the same first choices, and lines that name
+ * the same row ask for the same name: asked once for all of them. What
+ * somebody types is asked each time.
+ */
+function useSharedLookup(lookup: CrudApi['lookup']): CrudApi['lookup'] {
+  return useMemo(() => {
+    if (lookup === undefined) return undefined;
+    const asked = new Map<string, Promise<CrudLookupOption[]>>();
+    return (fk, query, fields) => {
+      if (query !== '') return lookup(fk, query, fields);
+      const key = JSON.stringify([fk, fields]);
+      const before = asked.get(key);
+      if (before !== undefined) return before;
+      const answer = lookup(fk, query, fields);
+      asked.set(key, answer);
+      answer.catch(() => asked.delete(key));
+      return answer;
+    };
+  }, [lookup]);
 }
 
 /** A child column's own answers — its enum, which is all a line needs. */
