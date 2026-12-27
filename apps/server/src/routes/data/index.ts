@@ -1258,13 +1258,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       (tableRulesFor({ view: ctx.view, table: child.child })?.rollupsInto ?? []).some((rollup) => rollup.parent !== ctx.table.id);
 
     /** The child rows a save writes, for the rows they feed to be held in their place (`RowsBelow`): those there now, and those sent. */
-    const belowOf = (ctx: DataContext, children: readonly RequestedChildren[], record: Row | null): RowsBelow[] =>
-      children.map((requested) => ({
+    const belowOf = (ctx: DataContext, children: readonly RequestedChildren[], record: Row | null, seen?: readonly (Row[] | undefined)[]): RowsBelow[] =>
+      children.map((requested, i) => ({
         target: childTargetOf(ctx, requested.child, ctx.db),
         rows: async (db) => {
           const { child, carry } = requested;
           const parentKey = record?.[child.parentKeyColumn];
-          const there = record === null ? [] : carry === undefined ? await currentChildren(db, child, parentKey, ctx.rows) : await carriedRows(db, child, parentKey, carry);
+          const there = record === null ? [] : (seen?.[i] ?? (carry === undefined ? await currentChildren(db, child, parentKey, ctx.rows) : await carriedRows(db, child, parentKey, carry)));
           const own = record === null ? {} : { [child.foreignColumn]: parentKey };
           return [...there.map((stored) => ({ stored })), ...(carry === undefined ? requested.rows.map((row) => ({ values: { ...own, ...row.values } })) : there.map(() => ({ values: { ...own, [carry.column]: carry.to } })))];
         },
@@ -4600,7 +4600,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       let stood = before;
       const after = await writes.transaction(ctx.target, [], async (trx) => {
         const tdb = trx as unknown as Kysely<SourceDatabase>;
-        await writes.holdAbove({ ...ctx.target, db: tdb }, [{ pk, values: prepared.values }], context, belowOf(ctx, children, before));
+        // Its rows as they are before this save waits for anybody: one that another save moves or takes away meanwhile is
+        // then found gone when its turn comes, never taken for a new one. (A hand-over's rows are those the record has by then.)
+        const seen: (Row[] | undefined)[] = [];
+        for (const { child, carry } of children) seen.push(carry === undefined ? await currentChildren(tdb, child, before[child.parentKeyColumn], ctx.rows) : undefined);
+        await writes.holdAbove({ ...ctx.target, db: tdb }, [{ pk, values: prepared.values }], context, belowOf(ctx, children, before, seen));
         let at = pk;
         if (Object.keys(prepared.values).length > 0) {
           let count = 0;
@@ -4630,12 +4634,15 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         for (const requested of links) {
           written.push(await applyLinks(ctx, tdb, requested, row[requested.link.ownKeyColumn], context));
         }
-        for (const requested of children) {
+        for (const [i, requested] of children.entries()) {
+          const { parentKeyColumn } = requested.child;
           // The DIFF is taken inside the transaction, against the rows that
           // are really there — the same rule links follow, for the same
           // reason: what was there when the dialog opened is not evidence.
           childWrites.push(
-            await applyChildren(ctx, tdb, requested, row[requested.child.parentKeyColumn], context, {
+            await applyChildren(ctx, tdb, requested, row[parentKeyColumn], context, {
+              // (A save that changes what its rows point at reads them again: they followed.)
+              existing: sameValue(row[parentKeyColumn], before[parentKeyColumn]) ? seen[i] : undefined,
               events: childEvents,
               effects: effected,
               carried: childCarried,

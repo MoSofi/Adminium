@@ -2369,9 +2369,9 @@ export interface RecordWriteService {
   /**
    * The rows above `rows`, held on the transaction's handle (`target.db`)
    * before any of them is written: a write that settles inside
-   * {@link transaction} calls it first, before anything else is read or
-   * done, as {@link inBatch} does itself: lost to another save there, the
-   * whole transaction begins again.
+   * {@link transaction} calls it before it holds or writes anything, as
+   * {@link inBatch} does itself: lost to another save there, the whole
+   * transaction begins again.
    * The rows below a record held already are asked for by their own table
    * once more, before the first of them is written: the rest is held then.
    */
