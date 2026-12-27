@@ -171,6 +171,10 @@ where the withdrawal works out its own sum. It needs Adminium 0.4.16.
 - Each payment is refunded by itself once. If the record moves back and is cancelled again, what is
   still due then is marked for a person.
 - If the column is missing from the record, all of the payment is marked "Refund owed".
+- A refund is written down in the save that starts it, so a server that stops right after it still sees
+  to it. One case is left: a save that moves a cancelled record back and cancels it again, and is then
+  taken back itself, can take that note along while the server is stopped. Look at the record's
+  Payment panel after such a stop.
 
 To keep the late flag for a customer's cancel only, use `states.late` with a `where` on who
 cancelled, not `booking.cancel.flag`, which is set whoever writes.

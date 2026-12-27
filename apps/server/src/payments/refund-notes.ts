@@ -15,6 +15,10 @@
  *    marks it for a person (`refund-moves.ts`). One still there later is a
  *    server that stopped, and is picked up.
  *
+ * One case is left open: the server stopped before the step, and a save that
+ * moved the record back and on again is rolled back. The note it wrote over the
+ * first one's says a move that was never made, and goes with it.
+ *
  * It is judged by the row as the save holds it (`InSave.asRead`). A change of
  * state that gives nothing back is not written down, and takes away what a save
  * that was never kept left there. What was read for it here is handed to the
@@ -101,8 +105,8 @@ export interface MoveTarget {
 }
 
 /** What a change of a record does in its own save, for a payable whose moves give money back; null for any other change. */
-export function refundNoteOf(meta: MetaDb): (target: MoveTarget, context: WriteContext, stored: Row, values: Row) => Promise<InSave | null> {
-  return async (target, context, stored, values) => {
+export function refundNoteOf(meta: MetaDb): (target: MoveTarget, context: WriteContext, stored: Row, values: Row, effect?: boolean) => Promise<InSave | null> {
+  return async (target, context, stored, values, effect = false) => {
     const { connectionId, table } = target;
     const sets = (column: string): boolean => Object.prototype.hasOwnProperty.call(values, column);
     const profiles = PROFILES.get(meta.db)?.get(connectionId) ?? (await payableProfilesRepo(meta).list(connectionId));
@@ -126,7 +130,7 @@ export function refundNoteOf(meta: MetaDb): (target: MoveTarget, context: WriteC
       }
       // What it is judged by besides: read of the same row, or written by this save.
       for (const column of [amount?.column, before?.column]) if (column !== undefined && !sets(column) && table.columns.has(column)) asRead[column] = row[column] ?? null;
-      return { asRead, run: (db, written) => orRefused(status, () => writeDown(meta, { target, context, profile, move, of, from, to }, db, { ...row, ...written })), anew };
+      return { asRead, run: (db, written) => orRefused(status, () => writeDown(meta, { target, context, profile, move, of, from, to, effect }, db, { ...row, ...written })), anew };
     };
     return anew(stored);
   };
@@ -151,11 +155,13 @@ interface MoveMade {
   of: RefundNoteOf;
   from: string;
   to: string;
+  /** Another row's move made it, and may be one the sum adds up. */
+  effect: boolean;
 }
 
 /** Writes a move down that gives money back. One that does not takes away what lies there of an earlier one that was never kept: the record would be taken to have made that. */
 async function writeDown(meta: MetaDb, made: MoveMade, db: Parameters<NonNullable<InSave['run']>>[0], after: Row): Promise<void> {
-  const { target, context, profile, move, of, from, to } = made;
+  const { target, context, profile, move, of, from, to, effect } = made;
   const mapping = profile.mapping!;
   const on = mapping.refundOn!;
   const at = Date.now();
@@ -167,7 +173,8 @@ async function writeDown(meta: MetaDb, made: MoveMade, db: Parameters<NonNullabl
   const owing = online.some((one) => mayOwe(one) || onItsWay(one));
   const empty = sum !== undefined && sumToGive(sum, mapping.amount.unit, FINEST) === null;
   // The further rows of the save are settled after this statement: what the sum hangs on may read otherwise by its end.
-  const later = empty && owing && settledLater(target, amount!.column);
+  // The row that moved this one is always such a row: even a sum there is now may not be the one it ends with.
+  const later = (empty || effect) && owing && amount !== undefined && settledLater(target, amount.column);
   if (amount === undefined ? !owing : empty && !later) {
     // With nothing paid online, one that lies there has nothing to give either.
     if (owing) await notes.takeUnmade(of, from);

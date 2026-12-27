@@ -193,7 +193,7 @@ import type { ResolvedColumn, ResolvedTable, SnapshotView } from './identifiers.
 import type { Row } from './mask.js';
 import { defaultPlaces, type Places } from '../geo/places.js';
 import { areaValueOf, placeValueOf } from '../geo/values.js';
-import { fetchByPk } from './records.js';
+import { fetchByPk, pkLabel } from './records.js';
 import { venueLocalValue } from './venue-time.js';
 import { priceValues, repricedBy } from './per-night.js';
 import type { AddressProofs } from './guardian-address.js';
@@ -683,6 +683,7 @@ export async function updateRows(
       const raised = await raisedRevision(tx, table, values, match, set);
       let count = await statement(tx, raised, besides?.asRead);
       let run = besides?.run ?? null;
+      if (besides !== undefined) besides.stood = undefined;
       // Not as it was judged: held, read again, and judged by what it holds now.
       if (count === 0 && besides !== undefined) {
         const again = async (held: Db): Promise<number> => {
@@ -690,6 +691,7 @@ export async function updateRows(
           if (stood === undefined) return 0;
           run = besides.anew(stood)?.run ?? null;
           const made = await statement(held, raised);
+          if (made > 0) besides.stood = stood;
           if (made > 0 && run !== null) await run(held, values);
           return made;
         };
@@ -2404,6 +2406,8 @@ const asideOf =
     if (all === undefined) ASIDE.set(context, [moved]);
     else all.push(moved);
   };
+/** The rows each write's moves moved whose own totals the write may still settle: `after` is read again once it has. */
+const EFFECTED = new WeakMap<WriteContext, { table: ResolvedTable; effect: EffectWritten }[]>();
 const settledBy = (context: WriteContext): SettledMove[] => {
   let moves = SETTLED.get(context);
   if (moves === undefined) {
@@ -2622,7 +2626,7 @@ export interface WriteServiceOptions {
    */
   paymentRows?: ((target: Pick<WriteTarget, 'connectionId' | 'view' | 'table'>) => Promise<PaymentRowRule | null>) | undefined;
   /** What a change of a paid record does in its own save: a move that gives money back is written down before it is kept. Null for any other change. */
-  refundNote?: ((target: Pick<WriteTarget, 'connectionId' | 'view' | 'table'>, context: WriteContext, stored: Row, values: Row) => Promise<InSave | null>) | undefined;
+  refundNote?: ((target: Pick<WriteTarget, 'connectionId' | 'view' | 'table'>, context: WriteContext, stored: Row, values: Row, effect?: boolean) => Promise<InSave | null>) | undefined;
   /**
    * Whether a payment for one row is on its way now — the service processing
    * it, or Adminium writing it down (`payments/in-flight.ts`): what a move
@@ -3822,9 +3826,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     values: CheckedRow,
     stored: Row | null,
     clock: WriteClock,
+    /** A move another row's move makes: what this row adds up may be settled after it. */
+    effect = false,
   ): Promise<CheckedRow> {
     const out = await carryRules(rules, action, target, context, values, stored, clock);
-    const besides = action !== 'update' || stored === null || opts.refundNote === undefined ? null : await opts.refundNote(target, context, stored, out);
+    const besides = action !== 'update' || stored === null || opts.refundNote === undefined ? null : await opts.refundNote(target, context, stored, out, effect);
     return besides === null ? out : brand(attachInSave(out, besides));
   }
 
@@ -3910,7 +3916,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     values = await daysAfterFormulas(rules, 'update', moved, declared, values, before, clock, zone);
     // …judged again on the row as it will be written: a point may be reached by what the move stamps or works out, not by the state alone.
     await refuseBatch({ target: { ...moved, db }, rules, action: 'update', context: { ...context, origin: context.origin === 'import' ? 'bulk' : context.origin }, rows: [{ values, record: before }], effect: moved.table.name });
-    const checked = await carry(rules, 'update', moved, declared, await checkAllOrThrow(rules, 'update', moved, declared, values, before, undefined), before, clock);
+    const checked = await carry(rules, 'update', moved, declared, await checkAllOrThrow(rules, 'update', moved, declared, values, before, undefined), before, clock, true);
     // The listing rule: no person door judged this row, whoever's write moved it (an undo puts history back).
     if (opts.listings !== undefined && context.origin !== 'undo') await opts.listings({ ...moved, db }, values, before);
     return { target: { ...moved, timezone: zone ?? moved.timezone }, rules, pk, before, checked };
@@ -4213,7 +4219,19 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (sealing !== undefined) await sealRows(db, within.table, row.one.pk, sealing, writeSeals);
       row.after = (await fetchByPk(db, within.table, row.one.pk)) ?? null;
     }
-    return written.map((row) => ({ table, pk: row.one.pk, before: row.one.before, after: row.after }));
+    const effects = written.map((row): EffectWritten => ({ table, pk: row.one.pk, before: row.one.before, after: row.after }));
+    // The row that moved it may be one its totals add up, and is settled only after this.
+    if (keepsOwnTotals(rules)) EFFECTED.set(context, [...(EFFECTED.get(context) ?? []), ...effects.map((effect) => ({ table: within.table, effect }))]);
+    return effects;
+  }
+
+  /** The rows the write's moves moved too, as its settles left them: whoever hears of one is told the totals it ended with. */
+  async function effectsAgain(db: Db, context: WriteContext | undefined): Promise<void> {
+    const all = context === undefined ? undefined : EFFECTED.get(context);
+    if (all === undefined) return;
+    // A row moved twice ends as its last move left it.
+    const last = new Map(all.map((one) => [`${one.effect.table}|${pkLabel(one.table, one.effect.pk)}`, one]));
+    for (const { table, effect } of last.values()) effect.after = (await fetchByPk(db, table, effect.pk)) ?? effect.after;
   }
 
   /**
@@ -4891,7 +4909,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const by = settleOpts?.context === undefined ? undefined : { context: settleOpts.context, clock: writeClock(settleOpts.context), quote: settleOpts.quote };
     const currency = currencyFor(target);
     const sides = rows.map((row) => (action === 'delete' ? { record: null, before: row.record } : { record: row.record, before: row.before }));
-    const run = async (db: Db): Promise<void> => {
+    const settled = async (db: Db): Promise<void> => {
       const within = { ...target, db };
       if (holdsParent(rules)) await holdParents(rules, within, sides, currency);
       if (following) {
@@ -4912,6 +4930,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // add up the rows as they were before that save. A caller's transaction wrote the row, and holds it.
       if (!inTransaction(target.db)) await holdChainWith(db, target.dialect, starts, NO_CURRENCY, false);
       await settleChain(db, target.dialect, starts, currency);
+    };
+    const run = async (db: Db): Promise<void> => {
+      await settled(db);
+      await effectsAgain(db, settleOpts?.context);
     };
     if (inTransaction(target.db)) return run(target.db);
     // The rows are kept already, so a total lost to a race for its row is added up again, never left as it was.
@@ -5929,6 +5951,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // SEAL again over the row's own totals, once they are added up.
         const sealing = sealsOf(checked);
         if (sealing !== undefined && keepsOwnTotals(rules)) await sealRows(db, target.table, pkOf(target.table, out.row), sealing, writeSeals);
+        await effectsAgain(db, context);
         // The row as its own totals left it: the INSERT returned it before they were added up.
         // …or as an amount decided for it left it.
         // …or as the price left it.
@@ -6573,6 +6596,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const left = await rowsAgain(trx, moved.map((row) => ({ of: row, table: row.target.table, row: written.get(row)! })));
         const rows: TreeWritten[] = everyRow.map((row) => ({ node: row.node, record: left.get(row) ?? written.get(row)! }));
         // The parents outside the tree its rows moved as they were made (`moveOnCreate`), for the caller to announce.
+        await effectsAgain(trx, context);
         const effects = [...preparedOf.values()].flatMap((checked) => guardOf(checked)?.effected ?? []);
         const outcome: TreeOutcome = { mode, root: rows[0]!.record, rows, capacity, replayed: false, ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }), ...(effects.length === 0 ? {} : { effects }) };
         // 11. The price the caller expected (a save only), then 12: commit — or a quote rolled back.
@@ -6959,6 +6983,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           // A quote ends here: nothing it wrote is kept.
           if (dry) throw new UpdateQuoted(after, changed);
         }
+        if (changed > 0) await effectsAgain(db, context);
         return changed;
       };
       // A page published at an address: written under that address's lock, judged again there (`landing/seal.ts`).
@@ -7042,6 +7067,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
       if (count === 0 && input.skipIfNone === true) return { before, after: null, values, count };
       const after = (await fetchByPk(target.db, target.table, pk)) ?? null;
+      if (count > 0) leftFrom(after, checkedValues);
       (leaveAfter as (() => void) | null)?.();
       const effects = guardOf(checkedValues)?.effected;
       const outcome: UpdateOutcome = { before, after, values, count, ...(effects === undefined || effects.length === 0 ? {} : { effects }), ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
