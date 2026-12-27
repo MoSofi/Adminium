@@ -60,7 +60,10 @@ export default {
       "unreadableTitle": "Ein Kalender von {person} kann nicht mehr gelesen werden",
       "unreadableBody": "Er wurde gelöscht oder wird nicht mehr geteilt. Deshalb zählt er nicht mehr als belegt und blockiert die Zeiten von {person} nicht mehr. Die anderen Kalender tun das weiterhin.",
       "namesLeftTitle": "Im Kalender von {person} steht möglicherweise noch der Name eines Kunden",
-      "namesLeftBody": "Einige Termine im Kalender {calendar} konnten nicht entfernt werden, bevor diese Verbindung endete. Bitte {person}, sie dort zu löschen."
+      "namesLeftBody": "Einige Termine im Kalender {calendar} konnten nicht entfernt werden, bevor diese Verbindung endete. Bitte {person}, sie dort zu löschen.",
+      "accessTitle": "Beenden Sie den Zugriff bei {provider} selbst",
+      "accessBody": "Die Verbindung von {account} ist hier gelöscht, aber {provider} hat nicht bestätigt, dass der Zugriff beendet ist. Melden Sie sich dort an, öffnen Sie die Liste der verbundenen Apps und entfernen Sie diese App.",
+      "accessBodyAt": "Die Verbindung von {account} ist hier gelöscht, aber {provider} hat nicht bestätigt, dass der Zugriff beendet ist. Melden Sie sich unter {url} an und entfernen Sie diese App dort."
     }
   },
   "answers": {
@@ -77,6 +80,7 @@ export default {
       "holdSetup": "Der Buchhaltungsdienst hat die App dieses Servers abgelehnt. Prüfen Sie Client-ID und Geheimnis in der Anleitung.",
       "holdPermission": "Die Anmeldung hat in Ihrer Buchhaltung nicht mehr die nötigen Rechte. Geben Sie sie dort zurück, oder melden Sie sich mit einem anderen Konto an.",
       "holdCompany": "Das angemeldete Konto erreicht diese Firma nicht. Melden Sie sich mit einem an, das sie erreicht. An eine andere Firma wird nichts gesendet.",
+      "holdSetting": "Zuerst muss in Ihrem Buchhaltungsdienst eine Einstellung geändert werden. Welche, steht auf den Buchhaltungsseiten. Was wartet, geht danach von selbst.",
       "holdSwitchedOff": "Das Buchhaltungs-Add-on ist ausgeschaltet. Was wartet, bleibt erhalten, bis es wieder an ist.",
       "holdCopied": "Das sieht nach einer Kopie des verbundenen Servers aus. Nur einer von beiden darf senden. Öffnen Sie die Buchhaltung und sagen Sie, welcher.",
       "holdRestored": "Eine Sicherung wurde zurückgespielt. Sehen Sie durch, was wartet, bevor wieder etwas gesendet wird.",

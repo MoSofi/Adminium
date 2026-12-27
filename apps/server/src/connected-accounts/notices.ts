@@ -18,7 +18,7 @@ import { ACCOUNT_CONNECTED_TEMPLATE_KEY, CONNECT_LINK_TEMPLATE_KEY, enqueueEmail
 import { recipientLocale, translatorFor } from '../i18n/server-i18n.js';
 import { notify, type NotificationPublisher } from '../notifications/notify.js';
 
-export const ACCOUNT_NOTICE_KINDS = ['accounts.connected', 'accounts.setup-refused', 'accounts.secret-ending', 'calendar.clash', 'calendar.stale-dropped', 'calendar.removed', 'calendar.remade', 'calendar.push-silent', 'calendar.unreadable', 'calendar.names-left'] as const;
+export const ACCOUNT_NOTICE_KINDS = ['accounts.connected', 'accounts.setup-refused', 'accounts.secret-ending', 'accounts.access-stands', 'calendar.clash', 'calendar.stale-dropped', 'calendar.removed', 'calendar.remade', 'calendar.push-silent', 'calendar.unreadable', 'calendar.names-left'] as const;
 export type AccountNoticeKind = (typeof ACCOUNT_NOTICE_KINDS)[number];
 
 export interface AccountNoticeDeps {
@@ -101,6 +101,18 @@ export function tellSecretEnding(deps: AccountNoticeDeps, input: { appKey: strin
     title: { key: 'secretEndingTitle', fallback: 'The {provider} client secret ends on {date}' },
     body: { key: 'secretEndingBody', fallback: 'Make a new client secret and paste it into the setup guide before that day, or every {provider} connection stops. Nobody needs to reconnect.' },
     values: { provider: input.provider, date: input.date },
+  });
+}
+
+/** The provider did not confirm that this server's access is over: only a person can end it, and only there. */
+export function tellAccessStands(deps: AccountNoticeDeps, input: { provider: string; account: string; url: string | null }): Promise<void> {
+  return tellAccountManagers(deps, null, 'accounts.access-stands', {
+    title: { key: 'accessTitle', fallback: 'End the access at {provider} yourself' },
+    body:
+      input.url === null
+        ? { key: 'accessBody', fallback: 'The connection of {account} is deleted here, but {provider} did not confirm that the access has ended. Sign in there, open the list of connected apps and remove this one.' }
+        : { key: 'accessBodyAt', fallback: 'The connection of {account} is deleted here, but {provider} did not confirm that the access has ended. Sign in at {url} and remove this app there.' },
+    values: { provider: input.provider, account: input.account, url: input.url ?? '' },
   });
 }
 

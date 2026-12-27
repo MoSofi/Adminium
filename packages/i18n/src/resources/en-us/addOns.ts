@@ -60,7 +60,10 @@ export default {
       "unreadableTitle": "A calendar of {person}’s can no longer be read",
       "unreadableBody": "It was deleted or is no longer shared, so it was taken off the calendars counted as busy and no longer blocks {person}’s slots. Their other calendars still do.",
       "namesLeftTitle": "{person}’s calendar may still show a customer’s name",
-      "namesLeftBody": "Some events in the {calendar} calendar could not be removed before this connection ended. Ask {person} to delete them there."
+      "namesLeftBody": "Some events in the {calendar} calendar could not be removed before this connection ended. Ask {person} to delete them there.",
+      "accessTitle": "End the access at {provider} yourself",
+      "accessBody": "The connection of {account} is deleted here, but {provider} did not confirm that the access has ended. Sign in there, open the list of connected apps and remove this one.",
+      "accessBodyAt": "The connection of {account} is deleted here, but {provider} did not confirm that the access has ended. Sign in at {url} and remove this app there."
     }
   },
   "answers": {
@@ -77,6 +80,7 @@ export default {
       "holdSetup": "The bookkeeping service refused this server’s app. Check the client ID and secret in the setup guide.",
       "holdPermission": "The sign-in no longer has the rights it needs in your books. Give them back there, or sign in with another account.",
       "holdCompany": "The account that is signed in cannot reach this company. Sign in with one that can. Nothing is sent to another company.",
+      "holdSetting": "A setting in your bookkeeping service has to be changed first. The accounting pages say which. What waits goes by itself after that.",
       "holdSwitchedOff": "The bookkeeping add-on is switched off. What waits is kept until it is on again.",
       "holdCopied": "This looks like a copy of the server that was connected. Only one of the two may send. Open the books and say which.",
       "holdRestored": "A backup was put back. Look through what waits before anything is sent again.",

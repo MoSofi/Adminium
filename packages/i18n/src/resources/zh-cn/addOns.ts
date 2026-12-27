@@ -60,7 +60,10 @@ export default {
       "unreadableTitle": "{person} 的一个日历已无法读取",
       "unreadableBody": "该日历已被删除或不再共享，因此已从计为忙碌的日历中移除，不再占用 {person} 的时段。其他日历仍会占用。",
       "namesLeftTitle": "{person} 的日历可能仍显示客户姓名",
-      "namesLeftBody": "在此连接结束前，未能从 {calendar} 日历中移除部分日程。请让 {person} 在该日历中删除它们。"
+      "namesLeftBody": "在此连接结束前，未能从 {calendar} 日历中移除部分日程。请让 {person} 在该日历中删除它们。",
+      "accessTitle": "请自行在 {provider} 结束访问权限",
+      "accessBody": "{account} 的连接已在此处删除，但 {provider} 没有确认访问权限已结束。请在那里登录，打开已连接应用的列表并移除此应用。",
+      "accessBodyAt": "{account} 的连接已在此处删除，但 {provider} 没有确认访问权限已结束。请在 {url} 登录并移除此应用。"
     }
   },
   "answers": {
@@ -77,6 +80,7 @@ export default {
       "holdSetup": "记账服务拒绝了此服务器的应用。请检查设置指南中的客户端 ID 和密钥。",
       "holdPermission": "该登录在您的账簿中不再拥有所需权限。请在那里重新授予，或使用其他账户登录。",
       "holdCompany": "当前登录的账户无法访问这家公司。请用可以访问的账户登录。不会向其他公司发送任何内容。",
+      "holdSetting": "需要先在您的记账服务中更改一项设置。记账页面会说明是哪一项。之后等待中的内容会自动发送。",
       "holdSwitchedOff": "记账插件已关闭。等待中的内容会保留，直到重新开启。",
       "holdCopied": "这看起来是已连接服务器的副本。两者中只有一个可以发送。请打开账簿并指明是哪一个。",
       "holdRestored": "已恢复备份。再次发送之前，请先检查等待中的内容。",

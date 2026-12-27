@@ -50,7 +50,10 @@
       "unreadableTitle": "Un agenda de {person} ne peut plus être lu",
       "unreadableBody": "Il a été supprimé ou n’est plus partagé. Il a donc été retiré des agendas comptés comme occupés et ne bloque plus les créneaux de {person}. Les autres agendas continuent de le faire.",
       "namesLeftTitle": "L’agenda de {person} peut encore afficher le nom d’un client",
-      "namesLeftBody": "Certains événements de l’agenda {calendar} n’ont pas pu être supprimés avant la fin de cette connexion. Demandez à {person} de les y supprimer."
+      "namesLeftBody": "Certains événements de l’agenda {calendar} n’ont pas pu être supprimés avant la fin de cette connexion. Demandez à {person} de les y supprimer.",
+      "accessTitle": "Mettez fin vous-même à l’accès chez {provider}",
+      "accessBody": "La connexion de {account} est supprimée ici, mais {provider} n’a pas confirmé la fin de l’accès. Connectez-vous là-bas, ouvrez la liste des applications connectées et retirez celle-ci.",
+      "accessBodyAt": "La connexion de {account} est supprimée ici, mais {provider} n’a pas confirmé la fin de l’accès. Connectez-vous sur {url} et retirez-y cette application."
     }
   },
   "answers": {
@@ -67,6 +70,7 @@
       "holdSetup": "Le service de comptabilité a refusé l’application de ce serveur. Vérifiez l’identifiant client et le secret dans le guide.",
       "holdPermission": "La connexion n’a plus les droits nécessaires dans votre comptabilité. Rendez-les-lui là-bas, ou connectez-vous avec un autre compte.",
       "holdCompany": "Le compte connecté n’a pas accès à cette société. Connectez-vous avec un compte qui y a accès. Rien n’est envoyé à une autre société.",
+      "holdSetting": "Un réglage de votre service de comptabilité doit d’abord être changé. Les pages de comptabilité disent lequel. Ce qui attend part ensuite tout seul.",
       "holdSwitchedOff": "Le module de comptabilité est désactivé. Ce qui attend est conservé jusqu’à sa réactivation.",
       "holdCopied": "Ce serveur ressemble à une copie de celui qui était connecté. Un seul des deux peut envoyer. Ouvrez la comptabilité et dites lequel.",
       "holdRestored": "Une sauvegarde a été restaurée. Vérifiez ce qui attend avant tout nouvel envoi.",

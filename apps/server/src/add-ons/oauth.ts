@@ -251,6 +251,8 @@ interface TokenResponse {
   scope?: unknown;
   id_token?: unknown;
   refresh_token_expires_in?: unknown;
+  /** Intuit's spelling of the same. */
+  x_refresh_token_expires_in?: unknown;
   error?: unknown;
 }
 
@@ -317,6 +319,7 @@ function readTokens(
   const refreshToken =
     typeof body.refresh_token === 'string' ? body.refresh_token : previousRefresh;
   const expiresIn = typeof body.expires_in === 'number' ? body.expires_in : null;
+  const refreshExpiresIn = [body.refresh_token_expires_in, body.x_refresh_token_expires_in].find((one) => typeof one === 'number') ?? null;
   const scope = typeof body.scope === 'string' ? body.scope.split(' ').filter(Boolean) : null;
 
   return {
@@ -324,7 +327,7 @@ function readTokens(
     expiresAt: expiresIn === null ? null : now + expiresIn * 1000,
     scopes: scope,
     idToken: typeof body.id_token === 'string' ? body.id_token : null,
-    refreshExpiresAt: typeof body.refresh_token_expires_in === 'number' ? now + body.refresh_token_expires_in * 1000 : null,
+    refreshExpiresAt: refreshExpiresIn === null ? null : now + refreshExpiresIn * 1000,
   };
 }
 

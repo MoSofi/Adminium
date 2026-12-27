@@ -461,7 +461,7 @@ export function connectedAccountRoutes(deps: ConnectedAccountRoutesDeps): Fastif
       {
         preHandler: app.rbac.require(PERMISSIONS.manifestsManage),
         config: { audit: audited('rbac') },
-        schema: { params: accountParams, response: { 200: z.object({ removed: z.number(), incomplete: z.boolean(), revoked: z.boolean().nullable() }) } },
+        schema: { params: accountParams, response: { 200: z.object({ removed: z.number(), incomplete: z.boolean(), revoked: z.boolean().nullable(), byHand: z.object({ service: z.string(), url: z.string().nullable() }).optional() }) } },
       },
       async (request) => {
         personId(request);

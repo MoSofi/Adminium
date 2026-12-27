@@ -60,7 +60,10 @@ export default {
       "unreadableTitle": "{person} 的一個日曆已無法讀取",
       "unreadableBody": "該日曆已被刪除或不再共用，因此已從計為忙碌的日曆中移除，不再佔用 {person} 的時段。其他日曆仍會佔用。",
       "namesLeftTitle": "{person} 的行事曆可能仍顯示客戶姓名",
-      "namesLeftBody": "在此連線結束前，未能從 {calendar} 行事曆中移除部分活動。請 {person} 在該行事曆中刪除它們。"
+      "namesLeftBody": "在此連線結束前，未能從 {calendar} 行事曆中移除部分活動。請 {person} 在該行事曆中刪除它們。",
+      "accessTitle": "請自行在 {provider} 結束存取權",
+      "accessBody": "{account} 的連結已在此處刪除，但 {provider} 沒有確認存取權已結束。請在那裡登入，開啟已連結應用程式的清單並移除此應用程式。",
+      "accessBodyAt": "{account} 的連結已在此處刪除，但 {provider} 沒有確認存取權已結束。請在 {url} 登入並移除此應用程式。"
     }
   },
   "answers": {
@@ -77,6 +80,7 @@ export default {
       "holdSetup": "記帳服務拒絕了此伺服器的應用程式。請檢查設定指南中的用戶端 ID 和密鑰。",
       "holdPermission": "該登入在您的帳簿中不再擁有所需權限。請在那裡重新授予，或使用其他帳戶登入。",
       "holdCompany": "目前登入的帳戶無法存取這家公司。請用可以存取的帳戶登入。不會向其他公司傳送任何內容。",
+      "holdSetting": "需要先在您的記帳服務中變更一項設定。記帳頁面會說明是哪一項。之後等待中的內容會自動傳送。",
       "holdSwitchedOff": "記帳附加元件已關閉。等待中的內容會保留，直到重新開啟。",
       "holdCopied": "這看起來是已連結伺服器的副本。兩者中只有一個可以傳送。請開啟帳簿並指明是哪一個。",
       "holdRestored": "已還原備份。再次傳送之前，請先檢查等待中的內容。",

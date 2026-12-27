@@ -31,7 +31,7 @@ const REFUSED: Record<string, string> = {
   'too-late': 'wentAlready',
 };
 /** Why nothing goes at all: the words of its notice, which name the way out. */
-const HOLDS: Record<string, string> = { 'sign-in': 'holdSignIn', setup: 'holdSetup', permission: 'holdPermission', company: 'holdCompany', 'switched-off': 'holdSwitchedOff', copied: 'holdCopied' };
+const HOLDS: Record<string, string> = { 'sign-in': 'holdSignIn', setup: 'holdSetup', permission: 'holdPermission', company: 'holdCompany', setting: 'holdSetting', 'switched-off': 'holdSwitchedOff', copied: 'holdCopied' };
 const STUCK: Record<string, string> = { 'no-match': 'noMatch', 'base-left-out': 'baseMissing' };
 const LEFT_OUT: Record<string, string> = { 'old-invoice': 'beforeStart' };
 

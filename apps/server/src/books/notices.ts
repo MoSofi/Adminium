@@ -42,6 +42,7 @@ const HOLDS: Record<OutsideHold, Word> = {
   setup: { key: 'holdSetup', fallback: 'The bookkeeping service refused this server’s app. Check the client ID and secret in the setup guide.' },
   permission: { key: 'holdPermission', fallback: 'The sign-in no longer has the rights it needs in your books. Give them back there, or sign in with another account.' },
   company: { key: 'holdCompany', fallback: 'The account that is signed in cannot reach this company. Sign in with one that can. Nothing is sent to another company.' },
+  setting: { key: 'holdSetting', fallback: 'A setting in your bookkeeping service has to be changed first. The accounting pages say which. What waits goes by itself after that.' },
   'switched-off': { key: 'holdSwitchedOff', fallback: 'The bookkeeping add-on is switched off. What waits is kept until it is on again.' },
   copied: { key: 'holdCopied', fallback: 'This looks like a copy of the server that was connected. Only one of the two may send. Open the books and say which.' },
   restored: { key: 'holdRestored', fallback: 'A backup was put back. Look through what waits before anything is sent again.' },

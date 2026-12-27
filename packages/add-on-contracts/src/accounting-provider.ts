@@ -45,6 +45,8 @@ export const ACCOUNTING_ERROR_CODES = [
   /** The sign-in was refused. The core's client has already refreshed once. */
   'UNAUTHORIZED',
   'PERMISSION_MISSING',
+  /** A setting of the company there has to be changed before anything can go. The add-on's own pages say which. */
+  'SETTING_NEEDED',
   /** This sign-in cannot reach the company it was asked for. */
   'COMPANY_MISSING',
   'RATE_LIMITED',

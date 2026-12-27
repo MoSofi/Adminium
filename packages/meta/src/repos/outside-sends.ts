@@ -30,7 +30,7 @@ export const OUTSIDE_SEND_STATES = ['prepared', 'approved', 'looking', 'putting'
 export type OutsideSendState = (typeof OUTSIDE_SEND_STATES)[number];
 
 /** Holds that end by themselves once the cause is gone. */
-export const OUTSIDE_PASSING_HOLDS = ['sign-in', 'setup', 'permission', 'company', 'switched-off'] as const;
+export const OUTSIDE_PASSING_HOLDS = ['sign-in', 'setup', 'permission', 'company', 'setting', 'switched-off'] as const;
 /** Holds only a person ends: each says that going on could post something wrong. */
 export const OUTSIDE_PERSON_HOLDS = ['copied', 'restored', 'away', 'stopped', 'paused'] as const;
 export type OutsideHold = (typeof OUTSIDE_PASSING_HOLDS)[number] | (typeof OUTSIDE_PERSON_HOLDS)[number];

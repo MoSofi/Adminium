@@ -169,8 +169,14 @@ export const addOnConnectSchema = z
     authorizeParams: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), z.string().min(1).max(200)).optional(),
     /** The scopes the add-on cannot work without: a shorter grant reads "partial", never "connected". */
     requiredScopes: z.array(z.string().min(1)).optional(),
-    /** Where a grant is given back when a connection ends. */
+    /**
+     * Where a grant is given back when a connection ends. For an account of
+     * the books (`accounting-provider`) the call carries the client ID and the
+     * secret, as those services ask; for any other it carries the token alone.
+     */
     revokeUrl: z.url().optional(),
+    /** The provider's own page where a person sees which apps have access, and ends it by hand. */
+    accessUrl: z.url({ protocol: /^https$/ }).max(300).optional(),
     /** Which claims of the ID token say who connected: a stable id, and an address (first one present). */
     identity: z.object({ subject: z.string().min(1).max(40), address: z.array(z.string().min(1).max(40)).min(1).max(4) }).strict().optional(),
     /** With `{tenant}` in the two addresses: what fills it when the registration names no directory. */
@@ -178,7 +184,7 @@ export const addOnConnectSchema = z
   })
   .strict()
   .superRefine((connect, ctx) => {
-    const extras = ['authorizeParams', 'requiredScopes', 'revokeUrl', 'identity', 'tenant'] as const;
+    const extras = ['authorizeParams', 'requiredScopes', 'revokeUrl', 'accessUrl', 'identity', 'tenant'] as const;
     if (connect.accounts === undefined) {
       for (const word of extras) {
         if (connect[word] !== undefined) ctx.addIssue({ code: 'custom', path: [word], message: `"${word}" is for connected accounts: declare "accounts"` });

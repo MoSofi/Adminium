@@ -1,4 +1,16 @@
 {
+  "addOns.accounts.notice.accessBody": {
+    "status": "mt",
+    "srcHash": "968fc66fcf9f"
+  },
+  "addOns.accounts.notice.accessBodyAt": {
+    "status": "mt",
+    "srcHash": "8859b38b7e6d"
+  },
+  "addOns.accounts.notice.accessTitle": {
+    "status": "mt",
+    "srcHash": "00651b4d30b3"
+  },
   "addOns.accounts.notice.clashBody": {
     "status": "mt",
     "srcHash": "c9a317f7169b"
@@ -298,6 +310,10 @@
   "addOns.books.notice.holdRestored": {
     "status": "mt",
     "srcHash": "84016e262193"
+  },
+  "addOns.books.notice.holdSetting": {
+    "status": "mt",
+    "srcHash": "e4c96bb782be"
   },
   "addOns.books.notice.holdSetup": {
     "status": "mt",

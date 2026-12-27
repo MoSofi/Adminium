@@ -536,6 +536,7 @@ for (const dialect of META_ENGINES) {
       ['UNAUTHORIZED', 'sign-in'],
       ['PERMISSION_MISSING', 'permission'],
       ['COMPANY_MISSING', 'company'],
+      ['SETTING_NEEDED', 'setting'],
     ] as const)('%s on a create holds the line as "%s", told once, and goes on once it is right', async (code, hold) => {
       const w = await start();
       w.app.set('invoice/1', invoice('INV-1'));

@@ -60,7 +60,10 @@ export default {
       "unreadableTitle": "En kalender for {person} kan ikke længere læses",
       "unreadableBody": "Den er slettet eller ikke længere delt, så den tæller ikke længere som optaget og blokerer ikke tiderne for {person}. De andre kalendere gør det stadig.",
       "namesLeftTitle": "Kalenderen for {person} kan stadig vise en kundes navn",
-      "namesLeftBody": "Nogle begivenheder i kalenderen {calendar} kunne ikke fjernes, før denne forbindelse sluttede. Bed {person} om at slette dem der."
+      "namesLeftBody": "Nogle begivenheder i kalenderen {calendar} kunne ikke fjernes, før denne forbindelse sluttede. Bed {person} om at slette dem der.",
+      "accessTitle": "Afslut selv adgangen hos {provider}",
+      "accessBody": "Forbindelsen for {account} er slettet her, men {provider} bekræftede ikke, at adgangen er slut. Log ind dér, åbn listen over forbundne apps, og fjern denne.",
+      "accessBodyAt": "Forbindelsen for {account} er slettet her, men {provider} bekræftede ikke, at adgangen er slut. Log ind på {url}, og fjern appen dér."
     }
   },
   "answers": {
@@ -77,6 +80,7 @@ export default {
       "holdSetup": "Regnskabstjenesten afviste denne servers app. Tjek klient-id og hemmelighed i vejledningen.",
       "holdPermission": "Login har ikke længere de rettigheder, det skal bruge i dit regnskab. Giv dem tilbage dér, eller log ind med en anden konto.",
       "holdCompany": "Den konto, der er logget ind, kan ikke nå dette firma. Log ind med en, der kan. Intet sendes til et andet firma.",
+      "holdSetting": "En indstilling i din regnskabstjeneste skal ændres først. Regnskabssiderne siger hvilken. Det, der venter, går af sig selv bagefter.",
       "holdSwitchedOff": "Regnskabstilføjelsen er slået fra. Det, der venter, bliver gemt, til den er slået til igen.",
       "holdCopied": "Det her ligner en kopi af den server, der blev forbundet. Kun en af de to må sende. Åbn regnskabet, og sig hvilken.",
       "holdRestored": "En sikkerhedskopi er lagt tilbage. Se det igennem, der venter, før noget sendes igen.",

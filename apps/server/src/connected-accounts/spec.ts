@@ -38,6 +38,7 @@ export interface AccountSpec {
   authorizeUrl: string;
   tokenUrl: string;
   revokeUrl: string | null;
+  accessUrl: string | null;
   scopes: readonly string[];
   requiredScopes: readonly string[];
   authorizeParams: Readonly<Record<string, string>>;
@@ -57,6 +58,7 @@ export function accountSpecOf(manifest: AddOnManifest): AccountSpec | null {
     authorizeUrl: connect.authorizeUrl,
     tokenUrl: connect.tokenUrl,
     revokeUrl: connect.revokeUrl ?? null,
+    accessUrl: connect.accessUrl ?? null,
     scopes: connect.scopes ?? [],
     requiredScopes: connect.requiredScopes ?? [],
     authorizeParams: connect.authorizeParams ?? {},

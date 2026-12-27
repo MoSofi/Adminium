@@ -59,7 +59,7 @@ import type { Reachability } from '../payments/reachability.js';
 import { ownBusinessName } from '../privacy/business.js';
 import { addressDigest } from '../reviews/link.js';
 import { addressKey } from '../surfaces/settings.js';
-import { mailConnected, mailConnectLink, tellClientRefused, tellConnected, tellSecretEnding, type AccountNoticeDeps } from './notices.js';
+import { mailConnected, mailConnectLink, tellAccessStands, tellClientRefused, tellConnected, tellSecretEnding, type AccountNoticeDeps } from './notices.js';
 import {
   accountSpecOf,
   connectReachOf,
@@ -153,6 +153,8 @@ export interface EndResult {
   incomplete: boolean;
   /** Whether the grant was given back at the provider. Null: it declares no way to, or it is still kept (`waiting`). */
   revoked: boolean | null;
+  /** The books' provider did not confirm it: a person ends the access there, on `url` where the add-on names the page. */
+  byHand?: { service: string; url: string | null };
   /** Still on its way out: the grant is kept, for deleting only, until a later try. */
   waiting?: true;
 }
@@ -400,20 +402,41 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
     return { url, link };
   }
 
-  /** Gives a grant back at the provider. Best effort: false when it could not. */
-  async function revokeAt(install: AccountInstall, refreshToken: string): Promise<boolean> {
-    if (install.spec.revokeUrl === null) return false;
+  type HeldInstall = AccountInstall & { manifest: AddOnManifest };
+
+  /** Gives a grant back at the provider. Best effort: false when it could not, or did not say that it is over. */
+  async function revokeAt(install: HeldInstall, refreshToken: string): Promise<boolean> {
+    const url = install.spec.revokeUrl;
+    if (url === null) return false;
+    if (!isForBooks(install.manifest)) return (await askRevoke(install, url, refreshToken, null)) === 'over';
+    // Xero and Intuit ask who is asking (RFC 7009): without the client's own ID and secret the grant would live on.
+    if (install.registration === null) return false;
+    const { clientId, clientSecret } = install.registration;
+    const client = `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`;
+    // The token is gone after this, so no answer at all is asked for once more.
+    const first = await askRevoke(install, url, refreshToken, client);
+    return (first === 'silent' ? await askRevoke(install, url, refreshToken, client) : first) === 'over';
+  }
+
+  async function askRevoke(install: AccountInstall, url: string, refreshToken: string, client: string | null): Promise<'over' | 'refused' | 'silent'> {
     try {
-      const response = await install.http(install.spec.revokeUrl, {
+      const response = await install.http(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', ...(client === null ? {} : { authorization: client }) },
         body: new URLSearchParams({ token: refreshToken }).toString(),
       });
       await response.body?.cancel().catch(() => undefined);
-      return response.ok;
+      return response.ok ? 'over' : response.status >= 500 ? 'silent' : 'refused';
     } catch {
-      return false;
+      return 'silent';
     }
+  }
+
+  /** The books' provider kept the access: whoever manages the add-ons ends it there. */
+  async function accessStands(install: HeldInstall, account: string): Promise<{ service: string; url: string | null }> {
+    const there = { service: providerName(install.manifest), url: install.spec.accessUrl };
+    await tellAccessStands(noticeDeps, { provider: there.service, account, url: there.url });
+    return there;
   }
 
   /**
@@ -445,8 +468,9 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
   }
 
   /** A sign-in that connected nothing leaves no grant behind, unless that account is connected here already. */
-  async function giveBack(install: AccountInstall, manifestId: string, subject: string, refreshToken: string): Promise<void> {
-    if (!(await subjectHeldElsewhere(manifestId, subject, null))) await revokeAt(install, refreshToken);
+  async function giveBack(install: HeldInstall, manifestId: string, who: { subject: string; address: string | null }, refreshToken: string): Promise<void> {
+    if (await subjectHeldElsewhere(manifestId, who.subject, null)) return;
+    if (!(await revokeAt(install, refreshToken)) && isForBooks(install.manifest)) await accessStands(install, who.address ?? who.subject);
   }
 
   /** What a link opens, while its row is still there and on. */
@@ -600,13 +624,19 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
     if (retry) return { removed, incomplete: true, revoked: null, waiting: true };
     let revoked: boolean | null = null;
     const install = await installOf(account.manifestId).catch(() => null);
-    if (install !== null && install.spec.revokeUrl !== null) {
-      revoked = false;
-      const held = await repo.tokensOf(account.id).catch(() => null);
-      if (held !== null && !(await subjectHeldElsewhere(account.manifestId, account.subject, account.id))) revoked = await revokeAt(install, held.refreshToken);
+    let byHand: EndResult['byHand'];
+    if (install !== null) {
+      const books = isForBooks(install.manifest);
+      const elsewhere = (install.spec.revokeUrl !== null || books) && (await subjectHeldElsewhere(account.manifestId, account.subject, account.id));
+      if (install.spec.revokeUrl !== null) {
+        revoked = false;
+        const held = await repo.tokensOf(account.id).catch(() => null);
+        if (held !== null && !elsewhere) revoked = await revokeAt(install, held.refreshToken);
+      }
+      if (books && !elsewhere && revoked !== true) byHand = await accessStands(install, account.address ?? account.subject);
     }
     await repo.remove(account.id);
-    return { removed, incomplete, revoked };
+    return { removed, incomplete, revoked, ...(byHand === undefined ? {} : { byHand }) };
   }
 
   return {
@@ -913,7 +943,7 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
       if (identity === null || refreshToken === null) return { outcome: 'nothing' };
       const missing = missingScopes(held.spec.requiredScopes, result.scopes);
       if (missing.length > 0) {
-        await giveBack(held, flow.manifestId, identity.subject, refreshToken);
+        await giveBack(held, flow.manifestId, identity, refreshToken);
         return { outcome: 'partial', missing };
       }
 
@@ -925,12 +955,12 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
       const already = await repo.forTarget(target);
       const here = already.find((account) => account.manifestId === flow.manifestId);
       if (already.some((account) => account.manifestId !== flow.manifestId)) {
-        await giveBack(held, flow.manifestId, identity.subject, refreshToken);
+        await giveBack(held, flow.manifestId, identity, refreshToken);
         return { outcome: 'other-provider' };
       }
       const tookOver = here !== undefined && here.subject !== identity.subject ? here : null;
       if (tookOver !== null && !resolved.books) {
-        await giveBack(held, flow.manifestId, identity.subject, refreshToken);
+        await giveBack(held, flow.manifestId, identity, refreshToken);
         return { outcome: 'different-account' };
       }
 
@@ -952,14 +982,14 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
       );
       // The link went while the provider was answering: a disconnect or a newer link stands.
       if (account === null) {
-        await giveBack(held, flow.manifestId, identity.subject, refreshToken);
+        await giveBack(held, flow.manifestId, identity, refreshToken);
         return { outcome: 'nothing' };
       }
       await repo.clearRefused(flow.manifestId);
       // A later piece's first steps for a new connection (T08: the first read). Never undoes the connect.
       for (const hook of onConnected) await hook(account).catch(() => undefined);
       // The one before has no business here any more, so its grant goes too.
-      if (tookOver !== null && before !== null) await giveBack(held, flow.manifestId, tookOver.subject, before.refreshToken);
+      if (tookOver !== null && before !== null) await giveBack(held, flow.manifestId, tookOver, before.refreshToken);
 
       // The door runs as nobody, so the record says what was connected, for which row, through which link.
       await auditRepo(meta)

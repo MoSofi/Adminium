@@ -98,6 +98,8 @@ export function refusalOf(error: AccountingError): Refused {
       return { ok: false, how: 'hold', hold: 'sign-in' };
     case 'PERMISSION_MISSING':
       return { ok: false, how: 'hold', hold: 'permission' };
+    case 'SETTING_NEEDED':
+      return { ok: false, how: 'hold', hold: 'setting' };
     case 'COMPANY_MISSING':
       return { ok: false, how: 'hold', hold: 'company' };
     case 'RATE_LIMITED':

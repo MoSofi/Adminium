@@ -136,19 +136,24 @@ interface Grant {
   scope?: string;
   noRefresh?: boolean;
   refreshExpiresIn?: number;
+  /** The same, as Intuit spells it. */
+  xRefreshExpiresIn?: number;
 }
 
 /** The provider, behind `fetch`. */
 function fakeProvider() {
   const codes = new Map<string, Grant>();
   const calls: { url: string; form: URLSearchParams; headers: Headers }[] = [];
-  const state = { tokenStatus: 200, tokenError: null as string | null, tokenCodes: null as number[] | null, apiStatus: [] as number[], counter: 0, delayMs: 0 };
+  const state = { tokenStatus: 200, tokenError: null as string | null, tokenCodes: null as number[] | null, apiStatus: [] as number[], counter: 0, delayMs: 0, /** The revoke address asks who is asking, as Xero's and Intuit's do. */ client: null as string | null, revokeStatus: [] as number[] };
   const fetchImpl = (async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     const form = new URLSearchParams(typeof init?.body === 'string' ? init.body : '');
     calls.push({ url, form, headers: new Headers(init?.headers) });
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-    if (url.endsWith('/revoke')) return json({});
+    if (url.endsWith('/revoke')) {
+      if (state.client !== null && calls.at(-1)!.headers.get('authorization') !== `Basic ${Buffer.from(state.client).toString('base64')}`) return json({ error: 'invalid_client' }, 401);
+      return json({}, state.revokeStatus.shift() ?? 200);
+    }
     if (url.startsWith('https://api.cal.example/')) return json({ ok: true }, state.apiStatus.shift() ?? 200);
     if (state.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, state.delayMs));
     if (state.tokenError !== null) return json({ error: state.tokenError, error_description: `leaked ${form.get('client_secret') ?? ''}`, ...(state.tokenCodes === null ? {} : { error_codes: state.tokenCodes }) }, state.tokenStatus);
@@ -166,6 +171,7 @@ function fakeProvider() {
       expires_in: 3600,
       scope: grant.scope ?? 'openid email cal.read cal.write',
       id_token: idToken({ sub: grant.subject, aud: 'client-1', ...(grant.email === null ? {} : { email: grant.email ?? `${grant.subject}@gmail.example` }) }),
+      ...(grant.xRefreshExpiresIn === undefined ? {} : { x_refresh_token_expires_in: grant.xRefreshExpiresIn }),
       ...(grant.refreshExpiresIn === undefined ? {} : { refresh_token_expires_in: grant.refreshExpiresIn }),
     });
   }) as typeof globalThis.fetch;
@@ -766,6 +772,8 @@ for (const [dialect, reachable] of LEGS) {
       expect(ended).toEqual({ removed: 7, incomplete: true, revoked: true });
       const revoke = provider.calls.filter((call) => call.url.endsWith('/revoke')).at(-1)!;
       expect(revoke.form.get('token')).toBe('rt-sub-june');
+      // A calendar's provider gets the token alone, as ever.
+      expect(revoke.headers.get('authorization')).toBeNull();
       expect(await accountOf('june')).toBeNull();
       expect(seen).toEqual(['stop:connected']);
     });
@@ -1043,23 +1051,25 @@ for (const [dialect, reachable] of LEGS) {
     it('an account for the books passes to another person, and the one before is given back', async () => {
       const BOOKS = 'books-solo';
       const base = addOnManifest();
-      const solo = { ...base, key: BOOKS, name: 'Solo Books', addOn: { ...base.addOn, hostApi: 1, pages: [{ ref: 'books-solo-start', title: { key: 'start', fallback: 'Accounting' }, icon: 'landmark', client: 'dist/client.js' }], provides: [{ contract: 'accounting-provider', version: 1, server: 'dist/server.js' }], connect: { ...base.addOn.connect, accounts: 'install' } } };
+      const solo = { ...base, key: BOOKS, name: 'Solo Books', addOn: { ...base.addOn, hostApi: 1, pages: [{ ref: 'books-solo-start', title: { key: 'start', fallback: 'Accounting' }, icon: 'landmark', client: 'dist/client.js' }], provides: [{ contract: 'accounting-provider', version: 1, server: 'dist/server.js' }], connect: { ...base.addOn.connect, accounts: 'install', accessUrl: 'https://auth.cal.example/apps' } } };
       const checked = validateManifest(solo);
       expect(checked.ok, JSON.stringify(checked)).toBe(true);
       const manifests = manifestsRepo(h.meta, addOnCredentialCryptoFromSecret(TEST_SECRET));
       const install = await manifests.install({ manifestKey: BOOKS, version: '1.0.0', kind: 'add-on', source: 'marketplace', document: solo, scopeKey: h.connectionId, connectionId: h.connectionId });
       const put = await app.inject({ method: 'PUT', url: `/api/v1/add-ons/${BOOKS}/connect/app`, headers: { cookie: cookies['admin']! }, payload: { clientId: 'client-1', clientSecret: 'client-secret-solo', tenant: 'contoso.example' } });
       expect(put.statusCode, put.body).toBe(200);
+      provider.state.client = 'client-1:client-secret-solo';
       const signIn = async (subject: string) => {
         const link = await staff('admin', 'POST', `/add-ons/${BOOKS}/connect/accounts/link`);
         const token = tokenOf((link.json() as { url: string }).url);
         expect((await door('open', { token })).json()).toMatchObject({ about: 'books', calendar: null, home: '/add-ons/books-solo/books-solo-start' });
         const begun = await door('start', { token, provider: BOOKS });
         const authorize = new URL((begun.json() as { authorizeUrl: string }).authorizeUrl);
-        return finish({ token, state: authorize.searchParams.get('state')!, cookie: (begun.headers['set-cookie'] as string).split(';')[0]! }, { subject });
+        return finish({ token, state: authorize.searchParams.get('state')!, cookie: (begun.headers['set-cookie'] as string).split(';')[0]! }, { subject, xRefreshExpiresIn: 8_640_000 });
       };
       expect(await signIn('sub-anna')).toMatchObject({ outcome: 'connected' });
       const [first] = await repo().forInstall(install.row.id);
+      expect(first!.refreshExpiresAt).toBeGreaterThan(Date.now() + 99 * 86_400_000);
       const before = (await repo().tokensOf(first!.id))!.refreshToken;
       provider.calls.length = 0;
       expect(await signIn('sub-bert')).toMatchObject({ outcome: 'connected' });
@@ -1067,7 +1077,24 @@ for (const [dialect, reachable] of LEGS) {
       expect(second).toMatchObject({ id: first!.id, subject: 'sub-bert' });
       const revoked = provider.calls.filter((call) => call.url.includes('revoke')).map((call) => call.form.get('token'));
       expect(revoked).toEqual([before]);
-      await staff('admin', 'POST', `/add-ons/${BOOKS}/connect/accounts/${second!.id}/disconnect`);
+      const notices = async () => (await h.meta.db.selectFrom('adminium_notifications').select(['title', 'body']).where('kind', '=', 'accounts.access-stands').execute()).map((one) => `${one.title} | ${String(one.body)}`);
+      expect(await notices()).toEqual([]);
+
+      const disconnect = async (id: string) => (await staff('admin', 'POST', `/add-ons/${BOOKS}/connect/accounts/${id}/disconnect`)).json() as Record<string, unknown>;
+      // A moment without an answer is asked once more, with the same client.
+      provider.state.revokeStatus = [503];
+      const ended = await disconnect(second!.id);
+      expect(ended).toMatchObject({ revoked: true });
+      expect(ended).not.toHaveProperty('byHand');
+      expect(await notices()).toEqual([]);
+
+      // The provider refuses: gone here, and the owner is told where to end it.
+      expect(await signIn('sub-cleo')).toMatchObject({ outcome: 'connected' });
+      provider.state.client = 'somebody:else';
+      expect(await disconnect((await repo().forInstall(install.row.id))[0]!.id)).toMatchObject({ revoked: false, byHand: { service: 'Solo Books', url: 'https://auth.cal.example/apps' } });
+      expect(await repo().forInstall(install.row.id)).toEqual([]);
+      expect(await notices()).toEqual([expect.stringMatching(/End the access at Solo Books yourself.*did not confirm.*https:\/\/auth\.cal\.example\/apps/)]);
+      provider.state.client = null;
       await manifests.uninstall(install.row.id);
     });
 

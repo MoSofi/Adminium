@@ -60,7 +60,10 @@ export default {
       "unreadableTitle": "Jeden kalendář osoby {person} už nelze číst",
       "unreadableBody": "Byl smazán nebo už není sdílený, proto byl odebrán z kalendářů počítaných jako obsazené a už neblokuje časy osoby {person}. Ostatní kalendáře je blokují dál.",
       "namesLeftTitle": "V kalendáři uživatele {person} může být stále vidět jméno zákazníka",
-      "namesLeftBody": "Některé události v kalendáři {calendar} se nepodařilo odstranit před ukončením tohoto připojení. Požádejte uživatele {person} o jejich smazání."
+      "namesLeftBody": "Některé události v kalendáři {calendar} se nepodařilo odstranit před ukončením tohoto připojení. Požádejte uživatele {person} o jejich smazání.",
+      "accessTitle": "Ukončete přístup u {provider} sami",
+      "accessBody": "Připojení účtu {account} je tu smazané, ale {provider} nepotvrdil, že přístup skončil. Přihlaste se tam, otevřete seznam připojených aplikací a tuto odeberte.",
+      "accessBodyAt": "Připojení účtu {account} je tu smazané, ale {provider} nepotvrdil, že přístup skončil. Přihlaste se na {url} a aplikaci tam odeberte."
     }
   },
   "answers": {
@@ -77,6 +80,7 @@ export default {
       "holdSetup": "Účetní služba odmítla aplikaci tohoto serveru. Zkontrolujte ID klienta a tajný klíč v průvodci.",
       "holdPermission": "Přihlášení už nemá ve vašem účetnictví potřebná práva. Vraťte mu je tam, nebo se přihlaste jiným účtem.",
       "holdCompany": "Přihlášený účet nemá k této firmě přístup. Přihlaste se účtem, který ho má. Do jiné firmy se nic neposílá.",
+      "holdSetting": "Nejdřív je potřeba změnit nastavení ve vaší účetní službě. Které, uvádějí stránky účetnictví. Co čeká, pak odejde samo.",
       "holdSwitchedOff": "Účetní doplněk je vypnutý. Co čeká, zůstane uložené, dokud nebude znovu zapnutý.",
       "holdCopied": "Toto vypadá jako kopie připojeného serveru. Posílat smí jen jeden z nich. Otevřete účetnictví a určete který.",
       "holdRestored": "Byla obnovena záloha. Než se zase něco odešle, projděte, co čeká.",
