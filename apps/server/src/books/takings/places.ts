@@ -48,6 +48,8 @@ export interface TakingsEntry {
     via: { column: string; table: ResolvedTable; parts: Readonly<Record<string, string>> } | null;
   } | null;
   currency: SavedPayable['currency'];
+  /** The states of an order that a payment gives it by itself. */
+  paidStates: ReadonlySet<string>;
 }
 
 /** The invoices of an app, by its own tables. */
@@ -202,6 +204,7 @@ export function createPlaces(deps: PlacesDeps) {
               ? null
               : { table, payment: rows.payment, amount: rows.amount, state: rows.state, at: back.at, way: back.way ?? null, order: own.length === 1 ? own[0]! : null, via: via === null ? null : { column: back.via!, table: via, parts: back.parts ?? {} } },
           currency: payable.currency,
+          paidStates: new Set(payable.status?.column === word.sold.when.column ? [payable.status.paid, payable.status.refunded].filter((one): one is string => one !== undefined) : []),
         },
       ];
     });

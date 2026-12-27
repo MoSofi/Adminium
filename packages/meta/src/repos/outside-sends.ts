@@ -867,9 +867,10 @@ export function outsideSendsRepo(meta: MetaDb) {
       }
     },
 
-    /** Forgets what was only written down for `code` and by nobody's hand, so it is collected anew under another answer. */
-    async forgetWritten(channelId: string, code: string): Promise<number> {
-      const done = await db.deleteFrom('adminium_outside_sends').where('channelId', '=', channelId).where('state', '=', 'left-out').where('code', '=', code).where('reason', 'is', null).where('remoteId', 'is', null).where('putAt', 'is', null).executeTakeFirst();
+    /** Forgets what was only written down for `code` and by nobody's hand, so it is collected anew. `sources`: only these. */
+    async forgetWritten(channelId: string, code: string, sources?: readonly string[]): Promise<number> {
+      const some = db.deleteFrom('adminium_outside_sends').$if(sources !== undefined, (query) => query.where('source', 'in', sources!));
+      const done = await some.where('channelId', '=', channelId).where('state', '=', 'left-out').where('code', '=', code).where('reason', 'is', null).where('remoteId', 'is', null).where('putAt', 'is', null).executeTakeFirst();
       return affected(done.numDeletedRows);
     },
 

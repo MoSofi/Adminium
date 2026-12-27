@@ -26,8 +26,10 @@ export interface Moved {
   at: number;
 }
 
+/** Providers whose payments are never real money, in any mode. */
+export const NOT_REAL: readonly string[] = [DEMO_PAYMENT_KEY];
 /** A payment with real money in it. A test one and one of the demo service have none, whatever state they show. */
-export const realMoney = (one: Pick<PaymentAttempt, 'mode' | 'provider'>): boolean => one.mode === 'live' && one.provider !== DEMO_PAYMENT_KEY;
+export const realMoney = (one: Pick<PaymentAttempt, 'mode' | 'provider'>): boolean => one.mode === 'live' && !NOT_REAL.includes(one.provider);
 
 /**
  * What went back of one payment. Read from its refunds alone: a lost dispute

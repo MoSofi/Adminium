@@ -4,11 +4,10 @@
  * the same order at once, while its day is being put together: each sale, each
  * payment, each refund and each sale that is undone stands in the books once.
  */
-import { booksRepo, paymentAttemptsRepo } from '@adminium/meta';
-import { sql } from 'kysely';
+import { booksRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { openShop, type Shop } from './books-days.helpers.js';
+import { openShop, paidOnline, type Shop } from './books-days.helpers.js';
 import { trips, type Doc } from './trips.helpers.js';
 import { LEGS } from './whole-server.helpers.js';
 
@@ -55,9 +54,9 @@ vi.mock('../src/payments/providers.js', async (original) => ({
 
 const proofOf = async (shop: Shop) => {
   const [proof] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
-  return { differ: proof!.differ, waiting: proof!.waiting, apart: proof!.apart, open: proof!.open };
+  return { differ: proof!.differ, waiting: proof!.waiting, apart: proof!.apart, open: proof!.open, tried: proof!.tried };
 };
-const NOTHING = { differ: [], waiting: [], apart: [], open: [] };
+const NOTHING = { differ: [], waiting: [], apart: [], open: [], tried: [] };
 /** What the books themselves hold: every entry once, each with both sides alike. */
 const arrived = (shop: Shop) => {
   const held = shop.s.books.demo!.documents('acme');
@@ -120,11 +119,45 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-08T12:00:00Z');
       expect((await shop.sends()).length).toBe(before);
     });
+
+    it('keeps the sales of a till that somebody tries payments on, and books none of the tries', async () => {
+      const before = await shop.allBooked();
+      const at = '2026-03-09T12:00:00.000Z';
+      await shop.at(at);
+      const ticket = async (number: string) => shop.put('tickets', { number, status: 'open', net: '100.00', tax: '19.00', total: '119.00', books_rate: '19' });
+      const [mixed, tried] = [await ticket('M1'), await ticket('M2')];
+      const attempt = (order: number, amount: string, stopped = false) => paidOnline(shop, { orders: 'tickets', order, payments: 'till_payments', stopped }, { amount, took: amount, tip: '0', paid_at: at }, 'test');
+      // Real money, a try and the close at once. The app's own sum has the try in it.
+      const [{ row }] = await Promise.all([
+        attempt(mixed, '5.00'),
+        shop.put('till_payments', { order_id: mixed, method: 'cash', amount: '119.00', took: '119.00', paid_at: at }),
+        shop.set('tickets', mixed, { status: 'paid', closed_at: at }),
+        shop.s.books.sends.tick(),
+      ]);
+      await shop.set('tickets', mixed, { paid: '124.00' });
+      // This one the till closed, and only a try stands for its money: a sale that is still to be paid.
+      await attempt(tried, '119.00', true);
+      await shop.set('tickets', tried, { status: 'paid', closed_at: at, paid: '119.00' });
+      // Going back on a try is no money either.
+      await shop.put('till_refunds', { payment_id: row, method: 'online', amount: '5.00', refund_state: 'done', made_at: at });
+      expect(service.asked.splice(0).map((one) => one.amount)).toEqual(['5.00']);
+      await Promise.all([shop.at('2026-03-10T03:10:00Z'), shop.set('tickets', mixed, { number: 'M1b' })]);
+      await shop.at('2026-03-10T03:30:00Z');
+      const day = (await shop.day('2026-03-09'))!;
+      expect([day.state, day.code]).toEqual(['sent', null]);
+      expect(await shop.booked(day)).toEqual({ 'sales.1900': [20_000, 3800], open: [-11_900, 0], 'm.cash': 11_900 });
+      const proof = await proofOf(shop);
+      expect([{ ...proof, open: [] }, proof.open.map((one) => one.label)]).toEqual([NOTHING, ['M2']]);
+      expect((await shop.sends()).filter((one) => one.code === 'test-payment')).toEqual([]);
+      const after = await shop.allBooked();
+      expect((after['m.cash'] as number) - (before['m.cash'] as number)).toBe(11_900);
+    });
   });
 
   describe.skipIf(!available)(`a trip cancelled by several at once, on ${dialect}`, () => {
     let shop: Shop;
     let n = 0;
+    const refs = new Map<number, string>();
     beforeAll(async () => {
       const app = trips('rows');
       app['compatibility'] = { minAdminiumVersion: (await import('@adminium/manifest')).BOOKS_FLOOR };
@@ -148,15 +181,8 @@ for (const [dialect, available] of LEGS) {
     const trip = async (): Promise<number> => {
       n += 1;
       const key = await shop.put('trips', { number: `R-${String(n)}`, status: 'booked', total: '119.00', paid: '119.00', fee: '19.00', sold_at: '2026-03-02T12:00:00.000Z' });
-      const payment = await shop.put('trip_payments', { trip_id: key, amount: '119.00', method: 'online', paid_on: '2026-03-02' });
-      const attempts = paymentAttemptsRepo(shop.s.meta);
-      const made = (await attempts.create({ provider: 'stripe', mode: 'live', accountId: 'acct', payable: { kind: 'profile', connectionId: shop.s.connectionId, tableName: shop.s.t('trips'), rowKey: String(key) }, payableLabel: `R-${String(n)}`, amount: '119.00', currency: 'EUR', linkId: null, nonce: `books-${String(n)}`.padEnd(22, 'x'), createdBy: null }))!;
-      // Only Adminium names a payment taken online: written here as it would.
-      await sql`update ${sql.table(shop.s.t('trip_payments'))} set payment_ref = ${made.id} where id = ${payment}`.execute((await shop.s.manager.data(shop.s.connectionId)).db);
-      await attempts.move(made.id, 'open', { providerRef: `cs_${made.id}` });
-      await attempts.move(made.id, 'succeeded', { takenAmount: '119.00', takenCurrency: 'EUR', paymentRef: `pi_${String(key)}`, paidWith: { method: 'card', label: 'Visa', delayed: false } });
-      await attempts.move(made.id, 'recording', {});
-      await attempts.move(made.id, 'recorded', { recordedKey: `row:${shop.s.t('trip_payments')}:${String(payment)}`, recordedAt: Date.now() });
+      const { ref } = await paidOnline(shop, { orders: 'trips', order: key, payments: 'trip_payments', link: 'trip_id', provider: false }, { amount: '119.00', paid_on: '2026-03-02' });
+      refs.set(key, ref);
       return key;
     };
 
@@ -183,12 +209,44 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-03T10:20:00Z');
       for (const day of ['04', '05', '06']) for (const hour of ['03:10', '12:00']) await shop.at(`2026-03-${day}T${hour}:00Z`);
 
-      expect(service.asked.splice(0).map((one) => [one.paymentRef, one.amount]).sort()).toEqual(keys.slice(0, 4).map((key) => [`pi_${String(key)}`, '100.00']).sort());
+      expect(service.asked.splice(0).map((one) => [one.paymentRef, one.amount]).sort()).toEqual(keys.slice(0, 4).map((key) => [refs.get(key), '100.00']).sort());
       expect(await proofOf(shop)).toEqual(NOTHING);
       // One trip as it was, and four fees of 19.00 with the tax in them.
       expect(await shop.allBooked()).toEqual({ memberships: [10_000 + 4 * 1597, 1900 + 4 * 303], 'm.online:stripe': 59_500 - 40_000 });
       expect(await shop.booked((await shop.day('2026-03-03'))!)).toMatchObject({ 'm.online:stripe': -40_000 });
       expect(arrived(shop)).toBe(await sentTotal(shop));
+    });
+
+    it('names one that only a test payment made a sale, and books it once real money comes', async () => {
+      const before = await shop.allBooked();
+      const at = '2026-03-09T12:00:00.000Z';
+      await shop.at(at);
+      const held = async (number: string) => shop.put('trips', { number, status: 'held', total: '119.00', paid: '0.00', fee: '0.00' });
+      const pay = (order: number, mode: 'live' | 'test') => paidOnline(shop, { orders: 'trips', order, payments: 'trip_payments', link: 'trip_id', provider: false }, { amount: '119.00', paid_on: new Date().toISOString().slice(0, 10) }, mode);
+      const [tried, mixed] = [await held('Z-1'), await held('Z-2')];
+      const book = (key: number) => shop.set('trips', key, { status: 'booked', sold_at: at });
+      await Promise.all([pay(tried, 'test'), book(tried), shop.s.books.sends.tick()]);
+      await Promise.all([pay(mixed, 'test'), pay(mixed, 'live'), book(mixed), shop.set('trips', mixed, { number: 'Z-2b' })]);
+      await shop.at('2026-03-10T03:10:00Z');
+      await shop.at('2026-03-10T03:30:00Z');
+      const added = { memberships: [10_000, 1900], 'm.online:stripe': 11_900 };
+      expect(await shop.booked((await shop.day('2026-03-09'))!)).toEqual(added);
+      const leftOut = async () => (await shop.sends()).filter((one) => one.code === 'test-payment').map((one) => [one.state, one.number, one.day, one.total, one.tax]);
+      expect(await leftOut()).toEqual([['left-out', 'Z-1', '2026-03-09', 11_900, 1900]]);
+      const proof = await proofOf(shop);
+      expect([{ ...proof, tried: [] }, proof.tried.map((one) => one.label)]).toEqual([NOTHING, ['Z-1']]);
+
+      // The customer pays for it after all, while somebody saves it and the sender looks: a sale like any other, once.
+      await shop.at('2026-03-10T12:00:00Z');
+      await Promise.all([pay(tried, 'live'), shop.set('trips', tried, { number: 'Z-1b' }), shop.s.books.sends.tick(), shop.s.books.sends.tick()]);
+      for (const time of ['10T12:20', '11T03:10', '11T03:30', '12T03:10']) await shop.at(`2026-03-${time}:00Z`);
+      expect(await leftOut()).toEqual([]);
+      expect(await proofOf(shop)).toEqual(NOTHING);
+      const after = await shop.allBooked();
+      const [was, is] = [before['memberships'] as [number, number], after['memberships'] as [number, number]];
+      expect([is[0] - was[0], is[1] - was[1], (after['m.online:stripe'] as number) - (before['m.online:stripe'] as number)]).toEqual([20_000, 3800, 23_800]);
+      expect(arrived(shop)).toBe(await sentTotal(shop));
+      expect(service.asked).toEqual([]);
     });
   });
 }

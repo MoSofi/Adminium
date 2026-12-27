@@ -20,6 +20,8 @@ import { createRows, dayAt, minorOf, MOVED_TABLE, shiftDay, startOf, tableNameOf
 
 /** What was open at the start, written down under this word and never sent. */
 export const OPENING = 'opening';
+/** Nothing but a test payment made it a sale: written down under this word, with the sum it would have been. */
+export const ONLY_TRIED = 'test-payment';
 /** An order cancelled and paid back the same day leaves nothing to say: its rows are written down all the same. */
 const NOTHING = 'nothing';
 /** A day is put together this long after its end: a till that closes late is in it. */
@@ -59,9 +61,10 @@ export const openingName = (place: string, currency: string): string => `${place
 /** The states from which a send never takes in another row. */
 const FIXED: ReadonlySet<string> = new Set(['approved', 'looking', 'putting', 'unsure', 'sent', 'left-out']);
 const CLOSED: ReadonlySet<string> = new Set(['approved', 'looking', 'putting', 'unsure', 'sent']);
-const isDead = (part: Pick<BookedPart, 'state' | 'code'>): boolean => part.state === 'left-out' && part.code === 'gone';
+const isTrial = (part: Pick<BookedPart, 'state' | 'code'>): boolean => part.state === 'left-out' && part.code === ONLY_TRIED;
+const isDead = (part: Pick<BookedPart, 'state' | 'code'>): boolean => isTrial(part) || (part.state === 'left-out' && part.code === 'gone');
 /** An order somebody took out of its day and that has not gone by itself: nothing of it goes on any day meanwhile. */
-const isApart = (part: Pick<BookedPart, 'state' | 'source'>): boolean => part.state !== 'sent' && daySourceOf(part.source)?.alone != null;
+const isApart = (part: Pick<BookedPart, 'state' | 'source' | 'code'>): boolean => part.state !== 'sent' && !isTrial(part) && daySourceOf(part.source)?.alone != null;
 
 /** The rows of a send that are of one kind of takings, or may be: two kinds can share their payments' table. */
 function rowsOf(entry: TakingsEntry, rows: readonly SendRow[]): { row: RowKind; key: string }[] {
@@ -131,6 +134,8 @@ export function createDays(deps: DaysDeps) {
     apart: boolean;
     /** Something of it stands in a send that still changes with the rows. */
     waits: boolean;
+    /** Where it was written down as no sale, for a test payment. */
+    noSale: readonly string[];
   }
 
   const partsOfFamily = (one: LoadedFamily): { row: RowKind; key: string }[] => [
@@ -158,6 +163,7 @@ export function createDays(deps: DaysDeps) {
         ...one,
         apart: others.some(({ part }) => isApart(part)),
         waits: others.some(({ part }) => !FIXED.has(part.state)),
+        noSale: others.filter(({ part }) => isTrial(part)).map(({ part }) => part.source),
         state: {
           key: one.key,
           family: one.family,
@@ -247,6 +253,13 @@ export function createDays(deps: DaysDeps) {
         const seen: { entry: string; rowKey: string }[] = [];
         for (const one of await standings(channel, place, entry, wishes, loaded, null, new Set())) {
           if (one.apart) continue;
+          const { onlyTried } = one;
+          if (onlyTried === null) {
+            // Real money came, or somebody handed it over: it is no longer among what was left out.
+            if (one.noSale.length > 0) await repo.forgetWritten(channel.id, ONLY_TRIED, one.noSale);
+          } else if (one.noSale.length === 0 && onlyTried.day !== null && onlyTried.day >= start && over(onlyTried.day)) {
+            yield { kind: 'takings', source: `${dayName(place.place, onlyTried.day, one.currency, 1)}~${entry.word.id}~${one.key}` };
+          }
           const mine = one.state.booked.some((part) => part.dead !== true) || (one.family?.payments ?? []).some((row) => row.day !== null && row.day >= start);
           for (const left of unbookedOf(one.state)) {
             if (!differs(left)) continue;
@@ -357,6 +370,7 @@ export function createDays(deps: DaysDeps) {
       // Each order by itself: two kinds of takings may both have an order 7.
       for (const one of await standings(channel, place, entry, wishes, ours, what.id, noted)) {
         if (one.apart && alone === null) continue;
+        if (alone !== null && one.onlyTried !== null && one.family !== null && !one.state.booked.some((part) => part.dead !== true)) return { ok: true, document: noSale(channel, place, entry, what, one) };
         const its = bookDay([one.state], [], rules);
         if (its.parts.length === 0) continue;
         add(its, (row) => tableNameOf(entry, row));
@@ -376,6 +390,20 @@ export function createDays(deps: DaysDeps) {
     return worst === undefined ? { ok: true, document: made } : { ok: false, why: 'failed', check: worst[0], rows: worst[1].slice(0, 50), document: made };
   }
 
+  /** An order that only a test payment made a sale: what it would have been, with the reason it is none. */
+  function noSale(channel: OutsideChannel, place: AppPlace, entry: TakingsEntry, what: DaySource & { asDay: string | null }, one: Standing): AppDocument {
+    const { family, rules, booked, own } = one.state;
+    const order = { ...family!.order, is: 'sold' as const, soldDay: what.day };
+    const figures = eventsOf({ order, payments: [], refunds: [] }, rules).reduce<Figures>((sum, event) => plus(sum, event.figures), {});
+    const lines = new Map(Object.entries(figures).filter((line): line is [string, [number, number]] => typeof line[1] !== 'number'));
+    const [net, tax] = [...lines.values()].reduce(([n, t], [a, b]) => [n + a, t + b], [0, 0]);
+    const nth = Math.max(0, ...booked.filter((part) => part.row === 'order' && part.aspect.startsWith('sale')).map((part) => Number(part.aspect.split('.')[1] ?? 1))) + 1;
+    const aspect = own.find((part) => part.row === 'order' && part.aspect.startsWith('sale'))?.aspect ?? (nth === 1 ? 'sale' : `sale.${String(nth)}`);
+    const part: OutsidePart = { connectionId: place.connectionId, tableName: entry.orders.id, rowKey: one.key, aspect, figures: figures as PartFigures };
+    const named = { number: family!.order.label.slice(0, 64), day: what.asDay ?? what.day, currency: what.currency };
+    return { ...documentOf(place, { ...nothingBooked(), lines, net, tax, total: net + tax }, named, [part]), never: ONLY_TRIED };
+  }
+
   /** The day's payments and sales, added up by the database: whether as many, and as much, was read here. */
   async function countsWrong(rows: Rows, loaded: readonly LoadedFamily[], day: string, place: AppPlace): Promise<'day-payments' | 'day-sales' | null> {
     const counted = await rows.counted(day);
@@ -383,10 +411,10 @@ export function createDays(deps: DaysDeps) {
     // Yen and euros in one table have no common sum.
     if (scales.size > 1) return null;
     const scale = [...scales][0] ?? currencyScale(place.currency);
-    const paid = loaded.flatMap((one) => (one.family?.payments ?? []).filter((row) => row.day === day));
+    const paid = loaded.flatMap((one) => [...(one.family?.payments ?? []), ...one.trials].filter((row) => row.day === day));
     if (paid.length !== counted.payments[0] || paid.reduce((sum, row) => sum + row.amount, 0) !== minorOf(counted.payments[1], scale, rows.minor)) return 'day-payments';
     if (counted.sales === null) return null;
-    const sold = loaded.filter((one) => one.family?.order.is === 'sold' && one.family.order.soldDay === day && one.dated);
+    const sold = loaded.filter((one) => (one.family?.order.is === 'sold' || one.onlyTried !== null) && one.family?.order.soldDay === day && one.dated);
     return sold.length !== counted.sales[0] || sold.reduce((sum, one) => sum + one.family!.order.total, 0) !== minorOf(counted.sales[1], scale) ? 'day-sales' : null;
   }
 
@@ -466,7 +494,7 @@ export function createDays(deps: DaysDeps) {
       for (let at = 0; at < keys.length; at += BATCH) {
         const loaded = await rows.families(keys.slice(at, at + BATCH));
         for (const one of loaded) if (one.family !== null) for (const { row, key } of partsOfFamily(one)) held.delete(`${row} ${key}`);
-        // It went as a sale and reads as a trial now, by a test payment somebody made for it: no other entry says so.
+        // It went as a sale and is sample data now: no other entry says so.
         if (loaded.some((one) => one.tried)) return true;
         if (wishes.corrections) continue;
         for (const one of await standings(channel, place, entry, wishes, loaded.filter(isLive), null, new Set())) {
@@ -489,7 +517,7 @@ export function createDays(deps: DaysDeps) {
   async function proof(channel: OutsideChannel, place: AppPlace, span: Span, answers: BooksAnswers): Promise<BooksProof> {
     const wishes = await wishesOf(channel, place, answers);
     const { clock, start } = wishes;
-    const found: Record<'differ' | 'waiting' | 'apart' | 'open', ProvedRow[]> = { differ: [], waiting: [], apart: [], open: [] };
+    const found: Record<'differ' | 'waiting' | 'apart' | 'open' | 'tried', ProvedRow[]> = { differ: [], waiting: [], apart: [], open: [], tried: [] };
     const out = { place: place.place, app: place.appName, currency: place.currency, orders: 0, ...found };
     const real: Span = { from: span.from < start ? start : span.from, to: span.to };
     if (real.to < real.from) return out;
@@ -501,7 +529,7 @@ export function createDays(deps: DaysDeps) {
           const label = one.family?.order.label ?? one.key;
           const named = (figures: Figures): ProvedRow => ({ connectionId: place.connectionId, tableName: entry.orders.id, rowKey: one.key, label, currency: one.currency, figures: figures as PartFigures });
           if (one.tried) {
-            // In the books, and a trial by now: nothing goes on by itself, so a person has to know.
+            // In the books, and sample data by now: nothing goes on by itself, so a person has to know.
             const held = tidy(one.state.booked.filter((part) => part.dead !== true).reduce<Figures>((sum, part) => plus(sum, part.figures), {}));
             if (Object.keys(held).length > 0) found.differ.push(named(minus({}, held)));
             continue;
@@ -512,6 +540,7 @@ export function createDays(deps: DaysDeps) {
           // What the next day takes by itself: something that has no day of its own, and a change where those may go.
           const next = (event: (typeof left)[number]): boolean => (event.again ? wishes.corrections : event.event.when !== 'own');
           const [differ, waiting] = [sumOf(left.filter((event) => !next(event))), sumOf(left.filter(next))];
+          if (one.onlyTried !== null) found.tried.push(named({}));
           if (one.apart) found.apart.push(named(sumOf(left)));
           else if (Object.keys(differ).length > 0) found.differ.push(named(differ));
           else if (Object.keys(waiting).length > 0) found.waiting.push(named(waiting));

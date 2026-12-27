@@ -5,7 +5,7 @@
  * And books it is connected to, on a clock the test moves.
  */
 import { BOOKS_FLOOR } from '@adminium/manifest';
-import { booksRepo, manifestsRepo, outsideSendsRepo, type OutsideChannel, type OutsideSend } from '@adminium/meta';
+import { booksRepo, manifestsRepo, outsideSendsRepo, paymentAttemptsRepo, type OutsideChannel, type OutsideSend } from '@adminium/meta';
 import { sql } from 'kysely';
 import { expect, vi } from 'vitest';
 
@@ -180,6 +180,27 @@ export const BILLER = (): Record<string, unknown> => {
     pages: [{ ref: 'staff-bills', template: 'page-crud', title: { key: 't', fallback: 'Bills' }, nav: { group: 'records', icon: 'list', order: 1 }, bindings: { rows: 'bills' } }],
   };
 };
+
+let taken = 0;
+/** A payment taken online, as Adminium leaves it: the app's row naming it, and Adminium's own of the same money. `mode: 'test'`: only a try. `stopped`: the server stopped before it wrote down where its row is. */
+export async function paidOnline(shop: Shop, on: { orders: string; order: number; payments: string; link?: string; provider?: boolean; stopped?: boolean }, values: Record<string, unknown> & { amount: string }, mode: 'live' | 'test' = 'live'): Promise<{ row: number; ref: string }> {
+  taken += 1;
+  const { s } = shop;
+  const row = await shop.put(on.payments, { [on.link ?? 'order_id']: on.order, method: 'online', ...values });
+  const attempts = paymentAttemptsRepo(s.meta);
+  const ref = `pi_${String(taken)}`;
+  const { amount } = values;
+  const made = (await attempts.create({ provider: 'stripe', mode, accountId: 'acct', payable: { kind: 'profile', connectionId: s.connectionId, tableName: s.t(on.orders), rowKey: String(on.order) }, payableLabel: `${on.orders} ${String(on.order)}`, amount, currency: 'EUR', linkId: null, nonce: `books-${String(taken)}`.padEnd(22, 'x'), createdBy: null }))!;
+  // Only Adminium names a payment taken online: written here as it would.
+  const { db } = await s.manager.data(s.connectionId);
+  if (on.payments !== 'bill_payments') await sql`update ${sql.table(s.t(on.payments))} set payment_ref = ${made.id} where id = ${row}`.execute(db);
+  if (on.provider !== false) await sql`update ${sql.table(s.t(on.payments))} set provider = 'stripe' where id = ${row}`.execute(db);
+  await attempts.move(made.id, 'open', { providerRef: `cs_${made.id}` });
+  await attempts.move(made.id, 'succeeded', { takenAmount: amount, takenCurrency: 'EUR', paymentRef: ref, paidWith: { method: 'card', label: 'Visa', delayed: false } });
+  await attempts.move(made.id, 'recording', {});
+  if (on.stopped !== true) await attempts.move(made.id, 'recorded', { recordedKey: `row:${s.t(on.payments)}:${String(row)}`, recordedAt: Date.now() });
+  return { row, ref };
+}
 
 /** A day of the books as people would write it down: both sides, line by line, in cents. */
 export const both = (document: AppDocument) => ({ sales: Object.fromEntries(document.lines.map((one) => [one.line, [one.net, one.tax]])), money: Object.fromEntries(document.money.map((one) => [one.line, one.amount])), both: document.total });

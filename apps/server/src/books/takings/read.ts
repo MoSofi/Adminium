@@ -16,7 +16,7 @@ import type { Row } from '../../crud/mask.js';
 import { venueClock, venueDay, wallTimeToInstant } from '../../crud/venue-time.js';
 import { bindWriteValue } from '../../crud/write-values.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
-import { movedBack, realMoney, type Moved } from '../moved.js';
+import { movedBack, NOT_REAL, realMoney, type Moved } from '../moved.js';
 import type { Family, OrderPart, PaymentFigures, RefundFigures, RowKind } from './figures.js';
 import type { AppPlace, TakingsEntry } from './places.js';
 
@@ -90,8 +90,12 @@ export interface LoadedFamily {
   key: string;
   /** Null: the order is not there any more. */
   family: Family | null;
-  /** Only a try (sample data, a test payment): never for the books. */
+  /** Sample data, or an order of a rehearsal: never for the books. */
   tried: boolean;
+  /** Payments that were only a try. The order has none of them, and whoever counts its rows needs them. */
+  trials: readonly { day: string | null; amount: number }[];
+  /** Nothing but such a payment made it a sale, so it is none: the day it would have been one on. */
+  onlyTried: { day: string | null } | null;
   currency: string;
   /** Whether the day it was sold on is its own row's, and not its last payment's. */
   dated: boolean;
@@ -218,8 +222,12 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
       const key = recordedInto(one);
       if (key !== null) byKey.set(key, one);
     }
+    const byId = new Map(named.map((one) => [one.id, one]));
     for (const row of rows) {
       const key = rowKeyOf(payments, row);
+      // Its row is written before the attempt says where: a server that stopped between the two leaves only the row to tell.
+      const own = byId.get(text(row[pay.reference]));
+      if (own !== undefined && !byKey.has(key)) byKey.set(key, own);
       if (byKey.has(key) || (pay.provider !== null ? text(row[pay.provider]) === '' : !pay.online.has(text(row[pay.method])))) continue;
       for (const one of await attempts.forPayable({ kind: 'profile', connectionId, tableName: orders.id, rowKey: String(row[pay.link]) }, 50)) {
         const into = recordedInto(one);
@@ -272,14 +280,19 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     for (const key of keys) {
       const row = orderRows.get(key);
       if (row === undefined) {
-        out.push({ key, family: null, dated: false, tried: false, currency: place.currency ?? '', trouble: null });
+        out.push({ key, family: null, dated: false, tried: false, trials: [], onlyTried: null, currency: place.currency ?? '', trouble: null });
         continue;
       }
       const said = await currencyOf(row);
       const currency = said ?? place.currency ?? '';
       const mine = paidRows.filter((one) => String(one[pay.link]) === key);
       const sample = await isSample(orders, row);
-      const tries = await Promise.all(mine.map(async (one) => (await isSample(payments, one)) || (paidOnline.get(rowKeyOf(payments, one)) !== undefined && !realMoney(paidOnline.get(rowKeyOf(payments, one))!.attempt))));
+      // A payment that was only a try is no money, and takes nothing of a real order with it.
+      const isTry = async (one: Row): Promise<boolean> => {
+        const taken = paidOnline.get(rowKeyOf(payments, one));
+        return (taken !== undefined && !realMoney(taken.attempt)) || (await isSample(payments, one));
+      };
+      const tryKeys = new Set((await Promise.all(mine.map(async (one) => ((await isTry(one)) ? [rowKeyOf(payments, one)] : [])))).flat());
       const scale = currencyScale(currency);
       let trouble: LoadedFamily['trouble'] = said === null ? 'currency' : null;
       const stands = text(row[word.sold.when.column]);
@@ -329,6 +342,11 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
         };
       });
 
+      const real = figures.filter((one) => !tryKeys.has(one.key));
+      const trials = figures.filter((one) => tryKeys.has(one.key));
+      // The app's own sum has them in it.
+      const leftIn = word.paid?.refunds === 'left-in';
+      let triedSum = trials.reduce((sum, one) => sum + (one.minus ? -one.amount : one.amount - (leftIn ? 0 : one.less)), 0);
       const lineOfPayment = new Map(figures.map((one) => [one.key, one.line]));
       const refundFigures: RefundFigures[] = [];
       for (const [refundKey, one] of refundRows) {
@@ -344,6 +362,10 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
         const way = refunds!.way === null || text(one[refunds!.way]) === '' ? undefined : text(one[refunds!.way]);
         const line = way === undefined || (pay.online.has(way) && came !== undefined) ? (came ?? 'online') : moneyLine(way, null, pay.online);
         const amount = minorOf(one[refunds!.amount], scale);
+        if (paymentKey !== null && tryKeys.has(paymentKey)) {
+          if (!leftIn && state !== 'not-sent') triedSum -= amount;
+          continue;
+        }
         refundFigures.push({
           key: refundKey,
           moved: false,
@@ -366,32 +388,37 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
       }
 
       const total = minorOf(row[word.total], scale);
-      const inTime = figures.filter((one) => !one.minus).sort((a, b) => a.at - b.at);
+      const inTime = real.filter((one) => !one.minus).sort((a, b) => a.at - b.at);
       let filled = 0;
       const full = inTime.find((one) => (filled += one.amount) >= total && total > 0);
       const soldDay = word.sold.at === 'paid' ? null : whenOf(orders, word.sold.at, row, clock).day;
       const restWay = rest?.way.map((column) => text(row[column])).find((one) => one !== '');
       const restAmount = rest === undefined ? 0 : minorOf(row[rest.amount], scale);
+      // Its state is the app's word for a sale, whoever gave it. Only one that a payment gives by itself says no more than the payment.
+      const byPayment = word.sold.at === 'paid' || entry.paidStates.has(stands);
+      const onlyTried = is === 'sold' && byPayment && trials.length > 0 && real.length === 0 && restAmount === 0;
       out.push({
         key,
         dated: soldDay !== null,
-        tried: sample || tries.includes(true),
+        tried: sample,
+        trials: trials.map(({ day, amount }) => ({ day, amount })),
+        onlyTried: onlyTried ? { day: soldDay ?? trials.map((one) => one.day).sort().at(-1) ?? null } : null,
         currency,
         trouble,
         family: {
           order: {
             key,
             label: text(row[word.number]) || key,
-            is,
+            is: onlyTried ? 'none' : is,
             soldDay: soldDay ?? (full ?? inTime.at(-1))?.day ?? null,
             parts,
             total,
-            tipNow: money?.tipNow === undefined || row[money.tipNow] === null ? null : minorOf(row[money.tipNow], scale),
-            paid: word.paid === undefined || row[word.paid.column] === null || row[word.paid.column] === undefined ? null : minorOf(row[word.paid.column], scale),
-            paidLeftIn: word.paid?.refunds === 'left-in',
+            tipNow: money?.tipNow === undefined || row[money.tipNow] === null ? null : minorOf(row[money.tipNow], scale) - trials.reduce((sum, one) => sum + one.tip, 0),
+            paid: word.paid === undefined || row[word.paid.column] === null || row[word.paid.column] === undefined ? null : minorOf(row[word.paid.column], scale) - triedSum,
+            paidLeftIn: leftIn,
             rest: rest === undefined || restAmount === 0 ? null : { amount: restAmount, line: moneyLine(restWay ?? 'cash', null, pay.online), day: whenOf(orders, rest.at, row, clock).day },
           },
-          payments: figures,
+          payments: real,
           refunds: [...refundFigures, ...movedRows],
         },
       });
@@ -412,6 +439,8 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     };
     // One paid in full may have been paid after the start: whoever counts it asks its payments.
     const late = new Set(keysOf(await within(payments, pay.at, { from: start, to: shiftDay(start, back) }, [pay.link]), pay.link));
+    // And one that a payment was only tried on may look paid, and is not.
+    for (const key of await attempts.triedOn(connectionId, orders.id, NOT_REAL)) late.add(key);
     return [...new Set([...early, ...sold].filter((row) => !settled(row) || late.has(rowKeyOf(orders, row))).map((row) => rowKeyOf(orders, row)))];
   }
 

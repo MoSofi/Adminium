@@ -191,6 +191,24 @@ for (const dialect of TEST_DIALECTS) {
         expect((await attempts.byNonce('N-AB'))).toBeNull();
       });
 
+      it('names the records a payment was only tried on, once each', async () => {
+        const attempts = paymentAttemptsRepo(meta());
+        const order = { kind: 'profile', connectionId: 'conn_1', tableName: 'main.orders' } as const;
+        const taken = async (rowKey: string, more: { mode: 'test' | 'live'; provider?: string; nonce: string }, amount: string | null = '10.00') => {
+          const one = (await attempts.create(attempt({ ...order, rowKey }, more), T0))!;
+          await attempts.move(one.id, 'open', {}, T0);
+          if (amount !== null) await attempts.move(one.id, 'succeeded', { takenAmount: amount, takenCurrency: 'EUR' }, T0);
+        };
+        await taken('1', { mode: 'test', nonce: 'n-1' });
+        await taken('1', { mode: 'live', nonce: 'n-2' });
+        await taken('2', { mode: 'live', nonce: 'n-3' });
+        await taken('3', { mode: 'live', provider: 'pretend', nonce: 'n-4' });
+        await taken('4', { mode: 'test', nonce: 'n-5' }, null);
+        expect((await attempts.triedOn('conn_1', 'main.orders', ['pretend'])).sort()).toEqual(['1', '3']);
+        expect(await attempts.triedOn('conn_1', 'main.orders', [])).toEqual(['1']);
+        expect(await attempts.triedOn('conn_1', 'main.other', ['pretend'])).toEqual([]);
+      });
+
       it('holds a test slot and a live slot apart', async () => {
         const attempts = paymentAttemptsRepo(meta());
         const test = await attempts.create(attempt(INVOICE, { mode: 'test' }), T0);

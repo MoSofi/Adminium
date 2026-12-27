@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { AppDocument } from '../src/books/sources.js';
-import { BILLER, INVOICES_ADD_ON, openShop, type Shop } from './books-days.helpers.js';
+import { BILLER, INVOICES_ADD_ON, openShop, paidOnline, type Shop } from './books-days.helpers.js';
 import { LEGS } from './whole-server.helpers.js';
 
 // The word needs the version that brings it, which this tree may not be yet.
@@ -105,6 +105,16 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-03T12:20:00Z');
       expect((await of('refund')).map((one) => [one.total, one.state])).toEqual([[1000, 'sent'], [1500, 'sent']]);
       expect((await of('credit')).map((one) => [one.number, one.total, one.state])).toEqual([['G-1', 2000, 'sent'], ['G-2', 2000, 'sent'], ['G-3', 1036, 'sent']]);
+    });
+
+    it('sends an invoice that somebody only tried a payment on, without the try', async () => {
+      const key = await bill('A-T', '2026-03-03', [['100.00', '19.00', '19']]);
+      const paid = (await of('payment')).length;
+      await paidOnline(shop, { orders: 'bills', order: key, payments: 'bill_payments', link: 'document_id' }, { amount: '119.00', paid_on: '2026-03-03' }, 'test');
+      await shop.at('2026-03-03T12:30:00Z');
+      await shop.at('2026-03-03T12:40:00Z');
+      expect((await of('invoice', 'A-T')).map((one) => [one.total, one.state])).toEqual([[11900, 'sent']]);
+      expect((await of('payment')).length).toBe(paid);
     });
 
     it('answers an invoice voided after it went with a credit of the whole, once corrections are on', async () => {

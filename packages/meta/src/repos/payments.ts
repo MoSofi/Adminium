@@ -547,6 +547,21 @@ export function paymentAttemptsRepo(meta: MetaDb) {
       return row === undefined ? null : decodeAttempt(row);
     },
 
+    /** The records of a table that a payment was only tried on: in test mode, or with one of these providers. */
+    async triedOn(connectionId: string, tableName: string, providers: readonly string[]): Promise<string[]> {
+      const rows = await db
+        .selectFrom('adminium_payment_attempts')
+        .select('rowKey')
+        .distinct()
+        .where('payableKind', '=', 'profile')
+        .where('connectionId', '=', connectionId)
+        .where('tableName', '=', tableName)
+        .where('takenAmount', 'is not', null)
+        .where((eb) => eb.or([eb('mode', '<>', 'live'), eb('provider', 'in', [...providers, ''])]))
+        .execute();
+      return rows.flatMap((row) => (row.rowKey === null ? [] : [row.rowKey]));
+    },
+
     async byIds(ids: readonly string[]): Promise<PaymentAttempt[]> {
       const found: PaymentAttempt[] = [];
       for (let at = 0; at < ids.length; at += 200) found.push(...(await db.selectFrom('adminium_payment_attempts').selectAll().where('id', 'in', ids.slice(at, at + 200)).execute()).map(decodeAttempt));

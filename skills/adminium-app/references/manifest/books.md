@@ -56,6 +56,10 @@ link to the row that says what came back (`via`) with a sum for each part (`part
 **What stops a day.** An order that does not add up to its `total`, or whose payments are not what `paid` says, stops the
 day it is in, with the order named. It is never corrected by a guess. Name no column with personal data: the check refuses it.
 
+**A test payment is never booked,** and takes no real order with it. The order stays a sale by whatever real makes it one:
+a payment with money in it, or a state that somebody gave it. Where nothing but a test payment did (the payable's own
+`status.paid`, or `"at": "paid"`), it is no sale, and stands among what was left out, as `test-payment`, until real money comes.
+
 ### Books in a shape
 
 An add-on says it once for every app built on its shape, as `books` beside the shape's `parts`. Every column is one of a

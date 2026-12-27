@@ -95,6 +95,8 @@ export interface BooksProof {
   apart: readonly ProvedRow[];
   /** Sold, and yet not all of its money is here: or too much. */
   open: readonly ProvedRow[];
+  /** Nothing but a test payment made it a sale: it is in no day, and written down as left out for that. */
+  tried: readonly ProvedRow[];
 }
 
 export interface BooksSources {

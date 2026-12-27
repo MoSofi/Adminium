@@ -260,6 +260,7 @@ for (const dialect of TEST_DIALECTS) {
       const other = await made('2', { as: 'left-out', code: 'opening' });
       const byHand = await made('3', { as: 'prepared' });
       await repo.leaveOut(byHand, 'No', 'usr', T0, 'own-books');
+      expect(await repo.forgetWritten(channel.id, 'own-books', ['2', '3'])).toBe(0);
       expect(await repo.forgetWritten(channel.id, 'own-books')).toBe(1);
       expect(await repo.send(written)).toBeNull();
       expect(await state(other)).toBe('left-out');
