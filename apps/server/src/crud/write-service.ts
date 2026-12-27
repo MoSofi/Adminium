@@ -127,6 +127,7 @@ import {
   withoutReadOnly,
   withoutRequiredWhen,
   type ColumnCode,
+  type ColumnFormula,
   type DateBound,
   type DateBoundSide,
   type LinkableSame,
@@ -141,12 +142,12 @@ import { inTransaction, withNamedLock } from './capacity-guard.js';
 import { mergedMoves, savedRowId, toldByPostings, type SavedRow, type SettledMove } from './settled-moves.js';
 import { evaluateAll, placesFor, touchedFormulas, workOut } from './formulas.js';
 import { refuseSecondFactorWrite, withSecondFactors, type SecondFactorOf } from './second-factor.js';
-import { bandsAfterFormulas, settleBands } from './band.js';
+import { bandMoved, bandsAfterFormulas, bandsOf, bandsOnHeld, settleBands } from './band.js';
 import { byTheirKeys } from './by-their-keys.js';
 import { withoutMatched } from './link-by.js';
 import { claimsNumbers, insertNumbered, numberLockName, prepareNumbers, seriesOf, withSeriesLocks } from './gapless.js';
 import { defaultOfColumn, fillFromElsewhere, fillLinksFromElsewhere, settingsReaderOn, type RuleSettingsStore } from './rule-settings.js';
-import { attachInSave, inSaveOf, nothingInSave, type InSave } from './in-save.js';
+import { attachInSave, inSaveOf, leftFrom, nothingInSave, type InSave } from './in-save.js';
 import { attachSeals, sealRows, sealsOf, type WriteSeals } from './seal.js';
 import { balanceSet, balancesTogether, maySettleApart, overBalances, roundedSql, settleBalancesOf, settleParents, settlesTogether } from './settle-many.js';
 import { attachExpect, attachGuard, createdBy, dayOf, deleteRefusal, expectOf, guardOf, guardedDelete, holdLinkedFirst, holdParentsFirst, instantOf, guardedInsert, guardedUpdate, movesParentsOnCreate, rowMoved, StateMoveRefused, supersedesOnCreate, tiedToStates, type ClearColumns, type EffectWriter, type EffectWritten, type GivingWriter, type StateGuard } from './states.js';
@@ -4412,8 +4413,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * again from the row as held (`prior`; null where the write holds none):
    * another save of the row may have been in between, and an amount over
    * the quantity it held before would be stored over the one it holds now.
-   * The copies that follow a parent the change names, the price by the
-   * night, and every formula the change moves; the rest stays as given.
+   * The copies that follow a parent the change names, the band a number of
+   * it falls in with what is copied through that, the price by the night, and
+   * every formula the change moves; the rest stays as given.
    */
   async function onHeld(
     rules: TableRules | null,
@@ -4449,12 +4451,26 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
     }
     // Worked out again from the row as held: another save of the row, or a total over its child rows, may have moved what they read.
-    const moved = new Set(how.repricing && perNight !== undefined ? touchedFormulas(rules?.formulas ?? [], [perNight.column]).map((formula) => formula.column) : []);
-    const worked = (rules?.formulas ?? []).filter((formula) => sets(formula.column) || moved.has(formula.column));
-    if (worked.length > 0) {
+    const read = how.repricing && perNight !== undefined ? [perNight.column] : [];
+    /** The bands of a kind, picked again: what moved with them is read by the formulas below. */
+    const picking = async (by: 'copies' | 'formulas'): Promise<string[]> => {
+      const bands = bandsOf(rules, by);
+      if (bands.length === 0) return [];
+      const again = await guardedValue(() => bandsOnHeld(target.db, bands, written, prior, how.origin === 'import'), how.mapError);
+      if (again.values !== written) written = brand(forgetCopiesThrough(again.values, bands.map((band) => band.column)));
+      return again.moved;
+    };
+    const workedOut = async (which: readonly ColumnFormula[]): Promise<void> => {
+      if (which.length === 0) return;
       const connection = readsCurrency(rules) ? await how.currency() : null;
-      written = brand({ ...written, ...evaluateAll(worked, { ...prior, ...written }, rules?.currencyColumn, connection) });
-    }
+      written = brand({ ...written, ...evaluateAll(which, { ...prior, ...written }, rules?.currencyColumn, connection) });
+    };
+    read.push(...(await picking('copies')));
+    const moved = new Set(touchedFormulas(rules?.formulas ?? [], read).map((formula) => formula.column));
+    await workedOut((rules?.formulas ?? []).filter((formula) => sets(formula.column) || moved.has(formula.column)));
+    // A band over a formula of the row, once that is worked out; then the formulas over what is copied through it.
+    const numbers = new Set(bandsOf(rules, 'formulas').map((band) => band.value));
+    await workedOut(touchedFormulas(rules?.formulas ?? [], await picking('formulas')).filter((formula) => !numbers.has(formula.column)));
     return written;
   }
 
@@ -6711,7 +6727,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const following = followsFrom(rules, checkedValues);
       // A bound of one of its own totals between two dates (`rollup.within`): that total is counted again.
       const ranged = rangedTotalsMoved(rules, checkedValues);
-      const rolls = (rules?.rollupsInto?.length ?? 0) > 0 || moved.length > 0 || worked.length > 0 || repricing || following || ranged;
+      // A number that falls in a band: the band is picked again from the row as held.
+      const banded = [...bandsOf(rules, 'copies'), ...bandsOf(rules, 'formulas')].some((band) => bandMoved(band, 'update', checkedValues));
+      const rolls = (rules?.rollupsInto?.length ?? 0) > 0 || moved.length > 0 || worked.length > 0 || repricing || following || ranged || banded;
       const now = new Date();
       // A quote of the change (`dry`) runs it and rolls it back; a price check runs inside the change's transaction.
       const dry = input.mode === 'dry';
@@ -6809,7 +6827,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (posts !== null && stood !== null) await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'update', stood, values: checkedValues }), about, input.mapError);
         const prior =
           limits || booking !== undefined || rolls || leaveStep !== null
-            ? (stood ?? (!dry && (holdsParent(rules) || worked.length > 0 || limits || repricing || following || leaveStep !== null) ? await fetchHeld(db, target, pk, true) : await fetchByPk(db, target.table, pk)) ?? null)
+            ? (stood ?? (!dry && (holdsParent(rules) || worked.length > 0 || banded || limits || repricing || following || leaveStep !== null) ? await fetchHeld(db, target, pk, true) : await fetchByPk(db, target.table, pk)) ?? null)
             : null;
         if (limits && prior !== null) {
           // A quote of the change counts the same pools, holding none: its own places are left out by its key.
