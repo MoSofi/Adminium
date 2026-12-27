@@ -48,7 +48,7 @@ import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { connectionTenantConfig } from '@adminium/meta';
 import type { EmailLogger } from '../email/send.js';
 import type { FileStore } from '../files/store.js';
-import { documentCurrency, payablesOf, paymentsInto } from './currency.js';
+import { documentCurrency, paidCurrency, payablesOf, paymentsInto } from './currency.js';
 import { DocumentReadError, type DocumentInstall, type DocumentWithhold, type ReadFilter, type RenderDeps, type SourceRead } from './render.js';
 import { installOfRecord, installOnConnection, installsOf } from '../installs/resolve.js';
 import { blankWithheld, holderColumnsOf, linkedRowsOf, withholdRulesOf, type TableWithholds } from '../public-api/withhold.js';
@@ -501,7 +501,7 @@ export interface DocumentPipelineDeps {
 
 /**
  * The connection's currency and timezone. A connection nobody gave a currency
- * has none: a document drawn on it says so, and is never put in dollars.
+ * has none: a document drawn on it has plain numbers, never dollars.
  *
  * `connectionTenantConfig` reads exactly two columns and holds no DSN key —
  * which is why it exists, and why this uses it rather than the full repo.
@@ -623,6 +623,7 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
         at,
         facts: await connectionFacts(deps.meta, profile.connectionId),
         payables: await payablesOf(deps.meta, profile.connectionId),
+        paidIn: paidCurrency(deps.meta, profile.connectionId),
         dialect,
         ...(readFilters === undefined ? {} : { narrow: narrowingOf(db as Kysely<SourceDatabase>, view, dialect, readFilters) }),
         ...(withhold === undefined ? {} : { withhold }),
@@ -723,6 +724,8 @@ export async function readProfileSource(input: {
   facts: { currency: string | null; timezone: string };
   /** The connection's payables: a record that can be paid says which currency it is in. */
   payables?: readonly PayableProfile[] | undefined;
+  /** What a record was paid in, by its table and key (`currency.ts`). */
+  paidIn?: ((table: string, rowKey: string) => Promise<string | null>) | undefined;
   /** A public reader's narrowing of the linked and statement tables. */
   narrow?: Narrowing | undefined;
   /** How this connection's driver spells days and times. */
@@ -762,6 +765,7 @@ export async function readProfileSource(input: {
     row,
     paidFor: paid === null || paidTable === null ? null : { table: paidTable, column: paid.column, value: row[via!] },
     lists: options.statement === undefined ? null : view.linkTable(options.statement.documents.table),
+    paidIn: input.paidIn,
     connection: facts.currency,
   });
 

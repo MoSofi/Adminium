@@ -39,6 +39,7 @@ import {
   fetchDocumentsForEntity,
   renderDocumentFor,
 } from '../../documents/documentsApi.js';
+import { NoCurrencyNote } from '../../documents/NoCurrencyNote.js';
 import { t as studioT } from '../../i18n/t.js';
 import type { ColumnFacts } from './mapping.js';
 
@@ -230,6 +231,8 @@ export function RenderForRow({
           )}
         </Card>
       )}
+
+      {latest?.noCurrency === true && <NoCurrencyNote />}
 
       {drawnFor !== null && latest === undefined && tries >= GIVE_UP_AFTER && (
         <Alert tone="warn" title={studioT('studio:documents.render.slowTitle', 'Still nothing')}>

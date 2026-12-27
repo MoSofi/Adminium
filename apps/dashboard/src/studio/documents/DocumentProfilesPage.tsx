@@ -33,6 +33,7 @@ import { useMemo, useState } from 'react';
 import { automationsApi } from '../../automations/api.js';
 import { emailSendGate, useCapabilities } from '../../app/capabilityGates.js';
 import { RenderForRow } from './RenderForRow.js';
+import { NoCurrencyNote } from '../../documents/NoCurrencyNote.js';
 import { getI18nInstance, t as studioT } from '../../i18n/t.js';
 import {
   createProfile,
@@ -133,6 +134,7 @@ export function DocumentProfilesPage() {
 
       {editing === null ? (
         <>
+          {(profiles.data ?? []).some((profile) => profile.enabled && profile.noCurrency === true) && <NoCurrencyNote />}
           {/* A failed read is not an empty list: saying "No mappings yet" over
               a 403 or a 500 invites someone to recreate mappings that exist. */}
           {profiles.isError ? (

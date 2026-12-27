@@ -2321,6 +2321,12 @@ export default {
     "make": {
       "label": "Beleg erstellen",
       "one": "{name} erstellen"
+    },
+    "noCurrency": {
+      "title": "Für diese Verbindung ist keine Währung festgelegt",
+      "body": "Belege zeigen Beträge deshalb als reine Zahlen. Legen Sie die Währung in den regionalen Einstellungen der Verbindung fest und erstellen Sie den Beleg dann neu.",
+      "ask": "Belege zeigen Beträge deshalb als reine Zahlen. Bitten Sie jemanden, der Datenverbindungen verwaltet, eine Währung festzulegen, und erstellen Sie den Beleg dann neu.",
+      "open": "Datenverbindungen öffnen"
     }
   },
   "payments": {

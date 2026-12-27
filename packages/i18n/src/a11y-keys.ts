@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4984 entries. */
+/** `namespace:key` — 4985 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:kept.elsewhere.title',
@@ -4388,6 +4388,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'ui:charts.livePillLabel',
   'ui:charts.otherLabel',
   'ui:documents.make.label',
+  'ui:documents.noCurrency.title',
   'ui:documents.panel.download',
   'ui:documents.panel.print',
   'ui:documents.panel.title',

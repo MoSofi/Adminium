@@ -98,6 +98,7 @@ import { AppError } from '../errors.js';
 import { withholdRulesOf, type TableWithholds, type WithholdReader } from '../public-api/withhold.js';
 import { withholdsOn } from '../public-api/withholds-on.js';
 import { ownedDocumentOff } from './app-documents.js';
+import { NO_CURRENCY, refusedWithout } from './currency.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { moneyCodeOf } from './money-code.js';
 import { emailDocument, type DocumentDelivery } from './deliver.js';
@@ -337,6 +338,10 @@ export class DocumentValueError extends AppError {
     super(400, 'DOCUMENT_VALUE_REFUSED', message, { slot });
   }
 }
+
+/** The slots a document cannot be made without, by name; the currency by its own reason, where nobody set one. */
+const missingSlots = (what: string, slots: readonly SubjectSlot[], missing: readonly string[], currency: string | null): string =>
+  currency === null && slots.some((slot) => slot.type === 'currency' && missing.includes(slot.id)) ? NO_CURRENCY : `${what}: ${missing.join(', ')}`;
 
 /**
  * A request's values, each typed as its slot's type — or the first one that
@@ -705,7 +710,7 @@ async function renderCore(
   let pictures: Record<string, MadePicture> = {};
   // What the register says the request filled: the slot ids, beside what was printed — and each picture as what it was, never its bytes.
   const recorded = (subject: typeof built.subject): Record<string, unknown> => {
-    const kept = recordedPictures(subject as unknown as Record<string, unknown>, pictures);
+    const kept = { ...recordedPictures(subject as unknown as Record<string, unknown>, pictures), ...(built.noCurrency ? { noCurrency: true } : {}) };
     return values === undefined ? kept : { ...kept, requestValues: Object.keys(values).sort() };
   };
 
@@ -792,14 +797,14 @@ async function renderCore(
   if (request.ephemeral === true) {
     // Drawn for this one ask: the row's own number if it has one, never one taken from the register.
     const once = subjectFor(ownNumber ?? null);
-    if (once.missing.length > 0) return { status: 'failed', document: null, error: `unmapped or empty: ${once.missing.join(', ')}` };
+    if (once.missing.length > 0) return { status: 'failed', document: null, error: missingSlots('unmapped or empty', outline.slots, once.missing, source.currency) };
     let produced: unknown;
     try {
       produced = await provider.render({ kind: profile.kind, subject: once.subject, formats, paper, settings, ...(await wordsFor(deps.meta, profile.addOnKey, once.subject.locale)) });
     } catch (cause) {
-      return { status: 'failed', document: null, error: cause instanceof Error ? cause.message : String(cause) };
+      return { status: 'failed', document: null, error: refusedWithout(source.currency, cause instanceof Error ? cause.message : String(cause)) };
     }
-    if (!Array.isArray(produced)) return { status: 'failed', document: null, error: (produced as { code?: string }).code ?? 'INVALID_SUBJECT' };
+    if (!Array.isArray(produced)) return { status: 'failed', document: null, error: refusedWithout(source.currency, (produced as { code?: string }).code ?? 'INVALID_SUBJECT') };
     return { status: 'drawn', rendered: produced as RenderedDocument[], paper };
   }
 
@@ -825,7 +830,7 @@ async function renderCore(
     // The mapping did not cover a required slot, or this row has nothing in
     // the column it names. Either way the operator is the one who can fix it,
     // and the row names which slots so they do not have to guess.
-    const error = `unmapped or empty: ${built.missing.join(', ')}`;
+    const error = missingSlots('unmapped or empty', outline.slots, built.missing, source.currency);
     return { status: 'failed', document: await documents.markFailed(document.id, error), error };
   }
 
@@ -835,14 +840,15 @@ async function renderCore(
     try {
       produced = await provider.render({ kind: profile.kind, subject, formats, paper, settings, ...(await wordsFor(deps.meta, profile.addOnKey, subject.locale)) });
     } catch (cause) {
-      return { error: cause instanceof Error ? cause.message : String(cause) };
+      return { error: refusedWithout(source.currency, cause instanceof Error ? cause.message : String(cause)) };
     }
     if (!Array.isArray(produced)) {
       const refusal = produced as { code?: string; detail?: string; dropped?: string[] };
       return {
-        error: [refusal.code ?? 'INVALID_SUBJECT', refusal.detail, (refusal.dropped ?? []).join(' ')]
-          .filter((part) => part !== undefined && part !== '')
-          .join(': '),
+        error: refusedWithout(
+          source.currency,
+          [refusal.code ?? 'INVALID_SUBJECT', refusal.detail, (refusal.dropped ?? []).join(' ')].filter((part) => part !== undefined && part !== '').join(': '),
+        ),
       };
     }
     return { produced: produced as RenderedDocument[] };
@@ -1032,7 +1038,7 @@ export async function renderIntent(
       kind: request.kind,
       connectionId: request.connectionId,
       entity: null,
-      subject: built.subject as unknown as Record<string, unknown>,
+      subject: { ...(built.subject as unknown as Record<string, unknown>), ...(built.noCurrency ? { noCurrency: true } : {}) },
       locale,
       format: formats.includes('pdf') ? 'pdf' : 'html',
       requestedBy: request.requestedBy ?? null,
@@ -1043,7 +1049,7 @@ export async function renderIntent(
   );
 
   if (built.missing.length > 0) {
-    const error = `missing: ${built.missing.join(', ')}`;
+    const error = missingSlots('missing', outline.slots, built.missing, facts.currency);
     return { status: 'failed', document: await documents.markFailed(document.id, error), error };
   }
 
@@ -1058,12 +1064,12 @@ export async function renderIntent(
       ...(await wordsFor(deps.meta, addOnKey, built.subject.locale)),
     });
   } catch (cause) {
-    const error = cause instanceof Error ? cause.message : String(cause);
+    const error = refusedWithout(facts.currency, cause instanceof Error ? cause.message : String(cause));
     return { status: 'failed', document: await documents.markFailed(document.id, error), error };
   }
   if (!Array.isArray(produced)) {
     const refusal = produced as { code?: string; detail?: string };
-    const error = [refusal.code ?? 'INVALID_SUBJECT', refusal.detail].filter(Boolean).join(': ');
+    const error = refusedWithout(facts.currency, [refusal.code ?? 'INVALID_SUBJECT', refusal.detail].filter(Boolean).join(': '));
     return { status: 'failed', document: await documents.markFailed(document.id, error), error };
   }
 

@@ -2321,6 +2321,12 @@ export default {
     "make": {
       "label": "Lav et bilag",
       "one": "Lav {name}"
+    },
+    "noCurrency": {
+      "title": "Der er ikke angivet nogen valuta for denne forbindelse",
+      "body": "Dens bilag viser beløb som rene tal. Angiv valutaen i forbindelsens regionale indstillinger, og lav så bilaget igen.",
+      "ask": "Dens bilag viser beløb som rene tal. Bed en, der administrerer dataforbindelser, om at angive en, og lav så bilaget igen.",
+      "open": "Åbn Dataforbindelser"
     }
   },
   "payments": {

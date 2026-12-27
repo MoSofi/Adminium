@@ -2321,6 +2321,12 @@ export default {
     "make": {
       "label": "Établir un document",
       "one": "Établir {name}"
+    },
+    "noCurrency": {
+      "title": "Aucune devise n’est définie pour cette connexion",
+      "body": "Ses documents affichent les montants comme de simples nombres. Définissez la devise dans les paramètres régionaux de la connexion, puis refaites le document.",
+      "ask": "Ses documents affichent les montants comme de simples nombres. Demandez à une personne qui gère les connexions de données d’en définir une, puis refaites le document.",
+      "open": "Ouvrir Connexions de données"
     }
   },
   "payments": {

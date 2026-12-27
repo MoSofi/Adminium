@@ -190,6 +190,19 @@ beforeEach(() => {
   updateProfile.mockResolvedValue(PROFILE);
 });
 
+describe('a connection without a currency', () => {
+  it.each([
+    [{ noCurrency: true }, 1],
+    [{ noCurrency: true, enabled: false }, 0],
+    [{ noCurrency: false }, 0],
+  ])('says why amounts are plain numbers, for a mapping in use that draws some (%o)', async (over, notes) => {
+    fetchProfiles.mockResolvedValue([{ ...PROFILE, ...over }]);
+    mount();
+    expect(await screen.findByText('Order invoice')).toBeTruthy();
+    expect(screen.queryAllByText('No currency is set for this connection')).toHaveLength(notes);
+  });
+});
+
 describe('a value typed into the mapping', () => {
   it('offers "a value I type" on an optional slot and sends what was typed', async () => {
     const user = userEvent.setup();

@@ -111,7 +111,7 @@ export interface AddOnRenderHelpers {
   documentColumnRefused(profile: DocumentProfile, view: SnapshotView): string | null;
   /** A table the document lists rows of beside its own record's that this caller reads only in part, or null. */
   bodyInPart(request: FastifyRequest, profile: DocumentProfile, view: SnapshotView): Promise<string | null>;
-  toReply(row: DocumentRow): z.infer<typeof appDocumentRenderReply>['document'];
+  toReply(row: DocumentRow): Promise<z.infer<typeof appDocumentRenderReply>['document']>;
 }
 
 const NO_SECRETS = {
@@ -241,7 +241,7 @@ export function registerAddOnRender(instance: FastifyInstance, deps: AddOnRender
         contentUrl: `${helpers.apiPrefix}/documents/${encodeURIComponent(id)}/content`,
         printUrl: `${helpers.apiPrefix}/documents/${encodeURIComponent(id)}/print`,
         reused: outcome.reused === true,
-        document: helpers.toReply(outcome.document),
+        document: await helpers.toReply(outcome.document),
       });
     },
   );

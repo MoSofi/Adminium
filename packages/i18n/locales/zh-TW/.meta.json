@@ -67191,6 +67191,22 @@
     "status": "mt",
     "srcHash": "65025d91ba7c"
   },
+  "ui.documents.noCurrency.ask": {
+    "status": "mt",
+    "srcHash": "f62a370e2041"
+  },
+  "ui.documents.noCurrency.body": {
+    "status": "mt",
+    "srcHash": "bde80e94ae76"
+  },
+  "ui.documents.noCurrency.open": {
+    "status": "mt",
+    "srcHash": "8af4110e01ae"
+  },
+  "ui.documents.noCurrency.title": {
+    "status": "mt",
+    "srcHash": "12be9b8f6a45"
+  },
   "ui.documents.panel.download": {
     "status": "mt",
     "srcHash": "a479c9c34e87"

@@ -72,6 +72,14 @@ describe('drawing a document from a chosen row', () => {
     });
   });
 
+  it('says why the drawn one has no currency', async () => {
+    fetchDocumentsForEntity.mockResolvedValueOnce([]).mockResolvedValue([{ id: 'doc_1', profileId: 'dpf_1', kind: 'invoice', status: 'rendered', number: 'INV-1', noCurrency: true, hasContent: true, createdAt: Date.now() + 60_000 }]);
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Draw this one' }));
+    expect(await screen.findByText('No currency is set for this connection')).toBeTruthy();
+  });
+
   it('asks the register for the row under the key the SERVER stores', async () => {
     // `entityKeyOf` in the meta repo writes `<column>=<value>`; asking for the
     // bare value matches nothing, which is indistinguishable from "still
