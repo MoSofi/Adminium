@@ -165,6 +165,7 @@ import {
   deleteRows,
   insertRow,
   insertRows,
+  keyAfter,
   requestWriteContext,
   uncheckedForUndo,
   updateRows,
@@ -568,7 +569,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     /** The row a write of several statements changes, held on its transaction, its values worked out from what it holds now. */
     const heldRow = (ctx: DataContext, db: Kysely<SourceDatabase>, turn: RowTurn): ReturnType<typeof writes.heldRow> => {
       const { rows } = ctx;
-      return writes.heldRow({ ...ctx.target, db }, rows === null ? turn : { ...turn, read: () => fetchVisible(rows, db, ctx.table, turn.pk, turn.action, true) });
+      return writes.heldRow({ ...ctx.target, db }, rows === null ? turn : { ...turn, read: (hold) => fetchVisible(rows, db, ctx.table, turn.pk, turn.action, hold) });
     };
 
     /** Whose question a count of other tables' rows is: a table they may not read is not counted for them, whether or not a row limit holds them. */
@@ -602,7 +603,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     };
     /** The row a limited write was to change is no longer theirs: the answer of a row that is not there. */
     const stillThere = (ctx: DataContext, count: number, pk: Row): void => {
-      if (ctx.rows !== null && count === 0) throw new NotFoundError('Record not found.', { pk });
+      if (count === 0) throw new NotFoundError('Record not found.', { pk });
     };
 
     async function contextFor(request: FastifyRequest, action: TableAction, otherTable?: string): Promise<DataContext> {
@@ -2326,6 +2327,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: result.effects, origin: 'dashboard', request });
         },
       });
+      if (outcome.count === 0) throw new ConflictError('Rows changed since the mutation — undo aborted.', 'CONFLICT', { code: 'UNDO_CONFLICT' });
       invalidateWidgetData(app, entry.connectionId, entry.tableId);
       await app.rbac.audit(request, {
         category: 'data',
@@ -2347,8 +2349,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       if (entry.action === 'delete') return entry.before.map((before) => ({ values: before }));
       if (entry.action === 'update') {
         const columns = undoColumns(entry);
-        return entry.before.map((before) => ({
-          match: pkOf(before),
+        return entry.before.map((before, i) => ({
+          // Found by the key the change left it: a change of the key itself is taken back too.
+          match: pkOf(entry.after[i] ?? before),
           values: Object.fromEntries(columns.map((c) => [c, before[c]])),
         }));
       }
@@ -2589,14 +2592,15 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             const before = entry.before[i] as Row;
             const after = entry.after[i] as Row;
             const pk = pkOf(before);
-            const current = await undoing({ ...target, db: tdb }, pk, 'update', context, prepared[i]?.values);
+            const at = pkOf(after);
+            const current = await undoing({ ...target, db: tdb }, at, 'update', context, prepared[i]?.values);
             if (current === undefined || !rowsEqual(current, after, compareColumns)) conflict();
             const restoreValues =
               prepared[i]?.values ??
               uncheckedForUndo([Object.fromEntries(compareColumns.map((c) => [c, before[c]]))])[0]!;
             // A change of hands taken back makes its code again: the one handed on stops working with it.
             const renewed = renewForUndo(await writes.codeRules(target), restoreValues, current!, { table, rights: target.rights });
-            await withRenewRetry(tdb, target.dialect, renewed, (values) => updateRows(tdb, target.dialect, table, values as typeof restoreValues, pk));
+            await withRenewRetry(tdb, target.dialect, renewed, (values) => updateRows(tdb, target.dialect, table, values as typeof restoreValues, at));
             await undoLinks(tdb, target, entry, before, conflict, rows);
             await undoChildren(tdb, target, entry, context, conflict, moved);
             await theirs(pk, 'update');
@@ -2903,9 +2907,14 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             }
             try {
               if (action === 'delete') {
-                await deleteRows(tdb, ctx.table, pk, undefined, { dialect: ctx.dialect, prepared: prepared[i]!.values }, released);
-                beforeImages.push(before);
-                events.push({ pk, before, after: null });
+                let gone = before;
+                const count = await deleteRows(tdb, ctx.table, pk, undefined, { dialect: ctx.dialect, prepared: prepared[i]!.values }, released, undefined, (row) => void (gone = row));
+                if (count === 0) {
+                  results.push({ id, ok: false, error: 'NOT_FOUND' });
+                  continue;
+                }
+                beforeImages.push(gone);
+                events.push({ pk, before: gone, after: null });
               } else {
                 await updateRows(tdb, ctx.dialect, ctx.table, turn.values, pk);
                 const after = await fetchByPk(tdb, ctx.table, pk);
@@ -4589,6 +4598,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       const after = await writes.transaction(ctx.target, [], async (trx) => {
         const tdb = trx as unknown as Kysely<SourceDatabase>;
         await writes.holdAbove({ ...ctx.target, db: tdb }, [{ pk, values: prepared.values }], context, belowOf(ctx, children, before));
+        let at = pk;
         if (Object.keys(prepared.values).length > 0) {
           let count = 0;
           try {
@@ -4596,10 +4606,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             const turn = await heldRow(ctx, tdb, { action: 'update', pk, values: prepared.values, context });
             stood = turn.before ?? before;
             count = await updateRows(tdb, ctx.dialect, ctx.table, turn.values, pk, rowRefinement(ctx.rows, ctx.db, ctx.table, 'update') as never);
+            at = keyAfter(pk, turn.values);
           } catch (error) {
             mapDbError(error, ctx.table);
           }
-          // Handed to somebody else since it was read: nothing was written, and nothing below is.
+          // Gone, or handed to somebody else, since it was read: nothing was written, and nothing below is.
           stillThere(ctx, count, pk);
           effected.push(...effectsOf(prepared.values));
         } else {
@@ -4610,7 +4621,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           if (turn.before === undefined) throw new NotFoundError('Record not found.', { pk });
           stood = turn.before;
         }
-        const row = (await fetchByPk(tdb, ctx.table, pk)) ?? before;
+        const row = (await fetchByPk(tdb, ctx.table, at)) ?? before;
         for (const requested of links) {
           written.push(await applyLinks(ctx, tdb, requested, row[requested.link.ownKeyColumn], context));
         }
@@ -4627,10 +4638,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           );
         }
         // A fingerprint covers the child rows this same save wrote: sealed again, last.
-        if (children.length > 0) await sealRows(tdb, ctx.table, pk, sealsOf(prepared.values), writeSeals);
+        if (children.length > 0) await sealRows(tdb, ctx.table, at, sealsOf(prepared.values), writeSeals);
         // What the change moves above it and in its own totals, in this same save; then the record as all of it left it.
         await writes.settle('update', { ...ctx.target, db: tdb }, [{ record: row, before: stood }], { context });
-        const changed = (await fetchByPk(tdb, ctx.table, pk)) ?? row;
+        const changed = (await fetchByPk(tdb, ctx.table, at)) ?? row;
         if (agrees !== null) await agrees(tdb, changed);
         return changed;
       }, numbered);

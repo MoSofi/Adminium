@@ -8,6 +8,7 @@ import { parseDatabaseModel } from '@adminium/engine';
 import { auditRepo, settingsRepo, snapshotsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { runIntrospection } from '../src/connections/introspect.js';
 import type { Row } from '../src/crud/mask.js';
 import { trips, type Doc } from './trips.helpers.js';
 import { LEGS, wholeServer, type Reply, type WholeServer } from './whole-server.helpers.js';
@@ -200,10 +201,67 @@ describe.each(LEGS)('what a save says it did — %s', (dialect, available) => {
     expect(moves[1]!.before).toEqual(moves[0]!.after);
   });
 
+  it.skipIf(!available).each([...Object.keys(DOORS), 'a form', 'a delete'])('a row removed meanwhile, then written by %s: the save says so, and nobody hears of a change', async (door) => {
+    const { key, payment, fee } = await trip();
+    heard.splice(0);
+    const since = (await auditRepo(s.meta).list({ limit: 1 }))[0]?.id;
+    between.run = async () => {
+      await s.rows(`delete from ${table('trip_payments')} where id = ${String(payment)}`);
+      if (door !== 'a form') return;
+      await s.rows(`delete from ${table('trip_fees')} where id = ${String(fee)}`);
+      await s.rows(`delete from ${table('trips')} where id = ${String(key)}`);
+    };
+    const res =
+      door === 'a form'
+        ? await s.send('owner', 'PATCH', url('trips', key), { values: { number: 'F' }, children: { [await relation('trip_fees')]: [{ key: { id: fee }, values: { amount: 30 } }] } })
+        : door === 'a delete'
+          ? await s.send('owner', 'DELETE', `${url('trip_payments', payment)}?confirm=true`, undefined as never)
+          : await DOORS[door]!(payment);
+    const reply = res.json() as { results?: { ok: boolean; error?: unknown }[] };
+    // A write of many rows answers for each of them.
+    if (door === 'one by one' || door === 'a bulk edit') expect([res.statusCode, reply.results!.map((one) => one.ok)], res.body).toEqual([200, [false]]);
+    else expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
+    expect(res.statusCode).toBeLessThan(500);
+    await quiet();
+    expect(heard.filter((one) => one.table === 'trips_trip_payments' || one.before?.['number'] !== one.after?.['number'])).toEqual([]);
+    const entries = await auditRepo(s.meta).list({ limit: 20 });
+    const at = entries.findIndex((entry) => entry.id === since);
+    expect(entries.slice(0, at < 0 ? entries.length : at).filter((entry) => entry.action === 'record.update' || entry.action === 'record.delete')).toEqual([]);
+  });
+
   it.skipIf(!available)('a record made with rows under it is told of with the total they come to', async () => {
     const res = await s.send('owner', 'POST', url('trips'), { values: { number: 'New', status: 'booked' }, children: { [await relation('trip_fees')]: [{ values: { amount: 50 } }] } });
     expect(res.statusCode, res.body).toBe(201);
     const [entry] = (await auditRepo(s.meta).list({ limit: 5 })).filter((one) => one.action === 'record.create');
     expect([Number((res.json() as { data: Row }).data['fee']), Number((entry!.changes as { after: Row }).after['fee'])]).toEqual([50, 50]);
+  });
+});
+
+describe.each(LEGS)('a table no app made, whose key is a word — %s', (dialect, available) => {
+  let s: WholeServer;
+  let at = '';
+  beforeAll(async () => {
+    if (!available) return;
+    s = await wholeServer(dialect, trips('column', false, true));
+    const text = dialect === 'mysql' ? 'varchar(40)' : 'text';
+    await s.rows(`create table plain (code ${text} not null primary key, note ${text})`);
+    await runIntrospection({ manager: s.manager, meta: s.meta, connectionId: s.connectionId });
+    const model = parseDatabaseModel((await snapshotsRepo(s.meta).latest(s.connectionId))!.schema);
+    at = `/api/v1/data/${s.connectionId}/${model.tables.find((one) => one.name === 'plain')!.id}`;
+  }, 180_000);
+  afterAll(async () => {
+    if (available) await s.close();
+  });
+
+  it.skipIf(!available)('a change of the key itself is answered, told and logged as the row now is, and can be taken back', async () => {
+    await s.rows(`insert into plain (code, note) values ('p1', 'one')`);
+    heard.splice(0);
+    const res = await s.send('owner', 'PATCH', `${at}/p1`, { values: { code: 'q1', note: 'moved' } });
+    expect([res.statusCode, (res.json() as { data: Row }).data], res.body).toEqual([200, { code: 'q1', note: 'moved' }]);
+    expect(heard.map((one) => [one.before, one.after])).toEqual([[{ code: 'p1', note: 'one' }, { code: 'q1', note: 'moved' }]]);
+    const [entry] = (await auditRepo(s.meta).list({ limit: 5 })).filter((one) => one.action === 'record.update');
+    expect((entry!.changes as { after: Row }).after).toMatchObject({ code: 'q1', note: 'moved' });
+    const undone = await s.send('owner', 'POST', `/api/v1/data/undo/${String((res.json() as { undoToken: string }).undoToken)}`, {});
+    expect([undone.statusCode, await s.rows('select code, note from plain')], undone.body).toEqual([200, [{ code: 'p1', note: 'one' }]]);
   });
 });

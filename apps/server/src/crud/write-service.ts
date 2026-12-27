@@ -741,6 +741,8 @@ export async function deleteRows(
   released?: readonly ReleasedLink[] | undefined,
   /** Told of the messages that lost their link with the row. */
   freed?: ((messages: readonly Released[]) => void) | undefined,
+  /** Told the row as the statement removed it. Postgres alone can say (`RETURNING`); elsewhere it is never called. */
+  went?: ((row: Row) => void) | undefined,
 ): Promise<number> {
   const key = table.primaryKey.length === 1 ? table.primaryKey[0] : undefined;
   const named = key === undefined || Object.keys(match).length !== 1 ? undefined : match[key];
@@ -753,8 +755,14 @@ export async function deleteRows(
       query = query.where((eb) => eb(tx.dynamic.ref(column), '=', value));
     }
     if (refine !== undefined) query = refine(query);
-    const result = await query.executeTakeFirst();
-    const count = Number(result.numDeletedRows);
+    let count: number;
+    if (went !== undefined && judged?.dialect === 'postgres') {
+      const rows = await (query as unknown as { returningAll: () => { execute: () => Promise<Row[]> } }).returningAll().execute();
+      for (const row of rows) went(row);
+      count = rows.length;
+    } else {
+      count = Number((await query.executeTakeFirst()).numDeletedRows);
+    }
     // The row did not go (out of the caller's reach, or gone already): its messages are as they were.
     if (count === 0 && loosed.length > 0) await restoreLinks(tx, loosed);
     if (count > 0 && loosed.length > 0) freed?.(loosed);
@@ -1188,6 +1196,11 @@ export async function fetchHeld(db: Db, target: WriteTarget, pk: Row, stays: boo
   for (const [column, value] of Object.entries(pk)) query = query.where((eb) => eb(db.dynamic.ref(column), '=', value));
   if (target.dialect !== 'sqlite') query = stays && target.dialect === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate();
   return (await query.executeTakeFirst()) as Row | undefined;
+}
+
+/** The key a changed row is found by: as it was named, but for a part of it the change itself writes. */
+export function keyAfter(pk: Row, values: Row): Row {
+  return Object.fromEntries(Object.entries(pk).map(([column, value]) => [column, values[column] ?? value]));
 }
 
 /** A row's key. */
@@ -2188,8 +2201,8 @@ export interface RowTurn {
   context: WriteContext;
   /** What the writer sent for the row: an import that brings a price of its own keeps it. */
   sent?: Row | undefined;
-  /** Reads the row holding it, where the writer reaches only some rows; `fetchHeld` without it. */
-  read?: (() => Promise<Row | undefined>) | undefined;
+  /** Reads the row, where the writer reaches only some rows; `fetchHeld` without it. `hold`: holding it, which every turn asks for but a delete by a role that may not. */
+  read?: ((hold: boolean) => Promise<Row | undefined>) | undefined;
 }
 
 export interface WrittenRow {
@@ -4685,6 +4698,18 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     return { starts, later };
   }
 
+  /**
+   * Whether the connection's role may hold a row it is about to delete:
+   * Postgres lets only a role that may change a row hold it, and one that may
+   * delete and not change is told what went by the DELETE itself, or by a
+   * plain read just before it.
+   */
+  async function mayHoldGone(target: WriteTarget): Promise<boolean> {
+    if (target.dialect !== 'postgres') return true;
+    const rights = target.rights !== undefined ? target.rights : ((await opts.rights?.(target.connectionId, target.table.id)) ?? null);
+    return rights === null || rights.update || Object.values(rights.columns ?? {}).some((column) => column.update);
+  }
+
   /** Hold a row whose own capped balance a write moves; add its totals up again; read its balances. */
   async function holdOwn(
     rules: TableRules | null,
@@ -7044,14 +7069,16 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const renewing = await statement(() => withRenewRetry(db, target.dialect, written, (row) => updateRows(db, target.dialect, target.table, row, pk, input.refine)), input.mapError);
         written = renewing.values;
         const changed = renewing.result;
+        // Its key too may have been changed: from here on the row is found by the key it has now.
+        const at = changed > 0 ? keyAfter(pk, written) : pk;
         // The state guard was judged in that statement: what the move does to the days comes after it, and a refusal takes it back.
         if (leaveStep !== null && changed > 0) {
-          const movedRow = (await fetchByPk(db, target.table, pk)) ?? null;
+          const movedRow = (await fetchByPk(db, target.table, at)) ?? null;
           if (movedRow !== null) leaveAfter = await guardedValue(() => leave!.write(db, { ...leaveStep, target: within, values: written }, movedRow, prior, (starts) => settleChain(db, target.dialect, starts, NO_CURRENCY, { cap: 'strict' })), input.mapError);
         }
         // The design a line names, asked again once the change is in: before its price and its totals.
         if (checks.length > 0 && changed > 0) {
-          const now = (await fetchByPk(db, target.table, pk)) ?? null;
+          const now = (await fetchByPk(db, target.table, at)) ?? null;
           const asked = designCheck.linesOf(within, now, checkStood, Object.keys(written));
           if (asked.length > 0) await guarded(() => designCheck.run(db, asked, { mode: dry ? 'dry' : 'save', context }), input.mapError);
         }
@@ -7063,7 +7090,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (ownPricing !== undefined && stood !== null) {
             let followed = false;
             if (rolls && following && prior !== null) {
-              const now = (await fetchByPk(db, target.table, pk)) ?? null;
+              const now = (await fetchByPk(db, target.table, at)) ?? null;
               if (now !== null) {
                 const moved = await guardedValue(() => followAndSettle(within, rules, prior, now, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', false, undefined, context), input.mapError);
                 // The order's own lines alone: a mark or a fee that follows it is nothing its price rests on.
@@ -7087,7 +7114,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (followedFirst && stood !== null) await guarded(() => settleOwn(rules, within, 'create', { ...stood, ...written }, {}, currency, prior ?? stood), input.mapError);
         }
         if (changed > 0 && rolls) {
-          const after = (await fetchByPk(db, target.table, pk)) ?? null;
+          const after = (await fetchByPk(db, target.table, at)) ?? null;
           await guarded(async () => {
             // The rows that follow this one (a stay's extras), brought into step, and their totals settled into it — before its own balances are judged.
             if (following && !followedFirst && prior !== null && after !== null) await followAndSettle(within, rules, prior, after, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', true, undefined, context);
@@ -7097,22 +7124,22 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           }, input.mapError);
           // SEAL again over the totals the settle just wrote beside the row.
           const sealing = sealsOf(written);
-          if (sealing !== undefined) await sealRows(db, target.table, pk, sealing, writeSeals);
+          if (sealing !== undefined) await sealRows(db, target.table, at, sealing, writeSeals);
         } else if (changed > 0 && adjusted.some((one) => one.table === target.table.id && Object.keys(one.wrote).length > 0)) {
           // …and over the reduction the price just wrote on it.
           const sealing = sealsOf(written);
-          if (sealing !== undefined) await sealRows(db, target.table, pk, sealing, writeSeals);
+          if (sealing !== undefined) await sealRows(db, target.table, at, sealing, writeSeals);
         }
         if (written !== checkedValues) values = written;
         // A form's child rows, written under the same locks and judged there.
         if (input.children !== undefined && changed > 0) {
-          const after = (await fetchByPk(db, target.table, pk)) ?? null;
+          const after = (await fetchByPk(db, target.table, at)) ?? null;
           // A quote's rows are judged as they would stand, holding nothing.
           if (after !== null) await judgeRows(db, await input.children.write(db, after, written), { clock, origin: context.origin, aside: asideOf(context), mode: dry ? 'dry' : 'save' }, input.mapError);
         }
         // What the change hands to a ledger: after the row and its totals, on the same transaction — a refusal undoes the change too.
         if (posts !== null && stood !== null && changed > 0) {
-          const after = (await fetchByPk(db, target.table, pk)) ?? null;
+          const after = (await fetchByPk(db, target.table, at)) ?? null;
           const peeked = posting;
           if (after !== null) {
             if (leaveStep !== null) {
@@ -7127,11 +7154,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         }
         // A quote of a change that would post: what each ledger would say, with nothing of the add-on's written and no lock named.
         if (dry && watching !== null && before !== null && changed > 0) {
-          const quotedRow = (await fetchByPk(db, target.table, pk)) ?? null;
+          const quotedRow = (await fetchByPk(db, target.table, at)) ?? null;
           if (quotedRow !== null) posted = await ledgerStep(() => ledgerWriter.quoteStep(db, { target: { ...target, timezone: zone }, rules, action: 'update', before, row: quotedRow, context, clock }), about, input.mapError);
         }
         if (quoted && changed > 0) {
-          const after = (await fetchByPk(db, target.table, pk)) ?? null;
+          const after = (await fetchByPk(db, target.table, at)) ?? null;
           if (after !== null) await input.inside?.(db, after);
           if (!dry && after !== null) await input.expect?.(db, after, adjusted);
           // The price is as the caller was shown it without the code that no longer stands: the code is refused after all.
@@ -7142,7 +7169,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         }
         if (changed > 0) await readLeft(db, context, posted);
         // What the save left is read while it holds the row: read once it has let go, it may be what another save made of it.
-        if (changed > 0) leftAs = (await fetchHeld(db, target, pk, true)) ?? null;
+        if (changed > 0) leftAs = (await fetchHeld(db, target, at, true)) ?? null;
         return changed;
       };
       // A page published at an address: written under that address's lock, judged again there (`landing/seal.ts`).
@@ -7224,7 +7251,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (!(error instanceof UpdateQuoted)) throw error;
         return { before: heldAs ?? before, after: error.after, values, count: error.count, ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
       }
-      if (count === 0 && input.skipIfNone === true) return { before, after: null, values, count };
+      // The row is gone, or the caller does not reach it: nothing changed, and nobody is told of a change.
+      if (count === 0 && (input.skipIfNone === true || heldAs === null)) return { before, after: null, values, count };
       const after = leftAs;
       if (count > 0) before = heldAs;
       (leaveAfter as (() => void) | null)?.();
@@ -7470,6 +7498,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       };
       // The row as this delete held it: what it is told, logged and brought back from.
       let heldAs = null as Row | null;
+      // Nothing is worked out from the row before it goes: the statement that removes it says what went, and no other is needed.
+      const saysWhatWent = target.dialect === 'postgres' && judged !== undefined && !rolls && posts === null && pricing === null && leaving === null;
+      const mayHold = saysWhatWent || (await mayHoldGone(target));
       const count = await conflicted(() => withDeciders([...new Set([...(pricing?.addOns ?? []), ...(leaving === null ? [] : [leaving.adjuster.addOn])])].sort(), () => atomically(target, async (db) => {
             // The parent the row fed, held first; then the row, read — and held — before it goes.
             const within = { ...target, db };
@@ -7477,11 +7508,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             // The order a line, a typed code or a refund is part of: before the row itself.
             const orders = pricing === null ? [] : await holdOrders(db, pricing, { target: within, rules, rows: [(await fetchByPk(db, target.table, pk)) ?? null], gone: true });
             if (posts !== null && (rules?.asLine?.length ?? 0) > 0) await ledgerWriter.holdParents(db, target, rules, [(await fetchByPk(db, target.table, pk)) ?? null]);
-            const gone = (await fetchHeld(db, target, pk, false)) ?? null;
+            const gone = saysWhatWent ? null : ((mayHold ? await fetchHeld(db, target, pk, false) : await fetchByPk(db, target.table, pk)) ?? null);
             heldAs = gone;
             if (posts !== null && gone !== null) await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'delete', stood: gone }), { target, context }, input.mapError);
             const held = await holdParents(rules, within, [{ record: null, before: gone }], currency);
-            const removed = await statement(() => deleteRows(db, target.table, pk, input.refine, judged, released, freed), input.mapError);
+            const removed = await statement(() => deleteRows(db, target.table, pk, input.refine, judged, released, freed, (row) => void (heldAs = row)), input.mapError);
             // The price, asked once the row is gone and before any total is worked out.
             if (removed > 0 && orders.length > 0) adjusted = await ledgerStep(() => adjustHeld(db, orders, { mode: 'save', context, clock }), { target, context }, input.mapError);
             if (removed > 0 && leaving !== null && gone !== null) await adjuster.forget(db, leaving, gone[leaving.adjust.key]);
@@ -7489,8 +7520,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             if (removed > 0) await readLeft(db, context);
             return removed;
           })), input.mapError);
-      if (count === 0 && input.skipIfNone === true) return 0;
-      if (count > 0) before = heldAs;
+      // Nothing went — somebody else's delete landed first, or the caller does not reach the row: nobody is told of one.
+      if (count === 0) return 0;
+      before = heldAs;
       await input.announce(count, before, adjusted);
       await tellSettled(target, context);
       if (count > 0 && before !== null && (await hooks.wants('after', 'delete', target, context))) {
@@ -7722,7 +7754,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const { db, dialect, table } = target;
       await holdParentsFirst(db, dialect, table, pk, action === 'update' ? values : undefined);
       if (action === 'update') await holdLinkedFirst(db, dialect, table, values, pk);
-      const before = read === undefined ? await fetchHeld(db, target, pk, action === 'update') : await read();
+      const holds = action === 'update' || (await mayHoldGone(target));
+      const before = read !== undefined ? await read(holds) : holds ? await fetchHeld(db, target, pk, action === 'update') : await fetchByPk(db, table, pk);
       if (before === undefined || action === 'delete' || context.origin === 'undo') return { before, values };
       const rules = rulesOf(target);
       const perNight = rules?.perNight;
