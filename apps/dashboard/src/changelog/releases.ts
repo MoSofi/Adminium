@@ -68,7 +68,7 @@ export type Release = z.infer<typeof releaseSchema>;
 const RAW: unknown = [
   {
     version: '0.4.20',
-    date: '2026-12-28',
+    date: '2026-12-27',
     title: 'Every save says what it did',
     summary:
       'When several people save the same record at once, the log, Undo, emails and automations go by what each save really changed. Removing a person now also clears what was worked out from their details.',
