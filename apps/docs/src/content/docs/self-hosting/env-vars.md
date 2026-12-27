@@ -758,6 +758,13 @@ trial or a hosted server it is refused whatever `NODE_ENV` says: it is not a way
 code on a live server. While it is read, the server names the add-ons it trusts in its log at every
 start. `adminium app try` needs none of this: it trusts the packages it tries for its own run.
 
+`NODE_ENV=development` or `test` allows one more thing on your own computer: connecting an account
+(a calendar, the books) while the public address is `http://localhost` with any port. The provider
+sends the browser back to that address, so the sign-in works in a browser on the same computer, and
+the page says so. Only the name `localhost` counts, not `127.0.0.1`, and nothing can call in. Every
+other server needs a public https address for it, whatever `NODE_ENV` says; a trial, a hosted server
+and the desktop app never allow it.
+
 ## `ADMINIUM_LEAD_SOURCE_DEMO`
 
 For **testing** an add-on that finds companies, end to end, without reaching any register. A

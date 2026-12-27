@@ -87,7 +87,7 @@ const accountDto = z.object({
 const rowReply = z.object({
   accounts: z.array(accountDto),
   providers: z.array(z.object({ key: z.string(), name: z.string() })),
-  reach: z.enum(['cannot-connect', 'poll-only', 'push']),
+  reach: z.enum(['cannot-connect', 'own-computer', 'poll-only', 'push']),
   may: z.object({ connect: z.boolean(), sendLink: z.boolean(), copyLink: z.boolean(), disconnect: z.boolean() }),
 });
 
@@ -101,7 +101,7 @@ const installReply = z.object({
   redirectUri: z.string().nullable(),
   /** The public address moved since the registration was saved: the provider needs the new redirect address. */
   redirectMoved: z.boolean(),
-  reach: z.enum(['cannot-connect', 'poll-only', 'push']),
+  reach: z.enum(['cannot-connect', 'own-computer', 'poll-only', 'push']),
   /** `secret-refused`: the provider refused the app. `cannot-read-keys`: sealed under another server secret. */
   install: z.enum(['ready', 'not-set-up', 'secret-refused', 'cannot-read-keys']),
   accounts: z.number(),

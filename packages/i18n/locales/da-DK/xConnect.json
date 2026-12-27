@@ -12,6 +12,7 @@
   "will3": "Kun “optaget” læses, aldrig hvad en begivenhed hedder.",
   "button": "Forbind med {provider}",
   "signInOne": "{provider} beder dig logge ind på sin egen side. {business} ser aldrig din adgangskode.",
+  "ownComputer": "Dette er en testserver på denne computer. Du kan kun logge ind i en browser på denne computer.",
   "signInMany": "{providers} beder dig logge ind på sin egen side. {business} ser aldrig din adgangskode.",
   "or": " eller ",
   "worksOnce": "Dette link virker én gang.",

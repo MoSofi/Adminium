@@ -266,7 +266,7 @@ import {
 } from './add-ons/store.js';
 import { bindDeciderGates, devTrustedKeys, installRejectionGuard } from './add-ons/decide.js';
 import { keptCopyTrust, recordDeciderTrust, trustSources } from './add-ons/decider-trust.js';
-import { DEV_TRUST_ENV, devTrustIgnoredKeys } from './add-ons/dev-trust.js';
+import { DEV_TRUST_ENV, devTrustHonoured, devTrustIgnoredKeys } from './add-ons/dev-trust.js';
 import { carryOverTrust, trustCarryOverCandidates } from './add-ons/trust-carry-over.js';
 import { createPackageCopies } from './add-ons/package-copies.js';
 import { createAppFiles } from './apps/app-files.js';
@@ -3587,6 +3587,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         forwarded,
         publicOrigin: await storedPublicOrigin(meta),
       }),
+    // Never on a server that does not say so itself, and never on one an operator hosts.
+    development: () => devTrustHonoured(process.env['NODE_ENV']) && !env.ADMINIUM_TRIAL_MODE && !env.ADMINIUM_HOSTED_MODE,
     notices: { hub: paymentWatchDeps.hub, logger: app.log },
   });
   registerConnectedAccountJobs(jobs.registry, connectedAccounts);

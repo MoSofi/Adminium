@@ -201,6 +201,8 @@ export interface ConnectedAccountsDeps {
   publicOrigin(): Promise<string | null>;
   /** Whether the outside can reach this server, for a request or with none. */
   reach(forwarded: boolean): Promise<Reachability>;
+  /** The server says that it is for tests or development: a sign-in may come back to `localhost`. Never by default. */
+  development?(): boolean;
   notices?: Omit<AccountNoticeDeps, 'meta' | 'secret'>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -343,7 +345,7 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
 
   async function assertCanConnect(forwarded: boolean): Promise<string> {
     const answer = await deps.reach(forwarded);
-    if (connectReachOf(answer) === 'cannot-connect') {
+    if (connectReachOf(answer, deps.development?.() === true) === 'cannot-connect') {
       throw new ConnectRefusedError('CANNOT_CONNECT_HERE', `This server has no public https address (${answer.state}), so a provider's sign-in cannot come back to it.`);
     }
     const origin = await deps.publicOrigin();
@@ -729,7 +731,7 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
 
     /** Whether people can connect through this server at all. */
     async reachNow(forwarded: boolean): Promise<ConnectReach> {
-      return connectReachOf(await deps.reach(forwarded));
+      return connectReachOf(await deps.reach(forwarded), deps.development?.() === true);
     },
 
     /** The address to register at the provider, built only from the stored public origin. */

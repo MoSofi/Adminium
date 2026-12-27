@@ -183,12 +183,18 @@ export function identityOf(spec: Pick<AccountSpec, 'identity'>, idToken: string 
  * What this server's address allows, from `payments/reachability.ts`:
  *  - `cannot-connect`: not public https (the desktop app, a LAN). Nobody can
  *    finish a provider's sign-in, so no link is offered;
+ *  - `own-computer`: a developer's own server at `localhost`. A provider sends
+ *    the browser back, and the browser is on this computer, so a sign-in works
+ *    there and nowhere else; no call comes in. Only where the server says that
+ *    it is for tests or development (`development`), and only by the exact name
+ *    `localhost`, which providers take for a redirect without https;
  *  - `poll-only`: a sign-in works, a provider's calls in would not arrive;
  *  - `push`: both.
  */
-export type ConnectReach = 'cannot-connect' | 'poll-only' | 'push';
+export type ConnectReach = 'cannot-connect' | 'own-computer' | 'poll-only' | 'push';
 
-export function connectReachOf(answer: Pick<Reachability, 'state'>): ConnectReach {
+export function connectReachOf(answer: Pick<Reachability, 'state' | 'origin'>, development: boolean): ConnectReach {
   if (answer.state === 'reachable') return 'push';
+  if (answer.state === 'this-computer' && development && answer.origin !== null && new URL(answer.origin).hostname === 'localhost') return 'own-computer';
   return answer.state === 'proxy-hidden' ? 'poll-only' : 'cannot-connect';
 }

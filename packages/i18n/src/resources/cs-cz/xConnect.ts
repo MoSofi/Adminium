@@ -22,6 +22,7 @@ export default {
   "will3": "Čte se jen „obsazeno“, nikdy název události.",
   "button": "Propojit přes {provider}",
   "signInOne": "{provider} vás požádá o přihlášení na své vlastní stránce. {business} vaše heslo nikdy neuvidí.",
+  "ownComputer": "Toto je testovací server na tomto počítači. Přihlášení funguje jen v prohlížeči na tomto počítači.",
   "signInMany": "{providers} vás požádá o přihlášení na své vlastní stránce. {business} vaše heslo nikdy neuvidí.",
   "or": " nebo ",
   "worksOnce": "Tento odkaz funguje jednou.",

@@ -243,6 +243,7 @@ function Start({ opened, t, heading, leaving, onConnect }: { opened: ConnectOpen
           ? t('xConnect:signInOne', '{provider} asks you to sign in on its own page. {business} never sees your password.', { provider: names[0]!, business: opened.business })
           : t('xConnect:signInMany', '{providers} asks you to sign in on its own page. {business} never sees your password.', { providers: names.join(t('xConnect:or', ' or ')), business: opened.business })}
       </p>
+      {opened.ownComputer === true ? <p className="x-connect-note">{t('xConnect:ownComputer', 'This is a test server on this computer. The sign-in works only in a browser on this computer.')}</p> : null}
       {opened.address === null ? (
         <p className="x-connect-fine">{t('xConnect:worksOnce', 'This link works once.')}</p>
       ) : (

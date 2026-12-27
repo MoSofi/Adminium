@@ -729,6 +729,37 @@ for (const [dialect, reachable] of LEGS) {
       expect((await staff('admin', 'GET', `/add-ons/${KEY}/connect/accounts`)).json()).toMatchObject({ redirectMoved: false });
     });
 
+    it('OUT-8: a sign-in comes back to localhost on a developer’s own server alone: production, and one that says nothing, refuse it', async () => {
+      const status = async () => (await staff('admin', 'GET', `/add-ons/${KEY}/connect/accounts`)).json() as { reach: string };
+      await settingsRepo(h.meta).set('system.publicOrigin', 'http://localhost:4600');
+      try {
+        for (const says of ['production', '', undefined, 'staging']) {
+          vi.stubEnv('NODE_ENV', says);
+          expect((await status()).reach, String(says)).toBe('cannot-connect');
+          const refused = await staff('owner', 'POST', '/connected-accounts/link', { ...ref('kit'), copy: true });
+          expect(refused.statusCode, refused.body).not.toBe(200);
+          expect((await door('open', { token: 'x'.repeat(43) })).statusCode).toBe(404);
+        }
+        vi.stubEnv('NODE_ENV', 'development');
+        expect((await status()).reach).toBe('own-computer');
+        const token = await linkFor('kit');
+        expect((await door('open', { token })).json()).toMatchObject({ ownComputer: true });
+        // The sign-in itself is the one everybody else has: its state, its proof and its cookie.
+        const started = await start(token);
+        expect(started.authorize.searchParams.get('redirect_uri')).toBe(`http://localhost:4600${CALLBACK}`);
+        expect(started.authorize.searchParams.get('code_challenge_method')).toBe('S256');
+        for (const word of ['HttpOnly', 'Secure', 'SameSite=Lax']) expect(started.raw).toContain(word);
+        // Begun there, it can't be finished on a server that is none.
+        vi.stubEnv('NODE_ENV', 'production');
+        expect((await door('open', { token })).statusCode).toBe(404);
+        expect((await door('start', { token, provider: KEY })).statusCode).toBe(404);
+        expect((await door('complete', { token, state: started.state, code: 'code-of-nobody' }, started.cookie)).statusCode).toBe(404);
+      } finally {
+        vi.unstubAllEnvs();
+        await settingsRepo(h.meta).set('system.publicOrigin', ORIGIN);
+      }
+    });
+
     it('records each connection, though the door runs as nobody', async () => {
       const rows = await h.meta.db.selectFrom('adminium_audit_log').select(['action', 'changes']).where('action', '=', 'connected-account.connected').execute();
       expect(rows.length).toBeGreaterThan(0);
@@ -1396,8 +1427,8 @@ describe('the pieces', () => {
   });
 
   it('OUT-8: says what this address allows', () => {
-    const at = (publicOrigin: string | null, extra: { desktop?: boolean; forwarded?: boolean } = {}) =>
-      connectReachOf(reachability({ networkFeatures: true, desktop: extra.desktop ?? false, trustProxy: false, forwarded: extra.forwarded ?? false, publicOrigin }));
+    const at = (publicOrigin: string | null, extra: { desktop?: boolean; forwarded?: boolean; development?: boolean; networkFeatures?: boolean } = {}) =>
+      connectReachOf(reachability({ networkFeatures: extra.networkFeatures ?? true, desktop: extra.desktop ?? false, trustProxy: false, forwarded: extra.forwarded ?? false, publicOrigin }), extra.development ?? false);
     expect(at('https://studio.example.com')).toBe('push');
     expect(at('https://studio.example.com', { forwarded: true })).toBe('poll-only');
     expect(at('https://studio.example.com', { desktop: true })).toBe('cannot-connect');
@@ -1405,6 +1436,14 @@ describe('the pieces', () => {
     expect(at('https://192.168.1.20')).toBe('cannot-connect');
     expect(at('https://studio.local')).toBe('cannot-connect');
     expect(at(null)).toBe('cannot-connect');
+    // A developer's own server, by the exact name alone; the desktop app and a server with network features off are none.
+    const development = true;
+    expect([at('http://localhost:4600', { development }), at('https://localhost', { development })]).toEqual(['own-computer', 'own-computer']);
+    for (const other of ['http://127.0.0.1:4600', 'http://[::1]:4600', 'http://studio.localhost:4600', 'http://localhost.example.com', 'http://192.168.1.20', 'http://studio.local']) expect(at(other, { development }), other).toBe('cannot-connect');
+    expect([at('http://localhost:4600', { development, desktop: true }), at('http://localhost:4600', { development, networkFeatures: false })]).toEqual(['cannot-connect', 'cannot-connect']);
+    expect(at('https://studio.example.com', { development })).toBe('push');
+    // Anywhere else localhost is refused.
+    expect(at('http://localhost:4600')).toBe('cannot-connect');
   });
 
   it('OUT-12: no token name reaches a log, and neither does the code or state of a callback', () => {
