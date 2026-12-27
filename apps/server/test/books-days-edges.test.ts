@@ -167,7 +167,7 @@ for (const [dialect, available] of LEGS) {
       expect(day.state).toBe('needs-you');
       // Whoever opens it reads which order it is about, and what to do.
       const read = (await shop.s.send('owner', 'GET', `/api/v1/books/entries/${day.id}`)).json() as { entry: { say: string }; now: { ref: string; say: string } };
-      expect([read.now.ref, read.now.say, read.entry.say]).toEqual(['order-total', 'T2: the parts of the order do not add up to its total. Put it right in the app, or take the order out of the day.', 'One or more orders: the parts of the order do not add up to its total. Put it right in the app, or take the order out of the day.']);
+      expect([read.now.ref, read.now.say, read.entry.say]).toEqual(['order-total', 'T2: the parts of the order do not add up to its total. Put it right in the app, or take the order out of the day.', 'T2: the parts of the order do not add up to its total. Put it right in the app, or take the order out of the day.']);
       expect(await shop.s.books.sends.without(day.id, [{ connectionId: shop.s.connectionId, tableName: shop.s.t('tickets'), rowKey: String(key) }], 'typed wrong', shop.s.ids['owner']!)).toBe('done');
       await days(shop, '2026-03-11', 1);
       // It was really sold a day later.

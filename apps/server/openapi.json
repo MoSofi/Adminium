@@ -147816,6 +147816,9 @@
                         "type": "string"
                       }
                     },
+                    "mayDecide": {
+                      "type": "boolean"
+                    },
                     "files": {
                       "type": "array",
                       "items": {
@@ -147913,6 +147916,12 @@
                                 "null"
                               ]
                             },
+                            "addOn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "byFile": {
                               "type": "boolean"
                             },
@@ -147952,6 +147961,12 @@
                             },
                             "holdWaits": {
                               "type": "boolean"
+                            },
+                            "holdSay": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "trouble": {
                               "type": [
@@ -148083,6 +148098,12 @@
                                     "items": {
                                       "type": "string"
                                     }
+                                  },
+                                  "open": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
                                   }
                                 },
                                 "required": [
@@ -148090,7 +148111,8 @@
                                   "words",
                                   "gear",
                                   "sinceDay",
-                                  "waits"
+                                  "waits",
+                                  "open"
                                 ],
                                 "additionalProperties": false
                               }
@@ -148178,6 +148200,7 @@
                             "name",
                             "open",
                             "accountId",
+                            "addOn",
                             "byFile",
                             "customer",
                             "startDay",
@@ -148185,6 +148208,7 @@
                             "holdSince",
                             "holdAbout",
                             "holdWaits",
+                            "holdSay",
                             "trouble",
                             "troubleSince",
                             "last",
@@ -148205,6 +148229,7 @@
                     "server",
                     "accounts",
                     "addOns",
+                    "mayDecide",
                     "files",
                     "company"
                   ],
@@ -149076,6 +149101,168 @@
         }
       }
     },
+    "/api/v1/books/company/{id}/opening": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "in": "query",
+            "name": "startDay",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "apps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "place": {
+                            "type": "string"
+                          },
+                          "app": {
+                            "type": "string"
+                          },
+                          "day": {
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "decimals": {
+                            "type": "number"
+                          },
+                          "orders": {
+                            "type": "number"
+                          },
+                          "total": {
+                            "type": "number"
+                          },
+                          "entry": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "line": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "account": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "taxCode": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "net": {
+                                  "type": "number"
+                                },
+                                "tax": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "line",
+                                "name",
+                                "account",
+                                "taxCode",
+                                "net",
+                                "tax"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "money": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "line": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "account": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "amount": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "line",
+                                "name",
+                                "account",
+                                "amount"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "place",
+                          "app",
+                          "day",
+                          "currency",
+                          "decimals",
+                          "orders",
+                          "total",
+                          "entry",
+                          "lines",
+                          "money"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "apps"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/books/company/{id}/entries": {
       "get": {
         "parameters": [
@@ -149249,6 +149436,108 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "app": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "decimals": {
+                            "type": "number"
+                          },
+                          "customer": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "waitsFor": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string"
+                                  },
+                                  "number": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "nextAt": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "lookedAt": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "nextLookAt": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "link": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "driftAs": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "driftSeen": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "what": {
+                                    "type": "string"
+                                  },
+                                  "by": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "what",
+                                  "by",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -149271,7 +149560,17 @@
                           "drift",
                           "reason",
                           "updatedAt",
-                          "say"
+                          "say",
+                          "app",
+                          "decimals",
+                          "customer",
+                          "waitsFor",
+                          "nextAt",
+                          "lookedAt",
+                          "nextLookAt",
+                          "link",
+                          "driftAs",
+                          "driftSeen"
                         ],
                         "additionalProperties": false
                       }
@@ -151362,6 +151661,32 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "entries": {
+                            "type": "number"
+                          },
+                          "sums": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "decimals": {
+                                  "type": "number"
+                                },
+                                "total": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "decimals",
+                                "total"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -151373,7 +151698,9 @@
                           "part",
                           "lines",
                           "madeAt",
-                          "handedAt"
+                          "handedAt",
+                          "entries",
+                          "sums"
                         ],
                         "additionalProperties": false
                       }
@@ -151664,6 +151991,108 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "app": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decimals": {
+                          "type": "number"
+                        },
+                        "customer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "waitsFor": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string"
+                                },
+                                "number": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "kind",
+                                "number"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "nextAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lookedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "nextLookAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "driftAs": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "driftSeen": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "what": {
+                                  "type": "string"
+                                },
+                                "by": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "at": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "what",
+                                "by",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -151686,7 +152115,17 @@
                         "drift",
                         "reason",
                         "updatedAt",
-                        "say"
+                        "say",
+                        "app",
+                        "decimals",
+                        "customer",
+                        "waitsFor",
+                        "nextAt",
+                        "lookedAt",
+                        "nextLookAt",
+                        "link",
+                        "driftAs",
+                        "driftSeen"
                       ],
                       "additionalProperties": false
                     },
@@ -151724,13 +152163,176 @@
                           },
                           "aspect": {
                             "type": "string"
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "figures": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  }
+                                }
+                              ]
+                            }
                           }
                         },
                         "required": [
                           "connectionId",
                           "tableName",
                           "rowKey",
-                          "aspect"
+                          "aspect",
+                          "label",
+                          "figures"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "sides": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "of": {
+                              "type": "string",
+                              "enum": [
+                                "now",
+                                "written"
+                              ]
+                            },
+                            "decimals": {
+                              "type": "number"
+                            },
+                            "lines": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "line": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "taxCode": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "net": {
+                                    "type": "number"
+                                  },
+                                  "tax": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "line",
+                                  "name",
+                                  "account",
+                                  "taxCode",
+                                  "net",
+                                  "tax"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "money": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "line": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "amount": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "line",
+                                  "name",
+                                  "account",
+                                  "amount"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "of",
+                            "decimals",
+                            "lines",
+                            "money"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "what": {
+                            "type": "string",
+                            "enum": [
+                              "written-down",
+                              "approved",
+                              "asked",
+                              "sent",
+                              "looked-at",
+                              "changed",
+                              "seen",
+                              "left-out"
+                            ]
+                          },
+                          "at": {
+                            "type": "number"
+                          },
+                          "by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "what",
+                          "at",
+                          "by"
                         ],
                         "additionalProperties": false
                       }
@@ -152060,6 +152662,8 @@
                     "approvedBy",
                     "settledBy",
                     "rows",
+                    "sides",
+                    "events",
                     "now"
                   ],
                   "additionalProperties": false
@@ -152251,6 +152855,67 @@
                 "required": [
                   "rows",
                   "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/books/entries/{id}/seen": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "seen": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "seen"
                 ],
                 "additionalProperties": false
               }

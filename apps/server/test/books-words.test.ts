@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 
 import { createServerI18n } from '@adminium/i18n/server';
 import { DOCUMENT_PROBLEMS } from '@adminium/add-on-contracts';
+import { OUTSIDE_PASSING_HOLDS, OUTSIDE_PERSON_HOLDS } from '@adminium/meta';
 import { describe, expect, it } from 'vitest';
 
 import { BOOKS_WHYS } from '../src/books/sources.js';
@@ -66,11 +67,20 @@ describe.each(LOCALES)('the words of the books in %s', async (locale) => {
   it('has a sentence for every reason of the proof and of what was left out', () => {
     expect(new Set(BOOKS_WHYS.map(words.why)).size).toBe(BOOKS_WHYS.length);
     const send = { state: 'left-out', code: null, part: null, ref: null, number: 'ADM-7', reason: null } as const;
-    const said = [...['gone', 'before-start', 'opening', 'nothing', 'less', 'test-payment'].map((code) => words.entry({ ...send, code })!), words.entry({ ...send, code: 'gone', reason: 'Booked by hand' })!];
+    const said = [...['gone', 'before-start', 'opening', 'nothing-open', 'nothing', 'less', 'test-payment'].map((code) => words.entry({ ...send, code })!), words.entry({ ...send, code: 'gone', reason: 'Booked by hand' })!];
     said.forEach(good);
     expect(new Set(said).size).toBe(said.length);
     expect(words.entry({ ...send, code: 'old-invoice' })).toBe(words.entry({ ...send, code: 'before-start' }));
     expect(words.entry({ ...send, state: 'sent' })).toBeNull();
+  });
+
+  it('has a sentence for every reason why nothing goes, and names the orders a list blames', () => {
+    const said = [...[...OUTSIDE_PASSING_HOLDS, ...OUTSIDE_PERSON_HOLDS].map((hold) => words.hold(hold, 'Acme Ltd', null)), words.hold('away', 'Acme Ltd', 'ADM-9')];
+    said.forEach(good);
+    expect(new Set(said).size).toBe(said.length);
+    expect(said.at(-1)).toContain('ADM-9');
+    const send = { state: 'needs-you', code: 'does-not-add-up', part: 'check', ref: 'order-total', number: 'ADM-7', reason: null } as const;
+    expect(words.entry({ ...send, blamed: ['T-41', 'T-42'] })).toMatch(/T-41.*T-42/);
   });
 
   it('calls a line what it is', () => {

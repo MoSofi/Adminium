@@ -56,7 +56,7 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-03T02:50:00Z');
       expect(await days()).toEqual([]);
       const open = (await shop.sends()).filter((send) => send.kind === 'opening');
-      expect(open.map((send) => [send.state, send.code, send.total])).toEqual([['left-out', 'opening', 0]]);
+      expect(open.map((send) => [send.state, send.code, send.total])).toEqual([['left-out', 'nothing-open', 0]]);
       await shop.at('2026-03-03T03:10:00Z');
       expect(await days()).toEqual([['2026-03-02~EUR', 'sent', null, 105650]]);
       expect(await shop.booked((await shop.day('2026-03-02'))!)).toEqual({ 'sales.1900': [80000, 15200], tips: [4000, 0], cards: [5000, 0], 'open.1900': [1681, 319], over: [-550, 0], 'm.cash': 30450, 'm.card': 71000, 'm.cards': 4200 });

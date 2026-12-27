@@ -449,7 +449,7 @@ for (const [dialect, available] of LEGS) {
       await person(shop, 'nobody', []);
       const id = shop.channel.id;
       const entry = (await shop.sends())[0]!.id;
-      const reads = ['', `/company/${id}/entries?list=sent`, `/company/${id}/proof?from=2026-03-01&to=2026-03-31`, `/company/${id}/undated`, `/company/${id}/files`, `/files/${file}`, `/entries/${entry}`];
+      const reads = ['', `/company/${id}/entries?list=sent`, `/company/${id}/proof?from=2026-03-01&to=2026-03-31`, `/company/${id}/undated`, `/company/${id}/opening`, `/company/${id}/files`, `/files/${file}`, `/entries/${entry}`];
       const writes: ['POST' | 'PUT', string, unknown?][] = [
         ['POST', '/company', { addOn: 'demo-file', company: 'Practice books', startDay: '2026-03-02' }],
         ['POST', `/company/${id}/close`, {}], ['PUT', `/company/${id}/start-day`, { startDay: '2026-03-03' }], ['POST', `/company/${id}/pause`], ['POST', `/company/${id}/go-on`, { hold: 'paused' }],
@@ -457,6 +457,7 @@ for (const [dialect, available] of LEGS) {
         ['POST', `/company/${id}/files`, { month: '2026-03' }], ['POST', `/files/${file}/handed`],
         ['POST', `/company/${id}/seen`, { rows: [{ connectionId: shop.s.connectionId, tableName: shop.s.t('tickets'), rowKey: '1', seen: '0'.repeat(64) }] }], ['POST', `/company/${id}/not-seen`, { ids: ['x'] }],
         ['POST', `/entries/${entry}/send`, { seen: '0'.repeat(64) }], ['POST', `/entries/${entry}/leave-out`, { reason: 'x' }], ['POST', `/entries/${entry}/without`, { rows: [{ connectionId: shop.s.connectionId, tableName: shop.s.t('tickets'), rowKey: '1' }], reason: 'x' }],
+        ['POST', `/entries/${entry}/seen`, { seen: 'changed:0' }],
         ...['put-back', 'real-sale', 'same', 'look-again'].map((path): ['POST', string] => ['POST', `/entries/${entry}/${path}`]),
       ];
       const before = JSON.stringify([await shop.sends(), (await call(shop, 'owner', 'GET', '')).json()]);

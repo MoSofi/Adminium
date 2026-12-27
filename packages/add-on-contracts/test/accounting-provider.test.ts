@@ -149,6 +149,15 @@ describe('the guard around a provider', () => {
     expect(await provider.read({ company: COMPANY, documents: [] })).toEqual({ documents: [] });
   });
 
+  it('takes a page of a document only as a plain web address', () => {
+    const at = { company: COMPANY, kind: 'invoice', id: 'd 1' } as const;
+    expect(guardAccountingProvider(backend.providerFor(SUBJECT)).link?.(at)).toBe(`https://demo-books.example/${COMPANY}/invoice/d%201`);
+    for (const link of ['http://books.example/1', 'javascript:alert(1)', 'https://me:secret@books.example/1', 'books/1', '', `https://books.example/${'x'.repeat(500)}`, 7]) expect(broken({ link: () => link as string }).link?.(at), String(link)).toBeNull();
+    expect(broken({ link: () => { throw new Error('no'); } }).link?.(at)).toBeNull();
+    const { link: _none, ...without } = backend.providerFor(SUBJECT);
+    expect(guardAccountingProvider(without).link?.(at)).toBeNull();
+  });
+
   it('reads as the least it could do when its traits are wrong', () => {
     expect(broken({ traits: { batch: 'many' } as never }).traits).toEqual({ numberMax: 20, batch: 1, readsClosed: false, settleMs: 3_600_000, zeroTakings: false, findsMarked: false });
   });

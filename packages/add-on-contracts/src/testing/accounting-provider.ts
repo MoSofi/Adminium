@@ -16,13 +16,15 @@
  *   - what was made since a moment is found by how its mark begins, whatever its kind;
  *   - creating never changes a document that is there;
  *   - the same repeat key makes no second document;
- *   - after every refusal but `UNAVAILABLE`, nothing was created.
+ *   - after every refusal but `UNAVAILABLE`, nothing was created;
+ *   - a page it names for a document is a plain web address of that document.
  */
 import { describe, expect, it } from 'vitest';
 
 import {
   ACCOUNTING_ANSWER_SCHEMAS,
   accountingErrorSchema,
+  accountingLinkSchema,
   documentProblems,
   isAccountingError,
   type AccountingAnswer,
@@ -342,6 +344,16 @@ export function accountingConformanceCases(options: AccountingConformanceOptions
     } finally {
       await driver.closeUntil!(null);
     }
+  });
+
+  always('names a page for a document as a plain web address, or none', async () => {
+    const provider = make();
+    const page = (id: string) => provider.link?.({ company, kind: 'invoice', id }) ?? null;
+    const first = page('conf-1');
+    if (first === null) return;
+    expect(accountingLinkSchema.safeParse(first).success).toBe(true);
+    expect(page('conf-1')).toBe(first);
+    expect(page('conf-2')).not.toBe(first);
   });
 
   return cases;
