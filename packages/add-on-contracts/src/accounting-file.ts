@@ -139,7 +139,7 @@ export interface AccountingFileWriter {
   readonly key: string;
   about(settings: AccountingFileSettings): AccountingFileAbout;
   build(input: AccountingFileInput): AccountingFileAnswer;
-  /** For a format whose accounts an adviser has to look at first. Left out: this one does not ask for it. */
+  /** For a format whose accounts an adviser has to look at first, of the lines there are. What holds for some accounts holds for fewer of them. Left out: this one does not ask for it. */
   agreed?(input: { settings: AccountingFileSettings; matches: readonly AccountingFileMatch[] }): AccountingFileAgreed;
 }
 

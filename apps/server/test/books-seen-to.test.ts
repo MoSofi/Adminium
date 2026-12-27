@@ -125,6 +125,51 @@ for (const [dialect, available] of LEGS) {
       expect((await company()).counts['needs-you']).toBe(0);
     });
 
+    it('an account of a line that is gone keeps nobody from saying that the adviser looked at them', async () => {
+      const before = (await company()).agreed;
+      expect(before).toMatchObject({ holds: true });
+      await booksRepo(shop.s.meta).setMatch(shop.channel.id, { line: 'biller:sales.500', account: '4711', taxCode: null }, 'test', Date.now());
+      soon();
+      expect((await company()).agreed).toEqual(before);
+      // An invoice at that rate, and it is there again: its account is one nobody has looked at.
+      const key = await shop.put('bills', { number: 'D-1', status: 'draft', issued_on: '2026-03-04', due_on: '2026-03-04', currency: 'EUR', client_id: client, net: '100.00', tax: '5.00', total: '105.00' });
+      await shop.put('bill_lines', { document_id: key, net: '100.00', tax: '5.00', tax_rate: '5' });
+      vi.setSystemTime(Date.now() + 61_000);
+      expect((await company()).agreed).toEqual({ holds: false, by: null, at: null });
+      const res = await shop.s.send('owner', 'PUT', `/api/v1/books/company/${shop.channel.id}/lines`, { lines: [{ line: 'biller:sales.500', account: null, taxCode: null }] });
+      expect(res.statusCode, res.body).toBe(200);
+      expect((await company()).agreed).toEqual(before);
+    });
+
+    it('a file waits for its turn, and nothing is said to be done before the turn is free', async () => {
+      const repo = outsideSendsRepo(shop.s.meta);
+      const make = () => call('owner', 'POST', `/company/${shop.channel.id}/files`, { month: '2026-03', anyway: true });
+      const { channel } = shop;
+      // Whoever looked again is held up as it lets go: that is when its last entry is long done.
+      soon();
+      await shop.s.meta.db.updateTable('adminium_outside_sends').set({ state: 'needs-you', code: 'no-match', ref: SOLD, updatedAt: 1 }).where('number', '=', 'A-0').execute();
+      const seen: number[] = [];
+      const real = shop.s.books.sends.repo.releaseLease;
+      shop.s.books.sends.repo.releaseLease = async (...of) => {
+        seen.push(await repo.countSeenTo(channel.id, [{ code: 'no-match', since: Date.now() }]), (await company()).lookingAgain);
+        await real(...of);
+      };
+      try {
+        await shop.s.books.sends.runChannel(channel.id);
+      } finally {
+        shop.s.books.sends.repo.releaseLease = real;
+      }
+      expect(seen).toEqual([0, 1]);
+      expect((await company()).lookingAgain).toBe(0);
+
+      expect(await repo.takeLease(channel.id, 'another', Date.now(), Date.now() + 60_000)).toBe(true);
+      const made = make();
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await repo.releaseLease(channel.id, 'another');
+      const reason = ((await made).json() as { error?: { details: { reason: string } } }).error?.details.reason;
+      expect(reason).not.toBe('busy');
+    });
+
     it('what a file did not take goes on once its settings or its account are right, and not before', async () => {
       for (let day = 7; day <= 31; day += 1) await shop.at(`2026-03-${String(day).padStart(2, '0')}T10:00:00Z`);
       await shop.at('2026-04-01T10:00:00Z');

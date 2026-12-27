@@ -107,6 +107,8 @@ export const OUTSIDE_TIMES = {
   clockMs: 2 * MINUTE,
   /** What was seen to during a run is looked at so long after it. */
   againMs: 2 * SECOND,
+  /** A person who wants a file waits so long for whoever is at work on the channel. */
+  turnMs: 8 * SECOND,
 } as const;
 const WAITS = [10 * MINUTE, 30 * MINUTE, 2 * HOUR, 6 * HOUR] as const;
 /** Creates without an answer before a person is asked. */
@@ -558,6 +560,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
         if (over()) return true;
         if (done.has(send.id)) continue;
         done.add(send.id);
+        finishing.add(channel.id);
         await bring(kind, channel, send).catch(async () => {
           unread();
           await repo.touch(send.id, now());
@@ -902,8 +905,11 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     return false;
   }
 
-  /** Runs `work` as the one sender of an open channel. */
-  async function asSender(channelId: string, work: (kind: SendKind, channel: OutsideChannel, token: string) => Promise<void>): Promise<boolean> {
+  /** Channels whose run has looked again at what was seen to, and still has them: until it lets go, nobody else can begin. */
+  const finishing = new Set<string>();
+
+  /** Runs `work` as the one sender of an open channel. `wait`: for so long its turn may take to come. */
+  async function asSender(channelId: string, work: (kind: SendKind, channel: OutsideChannel, token: string) => Promise<void>, wait = 0): Promise<boolean> {
     const known = await repo.channel(channelId);
     const kind = known === null ? undefined : kinds.get(known.kind);
     if (kind === undefined) return false;
@@ -912,13 +918,18 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       return false;
     }
     const token = randomUUID();
-    if (!(await repo.takeLease(channelId, token, now(), now() + times.leaseMs))) return false;
+    const from = performance.now();
+    while (!(await repo.takeLease(channelId, token, now(), now() + times.leaseMs))) {
+      if (performance.now() - from >= wait) return false;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
     try {
       const channel = await repo.channel(channelId);
       if (channel !== null) await work(kind, channel, token);
       await tellAll(kind, channelId);
     } finally {
       await repo.releaseLease(channelId, token);
+      finishing.delete(channelId);
     }
     return true;
   }
@@ -995,6 +1006,8 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       if (channel.hold === null && !(await repo.hasDue(channelId, now()))) return repo.trouble(channelId, readable ? null : 'app', now());
       const line = await lineOf(kind, channel);
       if (typeof line === 'string') return;
+      // From here on it only sends, which may take long where there is somebody to call, and makes no file.
+      if (line.link !== null) finishing.delete(channelId);
       const run: Run | null = line.link === null ? null : { kind, channel, link: line.link, token, trouble: readable ? null : 'app', changed: new Set(), sentAt: null, held: false };
       let down = 0;
       while (run !== null) {
@@ -1026,10 +1039,16 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     if (channel !== null && (await lookingAgain(channel).catch(() => 0)) > 0) await queue(OUTSIDE_SENDS_CHANNEL_JOB, channelId, options.next !== true, times.againMs);
   }
 
-  /** How many are stuck for something a person has seen to since: they are looked at again right now. */
+  /**
+   * How many are stuck for something a person has seen to since: they are
+   * looked at again right now. Not nought before whoever did it here is done,
+   * so whoever waits for nought finds the channel free.
+   */
   async function lookingAgain(channel: OutsideChannel): Promise<number> {
     if (channel.state !== 'open' || forPerson(channel.hold)) return 0;
-    return repo.countSeenTo(channel.id, (await kinds.get(channel.kind)?.seenTo?.(channel)) ?? []);
+    const held = finishing.has(channel.id);
+    const left = await repo.countSeenTo(channel.id, (await kinds.get(channel.kind)?.seenTo?.(channel)) ?? []);
+    return left > 0 ? left : held || finishing.has(channel.id) ? 1 : 0;
   }
 
   /**
@@ -1069,7 +1088,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
         if (end.why !== 'nothing') for (const was of before) await repo.refile(was, now()).catch(() => false);
       }
       if (files.length > 0) await repo.stampChannel(channelId, { sentAt: now() });
-    });
+    }, times.turnMs);
     return end.why === 'nothing' && files.length > 0 ? { ok: true, files, left } : { ok: false, why: end.why, files, left };
 
     async function fillFiles(kind: SendKind, channel: OutsideChannel, token: string, groups: readonly (readonly string[])[], made: Awaited<ReturnType<typeof books.files>>): Promise<void> {

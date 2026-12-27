@@ -75,6 +75,7 @@ const LIST_STATES: Record<BooksList, readonly OutsideSendState[]> = {
 
 /** Kept beside the owner's answers: who said that the adviser looked at the accounts. `about` is the digest of what they said it of. */
 const AGREED = '@agreed';
+const LINES_KEPT_MS = 60_000;
 const digestOfSetting = (value: unknown): string => createHash('sha256').update(JSON.stringify(value ?? null)).digest('hex');
 
 /** Kept beside the owner's answers: whose sign-in people know of. No source can ask it. */
@@ -284,12 +285,26 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     for (const app of apps) for (const row of [...app.differ, ...app.waiting.filter((one) => one.day === null || one.day <= span.to), ...app.apart, ...app.tried]) left.add(row.entry ?? `${app.of} ${row.connectionId} ${row.tableName} ${row.rowKey}`);
     return left.size;
   }
+  let known: { of: string; at: number; lines: ReadonlySet<string> } | null = null;
+  /** The lines there are now. A large shop's are counted together, so they are kept for a minute, but never over one that was matched after. */
+  async function linesThere(channel: OutsideChannel, matchedAt: number): Promise<ReadonlySet<string>> {
+    const at = now();
+    if (known === null || known.of !== channel.id || at < known.at || at - known.at >= LINES_KEPT_MS || matchedAt >= known.at) known = { of: channel.id, at, lines: new Set((await sources.lines(channel)).map((one) => one.line)) };
+    return known.lines;
+  }
   /** Whether the adviser looked at the accounts as they are now, by the add-on's own word. Null: its format does not ask for that. */
   async function agreedOn(channel: OutsideChannel) {
     const found = isFileLine(channel) ? await deps.files.of(channel) : null;
     if (found === null || found === 'switched-off') return null;
     const { settings, writer } = found;
-    const agreed = writer.agreed({ settings, matches: (await store.matches(channel.id)).map(({ line, account, taxCode }) => ({ line, account, taxCode })) });
+    const kept = await store.matches(channel.id);
+    const ask = (some: typeof kept) => writer.agreed({ settings, matches: some.map(({ line, account, taxCode }) => ({ line, account, taxCode })) });
+    let agreed = ask(kept);
+    // An account of a line that is gone is on no page: nobody could look at it, so nothing may wait for that.
+    if (agreed?.holds === false) {
+      const there = await linesThere(channel, Math.max(0, ...kept.map((one) => one.setAt))).catch(() => null);
+      if (there !== null && kept.some((one) => !there.has(one.line))) agreed = ask(kept.filter((one) => there.has(one.line)));
+    }
     return agreed === null ? null : { ...agreed, of: digestOfSetting(settings[agreed.setting]) };
   }
   /** What has no day at all is in no month: it is said beside each. */
