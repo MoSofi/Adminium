@@ -34,7 +34,7 @@ import { createConsentService } from '../src/consent/service.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import type { FileStore } from '../src/files/store.js';
 import { erasePerson, previewErasure, type EraseDeps } from '../src/privacy/erase.js';
-import { personHash, runPrivacyExport } from '../src/privacy/export.js';
+import { personHash, runPrivacyExport, type PrivacyExportDeps } from '../src/privacy/export.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { addOnHarness, appManifest, type Harness } from './app-add-ons.helpers.js';
 import { TEST_SECRET } from './helpers.js';
@@ -176,7 +176,7 @@ describe.each(LEGS)("a copy's files in the bin, erased with the person — %s", 
     const lost = await keep('lost', 'shop_customers', 1);
     await storage.remove(files['lost']!);
     const row = await privacyExportsRepo(h.meta).create({ requestedBy: h.owner.id, address: await personHash(h.meta, TEST_SECRET, MARTA) }, at);
-    expect(await runPrivacyExport({ exportId: row.id, userId: h.owner.id, address: sealAddress(TEST_SECRET, MARTA) }, deps)).toBe('ready');
+    expect(await runPrivacyExport({ exportId: row.id, userId: h.owner.id, address: sealAddress(TEST_SECRET, MARTA) }, deps as PrivacyExportDeps)).toBe('ready');
     const made = (await filesRepo(h.meta).findById((await privacyExportsRepo(h.meta).findById(row.id))!.fileId!))!;
     const parts: Buffer[] = [];
     for await (const part of await storage.read(made)) parts.push(Buffer.from(part as Uint8Array));

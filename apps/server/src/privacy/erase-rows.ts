@@ -233,7 +233,7 @@ export function workedOut(table: ResolvedTable, row: Row, values: Row, theirs: R
     if (scale === 'currency' && currency === undefined && (currencyColumn === undefined || (now[currencyColumn] ?? null) === null)) continue;
     const facts = columnFacts(table, column);
     if (facts === null || facts.generated) continue;
-    let value = worked[column] ?? null;
+    let value: unknown = worked[column] ?? null;
     if (facts.unique || (value === null && !facts.nullable)) {
       if (alreadyBlank(row[column], facts, 'other', '')) continue;
       const blank = blankValue(facts, 'other', dialect, '');
