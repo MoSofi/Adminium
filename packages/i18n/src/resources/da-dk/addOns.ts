@@ -140,7 +140,8 @@ export default {
       "noTestPayment": "Posten blev ikke udeladt på grund af en testbetaling, så der er intet at tage med.",
       "endsByItself": "Dette stop ender af sig selv, når årsagen er væk. Du behøver ikke gøre noget.",
       "stuck": "Posten kan ikke sendes sådan. Åbn den for at se, hvad der er galt, og hvad du kan gøre.",
-      "cannot": "Det kan ikke lade sig gøre med denne post. Genindlæs den, og se på den igen."
+      "cannot": "Det kan ikke lade sig gøre med denne post. Genindlæs den, og se på den igen.",
+      "goesByItself": "Her er ikke noget at klare i hånden. Det går af sig selv til regnskabet, eller det venter på dit ja."
     },
     "stuck": {
       "noMatch": "Der er ikke valgt en konto til “{line}”. Vælg en under Konti, så går {number} videre.",
@@ -184,15 +185,20 @@ export default {
       "needsYes": "Det venter på dit ja. Se på det, og send det så eller udelad det.",
       "needsYou": "Det sidder fast og har brug for dig. Åbn posten for at se hvorfor.",
       "closedMonth": "Månedens regnskab er lukket. Send posten på en dag i en åben måned, eller udelad den.",
-      "correctionsOff": "Det blev ændret, efter det var sendt, og rettelser er slået fra. Slå dem til, eller ret det i regnskabet i hånden.",
-      "rowGone": "Det er i regnskabet, men er slettet her. Ret det i regnskabet i hånden, hvis det var forkert.",
-      "sample": "Det er i regnskabet, men tæller her som eksempeldata. Tag det tilbage i regnskabet i hånden.",
-      "tooOld": "Det ligger for langt tilbage til at blive hentet. Indtast det i regnskabet i hånden.",
-      "changed": "Det blev ændret her, efter det var sendt. Ret det i regnskabet i hånden.",
-      "leftOut": "Nogen har udeladt det. Tag det med igen, hvis det skal i regnskabet.",
-      "testPayment": "Der var kun en testbetaling, så det er ikke i regnskabet. Var det et rigtigt salg, så sig det, og det går med den næste dag.",
+      "correctionsOff": "Det blev ændret, efter at det var sendt, og rettelser er slået fra. Slå dem til. Eller ret det i hånden i regnskabet, og sig så her, at det er klaret.",
+      "rowGone": "Det står i regnskabet, men er slettet her. Ret det i hånden i regnskabet, hvis det var forkert, og sig så her, at det er klaret.",
+      "sample": "Det står i regnskabet, men tæller som eksempeldata her. Tag det tilbage i hånden i regnskabet, og sig så her, at det er klaret.",
+      "tooOld": "Det ligger for langt tilbage til at blive hentet. Skriv det i hånden ind i regnskabet, og sig så her, at det er klaret.",
+      "changed": "Det blev ændret her, efter at det var sendt. Ret det i hånden i regnskabet, og sig så her, at det er klaret.",
+      "leftOut": "Nogen har udeladt det. Læg det tilbage, hvis det skal i regnskabet. Hvis ikke, så sig her, at det er klaret.",
+      "testPayment": "Der var kun en testbetaling for det, så det står ikke i regnskabet. Var det et rigtigt salg, så sig det, og det går med næste dag. Du kan tage det tilbage. Var det kun en prøve, så sig her, at det er klaret.",
       "open": "Det er i regnskabet, men det solgte og det betalte er ikke lige store endnu.",
-      "incomplete": "Datoen eller valutaen mangler her. Indtast den, så går det selv i regnskabet."
+      "incomplete": "Datoen eller valutaen mangler her. Indtast den, så går det selv i regnskabet.",
+      "noOrder": "Denne betaling nævner ingen ordre, så ingen kan sige, hvad den er for. Knyt den til sin ordre. Eller skriv den i hånden ind i regnskabet, og sig så her, at det er klaret.",
+      "notSent": "Fakturaen er aldrig sendt. Send den, eller tag betalingen af den.",
+      "otherCurrency": "Det står i regnskabet i en anden valuta end her. Ret det i hånden i regnskabet, og sig så her, at det er klaret.",
+      "byHand": "Du skrev det i hånden ind i regnskabet, og det er ændret her siden. Sammenlign de to, og sig så her igen, at det er klaret.",
+      "realSale": "Der var kun en testbetaling for det. Det står i regnskabet, fordi nogen sagde, at det var et rigtigt salg."
     },
     "leftOut": {
       "gone": "Det blev taget tilbage i appen, før det blev sendt. Der er intet at gøre.",
@@ -225,6 +231,13 @@ export default {
       "address": "adresse",
       "taxNumber": "momsnummer",
       "country": "land"
+    },
+    "proof": {
+      "equal": "Ens: Regnskabet har alt, hvad appen siger.",
+      "equalSeen": "{count, plural, one {Ens. En linje af det blev klaret i hånden.} other {Ens. # linjer af det blev klaret i hånden.}}",
+      "differs": "Ikke ens endnu. Listerne siger, hvad der mangler, og hvad der så sker.",
+      "undated": "{count, plural, one {En linje har ingen dato. Den står ved siden af månederne.} other {# linjer har ingen dato. De står ved siden af månederne.}}",
+      "undatedMore": "Mere end {count} linjer har ingen dato. De nyeste af dem står ved siden af månederne."
     }
   },
   "dataKit": {

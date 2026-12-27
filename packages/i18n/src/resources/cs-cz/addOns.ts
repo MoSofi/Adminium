@@ -140,7 +140,8 @@ export default {
       "noTestPayment": "Tento záznam nebyl vynechán kvůli testovací platbě, takže není co zařadit.",
       "endsByItself": "Toto zastavení skončí samo, jakmile zmizí jeho příčina. Nemusíte nic dělat.",
       "stuck": "Takto záznam odejít nemůže. Otevřete ho a uvidíte, co je špatně a co dělat.",
-      "cannot": "S tímto záznamem to nejde. Načtěte ho znovu a podívejte se ještě jednou."
+      "cannot": "S tímto záznamem to nejde. Načtěte ho znovu a podívejte se ještě jednou.",
+      "goesByItself": "Tady není co vyřizovat ručně. Jde to do účetnictví samo, nebo to čeká na váš souhlas."
     },
     "stuck": {
       "noMatch": "Pro „{line}“ není vybraný účet. Vyberte ho v části Účty a {number} půjde dál.",
@@ -184,15 +185,20 @@ export default {
       "needsYes": "Čeká to na váš souhlas. Podívejte se na to a pak to odešlete, nebo vynechte.",
       "needsYou": "Uvízlo to a potřebuje vás to. Otevřete záznam a uvidíte proč.",
       "closedMonth": "Měsíc tohoto záznamu je v účetnictví uzavřený. Odešlete ho k některému dni otevřeného měsíce, nebo ho vynechte.",
-      "correctionsOff": "Po odeslání se to změnilo a opravy jsou vypnuté. Zapněte je, nebo to v účetnictví opravte ručně.",
-      "rowGone": "V účetnictví to je, ale tady je to smazané. Pokud to bylo špatně, opravte to v účetnictví ručně.",
-      "sample": "V účetnictví to je, ale tady se to počítá jako ukázková data. Vezměte to v účetnictví ručně zpět.",
-      "tooOld": "Je to příliš daleko v minulosti, než aby se to stáhlo. Zadejte to do účetnictví ručně.",
-      "changed": "Po odeslání se to tady změnilo. Opravte to v účetnictví ručně.",
-      "leftOut": "Někdo to vynechal. Vraťte to, pokud to do účetnictví patří.",
-      "testPayment": "Byla k tomu jen testovací platba, takže to v účetnictví není. Pokud to byl skutečný prodej, řekněte to a odejde to s dalším dnem.",
+      "correctionsOff": "Po odeslání se to změnilo a opravy jsou vypnuté. Zapněte je. Nebo to opravte v účetnictví ručně a pak zde řekněte, že je to vyřízené.",
+      "rowGone": "V účetnictví to je, ale tady to bylo smazáno. Pokud to bylo špatně, opravte to v účetnictví ručně a pak zde řekněte, že je to vyřízené.",
+      "sample": "V účetnictví to je, ale tady se to počítá jako ukázková data. Zrušte to v účetnictví ručně a pak zde řekněte, že je to vyřízené.",
+      "tooOld": "Je to příliš dávno, než aby se to dalo převzít. Zapište to do účetnictví ručně a pak zde řekněte, že je to vyřízené.",
+      "changed": "Po odeslání se to tady změnilo. Opravte to v účetnictví ručně a pak zde řekněte, že je to vyřízené.",
+      "leftOut": "Někdo to vynechal. Vraťte to, pokud to do účetnictví patří. Pokud ne, řekněte zde, že je to vyřízené.",
+      "testPayment": "Byla za to jen zkušební platba, proto to v účetnictví není. Pokud to byl skutečný prodej, řekněte to a půjde s dalším dnem. Můžete to vzít zpět. Pokud to byl jen pokus, řekněte zde, že je to vyřízené.",
       "open": "V účetnictví to je, ale prodané a zaplacené se ještě nerovná.",
-      "incomplete": "Chybí tu datum nebo měna. Doplňte je a do účetnictví to půjde samo."
+      "incomplete": "Chybí tu datum nebo měna. Doplňte je a do účetnictví to půjde samo.",
+      "noOrder": "Tato platba neuvádí žádnou objednávku, takže nikdo neví, za co je. Propojte ji s její objednávkou. Nebo ji zapište do účetnictví ručně a pak zde řekněte, že je to vyřízené.",
+      "notSent": "Faktura nebyla nikdy odeslána. Odešlete ji, nebo z ní platbu odeberte.",
+      "otherCurrency": "V účetnictví je to v jiné měně než tady. Opravte to v účetnictví ručně a pak zde řekněte, že je to vyřízené.",
+      "byHand": "Zapsali jste to do účetnictví ručně a od té doby se to tady změnilo. Porovnejte obojí a pak zde znovu řekněte, že je to vyřízené.",
+      "realSale": "Byla za to jen zkušební platba. V účetnictví to je, protože někdo řekl, že to byl skutečný prodej."
     },
     "leftOut": {
       "gone": "V aplikaci se to vzalo zpět dřív, než to odešlo. Není co dělat.",
@@ -225,6 +231,13 @@ export default {
       "address": "adresa",
       "taxNumber": "daňové číslo",
       "country": "země"
+    },
+    "proof": {
+      "equal": "Shoduje se: v účetnictví je všechno, co říká aplikace.",
+      "equalSeen": "{count, plural, one {Shoduje se. Jeden řádek byl vyřízen ručně.} few {Shoduje se. # řádky byly vyřízeny ručně.} other {Shoduje se. # řádků bylo vyřízeno ručně.}}",
+      "differs": "Zatím se neshoduje. Seznamy říkají, co chybí a co bude dál.",
+      "undated": "{count, plural, one {Jeden řádek nemá datum. Stojí vedle měsíců.} few {# řádky nemají datum. Stojí vedle měsíců.} other {# řádků nemá datum. Stojí vedle měsíců.}}",
+      "undatedMore": "Více než {count} řádků nemá datum. Nejnovější z nich stojí vedle měsíců."
     }
   },
   "dataKit": {

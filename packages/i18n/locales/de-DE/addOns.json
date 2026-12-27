@@ -130,7 +130,8 @@
       "noTestPayment": "Dieser Eintrag wurde nicht wegen einer Testzahlung ausgelassen. Es gibt nichts aufzunehmen.",
       "endsByItself": "Diese Pause endet von selbst, sobald ihr Grund weg ist. Sie müssen nichts tun.",
       "stuck": "So kann dieser Eintrag nicht gehen. Öffnen Sie ihn, um zu sehen, was nicht stimmt und was zu tun ist.",
-      "cannot": "Das geht mit diesem Eintrag nicht. Laden Sie ihn neu, und sehen Sie ihn sich noch einmal an."
+      "cannot": "Das geht mit diesem Eintrag nicht. Laden Sie ihn neu, und sehen Sie ihn sich noch einmal an.",
+      "goesByItself": "Hier ist nichts von Hand zu erledigen. Es geht von selbst in die Buchhaltung, oder es wartet auf Ihr Ja."
     },
     "stuck": {
       "noMatch": "Für „{line}“ ist kein Konto gewählt. Wählen Sie eines unter Konten, dann geht {number} weiter.",
@@ -174,15 +175,20 @@
       "needsYes": "Es wartet auf Ihr Ja. Sehen Sie es sich an, und senden Sie es dann oder lassen Sie es aus.",
       "needsYou": "Es hängt fest und braucht Sie. Öffnen Sie den Eintrag, um den Grund zu sehen.",
       "closedMonth": "Sein Monat ist in der Buchhaltung abgeschlossen. Senden Sie es an einem Tag eines offenen Monats, oder lassen Sie es aus.",
-      "correctionsOff": "Es wurde nach dem Senden geändert, und Korrekturen sind ausgeschaltet. Schalten Sie sie ein, oder berichtigen Sie es in der Buchhaltung von Hand.",
-      "rowGone": "Es steht in der Buchhaltung, wurde hier aber gelöscht. Berichtigen Sie es in der Buchhaltung von Hand, wenn es falsch war.",
-      "sample": "Es steht in der Buchhaltung, zählt hier aber als Beispieldaten. Nehmen Sie es in der Buchhaltung von Hand zurück.",
-      "tooOld": "Es liegt zu weit zurück, um noch eingesammelt zu werden. Tragen Sie es in der Buchhaltung von Hand ein.",
-      "changed": "Es wurde hier nach dem Senden geändert. Berichtigen Sie es in der Buchhaltung von Hand.",
-      "leftOut": "Jemand hat es ausgelassen. Nehmen Sie es wieder auf, wenn es in die Buchhaltung soll.",
-      "testPayment": "Dafür gab es nur eine Testzahlung, deshalb steht es nicht in der Buchhaltung. War es ein echter Verkauf, dann sagen Sie es, und es geht mit dem nächsten Tag.",
+      "correctionsOff": "Es wurde geändert, nachdem es übertragen war, und Korrekturen sind ausgeschaltet. Schalten Sie sie ein. Oder berichtigen Sie es von Hand in der Buchhaltung und sagen Sie dann hier, dass es erledigt ist.",
+      "rowGone": "Es steht in der Buchhaltung, wurde hier aber gelöscht. Berichtigen Sie es dort von Hand, wenn es falsch war, und sagen Sie dann hier, dass es erledigt ist.",
+      "sample": "Es steht in der Buchhaltung, gilt hier aber als Beispieldaten. Nehmen Sie es dort von Hand zurück und sagen Sie dann hier, dass es erledigt ist.",
+      "tooOld": "Es liegt zu weit zurück, um noch abgeholt zu werden. Tragen Sie es von Hand in die Buchhaltung ein und sagen Sie dann hier, dass es erledigt ist.",
+      "changed": "Es wurde hier geändert, nachdem es übertragen war. Berichtigen Sie es von Hand in der Buchhaltung und sagen Sie dann hier, dass es erledigt ist.",
+      "leftOut": "Jemand hat es weggelassen. Nehmen Sie es wieder auf, wenn es in die Buchhaltung soll. Wenn nicht, sagen Sie hier, dass es erledigt ist.",
+      "testPayment": "Dafür gab es nur eine Testzahlung, deshalb steht es nicht in der Buchhaltung. War es ein echter Verkauf, dann sagen Sie das, und es geht mit dem nächsten Tag mit. Sie können das zurücknehmen. War es nur ein Versuch, sagen Sie hier, dass es erledigt ist.",
       "open": "Es steht in der Buchhaltung, aber Verkauftes und Bezahltes sind noch nicht gleich.",
-      "incomplete": "Hier fehlt das Datum oder die Währung. Tragen Sie es nach, dann geht es von selbst in die Buchhaltung."
+      "incomplete": "Hier fehlt das Datum oder die Währung. Tragen Sie es nach, dann geht es von selbst in die Buchhaltung.",
+      "noOrder": "Diese Zahlung nennt keine Bestellung, deshalb weiß niemand, wofür sie ist. Verknüpfen Sie sie mit ihrer Bestellung. Oder tragen Sie sie von Hand in die Buchhaltung ein und sagen Sie dann hier, dass es erledigt ist.",
+      "notSent": "Die Rechnung wurde nie verschickt. Verschicken Sie sie, oder nehmen Sie die Zahlung davon weg.",
+      "otherCurrency": "Es steht in der Buchhaltung in einer anderen Währung als hier. Berichtigen Sie es dort von Hand und sagen Sie dann hier, dass es erledigt ist.",
+      "byHand": "Sie haben es von Hand in die Buchhaltung eingetragen, und seitdem wurde es hier geändert. Vergleichen Sie beides und sagen Sie dann hier noch einmal, dass es erledigt ist.",
+      "realSale": "Dafür gab es nur eine Testzahlung. Es steht in der Buchhaltung, weil jemand gesagt hat, dass es ein echter Verkauf war."
     },
     "leftOut": {
       "gone": "Es wurde in der App zurückgenommen, bevor es ging. Es ist nichts zu tun.",
@@ -215,6 +221,13 @@
       "address": "Anschrift",
       "taxNumber": "Steuernummer",
       "country": "Land"
+    },
+    "proof": {
+      "equal": "Gleich: In der Buchhaltung steht alles, was die App sagt.",
+      "equalSeen": "{count, plural, one {Gleich. Eine Zeile davon wurde von Hand erledigt.} other {Gleich. # Zeilen davon wurden von Hand erledigt.}}",
+      "differs": "Noch nicht gleich. Die Listen sagen, was fehlt und was als Nächstes kommt.",
+      "undated": "{count, plural, one {Eine Zeile hat kein Datum. Sie steht neben den Monaten.} other {# Zeilen haben kein Datum. Sie stehen neben den Monaten.}}",
+      "undatedMore": "Mehr als {count} Zeilen haben kein Datum. Die neuesten davon stehen neben den Monaten."
     }
   },
   "dataKit": {

@@ -130,7 +130,8 @@
       "noTestPayment": "This entry was not left out for a test payment, so there is nothing to take in.",
       "endsByItself": "This stop ends by itself once its cause is gone. You don’t have to do anything.",
       "stuck": "This entry cannot go like this. Open it to see what is wrong and what to do.",
-      "cannot": "That is not possible with this entry. Reload it and look at it again."
+      "cannot": "That is not possible with this entry. Reload it and look at it again.",
+      "goesByItself": "There is nothing to see to by hand here. It goes to the books by itself, or it waits for your yes."
     },
     "stuck": {
       "noMatch": "No account has been chosen for “{line}”. Choose one under Accounts, and {number} goes on.",
@@ -174,15 +175,20 @@
       "needsYes": "It waits for your yes. Look at it, then send it or leave it out.",
       "needsYou": "It is stuck and needs you. Open the entry to see why.",
       "closedMonth": "Its month is closed in the books. Send it on a day of an open month, or leave it out.",
-      "correctionsOff": "It was changed after it went, and corrections are switched off. Switch them on, or put it right in the books by hand.",
-      "rowGone": "It is in the books, but was deleted here. Put it right in the books by hand if it was wrong.",
-      "sample": "It is in the books, but counts as sample data here. Take it back in the books by hand.",
-      "tooOld": "It is too far back to be collected. Enter it in the books by hand.",
-      "changed": "It was changed here after it went. Put it right in the books by hand.",
-      "leftOut": "Somebody left it out. Put it back if it should go to the books.",
-      "testPayment": "Only a test payment was made for it, so it is not in the books. If it was a real sale, say so, and it goes with the next day.",
+      "correctionsOff": "It was changed after it went, and corrections are switched off. Switch them on. Or put it right in the books by hand, and then say here that you have seen to it.",
+      "rowGone": "It is in the books, but was deleted here. Put it right in the books by hand if it was wrong, and then say here that you have seen to it.",
+      "sample": "It is in the books, but counts as sample data here. Take it back in the books by hand, and then say here that you have seen to it.",
+      "tooOld": "It is too far back to be collected. Enter it in the books by hand, and then say here that you have seen to it.",
+      "changed": "It was changed here after it went. Put it right in the books by hand, and then say here that you have seen to it.",
+      "leftOut": "Somebody left it out. Put it back if it should go to the books. If not, say here that you have seen to it.",
+      "testPayment": "Only a test payment was made for it, so it is not in the books. If it was a real sale, say so, and it goes with the next day. You can take that back. If it was only a try, say here that you have seen to it.",
       "open": "It is in the books, but what was sold and what was paid are not the same yet.",
-      "incomplete": "Its date or its currency is missing here. Enter it, and it goes to the books by itself."
+      "incomplete": "Its date or its currency is missing here. Enter it, and it goes to the books by itself.",
+      "noOrder": "This payment names no order, so nobody can tell what it is for. Link it to its order. Or enter it in the books by hand, and then say here that you have seen to it.",
+      "notSent": "The invoice was never sent. Send it, or take the payment off it.",
+      "otherCurrency": "It is in the books in another currency than it has here. Put it right in the books by hand, and then say here that you have seen to it.",
+      "byHand": "You entered it in the books by hand, and it was changed here since. Compare the two, and then say here again that you have seen to it.",
+      "realSale": "Only a test payment was made for it. It is in the books because somebody said that it was a real sale."
     },
     "leftOut": {
       "gone": "It was taken back in the app before it went. There is nothing to do.",
@@ -215,6 +221,13 @@
       "address": "address",
       "taxNumber": "tax number",
       "country": "country"
+    },
+    "proof": {
+      "equal": "Equal: the books hold everything that the app says.",
+      "equalSeen": "{count, plural, one {Equal. One line of it was seen to by hand.} other {Equal. # lines of it were seen to by hand.}}",
+      "differs": "Not equal yet. The lists say what is missing, and what comes next.",
+      "undated": "{count, plural, one {One line has no date. It stands beside the months.} other {# lines have no date. They stand beside the months.}}",
+      "undatedMore": "More than {count} lines have no date. The newest of them stand beside the months."
     }
   },
   "dataKit": {

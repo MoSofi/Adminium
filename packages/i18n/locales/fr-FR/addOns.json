@@ -130,7 +130,8 @@
       "noTestPayment": "Cette écriture n’a pas été écartée à cause d’un paiement test. Il n’y a rien à reprendre.",
       "endsByItself": "Cet arrêt prend fin tout seul dès que sa cause disparaît. Vous n’avez rien à faire.",
       "stuck": "Cette écriture ne peut pas partir ainsi. Ouvrez-la pour voir ce qui ne va pas et que faire.",
-      "cannot": "Ce n’est pas possible avec cette écriture. Rechargez-la et regardez de nouveau."
+      "cannot": "Ce n’est pas possible avec cette écriture. Rechargez-la et regardez de nouveau.",
+      "goesByItself": "Il n’y a rien à régler à la main ici. Cela part tout seul dans la comptabilité, ou attend votre accord."
     },
     "stuck": {
       "noMatch": "Aucun compte n’est choisi pour « {line} ». Choisissez-en un sous Comptes, et {number} continuera.",
@@ -174,15 +175,20 @@
       "needsYes": "Cela attend votre accord. Regardez, puis envoyez ou écartez.",
       "needsYou": "C’est bloqué et cela a besoin de vous. Ouvrez l’écriture pour voir pourquoi.",
       "closedMonth": "Son mois est clôturé dans la comptabilité. Envoyez-la à une date d’un mois ouvert, ou écartez-la.",
-      "correctionsOff": "Il y a eu une modification après l’envoi, et les corrections sont désactivées. Activez-les, ou corrigez à la main dans la comptabilité.",
-      "rowGone": "C’est dans la comptabilité, mais cela a été supprimé ici. Corrigez à la main dans la comptabilité si c’était une erreur.",
-      "sample": "C’est dans la comptabilité, mais cela compte ici comme données d’exemple. Retirez-le à la main dans la comptabilité.",
-      "tooOld": "C’est trop ancien pour être collecté. Saisissez-le à la main dans la comptabilité.",
-      "changed": "Il y a eu une modification ici après l’envoi. Corrigez à la main dans la comptabilité.",
-      "leftOut": "Quelqu’un l’a écarté. Remettez-le s’il doit aller dans la comptabilité.",
-      "testPayment": "Il n’y a eu qu’un paiement test : ce n’est donc pas dans la comptabilité. Si c’était une vraie vente, dites-le, et cela partira avec la prochaine journée.",
+      "correctionsOff": "Cela a été modifié après l’envoi, et les corrections sont désactivées. Activez-les. Ou corrigez-le à la main dans la comptabilité, puis indiquez ici que c’est réglé.",
+      "rowGone": "C’est dans la comptabilité, mais cela a été supprimé ici. Corrigez-le à la main dans la comptabilité si c’était une erreur, puis indiquez ici que c’est réglé.",
+      "sample": "C’est dans la comptabilité, mais cela compte ici comme donnée d’exemple. Annulez-le à la main dans la comptabilité, puis indiquez ici que c’est réglé.",
+      "tooOld": "C’est trop ancien pour être collecté. Saisissez-le à la main dans la comptabilité, puis indiquez ici que c’est réglé.",
+      "changed": "Cela a été modifié ici après l’envoi. Corrigez-le à la main dans la comptabilité, puis indiquez ici que c’est réglé.",
+      "leftOut": "Quelqu’un l’a laissé de côté. Remettez-le s’il doit aller dans la comptabilité. Sinon, indiquez ici que c’est réglé.",
+      "testPayment": "Il n’y a eu qu’un paiement de test, donc ce n’est pas dans la comptabilité. Si c’était une vraie vente, dites-le, et elle part avec le jour suivant. Vous pouvez revenir là-dessus. Si ce n’était qu’un essai, indiquez ici que c’est réglé.",
       "open": "C’est dans la comptabilité, mais ce qui a été vendu et ce qui a été payé ne sont pas encore égaux.",
-      "incomplete": "Sa date ou sa devise manque ici. Saisissez-la, et cela ira de soi-même dans la comptabilité."
+      "incomplete": "Sa date ou sa devise manque ici. Saisissez-la, et cela ira de soi-même dans la comptabilité.",
+      "noOrder": "Ce paiement n’indique aucune commande, donc personne ne sait à quoi il correspond. Reliez-le à sa commande. Ou saisissez-le à la main dans la comptabilité, puis indiquez ici que c’est réglé.",
+      "notSent": "La facture n’a jamais été envoyée. Envoyez-la, ou retirez-en le paiement.",
+      "otherCurrency": "C’est dans la comptabilité dans une autre devise qu’ici. Corrigez-le à la main dans la comptabilité, puis indiquez ici que c’est réglé.",
+      "byHand": "Vous l’avez saisi à la main dans la comptabilité, et cela a été modifié ici depuis. Comparez les deux, puis indiquez à nouveau ici que c’est réglé.",
+      "realSale": "Il n’y a eu qu’un paiement de test. C’est dans la comptabilité parce que quelqu’un a dit que c’était une vraie vente."
     },
     "leftOut": {
       "gone": "Cela a été annulé dans l’application avant l’envoi. Il n’y a rien à faire.",
@@ -215,6 +221,13 @@
       "address": "adresse",
       "taxNumber": "numéro fiscal",
       "country": "pays"
+    },
+    "proof": {
+      "equal": "Identique : la comptabilité contient tout ce que dit l’application.",
+      "equalSeen": "{count, plural, one {Identique. Une ligne a été réglée à la main.} other {Identique. # lignes ont été réglées à la main.}}",
+      "differs": "Pas encore identique. Les listes disent ce qui manque et ce qui vient ensuite.",
+      "undated": "{count, plural, one {Une ligne n’a pas de date. Elle se trouve à côté des mois.} other {# lignes n’ont pas de date. Elles se trouvent à côté des mois.}}",
+      "undatedMore": "Plus de {count} lignes n’ont pas de date. Les plus récentes se trouvent à côté des mois."
     }
   },
   "dataKit": {

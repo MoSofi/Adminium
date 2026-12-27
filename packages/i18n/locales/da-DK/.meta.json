@@ -367,6 +367,26 @@
     "status": "mt",
     "srcHash": "af2834c3789a"
   },
+  "addOns.books.proof.differs": {
+    "status": "mt",
+    "srcHash": "b4308f964907"
+  },
+  "addOns.books.proof.equal": {
+    "status": "mt",
+    "srcHash": "2c8ed7ef2b8b"
+  },
+  "addOns.books.proof.equalSeen": {
+    "status": "mt",
+    "srcHash": "d06fc75aa477"
+  },
+  "addOns.books.proof.undated": {
+    "status": "mt",
+    "srcHash": "27af8b7aae03"
+  },
+  "addOns.books.proof.undatedMore": {
+    "status": "mt",
+    "srcHash": "4f5ba0199f97"
+  },
   "addOns.books.refused.badDay": {
     "status": "mt",
     "srcHash": "3946069ef664"
@@ -410,6 +430,10 @@
   "addOns.books.refused.endsByItself": {
     "status": "mt",
     "srcHash": "e0b47d6f229c"
+  },
+  "addOns.books.refused.goesByItself": {
+    "status": "mt",
+    "srcHash": "7bd1dbfcf983"
   },
   "addOns.books.refused.gone": {
     "status": "mt",
@@ -583,6 +607,10 @@
     "status": "mt",
     "srcHash": "c7bd1d746676"
   },
+  "addOns.books.why.byHand": {
+    "status": "mt",
+    "srcHash": "d0315a9d9ee9"
+  },
   "addOns.books.why.changed": {
     "status": "mt",
     "srcHash": "23c8fbd84ea3"
@@ -623,6 +651,14 @@
     "status": "mt",
     "srcHash": "14850c506193"
   },
+  "addOns.books.why.noOrder": {
+    "status": "mt",
+    "srcHash": "79edc1f8fdb2"
+  },
+  "addOns.books.why.notSent": {
+    "status": "mt",
+    "srcHash": "8790bd688a96"
+  },
   "addOns.books.why.onItsWay": {
     "status": "mt",
     "srcHash": "838f74cb6667"
@@ -630,6 +666,14 @@
   "addOns.books.why.open": {
     "status": "mt",
     "srcHash": "793fc3c5f9e3"
+  },
+  "addOns.books.why.otherCurrency": {
+    "status": "mt",
+    "srcHash": "15ad83ae3fa5"
+  },
+  "addOns.books.why.realSale": {
+    "status": "mt",
+    "srcHash": "f978d85fd474"
   },
   "addOns.books.why.rowGone": {
     "status": "mt",
