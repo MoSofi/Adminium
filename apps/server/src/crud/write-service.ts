@@ -1415,8 +1415,11 @@ async function rowsByKey(db: Db, dialect: Dialect, table: string, keyColumn: str
  */
 export const holdChain: HoldChain = (db, dialect, start, currency) => holdChainWith(db, dialect, start, currency, true);
 
-/** {@link holdChain}; `catchUp: false` holds the first height without adding its totals up again (it is read again later). */
-async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStart[], currency: CurrencyOf, catchUp: boolean): Promise<HeldBalances> {
+/**
+ * {@link holdChain}; `catchUp: false` holds the first height without adding its totals up again (it is read again later).
+ * `later`: tables of the first height whose rows are held afterwards, in their own place ({@link RowsBelow}).
+ */
+async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStart[], currency: CurrencyOf, catchUp: boolean, later?: ReadonlySet<string>): Promise<HeldBalances> {
   const held: HeldBalances = new Map();
   const first = chainLevel(start);
   // Peek up: the heights above the first, and the link each row was found through.
@@ -1480,6 +1483,7 @@ async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStar
   }
   // The first height, as a single-row write always held it.
   for (const level of sorted(first)) {
+    if (later?.has(level.table) === true) continue;
     const rollup = level.rollups[0]!;
     const vias = dialect === 'sqlite' ? [] : [...new Set(climbsOf(level).map((climb) => climb.via))];
     const found = await rowsByKey(db, dialect, level.table, level.keyColumn, level.keys.values(), [...vias, ...rollup.balances.map((b) => b.column)], true);
@@ -1951,7 +1955,7 @@ export interface UpdateRecordInput {
    * transaction, written inside it once the row is changed, and judged under
    * those locks. `write` answers the rows it wrote or changed.
    */
-  children?: { names(): Promise<LockNameRow[]>; write(db: Kysely<SourceDatabase>, after: Row, values: Row): Promise<JudgedRow[]> } | undefined;
+  children?: { names(): Promise<LockNameRow[]>; /** What the rows feed besides this row. */ above?: readonly RowsBelow[] | undefined; write(db: Kysely<SourceDatabase>, after: Row, values: Row): Promise<JudgedRow[]> } | undefined;
   /** A public entry's windows read from moments: the change is refused outside them, judged holding the row. */
   windows?: readonly StateWindow[] | undefined;
   /** Named locks of the door's own, taken with the change's in the one sorted call (a person whose bookings it counts). */
@@ -2142,11 +2146,32 @@ class UpdateQuoted extends Error {
 /** The balances of the rows a write holds, per parent table, per key, as they were before it. */
 type Held = Map<string, Map<string, Row>>;
 
+/** A row a write of several statements is about to write: a changed or deleted one by its key, a new one by its values. */
+export interface RowAbout {
+  pk?: Row | undefined;
+  values?: Row | undefined;
+  /** The row as the writer just read it, in the same transaction; read by its key without it. */
+  stored?: Row | undefined;
+}
+
+/**
+ * The rows below a record that are written in its save: read on the write's
+ * own handle, and only when they feed a total of some other row than the
+ * record. Such a row is held with the rows above the record where a save of
+ * the lower row alone would hold it before the record: rows of one height go
+ * by their tables' names, for every writer.
+ */
+export interface RowsBelow {
+  target: WriteTarget;
+  rows: (db: Db) => Promise<readonly RowAbout[]>;
+}
+
 /** A multi-row write, for {@link RecordWriteService.inBatch}. */
 export interface BatchWrite<T> {
   /** The rows as readied: a changed or deleted one by its key, a new one by its values. */
-  rows: readonly { pk?: Row | undefined; values?: Row | undefined }[];
+  rows: readonly RowAbout[];
   context: WriteContext;
+  below?: readonly RowsBelow[] | undefined;
   /** The new rows take numbers of a series without gaps, held until they are in. */
   series?: true;
   run: (db: Kysely<SourceDatabase>) => Promise<T>;
@@ -2321,6 +2346,14 @@ export interface RecordWriteService {
    * caller then writes nothing.
    */
   heldRow(target: WriteTarget, turn: RowTurn): Promise<{ before: Row | undefined; values: CheckedRow }>;
+  /**
+   * The rows above `rows`, held on the transaction's handle (`target.db`)
+   * before any of them is written: a write that settles inside
+   * {@link transaction} calls it first, as {@link inBatch} does itself.
+   * The rows below a record held already are asked for by their own table
+   * once more, before the first of them is written: the rest is held then.
+   */
+  holdAbove(target: WriteTarget, rows: readonly RowAbout[], context: WriteContext, below?: readonly RowsBelow[]): Promise<void>;
   /**
    * Whether a write to this table is told to the consent log (its app
    * declares a consent column for it, `WriteServiceOptions.people`): a path
@@ -4580,14 +4613,76 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * MySQL). The row is read as it is, without a lock, only to learn which
    * parents; SQLite writes one transaction at a time and needs none of it.
    */
-  async function holdFirst(rules: TableRules | null, target: WriteTarget, pk: Row, values?: Row, also: readonly ClimbStart[] = []): Promise<void> {
+  async function holdFirst(rules: TableRules | null, target: WriteTarget, pk: Row, values?: Row, also: readonly ClimbStart[] = [], later?: ReadonlySet<string>): Promise<void> {
     if (target.dialect === 'sqlite') return;
     if ((rules?.rollupsInto?.length ?? 0) > 0 || also.length > 0) {
       const peek = (rules?.rollupsInto?.length ?? 0) > 0 ? ((await fetchByPk(target.db, target.table, pk)) ?? null) : null;
       // The whole chain above the row — and above the rows its effects move — top-down; the balances are read again once the row is held.
-      await holdChainWith(target.db, target.dialect, [...chainStarts(rules, [{ record: values ?? null, before: peek }]), ...also], NO_CURRENCY, false);
+      await holdChainWith(target.db, target.dialect, [...chainStarts(rules, [{ record: values ?? null, before: peek }]), ...also], NO_CURRENCY, false, later);
     }
     await holdParentsFirst(target.db, target.dialect, target.table, pk, values);
+  }
+
+  /**
+   * The rows above the rows a write of several statements is about to write,
+   * held before the first of them, top-down, as every save of one row holds
+   * them ({@link holdFirst}): each total they feed, and the totals the rows
+   * their making or their move moves climb into. Held later — by the settle, once the
+   * rows are in — two such writes under one parent would each hold a row the
+   * other waits for. SQLite writes one transaction at a time.
+   */
+  async function holdAbove(target: WriteTarget, rows: readonly RowAbout[], context: WriteContext, below: readonly RowsBelow[] = []): Promise<void> {
+    if (target.dialect === 'sqlite') return;
+    const starts = await startsOf(target, rows);
+    if (context.origin !== 'import' && context.origin !== 'undo') {
+      const clock = writeClock(context);
+      for (const row of rows) {
+        const { pk, values } = row;
+        if (values === undefined) continue;
+        try {
+          if (pk === undefined) {
+            if (movesOnCreate(target.table)) starts.push(...(await parentMoveStarts(target.db, target, context, clock, values)), ...(await supersedeStarts(target.db, target, context, clock, values)));
+          } else if (effectTablesOf(target, values).some(holdsParent)) {
+            starts.push(...effectStarts(await effectRows(target.db, target, context, clock, values, fetchByPk(target.db, target.table, pk).then((stored) => stored ?? null))));
+          }
+        } catch (error) {
+          // A move that is refused is refused where the row is written, and named there.
+          if (!(error instanceof AppError)) throw error;
+        }
+      }
+    }
+    const under = await startsBelow(target, below, starts);
+    if (starts.length + under.starts.length > 0) await holdChainWith(target.db, target.dialect, [...starts, ...under.starts], NO_CURRENCY, false, under.later);
+  }
+
+  /** The totals the rows a move's effects move climb into: as they would stand, and as they stand. */
+  const effectStarts = (effects: readonly PreparedEffect[]): ClimbStart[] =>
+    effects
+      .filter((effect) => movesTotal(effect.rules, effect.rules?.rollupsInto ?? [], effect.checked))
+      .flatMap((effect) => chainStarts(effect.rules, [{ record: { ...effect.before, ...effect.checked }, before: effect.before }]));
+
+  /** The totals rows about to be written feed: as they will stand, and as they stand. */
+  async function startsOf(target: WriteTarget, rows: readonly RowAbout[]): Promise<ClimbStart[]> {
+    const rules = rulesOf(target);
+    if (!holdsParent(rules)) return [];
+    const sides: { record: Row | null; before: Row | null }[] = [];
+    for (const row of rows) sides.push({ record: row.values ?? null, before: row.stored ?? (row.pk === undefined ? null : ((await fetchByPk(target.db, target.table, row.pk)) ?? null)) });
+    return chainStarts(rules, sides);
+  }
+
+  /** What the rows below a record feed besides it, and which of those tables are held after the record ({@link RowsBelow}). */
+  async function startsBelow(target: WriteTarget, below: readonly RowsBelow[], own: readonly ClimbStart[] = []): Promise<{ starts: ClimbStart[]; later: ReadonlySet<string> }> {
+    const starts: ClimbStart[] = [];
+    const later = new Set<string>();
+    if (target.dialect === 'sqlite') return { starts, later };
+    for (const one of below) {
+      if (!(rulesOf(one.target)?.rollupsInto ?? []).some((rollup) => rollup.parent !== target.table.id)) continue;
+      const theirs = await startsOf({ ...one.target, db: target.db }, await one.rows(target.db));
+      starts.push(...theirs);
+      if (!theirs.some((start) => start.rollup.parent === target.table.id)) continue;
+      for (const { rollup } of theirs) if (rollup.parent >= target.table.id && !own.some((start) => start.rollup.parent === rollup.parent)) later.add(rollup.parent);
+    }
+    return { starts, later };
   }
 
   /** Hold a row whose own capped balance a write moves; add its totals up again; read its balances. */
@@ -6896,11 +6991,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (!dry) {
           // The totals the rows its effects move climb into, named from a look at them now (held again, and judged, when they move).
           const also = effectTotals
-            ? (await statement(() => effectRows(db, within, context, clock, checkedValues, fetchByPk(db, target.table, pk).then((row) => row ?? null)), input.mapError))
-                .filter((effect) => movesTotal(effect.rules, effect.rules?.rollupsInto ?? [], effect.checked))
-                .flatMap((effect) => chainStarts(effect.rules, [{ record: { ...effect.before, ...effect.checked }, before: effect.before }]))
+            ? effectStarts(await statement(() => effectRows(db, within, context, clock, checkedValues, fetchByPk(db, target.table, pk).then((row) => row ?? null)), input.mapError))
             : [];
-          await holdFirst(rules, within, pk, checkedValues, also);
+          const under = await startsBelow(within, input.children?.above ?? []);
+          await holdFirst(rules, within, pk, checkedValues, [...also, ...under.starts], under.later);
         }
         // Then the rows its links point at (its conditions, its effects' rows): before its own row, held next.
         if (!dry) await holdLinkedFirst(db, target.dialect, target.table, checkedValues, pk);
@@ -7598,7 +7692,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       return prepared;
     },
 
-    async inBatch(target, { rows, context, series, run, written }) {
+    async inBatch(target, { rows, context, below, series, run, written }) {
       const rules = rulesOf(target);
       if (target.view !== undefined) await refuseTooManyTogether(target.db, target.view, rules, target.table, rows, FOLLOW_BATCH_MAX);
       const statements = { made: 0 };
@@ -7606,11 +7700,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // MySQL: a total is added up from the rows as they are once their parent is held, and a row is told as it stands once it is held, not as either was when the batch began.
       const own = target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target;
       const done = await withNamedLocks(own, names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), async (db) => {
-        if (holdsParent(rules) && target.dialect !== 'sqlite') {
-          const sides: { record: Row | null; before: Row | null }[] = [];
-          for (const row of rows) sides.push({ record: row.values ?? null, before: row.pk === undefined ? null : ((await fetchByPk(db, target.table, row.pk)) ?? null) });
-          await holdChainWith(db, target.dialect, chainStarts(rules, sides), NO_CURRENCY, false);
-        }
+        await holdAbove({ ...target, db }, rows, context, below);
         const out = await run(db);
         const parts = written(out);
         for (const part of parts) await settle(part.action, { ...target, db }, part.rows, { judged: true, context, statements, inside: true });
@@ -7625,6 +7715,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (context.origin === 'import' && !inTransaction(target.db)) await tellSettled(target, context);
       return done;
     },
+
+    holdAbove,
 
     async heldRow(target, { action, pk, values, context, sent, read }) {
       const { db, dialect, table } = target;

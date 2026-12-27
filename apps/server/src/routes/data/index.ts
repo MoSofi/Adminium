@@ -174,6 +174,7 @@ import {
   type PreparedRow,
   type RecordWriteService,
   type RowTurn,
+  type RowsBelow,
   type WriteAction,
   type WriteContext,
   type WriteTarget,
@@ -1248,6 +1249,23 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       return (await query.limit(MAX_CHILD_ROWS).execute()) as Row[];
     }
 
+    /** Whether a child table's rows add to a total of some other row than the record they are saved with. */
+    const feedsOthers = (ctx: DataContext, child: ResolvedChild): boolean =>
+      (tableRulesFor({ view: ctx.view, table: child.child })?.rollupsInto ?? []).some((rollup) => rollup.parent !== ctx.table.id);
+
+    /** The child rows a save writes, for the rows they feed to be held in their place (`RowsBelow`): those there now, and those sent. */
+    const belowOf = (ctx: DataContext, children: readonly RequestedChildren[], record: Row | null): RowsBelow[] =>
+      children.map((requested) => ({
+        target: childTargetOf(ctx, requested.child, ctx.db),
+        rows: async (db) => {
+          const { child, carry } = requested;
+          const parentKey = record?.[child.parentKeyColumn];
+          const there = record === null ? [] : carry === undefined ? await currentChildren(db, child, parentKey, ctx.rows) : await carriedRows(db, child, parentKey, carry);
+          const own = record === null ? {} : { [child.foreignColumn]: parentKey };
+          return [...there.map((stored) => ({ stored })), ...(carry === undefined ? requested.rows.map((row) => ({ values: { ...own, ...row.values } })) : there.map(() => ({ values: { ...own, [carry.column]: carry.to } })))];
+        },
+      }));
+
     /**
      * Bring one parent's child rows in line with the request, inside the
      * caller's transaction. Returns what changed, for the undo entry.
@@ -1313,6 +1331,19 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       };
 
       for (const removed of diff.removed) if (!(await within(removed, 'delete'))) refuse('delete');
+      // What the rows feed besides this record, held before the first of them is written.
+      const rowOf = (key: Row): Row | undefined => existing.find((row) => child.child.primaryKey.every((name) => String(row[name]) === String(key[name])));
+      if (options.quote !== true && feedsOthers(ctx, child)) {
+        await writes.holdAbove(
+          target,
+          [
+            ...diff.added.map((values) => ({ values: { ...values, [child.foreignColumn]: parentKey } })),
+            ...diff.changed.map((change) => ({ pk: change.key, values: change.values, stored: rowOf(change.key) })),
+            ...diff.removed.map((key) => ({ pk: key, stored: rowOf(key) })),
+          ],
+          context,
+        );
+      }
       for (const values of diff.added) {
         // With its link to this record: a row that is its parent's owner's is judged by whose this record is.
         await judgeWrite(ctx, child.child.id, { ...values, [child.foreignColumn]: parentKey }, null, undefined, db);
@@ -1354,9 +1385,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       };
 
       for (const change of diff.changed) {
-        let before = existing.find((row) =>
-          child.child.primaryKey.every((name) => String(row[name]) === String(change.key[name])),
-        );
+        let before = rowOf(change.key);
         // Every existing row a form sends is "changed"; only what moved is judged. A carried row's column is the button's to write.
         if (carry === undefined) assertWithinLimit(requested.updateLimit, child.child.id, change.values, before ?? null);
         // …and a row that does move is one the caller's update reaches, by what it holds now.
@@ -1404,9 +1433,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       }
 
       for (const key of diff.removed) {
-        let before = existing.find((row) =>
-          child.child.primaryKey.every((name) => String(row[name]) === String(key[name])),
-        );
+        let before = rowOf(key);
         // A child row removed is a delete like any other: its before hooks,
         // and the states of the document it belongs to (a sent invoice's
         // lines stay), judged where it is deleted.
@@ -2371,6 +2398,20 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       }
     }
 
+    /** Every child row an undo writes, as it stood and as the save left it. */
+    const imagesOf = (one: UndoChildren): { stored: Row }[] =>
+      [...(one.addedRows ?? []), ...one.removed, ...one.changed.flatMap(({ before, after }) => (after === undefined ? [before] : [before, after]))].map((stored) => ({ stored }));
+
+    /** The rows below a record an undo writes, as its entry holds them, for what they feed to be held in its place (`RowsBelow`). */
+    function undoneBelow(target: WriteTarget, table: ResolvedTable, children: readonly UndoChildren[]): RowsBelow[] {
+      return children.flatMap((one) => {
+        const resolution = resolveChild(target.view, table, one.relationId);
+        if (!resolution.ok) return [];
+        const { child } = resolution.child;
+        return [{ target: { ...target, table: child }, rows: () => Promise.resolve(imagesOf(one)) }, ...undoneBelow(target, child, one.nested ?? [])];
+      });
+    }
+
     /** Rows of one table an undo took away, put back or changed back. */
     interface UndoneRows {
       target: WriteTarget;
@@ -2409,6 +2450,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         if (!resolution.ok) continue;
         const child = resolution.child.child;
         const childTarget: WriteTarget = { ...target, db, table: child };
+        // What the rows fed besides the record, held before the first of them is written, as the save that wrote them held it.
+        const feeds = (tableRulesFor({ view: target.view, table: child })?.rollupsInto ?? []).some((rollup) => rollup.parent !== target.table.id);
+        if (feeds) await writes.holdAbove(childTarget, imagesOf(children), context);
         /*
          * Each child row goes back only while it is still as this write left
          * it — the conflict rule the parent follows — and through the child
@@ -2595,6 +2639,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       const outcome = await writes.inBatch(target, {
         rows: undoRows(entry).map((row) => (row.match === undefined ? { values: row.values } : { pk: row.match, values: row.values })),
         context,
+        below: undoneBelow(target, target.table, entry.children),
         run: async (tdb) => {
           const done = await undo(tdb);
           for (const row of done.written) {
@@ -3856,6 +3901,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           // Holding the series a number without gaps comes from, when the table has one.
           const rows = await writes.transaction(ctx.target, prepared.map((row) => row.values), async (trx) => {
             const tdb = trx as unknown as Kysely<SourceDatabase>;
+            await writes.holdAbove({ ...ctx.target, db: tdb }, prepared.map((row) => ({ values: row.values })), context);
             const written: Row[] = [];
             for (const [index, row] of prepared.entries()) {
               let made: Row;
@@ -4063,6 +4109,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const agrees = await recordAgrees(ctx);
         const inserted = await writes.transaction(ctx.target, [prepared.values], async (trx) => {
           const tdb = trx as unknown as Kysely<SourceDatabase>;
+          await writes.holdAbove({ ...ctx.target, db: tdb }, [{ values: prepared.values }], context, belowOf(ctx, children, null));
           const row = await (async () => {
             try {
               const made = await insertRow(tdb, ctx.dialect, ctx.table, prepared.values);
@@ -4454,6 +4501,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             ...priced,
             ...withinReach(ctx, 'update'),
             children: {
+              above: belowOf(ctx, children, before),
               // Each row as it will stand: a new one under this record, a changed one over what it holds now (read without a lock; the judge checks it again).
               names: async () => {
                 const rows: LockNameRow[] = [];
@@ -4540,6 +4588,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       let stood = before;
       const after = await writes.transaction(ctx.target, [], async (trx) => {
         const tdb = trx as unknown as Kysely<SourceDatabase>;
+        await writes.holdAbove({ ...ctx.target, db: tdb }, [{ pk, values: prepared.values }], context, belowOf(ctx, children, before));
         if (Object.keys(prepared.values).length > 0) {
           let count = 0;
           try {
