@@ -87,7 +87,7 @@ export type BooksAnswers = ReadonlyMap<string, string>;
  *  - left out: `left-out` (by a person), `test-payment`;
  *  - `open`: sold, and not all of its money is here, or too much.
  */
-export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'changed', 'left-out', 'test-payment', 'open'] as const;
+export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'incomplete', 'changed', 'left-out', 'test-payment', 'open'] as const;
 export type BooksWhy = (typeof BOOKS_WHYS)[number];
 
 /** An order or an invoice the books and its rows do not agree about, with the figures it is about (lines of sales, and of money as `m.cash`). */

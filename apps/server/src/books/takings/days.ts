@@ -14,11 +14,11 @@ import { booksRepo, outsideSendsRepo, type MetaDb, type OutsideChannel, type Out
 import type { NamedRow, SendRow, SourceRef } from '../../outside-sends/service.js';
 import type { AppDocument, AppDocumentAnswer, BooksAnswers, BooksLine } from '../sources.js';
 import { bookDay, unbookedOf, type DayBooked, type DayRules, type Unbooked } from './day.js';
-import { eventsOf, leftOpen, openSplit, plus, tidy, type Figures, type OrderFigures, type RowKind } from './figures.js';
+import { eventsOf, leftOpen, openSplit, tidy, type Figures, type OrderFigures, type RowKind } from './figures.js';
 import { asItStood, THEN, thenByRows, thenFigure } from './past.js';
 import type { AppPlace, TakingsEntry } from './places.js';
 import { breathe, createRows, dayAt, minorOf, shiftDay, startOf, tableNameOf, type LoadedFamily, type Rows, type Span } from './read.js';
-import { arrived, CLOSED, createStandings, daySourceOf, drawerLeft, FAR_DAYS, FIXED, LESS, lineName, NOTHING, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, sumOf, type DaySource, type Standing, type Wishes } from './standing.js';
+import { CLOSED, createStandings, daySourceOf, drawerLeft, FAR_DAYS, FIXED, LESS, lineName, NOTHING, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, sumOf, type DaySource, type Standing, type Wishes } from './standing.js';
 
 /** A day is put together this long after its end: a till that closes late is in it. */
 const SETTLES_MS = 3 * 3_600_000;
@@ -144,7 +144,9 @@ export function createDays(deps: DaysDeps) {
     for (const entry of place.takings) {
       const rows = createRows(meta, place, entry, clock, wishes.real);
       const keys = new Set([...(span === null ? [] : await rows.touched(span)), ...(old ? await olderOf(channel, place, entry, rows, wishes, today) : [])]);
-      const all = [...keys];
+      // Without a day of its own none is booked. One that was only tried must stand in the list all the same, to be taken in.
+      const undated = new Set(old ? (await rows.undated()).filter((key) => !keys.has(key)) : []);
+      const all = [...keys, ...undated];
       for (let at = 0; at < all.length; at += BATCH) {
         const loaded = (await rows.families(all.slice(at, at + BATCH))).filter(isLive);
         const seen: { entry: string; rowKey: string }[] = [];
@@ -162,9 +164,12 @@ export function createDays(deps: DaysDeps) {
           if (onlyTried === null) {
             // Real money came, or somebody handed it over: it is no longer among what was left out.
             if (one.noSale.length > 0) await repo.forgetWritten(channel.id, ONLY_TRIED, one.noSale.map((part) => part.source));
-          } else if (one.noSale.length === 0 && onlyTried.day !== null && onlyTried.day >= start && over(onlyTried.day)) {
-            yield { kind: 'takings', source: ownerOf(dayName(place.place, onlyTried.day, one.currency, 1), entry.word.id, one.key) };
+          } else if (one.noSale.length === 0) {
+            // Where no row says a day, it is the day it is seen on: it must stand in the list to be taken in.
+            const day = onlyTried.day ?? today;
+            if (day >= start && (onlyTried.day === null || over(day))) yield { kind: 'takings', source: ownerOf(dayName(place.place, day, one.currency, 1), entry.word.id, one.key) };
           }
+          if (undated.has(one.key)) continue;
           const mine = one.state.booked.some((part) => part.dead !== true) || (one.family?.payments ?? []).some((row) => row.day !== null && row.day >= start);
           for (const left of unbookedOf(one.state)) {
             if (!differs(left)) continue;

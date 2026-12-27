@@ -337,6 +337,22 @@ for (const [dialect, available] of LEGS) {
       }
     });
 
+    it('a sale or a payment without a date is named until somebody enters it, and then goes once', using('2026-03-02', async (shop) => {
+      const sale = await ticket(shop, 'N1', '2026-03-03T10:00:00.000Z', { closed_at: null }, { paid_at: null });
+      await ticket(shop, 'N2', '2026-03-03T10:00:00.000Z');
+      // One from before the start that lacks the day of its money is the owner's own matter.
+      await ticket(shop, 'OLD', '2026-02-10T10:00:00.000Z', {}, { paid_at: null });
+      await days(shop, '2026-03-04', 2);
+      expect((await shop.allBooked())['m.cash']).toBe(1190);
+      const [proof] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
+      expect([proof!.equal, proof!.differ.map((one) => [one.label, one.why, one.figures]), proof!.waiting]).toEqual([false, [['N1', 'incomplete', { 'sales.1900': [1000, 190], 'm.cash': 1190 }]], []]);
+      await shop.set('tickets', sale.key, { closed_at: '2026-03-04T10:00:00.000Z' });
+      await shop.set('till_payments', sale.payment, { paid_at: '2026-03-04T10:00:00.000Z' });
+      await days(shop, '2026-03-06', 2);
+      expect((await shop.allBooked())['m.cash']).toBe(2380);
+      expect(named(await proofOf(shop))).toEqual([]);
+    }));
+
     it('summer time, a day that ends at two, and a place that moves: every sale once', using('2026-03-26', async (shop) => {
       const zone = (timezone: string) => shop.s.meta.db.updateTable('adminium_connections').set({ timezone }).where('id', '=', shop.s.connectionId).execute();
       await zone('Europe/Berlin');

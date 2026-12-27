@@ -191,7 +191,8 @@ export default {
       "changed": "Il y a eu une modification ici après l’envoi. Corrigez à la main dans la comptabilité.",
       "leftOut": "Quelqu’un l’a écarté. Remettez-le s’il doit aller dans la comptabilité.",
       "testPayment": "Il n’y a eu qu’un paiement test : ce n’est donc pas dans la comptabilité. Si c’était une vraie vente, dites-le, et cela partira avec la prochaine journée.",
-      "open": "C’est dans la comptabilité, mais ce qui a été vendu et ce qui a été payé ne sont pas encore égaux."
+      "open": "C’est dans la comptabilité, mais ce qui a été vendu et ce qui a été payé ne sont pas encore égaux.",
+      "incomplete": "Sa date ou sa devise manque ici. Saisissez-la, et cela ira de soi-même dans la comptabilité."
     },
     "leftOut": {
       "gone": "Cela a été annulé dans l’application avant l’envoi. Il n’y a rien à faire.",

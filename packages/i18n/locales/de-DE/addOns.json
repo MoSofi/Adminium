@@ -181,7 +181,8 @@
       "changed": "Es wurde hier nach dem Senden geändert. Berichtigen Sie es in der Buchhaltung von Hand.",
       "leftOut": "Jemand hat es ausgelassen. Nehmen Sie es wieder auf, wenn es in die Buchhaltung soll.",
       "testPayment": "Dafür gab es nur eine Testzahlung, deshalb steht es nicht in der Buchhaltung. War es ein echter Verkauf, dann sagen Sie es, und es geht mit dem nächsten Tag.",
-      "open": "Es steht in der Buchhaltung, aber Verkauftes und Bezahltes sind noch nicht gleich."
+      "open": "Es steht in der Buchhaltung, aber Verkauftes und Bezahltes sind noch nicht gleich.",
+      "incomplete": "Hier fehlt das Datum oder die Währung. Tragen Sie es nach, dann geht es von selbst in die Buchhaltung."
     },
     "leftOut": {
       "gone": "Es wurde in der App zurückgenommen, bevor es ging. Es ist nichts zu tun.",

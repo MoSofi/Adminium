@@ -181,7 +181,8 @@
       "changed": "It was changed here after it went. Put it right in the books by hand.",
       "leftOut": "Somebody left it out. Put it back if it should go to the books.",
       "testPayment": "Only a test payment was made for it, so it is not in the books. If it was a real sale, say so, and it goes with the next day.",
-      "open": "It is in the books, but what was sold and what was paid are not the same yet."
+      "open": "It is in the books, but what was sold and what was paid are not the same yet.",
+      "incomplete": "Its date or its currency is missing here. Enter it, and it goes to the books by itself."
     },
     "leftOut": {
       "gone": "It was taken back in the app before it went. There is nothing to do.",

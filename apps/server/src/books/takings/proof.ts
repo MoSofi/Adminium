@@ -32,6 +32,7 @@ const LIST: Record<BooksWhy, keyof ProofLists> = {
   'row-gone': 'differ',
   sample: 'differ',
   'too-old': 'differ',
+  incomplete: 'differ',
   changed: 'differ',
   'left-out': 'apart',
   'test-payment': 'tried',
@@ -81,6 +82,11 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     const written = new Map<string, Held>();
     for (const part of one.state.booked) if (!arrived(part) && part.dead !== true && part.part !== null) written.set(idOf(part), part);
     const taken = one.state.booked.find((part) => one.apart && part.part?.state === 'left-out' && !arrived(part) && part.dead !== true)?.part ?? null;
+    // Neither a day nor an entry can be made of it.
+    if (!/^[A-Z]{3}$/.test(one.currency)) {
+      out.add('incomplete', null, sumOf(unbookedOf({ ...one.state, booked: held })));
+      return out;
+    }
     const own = one.state.booked.length > 0 || one.family.payments.some((row) => row.day !== null && row.day >= wishes.start);
     for (const { event, again, figures } of unbookedOf({ ...one.state, booked: held })) {
       const there = written.get(idOf(event));
@@ -91,7 +97,7 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
         // Before the first day it is the owner's own matter; after the time asked about it is not asked about.
         if (event.day === null || event.day < wishes.start || event.day > to) continue;
         out.add(whyOfDay(event.day, wishes, today), null, figures);
-      } else if (own) out.add('next-day', null, figures);
+      } else out.add(own ? 'next-day' : 'incomplete', null, figures);
     }
     return out;
   }
@@ -132,11 +138,14 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
       const asked = new Set([...(await rows.touched(real)), ...mine(booked)]);
       // Money of an older order may have moved since, on no day of its own.
       const older = [...mine(opened), ...(await rows.givenBack({ from: shiftDay(start, -FAR_DAYS), to: shiftDay(start, -1) }))].filter((key) => !asked.has(key));
-      const all = [...asked, ...new Set(older)];
+      const undated = new Set((await rows.undated()).filter((key) => !asked.has(key) && !older.includes(key)));
+      const all = [...asked, ...new Set(older), ...undated];
       for (let at = 0; at < all.length; at += 200) {
         for (const one of await standings(channel, place, entry, rows, wishes, await rows.families(all.slice(at, at + 200)), null, new Set())) {
           const row = { connectionId: place.connectionId, tableName: entry.orders.id, rowKey: one.key, label: one.family?.order.label ?? one.key, currency: one.currency };
           if (!one.tried && asked.has(one.key)) orders += 1;
+          // One with a day of before the start is the owner's own matter, whatever else it lacks.
+          if (undated.has(one.key) && (one.tried || (one.soldOnce !== null && one.soldOnce < start))) continue;
           missingOf(one, wishes, today, real.to).into(lists, row);
           if (one.tried || one.family === null || one.family.order.is === 'none' || one.apart) continue;
           const open = tidy(sumOf(one.state.booked.filter((part) => arrived(part) && part.aspect.startsWith('open'))));

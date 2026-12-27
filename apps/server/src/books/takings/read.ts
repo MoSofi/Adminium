@@ -218,6 +218,21 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     return [...out];
   }
 
+  /** Orders whose own day, or the day of their money, no row says. No span finds them, so whoever proves asks for them by name. */
+  async function undated(most = 500): Promise<string[]> {
+    const { when, at } = word.sold;
+    const said = (db as Kysely<SourceDatabase>).selectFrom(orders.id).select(orders.primaryKey.map((one) => ref(`${orders.id}.${one}`)) as never).where(ref(`${orders.id}.${when.column}`) as never, 'in', [...when.in] as never);
+    const none =
+      at === 'paid'
+        ? said.where(({ not, exists, selectFrom }) => not(exists(selectFrom(payments.id).select(ref(`${payments.id}.${pay.link}`) as never).whereRef(ref(`${payments.id}.${pay.link}`) as never, '=', ref(`${orders.id}.${orderPk}`) as never))))
+        : said.where(ref(`${orders.id}.${at}`) as never, 'is', null as never);
+    const out = new Set(((await none.limit(most).execute()) as Row[]).map((row) => rowKeyOf(orders, row)));
+    await breathe();
+    const unpaid = (await from(payments, [pay.link]).where(ref(pay.at) as never, 'is', null as never).where(ref(pay.link) as never, 'is not', null as never).limit(most).execute()) as Row[];
+    for (const key of keysOf(unpaid, pay.link)) out.add(key);
+    return [...out];
+  }
+
   const currencyOf = async (row: Row): Promise<string | null> => {
     const said = entry.currency as { connection?: true; fixed?: string; column?: string } | undefined;
     if (said?.fixed !== undefined) return said.fixed;
@@ -521,7 +536,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     keyOf: (table: ResolvedTable, row: Row): string => rowKeyOf(table, row),
     dayOf: (table: ResolvedTable, column: string, row: Row): string | null => whenOf(table, column, row, clock).day,
     isSample,
-    counted, touched, givenBack, families, openBefore, inUse, within, byKeys, saidBefore, claimed,
+    counted, touched, undated, givenBack, families, openBefore, inUse, within, byKeys, saidBefore, claimed,
   };
 }
 export type Rows = ReturnType<typeof createRows>;

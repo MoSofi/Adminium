@@ -82,6 +82,10 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
   const within = async (place: AppPlace, table: ResolvedTable, column: string, span: { from: string; to: string }): Promise<Row[]> =>
     (await from(place, table).where(ref(place, column) as never, '>=', span.from as never).where(ref(place, column) as never, '<', shiftDay(span.to, 1) as never).execute()) as Row[];
 
+  /** Rows with no day at all: no span finds them. */
+  const undated = async (place: AppPlace, table: ResolvedTable, column: string): Promise<Row[]> => (await from(place, table).where(ref(place, column) as never, 'is', null as never).limit(500).execute()) as Row[];
+  const currencyOf = (place: AppPlace, entry: InvoicesEntry, doc: Row): string => text(doc[entry.word.document.currency]).toUpperCase() || (place.currency ?? '');
+
   const clockOf = (place: AppPlace): Clock => ({ timezone: place.timezone, ends: 0 });
   const stands = (entry: InvoicesEntry, doc: Row): 'sent' | 'void' | 'none' => {
     const { when, void: voided } = entry.word.document;
@@ -220,7 +224,7 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
 
   async function read(place: AppPlace, entry: InvoicesEntry, doc: Row): Promise<Said | null> {
     const said = entry.word.document;
-    const currency = text(doc[said.currency]).toUpperCase() || (place.currency ?? '');
+    const currency = currencyOf(place, entry, doc);
     const day = calendarDay(doc[said.day]);
     if (!/^[A-Z]{3}$/.test(currency) || day === null) return null;
     const scale = currencyScale(currency);
@@ -480,6 +484,24 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     const credits = creditParts(entry);
     for (const row of credits === null ? [] : await within(place, credits.table, credits.said.day, span)) add('credit', name(rowKeyOf(credits!.table, row)));
     for (const send of await repo.entriesIn(channel.id, ['invoice', 'payment', 'refund', 'credit'], `${place.place}~`, span.from, span.to)) add(send.kind, send.source);
+
+    // What lacks a day or a currency can be in no entry, and stands here until somebody enters it.
+    const lacks = async (table: ResolvedTable, row: Row, doc: Row, kind: string, label: string, amount: string): Promise<void> => {
+      if ((await tried(place, table, row)) || (await tried(place, entry.document, doc))) return;
+      const currency = currencyOf(place, entry, doc);
+      const sum = minorOf(row[amount], currencyScale(currency));
+      if (sum !== 0) lists[listOf('incomplete')].push({ connectionId: place.connectionId, tableName: table.id, rowKey: rowKeyOf(table, row), label, currency, figures: { [kind]: sum }, why: 'incomplete', entry: null });
+    };
+    const { document: named } = entry.word;
+    for (const doc of [...(await undated(place, entry.document, named.day)), ...docs.filter((one) => !/^[A-Z]{3}$/.test(currencyOf(place, entry, one)))]) if (stands(entry, doc) === 'sent') await lacks(entry.document, doc, doc, 'invoice', text(doc[named.number]), named.total);
+    for (const [kind, at] of [['payment', paid], ['credit', credits]] as const) {
+      const rows = at === null ? [] : (await undated(place, at.table, at.said.day)).filter((row) => row[at.link] !== null && !(kind === 'payment' && paid!.said.unless !== undefined && yes(row[paid!.said.unless])));
+      const of = new Map((await among(place, entry.document, entry.document.primaryKey[0]!, [...new Set(rows.map((row) => row[at!.link]))])).map((doc) => [rowKeyOf(entry.document, doc), doc]));
+      for (const row of rows) {
+        const doc = of.get(String(row[at!.link]));
+        if (doc !== undefined && stands(entry, doc) !== 'none') await lacks(at!.table, row, doc, kind, text(doc[named.number]), kind === 'payment' ? paid!.said.amount : credits!.said.amount);
+      }
+    }
 
     let seen = 0;
     for (const ref of refs.values()) {

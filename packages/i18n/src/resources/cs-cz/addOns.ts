@@ -191,7 +191,8 @@ export default {
       "changed": "Po odeslání se to tady změnilo. Opravte to v účetnictví ručně.",
       "leftOut": "Někdo to vynechal. Vraťte to, pokud to do účetnictví patří.",
       "testPayment": "Byla k tomu jen testovací platba, takže to v účetnictví není. Pokud to byl skutečný prodej, řekněte to a odejde to s dalším dnem.",
-      "open": "V účetnictví to je, ale prodané a zaplacené se ještě nerovná."
+      "open": "V účetnictví to je, ale prodané a zaplacené se ještě nerovná.",
+      "incomplete": "Chybí tu datum nebo měna. Doplňte je a do účetnictví to půjde samo."
     },
     "leftOut": {
       "gone": "V aplikaci se to vzalo zpět dřív, než to odešlo. Není co dělat.",

@@ -191,7 +191,8 @@ export default {
       "changed": "Det blev ændret her, efter det var sendt. Ret det i regnskabet i hånden.",
       "leftOut": "Nogen har udeladt det. Tag det med igen, hvis det skal i regnskabet.",
       "testPayment": "Der var kun en testbetaling, så det er ikke i regnskabet. Var det et rigtigt salg, så sig det, og det går med den næste dag.",
-      "open": "Det er i regnskabet, men det solgte og det betalte er ikke lige store endnu."
+      "open": "Det er i regnskabet, men det solgte og det betalte er ikke lige store endnu.",
+      "incomplete": "Datoen eller valutaen mangler her. Indtast den, så går det selv i regnskabet."
     },
     "leftOut": {
       "gone": "Det blev taget tilbage i appen, før det blev sendt. Der er intet at gøre.",

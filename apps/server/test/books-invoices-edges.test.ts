@@ -78,6 +78,22 @@ for (const [dialect, available] of LEGS) {
       expect((await shop.sends()).filter((one) => ['payment', 'refund'].includes(one.kind)).length).toBe(2);
     }));
 
+    it('an invoice, a payment or a credit note without a date is named until somebody enters it', using(false, async (shop, bill) => {
+      const [dated, undated] = [await bill('A-1', '2026-03-02'), await bill('A-2', '2026-03-02')];
+      await shop.set('bills', undated, { issued_on: null });
+      const payment = await shop.put('bill_payments', { document_id: dated, amount: '50.00', method: 'cash', paid_on: null });
+      const note = await shop.put('bill_credits', { document_id: dated, number: 'C-1', issued_on: null, amount: '11.90' });
+      for (const at of ['2026-03-04T10:00:00Z', '2026-03-04T11:10:00Z']) await shop.at(at);
+      const proof = async () => (await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' })).find((one) => one.of === 'invoices')!;
+      const before = await proof();
+      expect([before.equal, before.differ.map((one) => [one.label, one.why, one.figures])]).toEqual([false, [['A-2', 'incomplete', { invoice: 11_900 }], ['A-1', 'incomplete', { payment: 5000 }], ['A-1', 'incomplete', { credit: 1190 }]]]);
+      await shop.set('bills', undated, { issued_on: '2026-03-03' });
+      await shop.set('bill_payments', payment, { paid_on: '2026-03-03' });
+      await shop.set('bill_credits', note, { issued_on: '2026-03-03' });
+      for (const at of ['2026-03-05T10:00:00Z', '2026-03-05T11:10:00Z', '2026-03-05T12:20:00Z']) await shop.at(at);
+      expect(await proof()).toMatchObject({ equal: true, differ: [], waiting: [] });
+    }));
+
     const make = (shop: Shop) => shop.s.send('owner', 'POST', `/api/v1/books/company/${shop.channel.id}/files`, { month: '2026-03' });
 
     it('a file made after another making was killed says what is missing from it', using(true, async (shop, bill) => {
