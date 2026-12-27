@@ -34331,6 +34331,10 @@
     "status": "src",
     "srcHash": "c2f9b7b4897f"
   },
+  "studio.addOns.installed.dashboard": {
+    "status": "mt",
+    "srcHash": "d87f47b47e4d"
+  },
   "studio.addOns.installed.disconnect": {
     "status": "src",
     "srcHash": "ed28e0686e12"
@@ -40322,6 +40326,10 @@
   "studio.hostedApps.install.done.sampleNotAdded": {
     "status": "mt",
     "srcHash": "bf1e08f0aadf"
+  },
+  "studio.hostedApps.install.done.samplePartlyAdded": {
+    "status": "mt",
+    "srcHash": "fdeccd451b86"
   },
   "studio.hostedApps.install.done.tablesCreated": {
     "status": "mt",
@@ -51339,6 +51347,22 @@
     "status": "mt",
     "srcHash": "8531085713a2"
   },
+  "studio.privacy.erase.desk.mailbox": {
+    "status": "mt",
+    "srcHash": "8d637f088714"
+  },
+  "studio.privacy.erase.desk.notes": {
+    "status": "mt",
+    "srcHash": "6373c5039061"
+  },
+  "studio.privacy.erase.desk.open": {
+    "status": "mt",
+    "srcHash": "3fa80ce114e2"
+  },
+  "studio.privacy.erase.desk.title": {
+    "status": "mt",
+    "srcHash": "ce098c73523e"
+  },
   "studio.privacy.erase.eraseForGood": {
     "status": "mt",
     "srcHash": "78a21a4e7930"
@@ -51514,6 +51538,18 @@
   "studio.privacy.erase.previewFailed": {
     "status": "mt",
     "srcHash": "230aba2a132f"
+  },
+  "studio.privacy.erase.runningBody": {
+    "status": "mt",
+    "srcHash": "fe28b07771fa"
+  },
+  "studio.privacy.erase.runningItem": {
+    "status": "mt",
+    "srcHash": "4de1dffd9dde"
+  },
+  "studio.privacy.erase.runningTitle": {
+    "status": "mt",
+    "srcHash": "23ef4426b189"
   },
   "studio.privacy.erase.sharedBody": {
     "status": "mt",
@@ -55114,6 +55150,10 @@
   "studio.sampleData.notLoaded": {
     "status": "mt",
     "srcHash": "45096619457f"
+  },
+  "studio.sampleData.partlyAdded": {
+    "status": "mt",
+    "srcHash": "2e13e738d8ce"
   },
   "studio.sampleData.planFailed": {
     "status": "mt",

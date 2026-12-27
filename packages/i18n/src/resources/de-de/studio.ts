@@ -115,6 +115,7 @@ export default {
       "notLoaded": "Ein Teil seines Codes wurde nicht geladen. Das Protokoll des Servers nennt den Grund.",
       "notConnected": "Nicht verbunden",
       "off": "aus",
+      "dashboard": "Dashboard",
       "on": "an",
       "title": "Installiert",
       "uninstall": "Deinstallieren",
@@ -857,6 +858,7 @@ export default {
         "sampleNotAdded": "nicht hinzugefügt",
         "sampleAdding": "wird hinzugefügt…",
         "sampleAdded": "hinzugefügt",
+        "samplePartlyAdded": "teilweise hinzugefügt",
         "sampleLater": "Sie können sie später auf der Seite der App hinzufügen.",
         "titleOn": "{app} {version} ist auf {database} installiert",
         "rulesOff": "Regeln, die Daten nach außen senden",
@@ -4580,6 +4582,7 @@ export default {
     "none": "Diese App bringt keine Beispieldaten mit",
     "adding": "Beispieldaten werden hinzugefügt",
     "addFailed": "Die Beispieldaten wurden nicht hinzugefügt",
+    "partlyAdded": "Ein Teil der Beispieldaten wurde nicht hinzugefügt",
     "addFailedBody": "Die Beispieldaten wurden nicht hinzugefügt. Es wurde nichts geschrieben.",
     "cancel": "Abbrechen",
     "removeSubtitle": "{count, plural, one {# Datensatz, hinzugefügt am {date}} other {# Datensätze, hinzugefügt am {date}}}",
@@ -6045,11 +6048,20 @@ export default {
       "eraseForGood": "Endgültig löschen",
       "sharedTitle": "Eine ihrer Nummern steht auch bei jemand anderem",
       "sharedBody": "{numbers}: eine geteilte oder weitergegebene Nummer. Nur ihre eigenen SMS-Daten werden gelöscht. Die SMS und Unterhaltungen der Nummer mit der anderen Person bleiben.",
+      "runningTitle": "Etwas von der Person läuft noch",
+      "runningBody": "{list}. Eine Löschung beendet davon nichts: Es läuft ohne Namen weiter. Beenden Sie es zuerst in der App.",
+      "runningItem": "{label} ({count})",
       "confirmPhone": "Geben Sie zur Bestätigung die Nummer ein",
       "confirmPersonName": "Zur Bestätigung den Namen eingeben",
       "phoneMismatch": "Das ist nicht dieselbe Nummer. Geben Sie sie erneut ein.",
       "failedGoesOn": "Die Löschung wurde nicht abgeschlossen. Löschen Sie erneut, um sie zu beenden: Was schon erledigt ist, bleibt erledigt, und Adminium macht innerhalb einer Viertelstunde von selbst weiter.",
-      "titleMany": "{count, plural, one {Alles über # Person löschen?} other {Alles über diese # Personen löschen?}}"
+      "titleMany": "{count, plural, one {Alles über # Person löschen?} other {Alles über diese # Personen löschen?}}",
+      "desk": {
+        "title": "Sehen Sie zuerst beim Helpdesk nach",
+        "open": "{count, plural, one {# Anfrage der Person ist} other {# Anfragen der Person sind}} noch offen: {codes}. Danach gibt es keine Adresse mehr, an die man antworten kann.",
+        "mailbox": "{count, plural, one {# E-Mail der Person bleibt} other {# E-Mails der Person bleiben}} im Postfach {mailbox}. Löschen Sie sie dort selbst.",
+        "notes": "{count, plural, one {# interne Notiz zu ihren Anfragen nennt} other {# interne Notizen zu ihren Anfragen nennen}} die Person vielleicht. Lesen Sie nach und nehmen Sie heraus, was zu ihr gehört."
+      }
     },
     "title": "Datenschutz & öffentliche Seiten",
     "tab": {

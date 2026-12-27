@@ -115,6 +115,7 @@ export default {
       "notLoaded": "Part of its code did not load. The server’s log says why.",
       "notConnected": "Not connected",
       "off": "off",
+      "dashboard": "Dashboard",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
@@ -857,6 +858,7 @@ export default {
         "sampleNotAdded": "not added",
         "sampleAdding": "adding…",
         "sampleAdded": "added",
+        "samplePartlyAdded": "partly added",
         "sampleLater": "You can add it later from the app’s page.",
         "titleOn": "{app} {version} is installed on {database}",
         "rulesOff": "Rules that send data out",
@@ -4580,6 +4582,7 @@ export default {
     "none": "This app ships no sample data",
     "adding": "Adding sample data",
     "addFailed": "The sample data was not added",
+    "partlyAdded": "Some of the sample data was not added",
     "addFailedBody": "The sample data was not added. Nothing was written.",
     "cancel": "Cancel",
     "removeSubtitle": "{count, plural, one {# record added on {date}} other {# records added on {date}}}",
@@ -6045,11 +6048,20 @@ export default {
       "eraseForGood": "Erase for good",
       "sharedTitle": "A number of theirs is also on someone else’s row",
       "sharedBody": "{numbers}: a shared or passed-on line. Only their own text records go. The texts and conversations of the number with the other person stay.",
+      "runningTitle": "Something of theirs still runs",
+      "runningBody": "{list}. An erasure ends none of it: it goes on without a name. End it in the app first.",
+      "runningItem": "{label} ({count})",
       "confirmPhone": "Type the number to confirm",
       "confirmPersonName": "Type the name to confirm",
       "phoneMismatch": "That isn’t the same number. Type it again.",
       "failedGoesOn": "The erasure did not finish. Erase again to finish it: what was already done stays done, and Adminium goes on by itself within a quarter of an hour.",
-      "titleMany": "{count, plural, one {Erase everything about # person?} other {Erase everything about these # people?}}"
+      "titleMany": "{count, plural, one {Erase everything about # person?} other {Erase everything about these # people?}}",
+      "desk": {
+        "title": "Look at the help desk first",
+        "open": "{count, plural, one {# request of theirs is} other {# requests of theirs are}} still open: {codes}. Afterwards there is no address left to answer to.",
+        "mailbox": "{count, plural, one {# e-mail of theirs stays} other {# e-mails of theirs stay}} in the mailbox {mailbox}. Adminium deletes nothing there: do it yourself.",
+        "notes": "{count, plural, one {# internal note on their requests} other {# internal notes on their requests}} may name them. Read through and take out what is theirs."
+      }
     },
     "title": "Privacy & public pages",
     "tab": {

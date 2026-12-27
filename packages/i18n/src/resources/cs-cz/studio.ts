@@ -115,6 +115,7 @@ export default {
       "notLoaded": "Část jeho kódu se nenačetla. Důvod uvádí protokol serveru.",
       "notConnected": "Not connected",
       "off": "off",
+      "dashboard": "Dashboard",
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
@@ -857,6 +858,7 @@ export default {
         "sampleNotAdded": "nepřidána",
         "sampleAdding": "přidávají se…",
         "sampleAdded": "přidána",
+        "samplePartlyAdded": "přidána zčásti",
         "sampleLater": "Můžete je přidat později na stránce aplikace.",
         "titleOn": "{app} {version} je nainstalována na {database}",
         "rulesOff": "Pravidla, která posílají data ven",
@@ -4580,6 +4582,7 @@ export default {
     "none": "Tato aplikace nemá žádná ukázková data",
     "adding": "Přidávají se ukázková data",
     "addFailed": "Ukázková data nebyla přidána",
+    "partlyAdded": "Část ukázkových dat nebyla přidána",
     "addFailedBody": "Ukázková data nebyla přidána. Nic nebylo zapsáno.",
     "cancel": "Zrušit",
     "removeSubtitle": "{count, plural, one {# záznam přidaný {date}} few {# záznamy přidané {date}} many {# záznamu přidaného {date}} other {# záznamů přidaných {date}}}",
@@ -6045,11 +6048,20 @@ export default {
       "eraseForGood": "Vymazat natrvalo",
       "sharedTitle": "Jedno z jejich čísel je i v řádku někoho jiného",
       "sharedBody": "{numbers}: sdílená nebo předaná linka. Smažou se jen jejich vlastní SMS záznamy. SMS a konverzace čísla s druhou osobou zůstanou.",
+      "runningTitle": "Něco této osoby stále běží",
+      "runningBody": "{list}. Výmaz nic z toho neukončí: poběží to dál beze jména. Ukončete to nejdřív v aplikaci.",
+      "runningItem": "{label} ({count})",
       "confirmPhone": "Pro potvrzení zadejte číslo",
       "confirmPersonName": "Pro potvrzení napište jméno",
       "phoneMismatch": "To není stejné číslo. Zadejte ho znovu.",
       "failedGoesOn": "Mazání se nedokončilo. Smažte znovu, aby se dokončilo: co už je hotové, zůstane hotové, a Adminium bude samo pokračovat do čtvrt hodiny.",
-      "titleMany": "{count, plural, one {Vymazat vše o # osobě?} few {Vymazat vše o těchto # osobách?} many {Vymazat vše o těchto # osoby?} other {Vymazat vše o těchto # osobách?}}"
+      "titleMany": "{count, plural, one {Vymazat vše o # osobě?} few {Vymazat vše o těchto # osobách?} many {Vymazat vše o těchto # osoby?} other {Vymazat vše o těchto # osobách?}}",
+      "desk": {
+        "title": "Nejdřív se podívejte do helpdesku",
+        "open": "{count, plural, one {# požadavek této osoby je stále otevřený} few {# požadavky této osoby jsou stále otevřené} many {# požadavku této osoby je stále otevřeno} other {# požadavků této osoby je stále otevřených}}: {codes}. Potom už nebude žádná adresa, na kterou odpovědět.",
+        "mailbox": "{count, plural, one {# e-mail této osoby zůstává} few {# e-maily této osoby zůstávají} many {# e-mailu této osoby zůstává} other {# e-mailů této osoby zůstává}} ve schránce {mailbox}. Smažte je tam sami.",
+        "notes": "{count, plural, one {# interní poznámka k jejich požadavkům je možná jmenuje} few {# interní poznámky k jejich požadavkům je možná jmenují} many {# interní poznámky k jejich požadavkům je možná jmenuje} other {# interních poznámek k jejich požadavkům je možná jmenuje}}. Projděte je a odstraňte, co se jich týká."
+      }
     },
     "title": "Soukromí a veřejné stránky",
     "tab": {
