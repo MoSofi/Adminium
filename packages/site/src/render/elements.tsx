@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import type { FormElement, SiteElement, SiteElementOf, SiteNode, SitePicture, SiteSection } from '../document.js';
 import { isClickName } from '../links.js';
 import { styleClasses } from '../resolve.js';
+import { rowText } from '../words.js';
 import { formAnchor, type Ctx, type SiteRow } from './context.js';
 import { hostLink, hrefOf, isExternal } from './href.js';
 import { Part } from './parts.js';
@@ -127,7 +128,7 @@ function DataElement({ node, ctx }: { node: SiteElementOf<'rows'> | SiteElementO
     <div {...props}>
       {groups.map((group) => (
         <section key={group.value} className="site-group">
-          <h3 className="site-group-title">{group.value}</h3>
+          <h3 className="site-group-title">{rowText(ctx.doc, group.value, ctx.language)}</h3>
           <Items rows={group.rows} element={node} ctx={ctx} className="site-items" />
         </section>
       ))}
@@ -149,14 +150,14 @@ function Field({ node, ctx }: { node: SiteElementOf<'field'>; ctx: Ctx }) {
     case 'date':
       return <span {...props}>{slots.date?.(value) ?? String(value)}</span>;
     default:
-      return <span {...props}>{typeof value === 'object' ? '' : String(value)}</span>;
+      return <span {...props}>{typeof value === 'object' ? '' : rowText(ctx.doc, String(value), ctx.language)}</span>;
   }
 }
 
 /** A form for a visitor through the host's slot; on the canvas without one, a stand-in of its fields. */
 function Form({ node, ctx }: { node: FormElement; ctx: Ctx }) {
   const props = nodeProps(node, ctx, 'site-form');
-  const drawn = ctx.props.slots?.form?.(node, (key) => ctx.text(key));
+  const drawn = ctx.props.slots?.form?.(node, (key) => ctx.text(key), (value) => rowText(ctx.doc, value, ctx.language));
   if (drawn !== undefined && drawn !== null)
     return (
       <div {...props} id={formAnchor(node.id, ctx.props.idPrefix)}>

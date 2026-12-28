@@ -19,6 +19,7 @@ import { initXWords, languageOfTag } from '../words.js';
 import { placeAt, rowPath } from './address.js';
 import { needsOf } from './data.js';
 import { SiteApp } from './SiteApp.js';
+import { SiteForm } from './SiteForm.js';
 
 const field = (id: string, column: string) => ({ id, kind: 'field', column });
 
@@ -222,6 +223,19 @@ describe('a site\'s data, for a visitor', () => {
 });
 
 describe('a site\'s form, for a visitor', () => {
+  it('says a choice in the page\'s language and sends the choice itself', async () => {
+    const element = { id: 'ask', kind: 'form' as const, entry: 'ask', fields: [{ column: 'topic', label: 'ft', kind: 'choice' as const }], submit: 'fs', done: 'fd' };
+    stubFetch();
+    const i18n = await initXWords(languageOfTag('en-US').id);
+    render(
+      <I18nProvider i18n={i18n}>
+        <SiteForm app="bakery" element={element} words={(key) => key} rowWords={(value) => (value === 'order' ? 'Bestellung' : value)} language="de" />
+      </I18nProvider>,
+    );
+    const topic = (await screen.findByLabelText(/ft/)) as HTMLSelectElement;
+    expect([...topic.options].map((one) => [one.value, one.textContent])).toEqual([['', ''], ['order', 'Bestellung'], ['other', 'other']]);
+  });
+
   it('offers the door\'s choices, checks a required field first, and sends the rest with a solved check', async () => {
     await show('/shop/contact');
     const name = await screen.findByLabelText('Your name');

@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 
 import type { PartElement } from '../document.js';
 import { bookingForm } from '../parts.js';
+import { rowText } from '../words.js';
 import type { Ctx, PriceListRows, SiteRow } from './context.js';
 import { Words } from './text.js';
 
@@ -57,19 +58,20 @@ function PriceList({ node, ctx }: { node: PartElement; ctx: Ctx }) {
     if (at === undefined) groups.push((at = { value, rows: [] }));
     at.rows.push(row);
   }
+  const said = (value: string) => rowText(ctx.doc, value, ctx.language);
   const money = (value: unknown) => ctx.props.slots?.money?.(value, currency) ?? String(value ?? '');
   return (
     <>
       <Title node={node} ctx={ctx} />
       {groups.map((one) => (
         <section key={one.value} className="site-prices">
-          {one.value !== '' ? <h3 className="site-group-title">{one.value}</h3> : null}
+          {one.value !== '' ? <h3 className="site-group-title">{said(one.value)}</h3> : null}
           <dl>
             {one.rows.map((row) => (
               <div key={row.id} className="site-price">
-                <dt>{String(row.values[name] ?? '')}</dt>
+                <dt>{said(String(row.values[name] ?? ''))}</dt>
                 <dd className="site-price-value">{money(row.values[price])}</dd>
-                {description !== undefined && typeof row.values[description] === 'string' ? <dd className="site-price-note">{row.values[description]}</dd> : null}
+                {description !== undefined && typeof row.values[description] === 'string' ? <dd className="site-price-note">{said(row.values[description])}</dd> : null}
               </div>
             ))}
           </dl>
@@ -106,7 +108,7 @@ function WhereWeAre({ node, ctx }: { node: PartElement; ctx: Ctx }) {
 function BookingRequest({ node, ctx }: { node: PartElement; ctx: Ctx }) {
   const form = bookingForm(node);
   if (form === null) return null;
-  const drawn = ctx.props.slots?.form?.(form, (key) => ctx.text(key)) ?? null;
+  const drawn = ctx.props.slots?.form?.(form, (key) => ctx.text(key), (value) => rowText(ctx.doc, value, ctx.language)) ?? null;
   if (drawn === null && !ctx.canvas) return null;
   return (
     <>

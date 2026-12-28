@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { FRAME_BREAKS, motionClasses, styleClasses, utilityCss } from '../src/resolve.js';
-import { completeLanguages, fallbackChain, missingWords, nodeWordKeys, pageHead, pickLanguage, plainText, renameNodeWordKeys, resolveWord, usedWordKeys, wordText } from '../src/words.js';
+import { completeLanguages, fallbackChain, missingWords, nodeWordKeys, pageHead, pickLanguage, plainText, renameNodeWordKeys, resolveWord, rowText, usedWordKeys, wordText } from '../src/words.js';
 import { site } from './fixtures.js';
 
 describe('words', () => {
@@ -18,6 +18,19 @@ describe('words', () => {
     expect(wordText(doc, 'c', 'ar')).toBe('');
     expect(wordText(doc, undefined, 'ar')).toBe('');
     expect(plainText([{ text: 'a ' }, { text: 'b', strong: true }])).toBe('a b');
+  });
+
+  it('says a row\'s text in a language, and as it was written when no word says it', () => {
+    const doc = { defaultLanguage: 'en', languages: ['en', 'de', 'pt-BR'], words: { en: { 'rows.red': 'Red', 'rows.beer': [{ text: 'Be' }, { text: 'er' }], title: 'Menu' }, de: { 'rows.red': 'Rot', 'rows.beer': 'Bier', title: 'Karte' }, 'pt-BR': {} } };
+    expect(rowText(doc, 'Red', 'de')).toBe('Rot');
+    expect(rowText(doc, 'Beer', 'de-AT')).toBe('Bier');
+    expect(rowText(doc, 'Red', 'en')).toBe('Red');
+    expect(rowText(doc, 'Red', 'pt')).toBe('Red');
+    // A row changed since its word was written, a word of the page itself, and an empty text.
+    expect(rowText(doc, 'Dark red', 'de')).toBe('Dark red');
+    expect(rowText(doc, 'Menu', 'de')).toBe('Menu');
+    expect(rowText(doc, '', 'de')).toBe('');
+    expect(rowText({ ...doc, words: {} }, 'Red', 'de')).toBe('Red');
   });
 
   it('counts a language only when it has every word', () => {

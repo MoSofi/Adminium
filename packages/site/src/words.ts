@@ -88,6 +88,30 @@ export function paragraphsOf(word: Word): Word[] {
     .filter((runs) => runs.length > 0);
 }
 
+/** What the key of a word that stands for a row's text starts with (`rows.margherita`). */
+export const ROW_WORD_PREFIX = 'rows.';
+
+/**
+ * A text a row holds (a dish, its description, a section's name, a form's
+ * choice), in a language. A site's rows are written once, in the site's
+ * default language; a word whose key starts with `rows.` carries one of those
+ * texts in the others, found by what it says in the default language:
+ *
+ *   words.en['rows.red'] = 'Red', words.de['rows.red'] = 'Rot'
+ *
+ * A row whose text was changed since finds no word and is shown as it was
+ * written, so a visitor never reads a stale translation.
+ */
+export function rowText(document: Pick<SiteDocument, 'defaultLanguage' | 'languages' | 'words'>, value: string, language: string): string {
+  if (value === '' || language === document.defaultLanguage) return value;
+  for (const [key, word] of Object.entries(document.words[document.defaultLanguage] ?? {})) {
+    if (!key.startsWith(ROW_WORD_PREFIX) || plainText(word) !== value) continue;
+    const said = wordText(document, key, language);
+    if (said !== '') return said;
+  }
+  return value;
+}
+
 /** Every word key a part of a document uses, with the language a one-language page pins it to. */
 export function usedWordKeys(document: SiteDocument): { key: WordKey; language: string | null }[] {
   const out: { key: WordKey; language: string | null }[] = [];

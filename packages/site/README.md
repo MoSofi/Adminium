@@ -35,6 +35,8 @@ typed. Every node has an `id` and may carry a `name`, `ai: true`, `origin: "temp
 | `served` | one page an app draws in its shop from `_pages/`: pictures and page links as addresses, no form, no marks |
 | `skin` | one page a skin carries: package files, route links |
 
+A word whose key starts with `rows.` says a text one of the app's rows holds (a dish, a section, a form's choice): it is found by its text in the default language, and drawn in the reader's. A row with no such word is drawn as it was written.
+
 `parseSite(json, { profile, mode })` returns the document or every problem with its place. `write` (the default)
 refuses anything unknown; `read` lists an unknown element kind, part, key or style value and keeps it, so a newer
 engine's document is drawn without what this version doesn't know and saved with it.

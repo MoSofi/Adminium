@@ -211,6 +211,27 @@ describe('the parts, edge cases', () => {
     expect(html).toContain('<dd class="site-price-value">EUR 6.50</dd>');
   });
 
+  it('says a row\'s texts in the page\'s language: a price list, a group, a field and a form\'s choices', () => {
+    const doc = holding(
+      [
+        { id: 'pl', kind: 'part', part: 'price-list', settings: { entry: 'menu', name: 'name', description: 'about', price: 'price', group: 'section' } },
+        { id: 'g', kind: 'groups', entry: 'menu', by: 'section', children: [{ id: 'f', kind: 'field', column: 'name' }] },
+        { id: 'fm', kind: 'form', entry: 'ask', fields: [{ column: 'dish', kind: 'choice', label: 'w.a' }], submit: 'w.b', done: 'w.c' },
+      ],
+      { 'rows.red': 'Red', 'rows.beer': 'Beer', 'rows.cold': 'Cold' },
+    );
+    doc.words['ar'] = { 'rows.red': 'أحمر', 'rows.beer': 'بيرة', 'rows.cold': 'بارد' };
+    const slots: SiteSlots = { ...base, rows: () => [{ id: '1', values: { name: 'Beer', about: 'Cold', price: 3, section: 'Red' } }, { id: '2', values: { name: 'Tea', about: 'Hot', price: 2, section: 'Red' } }], form: (_form, _words, rowWords) => <i>{rowWords('Beer')}</i> };
+    const html = draw(doc, { language: 'ar', slots });
+    expect(html.match(/<h3 class="site-group-title">أحمر<\/h3>/g)).toHaveLength(2);
+    expect(html).toContain('<dt>بيرة</dt>');
+    expect(html).toContain('<dd class="site-price-note">بارد</dd>');
+    expect(html).toContain('<dt>Tea</dt>');
+    expect(html).toContain('<span class="site-field">بيرة</span>');
+    expect(html).toContain('<i>بيرة</i>');
+    expect(draw(doc, { slots })).toContain('<dt>Beer</dt>');
+  });
+
   it('asks a booking request\'s way back by the kind the part says', () => {
     const settings = { entry: 'bookings', name: 'name', contact: 'phone', date: 'day', time: 'at', submit: 'w.a', done: 'w.b' };
     expect(bookingForm({ id: 'bk', kind: 'part', part: 'booking-request', settings: { ...settings, contactAs: 'tel' } })?.fields.map((field) => `${field.column}:${field.kind}:${field.label}`)).toEqual([

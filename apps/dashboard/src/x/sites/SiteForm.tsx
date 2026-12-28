@@ -37,7 +37,7 @@ function sentValue(field: SiteFormField, value: Value | undefined): string | num
   return value.trim();
 }
 
-export function SiteForm({ app, element, words, language }: { app: string; element: SiteFormElement; words: (key: string) => string; language: string }): ReactNode {
+export function SiteForm({ app, element, words, rowWords, language }: { app: string; element: SiteFormElement; words: (key: string) => string; rowWords: (value: string) => string; language: string }): ReactNode {
   const t = useT();
   const [choices, setChoices] = useState<Record<string, readonly (string | number | boolean)[]> | null>(null);
   const [values, setValues] = useState<Record<string, Value>>({});
@@ -161,7 +161,7 @@ export function SiteForm({ app, element, words, language }: { app: string; eleme
               <option value="" />
               {(choices[field.column] ?? []).map((choice) => (
                 <option key={String(choice)} value={String(choice)}>
-                  {String(choice)}
+                  {rowWords(String(choice))}
                 </option>
               ))}
             </select>

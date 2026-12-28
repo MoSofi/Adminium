@@ -177,7 +177,7 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
             const held = rows.get(element.id);
             return held === undefined || held === null || Array.isArray(held) ? null : held;
           },
-          form: (element, words) => ('entry' in element ? <SiteForm app={place.head.app} element={element} words={words} language={shown.language} /> : null),
+          form: (element, words, rowWords) => ('entry' in element ? <SiteForm app={place.head.app} element={element} words={words} rowWords={rowWords} language={shown.language} /> : null),
           picture: (picture, { alt }) => <img src={spotSrc(place.head.app, picture.src)} alt={alt} loading="lazy" decoding="async" />,
           banner: () => <VisitCountingSlot door={`site:${place.head.app}`} language={shown.language} privacyNotice={null} />,
           rowPicture: (entry, row, column, alt) => {

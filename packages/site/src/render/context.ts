@@ -52,8 +52,8 @@ export interface SiteSlots {
   rows?: (element: SiteElementOf<'rows'> | SiteElementOf<'groups'> | SiteElementOf<'board'> | PriceListRows) => SiteRow[] | null;
   /** The one row a `row` element shows (by the id at the end of the address). */
   row?: (element: SiteElementOf<'row'>) => SiteRow | null;
-  /** The form a form element shows: the real one for a visitor, a stand-in on the canvas, a dead one in a demo. */
-  form?: (element: FormElement, words: (key: string) => string) => ReactNode;
+  /** The form a form element shows: the real one for a visitor, a stand-in on the canvas, a dead one in a demo. `rowWords` says a choice in the page's language; what is sent stays the choice itself. */
+  form?: (element: FormElement, words: (key: string) => string, rowWords: (value: string) => string) => ReactNode;
   /** A part drawn by the host instead of the renderer's own. Undefined keeps the renderer's. */
   part?: (element: PartElement) => ReactNode | undefined;
   /** An icon from the closed list. */
