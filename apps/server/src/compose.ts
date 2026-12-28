@@ -233,6 +233,7 @@ import { FOUND_PEOPLE_SWEEP_CRON, FOUND_PEOPLE_SWEEP_NAME, sweepFoundPeople, typ
 import { createTellMail } from './leads/tell.js';
 import { erasePerson, goOn, type EraseDeps, type EraseScope, type MembershipErasure, type SpecialErasure } from './privacy/erase.js';
 import { registerEraseAgainJob } from './privacy/erase-again.js';
+import { takeUpPlans } from './privacy/erase-plan.js';
 import { privacyScopeOf } from './privacy/scope.js';
 import { erasedNameOf, removedAtRequestOf } from './privacy/sources.js';
 import { objectDoorRoutes } from './routes/mail-door/object.js';
@@ -3843,6 +3844,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       void firstStarts.settle();
       void workedOutAgain.settle();
       void warnOfBinlogs({ manager, logger: app.log });
+      // Erasures that gave up because an earlier server could not read their list.
+      takeUpPlans(meta, env.ADMINIUM_SECRET, Date.now()).then(
+        (taken) => taken > 0 && app.log.info({ erasures: taken }, 'erasures that had given up go on'),
+        (error: unknown) => app.log.warn({ err: error }, 'erasures that had given up could not be looked at'),
+      );
     });
     jobs.scheduler.registerSchedule('privacy.worked-out-again', '23 * * * *', () => workedOutAgain.settle(), { jitterMs: 60_000 });
   }

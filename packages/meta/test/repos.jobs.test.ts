@@ -236,6 +236,19 @@ for (const dialect of TEST_DIALECTS) {
       expect((await jobs.findById(job.id))?.status).toBe('cancelled');
     });
 
+    it('startAgain gives a failed job all of its tries again, and touches no other', async () => {
+      const jobs = jobsRepo(meta());
+      const job = await jobs.enqueue({ kind: 'x', payload: { kept: true }, maxAttempts: 1 }, T0);
+      expect(await jobs.startAgain(job.id, T0)).toBe(false);
+      await jobs.claim('w', T0);
+      expect(await jobs.startAgain(job.id, T0)).toBe(false);
+      await jobs.fail(job.id, 'boom', T0);
+      expect(await jobs.startAgain(job.id, T0 + 5)).toBe(true);
+      expect(await jobs.findById(job.id)).toMatchObject({ status: 'pending', attempts: 0, runAt: T0 + 5, finishedAt: null, lastError: null, payload: { kept: true } });
+      expect(await jobs.startAgain(job.id, T0 + 5)).toBe(false);
+      expect((await jobs.claim('w', T0 + 5))?.id).toBe(job.id);
+    });
+
     it('gc keeps failed jobs twice as long as succeeded ones', async () => {
       const jobs = jobsRepo(meta());
       const ok = await jobs.enqueue({ kind: 'ok', payload: {} }, T0);

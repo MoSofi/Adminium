@@ -7,16 +7,19 @@
  *  - asked for again, by the address or the number it was first asked for by,
  *    it goes on where it stopped, and is not done before nothing is left;
  *  - nobody asks: it goes on by itself a quarter of an hour later;
+ *  - one whose job gave up because its list could not be read goes on when a server that can read it starts;
  *  - a row somebody else was given since is left alone;
  *  - once it is done, the list is empty.
  */
 import { filesRepo, jobsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { PRIVACY_ERASE_AGAIN_JOB } from '../src/privacy/erase-plan.js';
+import { openPlan, PRIVACY_ERASE_AGAIN_JOB, writePlan, type ErasePlan } from '../src/privacy/erase-plan.js';
 import { erasePeople, erasePerson, finishErasure, type EraseDeps } from '../src/privacy/erase.js';
+import type { KeptItem } from '../src/privacy/kept.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { privacyWorld, type World } from './privacy-world.helpers.js';
+import { servePublic } from './public-lane.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.17' }));
 
@@ -127,6 +130,15 @@ describe.each(LEGS)('an erasure cut short — %s', (dialect, available) => {
     expect(await plans()).toEqual([]);
   });
 
+  it.skipIf(!available)('reads back every word of what stays, whatever kind it is', async () => {
+    const whole: Required<KeptItem> = { kind: 'memberships', reason: 'live-membership', count: 1, keptDays: 30, forever: false, table: 't', app: 'club', label: 'Members', source: 'people', holds: 'payer' };
+    const plan: ErasePlan = { asked: 'a@b.example', name: null, child: null, address: 'a@b.example', known: '', phone: null, rows: [], except: [], started: 1, until: 1, beside: [], found: [], held: [], stores: [], linked: [], files: [], kept: [whole, { ...whole, holds: 'address' }] };
+    const id = await writePlan(w.h.meta, w.deps.secret, { apps: null, by: '', plan }, Date.now());
+    const job = (await jobsRepo(w.h.meta).findById(id))!;
+    expect(openPlan(w.deps.secret, id, job.payload as never).plan).toEqual(plan);
+    await jobsRepo(w.h.meta).cancel(id);
+  });
+
   it.skipIf(!available)('is not done while something is left, and says so', async () => {
     await member(35, 'Ida');
     const stuck = { ...w.deps, storage: { ...w.deps.storage, remove: async () => { throw new Error('no store'); } } as never };
@@ -139,5 +151,33 @@ describe.each(LEGS)('an erasure cut short — %s', (dialect, available) => {
     expect([second.done, second.filesFailed]).toEqual([true, 0]);
     expect(await filesRepo(w.h.meta).findById(file.id)).toBeNull();
     expect(await plans()).toEqual([]);
+  });
+
+  it.skipIf(!available)('goes on by itself after an update, where a member’s had given up', async () => {
+    await member(36, 'Kim');
+    await member(37, 'Rex');
+    await rowOf('kim@work.example', '36');
+    // Both have a membership that runs on: only the address on it stays.
+    const memberships = { preview: async () => [{ connectionId: w.h.connectionId, table: clubTable, count: 1, person: clubTable }], keepRows: async () => [], forget: async () => ({ kept: 1, emptied: 0 }) };
+    for (const name of ['kim', 'rex']) await expect(erasePerson({ ...cut(), memberships }, `${name}@work.example`, ALL)).rejects.toThrow('the connection was lost');
+    const [kim, rex, ...none] = await plans();
+    expect(none).toEqual([]);
+    expect(openPlan(w.deps.secret, kim!.id, kim!.payload as never).plan.kept).toContainEqual(expect.objectContaining({ kind: 'memberships', holds: 'address' }));
+    // As 0.4.20 and 0.4.21 left them: Kim's for its list, Rex's for something else.
+    const unread = JSON.stringify([{ code: 'unrecognized_keys', keys: ['holds'], path: ['kept', 0], message: 'Unrecognized key: "holds"' }], null, 2);
+    for (const [job, lastError] of [[kim!, unread], [rex!, 'Something of theirs is still left.']] as const) await w.h.meta.db.updateTable('adminium_jobs').set({ status: 'failed', attempts: 3, finishedAt: 5, lastError }).where('id', '=', job.id).execute();
+    // A server starts.
+    const next = await servePublic(w.h as never, null, { ADMINIUM_DATA_DIR: w.h.dataDir });
+    await vi.waitFor(async () => {
+      await next.composed.jobs.worker.runOnce();
+      expect(await jobsRepo(w.h.meta).findById(kim!.id)).toMatchObject({ status: 'succeeded' });
+    }, { timeout: 10_000 });
+    expect(await one('select holder_email, holder_name from wallet_passes where id = 36')).toMatchObject({ holder_email: null, holder_name: null });
+    expect(await jobsRepo(w.h.meta).findById(rex!.id)).toMatchObject({ status: 'failed', lastError: 'Something of theirs is still left.' });
+    expect(await one('select holder_name from wallet_passes where id = 37')).toMatchObject({ holder_name: 'Rex' });
+    expect((await erasePerson(w.deps, 'rex@work.example', ALL)).done).toBe(true);
+    expect(await plans()).toEqual([]);
+    // Closes the connections of both: the last test here.
+    await next.composed.app.close();
   });
 });

@@ -14,6 +14,8 @@
  *  - Nobody asks: the job does, a quarter of an hour later.
  *  - A plan that is `done` waits only for the silent second run of a support
  *    desk, and is nobody's unfinished erasure.
+ *  - One whose job gave up because the server of then could not read its own
+ *    list is taken up again when a server that can starts (`takeUpPlans`).
  */
 import { jobsRepo, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
@@ -22,6 +24,7 @@ import { openAddress, sealText } from '../consent/keys.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { textSubject } from '../sms/consent/service.js';
 import { again } from './again.js';
+import type { KeptItem } from './kept.js';
 import type { AppScope } from './scope.js';
 import { sameRow, type RowTarget } from './reading.js';
 import type { Person } from './whose.js';
@@ -31,6 +34,19 @@ export const PRIVACY_ERASE_AGAIN_JOB = 'privacy.erase.again';
 export const PRIVACY_ERASE_AGAIN_MS = 15 * 60 * 1000;
 
 const rowSchema = z.object({ connectionId: z.string(), table: z.string(), key: z.string(), as: z.string().optional() }).strict();
+/** What stays, as the plan keeps it. Every word of a {@link KeptItem} is named here, or this does not compile: the plan is read strictly, so a word it does not know would stop the erasure. */
+const keptShape = {
+  kind: z.string(),
+  reason: z.string(),
+  count: z.number().nullable(),
+  keptDays: z.number().nullable(),
+  forever: z.boolean(),
+  table: z.string().optional(),
+  app: z.string().optional(),
+  label: z.string().optional(),
+  source: z.string().optional(),
+  holds: z.enum(['address', 'payer']).optional(),
+} satisfies Record<keyof KeptItem, z.ZodType>;
 const planSchema = z
   .object({
     /** The address (or the number, `tel:+43…`) they were asked for by. */
@@ -66,7 +82,7 @@ const planSchema = z
     /** The files that go with them: no row names one once it is emptied. */
     files: z.array(z.string()),
     /** What stays, and why: read before anything was emptied. */
-    kept: z.array(z.object({ kind: z.string(), reason: z.string(), count: z.number().nullable(), keptDays: z.number().nullable(), forever: z.boolean(), table: z.string().optional(), app: z.string().optional(), label: z.string().optional(), source: z.string().optional() }).strict()),
+    kept: z.array(z.object(keptShape).strict()),
   })
   .strict();
 export type ErasePlan = z.infer<typeof planSchema>;
@@ -128,6 +144,28 @@ async function openPlans(meta: MetaDb, secret: string): Promise<(OpenPlan & { st
     }
   }
   return out;
+}
+
+/**
+ * Erasures whose job gave up because their list held a word the server of then
+ * did not know: started again, now that it can be read. What gave up for
+ * another reason stays as it is. Returns how many.
+ */
+export async function takeUpPlans(meta: MetaDb, secret: string, now: number): Promise<number> {
+  const jobs = jobsRepo(meta);
+  let taken = 0;
+  for (const job of await jobs.keptOfKind(PRIVACY_ERASE_AGAIN_JOB)) {
+    if (job.status !== 'failed' || job.lastError?.includes('unrecognized_keys') !== true) continue;
+    const payload = planPayloadSchema.safeParse(job.payload);
+    if (!payload.success) continue;
+    try {
+      openPlan(secret, job.id, payload.data);
+    } catch {
+      continue;
+    }
+    if (await jobs.startAgain(job.id, now)) taken += 1;
+  }
+  return taken;
 }
 
 /** Whether somebody who reaches `scope` may go on with an erasure of these apps. */

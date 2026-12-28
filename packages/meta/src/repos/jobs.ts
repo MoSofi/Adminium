@@ -311,6 +311,17 @@ export function jobsRepo(meta: MetaDb) {
       return await findById(id);
     },
 
+    /** A job that failed for good, started again from its first try. False when it is not failed (any more). */
+    async startAgain(id: string, at: number = Date.now()): Promise<boolean> {
+      const res = await db
+        .updateTable('adminium_jobs')
+        .set({ status: 'pending', attempts: 0, runAt: at, finishedAt: null, lastError: null, lockedBy: null, lockedAt: null })
+        .where('id', '=', id)
+        .where('status', '=', 'failed')
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) === 1;
+    },
+
     async cancel(id: string, at: number = Date.now()): Promise<boolean> {
       const res = await db
         .updateTable('adminium_jobs')
