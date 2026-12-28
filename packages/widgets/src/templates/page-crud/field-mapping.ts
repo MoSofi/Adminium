@@ -46,6 +46,8 @@ export interface ColumnFact {
   place?: true | undefined;
   /** The column holds an area on the map (a GeoJSON polygon): the form offers the drawing of one. */
   area?: true | undefined;
+  /** Marked as kept off lists and forms: no field, unless the form has to ask for it or was designed with it. */
+  hidden?: true | undefined;
   /** False for a generated column: shown, never sent. */
   writable: boolean;
   /**
@@ -234,8 +236,9 @@ export function formColumns(
   facts?: ColumnFacts | undefined,
   listOptions?: ListOptionsResolver | undefined,
 ): GridColumnSpec[] {
+  const keptOff = (fact: ColumnFact | undefined): boolean => fact?.hidden === true && !fact.required && fact.requiredWhen === undefined;
   return columns.filter(
-    (column) => controlForColumn(column, facts?.[column.name], listOptions) !== 'hidden',
+    (column) => !keptOff(facts?.[column.name]) && controlForColumn(column, facts?.[column.name], listOptions) !== 'hidden',
   );
 }
 

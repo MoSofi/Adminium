@@ -1097,9 +1097,11 @@ function PageCrudPage({
     const rest = formColumns.flatMap((fact) => {
       if (held.has(String((fact.spec as { name?: unknown }).name ?? ''))) return [];
       const parsed = gridColumnSpecSchema.safeParse(fact.spec);
-      return parsed.success ? [parsed.data] : [];
+      return parsed.success && !parsed.data.hidden ? [parsed.data] : [];
     });
-    return rest.length === 0 ? columns : [...columns, ...withFactChoices(rest, columnFacts)];
+    // One marked as kept off lists is not shown here either, unless the page lists it.
+    const own = columns.filter((column) => !column.hidden || columnFacts?.[column.name]?.hidden !== true || column.primaryKey);
+    return [...own, ...withFactChoices(rest, columnFacts)];
   }, [columns, formColumns, columnFacts]);
   const selectedIds = useMemo(() => [...selected], [selected]);
   useEffect(() => {

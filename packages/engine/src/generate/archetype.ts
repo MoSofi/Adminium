@@ -145,6 +145,7 @@ function toCandidateTable(model: DatabaseModel, table: TableModel): CandidateTab
       isGenerated: column.isGenerated,
       ...(column.place === true ? { place: true as const } : {}),
       ...(column.area === true ? { area: true as const } : {}),
+      ...(column.hidden === true ? { hidden: true as const } : {}),
       defaultKind: column.default?.kind ?? null,
       isArray: column.isArray,
       maxLength: column.maxLength,

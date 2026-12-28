@@ -46,6 +46,8 @@ export interface ManifestColumnInput {
   default?: string | number | boolean | undefined;
   /** `text` only: installed as `varchar(maxLength)`. */
   maxLength?: number | undefined;
+  /** Kept off lists and forms. */
+  hidden?: boolean | undefined;
   /** A `code` rule makes a text column exactly as wide as its codes. */
   rules?:
     | {
@@ -185,6 +187,7 @@ export function modelFromRequiredSchema(manifest: ManifestPagesInput): DatabaseM
         // As the install's rules say it: the generator reads these two off the column.
         if (column.rules?.place === true) base['place'] = true;
         if (column.rules?.area === true) base['area'] = true;
+        if (column.hidden === true) base['hidden'] = true;
         const code = column.rules?.code;
         if (column.type === 'text' && column.maxLength !== undefined) {
           base['logicalType'] = 'varchar';

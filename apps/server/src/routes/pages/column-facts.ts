@@ -243,6 +243,8 @@ function blockFor(
       ...(column.staff === true && spec.fk === undefined ? { person: true } : {}),
       // The app's rule over the generator's guess from the column's name: the upload route stores what the rule says.
       ...(column.file === undefined ? {} : { file: fileBlockOf(column.file) }),
+      // Kept off lists and forms by its app or the operator, unless a page or a designed form names it.
+      ...(column.hidden === true ? { hidden: true } : {}),
     };
     columns.push({
       spec: named as unknown as Record<string, unknown>,

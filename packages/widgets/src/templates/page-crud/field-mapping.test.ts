@@ -115,6 +115,13 @@ describe('form helpers', () => {
     expect(formColumns(columns).map((c) => c.name)).toEqual(['name']);
   });
 
+  it('formColumns leaves off a column marked hidden, unless the form has to ask for it', () => {
+    const columns = ['name', 'net', 'batch', 'reason'].map((name) => spec({ name, label: name, logicalType: 'varchar' }));
+    const marked: ColumnFact = { filledBy: null, required: false, writable: true, hidden: true };
+    const facts = { net: marked, batch: { ...marked, required: true }, reason: { ...marked, requiredWhen: { column: 'name', in: ['x'] } } };
+    expect(formColumns(columns, facts).map((column) => column.name)).toEqual(['name', 'batch', 'reason']);
+  });
+
   it('isRequired: NOT NULL without default', () => {
     expect(isRequired(spec({ name: 'name', label: 'Name', nullable: false }))).toBe(true);
     expect(isRequired(spec({ name: 'name', label: 'Name', nullable: false, hasDefault: true }))).toBe(false);

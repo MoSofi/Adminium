@@ -54,6 +54,8 @@ export interface CandidateColumn {
   place?: true | undefined;
   /** The column's rule says it holds an area on the map (a GeoJSON polygon). */
   area?: true | undefined;
+  /** Marked as kept off lists and forms, by its app or the operator. */
+  hidden?: true | undefined;
   /**
    * `ColumnDefault.kind` ('literal' | 'expression' | 'autoincrement' | 'now' |
    * 'uuid'); null/absent ⇔ no DB default. The crud composer needs the kind, not

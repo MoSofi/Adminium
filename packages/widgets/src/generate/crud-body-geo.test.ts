@@ -20,6 +20,8 @@ interface Spec {
   place?: true;
   area?: true;
   secret?: boolean;
+  hidden?: true | undefined;
+  needed?: true;
   pk?: boolean;
 }
 
@@ -28,12 +30,13 @@ function build(specs: Spec[]): { table: CandidateTable; classified: ClassifiedTa
     name: spec.name,
     ordinal: index + 1,
     logicalType: spec.logicalType,
-    nullable: spec.pk !== true,
+    nullable: spec.pk !== true && spec.needed !== true,
     isPrimaryKey: spec.pk ?? false,
     defaultKind: spec.pk === true ? 'autoincrement' : null,
     references: null,
     ...(spec.place === true ? { place: true as const } : {}),
     ...(spec.area === true ? { area: true as const } : {}),
+    ...(spec.hidden === true ? { hidden: true as const } : {}),
   }));
   return {
     table: { id: 'public.sites', schema: 'public', name: 'sites', kind: 'table', primaryKey: ['id'], columns },
@@ -95,6 +98,16 @@ describe('a place among many columns', () => {
     const { by } = specsOf([ID, NAME, { name: 'spot', logicalType: 'json', semantic: 'secret', place: true, secret: true }, { name: 'zone', logicalType: 'json', semantic: 'secret', area: true, secret: true }]);
     expect(by.has('spot')).toBe(false);
     expect(by.has('zone')).toBe(false);
+  });
+});
+
+describe('a column marked as kept off lists and forms', () => {
+  it('is never listed, and keeps a spec only where a new row needs it', () => {
+    const net: Spec = { name: 'net', logicalType: 'decimal', semantic: 'money', hidden: true };
+    const { shown, by } = specsOf([ID, NAME, { ...net, name: 'price', hidden: undefined }, net, { ...net, name: 'batch', needed: true }, { name: 'spot', logicalType: 'json', semantic: 'json-config', place: true, hidden: true }]);
+    expect(shown).toEqual(['name', 'price']);
+    expect([...by.keys()]).toEqual(['name', 'price', 'id', 'batch']);
+    expect(by.get('batch')).toMatchObject({ hidden: true });
   });
 });
 

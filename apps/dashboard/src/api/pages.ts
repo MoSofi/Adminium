@@ -58,6 +58,7 @@ function factsByColumn(block: ColumnFactsReply | undefined): ColumnFacts {
       ...(column.mentions === true ? { mentions: true as const } : {}),
       ...(column.place === true ? { place: true as const } : {}),
       ...(column.area === true ? { area: true as const } : {}),
+      ...(column.spec['hidden'] === true ? { hidden: true as const } : {}),
       writable: column.writable,
       ...(column.insertable === undefined ? {} : { insertable: column.insertable }),
       ...(column.updatable === undefined ? {} : { updatable: column.updatable }),

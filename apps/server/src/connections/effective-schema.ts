@@ -1335,12 +1335,13 @@ export function applyColumnOptionValues(
  * parsed model in one call.
  *
  * The distinction this name draws is the useful one. `applyOverrides` answers
- * "what should a reader see" and folds in labels, masks, hidden flags and write
+ * "what should a reader see" and folds in labels, masks and write
  * rules — none of which composition may look at, and all of which turn the
  * model into a shape the strict engine schema rejects. This answers "what can
  * this table back", and its members are exactly the ops a candidate rule reads:
- * the column's semantic, the values an enum column may hold, and whether a
- * whole number is a yes/no.
+ * the column's semantic, the values an enum column may hold, whether a whole
+ * number is a yes/no, a place or an area, and the mark that keeps a column off
+ * lists.
  *
  * Both call sites (`composeForTable` and `generate/run.ts`) take this one, so a
  * new op that changes composition is added in one place and cannot reach one
@@ -1351,7 +1352,7 @@ export function applyCompositionOverrides(
   model: DatabaseModel,
   overrides: readonly SchemaOverride[],
 ): DatabaseModel {
-  return applyGeoColumns(applyYesNoColumns(applyColumnOptionValues(applyColumnSemanticOverrides(model, overrides), overrides), overrides), overrides);
+  return applyHiddenColumns(applyGeoColumns(applyYesNoColumns(applyColumnOptionValues(applyColumnSemanticOverrides(model, overrides), overrides), overrides), overrides), overrides);
 }
 
 /**
@@ -1388,6 +1389,29 @@ export function applyGeoColumns(model: DatabaseModel, overrides: readonly Schema
     return { ...table, columns };
   });
   return changed ? { ...model, tables } : model;
+}
+
+/**
+ * A column marked as kept off lists and forms (`column.hidden`), on the model a
+ * page is composed from. The generator never heard of the mark, so a page whose
+ * app named no columns listed them, and so did every list of related rows,
+ * which borrows that page's columns.
+ */
+export function applyHiddenColumns(model: DatabaseModel, overrides: readonly SchemaOverride[]): DatabaseModel {
+  const marked = new Map<string, boolean>();
+  for (const row of overrides) {
+    if (row.status !== 'active' || (row.op as string) !== 'column.hidden' || row.columnName === null) continue;
+    marked.set(`${row.tableName}\u0000${row.columnName}`, row.value.hidden === true);
+  }
+  if (![...marked.values()].includes(true)) return model;
+  return {
+    ...model,
+    tables: model.tables.map((table) =>
+      table.columns.some((column) => marked.get(`${table.id}\u0000${column.name}`) === true)
+        ? { ...table, columns: table.columns.map((column) => (marked.get(`${table.id}\u0000${column.name}`) === true ? { ...column, hidden: true } : column)) }
+        : table,
+    ),
+  };
 }
 
 /**

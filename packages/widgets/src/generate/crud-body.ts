@@ -94,6 +94,7 @@ function rankColumn(
   displayColumn: string | null,
 ): number | null {
   if (semantics.secret ?? false) return null;
+  if (column.hidden === true) return null; // kept off lists by its own mark
   // A column's rule, not its type, says it is a place or an area: both are
   // stored as JSON (as TEXT on SQLite) and would otherwise be left out — or, on
   // SQLite, listed as the text they are kept in. A place's cell is short (a
@@ -425,7 +426,7 @@ function listColumns(
     const required = def.nullable === false && def.hasDefault !== true && def.readOnly !== true;
     // A place the cap dropped, and every area: the form and the record are
     // built from these specs, and neither is a field without one.
-    if (!(column.isPrimaryKey ?? false) && !required && !isGeoColumn(column)) continue;
+    if (!(column.isPrimaryKey ?? false) && !required && (!isGeoColumn(column) || column.hidden === true)) continue;
     defs.push({ ...def, hidden: true });
   }
 

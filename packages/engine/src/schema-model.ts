@@ -285,6 +285,11 @@ export const columnModelSchema = z.strictObject({
    * field, and keeps it out of the list's default columns.
    */
   area: z.literal(true).optional(),
+  /**
+   * The app or the operator marked the column as kept off lists and forms
+   * (`column.hidden`). Overlaid as `place` is: a generated page never lists it.
+   */
+  hidden: z.boolean().optional(),
   /** EnumDef.id when logicalType='enum'. */
   enumRef: z.string().nullable().default(null),
   maxLength: z.number().int().positive().nullable().default(null),
