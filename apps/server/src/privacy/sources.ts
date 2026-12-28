@@ -55,7 +55,7 @@
  * lower case on both sides; nothing else is folded.
  */
 import { KEPT_BY_LAW_REASONS, type KeptByLawReason, type Outbox, type RecordClass } from '@adminium/manifest';
-import { appOutboxesRepo, appTablesRepo, manifestsRepo, realTableOf, surfaceMembersRepo, type MetaDb, shippingBookingsRepo } from '@adminium/meta';
+import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, realTableOf, surfaceMembersRepo, type MetaDb, shippingBookingsRepo } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
 import { looksLikeAddress, type ConsentEvent, type ConsentService } from '../consent/index.js';
@@ -470,6 +470,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
           return keys.length === 0 ? [] : rowsWhere(db, table, [sql<boolean>`${sql.ref(column)} in (${sql.join(keys.map((key) => sql`${key as never}`))})`]);
         },
         now: Date.now(),
+        zone: (await connectionTenantConfig(meta, connectionId))?.timezone ?? 'UTC',
       });
       for (const { table, count } of found) running.push({ connectionId, table: table.id, app: app.appKey, label: table.table.label ?? table.name, count });
     }

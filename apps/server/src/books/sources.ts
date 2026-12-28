@@ -205,6 +205,8 @@ export interface BooksSources {
   refuses?(channel: OutsideChannel, question: string): Promise<string | null>;
   /** The apps of which this day may still get something: it is not over there, or not put together yet. */
   unsettled?(channel: OutsideChannel, day: string): Promise<readonly string[]>;
+  /** Whether this day is over in every app the books are kept for, by each one's own clock. */
+  dayOver?(channel: OutsideChannel, day: string): Promise<boolean>;
   /** The order of an entry that was left out for a test payment. Null: it is no such entry. */
   realSale?(channel: OutsideChannel, send: OutsideSend): Promise<{ place: string; entry: string; rowKey: string } | null>;
   /** The rows of a time against the books, app by app. `only`: these rows alone, by their keys. */

@@ -256,6 +256,29 @@ for (const [dialect, available] of LEGS) {
         await shop.close();
       }
     }, 240_000);
+
+    it('is over when it is over where the business is', async () => {
+      const shop = await openShop(dialect, '2026-03-02');
+      try {
+        await signIn(shop, 'ben', [await desk(shop)]);
+        const kept = async () => (await ask<{ company: { compared: { to: string } | null } }>(shop, 'ben', '')).company.compared?.to ?? null;
+        const proof = () => ask(shop, 'ben', `/company/${shop.channel.id}/proof?from=2026-03-01&to=2026-03-31`);
+        await shop.answer(`one-rate:${shop.place}`, 'yes');
+        await shop.gear(`days:${shop.place}`, 'self');
+        for (const [zone, before, after] of [['America/New_York', '2026-04-01T03:30:00Z', '2026-04-01T04:30:00Z'], ['Europe/Berlin', '2026-03-31T21:30:00Z', '2026-03-31T22:30:00Z'], ['Pacific/Auckland', '2026-03-31T10:30:00Z', '2026-03-31T11:30:00Z']] as const) {
+          await shop.s.meta.db.updateTable('adminium_connections').set({ timezone: zone }).where('id', '=', shop.s.connectionId).execute();
+          await shop.s.meta.db.updateTable('adminium_outside_channels').set({ compared: null }).execute();
+          await shop.at(before);
+          await proof();
+          expect(await kept(), zone).toBeNull();
+          await shop.at(after);
+          await proof();
+          expect(await kept(), zone).toBe('2026-03-31');
+        }
+      } finally {
+        await shop.close();
+      }
+    }, 240_000);
   });
 
   describe.skipIf(!available)(`whose invoice it is, on ${dialect}`, () => {

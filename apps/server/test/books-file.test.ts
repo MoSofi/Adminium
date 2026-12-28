@@ -161,4 +161,25 @@ for (const [dialect, available] of LEGS) {
       expect(await idOf('North GmbH')).toBe('switched-off');
     });
   });
+
+  describe.skipIf(!available)(`the end of a month where the business is, on ${dialect}`, () => {
+    it.each([
+      ['America/New_York', '2026-04-01T03:30:00Z', '2026-04-01T12:00:00Z'],
+      ['Pacific/Auckland', '2026-03-31T10:30:00Z', '2026-03-31T18:00:00Z'],
+    ])('%s', async (zone, before, after) => {
+      const shop = await openShop(dialect, '2026-03-02', BILLER(), { key: 'biller', addOns: [INVOICES_ADD_ON()], byFile: true });
+      try {
+        await shop.s.meta.db.updateTable('adminium_connections').set({ timezone: zone }).where('id', '=', shop.s.connectionId).execute();
+        await shop.gear('invoices', 'self');
+        const make = async () => (await shop.s.send('owner', 'POST', `/api/v1/books/company/${shop.channel.id}/files`, { month: '2026-03' })).json() as { error?: { details: { reason: string } } };
+        await shop.at(before);
+        expect((await make()).error?.details.reason).toBe('month-not-over');
+        await shop.at(after);
+        // Over, and nothing was sold in it.
+        expect((await make()).error?.details.reason).toBe('nothing-to-write');
+      } finally {
+        await shop.close();
+      }
+    }, 240_000);
+  });
 }

@@ -23,7 +23,8 @@ import type { RecordClass } from '@adminium/manifest';
 
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { dayOf } from '../public-api/minors.js';
+import { dayAtVenue } from '../crud/states.js';
+import { venueDay } from '../crud/venue-time.js';
 
 /** Rows of theirs on one table that still run. */
 export interface StillRunning {
@@ -41,13 +42,16 @@ interface Asked {
   /** The rows of a table that link to the person by this column. */
   rowsOf: (table: ResolvedTable, column: string) => Promise<Row[]>;
   now: number;
+  /** The business's time zone. */
+  zone: string;
 }
 
 /** The app's rows of theirs that still run, by table. */
 export async function stillRunning(asked: Asked): Promise<{ table: ResolvedTable; count: number }[]> {
-  const today = new Date(asked.now).toISOString().slice(0, 10);
-  const ahead = (value: unknown): boolean => {
-    const day = dayOf(value);
+  // The business's day, and a moment's day there too.
+  const today = venueDay(new Date(asked.now), asked.zone);
+  const ahead = (table: ResolvedTable, column: string, row: Row): boolean => {
+    const day = dayAtVenue(table.columns.get(column)?.logicalType, row[column], asked.zone);
     return day !== null && day >= today;
   };
   const counts = new Map<string, { table: ResolvedTable; count: number }>();
@@ -61,7 +65,7 @@ export async function stillRunning(asked: Asked): Promise<{ table: ResolvedTable
     const { open, until } = source;
     // A day counted on from somewhere else is not worked out here: the row's own word says enough.
     if (open === undefined && typeof until !== 'string') continue;
-    await count(source.table, source.person, (row) => (open === undefined || open.in.includes(String(row[open.column]))) && (typeof until !== 'string' || row[until] === null || row[until] === undefined || ahead(row[until])));
+    await count(source.table, source.person, (row, table) => (open === undefined || open.in.includes(String(row[open.column]))) && (typeof until !== 'string' || row[until] === null || row[until] === undefined || ahead(table, until, row)));
   }
   for (const one of asked.classes) {
     const [from] = one.keep.from;
@@ -72,7 +76,7 @@ export async function stillRunning(asked: Asked): Promise<{ table: ResolvedTable
         if (states === undefined || !table.columns.has(from)) return false;
         // Where no move leads on, it is over, whatever day was written.
         if ((states.moves[String(row[states.column])] ?? []).length === 0) return false;
-        return row[from] === null || row[from] === undefined || ahead(row[from]);
+        return row[from] === null || row[from] === undefined || ahead(table, from, row);
       });
     }
   }

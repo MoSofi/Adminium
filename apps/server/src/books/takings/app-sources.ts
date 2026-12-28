@@ -12,7 +12,7 @@ import { createDays, dayIsOver, type DaysDeps } from './days.js';
 import { createInvoices, invoiceSourceOf, OLD_INVOICE } from './invoices.js';
 import { createPlaces, type AppPlace, type PlacesDeps } from './places.js';
 import { createDaysProof } from './proof.js';
-import { createRows, dayAt, shiftDay, startOf } from './read.js';
+import { createRows, dayAt, shiftDay, startOf, type Clock } from './read.js';
 import { daySourceOf, depositTaxStart, FAR_DAYS, isTrial, OPENING } from './standing.js';
 
 /** The questions are asked before every single create: what they are about is read from an app once in a while. */
@@ -240,6 +240,23 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
         if (invoiced && (channel.tickedAt === null || channel.tickedAt < startOf(shiftDay(day, 1), { timezone: place.timezone, ends: 0 }) || channel.trouble === 'app')) late.add(one.appName);
       }
       return [...late];
+    },
+
+    async dayOver(channel, day) {
+      const on = new Set((await store.rules(channel.id)).filter((one) => one.gear !== 'off').map((one) => one.rule));
+      const ends = Number((await answersOf(channel)).get('day-ends') ?? 0);
+      const over = (clock: Clock): boolean => startOf(shiftDay(day, 1), clock) <= now();
+      let asked = false;
+      for (const one of await places.names()) {
+        const days = on.has(`days:${one.place}`);
+        if (!days && !(on.has('invoices') && one.shapes.size > 0)) continue;
+        const place = await places.open(one);
+        // One that cannot be read now has no say in it.
+        if (place === null) continue;
+        asked = true;
+        if (!over({ timezone: place.timezone, ends: days ? ends : 0 })) return false;
+      }
+      return asked || over({ timezone: 'UTC', ends: 0 });
     },
 
     async realSale(_channel, send) {

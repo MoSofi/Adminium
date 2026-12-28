@@ -151,6 +151,8 @@ export interface EntryEvent {
   /** Null: by itself, or that is not known. */
   by: string | null;
 }
+/** How far ahead of UTC a day begins at the earliest. */
+const FIRST_ZONE_MS = 14 * 3_600_000;
 const isoDay = (at: number): string => new Date(at).toISOString().slice(0, 10);
 /** A day that is on the calendar. */
 export const isDay = (day: string): boolean => /^20\d{2}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) && isoDay(Date.parse(`${day}T00:00:00Z`)) === day;
@@ -475,8 +477,10 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const [year, of] = month.split('-').map(Number) as [number, number];
       const span = { from: `${month}-01` < channel.startDay ? channel.startDay : `${month}-01`, to: isoDay(Date.UTC(year, of, 0)) };
       if (span.to < channel.startDay) throw new BooksRefused('before-start', 'wrong', { day: channel.startDay });
-      const late = span.to >= isoDay(now()) ? [] : ((await sources.unsettled?.(channel, span.to)) ?? []);
-      if (span.to >= isoDay(now()) || late.length > 0) throw new BooksRefused('month-not-over', 'now', { month, apps: late });
+      // Over first where the day begins first; whether it is over where an app is, that app's own clock says.
+      const over = span.to < isoDay(sources.unsettled === undefined ? now() : now() + FIRST_ZONE_MS);
+      const late = over ? ((await sources.unsettled?.(channel, span.to)) ?? []) : [];
+      if (!over || late.length > 0) throw new BooksRefused('month-not-over', 'now', { month, apps: late });
       const open = await repo.openIn(channel.id, span.from, span.to);
       if (open.count > 0 && !anyway) throw new BooksRefused('open-problems', 'now', { ...open, month });
       const made = await sends.makeFiles(channel.id, span, by.id);
@@ -623,7 +627,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const at = now();
       const found = { apps: (await sources.proof?.(channel, spanOf(span))) ?? [], undated: await undatedOf(channel) };
       // A large shop's month takes seconds to compare: the newest one that is over is kept, for the start page.
-      if (isWholeMonth(span) && span.to < isoDay(at) && span.to >= (keptOf(channel)?.to ?? '')) await repo.compared(channel.id, channel.compared, JSON.stringify({ ...span, at, ...comparedOf(found) } satisfies BooksCompared));
+      if (isWholeMonth(span) && ((await sources.dayOver?.(channel, span.to)) ?? span.to < isoDay(at)) && span.to >= (keptOf(channel)?.to ?? '')) await repo.compared(channel.id, channel.compared, JSON.stringify({ ...span, at, ...comparedOf(found) } satisfies BooksCompared));
       return found;
     },
 
