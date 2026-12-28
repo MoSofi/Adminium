@@ -1095,7 +1095,7 @@ describe('texts that may be left from removed people', () => {
     await userEvent.click(within(card).getByRole('button', { name: 'Empty the chosen texts…' }));
     let dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).not.toContain(files);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Cancel' }).at(-1)!);
     await userEvent.click(within(card).getByRole('checkbox', { name: 'Van kit · Proofs, row 5' }));
     await userEvent.click(within(card).getByRole('button', { name: 'Empty the chosen texts…' }));
     dialog = await screen.findByRole('dialog');
