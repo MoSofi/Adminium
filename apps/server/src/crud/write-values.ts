@@ -23,9 +23,7 @@ import type { ResolvedColumn } from './identifiers.js';
  * (microseconds included), so callers writing `2026-05-28 22:00:00` keep
  * exact-literal semantics. `timestamptz` is untouched — zoned instants are
  * already lossless there, and the guards between here and the statement read
- * them as instants — and `date` is normalized client-side (the form sends
- * plain `YYYY-MM-DD`; a raw API caller's zoned literal keeps the database's
- * own cast semantics). How MySQL takes an instant is {@link bindWriteValue}'s
+ * them as instants — and a `date` is its day ({@link dayWriteValue}). How MySQL takes an instant is {@link bindWriteValue}'s
  * business, at the moment it is bound.
  */
 
@@ -251,10 +249,25 @@ export function sameNumber(a: unknown, b: unknown, exact: boolean, places?: numb
   return x === y || (!exact && Number(a) === Number(b));
 }
 
-/** The calendar day a value of a `date` column says: a driver's local midnight, or a text's first ten characters; null when it says none. */
+/** A day, with or without a time of day and a zone behind it, and nothing else. */
+const DAY_TEXT = /^\s*(\d{4}-\d{2}-\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?\s*$/i;
+
+/** The calendar day a value of a `date` column says: a driver's local midnight, or the day a text names, whatever time and zone stand behind it; null when it says none. */
 export function dayText(value: unknown): string | null {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : `${pad(value.getFullYear(), 4)}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`;
-  return typeof value === 'string' ? (/^\s*(\d{4}-\d{2}-\d{2})/.exec(value)?.[1] ?? null) : null;
+  return typeof value === 'string' ? (DAY_TEXT.exec(value)?.[1] ?? null) : null;
+}
+
+/**
+ * A text written to a `date` column, as the day it names. The engines read a
+ * time and a zone behind a day in three ways: Postgres drops them, MySQL moves
+ * the day into its session's zone (`2026-09-25T23:30:00-05:00` became the 26th),
+ * SQLite keeps the whole text, which then equals no day. It is compared as its
+ * day ({@link sameInColumn}), so that is what is stored. A text that names no
+ * day passes through, for the database to refuse.
+ */
+export function dayWriteValue(column: Pick<ResolvedColumn, 'logicalType'> | undefined, value: unknown): unknown {
+  return column?.logicalType === 'date' && typeof value === 'string' ? (dayText(value) ?? value) : value;
 }
 
 const NUMBER_COLUMNS: ReadonlySet<string> = new Set(['integer', 'bigint', 'decimal', 'float']);
@@ -274,6 +287,8 @@ export function sameInColumn(column: Pick<ResolvedColumn, 'logicalType'> | undef
     const [x, y] = [dayText(a), dayText(b)];
     if (x !== null && y !== null) return x === y;
   }
+  // A number sent for a text is stored as its digits: "7" is not the "007" that stands there.
+  if ((type === 'text' || type === 'varchar') && [a, b].some((one) => typeof one === 'number' || typeof one === 'bigint') && a != null && b != null) return String(a) === String(b);
   return sameValue(a, b);
 }
 

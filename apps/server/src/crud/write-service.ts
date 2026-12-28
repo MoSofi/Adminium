@@ -206,7 +206,7 @@ import { hasLimits, judgeCapacity } from './capacity/judge.js';
 import { LockMoved, beginOn, heldNames, withNamedLocks, type NamedLock } from './capacity/locks.js';
 import { figureFrom, refusedOn } from './refusal-table.js';
 import type { JudgedRow, LockNameRow, MovedAside, PoolState } from './capacity/types.js';
-import { bindWriteValue, booleanOf, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
+import { bindWriteValue, booleanOf, dayWriteValue, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
 import type { WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
 import { setsListing } from './row-writes.js';
 import { refuseHeldWrite } from '../connections/write-hold.js';
@@ -400,11 +400,20 @@ type AnyDelete = DeleteQueryBuilder<SourceDatabase, string, DeleteResult>;
  * better-sqlite3 refuses a boolean too, so on SQLite one is bound as 1 or 0.
  * And an instant for a MySQL `TIMESTAMP` is spelled as its UTC wall time — an
  * ISO one is refused there, and a Date read back (an undo) would be written in
- * this process's zone (`bindWriteValue`).
+ * this process's zone (`bindWriteValue`). A day with a time behind it is
+ * stored as its day, on every engine (`dayWriteValue`).
  */
 function storable(table: ResolvedTable, values: CheckedRow, dialect: Dialect): CheckedRow {
   let out: Row | null = null;
   for (const [name, value] of Object.entries(values)) {
+    if (typeof value === 'string' && value.length > 10) {
+      const day = dayWriteValue(table.columns.get(name), value);
+      if (day !== value) {
+        out ??= { ...values };
+        out[name] = day;
+        continue;
+      }
+    }
     if (dialect === 'mysql' && value !== null && value !== undefined) {
       const column = table.columns.get(name);
       const bound = column?.logicalType === 'timestamptz' ? bindWriteValue(column, value, dialect) : value;
@@ -580,7 +589,8 @@ function requiredWhere(query: AnyUpdate, table: ResolvedTable, dialect: Dialect,
  * this server's wall clock; a zone-less time bound for a column that keeps a
  * zone is the instant it names on this server's clock (`zonedWriteValue`),
  * so the database's session zone never decides it and a formula counting
- * hours reads the moment that is stored; and a yes or a no — in a boolean
+ * hours reads the moment that is stored; a day with a time behind it is its
+ * day (`dayWriteValue`); and a yes or a no — in a boolean
  * column, or on SQLite in a number one a `requiredWhen` reads as one (SQLite
  * keeps an app's boolean as a number) — is `true` or `false`, stored as that
  * answer on every engine and compared as it by every rule. A number column
@@ -590,6 +600,7 @@ function requiredWhere(query: AnyUpdate, table: ResolvedTable, dialect: Dialect,
 function spelledForColumn(rules: TableRules | null, column: ResolvedColumn, value: unknown, dialect: Dialect, venueLocal = false): unknown {
   if (typeof value === 'string' && column.logicalType === 'timestamp') return normalizeWriteValue(column, value);
   if (column.logicalType === 'timestamptz') return venueLocal ? value : zonedWriteValue(column, value);
+  if (column.logicalType === 'date') return dayWriteValue(column, value);
   const yesNo =
     column.logicalType === 'boolean' ||
     (dialect === 'sqlite' && (rules?.checks ?? []).some((check) => check.requiredWhen?.column === column.name && check.requiredWhen.in.some((listed) => typeof listed === 'boolean')));

@@ -168,8 +168,8 @@ describe.each(LEGS)('a moment handed to an add-on as a day — %s', (dialect, av
 
   it.skipIf(!available)('a whole form sent back in other spellings is no change: it switches on, off and on again, and is never told to try again', async () => {
     const zone = 'Europe/Berlin';
-    // As the form keeps them, not as the database answers them: fewer places, a longer day (MySQL takes none), another offset.
-    const form = { per_unit: '1.00', day: dialect === 'mysql' ? '2026-03-01' : '2026-03-01T00:00:00.000Z', starts_at: '2026-03-01T10:00:00+01:00' };
+    // As the form keeps them, not as the database answers them: fewer places, a longer day, another offset.
+    const form = { per_unit: '1.00', day: '2026-03-01T00:00:00.000Z', starts_at: '2026-03-01T10:00:00+01:00' };
     const { id, said } = await made(zone, 'rates', { per_unit: '1', day: '2026-03-01', starts_at: '2026-03-01T09:00:00.000Z', status: 'off' });
     expect(said).toEqual([]);
     const told = '2026-03-01 string 2026-03-01T09:00:00.000Z';
@@ -178,6 +178,14 @@ describe.each(LEGS)('a moment handed to an add-on as a day — %s', (dialect, av
       // Sent again while it is on: nothing was changed, so nothing is given back.
       expect(await changed(zone, 'rates', id, { ...form, status: 'on' })).toEqual([]);
       expect(await changed(zone, 'rates', id, { ...form, status: 'off' })).toEqual([`reverse ${told}`]);
+    }
+    // A day sent with a time and a zone is that day on every engine, in the row as in what was posted.
+    for (const day of ['2026-03-01T23:30:00-05:00', '2026-03-01T00:30:00+05:00']) {
+      expect(await changed(zone, 'rates', id, { day, status: 'on' }), day).toEqual([`post ${told}`]);
+      expect(await changed(zone, 'rates', id, { day }), day).toEqual([]);
+      const [row] = await w.h.rows(`SELECT ${dialect === 'mysql' ? 'CAST(day AS CHAR)' : dialect === 'postgres' ? 'day::text' : 'day'} AS d FROM rates WHERE id = ${String(id)}`);
+      expect(row!['d'], day).toBe('2026-03-01');
+      expect(await changed(zone, 'rates', id, { status: 'off' })).toEqual([`reverse ${told}`]);
     }
     // Finer than its column keeps: the database rounds it to what stands there (SQLite keeps it, and posts it).
     expect(await changed(zone, 'rates', id, { per_unit: '1.00001', status: 'on' })).toEqual([`post ${told}`]);

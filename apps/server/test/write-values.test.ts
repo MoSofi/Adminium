@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { bindWriteValue, booleanOf, normalizeWriteValue, sameInColumn, sameNumber, sameValue, zonedWriteValue } from '../src/crud/write-values.js';
+import { bindWriteValue, booleanOf, dayWriteValue, normalizeWriteValue, sameInColumn, sameNumber, sameValue, zonedWriteValue } from '../src/crud/write-values.js';
 import type { ResolvedColumn } from '../src/crud/identifiers.js';
 
 function column(logicalType: ResolvedColumn['logicalType']): ResolvedColumn {
@@ -241,7 +241,15 @@ describe('sameInColumn — two values of one column, read as its type is', () =>
     expect(sameInColumn(column('decimal'), '0.0000', null)).toBe(false);
     expect(sameInColumn(column('decimal'), '0.0000', '')).toBe(false);
     expect(sameInColumn(column('text'), '007', '7')).toBe(false);
+    expect(sameInColumn(column('text'), '007', 7)).toBe(false);
+    expect(sameInColumn(column('varchar'), 7, '7')).toBe(true);
     expect(sameInColumn(undefined, '1.00', '1.0')).toBe(false);
+  });
+
+  it('a day is stored as what it was compared as; a text that is none is left to the database', () => {
+    for (const spelled of ['2026-09-01', ' 2026-09-01', '2026-09-01T23:30:00-05:00', '2026-09-01T00:30:00+0500', '2026-09-01 12:00', '2026-09-01T00:00:00.000Z']) expect(dayWriteValue(column('date'), spelled), spelled).toBe('2026-09-01');
+    for (const other of ['2026-09-01x', '2026-09-01 to 2027', '', 'soon', null, 20260901]) expect(dayWriteValue(column('date'), other)).toBe(other);
+    expect(dayWriteValue(column('timestamptz'), '2026-09-01T23:30:00-05:00')).toBe('2026-09-01T23:30:00-05:00');
   });
 
   it('a calendar day by its day, a moment by its instant', () => {
@@ -249,6 +257,7 @@ describe('sameInColumn — two values of one column, read as its type is', () =>
     for (const spelled of ['2026-09-01', '2026-09-01T00:00:00.000Z', '2026-09-01 00:00:00', new Date(2026, 8, 1)]) expect(sameInColumn(column('date'), day, spelled), String(spelled)).toBe(true);
     expect(sameInColumn(column('date'), day, '2026-09-02')).toBe(false);
     expect(sameInColumn(column('date'), day, null)).toBe(false);
+    for (const none of ['2026-09-01x', '2026-09-011', '2026-09-01 to 2027', '2026-09-01T']) expect(sameInColumn(column('date'), day, none), none).toBe(false);
     expect(sameInColumn(column('timestamptz'), new Date('2030-06-15T01:00:00Z'), '2030-06-15T03:00:00+02:00')).toBe(true);
     expect(sameInColumn(column('timestamptz'), new Date('2030-06-15T01:00:00Z'), '2030-06-15T01:00:01Z')).toBe(false);
   });
