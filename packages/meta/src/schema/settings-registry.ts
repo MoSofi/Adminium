@@ -366,7 +366,7 @@ const workedOutAgainSchema = z.object({
   maybe: z.array(z.object({ connection: z.string(), table: z.string(), key: z.string(), columns: z.array(z.string()) })).optional(),
   /** Rows of that list somebody said are right, kept while their database may be looked through again. */
   right: z.array(z.object({ connection: z.string(), table: z.string(), key: z.string() })).optional(),
-  /** How many such rows of a database are not among them. */
+  /** How many such rows of a database the list has no room for: looked for again once those on it are decided. */
   more: z.array(z.object({ connection: z.string(), count: z.number().int() })).optional(),
 });
 
@@ -382,8 +382,8 @@ const copiesLeftSchema = z.object({
   maybe: z.array(z.object({ connection: z.string(), addOn: z.string(), app: z.string(), table: z.string(), key: z.string(), columns: z.array(z.string()), source: z.object({ table: z.string(), key: z.string() }).nullable() })).optional(),
   /** Rows of that list somebody said are right. */
   right: z.array(z.object({ connection: z.string(), table: z.string(), key: z.string() })).optional(),
-  /** How many such rows are not among them. */
-  more: z.array(z.object({ connection: z.string(), addOn: z.string(), count: z.number().int() })).optional(),
+  /** How many such rows of an app's people the list has no room for: looked for again once those on it are decided. */
+  more: z.array(z.object({ connection: z.string(), addOn: z.string(), app: z.string(), count: z.number().int() })).optional(),
 });
 
 /** How one MySQL connection reads its `DATETIME`s: this server's zone, and what a day in January and one in July come out as. */

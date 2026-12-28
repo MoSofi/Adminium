@@ -168,6 +168,8 @@ export interface PrivacyRoutesDeps {
   storage: FileStore;
   secret: string;
   enqueue: (input: EnqueueJobInput) => Promise<{ id: string }>;
+  /** Looks at once for texts of removed people the list had no room for. */
+  textsLeftLookOn?: (() => void) | undefined;
   /** An erased person's rows told to the public door's address watch: their sessions end, their sign-in links are taken back. */
   signIns?: ((event: RecordWriteEvent) => Promise<void>) | undefined;
   /** What the reach card's answer reads (the forms door's own facts). */
@@ -745,7 +747,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     );
 
     // ── texts that may be left from people removed earlier ──────────────────
-    registerMaybeRemoved(app, { meta, manager: deps.manager, letGo: { storage: deps.storage, calendars: deps.calendars, changed: (connectionId, table) => invalidateWidgetData(app, connectionId, table) }, enqueue: deps.enqueue, people, personOf });
+    registerMaybeRemoved(app, { meta, manager: deps.manager, letGo: { storage: deps.storage, calendars: deps.calendars, changed: (connectionId, table) => invalidateWidgetData(app, connectionId, table) }, enqueue: deps.enqueue, lookOn: deps.textsLeftLookOn, people, personOf });
 
     // ── erasing a person who has a staff account ────────────────────────────
     // By the account, never a made-up address, and only for whoever manages privacy for the whole server:

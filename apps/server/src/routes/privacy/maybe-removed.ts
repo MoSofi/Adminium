@@ -57,6 +57,8 @@ export interface MaybeRemovedRoutesDeps {
   manager: WorkedOutAgainDeps['manager'];
   letGo: CopiesLeftDeps['letGo'];
   enqueue: CopiesLeftDeps['enqueue'];
+  /** Looks for the rows the list had no room for. */
+  lookOn?: (() => void) | undefined;
   /** Who may: the preHandler of a person's data. */
   people: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
   personOf: (request: FastifyRequest) => string;
@@ -65,7 +67,7 @@ export interface MaybeRemovedRoutesDeps {
 export function registerMaybeRemoved(instance: FastifyInstance, deps: MaybeRemovedRoutesDeps): void {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const { meta, people } = deps;
-  const texts = createMaybeRemoved({ meta, manager: deps.manager, letGo: deps.letGo, enqueue: deps.enqueue });
+  const texts = createMaybeRemoved({ meta, manager: deps.manager, letGo: deps.letGo, enqueue: deps.enqueue, lookOn: deps.lookOn });
   const scopeOf = async (request: FastifyRequest): Promise<AppScope> => {
     const scope = await privacyScopeOf(meta, deps.personOf(request));
     if (scope === null) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { permission: PERMISSIONS.privacyPeople });

@@ -4689,6 +4689,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           storage,
           secret: env.ADMINIUM_SECRET,
           enqueue: (input) => jobs.enqueue(input),
+          ...(opts.demo === undefined ? { textsLeftLookOn: () => void Promise.all([workedOutAgain.settle(), copiesLeft.settle()]) } : {}),
           // An erased person's rows: the public door's address watch ends their sessions and takes their sign-in links back.
           signIns: (event) => app.publicIdentities.onRecordEvent(event),
           // The reach card reads the forms door's own facts.

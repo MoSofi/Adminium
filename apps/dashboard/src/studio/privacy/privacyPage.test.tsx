@@ -1082,6 +1082,20 @@ describe('texts that may be left from removed people', () => {
     await waitFor(() => expect(within(screen.getByTestId('texts-left')).getAllByTestId('texts-left-row')).toHaveLength(2));
   });
 
+  it('says how many more there are than it shows, and that the next ones are looked for', async () => {
+    asSuperAdmin();
+    textsLeft = { looking: false, total: 3, more: 122, rows: [left('1', 'Acme Ltd')] };
+    await renderAt('/studio/privacy?tab=person');
+    const card = await screen.findByTestId('texts-left');
+    expect(card.textContent).toContain('124 more were found. The list has no room for them yet: Adminium looks for them again once these are decided.');
+    cleanup();
+    // All of those are decided: the page doesn't say that it is done.
+    textsLeft = { looking: false, total: 0, more: 122, rows: [] };
+    await renderAt('/studio/privacy?tab=person');
+    expect(within(await screen.findByTestId('texts-left')).getByRole('status').textContent).toBe('122 more were found. Adminium is looking for them again and lists them here. This can take an hour.');
+    expect(screen.queryByRole('button', { name: 'Empty the chosen texts…' })).toBeNull();
+  });
+
   it('says whose row an add-on’s is, and that one which goes whole takes its files along', async () => {
     asSuperAdmin();
     const ofVan = (key: string, tableLabel: string, whole: boolean) => ({ ...left(key, 'Lea Brandt'), table: `public.${tableLabel}`, tableLabel, addOn: 'Van kit', whole });

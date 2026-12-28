@@ -297,7 +297,7 @@ export interface TextsLeft {
   /** Adminium is looking through a database now: nothing is decided meanwhile. */
   looking: boolean;
   total: number;
-  /** Found, but more than the list has room for. */
+  /** Found, but more than the list has room for: looked for again once those on it are decided. */
   more: number;
   rows: TextsLeftRow[];
 }
@@ -308,6 +308,8 @@ export function textsLeftQuery() {
   return queryOptions({
     queryKey: TEXTS_LEFT_QUERY_KEY,
     queryFn: async () => (await api.get<{ data: TextsLeft }>('/api/v1/privacy/texts-left')).data,
+    // Everything on the list is decided, and the next ones are being looked for.
+    refetchInterval: ({ state: { data } }) => (data !== undefined && data.rows.length === 0 && data.more > 0 ? 10_000 : false),
   });
 }
 

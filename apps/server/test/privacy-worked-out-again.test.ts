@@ -466,6 +466,36 @@ for (const [dialect, reachable] of LEGS) {
         expect(await state()).toEqual({ left: [], by: null });
       });
 
+      it('goes on after the list was full: once those on it are decided the next are looked for, until none is left', async () => {
+        const values = Array.from({ length: LISTED + 60 }, (_, at) => `(${String(at + 100)}, NULL, NULL, NULL, 'Walk-in ${String(at)}')`);
+        await s.rows(`INSERT INTO gym_people (id, name, email, phone, short_name) VALUES ${values.join(', ')}`);
+        await again();
+        const first = await look();
+        expect([first.total, first.more]).toEqual([LISTED, 63]);
+        // Nothing is looked through again while there is something to decide.
+        await again();
+        expect((await entries()).length).toBe(1);
+        /** What a person does: all of those shown, until nothing is there any more. `keep`: the first page is right as it is. */
+        const kept = first.rows.map((one) => one.key);
+        const lists = createMaybeRemoved({ meta: s.meta, manager: s.manager, letGo: {}, enqueue: () => Promise.resolve(), lookOn: () => void again() });
+        let decided = 0;
+        for (let round = 0; round < 60; round += 1) {
+          const { rows, total, more, looking } = await lists.list(null);
+          if (looking || (rows.length === 0 && more > 0)) {
+            await new Promise((next) => setTimeout(next, 50));
+            continue;
+          }
+          if (rows.length === 0) break;
+          expect(rows.length).toBe(Math.min(total, 50));
+          decided += (await lists.decide(null, round === 0 ? 'keep' : 'empty', rows)).rows;
+        }
+        expect(decided).toBe(LISTED + 63);
+        expect(await lists.list(null)).toMatchObject({ rows: [], total: 0, more: 0 });
+        // Those that are right were not asked again, and still say what they said.
+        const left = (await s.rows(`SELECT id FROM gym_people WHERE id >= 100 AND short_name IS NOT NULL`)).map((one) => String(one['id']));
+        expect(left.sort()).toEqual(kept.filter((key) => Number(key) >= 100).sort());
+      }, 120_000);
+
       it('leaves a row whose person has a name again, one on hold, and one the database refuses', async () => {
         await s.rows(`INSERT INTO gym_people (id, short_name) VALUES (30, 'Now named'), (31, 'On hold')`);
         await again();

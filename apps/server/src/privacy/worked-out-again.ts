@@ -76,7 +76,7 @@ import { phoneColumnsOf } from './copy-rows.js';
 import { nullColumns, scrubAuditImages, scrubRemovedRows, type ImageTarget } from './erase-meta.js';
 import { appsByDatabase, copyLinks, findPersonRows, formulasFor, isText, ownColumns, pkOf, workedOut } from './erase-rows.js';
 import { alreadyBlank, canBlank, columnFacts, isErasedToken, type ErasedRole } from './erase-values.js';
-import { PRESENT, tableOf, type RowTarget } from './reading.js';
+import { PRESENT, rowsByKey, tableOf, type RowTarget } from './reading.js';
 import type { AppScope } from './scope.js';
 import { erasedNameOf, keptTablesOf } from './sources.js';
 
@@ -89,7 +89,7 @@ export type Roles = ReadonlyMap<string, ErasedRole>;
 export const PORTION = 200;
 /** How often a database is looked through that refuses a row, or cannot be read to its end. */
 export const TRIES = 5;
-/** How many rows of one database the list for a person holds; the rest is counted. */
+/** How many rows of one database the list for a person holds; the rest is counted, and looked for again once these are decided. */
 export const LISTED = 500;
 /** What the one entry a database is given is called. */
 export const WORKED_OUT_AGAIN = 'privacy.erase.worked-out-again';
@@ -393,7 +393,45 @@ class Away extends Error {}
 export const listId = (row: Pick<Maybe, 'connection' | 'table' | 'key'>): string => JSON.stringify([row.connection, row.table, row.key]);
 
 /** Whether a database may be looked through again: what somebody said of its rows is remembered until then. */
-export const looksAgain = (state: Pick<State, 'left' | 'held'>, connectionId: string): boolean => state.left.includes(connectionId) || (state.held ?? []).some((one) => one.connection === connectionId);
+export const looksAgain = (state: Pick<State, 'left' | 'held' | 'more'>, connectionId: string): boolean => state.left.includes(connectionId) || [...(state.held ?? []), ...(state.more ?? [])].some((one) => one.connection === connectionId);
+
+/**
+ * Whether the people a row is about still have no details: on a people
+ * table the row itself says so, on a copy each person it links to. One
+ * that names nobody is judged by its own blank fields (`Reading.left`).
+ */
+async function isAboutNobody(look: Look, table: ResolvedTable, row: Row): Promise<boolean> {
+  const says: boolean[] = [];
+  const isGone = (entry: Look['declared'][number], own: ResolvedTable, person: Row): boolean => {
+    const stamp = stampOf(look, own);
+    return look.here.gone(own, person, whoOf(look, entry, own)).gone || (stamp !== null && person[stamp] !== null && person[stamp] !== undefined);
+  };
+  for (const entry of look.declared) {
+    const own = tableOf(look.view, entry.table);
+    if (entry.kind !== 'people' || own === null) continue;
+    if (own.id === table.id) says.push(isGone(entry, own, row));
+    const links = new Set(entry.copies.flatMap((copy) => (tableOf(look.view, copy.table)?.id === table.id && copy.via !== null && copy.path === undefined && copy.through === undefined ? [copy.via] : [])));
+    for (const via of links) {
+      if (row[via] === null || row[via] === undefined) continue;
+      const person = (await rowsByKey(look.here.db, own, String(row[via])))[0];
+      // Somebody whose row is gone altogether has no details either.
+      says.push(person === undefined || isGone(entry, own, person));
+    }
+  }
+  return says.length === 0 || says.includes(true);
+}
+
+/** What a listed row still says, or null when there is nothing to decide on it. */
+export async function stillSays(look: Look, one: Maybe): Promise<{ table: ResolvedTable; row: Row; columns: string[]; values: Row } | null> {
+  const table = tableOf(look.view, one.table);
+  const theirs = table === null ? undefined : look.theirs.get(table.id);
+  if (table === null || theirs === undefined || look.kept.has(table.id) || isRowHeld(look.here.held, one.connection, table.id, one.key)) return null;
+  const row = (await rowsByKey(look.here.db, table, one.key))[0];
+  if (row === undefined || !(await isAboutNobody(look, table, row))) return null;
+  const { values } = look.here.left(table, row, theirs.roles);
+  const columns = one.columns.filter((column) => column in values);
+  return columns.length === 0 ? null : { table, row, columns, values };
+}
 
 /** Rows once each, with every column named for them. */
 function onceEach(rows: readonly Maybe[]): Maybe[] {
@@ -644,6 +682,22 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
     }
   }
 
+  /** The databases with rows the list had no room for, once nothing on it is left to decide. */
+  async function decidedOn(state: State): Promise<string[]> {
+    const out: string[] = [];
+    for (const { connection } of state.more ?? []) {
+      try {
+        const look = await lookAt(deps, connection);
+        let open = false;
+        for (const one of look === null ? [] : (state.maybe ?? [])) if (!open && one.connection === connection) open = (await stillSays(look!, one)) !== null;
+        if (!open) out.push(connection);
+      } catch {
+        // Not to be read now, or not there any more: asked again at the next hour.
+      }
+    }
+    return out;
+  }
+
   /** The databases said to be away, once each. */
   const saidAway = new Set<string>();
 
@@ -654,10 +708,11 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
     const before = seen.state?.held ?? [];
     const inForce = new Set(before.length === 0 ? [] : (await holds.active()).map((hold) => hold.id));
     const freed = before.filter((one) => one.holds.some((id) => !inForce.has(id))).map((one) => one.connection);
-    if (seen.state !== null && seen.state.left.length === 0 && freed.length === 0) return;
+    const full = seen.state === null ? [] : await decidedOn(seen.state);
+    if (seen.state !== null && seen.state.left.length === 0 && freed.length === 0 && full.length === 0) return;
     const databases = (await meta.db.selectFrom('adminium_connections').select('id').orderBy('id').execute()).map((row) => row.id);
     // Those there are at the first start; one connected later has nobody removed before.
-    let left = seen.state === null ? databases : databases.filter((id) => seen.state!.left.includes(id) || freed.includes(id));
+    let left = seen.state === null ? databases : databases.filter((id) => seen.state!.left.includes(id) || freed.includes(id) || full.includes(id));
     const can = await readyDatabases(meta);
     const due = left.filter((id) => can.has(id));
     // Nothing to look through now: nothing is claimed, and nothing written every hour.
@@ -673,7 +728,7 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
     let stamp = seen.stamp;
     const write = async (working: boolean): Promise<void> => {
       const begun = [...tries].filter(([, one]) => Object.values(one).some((count) => count > 0)).map(([connection, one]) => ({ connection, ...one }));
-      const said = right.filter((one) => looksAgain({ left, held }, one.connection));
+      const said = right.filter((one) => looksAgain({ left, held, more }, one.connection));
       const next: State = {
         left,
         by: working ? { id: by, at: now() } : null,

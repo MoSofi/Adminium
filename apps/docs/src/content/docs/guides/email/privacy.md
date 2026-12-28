@@ -281,9 +281,10 @@ many rows it was. Anything less certain is on the list, with the add-on's name. 
 add-on says goes whole, such as a photo at the door, reads "the row would be deleted".
 
 A row on hold, or whose person has a name again, is not shown and never changed.
-The list holds up to 500 rows for each database and shows 50 at a time. If more
-were found, look for the rest in the table itself: filter for rows whose name and
-address are empty while the worked-out text is not, and clear them there.
+The list holds about 500 rows for each database, and of an add-on about 500 for
+each app, and shows 50 at a time. If more were found, the page says how many. Once
+those on the list are decided, Adminium looks for the next ones, until none is
+left. A row that is on the list stays there until somebody decides on it.
 
 A database that is read-only or paused, or whose app is not fully installed, is
 left alone until that has changed. A row the database refuses to change is tried

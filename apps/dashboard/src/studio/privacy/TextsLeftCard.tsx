@@ -6,8 +6,9 @@
  * program that writes a full name and nothing else. Beside them, what an
  * add-on may still hold of somebody removed while it didn't say that its rows
  * hold people. Nothing on the row tells which, so Adminium changes none of them by itself: somebody looks, and
- * empties the chosen ones or says that they are right. Not there at all while
- * there is nothing to decide.
+ * empties the chosen ones or says that they are right. The list has room for so
+ * many; once they are decided, the next ones are looked for. Not there at all
+ * while there is nothing to decide.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
@@ -33,7 +34,7 @@ export function TextsLeftCard(): ReactNode {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (data === undefined || data.rows.length === 0) return null;
+  if (data === undefined || (data.rows.length === 0 && data.more === 0)) return null;
   const { rows } = data;
   const chosen = rows.filter((row) => ticked.has(idOf(row)));
   const none = chosen.length === 0 || data.looking;
@@ -61,6 +62,22 @@ export function TextsLeftCard(): ReactNode {
     } finally {
       setBusy(false);
     }
+  }
+
+  // Everything on the list is decided, and there were more than it had room for.
+  if (rows.length === 0) {
+    return (
+      <Card padded={false} className="overflow-hidden" data-testid="texts-left">
+        <section aria-labelledby={`${ids}-h`} className="p-[var(--card-pad)]">
+          <h2 id={`${ids}-h`} className="text-section text-fg">
+            {t('studio:privacy.textsLeft.title', 'Texts that may be left from removed people')}
+          </h2>
+          <p role="status" className="mt-1.5 max-w-[680px] text-body-sm text-fg-muted [text-wrap:pretty]">
+            {t('studio:privacy.textsLeft.lookingOn', '{count, plural, one {# more was found.} other {# more were found.}} Adminium is looking for them again and lists them here. This can take an hour.', { count: data.more })}
+          </p>
+        </section>
+      </Card>
+    );
   }
 
   const all = chosen.length === rows.length;
@@ -120,7 +137,7 @@ export function TextsLeftCard(): ReactNode {
         {hidden > 0 ? (
           <p className="border-b border-border px-[var(--card-pad)] py-2.5 text-body-sm text-fg-muted">
             {data.more > 0
-              ? t('studio:privacy.textsLeft.tooMany', '{count, plural, one {# more was found.} other {# more were found.}} The list holds 500 for each database; the privacy guide says how to find the rest.', { count: hidden })
+              ? t('studio:privacy.textsLeft.tooMany', '{count, plural, one {# more was found.} other {# more were found.}} The list has no room for them yet: Adminium looks for them again once these are decided.', { count: hidden })
               : t('studio:privacy.textsLeft.next', '{count, plural, one {# more follows} other {# more follow}} once these are decided.', { count: hidden })}
           </p>
         ) : null}

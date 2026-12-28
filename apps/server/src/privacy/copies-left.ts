@@ -25,6 +25,10 @@
  * who may erase people to decide on (`maybe-removed.ts`): two orders in one stop,
  * an order that is gone, a sale whose fields are blank and nobody knows why.
  * A row handed over again with somebody's details since is nobody's of those.
+ * The list has room for so many rows of an app, what was made of one order
+ * always together. The rest is counted, and looked for again once those on it
+ * are decided, until none is left; a row that was asked about once stays until
+ * somebody decides, and new ones make room.
  *
  * A HOLD on the person, on the row handed over or on the add-on's keeps it all;
  * it is looked at again when one there ends. NEVER a database Adminium doesn't
@@ -368,11 +372,11 @@ export async function emptyCopies(deps: CopiesLeftDeps, look: CopiesLook, copies
   return { ...out, rows: done.length, changed: forgotten.length - done.length };
 }
 
-/** A listed row as it stands, or null when there is nothing to decide on it: it is on hold, gone or empty, or its order says the same of somebody again. `beside`: the rows a hold on which keeps it too. `heldToo`: one on hold counts as there. */
+/** A listed row as it stands, or null when there is nothing to decide on it: it is on hold, gone or empty, or its order says the same of somebody again. `beside`: the rows a hold on which keeps it too. `heldToo`: one on hold, or that the law keeps by now, counts as there. */
 export async function stillLeft(look: CopiesLook, one: MaybeCopy, heldToo = false): Promise<(Copy & { beside: { table: string; key: string }[] }) | null> {
   const table = tableOf(look.view, one.table);
   const isHeld = (id: string, key: string): boolean => !heldToo && isRowHeld(look.here.held, one.connection, id, key);
-  if (table === null || look.kept.has(table.id) || isHeld(table.id, one.key)) return null;
+  if (table === null || (!heldToo && look.kept.has(table.id)) || isHeld(table.id, one.key)) return null;
   for (const entry of look.declared) {
     if (entry.appKey !== one.app) continue;
     for (const posted of entry.posted!) {
@@ -411,7 +415,8 @@ interface Outcome {
   held: number;
   refused: number;
   maybe: MaybeCopy[];
-  more: number;
+  /** Those the list has no room for, by app. */
+  more: Map<string, number>;
 }
 
 export function createCopiesLeft(deps: CopiesLeftDeps): { settle(): Promise<void> } {
@@ -422,17 +427,32 @@ export function createCopiesLeft(deps: CopiesLeftDeps): { settle(): Promise<void
   /** One add-on on one database. `right`: the rows somebody said are right; `before`: those on the list already. `pause`: between two people. */
   async function lookThrough(look: CopiesLook, addOn: string, right: ReadonlySet<string>, before: readonly MaybeCopy[], pause: () => Promise<void>): Promise<Outcome> {
     const { view, here, connectionId } = look;
-    const out: Outcome = { rows: 0, held: 0, refused: 0, maybe: [], more: 0 };
+    const out: Outcome = { rows: 0, held: 0, refused: 0, maybe: [], more: new Map() };
     const listed = new Map<string, MaybeCopy>();
+    const asked = new Set(before.map(listId));
+    /**
+     * What was made of one row is never parted: once a stop is empty, its
+     * hand-over is no longer found by itself. `rows`: those nobody was asked
+     * about before. `stays`: somebody was asked about another one of them.
+     */
+    const groups = new Map<string, { app: string; rows: Map<string, MaybeCopy>; stays: boolean }>();
+    const groupOf = (one: MaybeCopy): string => JSON.stringify([one.app, ...(one.source === null ? [one.table, one.key] : [one.source.table, one.source.key, true])]);
+    const add = (all: Map<string, MaybeCopy>, one: MaybeCopy): void => {
+      const known = all.get(listId(one));
+      all.set(listId(one), known === undefined ? one : { ...known, columns: [...new Set([...known.columns, ...one.columns])] });
+    };
     const list = (app: string, source: MaybeCopy['source'], copies: readonly Found[]): void => {
       for (const { table, row, columns } of copies) {
         const one = { connection: connectionId, addOn, app, table: table.id, key: rowKeyOf(table, row), columns: [...columns.keys()].filter((column) => isSet(row[column])), source };
         const id = listId(one);
         if (right.has(id) || one.columns.length === 0) continue;
-        const known = listed.get(id);
-        if (known !== undefined) listed.set(id, { ...known, columns: [...new Set([...known.columns, ...one.columns])] });
-        else if (listed.size < LISTED) listed.set(id, one);
-        else out.more += 1;
+        const key = groupOf(one);
+        let group = groups.get(key);
+        if (group === undefined) groups.set(key, (group = { app, rows: new Map(), stays: false }));
+        if (asked.has(id)) {
+          group.stays = true;
+          add(listed, one);
+        } else add(group.rows, one);
       }
     };
     /** Does what was judged; `person`: the removed person's own row, where there is one. */
@@ -476,10 +496,26 @@ export function createCopiesLeft(deps: CopiesLeftDeps): { settle(): Promise<void
       await ofUnlinked(entry, posted);
     }
     // One that was asked is asked until somebody decides: what stood beside it may be empty by now.
+    const open = new Map<string, number>();
     for (const one of before) {
-      if (listed.has(listId(one)) || right.has(listId(one)) || (await stillLeft(look, one, true)) === null) continue;
-      if (listed.size < LISTED) listed.set(listId(one), one);
-      else out.more += 1;
+      const id = listId(one);
+      if (right.has(id)) continue;
+      const canDecide = listed.has(id) || (await stillLeft(look, one)) !== null;
+      if (!canDecide && (await stillLeft(look, one, true)) === null) continue;
+      if (!listed.has(id)) listed.set(id, one);
+      const group = groups.get(groupOf(one));
+      if (group !== undefined) group.stays = true;
+      // One on hold is not shown, and takes nobody's room.
+      if (canDecide) open.set(one.app, (open.get(one.app) ?? 0) + 1);
+    }
+    // They come first, with what belongs to them. The others follow while there is room, and the rest has its turn later.
+    for (const group of [...groups.values()].sort((a, b) => Number(b.stays) - Number(a.stays))) {
+      const taken = open.get(group.app) ?? 0;
+      const fresh = [...group.rows.values()].filter((one) => !listed.has(listId(one)));
+      if (group.stays || taken < LISTED) {
+        for (const one of group.rows.values()) add(listed, one);
+        open.set(group.app, taken + fresh.length);
+      } else if (fresh.length > 0) out.more.set(group.app, (out.more.get(group.app) ?? 0) + fresh.length);
     }
     return { ...out, maybe: [...listed.values()] };
 
@@ -561,6 +597,16 @@ export function createCopiesLeft(deps: CopiesLeftDeps): { settle(): Promise<void
     return (connectionId) => JSON.stringify(rows.flatMap((row) => (row.connectionId === null || row.connectionId === connectionId ? [[row.id, row.version, row.status, String(row.updatedAt)]] : [])));
   }
   const saidAway = new Set<string>();
+  /** Whether rows of an add-on that the list had no room for have some now: nothing of that app's on it is left to decide. */
+  async function hasRoom(look: CopiesLook, addOn: string, state: { more: readonly { connection: string; addOn: string; app: string }[]; maybe: readonly MaybeCopy[] }): Promise<boolean> {
+    const mine = (one: { connection: string; addOn: string }): boolean => one.connection === look.connectionId && one.addOn === addOn;
+    for (const { app } of state.more.filter(mine)) {
+      let open = false;
+      for (const one of state.maybe) if (!open && mine(one) && one.app === app) open = (await stillLeft(look, one)) !== null;
+      if (!open) return true;
+    }
+    return false;
+  }
 
   async function run(): Promise<void> {
     const before = await once.read();
@@ -575,12 +621,16 @@ export function createCopiesLeft(deps: CopiesLeftDeps): { settle(): Promise<void
     const stampOfInstalls = await installs();
     const due: { look: CopiesLook; addOn: string; says: string }[] = [];
     for (const connectionId of await readyDatabases(meta)) {
-      const waits = state.tries.some((one) => one.connection === connectionId) || state.held.some((one) => one.connection === connectionId && isFreed(one));
+      const waits = [...state.tries, ...state.more].some((one) => one.connection === connectionId) || state.held.some((one) => one.connection === connectionId && isFreed(one));
       const stamp = stampOfInstalls(connectionId);
       if (!waits && settled.get(connectionId) === stamp) continue;
       try {
         const look = await lookAtCopies(deps, connectionId);
-        const mine = look === null ? [] : [...saidByAddOns(look)].filter(([addOn, says]) => !state.seen.some((one) => one.connection === connectionId && one.addOn === addOn && one.says === says) || state.held.some((one) => one.connection === connectionId && one.addOn === addOn && isFreed(one)));
+        const mine: [string, string][] = [];
+        for (const [addOn, says] of look === null ? [] : saidByAddOns(look)) {
+          const isNew = !state.seen.some((one) => one.connection === connectionId && one.addOn === addOn && one.says === says);
+          if (isNew || state.held.some((one) => one.connection === connectionId && one.addOn === addOn && isFreed(one)) || (await hasRoom(look!, addOn, state))) mine.push([addOn, says]);
+        }
         if (mine.length === 0) settled.set(connectionId, stamp);
         for (const [addOn, says] of mine) due.push({ look: look!, addOn, says });
       } catch (error) {
@@ -630,10 +680,10 @@ export function createCopiesLeft(deps: CopiesLeftDeps): { settle(): Promise<void
       }
       if (found !== null) {
         state.maybe = [...others(state.maybe), ...found.maybe];
-        state.more = [...others(state.more), ...(found.more === 0 ? [] : [{ connection: connectionId, addOn, count: found.more }])];
+        state.more = [...others(state.more), ...[...found.more].map(([app, count]) => ({ connection: connectionId, addOn, app, count }))];
         // Those before and after: one placed or lifted meanwhile is among them.
         state.held = [...others(state.held), ...(found.held === 0 ? [] : [{ connection: connectionId, addOn, holds: [...new Set([...holdsBefore, ...(await holds.active())].map((hold) => hold.id))] }])];
-        const after = Object.fromEntries(Object.entries({ rows: found.rows, held: found.held, refused: found.refused, unsure: found.maybe.length + found.more }).filter(([, count]) => count > 0));
+        const after = Object.fromEntries(Object.entries({ rows: found.rows, held: found.held, refused: found.refused, unsure: found.maybe.length + [...found.more.values()].reduce((sum, count) => sum + count, 0) }).filter(([, count]) => count > 0));
         if (Object.keys(after).length > 0) {
           await auditRepo(meta).append({ actorKind: 'system', actorId: null, actorLabel: 'privacy', category: 'data', action: COPIES_EMPTIED, connectionId, changes: { after: { addOn, ...after } } }, now());
           deps.logger?.info?.({ connectionId, addOn, ...after }, 'privacy: an add-on was looked through for what it still held of people removed earlier');

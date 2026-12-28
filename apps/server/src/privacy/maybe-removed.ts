@@ -15,6 +15,9 @@
  * that is on hold or gone, is not shown and never written. Reach is the
  * privacy scope's: whoever has an app's people alone sees that app's rows.
  *
+ * The list has room for so many rows. Those it had none for are looked for
+ * again once nothing on it is left to decide, until there are none.
+ *
  * On the same list: what an add-on still holds of somebody who may have been
  * removed while it didn't say what its rows hold (`copies-left.ts`).
  */
@@ -24,13 +27,13 @@ import { openOfStoredRow, type LoggedOpen } from '../crud/read-log-door.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { ConflictError } from '../errors.js';
-import { filesRepo, isRowHeld, manifestsRepo } from '@adminium/meta';
+import { filesRepo, manifestsRepo } from '@adminium/meta';
 import { fileIdsIn } from '../files/column-values.js';
 import { COPIES_LEFT, emptyCopies, lookAtCopies, stillLeft, wouldBe, type CopiesLeftDeps, type CopiesLook, type CopiesState } from './copies-left.js';
 import { pkOf } from './erase-rows.js';
-import { NO_SECRETS, rowsByKey, tableOf } from './reading.js';
+import { NO_SECRETS, tableOf } from './reading.js';
 import type { AppScope } from './scope.js';
-import { listId, lookAt, looksAgain, SETTING, stampOf, whoOf, type Look, type Maybe, type State } from './worked-out-again.js';
+import { listId, lookAt, looksAgain, readyDatabases, SETTING, stillSays, type State } from './worked-out-again.js';
 
 const busy = (): ConflictError => new ConflictError('The list is being changed at this moment. Try again.', 'WRITE_CONFLICT', { retry: true });
 
@@ -69,7 +72,12 @@ export interface ChosenRow {
   key: string;
 }
 
-export function createMaybeRemoved(deps: Omit<CopiesLeftDeps, 'logger'>) {
+export interface MaybeRemovedDeps extends Omit<CopiesLeftDeps, 'logger'> {
+  /** Rows were decided on while the list had no room for others: looks for those now, and not at the next hour. */
+  lookOn?: (() => void) | undefined;
+}
+
+export function createMaybeRemoved(deps: MaybeRemovedDeps) {
   const { meta } = deps;
   const now = deps.now ?? Date.now;
   const once = onceState(meta, SETTING, now);
@@ -90,49 +98,12 @@ export function createMaybeRemoved(deps: Omit<CopiesLeftDeps, 'logger'>) {
   const reaches = (look: CopiesLook, one: { app: string; addOn: string; table: string }): boolean =>
     look.declared.some((entry) => entry.appKey === one.app && entry.posted!.some((posted) => posted.addOn === one.addOn && posted.tables.some((held) => held.table === one.table)));
 
-  /**
-   * Whether the people a row is about still have no details: on a people
-   * table the row itself says so, on a copy each person it links to. One
-   * that names nobody is judged by its own blank fields (`Reading.left`).
-   */
-  async function isAboutNobody(look: Look, table: ResolvedTable, row: Row): Promise<boolean> {
-    const says: boolean[] = [];
-    const isGone = (entry: Look['declared'][number], own: ResolvedTable, person: Row): boolean => {
-      const stamp = stampOf(look, own);
-      return look.here.gone(own, person, whoOf(look, entry, own)).gone || (stamp !== null && person[stamp] !== null && person[stamp] !== undefined);
-    };
-    for (const entry of look.declared) {
-      const own = tableOf(look.view, entry.table);
-      if (entry.kind !== 'people' || own === null) continue;
-      if (own.id === table.id) says.push(isGone(entry, own, row));
-      const links = new Set(entry.copies.flatMap((copy) => (tableOf(look.view, copy.table)?.id === table.id && copy.via !== null && copy.path === undefined && copy.through === undefined ? [copy.via] : [])));
-      for (const via of links) {
-        if (row[via] === null || row[via] === undefined) continue;
-        const person = (await rowsByKey(look.here.db, own, String(row[via])))[0];
-        // Somebody whose row is gone altogether has no details either.
-        says.push(person === undefined || isGone(entry, own, person));
-      }
-    }
-    return says.length === 0 || says.includes(true);
-  }
-
-  /** What a listed row still says, or null when there is nothing to decide on it. */
-  async function still(look: Look, one: Maybe): Promise<{ table: ResolvedTable; row: Row; columns: string[]; values: Row } | null> {
-    const table = tableOf(look.view, one.table);
-    const theirs = table === null ? undefined : look.theirs.get(table.id);
-    if (table === null || theirs === undefined || look.kept.has(table.id) || isRowHeld(look.here.held, one.connection, table.id, one.key)) return null;
-    const row = (await rowsByKey(look.here.db, table, one.key))[0];
-    if (row === undefined || !(await isAboutNobody(look, table, row))) return null;
-    const { values } = look.here.left(table, row, theirs.roles);
-    const columns = one.columns.filter((column) => column in values);
-    return columns.length === 0 ? null : { table, row, columns, values };
-  }
-
   async function list(scope: AppScope): Promise<MaybeList> {
     const [{ state }, { state: left }] = [await once.read(), await copies.read()];
     const out: MaybeList = { looking: isLooking(state) || isLooking(left), rows: [], total: 0, more: 0, logged: [] };
     const [maybe, handed] = [state?.maybe ?? [], left?.maybe ?? []];
-    if (maybe.length + handed.length === 0) return out;
+    const [others, copiesMore] = [state?.more ?? [], left?.more ?? []];
+    if (maybe.length + handed.length + others.length + copiesMore.length === 0) return out;
     const writable = await writableConnections(meta);
     const names = new Map((await meta.db.selectFrom('adminium_connections').select(['id', 'name']).execute()).map((row) => [row.id, row.name]));
     /** One row that is there to decide on. */
@@ -157,13 +128,13 @@ export function createMaybeRemoved(deps: Omit<CopiesLeftDeps, 'logger'>) {
         out.total += 1;
         continue;
       }
-      const found = await still(look, one);
+      const found = await stillSays(look, one);
       if (found === null) continue;
       const { table, row, columns, values } = found;
       show(one.connection, one.table, one.key, table, row, { addOn: null, whole: false }, columns.map((column) => ({ column, text: String(row[column]), after: values[column] === null || values[column] === undefined || values[column] === '' ? null : String(values[column]) })));
     }
+    const copiesAt = databases((connectionId) => lookAtCopies(deps, connectionId, scope));
     if (handed.length > 0) {
-      const copiesAt = databases((connectionId) => lookAtCopies(deps, connectionId, scope));
       const addOns = await namesOf(handed.map((one) => one.addOn));
       for (const one of handed) {
         const look = writable.has(one.connection) ? await copiesAt(one.connection) : null;
@@ -180,8 +151,13 @@ export function createMaybeRemoved(deps: Omit<CopiesLeftDeps, 'logger'>) {
         show(one.connection, one.table, one.key, table, row, { addOn: addOns.get(one.addOn) ?? one.addOn, whole }, texts);
       }
     }
-    // Rows past the list's room are known by their number alone, of the whole database.
-    if (scope === null) out.more = [...(state?.more ?? []), ...(left?.more ?? [])].reduce((sum, one) => sum + one.count, 0);
+    // Rows past the list's room are known by their number alone: of an add-on's by app, of the others for the whole database.
+    const ready = others.length + copiesMore.length === 0 ? new Set<string>() : await readyDatabases(meta);
+    if (scope === null) for (const one of others) if (ready.has(one.connection)) out.more += one.count;
+    for (const one of copiesMore) {
+      const look = ready.has(one.connection) ? await copiesAt(one.connection) : null;
+      if (look?.declared.some((entry) => entry.appKey === one.app && entry.posted!.some((posted) => posted.addOn === one.addOn)) === true) out.more += one.count;
+    }
     return out;
   }
 
@@ -208,13 +184,11 @@ export function createMaybeRemoved(deps: Omit<CopiesLeftDeps, 'logger'>) {
     for (let tries = 0; tries < 5; tries += 1) {
       const { state, stamp } = await once.read();
       if (state === null) return;
-      const { maybe = [], more = [], right = [], ...rest } = state;
+      const { maybe = [], right = [], ...rest } = state;
       const left = maybe.filter((one) => !ids.has(listId(one)));
-      // Once all of a database's are decided on, how many had no room says nothing any more.
-      const counts = more.filter((one) => left.some((row) => row.connection === one.connection));
       const known = new Set(right.map(listId));
       const said = [...right, ...(areRight ? maybe.filter((one) => ids.has(listId(one)) && !known.has(listId(one))).map(({ connection, table, key }) => ({ connection, table, key })) : [])].filter((one) => looksAgain(state, one.connection));
-      if ((await once.write({ ...rest, ...(said.length === 0 ? {} : { right: said }), ...(left.length === 0 ? {} : { maybe: left }), ...(counts.length === 0 ? {} : { more: counts }) }, stamp)) !== null) return;
+      if ((await once.write({ ...rest, ...(said.length === 0 ? {} : { right: said }), ...(left.length === 0 ? {} : { maybe: left }) }, stamp)) !== null) return;
     }
     throw busy();
   }
@@ -224,12 +198,11 @@ export function createMaybeRemoved(deps: Omit<CopiesLeftDeps, 'logger'>) {
     for (let tries = 0; tries < 5; tries += 1) {
       const { state, stamp } = await copies.read();
       if (state === null) return;
-      const { maybe = [], more = [], right = [], ...rest } = state;
+      const { maybe = [], right = [], ...rest } = state;
       const left = maybe.filter((one) => !ids.has(listId(one)));
-      const counts = more.filter((one) => left.some((row) => row.connection === one.connection && row.addOn === one.addOn));
       const known = new Set(right.map(listId));
       const said = [...right, ...(areRight ? maybe.filter((one) => ids.has(listId(one)) && !known.has(listId(one))).map(({ connection, table, key }) => ({ connection, table, key })) : [])];
-      const next: CopiesState = { ...rest, ...(said.length === 0 ? {} : { right: said }), ...(left.length === 0 ? {} : { maybe: left }), ...(counts.length === 0 ? {} : { more: counts }) };
+      const next: CopiesState = { ...rest, ...(said.length === 0 ? {} : { right: said }), ...(left.length === 0 ? {} : { maybe: left }) };
       if ((await copies.write(next, stamp)) !== null) return;
     }
     throw busy();
@@ -255,7 +228,7 @@ export function createMaybeRemoved(deps: Omit<CopiesLeftDeps, 'logger'>) {
         continue;
       }
       try {
-        const found = await still(look, one);
+        const found = await stillSays(look, one);
         const done = found === null ? null : await look.here.write(meta, table, pkOf(table, found.row), theirs.roles, new Set(found.columns));
         if (done?.written !== true) {
           out.kept += 1;
@@ -292,6 +265,7 @@ export function createMaybeRemoved(deps: Omit<CopiesLeftDeps, 'logger'>) {
       done.add(listId(one));
     }
     if (done.size > 0) await takeCopiesOff(done, action === 'keep');
+    if ((off.size > 0 && (state?.more ?? []).length > 0) || (done.size > 0 && (left?.more ?? []).length > 0)) deps.lookOn?.();
     return out;
   }
 

@@ -21,7 +21,7 @@ import { auditRepo, filesRepo, holdsRepo, settingsRepo, sharedRowsRepo, usersRep
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { COPIES_EMPTIED, COPIES_LEFT, createCopiesLeft, type CopiesLeftDeps } from '../src/privacy/copies-left.js';
-import { createMaybeRemoved } from '../src/privacy/maybe-removed.js';
+import { createMaybeRemoved, type MaybeRow } from '../src/privacy/maybe-removed.js';
 import { HOLDS_PEOPLE, vanKit, vanKitFiles } from './fixtures/van-kit/index.js';
 import { createTestFileStore } from './helpers/file-store.js';
 import { LEGS } from './invoicing-install.helpers.js';
@@ -268,7 +268,7 @@ describe.each(LEGS)('what an add-on still holds of people removed before — %s'
 
   describe.skipIf(!available)('the list for a person', () => {
     interface Shown { table: string; key: string; addOn: string | null; whole: boolean; texts: { column: string; text: string; after: string | null }[] }
-    const shown = async () => ((await s.send('boss', 'GET', url)).json() as { data: { total: number; rows: Shown[] } }).data;
+    const shown = async () => ((await s.send('boss', 'GET', url)).json() as { data: { total: number; more: number; rows: Shown[] } }).data;
     const decide = async (action: 'empty' | 'keep', keys: [string, number][]) => (await s.send('boss', 'POST', url, { action, rows: keys.map(([table, key]) => ({ connectionId: s.h.connectionId, table: s.t(table), key: String(key) })) })).json();
     const two = async () => {
       await customer(1, 'Lea Brandt');
@@ -302,6 +302,98 @@ describe.each(LEGS)('what an add-on still holds of people removed before — %s'
       expect(await listed()).toEqual([`handovers ${String(lea.stop)}`]);
       expect((await stop(mia.stop))['name']).toBe('Mia Second');
     });
+
+    /** Many more hand-overs of one stop, each with the name. */
+    const many = (count: number, from: number, to: number, name: string) => s.rows(`INSERT INTO van_kit_handovers (id, stop_id, to_name, left_where, kind) VALUES ${Array.from({ length: count }, (_, at) => `(${String(from + at)}, ${String(to)}, '${name}', 'porch', 'self')`).join(', ')}`);
+    const named = async (name: string) => Number((await s.rows(`SELECT count(*) AS n FROM van_kit_handovers WHERE to_name = '${name}'`))[0]!['n']);
+    /** What a person does: empties all of those shown, until nothing is there any more. */
+    const decideAll = async (lists: ReturnType<typeof createMaybeRemoved>): Promise<number> => {
+      let decided = 0;
+      for (let round = 0; round < 80; round += 1) {
+        const { rows, more, looking } = await lists.list(null);
+        if (looking || (rows.length === 0 && more > 0)) await new Promise((next) => setTimeout(next, 50));
+        else if (rows.length === 0) return decided;
+        else decided += (await lists.decide(null, 'empty', rows)).rows;
+      }
+      throw new Error('it never ends');
+    };
+
+    /** Orders of one customer, each with a stop and 101 hand-overs: 102 rows an order. */
+    const orders = async (count: number, id: number, name: string) => {
+      await customer(id, name);
+      const out = [];
+      for (let at = 0; at < count; at += 1) {
+        const one = await packed('orders', id, name);
+        await many(100, one.stop * 1_000 + 10_000, one.stop, name);
+        out.push(one);
+      }
+      await removed(id, null, '');
+      return out;
+    };
+    const again = async () => {
+      const { seen: _seen, ...rest } = (await state())!;
+      await settingsRepo(s.h.meta).set(COPIES_LEFT, { ...rest, seen: [] });
+      await look();
+    };
+
+    it('goes on after the list was full: once those on it are decided the next are looked for, until none is left', async () => {
+      const stops = await orders(6, 1, 'Lea Brandt');
+      await look();
+      // What was made of one order stays together, so the fifth is there whole and nothing of the sixth.
+      expect(await shown()).toMatchObject({ total: 510, more: 102 });
+      expect((await state())!.more).toEqual([{ connection: s.h.connectionId, addOn: 'van-kit', app: 'shop', count: 102 }]);
+      // Somebody who has another app's people is told nothing of it.
+      expect(await createMaybeRemoved(deps()).list(new Set(['another']))).toMatchObject({ rows: [], total: 0, more: 0 });
+      // Nothing is looked through again while there is something to decide.
+      await look();
+      expect(await entries()).toHaveLength(1);
+      expect(await decideAll(createMaybeRemoved({ ...deps(), lookOn: () => void look() }))).toBe(612);
+      expect(await named('Lea Brandt')).toBe(0);
+      for (const one of stops) expect((await stop(one.stop))['email']).toBeNull();
+      expect(await shown()).toMatchObject({ rows: [], total: 0, more: 0 });
+      expect((await state())!.more).toBeUndefined();
+    }, 240_000);
+
+    it('goes on at the next hour where nobody could look on at once, and by the page’s own answer', async () => {
+      await orders(6, 1, 'Lea Brandt');
+      await look();
+      const lists = createMaybeRemoved(deps());
+      const first = async (decide: (rows: MaybeRow[]) => Promise<unknown>) => {
+        for (let at = 0; at < 11; at += 1) await decide((await lists.list(null)).rows);
+      };
+      await first((rows) => lists.decide(null, 'empty', rows));
+      expect(await lists.list(null)).toMatchObject({ rows: [], total: 0, more: 102 });
+      await look();
+      expect(await lists.list(null)).toMatchObject({ total: 102, more: 0 });
+      await decideAll(lists);
+
+      await orders(6, 2, 'Mia Second');
+      await again();
+      expect(await shown()).toMatchObject({ total: 510, more: 102 });
+      await first(async (rows) => expect((await s.send('boss', 'POST', url, { action: 'empty', rows: rows.map(({ connectionId, table, key }) => ({ connectionId, table, key })) })).statusCode).toBe(200));
+      await vi.waitFor(async () => expect(await shown()).toMatchObject({ total: 102, more: 0 }), { timeout: 30_000, interval: 100 });
+      await vi.waitFor(async () => expect((await state())!.by).toBeNull(), { timeout: 30_000, interval: 50 });
+      await decideAll(lists);
+      expect(await named('Mia Second')).toBe(0);
+    }, 240_000);
+
+    it('keeps one that was asked about on a full list, and one on hold takes nobody’s room', async () => {
+      const [lea, mia] = await two();
+      expect(await decide('empty', [['van_kit_stops', lea.stop], ['van_kit_proofs', 1], ['van_kit_stops', mia.stop]])).toEqual({ data: { rows: 3, kept: 0 } });
+      expect(await listed()).toEqual([lea, mia].map((one) => `handovers ${String(one.stop)}`).sort());
+      const hold = await place('2');
+      await orders(6, 3, 'Ola Third');
+      await again();
+      const now = await listed();
+      expect([now.length, now.includes(`handovers ${String(lea.stop)}`), now.includes(`handovers ${String(mia.stop)}`)]).toEqual([512, true, true]);
+      expect(await shown()).toMatchObject({ total: 511, more: 102 });
+      expect(await decideAll(createMaybeRemoved({ ...deps(), lookOn: () => void look() }))).toBe(613);
+      expect([await named('Lea Brandt'), await named('Ola Third'), await named('Mia Second')]).toEqual([0, 0, 1]);
+      // Hers is asked again once the hold has ended.
+      expect(await shown()).toMatchObject({ rows: [], more: 0 });
+      await holdsRepo(s.h.meta).lift(hold.id, boss);
+      expect((await shown()).rows.map((one) => one.key)).toEqual([String(mia.stop)]);
+    }, 240_000);
 
     it('leaves a row on hold, and one whose order names them again; and reaches only its app’s people', async () => {
       const [lea, mia] = await two();
