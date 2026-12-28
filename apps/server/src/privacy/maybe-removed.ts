@@ -173,6 +173,7 @@ export function createMaybeRemoved(deps: MaybeRemovedDeps) {
   async function namesOf(keys: readonly string[]): Promise<Map<string, string>> {
     const out = new Map<string, string>();
     for (const key of new Set(keys)) {
+      // key-wide: one version of an add-on per server, so every install of it has the same name.
       const document = (await manifestsRepo(meta, NO_SECRETS).listByKey(key)).find((one) => one.row.kind === 'add-on')?.document as { name?: unknown } | undefined;
       if (typeof document?.name === 'string') out.set(key, document.name);
     }

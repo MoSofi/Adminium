@@ -103,6 +103,8 @@ const ALLOWED: Record<string, string> = {
     "the nightly sweep's deletes of a record class's rows past their period, by key, as the system, in short transactions and never a held row, with the links that may be empty let go in the same one, as a foreign key's ON DELETE SET NULL would: no person's save is involved, so there is no write to judge, and an emptied link is nobody's change to tell",
   'retention/left-behind.ts':
     "what a posting of a row the keeping sweep let go had left on an add-on's table, emptied or deleted by key, as the system, in short transactions under the holds' lock and never for anybody on hold: no person's save is involved, and an add-on's own rules have no say in a person's data going (privacy/erase-rows.ts)",
+  'privacy/copies-left.ts':
+    "what an add-on's rows still held of people removed while it didn't say what they hold, emptied or deleted by key once it does, as the system, each row read again under the holds' lock and never for anybody on hold: only what the removal itself would have written, for the reasons the erasure of a person's rows gives (privacy/erase-rows.ts)",
   'privacy/form-answers.ts':
     "the survey invitations sent to an erased person lose the address and the name, by key, as the system, under the privacy action, for the reasons the erasure of their own rows gives (privacy/erase-rows.ts)",
   'privacy/held-values.ts':
