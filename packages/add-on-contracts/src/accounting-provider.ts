@@ -207,7 +207,14 @@ export const accountingDocumentSchema = z
     currency,
     /** How many decimals the currency has, so a minor unit can be written as the service wants it. */
     decimals: z.number().int().min(0).max(4),
-    /** Null: a day's takings, which name nobody. */
+    /**
+     * Who the document is made out to. An invoice and a credit note always say
+     * it. Null: a day's takings, which name nobody; or a payment or a refund
+     * whose customer was removed since. So a null never says that something is a
+     * day's takings: `kind` does. The customer of a payment or a refund is the
+     * one of the document it belongs to (`on`), and it is never booked to daily
+     * sales for want of a name.
+     */
     party: accountingPartySchema.nullable(),
     /**
      * The books' own id of what this belongs to. Of a credit and of a payment:
