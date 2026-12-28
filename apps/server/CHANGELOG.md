@@ -25,6 +25,10 @@
 - 771432e: What waited for an account, an answer or a setting of the add-on that writes the files goes on as soon as somebody has filled it in, and not an hour later. Nothing goes that a switch holds back. Whoever may see the books reads whether the adviser has looked at the accounts, who said so and when. An add-on that writes the files is told which line an amount belongs to, and can say something about a file as a whole.
   
   The menu no longer says that no pages are shared with a role above the pages of an add-on that it does have.
+- a2c5643: Removing a person with a running membership goes on by itself again when it was cut short, by a restart or a lost connection. Since version 0.4.20 it gave up after three tries. Such a removal is taken up again by itself when the server starts after the update: nobody has to ask for it again.
+- 77db04c: Two dates or times that are compared by their days are both read on the business's own day. West of UTC, a class in the evening could not be saved ("out of range" on its start and its end), because its end was read on UTC's day. A timetable makes the classes it could not make by itself, on the next day at the latest.
+- a6ec07a: A date counted in days from a time, such as a warranty from the moment something was handed over, begins on the business's own day of that time. It could be a day late or early. Dates that are already saved stay as they are.
+- ac39d5b: A month of the books is over when it is over where the business is, not when it is over in UTC: for its files, and for the comparison on the start page. What still runs for somebody, on the Privacy page, goes by the business's day too.
 - Updated dependencies [91a7f25]
 - Updated dependencies [025bbdd]
 - Updated dependencies [5548c28]

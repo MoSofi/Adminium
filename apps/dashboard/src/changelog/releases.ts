@@ -78,6 +78,8 @@ const RAW: unknown = [
       { tag: 'New', text: 'The role “Bookkeeper” opens the accounting pages and nothing else of the dashboard.' },
       { tag: 'New', text: 'An app’s page in Studio leads to the looks the app itself brings: “Change the look”.' },
       { tag: 'Fixed', text: 'People removed before 0.4.20: texts worked out from their details, such as a short name, are worked out again once. Where it is not certain, Privacy lists the records and you decide.' },
+      { tag: 'Fixed', text: 'West of UTC, a class in the evening can be saved again, and the timetable makes the missing ones by itself. Dates counted in days from a time begin on your own day.' },
+      { tag: 'Fixed', text: 'Removing a member whose membership still runs goes on by itself if it was cut short. One that had given up is taken up again after the update.' },
       { tag: 'Fixed', text: 'Two pages can no longer be live at one address, whoever publishes, renames or changes many at once.' },
       { tag: 'Improved', text: 'If MySQL refuses a save because of its “binlog_format”, the message says which setting to change and where.' },
       { tag: 'Improved', text: 'The delete window names tables as people know them, and checking an app before an update is quicker on a large database.' },
