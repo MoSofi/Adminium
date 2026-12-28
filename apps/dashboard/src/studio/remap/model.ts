@@ -13,7 +13,7 @@ import type { ColumnModel, DatabaseModel, Relation, TableModel } from '@adminium
 
 export interface EffectiveColumn extends ColumnModel {
   // `label` is the engine column's own (an effective rename).
-  hidden?: boolean;
+  hidden?: boolean | undefined;
   /** Resolved mask state (overrides > classifier default). */
   masked?: boolean;
   enumLabels?: Record<string, string>;
