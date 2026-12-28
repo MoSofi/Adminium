@@ -54,7 +54,7 @@ async function xero(): Promise<Service> {
     company,
     zero: ['200', 'ZERORATEDOUTPUT'],
     exempt: ['260', 'NONE'],
-    held: () => fake.books(company).invoices.flatMap((one) => (one['LineItems'] as Row[]).map((line) => [String(one['InvoiceNumber']), String(line['AccountCode']), String(line['TaxType'])])),
+    held: () => fake.books(company).invoices.flatMap((one) => (one['LineItems'] as Row[]).map((line): [string, string, string] => [String(one['InvoiceNumber']), String(line['AccountCode']), String(line['TaxType'])])),
   };
 }
 
@@ -141,7 +141,9 @@ for (const [dialect, available] of LEGS) {
       vi.spyOn(demoAccountingFile, 'build').mockImplementation((input) => accountingFile.build({ ...input, settings }));
       const mine = await open(dialect, true);
       await sold(mine, matched);
-      for (const day of ['2026-03-02', '2026-03-03', '2026-04-01']) await mine.at(`${day}T10:00:00Z`);
+      // Day by day: after a long time without a look, sending waits for a person.
+      for (let day = 2; day <= 31; day += 1) await mine.at(`2026-03-${String(day).padStart(2, '0')}T10:00:00Z`);
+      await mine.at('2026-04-01T10:00:00Z');
       const made = await mine.s.send('owner', 'POST', `/api/v1/books/company/${mine.channel.id}/files`, { month: '2026-03' });
       expect(made.statusCode, made.body).toBe(200);
       const { files } = (await mine.s.send('owner', 'GET', `/api/v1/books/company/${mine.channel.id}/files`)).json() as { files: { id: string }[] };

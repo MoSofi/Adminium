@@ -63,6 +63,8 @@ for (const [dialect, reachable] of LEGS) {
       s = await wholeServer(dialect, shop(), { people: {} });
       // Two rows from before the rule, one with a rate it refuses.
       await s.rows(`INSERT INTO shop_rates (id, name, rate, fee) VALUES (1, 'Old', 7, 7), (2, 'Good', 1900, NULL)`);
+      // The rows were given their keys here, so Postgres counts on from there.
+      if (dialect === 'postgres') await s.rows(`SELECT setval(pg_get_serial_sequence('shop_rates', 'id'), 2)`);
     }, 180_000);
     afterAll(async () => {
       await s?.close();
