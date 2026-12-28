@@ -4,7 +4,7 @@
  * what was left on the cards at the start, and what is left on them each month
  * against what the books owe. A till spends the same cards beside it.
  */
-import { BOOKS_CARDS_FLOOR } from '@adminium/manifest';
+import { BOOKS_CARDS_FLOOR, BOOKS_EARLY_FLOOR } from '@adminium/manifest';
 import { snapshotsRepo } from '@adminium/meta';
 import { parseDatabaseModel } from '@adminium/engine';
 import { sql } from 'kysely';
@@ -17,7 +17,7 @@ import { packageTarball } from './app-bundle-helpers.js';
 import { openShop, type Shop } from './books-days.helpers.js';
 import { LEGS, type Dialect } from './whole-server.helpers.js';
 
-vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).BOOKS_CARDS_FLOOR }));
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).BOOKS_EARLY_FLOOR }));
 
 const WAYS = ['app', 'cash', 'card', 'other', 'corrected', 'ended', 'brought'];
 const WORD = {
@@ -32,12 +32,12 @@ const WORD = {
 };
 const id = { ref: 'id', type: 'int', role: 'pk' };
 const money = (ref: string) => ({ ref, type: 'decimal', scale: 2, default: 0 });
-/** `said`: whether this version of it says anything to the books. */
-const COUNTER = (key: string, said: boolean) =>
+/** `said`: whether this version of it says anything to the books. `brought`: and which rows only brought value over. */
+const COUNTER = (key: string, said: boolean, brought = false) =>
   addOnManifest(key, {
     name: 'Counter',
     categories: ['marketing'],
-    compatibility: { minAdminiumVersion: BOOKS_CARDS_FLOOR, requires: [] },
+    compatibility: { minAdminiumVersion: brought ? BOOKS_EARLY_FLOOR : BOOKS_CARDS_FLOOR, requires: [] },
     requiredSchema: {
       prefixed: true,
       tables: [
@@ -48,7 +48,7 @@ const COUNTER = (key: string, said: boolean) =>
         },
       ],
     },
-    ...(said ? { books: WORD } : {}),
+    ...(said ? { books: brought ? { cards: { ...WORD.cards, way: { ...WORD.cards.way, elsewhere: ['app'], brought: ['brought'] } } } : WORD } : {}),
   });
 
 interface Counter {
@@ -61,9 +61,9 @@ interface Counter {
   cards: string;
 }
 
-async function install(shop: Shop, key: string, said: boolean): Promise<Counter> {
+async function install(shop: Shop, key: string, said: boolean, brought = false): Promise<Counter> {
   const { s } = shop;
-  const manifest = COUNTER(key, said);
+  const manifest = COUNTER(key, said, brought);
   const tarball = packageTarball({ 'manifest.json': JSON.stringify(manifest), 'dist/client.js': 'export const register = () => {};', 'package.json': JSON.stringify({ name: `@adminiumjs/add-on-${key}` }) });
   await createAddOnStore({ dataDir: s.dataDir }).stage({ key, version: '1.0.0', tarball, expectedIntegrity: sha512Integrity(tarball) });
   const made = await s.send('owner', 'POST', '/api/v1/add-ons', { key, version: '1.0.0', attachTo: ['seller'], connectionId: s.connectionId });
@@ -118,9 +118,9 @@ const bookedOf = async (shop: Shop, place: string, day: string) => {
   return send === undefined ? null : shop.booked(send);
 };
 
-const open = async (dialect: Dialect, key = 'counter', said = true): Promise<{ shop: Shop; counter: Counter }> => {
+const open = async (dialect: Dialect, key = 'counter', said = true, brought = false): Promise<{ shop: Shop; counter: Counter }> => {
   const shop = await openShop(dialect, '2026-03-02');
-  return { shop, counter: await install(shop, key, said) };
+  return { shop, counter: await install(shop, key, said, brought) };
 };
 
 for (const [dialect, available] of LEGS) {
@@ -384,6 +384,62 @@ for (const [dialect, available] of LEGS) {
         for (const day of ['03', '04', '05']) await shop.at(`2026-04-${day}T03:10:00Z`);
         expect([await mine(shop, counter), await mine(shop, counter, 'april')]).toEqual([right, { equal: false, differ: ['cards-differ'], differs: -700 }]);
       }), 240_000);
+
+    it('takes value brought over later, with its old days and the till as its source, for what the books hold already', async () => {
+      const { shop, counter } = await open(dialect, 'counter', true, true);
+      try {
+        // One was there at the start, and used up by then; another holds something.
+        const gone = await counter.card();
+        await counter.move(gone, 20, '2026-01-05T10:00:00.000Z', 'brought', 'seller:till_payments');
+        await counter.move(gone, -20, '2026-02-05T10:00:00.000Z', 'app', 'seller:tickets');
+        for (const place of [shop.place, counter.place]) {
+          if (place === shop.place) await shop.answer(`one-rate:${place}`, 'yes');
+          await shop.gear(`days:${place}`, 'self');
+        }
+        await counter.move(await counter.card(), 30, '2026-03-02T10:00:00.000Z', 'cash');
+        await shop.at('2026-03-03T03:10:00Z');
+        const cardsNow = async () => (await month(shop)).find((one) => one.place === counter.place)!.cards;
+        expect([await mine(shop, counter), await cardsNow()]).toEqual([right, expect.objectContaining({ start: 0, brought: 0, left: 3000 })]);
+        const old = await counter.card();
+        await counter.move(old, 80, '2026-01-10T10:00:00.000Z', 'brought', 'seller:till_payments');
+        await counter.move(old, -30, '2026-02-10T10:00:00.000Z', 'brought', 'seller:till_payments');
+        await counter.move(old, -5, '2026-03-03T10:00:00.000Z', 'brought', 'seller:till_payments');
+        await shop.at('2026-03-04T03:10:00Z');
+        expect([await mine(shop, counter), await cardsNow()]).toEqual([right, expect.objectContaining({ start: 0, startWritten: 0, brought: 4500, left: 7500 })]);
+        // What was not brought over still differs.
+        await counter.move(old, 9, '2026-02-11T10:00:00.000Z', 'cash');
+        expect(await mine(shop, counter)).toEqual({ equal: false, differ: ['cards-differ'], differs: 900 });
+      } finally {
+        await shop.close();
+      }
+    }, 240_000);
+
+    it('says that the cards are not compared while the days of an app were not looked through', async () => {
+      const { shop, counter } = await open(dialect);
+      try {
+        const whole = async () => (await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/proof?from=${MARCH.from}&to=${MARCH.to}`)).json() as { say: string; apps: { place: string; cards: unknown; cardsWait: string[] }[] };
+        const mineOf = (found: Awaited<ReturnType<typeof whole>>) => found.apps.find((one) => one.place === counter.place)!;
+        await shop.gear(`days:${counter.place}`, 'self');
+        await counter.move(await counter.card(), 30, '2026-03-02T10:00:00.000Z', 'cash');
+        await shop.at('2026-03-04T03:10:00Z');
+        const before = await whole();
+        expect(before.say).not.toContain('not compared yet');
+        expect(mineOf(before)).toMatchObject({ cards: { differs: 0 }, cardsWait: [] });
+        await shop.answer(`one-rate:${shop.place}`, 'yes');
+        await shop.gear(`days:${shop.place}`, 'self');
+        const during = await whole();
+        const seller = during.apps.find((one) => one.place === shop.place) as unknown as { app: string };
+        expect(mineOf(during)).toMatchObject({ cards: null, cardsWait: [seller.app] });
+        expect(during.say).toContain(`The gift cards are not compared yet: the days of ${seller.app} have not been looked through.`);
+        await shop.at('2026-03-05T03:10:00Z');
+        await shop.at('2026-03-05T04:10:00Z');
+        const after = await whole();
+        expect(after.say).not.toContain('not compared yet');
+        expect(mineOf(after)).toMatchObject({ cards: { differs: 0 }, cardsWait: [] });
+      } finally {
+        await shop.close();
+      }
+    }, 240_000);
 
     it('is right again once somebody has seen to a row that is gone', () =>
       using('self', async (shop, counter) => {

@@ -128,8 +128,10 @@ export interface BooksCompared {
   counts: Record<'differ' | 'waiting' | 'apart' | 'tried' | 'open' | 'unentered' | 'seen' | 'undated', number>;
   /** There is more without a day than was counted. */
   more: boolean;
+  /** The apps whose days were not looked through yet, so that the gift cards are not compared. */
+  cardsWait?: readonly string[];
 }
-export function comparedOf(found: { apps: readonly BooksProof[]; undated: readonly BooksUndated[] }): Pick<BooksCompared, 'equal' | 'same' | 'counts' | 'more'> {
+export function comparedOf(found: { apps: readonly BooksProof[]; undated: readonly BooksUndated[] }): Pick<BooksCompared, 'equal' | 'same' | 'counts' | 'more' | 'cardsWait'> {
   const sum = (of: (one: BooksProof) => readonly unknown[]): number => found.apps.reduce((all, one) => all + of(one).length, 0);
   const undated = found.undated.reduce((all, one) => all + one.rows.length, 0);
   const more = found.undated.some((one) => one.more);
@@ -139,6 +141,7 @@ export function comparedOf(found: { apps: readonly BooksProof[]; undated: readon
     same,
     counts: { differ: sum((one) => one.differ), waiting: sum((one) => one.waiting), apart: sum((one) => one.apart), tried: sum((one) => one.tried), open: sum((one) => one.open), unentered: sum((one) => one.unentered), seen: sum((one) => one.seen) + found.undated.reduce((all, one) => all + one.seen.length, 0), undated },
     more,
+    cardsWait: [...new Set(found.apps.flatMap((one) => one.cardsWait ?? []))].sort(),
   };
 }
 function keptOf(channel: OutsideChannel): BooksCompared | null {

@@ -407,6 +407,10 @@
     "status": "mt",
     "srcHash": "c33c03c4d072"
   },
+  "addOns.books.proof.cardsWait": {
+    "status": "mt",
+    "srcHash": "09599cc3113b"
+  },
   "addOns.books.proof.differs": {
     "status": "mt",
     "srcHash": "b4308f964907"

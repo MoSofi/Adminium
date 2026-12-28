@@ -336,7 +336,7 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
   async function cardsProof(channel: OutsideChannel, place: AppPlace, wishes: Wishes, to: string, apps: readonly CardsApp[], open: (place: string) => Promise<AppPlace | null>, answers: BooksAnswers): Promise<{ proof: BooksCardsProof; rest: { day: string; amount: number }[] } | null> {
     const known = new Map(apps.filter((one) => one.connectionId === place.connectionId).map((one) => [one.appKey, one]));
     // Only as far as all of them were looked through: what nobody has looked at yet is no difference.
-    const last = [lastOver(wishes, now()), ...[...known.values()].flatMap((one) => (one.since === null ? [] : [one.doneTo ?? '']))].sort()[0]!;
+    const last = [lastOver(wishes, now()), ...[...known.values()].flatMap((one) => (one.since === null ? [] : [one.doneTo ?? shiftDay(one.since > wishes.start ? one.since : wishes.start, -1)]))].sort()[0]!;
     if (place.currency === null || last < wishes.start || to < wishes.start) return null;
     const written = await repo.bySource(channel.id, OPENING, openingName(place.place, place.currency));
     // The entries first: one that is written meanwhile shows as waiting next time, and never as too much.
@@ -361,7 +361,9 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     // Day by day what the rows say and the books do not, then what somebody saw to.
     const line = new CardDays();
     const eve = shiftDay(wishes.start, -1);
-    if (written !== null) line.add(null, eve, start - written.total);
+    // Brought over since, with an old day: the start did not have it, and the books hold it already.
+    const late = found.brought - (written === null ? found.brought : ((await days.broughtAtStart(written.id)) ?? found.brought));
+    if (written !== null) line.add(null, eve, start - late - written.total);
     const dayOfRow = new Map(rows.map((row) => [row.key, row.day]));
     const byHand = new CardDays();
     for (const key of keys) {
@@ -425,9 +427,9 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
       rest: [...cameUp].filter(([, amount]) => amount !== 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, amount]) => ({ day, amount })),
       proof: {
         day: at.day,
-        start,
+        start: start - late,
         startWritten: written?.total ?? null,
-        brought: rows.reduce((all, row) => all + (row.from === null && row.day <= at.day ? row.amount : 0), 0),
+        brought: late + rows.reduce((all, row) => all + (row.from === null && row.day <= at.day ? row.amount : 0), 0),
         left: start + rows.reduce((all, row) => all + (row.day <= at.day ? row.amount : 0), 0),
         apps: at.list.filter((one) => one.on || one.cards !== 0 || one.booked !== 0).map(({ key: _key, ...one }) => one).sort((a, b) => (a.app < b.app ? -1 : 1)),
         byHand: byHand.until(at.day, (key) => key === null),
@@ -463,7 +465,9 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     const lists = noLists();
     let orders = 0;
     let cards: BooksCardsProof | null = null;
-    const answer = (): BooksProof => ({ place: place.place, app: place.appName, of: 'days', currency: place.currency, orders, equal: isEqual(lists) && (cards === null || cards.differs === 0), cards, ...lists });
+    /** Whose days were not looked through yet, so that nothing can be said of the cards. */
+    let wait: string[] = [];
+    const answer = (): BooksProof => ({ cardsWait: wait, place: place.place, app: place.appName, of: 'days', currency: place.currency, orders, equal: isEqual(lists) && (cards === null || cards.differs === 0), cards, ...lists });
     const real: Span = { from: span.from < start ? start : span.from, to: span.to };
     if (real.to < real.from) return answer();
 
@@ -504,6 +508,7 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     if (place.cards?.way != null && (only === undefined || only.has(CARDS))) {
       const found = await cardsProof(channel, place, wishes, real.to, apps, open, answers);
       cards = found?.proof ?? null;
+      if (cards === null && lastOver(wishes, now()) >= start) wait = apps.filter((one) => one.connectionId === place.connectionId && one.since !== null && one.since <= real.to && (one.doneTo === null || one.doneTo < start)).map((one) => one.appName).sort();
       const table = place.cards.cards.id;
       const rest = (found?.rest ?? []).reduce((sum, one) => sum + one.amount, 0);
       if (found !== null && rest !== 0) {

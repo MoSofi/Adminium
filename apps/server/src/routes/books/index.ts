@@ -271,6 +271,8 @@ const proofOut = z.object({
       say: z.string(),
     })
     .nullable(),
+  /** The apps whose days were not looked through yet: until then `cards` is null, and the gift cards are not compared. Empty: nothing waits. */
+  cardsWait: z.array(z.string()),
 });
 const undatedOut = z.object({ place: z.string(), app: z.string(), of: z.enum(['days', 'invoices']), rows: z.array(provedRow), seen: z.array(seenOut), real: z.array(seenOut), whole: z.object({ rows: wholeOut, seen: wholeOut, real: wholeOut }), /** There are more than these: they are the newest. */ more: z.boolean() });
 
@@ -286,7 +288,7 @@ function pageOf<T extends ProvedRow>(rows: readonly T[], at: number, words: Book
   return sorted.slice((at - 1) * PROOF_PAGE, at * PROOF_PAGE).map(({ one: { byHand: _byHand, ...one } }) => ({ ...one, say: words.why(one.why) }));
 }
 const seenPage = (rows: readonly SeenRow[], at: number, words: BooksWords) => pageOf(rows, at, words) as z.infer<typeof seenOut>[];
-const comparison = ({ same, counts, more }: Pick<BooksCompared, 'same' | 'counts' | 'more'>, words: BooksWords): string => words.proof({ equal: same, seen: counts.seen, undated: counts.undated, more });
+const comparison = ({ same, counts, more, cardsWait }: Pick<BooksCompared, 'same' | 'counts' | 'more' | 'cardsWait'>, words: BooksWords): string => words.proof({ equal: same, seen: counts.seen, undated: counts.undated, more, cardsWait });
 
 export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick<Books, 'desk' | 'demo' | 'attachDemo' | 'wordsFor' | 'whoReads'>): FastifyPluginAsyncZod {
   /** Entries as they are shown to this reader: a customer's name only where they may read it in the app. */
@@ -511,6 +513,7 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
         const sum = comparedOf(found);
         const apps = found.apps.map((one) => ({
           ...one,
+          cardsWait: [...(one.cardsWait ?? [])],
           cards: one.cards === null ? null : { ...one.cards, apps: [...one.cards.apps], decimals: currencyScale(one.currency!), say: words.cards(one.cards, one.currency!, one.app) },
           ...{ differ: pageOf(one.differ, at, words), waiting: pageOf(one.waiting, at, words), apart: pageOf(one.apart, at, words), tried: pageOf(one.tried, at, words), open: pageOf(one.open, at, words), unentered: pageOf(one.unentered, at, words), seen: seenPage(one.seen, at, words), real: seenPage(one.real, at, words) },
           whole: Object.fromEntries(PROOF_LISTS.map((list) => [list, wholeOf(one[list])])) as z.infer<typeof proofOut>['whole'],

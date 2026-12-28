@@ -219,6 +219,8 @@ export interface BooksProof {
   unentered: readonly ProvedRow[];
   /** What is left on gift cards, against the books. Null: they are not this app's. */
   cards: BooksCardsProof | null;
+  /** The apps whose days were not looked through yet, so that the cards are not compared. */
+  cardsWait?: readonly string[];
   /** Somebody saw to it by hand, with these very figures. */
   seen: readonly SeenRow[];
   /** Only a test payment stands for its money, and it is in the books because somebody called it a real sale. */

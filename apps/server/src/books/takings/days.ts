@@ -17,8 +17,8 @@ import { bookDay, unbookedOf, type DayBooked, type DayRules, type Unbooked } fro
 import { cardFigures, eventsOf, leftOpen, notEntered, openSplit, plus, tidy, type Figures, type OrderFigures, type RowKind } from './figures.js';
 import { asItStood, THEN, thenByRows, thenFigure } from './past.js';
 import { hasDays, type AppPlace, type TakingsEntry } from './places.js';
-import { breathe, createRows, createTables, dayAt, minorOf, moneyLine, shiftDay, startOf, tableNameOf, type LoadedFamily, type Rows, type Span } from './read.js';
-import { CLOSED, countedLeft, createStandings, daySourceOf, FAR_DAYS, FIXED, LESS, lineName, NOTHING, NOTHING_OPEN, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, rowName, sampleCards, sumOf, wayOfCard, type DaySource, type Standing, type Wishes } from './standing.js';
+import { breathe, createRows, createTables, dayAt, minorOf, moneyLine, shiftDay, startOf, tableNameOf, type LoadedFamily, type Rows, type Span, type Tables } from './read.js';
+import { CLOSED, countedLeft, createStandings, daySourceOf, FAR_DAYS, FIXED, isBrought, LESS, lineName, NOTHING, NOTHING_OPEN, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, rowName, sampleCards, sumOf, wayOfCard, type DaySource, type Standing, type Wishes } from './standing.js';
 
 /** So many orders without a day are looked through each hour, for those that were only tried. */
 const UNDATED_MOST = 500;
@@ -56,11 +56,15 @@ function lineText(place: AppPlace, line: string): string {
 export interface CardsSince {
   count: number;
   total: number;
+  /** What of the start was brought over from another system, as far as rows of before it say so. */
+  brought: number;
   rows: readonly { key: string; day: string; amount: number; from: string | null }[];
 }
 /** The row under which what was left on all gift cards at the start is written down, and how many they were: a figure no sum counts. */
 export const CARDS = '@cards';
 const CARDS_COUNT = 'r.count';
+/** What of it had been brought over by then. What is brought later with an old day was not in it. */
+const CARDS_BROUGHT = 'r.brought';
 const cardsIn = (parts: readonly OutsidePart[]): number => parts.reduce((sum, part) => sum + (part.aspect === 'cards' ? Number(part.figures?.[CARDS_COUNT] ?? 0) : 0), 0);
 
 /** When a day is put together at the earliest. */
@@ -499,22 +503,43 @@ export function createDays(deps: DaysDeps) {
       start.set(card, (start.get(card) ?? 0) - amount);
       const day = tables.dayOf(cards.ledger, cards.at, row);
       const from = cards.source === null ? '' : String(row[cards.source] ?? '').split(':')[0]!;
-      if (day !== null) rows.push({ key: tables.keyOf(cards.ledger, row), day, amount, from: from !== '' && from !== place.appKey ? from : wayOfCard(place, row) === 'elsewhere' ? null : place.appKey });
+      if (day !== null) rows.push({ key: tables.keyOf(cards.ledger, row), day, amount, from: isBrought(place, row) ? null : from !== '' && from !== place.appKey ? from : wayOfCard(place, row) === 'elsewhere' ? null : place.appKey });
     }
     const then = [...start.values()].filter((one) => one !== 0);
-    return { count: then.length, total: then.reduce((sum, one) => sum + one, 0), rows };
+    return { count: then.length, total: then.reduce((sum, one) => sum + one, 0), brought: await broughtBefore(place, tables, wishes.start), rows };
+  }
+  /** The value brought over from another system by rows that name a day before the first. */
+  async function broughtBefore(place: AppPlace, tables: Tables, start: string): Promise<number> {
+    const { ledger, amount, at, card, way } = place.cards!;
+    if (way?.brought === undefined) return 0;
+    const rows = await tables.among(ledger, way.column, way.brought, [amount, at, card]);
+    const tried = await sampleCards(place, tables, rows);
+    let [sum, seen] = [0, 0];
+    for (const row of rows) {
+      if ((seen += 1) % 500 === 0) await breathe();
+      const day = tables.dayOf(ledger, at, row);
+      if (day === null || day >= start || tried.has(String(row[card])) || (await tables.isSample(ledger, row))) continue;
+      sum += minorOf(row[amount], currencyScale(place.currency!));
+    }
+    return sum;
+  }
+  /** What of the start had been brought over when it was written down. Null: nobody wrote that down then. */
+  async function broughtAtStart(send: string): Promise<number | null> {
+    const part = (await repo.partsOf(send)).find((one) => one.aspect === 'cards');
+    const brought = part?.figures?.[CARDS_BROUGHT];
+    return part === undefined ? 0 : typeof brought === 'number' ? brought : null;
   }
   /** What is written down as the start: read until it says the same twice, for a card may be sold between its two tables being read. */
   async function cardsAt(place: AppPlace, wishes: Wishes): Promise<CardsSince | null> {
     let last = await cardsSince(place, wishes);
     for (let n = 0; last !== null && n < 4; n += 1) {
       const next = await cardsSince(place, wishes);
-      if (next?.total === last.total) break;
+      if (next?.total === last.total && next.brought === last.brought) break;
       last = next;
     }
     return last;
   }
-  function openingOf(channel: OutsideChannel, place: AppPlace, wishes: Wishes, currency: string, all: readonly OpenOrder[], cards: { count: number; total: number } | null): AppDocument {
+  function openingOf(channel: OutsideChannel, place: AppPlace, wishes: Wishes, currency: string, all: readonly OpenOrder[], cards: { count: number; total: number; brought: number } | null): AppDocument {
     const booked = nothingBooked();
     const parts: OutsidePart[] = [];
     for (const one of all.filter((open) => open.currency === currency)) {
@@ -526,13 +551,13 @@ export function createDays(deps: DaysDeps) {
       addUp(booked, { ...nothingBooked(), lines, net, tax, total: net + tax });
       parts.push({ connectionId: place.connectionId, tableName: one.entry.orders.id, rowKey: one.key, aspect: 'open', figures: one.figures as PartFigures, owner });
     }
-    if (cards !== null && cards.count > 0 && currency === place.currency) {
+    if (cards !== null && (cards.count > 0 || cards.brought !== 0) && currency === place.currency) {
       const figures = cardFigures(cards.total, { is: 'other' }, rulesOf(place, wishes, []));
       const [net, tax] = (figures['cards'] as [number, number] | undefined) ?? [0, 0];
       addUp(booked, { ...nothingBooked(), lines: new Map(net === 0 && tax === 0 ? [] : [['cards', [net, tax]]]), net, tax, total: net + tax });
-      parts.push({ connectionId: place.connectionId, tableName: place.cards!.cards.id, rowKey: CARDS, aspect: 'cards', figures: { cards: [net, tax], [CARDS_COUNT]: cards.count }, owner: null });
+      parts.push({ connectionId: place.connectionId, tableName: place.cards!.cards.id, rowKey: CARDS, aspect: 'cards', figures: { cards: [net, tax], [CARDS_COUNT]: cards.count, [CARDS_BROUGHT]: cards.brought }, owner: null });
     }
-    const open = parts.some((part) => part.aspect === 'open' || part.aspect === 'cards');
+    const open = parts.some((part) => part.aspect === 'open') || (cards !== null && cards.count > 0 && currency === place.currency);
     return { ...documentOf(place, booked, { number: `${channel.mark}-OPEN-${hash(`${place.place}~${currency}`, 6)}`, day: shiftDay(wishes.start, -1), currency }, parts), never: open ? OPENING : NOTHING_OPEN };
   }
 
@@ -704,6 +729,6 @@ export function createDays(deps: DaysDeps) {
     return out;
   }
 
-  return { collect, document, opening, openings, openedOf, cardsSince, notPaid, apart, changed, lines, sidesOf, labels };
+  return { collect, document, opening, openings, openedOf, cardsSince, broughtAtStart, notPaid, apart, changed, lines, sidesOf, labels };
 }
 export type Days = ReturnType<typeof createDays>;

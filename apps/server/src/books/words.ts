@@ -86,9 +86,9 @@ export function booksWords(i18n: I18nInstance) {
     why: (why: BooksWhy): string => say('why', camel(why)),
 
     /** What the comparison comes to. It never says equal without saying what of it a person has seen to. */
-    proof(of: { equal: boolean; seen: number; undated: number; more: boolean }): string {
+    proof(of: { equal: boolean; seen: number; undated: number; more: boolean; cardsWait?: readonly string[] | undefined }): string {
       const first = !of.equal ? say('proof', 'differs') : of.seen === 0 ? say('proof', 'equal') : say('proof', 'equalSeen', { count: of.seen });
-      return of.undated === 0 ? first : `${first} ${say('proof', of.more ? 'undatedMore' : 'undated', { count: of.undated })}`;
+      return [first, ...(of.undated === 0 ? [] : [say('proof', of.more ? 'undatedMore' : 'undated', { count: of.undated })]), ...(of.cardsWait === undefined || of.cardsWait.length === 0 ? [] : [say('proof', 'cardsWait', { apps: list(of.cardsWait) })])].join(' ');
     },
 
     /** Whether what is left on the gift cards is what the books owe on them. `place`: whose cards they are. */

@@ -290,7 +290,7 @@ export const RECORD_BY_FLOOR = '0.4.20';
 export const BOOKS_FLOOR = '0.4.22';
 /** The first Adminium that books gift cards an add-on sells itself (`books.cards`), that asks whether every payment is entered (`unentered`), and that knows the day a refund was done (`refunds.done`). The release round sets the real version here, in this one edit. */
 export const BOOKS_CARDS_FLOOR = '0.4.23';
-/** The first Adminium that knows money given back before the sale (`refunds.beforeSale`). The release round sets the real version here, in this one edit. */
+/** The first Adminium that knows money given back before the sale (`refunds.beforeSale`), and value brought over to gift cards (`books.cards.way.brought`). The release round sets the real version here, in this one edit. */
 export const BOOKS_EARLY_FLOOR = '0.4.24';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
@@ -1196,6 +1196,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'books.takings.refunds.done',
   // Money given back before the sale, that is owed again (BOOKS_EARLY_FLOOR).
   'books.takings.refunds.beforeSale',
+  // Value brought over to gift cards from another system (BOOKS_EARLY_FLOOR).
+  'books.cards.way.brought',
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
@@ -1804,6 +1806,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'books.takings.unentered': BOOKS_CARDS_FLOOR,
   'books.takings.refunds.done': BOOKS_CARDS_FLOOR,
   'books.takings.refunds.beforeSale': BOOKS_EARLY_FLOOR,
+  'books.cards.way.brought': BOOKS_EARLY_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
@@ -2625,7 +2628,9 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   addOnRowWords(document, out);
   if (document['books'] !== undefined) out.push({ word: 'books', path: 'books' });
   if (isDoc(document['books'])) {
-    if (document['books']['cards'] !== undefined) out.push({ word: 'books.cards', path: 'books.cards' });
+    const cards = document['books']['cards'];
+    if (cards !== undefined) out.push({ word: 'books.cards', path: 'books.cards' });
+    if (isDoc(cards) && isDoc(cards['way']) && cards['way']['brought'] !== undefined) out.push({ word: 'books.cards.way.brought', path: 'books.cards.way.brought' });
     list(document['books']['takings']).forEach((entry, e) => {
       if (!isDoc(entry)) return;
       if (entry['unentered'] !== undefined) out.push({ word: 'books.takings.unentered', path: `books.takings.${String(e)}.unentered` });

@@ -252,7 +252,8 @@ export default {
       "cardsNotSent": "Les cartes vendues dans {app} ne sont pas envoyées : {count} en {month}, {sum}. Saisissez-les à la main dans la comptabilité.",
       "cardsEqual": "Les cartes cadeaux concordent : la comptabilité doit autant que ce qu’il reste sur les cartes.",
       "cardsDiffer": "Les cartes cadeaux et la comptabilité ne concordent pas encore : {sum} d’écart, dans {apps}. Comparez l’historique des cartes avec les écritures de ces jours.",
-      "cardsNotAll": "Les cartes cadeaux concordent avec ce qui a été envoyé. Mais {apps} a vendu ou utilisé des cartes pendant que ses journées n’étaient pas envoyées : {sum} à saisir à la main dans la comptabilité."
+      "cardsNotAll": "Les cartes cadeaux concordent avec ce qui a été envoyé. Mais {apps} a vendu ou utilisé des cartes pendant que ses journées n’étaient pas envoyées : {sum} à saisir à la main dans la comptabilité.",
+      "cardsWait": "Les cartes cadeaux ne sont pas encore comparées : les journées de {apps} n’ont pas encore été parcourues."
     }
   },
   "dataKit": {

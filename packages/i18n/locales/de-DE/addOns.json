@@ -242,7 +242,8 @@
       "cardsNotSent": "In {app} verkaufte Gutscheine werden nicht gesendet: {count} im {month}, {sum}. Tragen Sie sie von Hand in die Bücher ein.",
       "cardsEqual": "Die Gutscheine stimmen: Die Bücher schulden darauf so viel, wie noch übrig ist.",
       "cardsDiffer": "Die Gutscheine und die Bücher stimmen noch nicht überein: {sum} Unterschied, bei {apps}. Vergleichen Sie den Verlauf der Gutscheine mit den Einträgen dieser Tage.",
-      "cardsNotAll": "Die Gutscheine stimmen mit dem überein, was gesendet wurde. In {apps} wurden aber Gutscheine verkauft oder eingelöst, während die Tage nicht gesendet wurden: {sum}. Tragen Sie das von Hand in die Bücher ein."
+      "cardsNotAll": "Die Gutscheine stimmen mit dem überein, was gesendet wurde. In {apps} wurden aber Gutscheine verkauft oder eingelöst, während die Tage nicht gesendet wurden: {sum}. Tragen Sie das von Hand in die Bücher ein.",
+      "cardsWait": "Die Gutscheine sind noch nicht verglichen: Die Tage von {apps} wurden noch nicht durchgesehen."
     }
   },
   "dataKit": {

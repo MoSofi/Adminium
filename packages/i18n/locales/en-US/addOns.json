@@ -242,7 +242,8 @@
       "cardsNotSent": "Cards sold in {app} are not sent: {count} in {month}, {sum}. Enter them in the books by hand.",
       "cardsEqual": "The gift cards agree: the books owe as much on them as is left.",
       "cardsDiffer": "The gift cards and the books do not agree yet: {sum} differs, in {apps}. Compare the history of the cards with the entries of these days.",
-      "cardsNotAll": "The gift cards agree with what was sent. But {apps} sold or used cards while its days were not sent: {sum} that you enter in the books by hand."
+      "cardsNotAll": "The gift cards agree with what was sent. But {apps} sold or used cards while its days were not sent: {sum} that you enter in the books by hand.",
+      "cardsWait": "The gift cards are not compared yet: the days of {apps} have not been looked through."
     }
   },
   "dataKit": {

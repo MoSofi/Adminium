@@ -252,7 +252,8 @@ export default {
       "cardsNotSent": "在 {app} 中售出的禮品卡不會傳送：{month} {count} 張，共 {sum}。請手動記入帳簿。",
       "cardsEqual": "禮品卡相符：帳簿中的欠款與卡內餘額相同。",
       "cardsDiffer": "禮品卡與帳簿還不相符：相差 {sum}，涉及 {apps}。請將禮品卡的歷史記錄與這些日期的項目進行比較。",
-      "cardsNotAll": "禮品卡與已傳送的內容相符。但 {apps} 在日期未傳送期間售出或使用了禮品卡：{sum}，請手動記入帳簿。"
+      "cardsNotAll": "禮品卡與已傳送的內容相符。但 {apps} 在日期未傳送期間售出或使用了禮品卡：{sum}，請手動記入帳簿。",
+      "cardsWait": "禮品卡尚未比較：{apps} 的日期還沒有核對過。"
     }
   },
   "dataKit": {

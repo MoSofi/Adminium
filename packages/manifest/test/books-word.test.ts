@@ -224,7 +224,7 @@ describe('gift cards an add-on sells itself', () => {
   });
 
   it('wants every way in exactly one list, and one link to the cards', () => {
-    expect(judged((cards) => delete cards['way'].other)).toContain('"books_way" may also be "corrected": say it in "money", "other" or "elsewhere"');
+    expect(judged((cards) => delete cards['way'].other)).toContain('"books_way" may also be "corrected": say it in "money", "other", "elsewhere" or "brought"');
     expect(judged((cards) => cards['way'].money.push('app'))).toContain('"app" is in "money" and in "elsewhere"');
     expect(judged((cards) => cards['way'].money.push('points'))).toContain('"points" is not one of "books_way"\'s values');
     expect(judged((_, doc) => doc['requiredSchema'].tables[1].columns.push({ ref: 'other_card', type: 'fk', references: 'gift_cards', nullable: true }))).toContain('has one link to "gift_cards"');
@@ -266,6 +266,17 @@ describe('what a second look at the word brought', () => {
     expect(said((entry, doc) => (later(entry, doc), (entry['sold'].at = 'paid'), (entry['refunds'].beforeSale = 'money')))).toBe('accepted');
     expect(said((entry) => (entry['refunds'].beforeSale = 'money'))).toContain(`"books.takings.refunds.beforeSale" is read by Adminium ${BOOKS_EARLY_FLOOR} and later`);
     expect(said((entry, doc) => (later(entry, doc), (entry['refunds'].beforeSale = 'sale')))).not.toBe('accepted');
+  });
+
+  it('knows value that was only brought over to a gift card', () => {
+    const judged = (change: (way: Doc, doc: Doc) => void): string => {
+      const result = validateManifest(counterCards((doc) => (doc['requiredSchema'].tables[1].columns.find((one: Doc) => one['ref'] === 'books_way').enum.push('brought'), change(doc['books'].cards.way, doc))));
+      return result.ok ? 'accepted' : result.issues.map((issue) => issue.message).join('\n');
+    };
+    const later = (doc: Doc) => (doc['compatibility'].minAdminiumVersion = BOOKS_EARLY_FLOOR);
+    expect(judged((way, doc) => (later(doc), (way['brought'] = ['brought'])))).toBe('accepted');
+    expect(judged((way) => (way['brought'] = ['brought']))).toContain(`"books.cards.way.brought" is read by Adminium ${BOOKS_EARLY_FLOOR} and later`);
+    expect(judged((way, doc) => (later(doc), way['elsewhere'].push('brought'), (way['brought'] = ['brought'])))).toContain('"brought" is in "elsewhere" and in "brought"');
   });
 });
 

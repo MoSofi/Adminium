@@ -353,7 +353,12 @@ export function wayOfCard(place: Pick<AppPlace, 'appKey' | 'cards'>, row: Readon
   }
   if (way!.money.includes(said)) return { is: 'money', line: moneyLine(said, null, NO_WAYS) };
   if (way!.other?.includes(said) === true) return { is: 'other' };
-  return way!.elsewhere?.includes(said) === true ? 'elsewhere' : 'unknown';
+  return way!.elsewhere?.includes(said) === true || way!.brought?.includes(said) === true ? 'elsewhere' : 'unknown';
+}
+/** Whether a row only brought a card's value over from another system. */
+export function isBrought(place: Pick<AppPlace, 'cards'>, row: Readonly<Record<string, unknown>>): boolean {
+  const { way } = place.cards!;
+  return way?.brought?.includes(text(row[way.column])) === true;
 }
 const NO_WAYS: ReadonlySet<string> = new Set();
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
