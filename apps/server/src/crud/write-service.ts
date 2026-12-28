@@ -1559,7 +1559,11 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
   // A start whose total another start climbs INTO waits for it. One save may add a row and the rows above it together (a
   // stock point, its level, a movement on that level): the level's total is added up first, then the point's from it. Settled
   // in the order they were written, the point would be added up from a level that had not been yet — and never again.
-  const waits = start.map((one) => ({ one, at: Math.max(0, ...start.filter((other) => other !== one).map((other) => heightsAbove(other.rollup, totalId(one.rollup)))) }));
+  // Looked up once a total, not once a row: a large order writes hundreds of rows into the same few totals.
+  const times = new Map<RollupInto, number>();
+  for (const { rollup } of start) times.set(rollup, (times.get(rollup) ?? 0) + 1);
+  const heights = new Map([...times.keys()].map((rollup) => [rollup, Math.max(0, ...[...times].filter(([other, count]) => other !== rollup || count > 1).map(([other]) => heightsAbove(other, totalId(rollup))))]));
+  const waits = start.map((one) => ({ one, at: heights.get(one.rollup)! }));
   let level: ClimbStart[] = waits.filter((wait) => wait.at === 0).map((wait) => wait.one);
   for (let hop = 0; hop < CLIMB_HOPS && (level.length > 0 || waits.some((wait) => wait.at > hop)); hop += 1) {
     const climbing = new Map<string, ChainLevel>();
