@@ -371,6 +371,9 @@ const notUnder =
   (eb: ExpressionBuilder<MetaDB, 'adminium_outside_sends'>) =>
     eb.or([eb('state', '!=', 'left-out'), eb('code', 'is', null), eb('code', 'not in', [...codes])]);
 
+/** So many entries' parts are read at once: a day of a busy shop has a thousand. */
+const ENTRIES_AT_ONCE = 7;
+
 export function outsideSendsRepo(meta: MetaDb) {
   const { db } = meta;
 
@@ -893,21 +896,25 @@ export function outsideSendsRepo(meta: MetaDb) {
       return rows.map((row) => row.id);
     },
 
-    /** Every part with a figure under one of these lines, of the days of one database since a day. */
-    async onLines(channelId: string, connectionId: string, currency: string, lines: readonly string[], from: string): Promise<Pick<BookedPart, 'source' | 'state' | 'code' | 'owner' | 'figures'>[]> {
-      const text = meta.dialect === 'mysql' ? sql`cast(p.figures as char)` : sql`cast(p.figures as text)`;
-      const rows = await db
-        .selectFrom('adminium_outside_parts as p')
-        .innerJoin('adminium_outside_sends as s', 's.id', 'p.sendId')
-        .select(['s.source', 's.state', 's.code', 'p.owner', 'p.figures'])
-        .where('s.channelId', '=', channelId)
-        .where('s.kind', '=', 'takings')
-        .where('s.day', '>=', from)
-        .where('s.currency', '=', currency)
-        .where('p.connectionId', '=', connectionId)
-        .where((eb) => eb.or(lines.map((line) => sql<boolean>`${text} like ${`%"${line}"%`}`)))
-        .execute();
-      return rows.map((row) => ({ source: row.source, state: row.state as OutsideSendState, code: row.code, owner: row.owner, figures: readJsonOrNull<PartFigures>(row.figures) }));
+    /**
+     * Every part with a figure under one of these lines, of the days of one
+     * database since a day: the entries once, their parts a few entries at a
+     * time. A year of them in one answer holds the whole server up.
+     */
+    async *onLines(channelId: string, connectionId: string, currency: string, lines: readonly string[], from: string): AsyncGenerator<Pick<BookedPart, 'source' | 'state' | 'code' | 'owner' | 'figures'>[]> {
+      const text = meta.dialect === 'mysql' ? sql`cast(figures as char)` : sql`cast(figures as text)`;
+      const of = new Map((await db.selectFrom('adminium_outside_sends').select(['id', 'source', 'state', 'code']).where('channelId', '=', channelId).where('kind', '=', 'takings').where('day', '>=', from).where('currency', '=', currency).orderBy('day').execute()).map((send) => [send.id, send]));
+      const ids = [...of.keys()];
+      for (let at = 0; at < ids.length; at += ENTRIES_AT_ONCE) {
+        const rows = await db
+          .selectFrom('adminium_outside_parts')
+          .select(['sendId', 'owner', 'figures'])
+          .where('sendId', 'in', ids.slice(at, at + ENTRIES_AT_ONCE))
+          .where('connectionId', '=', connectionId)
+          .where((eb) => eb.or(lines.map((line) => sql<boolean>`${text} like ${`%"${line}"%`}`)))
+          .execute();
+        if (rows.length > 0) yield rows.map((row) => ({ source: of.get(row.sendId)!.source, state: of.get(row.sendId)!.state as OutsideSendState, code: of.get(row.sendId)!.code, owner: row.owner, figures: readJsonOrNull<PartFigures>(row.figures) }));
+      }
     },
 
     /** Whether a part of something that went, or is on its way, has a figure under this line. */

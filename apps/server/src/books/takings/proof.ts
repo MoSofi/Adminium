@@ -7,14 +7,14 @@
  * written down here and nowhere else. What a person has seen to by hand stands
  * in a list of its own, and what has no day beside the months.
  */
-import { booksRepo, outsideSendsRepo, type BookedPart, type BooksSeen, type BooksSeenPart, type MetaDb, type OutsideChannel, type PartFigures } from '@adminium/meta';
+import { booksRepo, outsideSendsRepo, type BookedPart, type BooksSeen, type BooksSeenPart, type MetaDb, type OutsideChannel, type OutsideSendState, type PartFigures } from '@adminium/meta';
 
 import type { BooksAnswers, BooksCardsProof, BooksProof, BooksUndated, BooksWhy } from '../sources.js';
 import { idOf, unbookedOf } from './day.js';
 import { CARDS, triedFigures, dayIsOver, lastOver, type Days } from './days.js';
 import { leftOpen, minus, onCards, plus, tidy, type Figures } from './figures.js';
 import type { AppPlace } from './places.js';
-import { createRows, createTables, dayAt, shiftDay, type Span } from './read.js';
+import { breathe, createRows, createTables, dayAt, shiftDay, type Span } from './read.js';
 import { isEqual, noLists, put, seenRow, type ProofLists, type Unseen } from './seen.js';
 import { arrived, countedLeft, createStandings, daySourceOf, FAR_DAYS, isDead, NOTHING, OPENING, openingName, orderOf, ownerOf, reached, rowName, sumOf, type Held, type Standing, type StandingCounted, type Wishes } from './standing.js';
 
@@ -49,16 +49,20 @@ interface OnCards {
  * nothing is left of it. A month before those days has nothing to do with it.
  */
 class CardDays {
-  readonly all: OnCards[] = [];
+  private readonly days = new Map<string | null, Map<string, number>>();
+  /** One sum for each app and day, however many rows there were. */
+  get all(): OnCards[] {
+    return [...this.days].flatMap(([key, days]) => [...days].flatMap(([day, amount]) => (amount === 0 ? [] : [{ key, day, amount }])));
+  }
   add(key: string | null, day: string, amount: number): void {
-    if (amount !== 0) this.all.push({ key, day, amount });
+    let days = this.days.get(key);
+    if (days === undefined) this.days.set(key, (days = new Map()));
+    days.set(day, (days.get(day) ?? 0) + amount);
   }
   /** Answers what it took, and from which days. */
   take(key: string | null, amount: number, first: string, day: string | null = null): { day: string; amount: number }[] {
-    const byDay = new Map<string, number>();
-    if (day === null) for (const one of this.all) if (one.key === key) byDay.set(one.day, (byDay.get(one.day) ?? 0) + one.amount);
     const sign = Math.sign(amount);
-    const same = [...byDay].filter(([, left]) => left * sign > 0).sort(([a], [b]) => (a < b ? -1 : 1));
+    const same = (day === null ? [...(this.days.get(key) ?? [])] : []).filter(([, left]) => left * sign > 0).sort(([a], [b]) => (a < b ? -1 : 1));
     const whole = day ?? (same.find(([, left]) => left === amount) ?? same.find(([, left]) => left * sign >= amount * sign))?.[0];
     const took: { day: string; amount: number }[] = [];
     let left = amount;
@@ -336,10 +340,14 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     if (place.currency === null || last < wishes.start || to < wishes.start) return null;
     const written = await repo.bySource(channel.id, OPENING, openingName(place.place, place.currency));
     // The entries first: one that is written meanwhile shows as waiting next time, and never as too much.
-    const parts = (await repo.onLines(channel.id, place.connectionId, place.currency, ['cards', 'm.cards'], wishes.start)).flatMap((part) => {
-      const at = daySourceOf(part.source);
-      return at === null || isDead(part) ? [] : [{ ...part, day: at.day, place: at.place, on: onCards((part.figures ?? {}) as Figures) }];
-    });
+    const parts: { day: string; place: string; state: OutsideSendState; code: string | null; owner: string | null; on: number }[] = [];
+    for await (const some of repo.onLines(channel.id, place.connectionId, place.currency, ['cards', 'm.cards'], wishes.start)) {
+      for (const part of some) {
+        const at = daySourceOf(part.source);
+        if (at !== null && !isDead(part)) parts.push({ day: at.day, place: at.place, state: part.state, code: part.code, owner: part.owner, on: onCards((part.figures ?? {}) as Figures) });
+      }
+      await breathe();
+    }
     const marks = (await store.seen(channel.id)).filter((mark) => mark.connectionId === place.connectionId);
     let found = await days.cardsSince(place, wishes);
     // A card may be sold between its two tables being read.

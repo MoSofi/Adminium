@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { LEGS, installInvoicing, type Harness } from './invoicing-install.helpers.js';
+import { LEGS, installInvoicing, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { dataRoutesOver } from './invoicing-routes.helpers.js';
 import { statesManifest } from './invoicing-states.helpers.js';
 import { seedSettings, setConnectionCurrency, settledWriter } from './invoicing-writes.helpers.js';
@@ -19,7 +19,7 @@ const manifest = (): ReturnType<typeof statesManifest> => {
 };
 
 describe.each(LEGS)('a day of a locked record — %s', (dialect, available) => {
-  let h: Harness;
+  let h: InvoicingHarness;
   let routes: Awaited<ReturnType<typeof dataRoutesOver>>;
   beforeAll(async () => {
     if (!available) return;

@@ -489,7 +489,10 @@ export function createDays(deps: DaysDeps) {
     }
     const tried = await sampleCards(place, tables, since);
     const rows: { key: string; day: string; amount: number; from: string | null }[] = [];
+    let seen = 0;
     for (const row of since) {
+      // The day of a moment in a zone takes its time, and a year has many rows.
+      if ((seen += 1) % 500 === 0) await breathe();
       const card = String(row[cards.card]);
       if (tried.has(card) || (await tables.isSample(cards.ledger, row))) continue;
       const amount = minorOf(row[cards.amount], scale);
