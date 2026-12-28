@@ -157,7 +157,7 @@ describe('Style', () => {
   it('puts a logo in place of a link’s words, and another for a dark page', async () => {
     const user = userEvent.setup();
     const site = sampleSite();
-    site.pages[0]!.sections[0]!.children.push({ id: 'hero-home', kind: 'link', label: 'hero.title', link: { kind: 'page', page: 'home' } });
+    site.pages[0]!.sections[0]!.children.push({ id: 'hero-home', kind: 'link', label: 'home.hero.heading', link: { kind: 'page', page: 'home' } });
     render(<Harness start={site} />);
     act(() => latest!.view.select('hero-home'));
     expect(screen.queryByRole('combobox', { name: 'Logo on a dark page' })).toBeNull();
