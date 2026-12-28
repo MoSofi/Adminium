@@ -68,6 +68,8 @@ for (const [dialect, reachable] of LEGS) {
       s = await wholeServer(dialect, shop('0.1.0'), { people: {} });
       await s.rows(`INSERT INTO shop_deals (id, name) VALUES (1, 'Atrium'), (2, 'Belvedere')`);
       await s.rows(`INSERT INTO shop_lines (id, deal_id, qty, price) VALUES (1, 1, 2, 10), (2, 1, 1, 5.5), (3, 2, 1, 4)`);
+      // The rows were given their keys here, so Postgres counts on from there.
+      if (dialect === 'postgres') await s.rows(`SELECT setval(pg_get_serial_sequence('shop_lines', 'id'), 3)`);
     }, 180_000);
     afterAll(async () => {
       await s?.close();

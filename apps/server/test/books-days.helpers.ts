@@ -152,8 +152,8 @@ export const SEVERAL = (): Record<string, unknown> => {
   ];
   till.refunds = { at: 'made_at', way: 'method', only: ['sales'] };
   web.parts = [
-    { as: 'sales', net: 'net', tax: 'tax', rate: 'books_rate', back: { amount: 'goods_back' } },
-    { as: 'sales', net: 'net_2', tax: 'tax_2', rate: 'rate_2', back: { amount: 'books_back' } },
+    { as: 'sales', net: 'net', tax: 'tax', rate: 'books_rate', place: 'state_code', back: { amount: 'goods_back' } },
+    { as: 'sales', net: 'net_2', tax: 'tax_2', rate: 'rate_2', place: 'state_code', back: { amount: 'books_back' } },
     { as: 'delivery', amount: 'delivery', tax: 'none', back: { amount: 'delivery_back' } },
   ];
   web.refunds = { at: 'made_at', way: 'method', via: 'back_id' };

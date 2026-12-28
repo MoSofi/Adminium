@@ -109,6 +109,8 @@ for (const [dialect, available] of LEGS) {
       expect(updated.statusCode, updated.body).toBe(200);
       for (const day of [2, 3, 4, 5, 6]) await split(day);
       await night(9);
+      // The 2nd is more than a week back: what is older is looked through in turns, all of it within about five hours.
+      for (let minute = 0; minute < 300; minute += 10) await shop.at(new Date(Date.parse(`${on(9)}T05:00:00Z`) + minute * 60_000).toISOString());
       expect(await Promise.all([2, 3, 4, 5, 6].map(states))).toEqual([[':sent'], [':left-out', '#2?:prepared'], [':sent'], [':left-out', '#2?:prepared'], [':left-out', '#2?:prepared']]);
       expect(await shop.booked((await entries(4))[0]!)).toEqual(RIGHT);
       // The day that went is put right by itself, as ever, on the day it was noticed.
