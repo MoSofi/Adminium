@@ -91,7 +91,7 @@ import { audited } from '../../audit/coverage.js';
 import { AddressKeysLockedError, type ConsentService } from '../../consent/index.js';
 import { sealAddress } from '../../consent/keys.js';
 import type { ConnectionManager } from '../../connections/manager.js';
-import type { RecordWriteEvent } from '../../crud/after-record-write.js';
+import { invalidateWidgetData, type RecordWriteEvent } from '../../crud/after-record-write.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import type { FileStore } from '../../files/store.js';
 import { formsReach, proxyUncheckedOf, type FormsReachFacts } from '../../forms/reach.js';

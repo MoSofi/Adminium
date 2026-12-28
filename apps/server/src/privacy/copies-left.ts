@@ -274,7 +274,9 @@ async function judge(look: CopiesLook, entry: DeclaredPeopleTable, own: Resolved
     const key = copies[0]!.from;
     const row = key === null ? undefined : rows.get(key);
     const verdict = ((): Verdict => {
-      if (row === undefined || key === null) return !whose.sure ? 'leave' : copies.every((one) => one.named) ? 'empty' : 'list';
+      // It names their row by its key, whatever became of what it was made of.
+      if (whose.sure && copies.every((one) => one.named)) return 'empty';
+      if (row === undefined || key === null) return whose.sure ? 'list' : 'leave';
       const handed = last.get(key) ?? null;
       const before = whose.at !== null && handed !== null && handed <= whose.at;
       // Handed over again after they were removed: that may be somebody else.
@@ -366,10 +368,11 @@ export async function emptyCopies(deps: CopiesLeftDeps, look: CopiesLook, copies
   return { ...out, rows: done.length, changed: forgotten.length - done.length };
 }
 
-/** A listed row as it stands, or null when there is nothing to decide on it: it is on hold, gone or empty, or its order says the same of somebody again. `beside`: the rows a hold on which keeps it too. */
-export async function stillLeft(look: CopiesLook, one: MaybeCopy): Promise<(Copy & { beside: { table: string; key: string }[] }) | null> {
+/** A listed row as it stands, or null when there is nothing to decide on it: it is on hold, gone or empty, or its order says the same of somebody again. `beside`: the rows a hold on which keeps it too. `heldToo`: one on hold counts as there. */
+export async function stillLeft(look: CopiesLook, one: MaybeCopy, heldToo = false): Promise<(Copy & { beside: { table: string; key: string }[] }) | null> {
   const table = tableOf(look.view, one.table);
-  if (table === null || look.kept.has(table.id) || isRowHeld(look.here.held, one.connection, table.id, one.key)) return null;
+  const isHeld = (id: string, key: string): boolean => !heldToo && isRowHeld(look.here.held, one.connection, id, key);
+  if (table === null || look.kept.has(table.id) || isHeld(table.id, one.key)) return null;
   for (const entry of look.declared) {
     if (entry.appKey !== one.app) continue;
     for (const posted of entry.posted!) {
@@ -389,10 +392,10 @@ export async function stillLeft(look: CopiesLook, one: MaybeCopy): Promise<(Copy
         // Whom it links to: somebody may be on hold whose order is not among what a hold writes down.
         const own = tableOf(look.view, entry.table);
         for (const copy of handed === undefined || own === null ? [] : entry.copies) if (copy.table === source.id && copy.through === undefined && copy.path === undefined && copy.via !== null && isSet(handed![copy.via])) beside.push({ table: own!.id, key: String(handed![copy.via]) });
-        if (beside.some((other) => isRowHeld(look.here.held, one.connection, other.table, other.key))) return null;
+        if (beside.some((other) => isHeld(other.table, other.key))) return null;
         if (handed !== undefined && !look.kept.has(source.id) && saysAgain(look, theirsOn(look, entry, source), source, handed, [{ posted, table, columns, row, own: held.receipt && isSet(row['receipt_id']) }])) return null;
       }
-      return { table, row, columns, whole, shared: columns.size < all.size, beside };
+      return { table, row, columns, whole, shared: [...all.keys()].some((column) => !columns.has(column) && isSet(row[column])), beside };
     }
   }
   return null;
@@ -416,8 +419,8 @@ export function createCopiesLeft(deps: CopiesLeftDeps): { settle(): Promise<void
   const now = deps.now ?? Date.now;
   const once = onceState(meta, COPIES_LEFT, now);
 
-  /** One add-on on one database. `right`: the rows somebody said are right. `pause`: between two people. */
-  async function lookThrough(look: CopiesLook, addOn: string, right: ReadonlySet<string>, pause: () => Promise<void>): Promise<Outcome> {
+  /** One add-on on one database. `right`: the rows somebody said are right; `before`: those on the list already. `pause`: between two people. */
+  async function lookThrough(look: CopiesLook, addOn: string, right: ReadonlySet<string>, before: readonly MaybeCopy[], pause: () => Promise<void>): Promise<Outcome> {
     const { view, here, connectionId } = look;
     const out: Outcome = { rows: 0, held: 0, refused: 0, maybe: [], more: 0 };
     const listed = new Map<string, MaybeCopy>();
@@ -471,6 +474,12 @@ export function createCopiesLeft(deps: CopiesLeftDeps): { settle(): Promise<void
       const own = tableOf(view, entry.table);
       if (own !== null && own.primaryKey.length === 1) await ofPeople(entry, own, posted);
       await ofUnlinked(entry, posted);
+    }
+    // One that was asked is asked until somebody decides: what stood beside it may be empty by now.
+    for (const one of before) {
+      if (listed.has(listId(one)) || right.has(listId(one)) || (await stillLeft(look, one, true)) === null) continue;
+      if (listed.size < LISTED) listed.set(listId(one), one);
+      else out.more += 1;
     }
     return { ...out, maybe: [...listed.values()] };
 
@@ -604,7 +613,7 @@ export function createCopiesLeft(deps: CopiesLeftDeps): { settle(): Promise<void
       const holdsBefore = await holds.active();
       let found: Outcome | null = null;
       try {
-        found = await lookThrough(look, addOn, new Set(right.map(listId)), turn);
+        found = await lookThrough(look, addOn, new Set(right.map(listId)), state.maybe.filter((one) => one.connection === connectionId && one.addOn === addOn), turn);
       } catch (error) {
         if (error instanceof TakenOver) throw error;
         deps.logger?.warn({ err: error instanceof Away ? error.cause : error, connectionId, addOn }, 'privacy: an add-on could not be looked through to its end for people removed earlier');

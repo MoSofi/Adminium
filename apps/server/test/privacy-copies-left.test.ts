@@ -18,7 +18,7 @@
  *    database that is read-only; a database that is away waits.
  */
 import { auditRepo, filesRepo, holdsRepo, settingsRepo, sharedRowsRepo, usersRepo } from '@adminium/meta';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { COPIES_EMPTIED, COPIES_LEFT, createCopiesLeft, type CopiesLeftDeps } from '../src/privacy/copies-left.js';
 import { createMaybeRemoved } from '../src/privacy/maybe-removed.js';
@@ -61,7 +61,7 @@ const shop = (): Doc => ({
   frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
   addOns: { features: [{ id: 'own-van', label: { 'en-US': 'Own van' }, requires: ['van-kit'] }], suggests: [{ key: 'van-kit', range: '^1.0.0', reason: { 'en-US': 'Plans your own van.' } }] },
   people: [{ table: 'customers', kind: 'people', email: 'email', name: 'name', copies: [...copiesOf('orders', 'van'), ...copiesOf('sales', 'sold'), { posting: 'away' }] }],
-  publicAccess: [{ table: 'customers', methods: ['GET'], select: ['name', 'email'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true, forget: { columns: ['email', 'name'], stamp: 'forgotten_at' } }],
+  publicAccess: [{ table: 'customers', methods: ['GET'], select: ['name', 'email'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true, forget: { columns: ['email'], stamp: 'forgotten_at' } }],
 });
 
 const ERASED = 'Erased person';
@@ -109,6 +109,8 @@ describe.each(LEGS)('what an add-on still holds of people removed before — %s'
     const kit = vanKit(HOLDS_PEOPLE, '1.0.0', { days_off: ['person_table', 'person_row'] });
     s = await ledgerApp(dialect, shop(), { kit, files: vanKitFiles(kit), attach: true });
     boss = (await usersRepo(s.h.meta).findByEmail('boss@ledger-app.test'))!.id;
+    // The server's own look after its start is over before the first row is there.
+    await vi.waitFor(async () => expect((await state())?.by).toBeNull(), { timeout: 60_000, interval: 50 });
   }, 240_000);
   afterAll(async () => {
     await s?.close();
@@ -213,8 +215,8 @@ describe.each(LEGS)('what an add-on still holds of people removed before — %s'
     await s.rows('DELETE FROM shop_visits WHERE id = (SELECT * FROM (SELECT min(id) FROM shop_visits) AS one)');
     await removed(1, LATER);
     await look();
-    expect((await s.rows('SELECT person_row FROM van_kit_days_off ORDER BY id'))[0]).toEqual({ person_row: null });
-    expect((await s.rows('SELECT person_row FROM van_kit_days_off ORDER BY id'))[1]).toEqual({ person_row: '2' });
+    expect((await s.rows('SELECT person_row FROM van_kit_days_off ORDER BY id')).map((row) => row['person_row'])).toEqual([null, '2', null]);
+    expect(await listed()).toEqual([]);
   });
 
   it.skipIf(!available)('never empties a stop somebody else’s order is on as well: it is asked, without what the other one says', async () => {
