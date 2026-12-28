@@ -13,11 +13,11 @@ import { booksRepo, outsideSendsRepo, type BookedPart, type BooksSeen, type Meta
 
 import type { ResolvedTable } from '../../crud/identifiers.js';
 import type { BooksAnswers } from '../sources.js';
-import type { BookedFigures, DrawerState, FamilyState } from './day.js';
-import { drawerFigures, minus, plus, type FigureRules, type Figures, type RowKind } from './figures.js';
+import type { BookedFigures, CountedState, FamilyState } from './day.js';
+import { cardFigures, drawerFigures, minus, plus, type CardWay, type FigureRules, type Figures, type RowKind } from './figures.js';
 import { pastOf, THEN, thenOf, type StartMarks } from './past.js';
 import type { AppPlace, TakingsEntry } from './places.js';
-import { breathe, minorOf, shiftDay, tableNameOf, type Clock, type LoadedFamily, type Rows, type Span } from './read.js';
+import { breathe, minorOf, moneyLine, shiftDay, tableNameOf, type Clock, type LoadedFamily, type Rows, type Span, type Tables } from './read.js';
 
 /** What was open at the start, written down under this word and never sent. */
 export const OPENING = 'opening';
@@ -78,7 +78,7 @@ export interface Held extends BookedFigures {
 /** Whether the books have it: it arrived, it was so before them, or it came to nothing in all. */
 export const arrived = (one: Held): boolean => one.past === true || (one.part !== null && one.dead !== true && (one.part.state === 'sent' || isOpening(one.part) || (one.part.state === 'left-out' && one.part.code === NOTHING)));
 
-const SHARED = /^(tips|rounding|cards|open|over)(\.|$)/;
+const SHARED = /^(tips|rounding|cards|cards-other|open|over)(\.|$)/;
 /** A line of the books: an app's own sales, or what is the same in every app. */
 export const lineName = (appKey: string, line: string): string => (SHARED.test(line) ? line : `${appKey}:${line}`);
 
@@ -97,7 +97,20 @@ export interface Wishes {
   real: ReadonlyMap<string, { id: string; by: string; at: number }>;
   /** Lines of the proof that somebody has seen to by hand: of an order, by its owner's name, and by the row itself. */
   seen: { ofOrder: ReadonlyMap<string, readonly BooksSeen[]>; ofRow: ReadonlyMap<string, readonly BooksSeen[]> };
+  /** Whether every payment is entered in this app: the answers in turn, each until a day. The last one counts on. */
+  entered: readonly { all: boolean; until: string | null }[];
 }
+/** What the owner said of it before, with the day on which they said something else. */
+export const enteredBefore = (place: string): string => `@unentered:${place}`;
+export const enteredQuestion = (place: string): string => `unentered:${place}`;
+const turnsOf = (text: string | null | undefined): Wishes['entered'] => (text ?? '').split(' ').flatMap((one) => (/^(yes|no)>\d{4}-\d{2}-\d{2}$/.test(one) ? [{ all: one.startsWith('yes'), until: one.slice(one.indexOf('>') + 1) }] : []));
+/** The answers before with one more. Changed twice in a day, what was so that morning counts for the days before. */
+export function turned(text: string | null | undefined, before: string, today: string): string {
+  const known = (text ?? '').split(' ').filter((one) => one !== '');
+  return (known.some((one) => one.endsWith(`>${today}`)) ? known : [...known.slice(-9), `${before}>${today}`]).join(' ');
+}
+/** Whether a sale of this day counts only as far as it was paid. */
+const countsAsEntered = (wishes: Pick<Wishes, 'entered'>, day: string | null): boolean => (wishes.entered.find((one) => one.until === null || (day !== null && day < one.until)) ?? { all: true }).all === false;
 export const rowName = (tableName: string, key: string): string => `${tableName} ${key}`;
 const grouped = <T>(some: readonly T[], by: (one: T) => string): Map<string, T[]> => some.reduce((map, one) => map.set(by(one), [...(map.get(by(one)) ?? []), one]), new Map<string, T[]>());
 
@@ -119,7 +132,7 @@ export interface Standing extends LoadedFamily {
   byHand: readonly BooksSeen[];
 }
 
-export interface StandingDrawer extends DrawerState {
+export interface StandingCounted extends CountedState {
   booked: readonly Held[];
   waits: boolean;
   table: string;
@@ -133,8 +146,8 @@ export const partsOfFamily = (one: LoadedFamily): { row: RowKind; key: string }[
   ...(one.family?.refunds ?? []).map((row) => ({ row: row.moved ? ('moved' as const) : ('refund' as const), key: row.key })),
 ];
 
-/** What of a drawer is in no entry. */
-export const drawerLeft = (one: Pick<StandingDrawer, 'over' | 'booked'>, counts: (part: Held) => boolean = (part) => part.dead !== true): Figures => minus(drawerFigures(one.over), sumOf(one.booked.filter(counts)));
+/** What of a row that is counted by itself is in no entry. */
+export const countedLeft = (one: Pick<StandingCounted, 'says' | 'booked'>, counts: (part: Held) => boolean = (part) => part.dead !== true): Figures => minus(one.says, sumOf(one.booked.filter(counts)));
 export const sumOf = (some: readonly { figures: Figures }[]): Figures => some.reduce<Figures>((sum, one) => plus(sum, one.figures), {});
 
 /** Whether the collector still comes by this order: one of its rows has a day it looks at. */
@@ -150,7 +163,9 @@ export function createStandings(meta: MetaDb) {
   const store = booksRepo(meta);
 
   async function wishesOf(channel: OutsideChannel, place: AppPlace, answers: BooksAnswers): Promise<Wishes> {
-    const [rules, matches, real, seen] = await Promise.all([store.rules(channel.id), store.matches(channel.id), store.realSales(channel.id, place.place), store.seen(channel.id, place.place)]);
+    const asks = place.takings.some((entry) => entry.word.unentered === 'ask');
+    const [rules, matches, real, seen, said] = await Promise.all([store.rules(channel.id), store.matches(channel.id), store.realSales(channel.id, place.place), store.seen(channel.id, place.place), asks ? store.answers(channel.id) : []]);
+    const all = answers.get(enteredQuestion(place.place)) ?? said.find((one) => one.question === enteredQuestion(place.place))?.answer;
     const mine = rules.find((one) => one.rule === `days:${place.place}`);
     return {
       clock: { timezone: place.timezone, ends: Number(answers.get('day-ends') ?? 0) },
@@ -162,11 +177,12 @@ export function createStandings(meta: MetaDb) {
       rates: new Map(matches.flatMap((one) => (one.rateBp === null || one.rateBp === undefined ? [] : [[one.line, one.rateBp * 10]]))),
       real: new Map(real.map((one) => [`${one.entry}~${one.rowKey}`, { id: one.id, by: one.setName, at: one.setAt }])),
       seen: { ofOrder: grouped(seen.filter((one) => one.owner !== null), (one) => one.owner!), ofRow: grouped(seen, (one) => rowName(one.tableName, one.rowKey)) },
+      entered: asks ? [...turnsOf(said.find((one) => one.question === enteredBefore(place.place))?.toldAbout), { all: all !== 'no', until: null }] : [],
     };
   }
 
   /** An order goes on at the rates it was first booked with, whatever is matched since. */
-  function rulesOf(place: AppPlace, wishes: Wishes, booked: readonly { figures: Figures }[]): FigureRules {
+  function rulesOf(place: AppPlace, wishes: Wishes, booked: readonly { figures: Figures }[], sale?: { entry: TakingsEntry; day: string | null }): FigureRules {
     const used = new Map<string, number>();
     let cards: FigureRules['cardsTax'] | null = null;
     for (const { figures } of booked) {
@@ -174,7 +190,7 @@ export function createStandings(meta: MetaDb) {
       if (figures['cards'] !== undefined || figures['m.cards'] !== undefined) cards ??= 'used';
       if (figures['r.cards'] !== undefined) cards = 'sold';
     }
-    return { cardsTax: cards ?? wishes.cardsTax, rateOf: (line) => used.get(line) ?? wishes.rates.get(lineName(place.appKey, line)) ?? null };
+    return { cardsTax: cards ?? wishes.cardsTax, rateOf: (line) => used.get(line) ?? wishes.rates.get(lineName(place.appKey, line)) ?? null, asEntered: sale?.entry.word.unentered === 'ask' && countsAsEntered(wishes, sale.day) };
   }
 
   /** The kind of a row that is written down, for one kind of takings. */
@@ -223,7 +239,7 @@ export function createStandings(meta: MetaDb) {
       // The same rows as another order's: their names are taken, and what goes on here is a change.
       const foreign = partsOfFamily(one).flatMap(({ row, key }) => (byRow.get(`${row} ${key}`) ?? []).filter((part) => part.owner !== nameOf(one) && part.aspect !== LESS).map((part) => ({ row, part })));
       const moved = foreign.filter(({ part }) => part.sendId !== id && FIXED.has(part.state) && !isDead(part));
-      const rules = rulesOf(place, wishes, held.filter((part) => part.dead !== true));
+      const rules = rulesOf(place, wishes, held.filter((part) => part.dead !== true), { entry, day: one.soldOnce ?? one.family?.order.soldDay ?? null });
       const start = mine.filter(({ part }) => isOpening(part));
       const marks: StartMarks = {
         then: start.map(({ part }) => thenOf(part.figures?.[THEN])).find((is) => is !== null) ?? null,
@@ -258,34 +274,55 @@ export function createStandings(meta: MetaDb) {
     });
   }
 
-  /** Drawers counted in a time, and these by their keys, also where they are not there any more. */
-  async function drawersOf(channel: OutsideChannel, place: AppPlace, rows: Rows, wishes: Wishes, which: { span: Span | null; keys: ReadonlyMap<string, readonly string[]> }, id: string | null, notes: ReadonlySet<string>): Promise<StandingDrawer[]> {
-    const out: StandingDrawer[] = [];
+  /** The tables whose rows are counted by themselves. */
+  const countedTables = (place: AppPlace): { row: 'drawer' | 'card'; table: ResolvedTable; amount: string; at: string; more: string[] }[] => [
+    ...place.drawers.map((one) => ({ row: 'drawer' as const, table: one.table, amount: one.amount, at: one.at, more: [] })),
+    ...(place.cards?.way == null ? [] : [{ row: 'card' as const, table: place.cards.ledger, amount: place.cards.amount, at: place.cards.at, more: [place.cards.way.column, place.cards.card, ...(place.cards.source === null ? [] : [place.cards.source])] }]),
+  ];
+
+  /** Rows counted by themselves in a time, and these by their keys, also where they are not there any more. Of a gift card's rows only those that are not an app's. */
+  async function countedOf(channel: OutsideChannel, place: AppPlace, tables: Tables, wishes: Wishes, which: { span: Span | null; keys: ReadonlyMap<string, readonly string[]> }, id: string | null, notes: ReadonlySet<string>): Promise<StandingCounted[]> {
+    const out: StandingCounted[] = [];
     if (place.currency === null) return out;
     const scale = currencyScale(place.currency);
-    for (const drawer of place.drawers) {
-      const columns = [drawer.amount, drawer.at];
-      const asked = which.keys.get(drawer.table.id) ?? [];
-      const read = new Map([...(which.span === null ? [] : await rows.within(drawer.table, drawer.at, which.span, columns)), ...(await rows.byKeys(drawer.table, asked, columns))].map((row) => [rows.keyOf(drawer.table, row), row]));
+    for (const { row: kind, table, amount, at, more } of countedTables(place)) {
+      const columns = [amount, at, ...more];
+      const asked = which.keys.get(table.id) ?? [];
+      const read = new Map([...(which.span === null ? [] : await tables.within(table, at, which.span, columns)), ...(await tables.byKeys(table, asked, columns))].map((row) => [tables.keyOf(table, row), row]));
+      const ways = new Map([...read].map(([key, row]) => [key, kind === 'card' ? wayOfCard(place, row) : null]));
       const keys = [...new Set([...read.keys(), ...asked])];
-      const booked = await repo.booked(channel.id, place.connectionId, drawer.table.id, keys);
+      const booked = new Map<string, BookedPart[]>();
+      for (const part of await repo.booked(channel.id, place.connectionId, table.id, keys)) if (part.owner === null) booked.set(part.rowKey, [...(booked.get(part.rowKey) ?? []), part]);
+      const tried = kind === 'card' ? await sampleCards(place, tables, [...read.values()]) : null;
       for (const key of keys) {
         const row = read.get(key);
-        const mine = booked.filter((part) => part.rowKey === key && part.owner === null);
+        const way = ways.get(key) ?? null;
+        const mine = booked.get(key) ?? [];
+        const marks = wishes.seen.ofRow.get(rowName(table.id, key)) ?? [];
+        const byHand = marks.filter((mark) => mark.parts !== null);
+        if (way === 'elsewhere' && mine.length === 0 && byHand.length === 0) continue;
         const others = mine.filter((part) => part.sendId !== id);
-        const byHand = (wishes.seen.ofRow.get(rowName(drawer.table.id, key)) ?? []).filter((mark) => mark.parts !== null);
+        const held = others.map((part): Held => ({ row: kind, key, aspect: part.aspect, figures: (part.figures ?? {}) as Figures, part, ...(isDead(part) ? { dead: true } : {}) }));
+        const sum = row === undefined ? 0 : minorOf(row[amount], scale);
+        // Whoever entered it by hand said where its money went: it stays theirs, also once the row says it too.
+        const unknown = way === 'unknown' || (way !== 'elsewhere' && way !== null && byHand.some((mark) => mark.why === 'no-way'));
+        const says = (): Figures => {
+          if (row === undefined || way === 'elsewhere') return {};
+          if (way === null) return drawerFigures(sum);
+          if (unknown || way === 'unknown') return sum === 0 ? {} : { cards: [sum, 0] };
+          return cardFigures(sum, way, rulesOf(place, wishes, held.filter((part) => part.dead !== true)));
+        };
         out.push({
+          row: kind,
           key,
-          table: drawer.table.id,
-          is: row === undefined ? 'gone' : (await rows.isSample(drawer.table, row)) ? 'sample' : 'there',
-          day: row === undefined ? null : rows.dayOf(drawer.table, drawer.at, row),
-          over: row === undefined ? 0 : minorOf(row[drawer.amount], scale),
+          table: table.id,
+          is: row === undefined ? 'gone' : tried?.has(String(row[place.cards!.card])) === true || (await tables.isSample(table, row)) ? 'sample' : 'there',
+          day: row === undefined ? null : tables.dayOf(table, at, row),
+          says: says(),
+          ...(unknown ? { unknown } : {}),
           byHand,
-          booked: [
-            ...others.map((part): Held => ({ row: 'drawer', key, aspect: part.aspect, figures: (part.figures ?? {}) as Figures, part, ...(isDead(part) ? { dead: true } : {}) })),
-            ...byHand.flatMap((mark) => mark.parts!.map((part): Held => ({ row: 'drawer', key, aspect: part.aspect, figures: part.figures as Figures, past: true, part: null }))),
-          ],
-          own: mine.filter((part) => part.sendId === id).map((part) => ({ row: 'drawer', key, aspect: part.aspect })),
+          booked: [...held, ...byHand.flatMap((mark) => mark.parts!.map((part): Held => ({ row: kind, key, aspect: part.aspect, figures: part.figures as Figures, past: true, part: null })))],
+          own: mine.filter((part) => part.sendId === id).map((part) => ({ row: kind, key, aspect: part.aspect })),
           noted: notes.has(key),
           waits: others.some((part) => !FIXED.has(part.state)),
         });
@@ -294,14 +331,38 @@ export function createStandings(meta: MetaDb) {
     return out;
   }
 
-  /** The drawers among some written rows, by table. */
-  const drawerKeys = (place: AppPlace, parts: readonly { tableName: string; rowKey: string }[]): Map<string, string[]> => {
+  /** The rows counted by themselves among some written ones, by table. */
+  const countedKeys = (place: AppPlace, parts: readonly { tableName: string; rowKey: string }[]): Map<string, string[]> => {
     const out = new Map<string, string[]>();
-    const tables = new Set(place.drawers.map((one: { table: ResolvedTable }) => one.table.id));
+    const tables = new Set(countedTables(place).map((one) => one.table.id));
     for (const one of parts) if (tables.has(one.tableName)) out.set(one.tableName, [...(out.get(one.tableName) ?? []), one.rowKey]);
     return out;
   };
 
-  return { wishesOf, rulesOf, standings, drawersOf, drawerKeys };
+  return { wishesOf, rulesOf, standings, countedOf, countedKeys, countedTables };
 }
 export type Standings = ReturnType<typeof createStandings>;
+
+/** Where a row of a card ledger belongs. An app's is booked with its order; one that says nothing, and comes from no app, nobody can tell. */
+export function wayOfCard(place: Pick<AppPlace, 'appKey' | 'cards'>, row: Readonly<Record<string, unknown>>): CardWay | 'elsewhere' | 'unknown' {
+  const { way, source } = place.cards!;
+  const said = way === null ? '' : text(row[way.column]);
+  if (said === '') {
+    const from = source === null ? '' : text(row[source]);
+    return from === '' || from.startsWith(`${place.appKey}:`) ? 'unknown' : 'elsewhere';
+  }
+  if (way!.money.includes(said)) return { is: 'money', line: moneyLine(said, null, NO_WAYS) };
+  if (way!.other?.includes(said) === true) return { is: 'other' };
+  return way!.elsewhere?.includes(said) === true ? 'elsewhere' : 'unknown';
+}
+const NO_WAYS: ReadonlySet<string> = new Set();
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** The cards among these rows' that are sample data: what is done with one is a try, whoever does it. */
+export async function sampleCards(place: Pick<AppPlace, 'cards'>, tables: Pick<Tables, 'byKeys' | 'isSample' | 'keyOf'>, rows: readonly Readonly<Record<string, unknown>>[]): Promise<Set<string>> {
+  const { cards, card, balance } = place.cards!;
+  const keys = [...new Set(rows.flatMap((row) => (row[card] == null ? [] : [String(row[card])])))];
+  const out = new Set<string>();
+  for (const one of await tables.byKeys(cards, keys, [balance])) if (await tables.isSample(cards, one)) out.add(tables.keyOf(cards, one));
+  return out;
+}

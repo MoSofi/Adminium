@@ -57,6 +57,9 @@ export interface BooksStanding {
   asks: readonly BooksQuestion[];
 }
 
+/** Whether the switches that wait for this question may go on. */
+export const isAnswered = ({ needed }: Pick<BooksQuestion, 'needed'>, answer: string | null | undefined): boolean => needed === undefined || (needed.answer === null ? answer != null : answer === needed.answer);
+
 export async function standingOf(deps: { sources: Pick<BooksSources, 'questions'>; wishes: Pick<BooksWishes, 'rules' | 'answers'> }, channel: OutsideChannel): Promise<BooksStanding> {
   const [set, given, questions] = await Promise.all([deps.wishes.rules(channel.id), deps.wishes.answers(channel.id), deps.sources.questions(channel)]);
   const rules = new Map(set);
@@ -67,7 +70,7 @@ export async function standingOf(deps: { sources: Pick<BooksSources, 'questions'
     // An answer to what was asked then is none to what is asked now.
     const answer = said !== undefined && said.about === one.about && one.options.includes(said.answer) ? said.answer : one.start;
     if (answer !== null) answers.set(one.question, answer);
-    if (one.needed === undefined || answer === one.needed.answer) continue;
+    if (one.needed === undefined || isAnswered(one, answer)) continue;
     const waits = one.needed.rules.filter((rule) => (set.get(rule)?.gear ?? 'off') !== 'off');
     for (const rule of waits) rules.set(rule, { ...set.get(rule)!, gear: 'off' });
     if (waits.length > 0) asks.push(one);

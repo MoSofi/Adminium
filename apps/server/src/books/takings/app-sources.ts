@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: MIT
 /**
  * What the installed apps have for the books: the default {@link BooksSources}.
- * Days of a till or a shop (`days.ts`) and invoices one by one (`invoices.ts`),
+ * Days of a till or a shop, and of an add-on that sells gift cards (`days.ts`), and invoices one by one (`invoices.ts`),
  * by what each app's manifest says (`places.ts`).
  */
+import { currencyScale } from '@adminium/manifest';
 import { booksRepo, outsideSendsRepo, type OutsideChannel, type OutsideSend } from '@adminium/meta';
 
 import { isFileLine } from '../file.js';
-import type { BooksAnswers, BooksLine, BooksOpening, BooksQuestion, BooksSources, NamedCustomer } from '../sources.js';
+import type { BooksAnswers, BooksLine, BooksOpening, BooksQuestion, BooksSources, CardsNotSent, NamedCustomer } from '../sources.js';
 import { createDays, dayIsOver, type DaysDeps } from './days.js';
 import { createInvoices, invoiceSourceOf, OLD_INVOICE } from './invoices.js';
-import { createPlaces, type AppPlace, type PlacesDeps } from './places.js';
-import { createDaysProof } from './proof.js';
-import { createRows, dayAt, shiftDay, startOf, type Clock } from './read.js';
-import { daySourceOf, depositTaxStart, FAR_DAYS, isTrial, OPENING } from './standing.js';
+import { leftOpen } from './figures.js';
+import { createPlaces, hasDays, type AppPlace, type PlacesDeps } from './places.js';
+import { createDaysProof, type CardsApp } from './proof.js';
+import { createRows, createTables, dayAt, minorOf, shiftDay, startOf, type Clock } from './read.js';
+import { daySourceOf, depositTaxStart, enteredBefore, enteredQuestion, FAR_DAYS, isTrial, OPENING, openingName, sampleCards, turned, wayOfCard } from './standing.js';
 
 /** The questions are asked before every single create: what they are about is read from an app once in a while. */
 const RATES_KEPT_MS = 60_000;
@@ -62,7 +64,9 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
     }
   }
 
-  const withDays = async () => (await places.names()).filter((one) => (one.said.books?.takings.length ?? 0) > 0);
+  type Named = Awaited<ReturnType<typeof places.names>>[number];
+  const sellsCards = (one: Named): boolean => one.said.books?.cards?.way != null;
+  const withDays = async () => (await places.names()).filter((one) => (one.said.books?.takings.length ?? 0) > 0 || sellsCards(one));
   const withInvoices = async () => (await places.names()).filter((one) => one.shapes.size > 0 && one.said.parties.length > 0);
 
   async function each<T>(run: (place: AppPlace) => Promise<readonly T[]>): Promise<T[]> {
@@ -91,6 +95,8 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       const said = new Map(daily.length === 0 ? [] : (await store.answers(channel.id)).map((one) => [one.question, one]));
       const rules = daily.length === 0 ? [] : await store.rules(channel.id);
       for (const one of daily) {
+        // Gift cards alone have no rate, and no order that could have two.
+        if (one.said.books!.takings.length === 0) continue;
         const rule = rules.find((some) => some.rule === `days:${one.place}`);
         const from = rule === undefined ? null : rule.doneTo === null ? (rule.sinceDay > channel.startDay ? rule.sinceDay : channel.startDay) : shiftDay(rule.doneTo, 1);
         const question = `one-rate:${one.place}`;
@@ -99,12 +105,13 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
         const known = new Set(before.split('+'));
         const about = rates.length < 2 || rates.every((rate) => known.has(String(rate))) ? before : rates.join('+');
         out.push({ question, options: ['yes', 'no'], about, start: null, needed: { answer: 'yes', rules: [`days:${one.place}`] }, words: { key: 'one-rate', app: one.appName } });
+        if (one.said.books!.takings.some((entry) => entry.unentered === 'ask')) out.push({ question: enteredQuestion(one.place), options: ['yes', 'no'], about: null, start: null, needed: { answer: null, rules: [`days:${one.place}`] }, words: { key: 'unentered', app: one.appName } });
       }
       if (daily.length > 0) {
         const currency = await places.currencyOf(daily[0]!.connectionId);
         out.push({ question: 'day-ends', options: ['0', '1', '2', '3', '4', '5', '6'], about: null, start: '0', words: { key: 'day-ends', app: null } });
-        out.push({ question: 'deposit-tax', options: ['yes', 'no'], about: null, start: depositTaxStart(currency), words: { key: 'deposit-tax', app: null } });
-        if (daily.some((one) => one.said.books!.takings.some((entry) => entry.parts.some((part) => part.as === 'cards')))) out.push({ question: 'cards-tax', options: ['used', 'sold'], about: null, start: 'used', words: { key: 'cards-tax', app: null } });
+        if (daily.some((one) => one.said.books!.takings.length > 0)) out.push({ question: 'deposit-tax', options: ['yes', 'no'], about: null, start: depositTaxStart(currency), words: { key: 'deposit-tax', app: null } });
+        if (daily.some((one) => sellsCards(one) || one.said.books!.takings.some((entry) => entry.parts.some((part) => part.as === 'cards')))) out.push({ question: 'cards-tax', options: ['used', 'sold'], about: null, start: 'used', words: { key: 'cards-tax', app: null } });
       }
       if ((await withInvoices()).length > 0) out.push({ question: 'old-invoices', ...(isFileLine(channel) ? { options: ['mine'], start: 'mine' } : { options: ['look', 'mine'], start: 'look' }), about: null, redo: OLD_INVOICE, words: { key: 'old-invoices', app: null } });
       return out;
@@ -112,7 +119,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
 
     async lines(channel): Promise<BooksLine[]> {
       const answers = await answersOf(channel);
-      const all = await each(async (place) => [...(place.takings.length === 0 ? [] : await days.lines(channel, place, answers)), ...(await invoices.lines(place))]);
+      const all = await each(async (place) => [...(hasDays(place) ? await days.lines(channel, place, answers) : []), ...(await invoices.lines(place))]);
       return [...new Map(all.map((one) => [one.line, one])).values()].sort((a, b) => (a.line < b.line ? -1 : 1));
     },
 
@@ -158,8 +165,10 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
 
     async proof(channel, span, only) {
       const [answers, on] = [await answersOf(channel), await rulesOn(channel)];
+      const rules = new Map((await store.rules(channel.id)).map((one) => [one.rule, one]));
+      const apps = (await places.names()).map(({ place, appKey, appName, connectionId }): CardsApp => ({ place, appKey, appName, connectionId, since: on.has(`days:${place}`) ? rules.get(`days:${place}`)!.sinceDay : null }));
       return each(async (place) => [
-        ...(place.takings.length > 0 && on.has(`days:${place.place}`) ? [await daysProof.proof(channel, place, span, answers, only)] : []),
+        ...(hasDays(place) && on.has(`days:${place.place}`) ? [await daysProof.proof(channel, place, span, answers, apps, only)] : []),
         ...(place.invoices !== null && on.has('invoices') ? [await invoices.proof(channel, place, span, answers, only)] : []),
       ]);
     },
@@ -167,7 +176,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
     async undated(channel) {
       const [answers, on] = [await answersOf(channel), await rulesOn(channel)];
       return each(async (place) => [
-        ...(place.takings.length > 0 && on.has(`days:${place.place}`) ? [await daysProof.undated(channel, place, answers)] : []),
+        ...(hasDays(place) && on.has(`days:${place.place}`) ? [await daysProof.undated(channel, place, answers)] : []),
         ...(place.invoices !== null && on.has('invoices') ? [await invoices.undated(channel, place)] : []),
       ]);
     },
@@ -203,7 +212,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
 
     async openings(channel, start) {
       const answers = await answersOf(channel);
-      return each(async (place): Promise<readonly BooksOpening[]> => (place.takings.length === 0 ? [] : days.openings(channel, place, answers, start)));
+      return each(async (place): Promise<readonly BooksOpening[]> => (hasDays(place) ? days.openings(channel, place, answers, start) : []));
     },
 
     async restart(channel, rule) {
@@ -211,6 +220,8 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       if (of !== 'days' && of !== 'invoices') return true;
       const done = await repo.forgetUnsent(channel.id, of === 'days' ? { kinds: ['takings', OPENING], prefix: `${place!}~` } : { kinds: ['invoice', 'payment', 'refund', 'credit'], prefix: '' });
       if (done && of === 'days') await store.forgetNotes(channel.id, place!);
+      // Nothing went, so nothing keeps what was answered before.
+      if (done && of === 'days' && (await store.answers(channel.id)).some((one) => one.question === enteredBefore(place!))) await store.markAsked(channel.id, enteredBefore(place!), null, now());
       if (done) await store.doneTo(channel.id, rule, null);
       return done;
     },
@@ -218,6 +229,62 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
     async refuses(channel, question) {
       // A card that went as money owed cannot become a taxed sale by a word: what is owed of it would never come out.
       return question === 'cards-tax' && ((await repo.hasLine(channel.id, '', 'cards')) || (await repo.hasLine(channel.id, '', 'm.cards'))) ? 'cards-went' : null;
+    },
+
+    async answering(channel, question, before) {
+      const place = (await places.names()).find((one) => enteredQuestion(one.place) === question);
+      if (place === undefined) return;
+      const currency = await places.currencyOf(place.connectionId);
+      // Until something is written down, the new answer is the only one.
+      if (currency === null || (await repo.bySource(channel.id, OPENING, openingName(place.place, currency))) === null) return;
+      const ends = Number((await answersOf(channel)).get('day-ends') ?? 0);
+      const today = dayAt(now(), { timezone: await places.timezoneOf(place.connectionId), ends });
+      const known = (await store.answers(channel.id)).find((one) => one.question === enteredBefore(place.place));
+      await store.markAsked(channel.id, enteredBefore(place.place), turned(known?.toldAbout, before, today), now());
+    },
+
+    async unentered(channel, send) {
+      const day = send.kind === 'takings' ? daySourceOf(send.source) : null;
+      const place = day === null || day.alone !== null || day.nth !== 1 ? null : await open(day.place);
+      if (place === null) return [];
+      const found = await days.notPaid(channel, place, { from: day!.day, to: day!.day }, await answersOf(channel));
+      return found.filter(({ one }) => one.currency === day!.currency).map(({ entry, one, figures }) => ({ connectionId: place.connectionId, tableName: entry.orders.id, rowKey: one.key, label: one.family!.order.label, currency: one.currency, total: -leftOpen(figures) }));
+    },
+
+    async cardsNotSent(channel) {
+      const on = await rulesOn(channel);
+      if (on.size === 0) return [];
+      const ends = Number((await answersOf(channel)).get('day-ends') ?? 0);
+      const out: CardsNotSent[] = [];
+      for (const one of await places.names()) {
+        if (one.said.books?.cards == null || on.has(`days:${one.place}`)) continue;
+        try {
+          const place = await places.open(one);
+          if (place?.cards == null || place.currency === null) continue;
+          const { cards } = place;
+          const clock = { timezone: place.timezone, ends };
+          const to = dayAt(now(), clock);
+          const span = { from: `${to.slice(0, 8)}01`, to };
+          const tables = createTables(meta, place, clock);
+          const rows = (await tables.within(cards.ledger, cards.at, span, [cards.amount, cards.card, cards.source, cards.way?.column])).filter((row) => {
+            const way = wayOfCard(place, row);
+            // Put right, or ended: no card was sold.
+            return way === 'unknown' || (typeof way === 'object' && way.is === 'money');
+          });
+          const tried = await sampleCards(place, tables, rows);
+          let [count, total] = [0, 0];
+          for (const row of rows) {
+            const amount = minorOf(row[cards.amount], currencyScale(place.currency));
+            if (amount <= 0 || tried.has(String(row[cards.card])) || (await tables.isSample(cards.ledger, row))) continue;
+            count += 1;
+            total += amount;
+          }
+          if (count > 0) out.push({ place: place.place, app: place.appName, ...span, count, sums: [{ currency: place.currency, total }] });
+        } catch {
+          // One that cannot be read now keeps the page from nobody. The collector tells of it where it lasts.
+        }
+      }
+      return out;
     },
 
     async unsettled(channel, day) {

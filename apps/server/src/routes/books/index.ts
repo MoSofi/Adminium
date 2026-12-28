@@ -75,8 +75,10 @@ const stateReply = z.object({
       lookedAt: z.number().nullable(),
       /** The last comparison of a whole month that is over, as it was then: `at` says when. Null: none since something was changed here. */
       compared: z
-        .object({ from: z.string(), to: z.string(), at: z.number(), equal: z.boolean(), say: z.string(), counts: z.object({ differ: z.number(), waiting: z.number(), apart: z.number(), tried: z.number(), open: z.number(), seen: z.number(), undated: z.number() }) })
+        .object({ from: z.string(), to: z.string(), at: z.number(), equal: z.boolean(), say: z.string(), counts: z.object({ differ: z.number(), waiting: z.number(), apart: z.number(), tried: z.number(), open: z.number(), unentered: z.number(), seen: z.number(), undated: z.number() }) })
         .nullable(),
+      /** Gift cards sold on an add-on's own page this month that nobody sends, each with its sentence. Empty: there are none. */
+      cardsNotSent: z.array(z.object({ place: z.string(), app: z.string(), from: z.string(), to: z.string(), count: z.number(), sums: z.array(z.object({ currency: z.string(), decimals: z.number(), total: z.number() })), say: z.string() })),
       /** So many of `needs-you` are looked at again right now: what they waited for was seen to. */
       lookingAgain: z.number(),
       /** Whether somebody has said that the adviser looked at the accounts as they are now, who and when. Null: no file is made here that asks for it. */
@@ -195,6 +197,8 @@ const entryReply = z.object({
   rows: z.array(row.extend({ aspect: z.string(), /** Its order or invoice by number, never a person's name. */ label: z.string().nullable(), /** What it gave: sales by line, and money by `m.` and its way. */ figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])) })),
   /** Whatever state it is in. `of`: as it would go now, or as it was written down. An account is null where nothing is matched, or was not yet when it went. */
   sides: z.object({ of: z.enum(['now', 'written']), decimals: z.number(), ...sideLines }).nullable(),
+  /** Orders of this day of which not all money was ever entered: how much of each is in no entry. Whatever state it is in, as things are now. */
+  unentered: z.array(row.extend({ label: z.string(), currency: z.string(), decimals: z.number(), total: z.number() })),
   /** What happened, the oldest first. */
   events: z.array(z.object({ what: z.enum(['written-down', 'approved', 'asked', 'sent', 'looked-at', 'changed', 'seen', 'left-out']), at: z.number(), by: z.string().nullable() })),
   /** What would go right now. Null: nothing can be decided about it any more. */
@@ -240,7 +244,7 @@ const seenOut = provedRow.extend({ id: z.string(), by: z.string(), at: z.number(
 const PROOF_PAGE = 100;
 const page = z.coerce.number().int().min(1).max(100_000).default(1);
 const wholeOut = z.object({ count: z.number(), sums: z.array(z.object({ currency: z.string(), figures: figuresOut })) });
-const PROOF_LISTS = ['differ', 'waiting', 'apart', 'tried', 'open', 'seen', 'real'] as const;
+const PROOF_LISTS = ['differ', 'waiting', 'apart', 'tried', 'open', 'unentered', 'seen', 'real'] as const;
 const proofOut = z.object({
   place: z.string(),
   app: z.string(),
@@ -248,9 +252,22 @@ const proofOut = z.object({
   currency: z.string().nullable(),
   orders: z.number(),
   equal: z.boolean(),
-  ...{ differ: z.array(provedRow), waiting: z.array(provedRow), apart: z.array(provedRow), tried: z.array(provedRow), open: z.array(provedRow), seen: z.array(seenOut), real: z.array(seenOut) },
+  ...{ differ: z.array(provedRow), waiting: z.array(provedRow), apart: z.array(provedRow), tried: z.array(provedRow), open: z.array(provedRow), /** Sold, and not all of its money was ever entered: the figures are what is in no entry. */ unentered: z.array(provedRow), seen: z.array(seenOut), real: z.array(seenOut) },
   /** Each list as a whole, whatever page of it is here. */
-  whole: z.object({ differ: wholeOut, waiting: wholeOut, apart: wholeOut, tried: wholeOut, open: wholeOut, seen: wholeOut, real: wholeOut }),
+  whole: z.object({ differ: wholeOut, waiting: wholeOut, apart: wholeOut, tried: wholeOut, open: wholeOut, unentered: wholeOut, seen: wholeOut, real: wholeOut }),
+  /** What is left on gift cards, against what the books owe on them, on the evening of `day`. Null: they are not this app's. */
+  cards: z
+    .object({
+      day: z.string(),
+      decimals: z.number(),
+      start: z.number(),
+      startWritten: z.number().nullable(),
+      left: z.number(),
+      differs: z.number(),
+      apps: z.array(z.object({ app: z.string(), /** Its days go to the books. */ on: z.boolean(), /** What it did to the cards since the first day, and what of that is in the books. */ cards: z.number(), booked: z.number(), waiting: z.number(), leftOut: z.number(), byHand: z.number(), differs: z.number() })),
+      say: z.string(),
+    })
+    .nullable(),
 });
 const undatedOut = z.object({ place: z.string(), app: z.string(), of: z.enum(['days', 'invoices']), rows: z.array(provedRow), seen: z.array(seenOut), real: z.array(seenOut), whole: z.object({ rows: wholeOut, seen: wholeOut, real: wholeOut }), /** There are more than these: they are the newest. */ more: z.boolean() });
 
@@ -329,6 +346,7 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
           ...company,
           holdSay: hold === null ? null : words.hold(hold, company.name, company.holdAbout),
           compared: compared === null ? null : { from: compared.from, to: compared.to, at: compared.at, equal: compared.equal, counts: compared.counts, say: comparison(compared, words) },
+          cardsNotSent: company.cardsNotSent.map((one) => ({ ...one, sums: one.sums.map((sum) => ({ ...sum, decimals: currencyScale(sum.currency) })), say: words.cardsNotSent(one) })),
         },
       };
     });
@@ -453,14 +471,14 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
         schema: {
           params: byId,
           querystring: z.object({ /** Were this the first day. */ startDay: day.optional() }),
-          response: { 200: z.object({ apps: z.array(z.object({ place: z.string(), app: z.string(), /** The evening before the first day. */ day: z.string(), currency: z.string(), decimals: z.number(), /** How many orders were open. */ orders: z.number(), total: z.number(), /** The entry it is written down in. Null: worked out as things are now. */ entry: z.string().nullable(), ...sideLines })) }) },
+          response: { 200: z.object({ apps: z.array(z.object({ place: z.string(), app: z.string(), /** The evening before the first day. */ day: z.string(), currency: z.string(), decimals: z.number(), /** How many orders were open. */ orders: z.number(), /** How many gift cards had something left on them, where an add-on sells them itself. */ cards: z.number(), total: z.number(), /** The entry it is written down in. Null: worked out as things are now. */ entry: z.string().nullable(), ...sideLines })) }) },
         },
       },
       async (request) => {
         await reader(request);
         const words = await wordsOf(request);
         const found = await desk.openings(request.params.id, request.query.startDay).catch(asRefusal(request));
-        return { apps: found.map(({ place, app: name, day: evening, currency, decimals, orders, total, entry, ...sides }) => ({ place, app: name, day: evening, currency, decimals, orders, total, entry, ...named(sides, words) })) };
+        return { apps: found.map(({ place, app: name, day: evening, currency, decimals, orders, cards, total, entry, ...sides }) => ({ place, app: name, day: evening, currency, decimals, orders, cards: cards ?? 0, total, entry, ...named(sides, words) })) };
       },
     );
 
@@ -490,7 +508,8 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
         const sum = comparedOf(found);
         const apps = found.apps.map((one) => ({
           ...one,
-          ...{ differ: pageOf(one.differ, at, words), waiting: pageOf(one.waiting, at, words), apart: pageOf(one.apart, at, words), tried: pageOf(one.tried, at, words), open: pageOf(one.open, at, words), seen: seenPage(one.seen, at, words), real: seenPage(one.real, at, words) },
+          cards: one.cards === null ? null : { ...one.cards, apps: [...one.cards.apps], decimals: currencyScale(one.currency!), say: words.cards(one.cards, one.currency!) },
+          ...{ differ: pageOf(one.differ, at, words), waiting: pageOf(one.waiting, at, words), apart: pageOf(one.apart, at, words), tried: pageOf(one.tried, at, words), open: pageOf(one.open, at, words), unentered: pageOf(one.unentered, at, words), seen: seenPage(one.seen, at, words), real: seenPage(one.real, at, words) },
           whole: Object.fromEntries(PROOF_LISTS.map((list) => [list, wholeOf(one[list])])) as z.infer<typeof proofOut>['whole'],
         }));
         return { equal: sum.equal, say: comparison(sum, words), apps, undated: { count: sum.counts.undated, seen: found.undated.reduce((all, one) => all + one.seen.length, 0), more: sum.more } };
@@ -574,10 +593,10 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
 
     app.get('/books/entries/:id', { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ asDay: day.optional() }), response: { 200: entryReply } } }, async (request) => {
       await reader(request);
-      const { send, approvedBy, settledBy, now, rows, sides, events } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
+      const { send, approvedBy, settledBy, now, rows, sides, unentered, events } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
       const words = await wordsOf(request);
       const [one] = await shown(request, [send], words);
-      const entry = { entry: one!, approvedBy, settledBy, rows, sides: sides === null ? null : { of: sides.of, decimals: sides.decimals, ...named(sides, words) }, events };
+      const entry = { entry: one!, approvedBy, settledBy, rows, sides: sides === null ? null : { of: sides.of, decimals: sides.decimals, ...named(sides, words) }, unentered: unentered.map((of) => ({ ...of, decimals: currencyScale(of.currency) })), events };
       if (now === null) return { ...entry, now };
       if (now.ok) {
         const doc = now.document;

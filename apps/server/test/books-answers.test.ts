@@ -63,7 +63,7 @@ for (const [dialect, available] of LEGS) {
 
     it('shows what was open before the first switch is on, and before another first day', async () => {
       // Every app says it, also that nothing was open.
-      const none = [{ place: shop.place, app: 'Seller', day: '2026-03-01', currency: 'EUR', decimals: 2, orders: 0, total: 0, entry: null, lines: [], money: [] }];
+      const none = [{ place: shop.place, app: 'Seller', day: '2026-03-01', currency: 'EUR', decimals: 2, orders: 0, cards: 0, total: 0, entry: null, lines: [], money: [] }];
       expect(await opening()).toEqual({ apps: none });
       const early = await shop.put('tickets', { number: 'E1', status: 'open', books_rate: '19', net: '100.00', tax: '19.00', total: '119.00' });
       await shop.put('till_payments', { order_id: early, method: 'card', amount: '20.00', took: '20.00', paid_at: '2026-02-27T10:00:00.000Z' });
@@ -238,7 +238,7 @@ for (const [dialect, available] of LEGS) {
         expect(await kept()).toBeNull();
         await shop.at('2026-04-01T10:00:00Z');
         const { say } = await proof('2026-03-01', '2026-03-31');
-        const march = { from: '2026-03-01', to: '2026-03-31', at: Date.now(), equal: true, say, counts: { differ: 0, waiting: 0, apart: 0, tried: 0, open: 0, seen: 0, undated: 0 } };
+        const march = { from: '2026-03-01', to: '2026-03-31', at: Date.now(), equal: true, say, counts: { differ: 0, waiting: 0, apart: 0, tried: 0, open: 0, unentered: 0, seen: 0, undated: 0 } };
         expect(await kept()).toEqual(march);
         // An older month does not take its place, and what is sold meanwhile leaves it as it was, at its time.
         await shop.at('2026-04-02T10:00:00Z');

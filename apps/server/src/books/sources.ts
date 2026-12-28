@@ -53,6 +53,8 @@ export interface BooksOpening extends AppSides {
   day: string;
   currency: string;
   orders: number;
+  /** How many gift cards had something left on them, where an add-on sells them itself. */
+  cards?: number;
   total: number;
   /** The entry it is written down in. Null: it is worked out from the rows as they are now. */
   entry: string | null;
@@ -91,8 +93,8 @@ export interface BooksQuestion {
   about: string | null;
   /** What holds until somebody answers. Null: nothing does. */
   start: string | null;
-  /** These switches stay off, by hand too, until the answer is this one. */
-  needed?: { answer: string; rules: readonly string[] };
+  /** These switches stay off, by hand too, until the answer is this one. Null: until there is one. */
+  needed?: { answer: string | null; rules: readonly string[] };
   /** Another answer changes what was only written down for this reason: it is collected anew. */
   redo?: string;
   words: { key: string; app: string | null };
@@ -111,12 +113,16 @@ export type BooksAnswers = ReadonlyMap<string, string>;
  *  - goes nowhere by itself: `corrections-off`, `row-gone`, `sample` (it went,
  *    and is sample data now), `too-old`, `changed`, `incomplete` (no date or no
  *    currency), `no-order`, `not-sent` (money for an invoice nobody sent),
- *    `other-currency`, `by-hand` (somebody saw to it, and it changed since);
+ *    `other-currency`, `by-hand` (somebody saw to it, and it changed since),
+ *    `no-way` (a gift card's row that says neither what was paid with nor whose
+ *    it is);
  *  - left out: `left-out` (by a person), `test-payment`;
  *  - `open`: sold, and not all of its money is here, or too much;
+ *  - `not-entered`: sold, and its money was never entered here, so that much of
+ *    the sale is not in the books, as the owner said it should be;
  *  - `real-sale`: in the books because somebody said so.
  */
-export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'incomplete', 'changed', 'no-order', 'not-sent', 'other-currency', 'by-hand', 'left-out', 'test-payment', 'open', 'real-sale'] as const;
+export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'incomplete', 'changed', 'no-order', 'not-sent', 'other-currency', 'by-hand', 'left-out', 'test-payment', 'open', 'no-way', 'not-entered', 'real-sale'] as const;
 export type BooksWhy = (typeof BOOKS_WHYS)[number];
 
 /** An order or an invoice the books and its rows do not agree about, with the figures it is about (lines of sales, and of money as `m.cash`). */
@@ -154,6 +160,31 @@ export interface BooksUndated {
   more: boolean;
 }
 
+/** What is left on gift cards against what is owed on them in the books, on the evening of `day`. Whole minor units. */
+export interface BooksCardsProof {
+  day: string;
+  /** Left on them on the evening before the first day, as the rows tell it now; and as it was written down then. */
+  start: number;
+  startWritten: number | null;
+  /** Left on them that evening. */
+  left: number;
+  /** Each app with a part in it: what it did to the cards since, and what of that the books hold. `on`: its days go there. */
+  apps: readonly { app: string; on: boolean; cards: number; booked: number; waiting: number; leftOut: number; byHand: number; differs: number }[];
+  /** What nobody booked, of the apps that are on: nought is how it should be. */
+  differs: number;
+}
+
+/** Gift cards an add-on sold that do not go to the books. */
+export interface CardsNotSent {
+  place: string;
+  app: string;
+  /** This month, up to today. */
+  from: string;
+  to: string;
+  count: number;
+  sums: readonly { currency: string; total: number }[];
+}
+
 /**
  * One app's rows of a time against what ARRIVED in the books. Whatever a row
  * says that they do not hold stands in one of these lists, with a reason.
@@ -177,6 +208,10 @@ export interface BooksProof {
   tried: readonly ProvedRow[];
   /** In the books, and yet not all of its money is here: or too much. */
   open: readonly ProvedRow[];
+  /** Sold, and not all of its money was ever entered here: what is missing is in no entry, as the owner said. No fault, and counted as none. */
+  unentered: readonly ProvedRow[];
+  /** What is left on gift cards, against the books. Null: they are not this app's. */
+  cards: BooksCardsProof | null;
   /** Somebody saw to it by hand, with these very figures. */
   seen: readonly SeenRow[];
   /** Only a test payment stands for its money, and it is in the books because somebody called it a real sale. */
@@ -199,6 +234,12 @@ export interface BooksSources {
   /** The source that one row of a day is, alone. Its document must hold that row, and the day's from then on must not. */
   apart?(channel: OutsideChannel, send: OutsideSend, row: SendRow): Promise<SourceRef | null>;
   changedHere?(channel: OutsideChannel, send: OutsideSend): Promise<boolean>;
+  /** Another answer is about to be kept: what the old one was goes on counting for what was before. */
+  answering?(channel: OutsideChannel, question: string, before: string): Promise<void>;
+  /** The orders of a day's entry of which not all money was ever entered here, and what of them is in no entry. */
+  unentered?(channel: OutsideChannel, send: OutsideSend): Promise<readonly (NamedRow & { currency: string; total: number })[]>;
+  /** Gift cards sold on an add-on's own page that nobody sends. */
+  cardsNotSent?(channel: OutsideChannel): Promise<readonly CardsNotSent[]>;
   /** The first day of a switch is another one: what was only written down is forgotten, and collected anew. False: something of it went, or a person has decided about it. */
   restart?(channel: OutsideChannel, rule: string): Promise<boolean>;
   /** Why this question cannot be answered anew any more. Null: it can. */

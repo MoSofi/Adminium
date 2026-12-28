@@ -551,7 +551,7 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
   async function proof(channel: OutsideChannel, place: AppPlace, asked: Span, answers: BooksAnswers, only?: ReadonlySet<string>): Promise<BooksProof> {
     const entry = place.invoices!;
     const lists = noLists();
-    const out = { place: place.place, app: place.appName, of: 'invoices' as const, currency: place.currency };
+    const out = { place: place.place, app: place.appName, of: 'invoices' as const, currency: place.currency, cards: null };
     const start = await startOfRule(channel);
     const span = { from: asked.from < start ? start : asked.from, to: asked.to };
     if (span.to < span.from) return { ...out, orders: 0, equal: true, ...lists };

@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { bookDay, type BookedFigures, type DayBooked, type DayRules, type DrawerState, type FamilyState } from '../src/books/takings/day.js';
-import type { Family, FigureRules, OrderFigures, OrderPart, PaymentFigures, RefundFigures } from '../src/books/takings/figures.js';
+import { bookDay, type BookedFigures, type CountedState, type DayBooked, type DayRules, type FamilyState } from '../src/books/takings/day.js';
+import { drawerFigures, type Family, type FigureRules, type OrderFigures, type OrderPart, type PaymentFigures, type RefundFigures } from '../src/books/takings/figures.js';
 
 const split = (as: string, net: number, tax: number, rate = 19_000, place: string | null = null): OrderPart => ({ as, mode: 'split', net, tax, rate, place });
 const inside = (as: string, gross: number): OrderPart => ({ as, mode: 'inside', net: gross, tax: 0, rate: 0, place: null });
@@ -30,7 +30,7 @@ function ledger(rules: Partial<FigureRules> & { taxed?: boolean; corrections?: b
     day(day: string, families: readonly Family[], more: { drawers?: { key: string; over: number }[]; noted?: boolean } = {}): DayBooked {
       const keys = (family: Family) => new Set([family.order.key, ...family.payments.map((one) => one.key), ...family.refunds.map((one) => one.key)]);
       const states = families.map((family): FamilyState => ({ key: family.order.key, family, rules: figureRules, booked: booked.filter((one) => keys(family).has(one.key)), own: [], noted: more.noted ?? true, taxed: rules.taxed ?? false }));
-      const drawers = (more.drawers ?? []).map((one): DrawerState => ({ key: one.key, day, over: one.over, booked: [], own: [], noted: true }));
+      const drawers = (more.drawers ?? []).map((one): CountedState => ({ row: 'drawer', key: one.key, day, says: drawerFigures(one.over), booked: [], own: [], noted: true }));
       const dayRules: DayRules = { day, startDay: '2026-01-01', corrections: rules.corrections ?? true, closed: false };
       const done = bookDay(states, drawers, dayRules);
       booked.push(...done.parts);

@@ -889,6 +889,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // `books/takings/` reads them: a day of an app's orders and the money of it, and its invoices one by one.
   'books',
   'addOn.shapes.books',
+  'books.cards',
+  'books.takings.unentered',
+  'books.takings.refunds.done',
   'roles.answersNote',
   'outbox.statusLinks',
   // …sent without it where nobody could open it.

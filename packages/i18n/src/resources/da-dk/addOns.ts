@@ -204,7 +204,9 @@ export default {
       "notSent": "Fakturaen er aldrig sendt. Send den, eller tag betalingen af den.",
       "otherCurrency": "Det står i regnskabet i en anden valuta end her. Ret det i hånden i regnskabet, og sig så her, at det er klaret.",
       "byHand": "Du skrev det i hånden ind i regnskabet, og det er ændret her siden. Sammenlign de to, og sig så her igen, at det er klaret.",
-      "realSale": "Der var kun en testbetaling for det. Det står i regnskabet, fordi nogen sagde, at det var et rigtigt salg."
+      "realSale": "Der var kun en testbetaling for det. Det står i regnskabet, fordi nogen sagde, at det var et rigtigt salg.",
+      "noWay": "Denne gavekortpostering siger ikke, hvordan der blev betalt, så den blev ikke sendt. Indtast den selv i regnskabet, og bekræft så her, at du har taget dig af den.",
+      "notEntered": "Ikke alle pengene for den blev indtastet i appen. Den del af salget står ikke i regnskabet, sådan som du har valgt."
     },
     "leftOut": {
       "gone": "Det blev taget tilbage i appen, før det blev sendt. Der er intet at gøre.",
@@ -230,7 +232,8 @@ export default {
       "transfer": "Bankoverførsel",
       "online": "Onlinebetalinger",
       "exempt": "Momsfrit salg",
-      "reverseCharge": "Omvendt betalingspligt"
+      "reverseCharge": "Omvendt betalingspligt",
+      "cardsOther": "Gavekort rettet eller afsluttet"
     },
     "customer": {
       "name": "navn",
@@ -244,7 +247,10 @@ export default {
       "equalSeen": "{count, plural, one {Ens. En linje af det blev klaret i hånden.} other {Ens. # linjer af det blev klaret i hånden.}}",
       "differs": "Ikke ens endnu. Listerne siger, hvad der mangler, og hvad der så sker.",
       "undated": "{count, plural, one {En linje har ingen dato. Den står ved siden af månederne.} other {# linjer har ingen dato. De står ved siden af månederne.}}",
-      "undatedMore": "Mere end {count} linjer har ingen dato. De nyeste af dem står ved siden af månederne."
+      "undatedMore": "Mere end {count} linjer har ingen dato. De nyeste af dem står ved siden af månederne.",
+      "cardsNotSent": "Gavekort solgt i {app} bliver ikke sendt: {count} i denne måned, {sum}. Indtast dem selv i regnskabet.",
+      "cardsEqual": "Gavekortene stemmer: regnskabet skylder lige så meget på dem, som der er tilbage.",
+      "cardsDiffer": "Gavekortene og regnskabet stemmer ikke endnu: {sum} i forskel, i {apps}. Sammenlign kortenes historik med posteringerne for disse dage."
     }
   },
   "dataKit": {

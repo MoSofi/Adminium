@@ -42,7 +42,8 @@ An app whose invoices are built on an add-on's shape says nothing for them: [the
 | `money` | Only where the payable does not say enough: `amount`, `tips` and `less` (money given back that a payment keeps as a figure) of the payment, `tipNow` of the order, `minus` for payment rows that are money given back, and `undone` for payments that went back by themselves. |
 | `paid` | The order's own sum of its payments, and whether money given back is still in it (`left-in`) or not (`taken-off`). It is checked against the payment rows. |
 | `rest` | Money taken with no payment row: its `amount`, the `way` it was paid, and `at`. |
-| `refunds` | Needed where the payable's refunds are rows. `at` is when one was made; `way` how it was given back. |
+| `refunds` | Needed where the payable's refunds are rows. `at` is when one was made; `way` how it was given back. `done` (needs 0.4.23) is when the money of one that was only asked for went: it is booked on that day, and on `at` where `done` is empty. |
+| `unentered` | `"ask"`, where a business may not enter every payment here (needs 0.4.23; not with `sold.at` as `"paid"`). The owner is asked before the first day goes. On a no, a sale is booked only as far as its money was entered, on the day it was, and the rest is named beside the month. |
 | `drawers` | Cash counted less cash expected, of a drawer or shift that is closed. |
 
 **A part says its tax in one of three ways.** `net` with its own `tax` and `rate` columns: the rate is read, never worked
@@ -67,26 +68,3 @@ save as the rest, and give older rows theirs in an update of the app.
 
 **What a person sees to by hand** (a change while corrections are off, a deleted sale, a row too far back) is closed with
 their name, the moment and a note. It counts as entered: it never goes by itself later, and only what changes after it does.
-
-### Books in a shape
-
-An add-on says it once for every app built on its shape, as `books` beside the shape's `parts`. Every column is one of a
-part of the shape. Such an invoice goes to the books by itself, with its payments, its credit notes and whom it is for.
-The customer comes from the `customerName`, `customerLines`, `customerEmail` and `customerTaxNumber` the app maps for its
-invoice document.
-
-```json
-"books": {
-  "document": {
-    "number": "number", "day": "issued_on", "due": "due_on", "currency": "currency",
-    "when": { "column": "status", "in": ["sent"] }, "void": { "column": "status", "in": ["void"] },
-    "net": "net", "tax": "tax", "total": "total",
-    "lines": { "part": "lines", "net": "net", "tax": "tax", "rate": "tax_rate" }
-  },
-  "payments": { "part": "payments", "day": "paid_on", "amount": "amount", "method": "method", "unless": "voided" },
-  "credits": { "part": "credits", "number": "number", "day": "issued_on", "amount": "amount" }
-}
-```
-
-`document` has one `rate`, or `lines` with a rate each. `note` and a line's `exempt` say why there is no tax. An add-on
-that says `books` in a shape needs Adminium 0.4.22 too.

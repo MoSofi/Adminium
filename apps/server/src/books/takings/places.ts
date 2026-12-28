@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
- * The installed apps that say what they have for the books, each with its
+ * The installed apps, and the add-ons that sell, that say what they have for the books, each with its
  * tables as they stand in its database. Asked before every single create, so
  * a manifest is read once for as long as it stays the same one.
  */
 import { createHash } from 'node:crypto';
 
-import { booksPayable, booksSchema, shapeBooksSchema, type BooksTakings, type SavedPayable, type ShapeBooks } from '@adminium/manifest';
+import { booksPayable, booksSchema, shapeBooksSchema, type BooksCards, type BooksTakings, type SavedPayable, type ShapeBooks } from '@adminium/manifest';
 import { appTablesRepo, connectionTenantConfig, manifestsRepo, realTableOf, type AppTableRecord, type CredentialCrypto, type MetaDb } from '@adminium/meta';
 import type { Dialect } from '@adminium/engine';
 import type { Kysely } from 'kysely';
@@ -43,6 +43,8 @@ export interface TakingsEntry {
     amount: string;
     state: string;
     at: string;
+    /** When the money of one that was only asked for went. */
+    done: string | null;
     way: string | null;
     /** The refund's own link to its order, where it has exactly one. */
     order: string | null;
@@ -60,8 +62,23 @@ export interface InvoicesEntry {
   party: Readonly<Record<string, { via: string | null; table: ResolvedTable; column: string }>> | null;
 }
 
+/** Gift cards an add-on sells on a page of its own. */
+export interface CardsEntry {
+  ledger: ResolvedTable;
+  amount: string;
+  at: string;
+  /** The table a row came from, as `<app>:<table>`. */
+  source: string | null;
+  /** Null: this version of the add-on does not say how its rows go to the books, so none does. */
+  way: BooksCards['way'] | null;
+  /** The ledger's link to its card. */
+  card: string;
+  cards: ResolvedTable;
+  balance: string;
+}
+
 export interface AppPlace {
-  /** The app and its database, in at most 40 signs: the same one for ever. */
+  /** The app (or an add-on that sells) and its database, in at most 40 signs: the same one for ever. */
   place: string;
   appKey: string;
   appName: string;
@@ -73,15 +90,20 @@ export interface AppPlace {
   dialect: Dialect;
   takings: readonly TakingsEntry[];
   drawers: readonly { id: string; table: ResolvedTable; amount: string; at: string }[];
+  cards: CardsEntry | null;
   invoices: InvoicesEntry | null;
   /** A table of the app by its name in the manifest. */
   tableOf(ref: string): ResolvedTable | null;
 }
 
+type SaidCards = Omit<BooksCards, 'way'> & { way: BooksCards['way'] | null };
+/** Offers sold gift cards before it could say so to the books. What it sold is told to the owner, and never booked. */
+const EARLIER_CARDS: Readonly<Record<string, SaidCards>> = { offers: { table: 'card_ledger', amount: 'amount', at: 'at', source: 'source_table', way: null, balances: { table: 'gift_cards', amount: 'balance' } } };
+
 /** What a manifest says of the books, without the rest of it. */
 interface Said {
   name: string;
-  books: { takings: readonly BooksTakings[]; drawers: readonly { table: string; amount: string; at: string }[] } | null;
+  books: { takings: readonly BooksTakings[]; drawers: readonly { table: string; amount: string; at: string }[]; cards: SaidCards | null } | null;
   payables: { payables: readonly SavedPayable[] };
   tables: readonly { ref: string; module?: string; columns: readonly { ref: string; type: string; references?: string }[] }[];
   parties: readonly { table: string; mapping: Record<string, unknown> }[];
@@ -93,6 +115,9 @@ const hash = (text: string, length: number): string => createHash('sha256').upda
 
 /** The name of an app on a database. */
 export const placeOfApp = (appKey: string, connectionId: string): string => `${appKey.length <= 24 ? appKey : `${appKey.slice(0, 15)}-${hash(appKey, 8)}`}.${hash(connectionId, 8)}`;
+
+/** Whether an app's days go to the books: those of its orders, or of the gift cards an add-on sells. */
+export const hasDays = (place: Pick<AppPlace, 'takings' | 'cards'>): boolean => place.takings.length > 0 || (place.cards !== null && place.cards.way !== null);
 
 interface Doc {
   name?: unknown;
@@ -110,11 +135,20 @@ function saidBy(document: unknown): Said | null {
   const parties = (doc.documents ?? []).flatMap((one) => (one.addOn === 'invoices' && one.kind === 'invoice' && typeof one.table === 'string' && one.mapping !== undefined ? [{ table: one.table, mapping: one.mapping }] : []));
   return {
     name: typeof doc.name === 'string' ? doc.name : '',
-    books: books.success ? { takings: books.data.takings, drawers: books.data.drawers ?? [] } : null,
+    books: books.success ? { takings: books.data.takings ?? [], drawers: books.data.drawers ?? [], cards: null } : null,
     payables: { payables: (doc.payments?.payables ?? []) as readonly SavedPayable[] },
     tables: tables.map((table) => ({ ref: table.ref, ...(table.module === undefined ? {} : { module: table.module }), columns: table.columns.map((column) => ({ ref: column.ref, type: column.type, ...(column.references === undefined ? {} : { references: column.references }) })) })),
     parties,
   };
+}
+
+/** The same of an add-on: only the gift cards it sells itself. Null: it sells none. */
+function soldBy(key: string, document: unknown): Said | null {
+  const books = booksSchema.safeParse(((document ?? {}) as Doc).books);
+  const cards = (books.success ? books.data.cards : undefined) ?? EARLIER_CARDS[key];
+  const said = cards === undefined ? null : saidBy(document);
+  if (said === null || [cards!.table, cards!.balances.table].some((ref) => !said.tables.some((table) => table.ref === ref))) return null;
+  return { ...said, books: { takings: [], drawers: [], cards: cards! }, payables: { payables: [] }, parties: [] };
 }
 
 function shapesOf(document: unknown): Shapes {
@@ -135,7 +169,7 @@ export function createPlaces(deps: PlacesDeps) {
   const kept = new Map<string, { stamp: string; app: Said | null; shapes: Shapes }>();
 
   async function installs() {
-    const rows = await meta.db.selectFrom('adminium_manifests').select(['id', 'manifestKey', 'version', 'status', 'kind', 'connectionId', 'updatedAt']).where((eb) => eb.or([eb('kind', '=', 'app'), eb('manifestKey', '=', 'invoices')])).orderBy('id').execute();
+    const rows = await meta.db.selectFrom('adminium_manifests').select(['id', 'manifestKey', 'version', 'status', 'kind', 'connectionId', 'updatedAt']).where('kind', 'in', ['app', 'add-on']).orderBy('id').execute();
     const repo = manifestsRepo(meta, NO_SECRETS);
     for (const id of [...kept.keys()]) if (!rows.some((row) => row.id === id)) kept.delete(id);
     const out = [];
@@ -144,7 +178,7 @@ export function createPlaces(deps: PlacesDeps) {
       let one = kept.get(row.id);
       if (one?.stamp !== stamp) {
         const document = (await repo.findById(row.id))?.document;
-        one = { stamp, app: row.kind === 'app' ? saidBy(document) : null, shapes: row.kind === 'app' ? new Map() : shapesOf(document) };
+        one = { stamp, app: row.kind === 'app' ? saidBy(document) : soldBy(row.manifestKey, document), shapes: row.manifestKey === 'invoices' ? shapesOf(document) : new Map() };
         kept.set(row.id, one);
       }
       out.push({ ...row, ...one });
@@ -152,13 +186,13 @@ export function createPlaces(deps: PlacesDeps) {
     return out;
   }
 
-  /** Every running app, by what its manifest says: no database of an app is asked. */
+  /** Every running app, and every add-on that sells, by what its manifest says: no database of an app is asked. */
   async function names(): Promise<{ place: string; appKey: string; appName: string; connectionId: string; installId: string; said: Said; shapes: Shapes }[]> {
     const all = await installs();
     const shapes: Shapes = new Map(all.filter((one) => one.kind !== 'app' && one.status === 'installed').flatMap((one) => [...one.shapes]));
     return all.flatMap((one) => {
-      if (one.kind !== 'app' || one.status !== 'installed' || one.connectionId === null || one.app === null) return [];
-      return [{ place: placeOfApp(one.manifestKey, one.connectionId), appKey: one.manifestKey, appName: one.app.name === '' ? one.manifestKey : one.app.name, connectionId: one.connectionId, installId: one.id, said: one.app, shapes }];
+      if (one.status !== 'installed' || one.connectionId === null || one.app === null) return [];
+      return [{ place: placeOfApp(one.manifestKey, one.connectionId), appKey: one.manifestKey, appName: one.app.name === '' ? one.manifestKey : one.app.name, connectionId: one.connectionId, installId: one.id, said: one.app, shapes: one.kind === 'app' ? shapes : new Map() }];
     });
   }
 
@@ -201,7 +235,7 @@ export function createPlaces(deps: PlacesDeps) {
           refunds:
             rows === null || table === null || back?.at === undefined
               ? null
-              : { table, payment: rows.payment, amount: rows.amount, state: rows.state, at: back.at, way: back.way ?? null, order: own.length === 1 ? own[0]! : null, via: via === null ? null : { column: back.via!, table: via, parts: back.parts ?? {} } },
+              : { table, payment: rows.payment, amount: rows.amount, state: rows.state, at: back.at, done: back.done !== undefined && table.columns.has(back.done) ? back.done : null, way: back.way ?? null, order: own.length === 1 ? own[0]! : null, via: via === null ? null : { column: back.via!, table: via, parts: back.parts ?? {} } },
           currency: payable.currency,
         },
       ];
@@ -210,6 +244,14 @@ export function createPlaces(deps: PlacesDeps) {
       const table = tableOf(drawer.table);
       return table === null ? [] : [{ id: drawer.table, table, amount: drawer.amount, at: drawer.at }];
     });
+
+    const sold = said.books?.cards ?? null;
+    const [ledger, cardsLeft] = sold === null ? [null, null] : [tableOf(sold.table), tableOf(sold.balances.table)];
+    const card = sold === null ? undefined : links(sold.table, sold.balances.table)[0];
+    const cards: CardsEntry | null =
+      sold === null || ledger === null || cardsLeft === null || card === undefined || ledger.primaryKey.length !== 1 || cardsLeft.primaryKey.length !== 1
+        ? null
+        : { ledger, amount: sold.amount, at: sold.at, source: sold.source ?? null, way: sold.way, card, cards: cardsLeft, balance: sold.balances.amount };
 
     let invoices: InvoicesEntry | null = null;
     const document = resolved(invoiced);
@@ -232,10 +274,10 @@ export function createPlaces(deps: PlacesDeps) {
       }
       invoices = { word: shape, document, parts: siblings, party: party['customerName'] === undefined ? null : party };
     }
-    return { place: one.place, appKey: one.appKey, appName: one.appName, connectionId, timezone: tenant?.timezone ?? 'UTC', currency: tenant?.currency ?? null, db: db as Kysely<SourceDatabase>, dialect, takings, drawers, invoices, tableOf };
+    return { place: one.place, appKey: one.appKey, appName: one.appName, connectionId, timezone: tenant?.timezone ?? 'UTC', currency: tenant?.currency ?? null, db: db as Kysely<SourceDatabase>, dialect, takings, drawers, cards, invoices, tableOf };
   }
 
-  return { names, open, currencyOf: async (connectionId: string): Promise<string | null> => (await connectionTenantConfig(meta, connectionId))?.currency ?? null };
+  return { names, open, currencyOf: async (connectionId: string): Promise<string | null> => (await connectionTenantConfig(meta, connectionId))?.currency ?? null, timezoneOf: async (connectionId: string): Promise<string> => (await connectionTenantConfig(meta, connectionId))?.timezone ?? 'UTC' };
 }
 export type Places = ReturnType<typeof createPlaces>;
 

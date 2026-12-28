@@ -93,9 +93,11 @@ export interface FigureRules {
   cardsTax: 'used' | 'sold';
   /** The rate a line without one of its own is matched with, in thousandths of a percent. Null: not matched yet. */
   rateOf(line: string): number | null;
+  /** Not every payment is entered here: a sale counts only as far as its money was. */
+  asEntered?: boolean;
 }
 
-export type RowKind = 'order' | 'payment' | 'refund' | 'moved' | 'drawer';
+export type RowKind = 'order' | 'payment' | 'refund' | 'moved' | 'drawer' | 'card';
 
 /**
  * `own`: it stands on `day`. `seen`: it has no day, and stands on the one it is
@@ -104,7 +106,8 @@ export type RowKind = 'order' | 'payment' | 'refund' | 'moved' | 'drawer';
 export interface FigureEvent {
   row: RowKind;
   key: string;
-  aspect: 'sale' | 'money' | 'drawer';
+  /** `share`: what one payment brings of a sale that counts only as far as it was paid. */
+  aspect: 'sale' | 'share' | 'money' | 'drawer' | 'card';
   when: 'own' | 'seen' | 'change';
   day: string | null;
   figures: Figures;
@@ -230,6 +233,33 @@ function shareOut(amount: number, weights: readonly number[], rooms: readonly nu
   return out;
 }
 
+/** So much of a sale of `whole` as `upTo` of its money pays for, split as the sale is. Cent for cent: all of the money gives all of the sale. */
+function partOf(sale: readonly Share[], upTo: number, whole: number): { gross: number; tax: number }[] {
+  let [seen, given] = [0, 0];
+  return sale.map((one) => {
+    seen += one.gross;
+    const to = share(upTo, seen, whole);
+    const gross = to - given;
+    given = to;
+    return { gross, tax: one.gross === 0 ? 0 : share(one.tax, gross, one.gross) };
+  });
+}
+
+/** What of an order's money was ever entered here, whatever went back since. */
+const enteredOf = ({ order, payments }: Family): number => payments.reduce((sum, one) => sum + (one.minus || one.undone ? 0 : one.amount), 0) + (order.rest?.amount ?? 0);
+
+/** What of a sale is not in the books, for its money was never entered. Empty: nothing. */
+export function notEntered(family: Family, rules: FigureRules): Figures {
+  const { order } = family;
+  const left = order.is === 'sold' && rules.asEntered === true ? order.total - Math.max(0, enteredOf(family)) : 0;
+  if (left <= 0) return {};
+  const sale = sharesOf(order, rules, {});
+  const parts = partOf(sale, order.total - left, order.total);
+  const out: Figures = {};
+  sale.forEach((one, i) => add(out, one.line, one.gross - one.tax - (parts[i]!.gross - parts[i]!.tax), one.tax - parts[i]!.tax));
+  return tidy(out);
+}
+
 /** Every event of one order. */
 export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   const { order, payments, refunds } = family;
@@ -276,7 +306,22 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
 
   // What the sale is. Money kept without one is income at the order's own rate.
   let sale: Share[] = [];
-  if (order.is === 'sold') sale = shares;
+  /** What each payment brings of a sale that counts only as far as it was paid; and the money taken with no payment, under ''. */
+  const brings = new Map<string, Figures>();
+  if (order.is === 'sold' && rules.asEntered === true && order.total > 0) {
+    let [money, before] = [0, shares.map(() => ({ gross: 0, tax: 0 }))];
+    const next = (key: string, amount: number): void => {
+      money += amount;
+      const now = partOf(shares, Math.min(Math.max(money, 0), order.total), order.total);
+      const figures: Figures = {};
+      shares.forEach((one, i) => add(figures, one.line, now[i]!.gross - now[i]!.tax - (before[i]!.gross - before[i]!.tax), now[i]!.tax - before[i]!.tax));
+      brings.set(key, tidy({ ...figures, ...rates }));
+      before = now;
+    };
+    for (const one of taken) if (!one.undone) next(one.key, one.amount);
+    if (order.rest !== null) next('', order.rest.amount);
+    sale = shares.map((one, i) => ({ ...one, ...before[i]! }));
+  } else if (order.is === 'sold') sale = shares;
   else if (order.is === 'kept') {
     const kept = taken.reduce((sum, one) => sum + (one.undone ? 0 : one.amount), 0) + (order.rest?.amount ?? 0);
     const as = shares.find((one) => one.as === 'sales') ?? shares.find((one) => one.as !== 'cards');
@@ -284,8 +329,9 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   }
   if (order.is !== 'none') {
     const figures: Figures = {};
-    for (const one of sale) add(figures, one.line, one.gross - one.tax, one.tax);
-    out.push({ row: 'order', key: order.key, aspect: 'sale', when: order.is === 'sold' && order.soldDay !== null ? 'own' : 'seen', day: order.is === 'sold' ? order.soldDay : null, figures: tidy({ ...figures, ...rates }) });
+    const asEntered = order.is === 'sold' && rules.asEntered === true && order.total > 0;
+    if (!asEntered) for (const one of sale) add(figures, one.line, one.gross - one.tax, one.tax);
+    out.push({ row: 'order', key: order.key, aspect: 'sale', when: order.is === 'sold' && order.soldDay !== null ? 'own' : 'seen', day: order.is === 'sold' ? order.soldDay : null, figures: asEntered ? (brings.get('') ?? {}) : tidy({ ...figures, ...rates }) });
   }
 
   // What came back, in the order it did: each part gives back no more than it had, and the last one all that is left.
@@ -337,9 +383,34 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   }
   // Money given back that is only a figure on its payment: nobody knows the day.
   if (order.is !== 'none') {
-    for (const one of taken) out.push({ row: 'payment', key: one.key, aspect: 'sale', ...later(one.day), figures: one.undated === 0 || one.undone ? {} : giveBack(one.undated, { tax: null, only: null, weights: null }, `less:${one.key}`) });
+    for (const one of taken) {
+      const share = brings.get(one.key);
+      if (share !== undefined) out.push({ row: 'payment', key: one.key, aspect: 'share', ...later(one.day), figures: share });
+      out.push({ row: 'payment', key: one.key, aspect: 'sale', ...later(one.day), figures: one.undated === 0 || one.undone ? {} : giveBack(one.undated, { tax: null, only: null, weights: null }, `less:${one.key}`) });
+    }
   }
   return out;
+}
+
+/** What of a ledger of gift cards goes to the books: the way its money came, or no money at all. */
+export type CardWay = { is: 'money'; line: string } | { is: 'other' };
+/**
+ * What is owed on gift cards grows, or shrinks, by `amount`: against the money
+ * that came for it, or against one line for corrections and cards that ended.
+ * Where the tax of a card is due when it is sold, both sides carry it.
+ */
+export function cardFigures(amount: number, way: CardWay, rules: FigureRules): Figures {
+  const rate = rules.cardsTax === 'sold' ? (rules.rateOf('cards') ?? 0) : null;
+  const tax = rate === null ? 0 : taxInside(amount, rate);
+  const out: Figures = { cards: [amount - tax, tax], ...(rate === null ? {} : { 'r.cards': rate }) };
+  if (way.is === 'money') pay(out, way.line, amount);
+  else add(out, 'cards-other', -(amount - tax), -tax);
+  return tidy(out);
+}
+/** What these figures do to what is owed on cards. */
+export function onCards(figures: Figures): number {
+  const [line, used] = [figures['cards'], figures['m.cards']];
+  return (Array.isArray(line) ? line[0] + line[1] : 0) - (typeof used === 'number' ? used : 0);
 }
 
 /** Cash counted less cash expected. */

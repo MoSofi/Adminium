@@ -207,6 +207,10 @@
     "status": "mt",
     "srcHash": "b65882d35eb5"
   },
+  "addOns.books.line.cardsOther": {
+    "status": "mt",
+    "srcHash": "0c17bcfb1586"
+  },
   "addOns.books.line.cash": {
     "status": "mt",
     "srcHash": "758ec54e430e"
@@ -386,6 +390,18 @@
   "addOns.books.notice.unsureTitle": {
     "status": "mt",
     "srcHash": "af2834c3789a"
+  },
+  "addOns.books.proof.cardsDiffer": {
+    "status": "mt",
+    "srcHash": "d02495ac602b"
+  },
+  "addOns.books.proof.cardsEqual": {
+    "status": "mt",
+    "srcHash": "54c01ecbd185"
+  },
+  "addOns.books.proof.cardsNotSent": {
+    "status": "mt",
+    "srcHash": "e1310c8ac0f9"
   },
   "addOns.books.proof.differs": {
     "status": "mt",
@@ -682,6 +698,14 @@
   "addOns.books.why.noOrder": {
     "status": "mt",
     "srcHash": "79edc1f8fdb2"
+  },
+  "addOns.books.why.noWay": {
+    "status": "mt",
+    "srcHash": "7c6cf4bbda1e"
+  },
+  "addOns.books.why.notEntered": {
+    "status": "mt",
+    "srcHash": "bc8ed9d7e4b5"
   },
   "addOns.books.why.notSent": {
     "status": "mt",

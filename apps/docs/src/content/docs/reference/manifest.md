@@ -6332,7 +6332,8 @@ An app whose invoices are built on an add-on's shape says nothing for them: [the
 | `money` | Only where the payable does not say enough: `amount`, `tips` and `less` (money given back that a payment keeps as a figure) of the payment, `tipNow` of the order, `minus` for payment rows that are money given back, and `undone` for payments that went back by themselves. |
 | `paid` | The order's own sum of its payments, and whether money given back is still in it (`left-in`) or not (`taken-off`). It is checked against the payment rows. |
 | `rest` | Money taken with no payment row: its `amount`, the `way` it was paid, and `at`. |
-| `refunds` | Needed where the payable's refunds are rows. `at` is when one was made; `way` how it was given back. |
+| `refunds` | Needed where the payable's refunds are rows. `at` is when one was made; `way` how it was given back. `done` (needs 0.4.23) is when the money of one that was only asked for went: it is booked on that day, and on `at` where `done` is empty. |
+| `unentered` | `"ask"`, where a business may not enter every payment here (needs 0.4.23; not with `sold.at` as `"paid"`). The owner is asked before the first day goes. On a no, a sale is booked only as far as its money was entered, on the day it was, and the rest is named beside the month. |
 | `drawers` | Cash counted less cash expected, of a drawer or shift that is closed. |
 
 **A part says its tax in one of three ways.** `net` with its own `tax` and `rate` columns: the rate is read, never worked
@@ -6357,6 +6358,30 @@ save as the rest, and give older rows theirs in an update of the app.
 
 **What a person sees to by hand** (a change while corrections are off, a deleted sale, a row too far back) is closed with
 their name, the moment and a note. It counts as entered: it never goes by itself later, and only what changes after it does.
+
+### Gift cards an add-on sells
+
+`takings` and `drawers` are an app's words. An add-on that sells gift cards on a page of its own says `books.cards`
+instead, and nothing else (needs Adminium 0.4.23): one entry a day, of its own.
+
+```json
+"books": {
+  "cards": {
+    "table": "card_ledger", "amount": "amount", "at": "at", "source": "source_table",
+    "way": { "column": "books_way", "money": ["cash", "card"], "other": ["corrected", "ended"], "elsewhere": ["app"] },
+    "balances": { "table": "gift_cards", "amount": "balance" }
+  }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `table`, `amount`, `at` | One row for each change of what is owed on cards: `amount` grows it or shrinks it. The table links to its card once. |
+| `way` | How a row's money came. Every state of `column` stands in one of the three lists: `money` (against that way of paying), `other` (no money: a correction, a card that ended; all of it goes to one line) and `elsewhere` (an app books it with its order). |
+| `source` | The column (`rules.tableRef`) that says which table a row came from. A row with no way that came from an app's table is that app's. |
+| `balances` | What is left on each card. It gives the sum owed at the start, and proves every month: the start and everything booked since must be what is left. |
+
+A row that says no way and comes from no app is named to the owner and never booked: nobody can tell where its money went.
 
 ### Books in a shape
 

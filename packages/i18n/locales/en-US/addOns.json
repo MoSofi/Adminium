@@ -194,7 +194,9 @@
       "notSent": "The invoice was never sent. Send it, or take the payment off it.",
       "otherCurrency": "It is in the books in another currency than it has here. Put it right in the books by hand, and then say here that you have seen to it.",
       "byHand": "You entered it in the books by hand, and it was changed here since. Compare the two, and then say here again that you have seen to it.",
-      "realSale": "Only a test payment was made for it. It is in the books because somebody said that it was a real sale."
+      "realSale": "Only a test payment was made for it. It is in the books because somebody said that it was a real sale.",
+      "noWay": "This gift card entry does not say how it was paid, so it was not sent. Enter it in the books by hand, and then say here that you have seen to it.",
+      "notEntered": "Not all of its money was entered in the app. That part of the sale is not in the books, as you said it should be."
     },
     "leftOut": {
       "gone": "It was taken back in the app before it went. There is nothing to do.",
@@ -220,7 +222,8 @@
       "transfer": "Bank transfer",
       "online": "Online payments",
       "exempt": "Tax-free sales",
-      "reverseCharge": "Reverse charge"
+      "reverseCharge": "Reverse charge",
+      "cardsOther": "Gift cards corrected or ended"
     },
     "customer": {
       "name": "name",
@@ -234,7 +237,10 @@
       "equalSeen": "{count, plural, one {Equal. One line of it was seen to by hand.} other {Equal. # lines of it were seen to by hand.}}",
       "differs": "Not equal yet. The lists say what is missing, and what comes next.",
       "undated": "{count, plural, one {One line has no date. It stands beside the months.} other {# lines have no date. They stand beside the months.}}",
-      "undatedMore": "More than {count} lines have no date. The newest of them stand beside the months."
+      "undatedMore": "More than {count} lines have no date. The newest of them stand beside the months.",
+      "cardsNotSent": "Cards sold in {app} are not sent: {count} this month, {sum}. Enter them in the books by hand.",
+      "cardsEqual": "The gift cards agree: the books owe as much on them as is left.",
+      "cardsDiffer": "The gift cards and the books do not agree yet: {sum} differs, in {apps}. Compare the history of the cards with the entries of these days."
     }
   },
   "dataKit": {

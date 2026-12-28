@@ -204,7 +204,9 @@ export default {
       "notSent": "Faktura nebyla nikdy odeslána. Odešlete ji, nebo z ní platbu odeberte.",
       "otherCurrency": "V účetnictví je to v jiné měně než tady. Opravte to v účetnictví ručně a pak zde řekněte, že je to vyřízené.",
       "byHand": "Zapsali jste to do účetnictví ručně a od té doby se to tady změnilo. Porovnejte obojí a pak zde znovu řekněte, že je to vyřízené.",
-      "realSale": "Byla za to jen zkušební platba. V účetnictví to je, protože někdo řekl, že to byl skutečný prodej."
+      "realSale": "Byla za to jen zkušební platba. V účetnictví to je, protože někdo řekl, že to byl skutečný prodej.",
+      "noWay": "U tohoto záznamu dárkové karty není uvedeno, jak se platilo, proto nebyl odeslán. Zapište ho do účetnictví ručně a pak zde potvrďte, že jste se o něj postarali.",
+      "notEntered": "V aplikaci nebyly zadány všechny peníze za tento prodej. Tato část prodeje v účetnictví není, jak jste zvolili."
     },
     "leftOut": {
       "gone": "V aplikaci se to vzalo zpět dřív, než to odešlo. Není co dělat.",
@@ -230,7 +232,8 @@ export default {
       "transfer": "Bankovní převod",
       "online": "Online platby",
       "exempt": "Prodej osvobozený od daně",
-      "reverseCharge": "Přenesení daňové povinnosti"
+      "reverseCharge": "Přenesení daňové povinnosti",
+      "cardsOther": "Opravené nebo ukončené dárkové karty"
     },
     "customer": {
       "name": "jméno",
@@ -244,7 +247,10 @@ export default {
       "equalSeen": "{count, plural, one {Shoduje se. Jeden řádek byl vyřízen ručně.} few {Shoduje se. # řádky byly vyřízeny ručně.} other {Shoduje se. # řádků bylo vyřízeno ručně.}}",
       "differs": "Zatím se neshoduje. Seznamy říkají, co chybí a co bude dál.",
       "undated": "{count, plural, one {Jeden řádek nemá datum. Stojí vedle měsíců.} few {# řádky nemají datum. Stojí vedle měsíců.} other {# řádků nemá datum. Stojí vedle měsíců.}}",
-      "undatedMore": "Více než {count} řádků nemá datum. Nejnovější z nich stojí vedle měsíců."
+      "undatedMore": "Více než {count} řádků nemá datum. Nejnovější z nich stojí vedle měsíců.",
+      "cardsNotSent": "Karty prodané v {app} se neodesílají: {count} tento měsíc, {sum}. Zapište je do účetnictví ručně.",
+      "cardsEqual": "Dárkové karty souhlasí: účetnictví na nich dluží tolik, kolik na nich zbývá.",
+      "cardsDiffer": "Dárkové karty a účetnictví se zatím neshodují: rozdíl {sum}, v {apps}. Porovnejte historii karet se záznamy z těchto dnů."
     }
   },
   "dataKit": {

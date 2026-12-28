@@ -194,7 +194,9 @@
       "notSent": "Die Rechnung wurde nie verschickt. Verschicken Sie sie, oder nehmen Sie die Zahlung davon weg.",
       "otherCurrency": "Es steht in der Buchhaltung in einer anderen Währung als hier. Berichtigen Sie es dort von Hand und sagen Sie dann hier, dass es erledigt ist.",
       "byHand": "Sie haben es von Hand in die Buchhaltung eingetragen, und seitdem wurde es hier geändert. Vergleichen Sie beides und sagen Sie dann hier noch einmal, dass es erledigt ist.",
-      "realSale": "Dafür gab es nur eine Testzahlung. Es steht in der Buchhaltung, weil jemand gesagt hat, dass es ein echter Verkauf war."
+      "realSale": "Dafür gab es nur eine Testzahlung. Es steht in der Buchhaltung, weil jemand gesagt hat, dass es ein echter Verkauf war.",
+      "noWay": "Bei dieser Gutscheinbuchung steht nicht, wie bezahlt wurde. Deshalb wurde sie nicht gesendet. Tragen Sie sie von Hand in die Bücher ein und bestätigen Sie hier, dass Sie sich darum gekümmert haben.",
+      "notEntered": "In der App wurde nicht das ganze Geld dafür eingetragen. Dieser Teil des Verkaufs steht nicht in den Büchern, so wie Sie es gewählt haben."
     },
     "leftOut": {
       "gone": "Es wurde in der App zurückgenommen, bevor es ging. Es ist nichts zu tun.",
@@ -220,7 +222,8 @@
       "transfer": "Überweisung",
       "online": "Online-Zahlungen",
       "exempt": "Steuerfreie Verkäufe",
-      "reverseCharge": "Umkehr der Steuerschuld"
+      "reverseCharge": "Umkehr der Steuerschuld",
+      "cardsOther": "Gutscheine berichtigt oder beendet"
     },
     "customer": {
       "name": "Name",
@@ -234,7 +237,10 @@
       "equalSeen": "{count, plural, one {Gleich. Eine Zeile davon wurde von Hand erledigt.} other {Gleich. # Zeilen davon wurden von Hand erledigt.}}",
       "differs": "Noch nicht gleich. Die Listen sagen, was fehlt und was als Nächstes kommt.",
       "undated": "{count, plural, one {Eine Zeile hat kein Datum. Sie steht neben den Monaten.} other {# Zeilen haben kein Datum. Sie stehen neben den Monaten.}}",
-      "undatedMore": "Mehr als {count} Zeilen haben kein Datum. Die neuesten davon stehen neben den Monaten."
+      "undatedMore": "Mehr als {count} Zeilen haben kein Datum. Die neuesten davon stehen neben den Monaten.",
+      "cardsNotSent": "In {app} verkaufte Gutscheine werden nicht gesendet: {count} in diesem Monat, {sum}. Tragen Sie sie von Hand in die Bücher ein.",
+      "cardsEqual": "Die Gutscheine stimmen: Die Bücher schulden darauf so viel, wie noch übrig ist.",
+      "cardsDiffer": "Die Gutscheine und die Bücher stimmen noch nicht überein: {sum} Unterschied, bei {apps}. Vergleichen Sie den Verlauf der Gutscheine mit den Einträgen dieser Tage."
     }
   },
   "dataKit": {

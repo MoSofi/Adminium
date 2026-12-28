@@ -22,7 +22,7 @@ import { INSTALL_ACCOUNT_TABLE, OUTSIDE_PERSON_HOLDS, booksRepo, usersRepo, type
 import { providersFor } from '../add-ons/runtime.js';
 import { OUTSIDE_TIMES, channelMarkOf, type NamedRow, type OutsideSends, type SendRow } from '../outside-sends/service.js';
 import { CUSTOMER_FIELDS, addOnOf, fieldsText, fileServiceOf, isFileLine, type BooksFiles, type FileWriterHere } from './file.js';
-import { BOOKS_CHANNEL, refusalOf, standingOf, type BooksWishes } from './kind.js';
+import { BOOKS_CHANNEL, isAnswered, refusalOf, standingOf, type BooksWishes } from './kind.js';
 import { booksProviderFor, companyOf, isDemoBooks, placeOf, serviceOfAccount, type BooksProviderDeps } from './provider.js';
 import { rowRef, type AppSides, type BooksLine, type BooksOpening, type BooksProof, type BooksSources, type BooksUndated, type NamedCustomer, type ProvedRow } from './sources.js';
 import { canBeSeenTo, lineOf } from './takings/seen.js';
@@ -125,7 +125,7 @@ export interface BooksCompared {
   equal: boolean;
   /** Every app's days are, whatever has no day. */
   same: boolean;
-  counts: Record<'differ' | 'waiting' | 'apart' | 'tried' | 'open' | 'seen' | 'undated', number>;
+  counts: Record<'differ' | 'waiting' | 'apart' | 'tried' | 'open' | 'unentered' | 'seen' | 'undated', number>;
   /** There is more without a day than was counted. */
   more: boolean;
 }
@@ -137,11 +137,16 @@ export function comparedOf(found: { apps: readonly BooksProof[]; undated: readon
   return {
     equal: same && undated === 0 && !more,
     same,
-    counts: { differ: sum((one) => one.differ), waiting: sum((one) => one.waiting), apart: sum((one) => one.apart), tried: sum((one) => one.tried), open: sum((one) => one.open), seen: sum((one) => one.seen) + found.undated.reduce((all, one) => all + one.seen.length, 0), undated },
+    counts: { differ: sum((one) => one.differ), waiting: sum((one) => one.waiting), apart: sum((one) => one.apart), tried: sum((one) => one.tried), open: sum((one) => one.open), unentered: sum((one) => one.unentered), seen: sum((one) => one.seen) + found.undated.reduce((all, one) => all + one.seen.length, 0), undated },
     more,
   };
 }
-const keptOf = (channel: OutsideChannel): BooksCompared | null => (channel.compared?.startsWith('{') === true ? (JSON.parse(channel.compared) as BooksCompared) : null);
+function keptOf(channel: OutsideChannel): BooksCompared | null {
+  if (channel.compared?.startsWith('{') !== true) return null;
+  const kept = JSON.parse(channel.compared) as BooksCompared;
+  // One kept before there was this list counted none.
+  return { ...kept, counts: { ...kept.counts, unentered: kept.counts.unentered ?? 0 } };
+}
 /** A month from its first day to its last. */
 const isWholeMonth = ({ from, to }: { from: string; to: string }): boolean => from.endsWith('-01') && to === isoDay(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)), 0));
 
@@ -328,7 +333,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const server = { address: here.origin, name: hostname() };
       const files = (await deps.files.all()).map(({ addOn, name, about }) => ({ key: addOn, name, company: about.company === null ? null : { id: about.company.id, name: about.company.name }, problems: about.problems, customer: about.customer }));
       if (channel === null) return { server, accounts, addOns, files, company: null };
-      const [standing, last, counts, changed, rules, questions, given] = await Promise.all([
+      const [standing, last, counts, changed, rules, questions, given, cardsNotSent] = await Promise.all([
         standingOf({ sources, wishes }, channel),
         repo.lastSent(channel.id),
         repo.counts(channel.id, NOT_LISTED),
@@ -336,6 +341,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
         sources.rules(channel),
         sources.questions(channel),
         store.answers(channel.id),
+        channel.state === 'open' ? sources.cardsNotSent?.(channel) : undefined,
       ]);
       const set = new Map((await store.rules(channel.id)).map((one) => [one.rule, one]));
       const agreed = await agreedOn(channel);
@@ -369,12 +375,14 @@ export function createBooksDesk(deps: BooksDeskDeps) {
           last: last === null ? null : { kind: last.kind, number: last.number, day: last.day, sentAt: last.sentAt },
           lookedAt: channel.lookedAt,
           compared: keptOf(channel),
+          /** Gift cards sold on an add-on's own page that nobody sends. */
+          cardsNotSent: cardsNotSent ?? [],
           counts: Object.fromEntries(BOOKS_LISTS.map((list) => [list, list === 'changed' ? changed : of(LIST_STATES[list])])) as Record<BooksList, number>,
           /** So many of those that need somebody are looked at again right now, for what they waited for was seen to. */
           lookingAgain: await sends.lookingAgain(channel),
           /** Whether the adviser looked at the accounts as they are now. Null: nobody asks for that here. */
           agreed: agreed === null ? null : { holds: agreed.holds, by: said?.setName ?? null, at: said?.setAt ?? null },
-          rules: rules.map(({ rule, words }) => ({ rule, words, gear: set.get(rule)?.gear ?? ('off' as const), sinceDay: set.get(rule)?.sinceDay ?? null, waits: standing.asks.filter((one) => one.needed?.rules.includes(rule) === true).map((one) => one.question), open: questions.filter((one) => one.needed?.rules.includes(rule) === true && standing.answers.get(one.question) !== one.needed.answer).map((one) => one.question) })),
+          rules: rules.map(({ rule, words }) => ({ rule, words, gear: set.get(rule)?.gear ?? ('off' as const), sinceDay: set.get(rule)?.sinceDay ?? null, waits: standing.asks.filter((one) => one.needed?.rules.includes(rule) === true).map((one) => one.question), open: questions.filter((one) => one.needed?.rules.includes(rule) === true && !isAnswered(one, standing.answers.get(one.question))).map((one) => one.question) })),
           questions: questions.map((one) => {
             const said = given.find((answer) => answer.question === one.question);
             const holds = said?.answer != null && said.about === one.about;
@@ -591,7 +599,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       if (sinceDay < channel.startDay) throw new BooksRefused('before-start', 'wrong', { day: channel.startDay });
       if (to.gear !== 'off') {
         const { answers } = await standingOf({ sources, wishes }, channel);
-        const open = (await sources.questions(channel)).filter((one) => one.needed?.rules.includes(to.rule) === true && answers.get(one.question) !== one.needed.answer);
+        const open = (await sources.questions(channel)).filter((one) => one.needed?.rules.includes(to.rule) === true && !isAnswered(one, answers.get(one.question)));
         if (open.length > 0) throw new BooksRefused('needs-answer', 'now', { questions: open.map((one) => one.question) });
       }
       if (before !== undefined && before.sinceDay !== sinceDay && sources.restart !== undefined) {
@@ -616,6 +624,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const before = (await standingOf({ sources, wishes }, channel)).answers.get(question.question);
       const refused = before === said.answer ? null : ((await sources.refuses?.(channel, question.question)) ?? null);
       if (refused !== null) throw new BooksRefused(refused, 'now');
+      if (before !== undefined && before !== said.answer) await sources.answering?.(channel, question.question, before);
       await store.setAnswer(channel.id, said, by, now());
       if (before !== said.answer && question.redo !== undefined) await repo.forgetWritten(channel.id, question.redo);
       await sends.nudge(channel.id);
@@ -748,10 +757,11 @@ export function createBooksDesk(deps: BooksDeskDeps) {
               ? { ok: false as const, why: 'stuck' as const, seen: seen.seen, about: drafted.about, code: drafted.code as string, part: drafted.part ?? null, ref: drafted.ref ?? null, rows: (drafted.rows ?? []) as readonly NamedRow[] }
               : { ok: false as const, why: drafted.why, seen: null };
       const shown = drafted !== null && (drafted.ok ? drafted.never === undefined : drafted.why === 'stuck') ? ((drafted as { shown?: unknown }).shown as AppSides | undefined) : undefined;
-      const [written, labels, matches] = await Promise.all([
+      const [written, labels, matches, unentered] = await Promise.all([
         shown === undefined ? sources.sides?.(channel, send).catch(() => null) : null,
         sources.labels?.(send, parts).catch(() => undefined),
         store.matches(channel.id),
+        sources.unentered?.(channel, send).catch(() => undefined),
       ]);
       const by = new Map(matches.map((one) => [one.line, one]));
       const both = shown ?? written ?? null;
@@ -780,7 +790,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       add('changed', send.driftAt);
       add('seen', send.driftSeenAt, send.driftSeenBy);
       if (send.state === 'left-out' && send.settledBy !== null) add('left-out', send.updatedAt, people.settledBy);
-      return { send, rows, sides, events: events.sort((a, b) => a.at - b.at), ...people, now: rightNow };
+      return { send, rows, sides, unentered: unentered ?? [], events: events.sort((a, b) => a.at - b.at), ...people, now: rightNow };
     },
 
     /** Yes, to what was seen. `asDay`: on that day instead, for an entry whose month is closed. Null: on its own again. */

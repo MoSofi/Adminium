@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: MIT
+/**
+ * Gift cards that an add-on sells on a page of its own: the entry of its day,
+ * what was left on the cards at the start, and what is left on them each month
+ * against what the books owe. A till spends the same cards beside it.
+ */
+import { BOOKS_CARDS_FLOOR } from '@adminium/manifest';
+import { snapshotsRepo } from '@adminium/meta';
+import { parseDatabaseModel } from '@adminium/engine';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { createAddOnStore, sha512Integrity } from '../src/add-ons/store.js';
+import { placeOfApp } from '../src/books/takings/places.js';
+import { addOnManifest } from './app-add-ons.helpers.js';
+import { packageTarball } from './app-bundle-helpers.js';
+import { openShop, type Shop } from './books-days.helpers.js';
+import { LEGS, type Dialect } from './whole-server.helpers.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).BOOKS_CARDS_FLOOR }));
+
+const WAYS = ['app', 'cash', 'card', 'other', 'corrected', 'ended', 'brought'];
+const WORD = {
+  cards: {
+    table: 'card_ledger',
+    amount: 'amount',
+    at: 'at',
+    source: 'source_table',
+    way: { column: 'books_way', money: ['cash', 'card'], other: ['other', 'corrected', 'ended'], elsewhere: ['app', 'brought'] },
+    balances: { table: 'gift_cards', amount: 'balance' },
+  },
+};
+const id = { ref: 'id', type: 'int', role: 'pk' };
+const money = (ref: string) => ({ ref, type: 'decimal', scale: 2, default: 0 });
+/** `said`: whether this version of it says anything to the books. */
+const COUNTER = (key: string, said: boolean) =>
+  addOnManifest(key, {
+    name: 'Counter',
+    categories: ['marketing'],
+    compatibility: { minAdminiumVersion: BOOKS_CARDS_FLOOR, requires: [] },
+    requiredSchema: {
+      prefixed: true,
+      tables: [
+        { ref: 'gift_cards', columns: [id, { ref: 'code', type: 'text', maxLength: 40, nullable: true }, money('balance')] },
+        {
+          ref: 'card_ledger',
+          columns: [id, { ref: 'card_id', type: 'fk', references: 'gift_cards' }, money('amount'), { ref: 'source_table', type: 'text', maxLength: 96, default: '', rules: { tableRef: true } }, ...(said ? [{ ref: 'books_way', type: 'enum', enum: WAYS, nullable: true }] : []), { ref: 'at', type: 'timestamptz', nullable: true }],
+        },
+      ],
+    },
+    ...(said ? { books: WORD } : {}),
+  });
+
+interface Counter {
+  place: string;
+  /** Its row, written as the add-on writes it: the card's balance with it, unless told not to. */
+  move(card: number, amount: number, at: string, way: string | null, from?: string): Promise<number>;
+  card(balance?: number): Promise<number>;
+  db(): Promise<Awaited<ReturnType<Shop['s']['manager']['data']>>['db']>;
+  ledger: string;
+}
+
+async function install(shop: Shop, key: string, said: boolean): Promise<Counter> {
+  const { s } = shop;
+  const manifest = COUNTER(key, said);
+  const tarball = packageTarball({ 'manifest.json': JSON.stringify(manifest), 'dist/client.js': 'export const register = () => {};', 'package.json': JSON.stringify({ name: `@adminiumjs/add-on-${key}` }) });
+  await createAddOnStore({ dataDir: s.dataDir }).stage({ key, version: '1.0.0', tarball, expectedIntegrity: sha512Integrity(tarball) });
+  const made = await s.send('owner', 'POST', '/api/v1/add-ons', { key, version: '1.0.0', attachTo: ['seller'], connectionId: s.connectionId });
+  expect(made.statusCode, made.body).toBe(200);
+  const model = parseDatabaseModel((await snapshotsRepo(s.meta).latest(s.connectionId))!.schema);
+  const named = (ref: string): string => model.tables.find((table) => table.name.endsWith(ref))!.id;
+  const [cards, ledger] = [named('gift_cards'), named('card_ledger')];
+  const db = async () => (await s.manager.data(s.connectionId)).db;
+  const last = async (table: string): Promise<number> => Number((await sql<{ id: number }>`select max(id) as id from ${sql.table(table)}`.execute(await db())).rows[0]!.id);
+  // As a database of this kind keeps a moment.
+  const moment = (at: string) => (s.dialect === 'mysql' ? at.replace('T', ' ').replace('Z', '') : at);
+  return {
+    place: placeOfApp(key, s.connectionId),
+    ledger,
+    db,
+    async card(balance = 0) {
+      await sql`insert into ${sql.table(cards)} (code, balance) values ('C', ${balance})`.execute(await db());
+      return last(cards);
+    },
+    async move(card, amount, at, way, from = `${key}:gift_cards`) {
+      await sql`insert into ${sql.table(ledger)} (card_id, amount, source_table, at) values (${card}, ${amount}, ${from}, ${moment(at)})`.execute(await db());
+      const row = await last(ledger);
+      if (way !== null) await sql`update ${sql.table(ledger)} set books_way = ${way} where id = ${row}`.execute(await db());
+      await sql`update ${sql.table(cards)} set balance = balance + ${amount} where id = ${card}`.execute(await db());
+      return row;
+    },
+  };
+}
+
+interface Proved {
+  place: string;
+  equal: boolean;
+  differ: { rowKey: string; why: string; seen: string }[];
+  cards: { start: number; startWritten: number | null; left: number; differs: number; say: string; apps: { app: string; on: boolean; cards: number; booked: number; waiting: number; byHand: number; differs: number }[] } | null;
+}
+const MARCH = { from: '2026-03-01', to: '2026-03-31' };
+const proofOf = async (shop: Shop): Promise<Proved[]> => {
+  const res = await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/proof?from=${MARCH.from}&to=${MARCH.to}`);
+  expect(res.statusCode, res.body).toBe(200);
+  return (res.json() as { apps: Proved[] }).apps;
+};
+const notSent = async (shop: Shop): Promise<{ app: string; count: number; sums: unknown[]; say: string }[]> => {
+  const res = await shop.s.send('owner', 'GET', '/api/v1/books');
+  expect(res.statusCode, res.body).toBe(200);
+  return (res.json() as { company: { cardsNotSent: { app: string; count: number; sums: unknown[]; say: string }[] } }).company.cardsNotSent;
+};
+/** Everything in the entries of one place, line by line. */
+const bookedOf = async (shop: Shop, place: string, day: string) => {
+  const send = (await shop.sends()).find((one) => one.kind === 'takings' && one.source === `${place}~${day}~EUR`);
+  return send === undefined ? null : shop.booked(send);
+};
+
+const open = async (dialect: Dialect, key = 'counter', said = true): Promise<{ shop: Shop; counter: Counter }> => {
+  const shop = await openShop(dialect, '2026-03-02');
+  return { shop, counter: await install(shop, key, said) };
+};
+
+for (const [dialect, available] of LEGS) {
+  describe.skipIf(!available)(`gift cards an add-on sells itself, on ${dialect}`, () => {
+    let shop: Shop;
+    let counter: Counter;
+    let big: number;
+    let unknown: number;
+    beforeAll(async () => {
+      ({ shop, counter } = await open(dialect));
+    }, 240_000);
+    afterAll(async () => {
+      await shop?.close();
+    });
+
+    it('says which cards are not sent while its switch is off', async () => {
+      // Sold before the first day, and 10.00 of it used since.
+      const old = await counter.card();
+      await counter.move(old, 30, '2026-02-20T10:00:00.000Z', 'card');
+      big = await counter.card();
+      await counter.move(big, 100, '2026-03-02T10:00:00.000Z', 'cash');
+      await counter.move(old, -10, '2026-03-02T12:00:00.000Z', 'app', 'seller:tickets');
+      expect(await notSent(shop)).toEqual([]);
+      await shop.answer(`one-rate:${shop.place}`, 'yes');
+      await shop.gear(`days:${shop.place}`, 'self');
+      vi.setSystemTime(Date.parse('2026-03-02T15:00:00Z'));
+      expect(await notSent(shop)).toMatchObject([{ app: 'Counter', count: 1, sums: [{ currency: 'EUR', decimals: 2, total: 10_000 }], say: 'Cards sold in Counter are not sent: 1 this month, €100.00. Enter them in the books by hand.' }]);
+    });
+
+    it('writes down what was left at the start, and one entry a day', async () => {
+      await shop.gear(`days:${counter.place}`, 'self');
+      expect(await notSent(shop)).toEqual([]);
+      // 10.00 off the old card, at the till.
+      const used = await shop.put('tickets', { number: 'T0', status: 'paid', books_rate: '19', net: '8.40', tax: '1.60', total: '10.00', paid: '10.00', closed_at: '2026-03-02T12:00:00.000Z' });
+      await shop.put('till_payments', { order_id: used, method: 'gift_card', amount: '10.00', took: '10.00', paid_at: '2026-03-02T12:00:00.000Z' });
+      const other = await counter.card();
+      await counter.move(other, 50, '2026-03-02T16:00:00.000Z', 'card');
+      await shop.at('2026-03-03T03:10:00Z');
+      expect(await bookedOf(shop, counter.place, '2026-03-02')).toEqual({ cards: [15_000, 0], 'm.cash': 10_000, 'm.card': 5000 });
+      const start = (await shop.sends()).filter((one) => one.kind === 'opening' && one.source.startsWith(counter.place));
+      expect(start.map((one) => one.total)).toEqual([3000]);
+    });
+
+    it('3c: a card sold there and used at the till leaves nothing owed', async () => {
+      const ticket = await shop.put('tickets', { number: 'T1', status: 'paid', books_rate: '19', net: '84.03', tax: '15.97', total: '100.00', paid: '100.00', closed_at: '2026-03-03T12:00:00.000Z' });
+      await shop.put('till_payments', { order_id: ticket, method: 'gift_card', amount: '100.00', took: '100.00', paid_at: '2026-03-03T12:00:00.000Z' });
+      await counter.move(big, -100, '2026-03-03T12:00:00.000Z', 'app', 'seller:tickets');
+      await shop.at('2026-03-04T03:10:00Z');
+      expect(await shop.booked((await shop.day('2026-03-03'))!)).toEqual({ 'sales.1900': [8403, 1597], 'm.cards': 10_000 });
+      expect(await bookedOf(shop, counter.place, '2026-03-03')).toBeNull();
+      const [mine] = (await proofOf(shop)).filter((one) => one.place === counter.place);
+      expect(mine).toMatchObject({ equal: true, cards: { start: 3000, startWritten: 3000, left: 7000, differs: 0, say: 'The gift cards agree: the books owe as much on them as is left.' } });
+      expect(mine!.cards!.apps.map((one) => [one.app, one.cards, one.booked])).toEqual([['Counter', 15_000, 15_000], ['Seller', -11_000, -11_000]]);
+      expect((await proofOf(shop)).find((one) => one.place === shop.place)!.cards).toBeNull();
+    });
+
+    it('books what was put right or ended against one line of its own, and names what nobody can tell', async () => {
+      const one = await counter.card();
+      await counter.move(one, 20, '2026-03-04T09:00:00.000Z', 'cash');
+      await counter.move(one, 5, '2026-03-04T09:30:00.000Z', 'corrected');
+      await counter.move(one, -25, '2026-03-04T10:00:00.000Z', 'ended');
+      unknown = await counter.move(await counter.card(), 40, '2026-03-04T11:00:00.000Z', null);
+      // An app's own row of a version that says no way yet: never booked here.
+      await counter.move(big, 1, '2026-03-04T11:00:00.000Z', null, 'seller:tickets');
+      await counter.move(big, -1, '2026-03-04T11:00:00.000Z', null, 'seller:tickets');
+      await shop.at('2026-03-05T03:10:00Z');
+      // A line nobody has given an account yet stops the day, and nothing is lost by it.
+      const held = (await shop.sends()).find((some) => some.source === `${counter.place}~2026-03-04~EUR`)!;
+      expect([held.state, held.code]).toEqual(['needs-you', 'no-match']);
+      expect(await shop.s.send('owner', 'PUT', `/api/v1/books/company/${shop.channel.id}/lines`, { lines: [{ line: 'cards-other', account: 'acc-sales', taxCode: null }] })).toMatchObject({ statusCode: 200 });
+      await shop.at('2026-03-05T04:10:00Z');
+      await shop.at('2026-03-05T05:30:00Z');
+      expect((await shop.sends()).find((some) => some.id === held.id)!.state).toBe('sent');
+      expect(await bookedOf(shop, counter.place, '2026-03-04')).toEqual({ 'cards-other': [2000, 0], 'm.cash': 2000 });
+      const lines = (await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/lines`)).json() as { lines: { line: string; group: string; words: unknown }[] };
+      expect(lines.lines.find((some) => some.line === 'cards-other')).toMatchObject({ group: 'sales', taxed: false });
+
+      const mine = (await proofOf(shop)).find((some) => some.place === counter.place)!;
+      expect(mine.equal).toBe(false);
+      expect(mine.differ.map((row) => [row.rowKey, row.why])).toEqual([[String(unknown), 'no-way']]);
+      expect(mine.cards).toMatchObject({ differs: 4000, say: 'The gift cards and the books do not agree yet: €40.00 differs, in Counter. Compare the history of the cards with the entries of these days.' });
+    });
+
+    it('counts it as entered once somebody has seen to it, also when its way is filled in later', async () => {
+      const mine = (await proofOf(shop)).find((some) => some.place === counter.place)!;
+      const { rowKey, seen } = mine.differ[0]!;
+      const res = await shop.s.send('owner', 'POST', `/api/v1/books/company/${shop.channel.id}/seen`, { span: MARCH, rows: [{ connectionId: shop.s.connectionId, tableName: counter.ledger, rowKey, seen }] });
+      expect(res.statusCode, res.body).toBe(200);
+      const now = (await proofOf(shop)).find((some) => some.place === counter.place)!; 
+      expect(now).toMatchObject({ equal: true, cards: { differs: 0 } });
+      await sql`update ${sql.table(counter.ledger)} set books_way = 'cash' where id = ${unknown}`.execute(await counter.db());
+      await shop.gear('corrections', 'self');
+      await shop.at('2026-03-06T03:10:00Z');
+      expect((await proofOf(shop)).find((some) => some.place === counter.place)).toMatchObject({ equal: true, cards: { differs: 0 } });
+      expect((await bookedOf(shop, counter.place, '2026-03-05'))).toBeNull();
+    });
+
+    it('shows a card used in an app that booked nothing for it', async () => {
+      await counter.move(big, 60, '2026-03-06T09:00:00.000Z', 'card');
+      await counter.move(big, -15, '2026-03-06T10:00:00.000Z', 'app', 'seller:tickets');
+      await shop.at('2026-03-07T03:10:00Z');
+      const mine = (await proofOf(shop)).find((some) => some.place === counter.place)!;
+      expect(mine).toMatchObject({ equal: false, differ: [], cards: { differs: 1500 } });
+      expect(mine.cards!.apps.map((some) => [some.app, some.differs])).toEqual([['Counter', 0], ['Seller', -1500]]);
+    });
+
+    it('takes a figure that was changed after its day back into the next one', async () => {
+      const row = await counter.move(big, 25, '2026-03-07T09:00:00.000Z', 'cash');
+      await shop.at('2026-03-08T03:10:00Z');
+      expect(await bookedOf(shop, counter.place, '2026-03-07')).toEqual({ cards: [2500, 0], 'm.cash': 2500 });
+      await sql`update ${sql.table(counter.ledger)} set books_way = 'card' where id = ${row}`.execute(await counter.db());
+      await shop.at('2026-03-08T15:00:00Z');
+      await shop.at('2026-03-09T03:10:00Z');
+      expect(await bookedOf(shop, counter.place, '2026-03-08')).toEqual({ 'm.card': 2500, 'm.cash': -2500 });
+    });
+  });
+
+  describe.skipIf(!available)(`gift cards taxed when they are sold, on ${dialect}`, () => {
+    it('carries the tax on the start and on both sides of what is no money', async () => {
+      const { shop, counter } = await open(dialect);
+      try {
+        const old = await counter.card();
+        await counter.move(old, 119, '2026-02-20T10:00:00.000Z', 'card');
+        await shop.answer('cards-tax', 'sold');
+        expect((await shop.s.send('owner', 'PUT', `/api/v1/books/company/${shop.channel.id}/lines`, { lines: [{ line: 'cards', account: 'acc-cards', taxCode: 'tax-20' }, { line: 'cards-other', account: 'acc-sales', taxCode: 'tax-20' }] })).statusCode).toBe(200);
+        await counter.move(old, 11.9, '2026-03-02T10:00:00.000Z', 'cash');
+        await counter.move(old, -130.9, '2026-03-02T11:00:00.000Z', 'ended');
+        await shop.gear(`days:${counter.place}`, 'self');
+        await shop.at('2026-03-03T03:10:00Z');
+        const booked = await bookedOf(shop, counter.place, '2026-03-02');
+        const rate = (await shop.s.books.demo!.documents('acme'))[0];
+        expect(rate).toBeDefined();
+        const [net, tax] = booked!['cards'] as [number, number];
+        expect(net + tax).toBe(-11_900);
+        expect(tax).toBeLessThan(0);
+        expect((await proofOf(shop)).find((one) => one.place === counter.place)).toMatchObject({ equal: true, cards: { start: 11_900, startWritten: 11_900, left: 0, differs: 0 } });
+      } finally {
+        await shop.close();
+      }
+    }, 240_000);
+  });
+
+  describe.skipIf(!available)(`gift cards of a version that says nothing to the books, on ${dialect}`, () => {
+    it('are named with their count and sum, and cannot be switched on', async () => {
+      const { shop, counter } = await open(dialect, 'offers', false);
+      try {
+        await shop.answer(`one-rate:${shop.place}`, 'yes');
+        await shop.gear(`days:${shop.place}`, 'self');
+        const card = await counter.card();
+        for (const amount of [50, 50, 50]) await counter.move(card, amount, '2026-03-02T05:00:00.000Z', null);
+        await counter.move(card, -20, '2026-03-02T05:30:00.000Z', null, 'seller:tickets');
+        await counter.move(card, 7, '2026-03-02T05:30:00.000Z', null, 'seller:tickets');
+        expect(await notSent(shop)).toMatchObject([{ count: 3, sums: [{ total: 15_000 }], say: 'Cards sold in Counter are not sent: 3 this month, €150.00. Enter them in the books by hand.' }]);
+        expect((await shop.s.send('owner', 'PUT', `/api/v1/books/company/${shop.channel.id}/switches/days:${counter.place}`, { gear: 'self' })).statusCode).toBeGreaterThanOrEqual(400);
+      } finally {
+        await shop.close();
+      }
+    }, 240_000);
+  });
+}

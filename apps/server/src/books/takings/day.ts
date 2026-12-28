@@ -11,7 +11,7 @@
  *
  * Pure.
  */
-import { drawerFigures, eventsOf, leftOpen, minus, openSplit, plus, tidy, wrongWith, type Family, type FigureEvent, type FigureRules, type Figures, type RowKind } from './figures.js';
+import { eventsOf, leftOpen, minus, openSplit, plus, tidy, wrongWith, type Family, type FigureEvent, type FigureRules, type Figures, type RowKind } from './figures.js';
 
 /** What was booked of a row before, in another send. */
 export interface BookedFigures {
@@ -139,27 +139,33 @@ export interface DayBooked {
   wrong: { key: string; label: string; check: 'order-total' | 'order-paid' }[];
 }
 
-export interface DrawerState {
+/** A row that is counted by itself, and belongs to no order: a drawer, or a gift card's. */
+export interface CountedState {
+  row: 'drawer' | 'card';
   key: string;
   day: string | null;
-  over: number;
+  /** What it says now. */
+  says: Figures;
+  /** Nobody can tell where its money went: it is named, and never booked. */
+  unknown?: boolean;
   booked: readonly BookedFigures[];
   own: readonly Pick<BookedFigures, 'row' | 'key' | 'aspect'>[];
   noted: boolean;
 }
 
-export function bookDrawer(state: DrawerState, rules: DayRules): DayPart[] {
+export function bookCounted(state: CountedState, rules: DayRules): DayPart[] {
+  if (state.unknown === true) return [];
   const live = state.booked.filter((one) => one.dead !== true);
-  const figures = minus(drawerFigures(state.over), live.reduce<Figures>((sum, one) => plus(sum, one.figures), {}));
+  const figures = minus(state.says, live.reduce<Figures>((sum, one) => plus(sum, one.figures), {}));
   const mine = state.own[0]?.aspect;
   if (Object.keys(figures).length === 0 || (rules.closed && mine === undefined)) return [];
   const here = live.length > 0 ? rules.corrections && (state.noted || mine !== undefined) : state.day === rules.day && rules.day >= rules.startDay;
   const n = Math.max(0, ...state.booked.map((one) => numberOf(one.aspect))) + 1;
-  return here ? [{ row: 'drawer', key: state.key, aspect: mine ?? (n === 1 ? 'drawer' : `drawer.${String(n)}`), figures }] : [];
+  return here ? [{ row: state.row, key: state.key, aspect: mine ?? (n === 1 ? state.row : `${state.row}.${String(n)}`), figures }] : [];
 }
 
 /** Adds up a day. */
-export function bookDay(families: readonly FamilyState[], drawers: readonly DrawerState[], rules: DayRules, taken = new Map<string, number>()): DayBooked {
+export function bookDay(families: readonly FamilyState[], counted: readonly CountedState[], rules: DayRules, taken = new Map<string, number>()): DayBooked {
   const out: DayBooked = { parts: [], lines: new Map(), money: new Map(), net: 0, tax: 0, total: 0, wrong: [] };
   for (const state of families) {
     const parts = bookFamily(state, rules, taken);
@@ -168,7 +174,7 @@ export function bookDay(families: readonly FamilyState[], drawers: readonly Draw
     const check = state.family === null ? null : wrongWith(state.family);
     if (check !== null) out.wrong.push({ key: state.key, label: state.family!.order.label, check });
   }
-  for (const state of drawers) out.parts.push(...bookDrawer(state, rules));
+  for (const state of counted) out.parts.push(...bookCounted(state, rules));
   for (const { figures } of out.parts) {
     for (const [line, one] of Object.entries(figures)) {
       if (line.startsWith('r.')) continue;

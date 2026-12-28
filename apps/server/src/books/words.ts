@@ -9,7 +9,9 @@
 import type { I18nInstance } from '@adminium/i18n/server';
 import type { OutsideSend } from '@adminium/meta';
 
-import type { BooksWhy } from './sources.js';
+import { currencyScale } from '@adminium/manifest';
+
+import type { BooksCardsProof, BooksWhy, CardsNotSent } from './sources.js';
 
 type Group = 'refused' | 'stuck' | 'check' | 'why' | 'leftOut' | 'line' | 'customer' | 'proof';
 type Detail = Readonly<Record<string, unknown>>;
@@ -35,7 +37,7 @@ const HOLDS: Record<string, string> = { 'sign-in': 'holdSignIn', setup: 'holdSet
 const STUCK: Record<string, string> = { 'no-match': 'noMatch', 'base-left-out': 'baseMissing' };
 const LEFT_OUT: Record<string, string> = { 'old-invoice': 'beforeStart' };
 
-export const BOOKS_LINE_WORDS = ['sales', 'delivery', 'packs', 'memberships', 'cards', 'open', 'tips', 'rounding', 'over', 'cash', 'card', 'transfer', 'online', 'exempt', 'reverse-charge'] as const;
+export const BOOKS_LINE_WORDS = ['sales', 'delivery', 'packs', 'memberships', 'cards', 'cards-other', 'open', 'tips', 'rounding', 'over', 'cash', 'card', 'transfer', 'online', 'exempt', 'reverse-charge'] as const;
 
 /** At most this many orders are named in one sentence. */
 const NAMED_MAX = 5;
@@ -72,6 +74,12 @@ export function booksWords(i18n: I18nInstance) {
     return has('stuck', key) ? say('stuck', key, { number, line: what.ref == null ? '' : line(what.ref) }) : say('stuck', 'refused', { number });
   }
 
+  /** A sum in whole minor units, as this language writes it. */
+  function money(minor: number, currency: string): string {
+    const decimals = currencyScale(currency);
+    return new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(minor / 10 ** decimals);
+  }
+
   return {
     line,
     stuck,
@@ -82,6 +90,13 @@ export function booksWords(i18n: I18nInstance) {
       const first = !of.equal ? say('proof', 'differs') : of.seen === 0 ? say('proof', 'equal') : say('proof', 'equalSeen', { count: of.seen });
       return of.undated === 0 ? first : `${first} ${say('proof', of.more ? 'undatedMore' : 'undated', { count: of.undated })}`;
     },
+
+    /** Whether what is left on the gift cards is what the books owe on them. */
+    cards: (of: Pick<BooksCardsProof, 'apps' | 'differs'>, currency: string): string =>
+      of.differs === 0 ? say('proof', 'cardsEqual') : say('proof', 'cardsDiffer', { sum: money(of.differs, currency), apps: list(of.apps.filter((one) => one.on && one.differs !== 0).map((one) => one.app)) }),
+
+    /** Gift cards sold on an add-on's own page that nobody sends. */
+    cardsNotSent: (of: Pick<CardsNotSent, 'app' | 'count' | 'sums'>): string => say('proof', 'cardsNotSent', { app: of.app, count: of.count, sum: list(of.sums.map((one) => money(one.total, one.currency))) }),
 
     /** Why an entry is not in the books, as it was written down. Null: it is there. */
     entry(send: Pick<OutsideSend, 'state' | 'code' | 'part' | 'ref' | 'number' | 'reason'> & Partial<Pick<OutsideSend, 'blamed'>>): string | null {

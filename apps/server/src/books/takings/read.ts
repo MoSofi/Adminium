@@ -131,13 +131,9 @@ export interface Span {
  */
 export const breathe = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-/** Reads one kind of takings. Made for one run: what a rehearsal or a sample left is asked once. `real`: orders with nothing but a test payment that somebody says are real sales, as `<entry>~<key>`. */
-export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, clock: Clock, real: Pick<ReadonlyMap<string, unknown>, 'has' | 'keys'> = new Map()) {
+/** The tables of one place, whatever stands in them. Made for one run: what a sample left is asked once. */
+export function createTables(meta: MetaDb, place: AppPlace, clock: Clock) {
   const { db, dialect, connectionId } = place;
-  const { word, orders, payments, pay, refunds } = entry;
-  const attempts = paymentAttemptsRepo(meta);
-  const moves = refundsRepo(meta);
-  const orderPk = orders.primaryKey[0]!;
   const samples = new Map<string, Promise<Set<string>>>();
   const samplesOf = (table: ResolvedTable): Promise<Set<string>> => {
     const known = samples.get(table.id) ?? sampleKeysOf(meta, db, connectionId, table);
@@ -192,43 +188,6 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     return out;
   }
 
-  const keysOf = (rows: readonly Row[], column: string): string[] => rows.flatMap((row) => (row[column] === null || row[column] === undefined ? [] : [String(row[column])]));
-  const linksOf = async (paymentKeys: readonly string[]): Promise<string[]> => keysOf(await among(payments, payments.primaryKey[0]!, pks(payments, [...new Set(paymentKeys)]), [pay.link]), pay.link);
-
-  /** The payment row an attempt was written into, where it is one of these. */
-  const recordedInto = (attempt: PaymentAttempt): string | null => {
-    const mine = `row:${payments.id}:`;
-    return attempt.payable.connectionId === connectionId && attempt.recordedKey?.startsWith(mine) === true ? attempt.recordedKey.slice(mine.length) : null;
-  };
-
-  /** Every order of which a row has its moment in the span. */
-  async function touched(span: Span): Promise<string[]> {
-    const keys = new Set<string>();
-    const add = (some: readonly string[]) => some.forEach((key) => keys.add(key));
-    for (const column of new Set([word.sold.at, word.rest?.at])) if (column !== undefined && column !== 'paid') add((await within(orders, column, span, [])).map((row) => rowKeyOf(orders, row)));
-    add(keysOf(await within(payments, pay.at, span, [pay.link]), pay.link));
-    if (refunds !== null) {
-      const rows = await within(refunds.table, refunds.at, span, [refunds.payment, refunds.order]);
-      if (refunds.order !== null) add(keysOf(rows, refunds.order));
-      add(await linksOf(keysOf(refunds.order === null ? rows : rows.filter((row) => row[refunds.order!] === null), refunds.payment)));
-    }
-    const moved = await attempts.byIds(await moves.attemptsMovedBetween(startOf(span.from, clock), startOf(shiftDay(span.to, 1), clock)));
-    add(await linksOf(moved.flatMap((one) => recordedInto(one) ?? [])));
-    return [...keys];
-  }
-
-  /** Orders with money given back that is only a figure on a payment of that time. */
-  async function givenBack(span: Span): Promise<string[]> {
-    const less = (word.money?.less ?? []).filter((column) => payments.columns.has(column));
-    if (less.length === 0) return [];
-    const out = new Set<string>();
-    for (const column of less) {
-      for (const key of keysOf(await within(payments, pay.at, span, [pay.link], column), pay.link)) out.add(key);
-      await breathe();
-    }
-    return [...out];
-  }
-
   /** `day` as this column keeps a moment. */
   const boundOf = (table: ResolvedTable, column: string, day: string): unknown => {
     const resolved = table.columns.get(column);
@@ -248,6 +207,70 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
       last = rows.at(-1)![pk!];
       await breathe();
     }
+  }
+
+  /** Rows with a sum that say no day. */
+  const undatedOf = async (table: ResolvedTable, amount: string, at: string): Promise<string[]> => {
+    for await (const rows of newest(table, [], (query) => query.where(ref(`o.${at}`) as never, 'is', null as never).where(ref(`o.${amount}`) as never, '<>', 0 as never))) return rows.map((row) => rowKeyOf(table, row));
+    return [];
+  };
+
+  /** These rows of a table, by their keys. */
+  const byKeys = async (table: ResolvedTable, keys: readonly string[], columns: readonly string[]): Promise<Row[]> => (table.primaryKey.length === 1 ? among(table, table.primaryKey[0]!, pks(table, keys), columns) : []);
+
+  return {
+    keyOf: (table: ResolvedTable, row: Row): string => rowKeyOf(table, row),
+    dayOf: (table: ResolvedTable, column: string, row: Row): string | null => whenOf(table, column, row, clock).day,
+    ref, among, pks, within, byWeek, boundOf, newest, isSample, undatedOf, byKeys,
+  };
+}
+export type Tables = ReturnType<typeof createTables>;
+
+/** Reads one kind of takings. Made for one run: what a rehearsal or a sample left is asked once. `real`: orders with nothing but a test payment that somebody says are real sales, as `<entry>~<key>`. */
+export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, clock: Clock, real: Pick<ReadonlyMap<string, unknown>, 'has' | 'keys'> = new Map()) {
+  const { db, dialect, connectionId } = place;
+  const tables = createTables(meta, place, clock);
+  const { ref, among, pks, within, byWeek, boundOf, newest, isSample } = tables;
+  const { word, orders, payments, pay, refunds } = entry;
+  const attempts = paymentAttemptsRepo(meta);
+  const moves = refundsRepo(meta);
+  const orderPk = orders.primaryKey[0]!;
+  const keysOf = (rows: readonly Row[], column: string): string[] => rows.flatMap((row) => (row[column] === null || row[column] === undefined ? [] : [String(row[column])]));
+  const linksOf = async (paymentKeys: readonly string[]): Promise<string[]> => keysOf(await among(payments, payments.primaryKey[0]!, pks(payments, [...new Set(paymentKeys)]), [pay.link]), pay.link);
+
+  /** The payment row an attempt was written into, where it is one of these. */
+  const recordedInto = (attempt: PaymentAttempt): string | null => {
+    const mine = `row:${payments.id}:`;
+    return attempt.payable.connectionId === connectionId && attempt.recordedKey?.startsWith(mine) === true ? attempt.recordedKey.slice(mine.length) : null;
+  };
+
+  /** Every order of which a row has its moment in the span. */
+  async function touched(span: Span): Promise<string[]> {
+    const keys = new Set<string>();
+    const add = (some: readonly string[]) => some.forEach((key) => keys.add(key));
+    for (const column of new Set([word.sold.at, word.rest?.at])) if (column !== undefined && column !== 'paid') add((await within(orders, column, span, [])).map((row) => rowKeyOf(orders, row)));
+    add(keysOf(await within(payments, pay.at, span, [pay.link]), pay.link));
+    if (refunds !== null) {
+      const rows = await within(refunds.table, refunds.at, span, [refunds.payment, refunds.order]);
+      if (refunds.done !== null) rows.push(...(await within(refunds.table, refunds.done, span, [refunds.payment, refunds.order])));
+      if (refunds.order !== null) add(keysOf(rows, refunds.order));
+      add(await linksOf(keysOf(refunds.order === null ? rows : rows.filter((row) => row[refunds.order!] === null), refunds.payment)));
+    }
+    const moved = await attempts.byIds(await moves.attemptsMovedBetween(startOf(span.from, clock), startOf(shiftDay(span.to, 1), clock)));
+    add(await linksOf(moved.flatMap((one) => recordedInto(one) ?? [])));
+    return [...keys];
+  }
+
+  /** Orders with money given back that is only a figure on a payment of that time. */
+  async function givenBack(span: Span): Promise<string[]> {
+    const less = (word.money?.less ?? []).filter((column) => payments.columns.has(column));
+    if (less.length === 0) return [];
+    const out = new Set<string>();
+    for (const column of less) {
+      for (const key of keysOf(await within(payments, pay.at, span, [pay.link], column), pay.link)) out.add(key);
+      await breathe();
+    }
+    return [...out];
   }
 
   /**
@@ -278,7 +301,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
             )) as never);
     for await (const rows of newest(payments, [pay.link], (query) => ofLate(query.where(ref(`o.${pay.at}`) as never, 'is', null as never).where(ref(`o.${pay.link}`) as never, 'is not', null as never).where(ref(`o.${pay.amount}`) as never, '<>', 0 as never)))) yield [...new Set(keysOf(rows, pay.link))];
     if (refunds === null) return;
-    for await (const rows of newest(refunds.table, [refunds.payment, ...(refunds.order === null ? [] : [refunds.order])], (query) => query.where(ref(`o.${refunds.at}`) as never, 'is', null as never).where(ref(`o.${refunds.amount}`) as never, '<>', 0 as never))) {
+    for await (const rows of newest(refunds.table, [refunds.payment, ...(refunds.order === null ? [] : [refunds.order])], (query) => (refunds.done === null ? query : query.where(ref(`o.${refunds.done}`) as never, 'is', null as never)).where(ref(`o.${refunds.at}`) as never, 'is', null as never).where(ref(`o.${refunds.amount}`) as never, '<>', 0 as never))) {
       const own = refunds.order === null ? [] : keysOf(rows, refunds.order);
       yield [...new Set([...own, ...(await linksOf(keysOf(refunds.order === null ? rows : rows.filter((row) => row[refunds.order!] === null), refunds.payment)))])];
     }
@@ -305,12 +328,6 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
       yield out;
     }
   }
-
-  /** Counted drawers that say no day. */
-  const undatedOf = async (table: ResolvedTable, amount: string, at: string): Promise<string[]> => {
-    for await (const rows of newest(table, [], (query) => query.where(ref(`o.${at}`) as never, 'is', null as never).where(ref(`o.${amount}`) as never, '<>', 0 as never))) return rows.map((row) => rowKeyOf(table, row));
-    return [];
-  };
 
   const currencyOf = async (row: Row): Promise<string | null> => {
     const said = entry.currency as { connection?: true; fixed?: string; column?: string } | undefined;
@@ -368,7 +385,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     const less = money?.less ?? [];
     const paidRows = await among(payments, pay.link, pks(orders, keys), [pay.link, pay.amount, pay.at, pay.method, pay.provider, pay.reference, pay.currency, money?.tips, money?.minus?.column, ...less]);
     const paidOrder = new Map(paidRows.map((row) => [rowKeyOf(payments, row), String(row[pay.link])]));
-    const back = refunds === null ? [] : [refunds.payment, refunds.order, refunds.amount, refunds.state, refunds.at, refunds.way, refunds.via?.column, word.refunds?.tax];
+    const back = refunds === null ? [] : [refunds.payment, refunds.order, refunds.amount, refunds.state, refunds.at, refunds.done, refunds.way, refunds.via?.column, word.refunds?.tax];
     const refundRows = new Map<string, Row>();
     if (refunds !== null) {
       const read = [...(await among(refunds.table, refunds.payment, pks(payments, [...paidOrder.keys()]), back)), ...(refunds.order === null ? [] : await among(refunds.table, refunds.order, pks(orders, keys), back))];
@@ -461,7 +478,8 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
         const state = text(one[refunds!.state]);
         const moved = tied.get(refundKey) ?? [];
         const went = moved.find((move) => move.way === 'back');
-        const asked = whenOf(refunds!.table, refunds!.at, one, clock);
+        const done = refunds!.done === null || state !== 'done' ? null : whenOf(refunds!.table, refunds!.done, one, clock);
+        const asked = done !== null && done.day !== null ? done : whenOf(refunds!.table, refunds!.at, one, clock);
         const said = refunds!.via === null || one[refunds!.via.column] === null ? undefined : via.get(String(one[refunds!.via.column]));
         const came = paymentKey === null ? undefined : lineOfPayment.get(paymentKey);
         const way = refunds!.way === null || text(one[refunds!.way]) === '' ? undefined : text(one[refunds!.way]);
@@ -621,6 +639,9 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     };
   }
 
+  /** The orders sold in a time, by their own day. */
+  const soldIn = async (span: Span): Promise<string[]> => (word.sold.at === 'paid' ? [] : (await within(orders, word.sold.at, span, [word.sold.when.column])).filter((row) => word.sold.when.in.includes(text(row[word.sold.when.column]))).map((row) => rowKeyOf(orders, row)));
+
   /** What a table's rows said on the evening before a day, where the log of changes has it: of each column the first image from before a change since. */
   async function saidBefore(table: ResolvedTable, keys: readonly string[], start: string): Promise<Map<string, Record<string, unknown>>> {
     const out = new Map<string, Record<string, unknown>>();
@@ -633,16 +654,12 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
   /** The orders these payments are of now. */
   const claimed = async (paymentKeys: readonly string[]): Promise<string[]> => (paymentKeys.length === 0 ? [] : [...new Set(await linksOf(paymentKeys))]);
 
-  /** These rows of a table, by their keys. */
-  const byKeys = async (table: ResolvedTable, keys: readonly string[], columns: readonly string[]): Promise<Row[]> => (table.primaryKey.length === 1 ? among(table, table.primaryKey[0]!, pks(table, keys), columns) : []);
-
   return {
     /** Whether the payments' sum is kept in the smallest coin already. */
     minor: pay.minor,
-    keyOf: (table: ResolvedTable, row: Row): string => rowKeyOf(table, row),
-    dayOf: (table: ResolvedTable, column: string, row: Row): string | null => whenOf(table, column, row, clock).day,
-    isSample,
-    labels, counted, touched, undated, loose, undatedOf, givenBack, families, openBefore, inUse, within, byKeys, saidBefore, claimed,
+    keyOf: tables.keyOf,
+    byKeys: tables.byKeys,
+    labels, counted, touched, undated, loose, givenBack, families, openBefore, inUse, saidBefore, claimed, soldIn,
   };
 }
 export type Rows = ReturnType<typeof createRows>;
