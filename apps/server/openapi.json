@@ -151204,6 +151204,9 @@
                                         "byHand": {
                                           "type": "number"
                                         },
+                                        "listed": {
+                                          "type": "number"
+                                        },
                                         "notSent": {
                                           "type": "number"
                                         },
@@ -151219,6 +151222,7 @@
                                         "waiting",
                                         "leftOut",
                                         "byHand",
+                                        "listed",
                                         "notSent",
                                         "differs"
                                       ],
