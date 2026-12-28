@@ -148079,6 +148079,9 @@
                                         "open": {
                                           "type": "number"
                                         },
+                                        "unentered": {
+                                          "type": "number"
+                                        },
                                         "seen": {
                                           "type": "number"
                                         },
@@ -148092,6 +148095,7 @@
                                         "apart",
                                         "tried",
                                         "open",
+                                        "unentered",
                                         "seen",
                                         "undated"
                                       ],
@@ -148112,6 +148116,65 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "cardsNotSent": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "place": {
+                                    "type": "string"
+                                  },
+                                  "app": {
+                                    "type": "string"
+                                  },
+                                  "from": {
+                                    "type": "string"
+                                  },
+                                  "to": {
+                                    "type": "string"
+                                  },
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "decimals": {
+                                          "type": "number"
+                                        },
+                                        "total": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "decimals",
+                                        "total"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "say": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "place",
+                                  "app",
+                                  "from",
+                                  "to",
+                                  "count",
+                                  "sums",
+                                  "say"
+                                ],
+                                "additionalProperties": false
+                              }
                             },
                             "lookingAgain": {
                               "type": "number"
@@ -148343,6 +148406,7 @@
                             "last",
                             "lookedAt",
                             "compared",
+                            "cardsNotSent",
                             "lookingAgain",
                             "agreed",
                             "counts",
@@ -149287,6 +149351,9 @@
                           "orders": {
                             "type": "number"
                           },
+                          "cards": {
+                            "type": "number"
+                          },
                           "total": {
                             "type": "number"
                           },
@@ -149375,6 +149442,7 @@
                           "currency",
                           "decimals",
                           "orders",
+                          "cards",
                           "total",
                           "entry",
                           "lines",
@@ -149875,6 +149943,9 @@
                                     "left-out",
                                     "test-payment",
                                     "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
                                     "real-sale"
                                   ]
                                 },
@@ -149975,6 +150046,9 @@
                                     "left-out",
                                     "test-payment",
                                     "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
                                     "real-sale"
                                   ]
                                 },
@@ -150075,6 +150149,9 @@
                                     "left-out",
                                     "test-payment",
                                     "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
                                     "real-sale"
                                   ]
                                 },
@@ -150175,6 +150252,9 @@
                                     "left-out",
                                     "test-payment",
                                     "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
                                     "real-sale"
                                   ]
                                 },
@@ -150275,6 +150355,112 @@
                                     "left-out",
                                     "test-payment",
                                     "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
+                                    "real-sale"
+                                  ]
+                                },
+                                "entry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "day": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "seen": {
+                                  "type": "string"
+                                },
+                                "say": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "connectionId",
+                                "tableName",
+                                "rowKey",
+                                "label",
+                                "currency",
+                                "figures",
+                                "why",
+                                "entry",
+                                "day",
+                                "seen",
+                                "say"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "unentered": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "connectionId": {
+                                  "type": "string"
+                                },
+                                "tableName": {
+                                  "type": "string"
+                                },
+                                "rowKey": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "figures": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day-not-over",
+                                    "next-day",
+                                    "next-look",
+                                    "on-its-way",
+                                    "needs-yes",
+                                    "needs-you",
+                                    "closed-month",
+                                    "corrections-off",
+                                    "row-gone",
+                                    "sample",
+                                    "too-old",
+                                    "incomplete",
+                                    "changed",
+                                    "no-order",
+                                    "not-sent",
+                                    "other-currency",
+                                    "by-hand",
+                                    "left-out",
+                                    "test-payment",
+                                    "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
                                     "real-sale"
                                   ]
                                 },
@@ -150375,6 +150561,9 @@
                                     "left-out",
                                     "test-payment",
                                     "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
                                     "real-sale"
                                   ]
                                 },
@@ -150494,6 +150683,9 @@
                                     "left-out",
                                     "test-payment",
                                     "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
                                     "real-sale"
                                   ]
                                 },
@@ -150794,6 +150986,54 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "unentered": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "sums": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string"
+                                        },
+                                        "figures": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number"
+                                              },
+                                              {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "figures"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "sums"
+                                ],
+                                "additionalProperties": false
+                              },
                               "seen": {
                                 "type": "object",
                                 "properties": {
@@ -150897,10 +151137,117 @@
                               "apart",
                               "tried",
                               "open",
+                              "unentered",
                               "seen",
                               "real"
                             ],
                             "additionalProperties": false
+                          },
+                          "cards": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "day": {
+                                    "type": "string"
+                                  },
+                                  "decimals": {
+                                    "type": "number"
+                                  },
+                                  "start": {
+                                    "type": "number"
+                                  },
+                                  "startWritten": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "brought": {
+                                    "type": "number"
+                                  },
+                                  "left": {
+                                    "type": "number"
+                                  },
+                                  "byHand": {
+                                    "type": "number"
+                                  },
+                                  "notSent": {
+                                    "type": "number"
+                                  },
+                                  "differs": {
+                                    "type": "number"
+                                  },
+                                  "apps": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "app": {
+                                          "type": "string"
+                                        },
+                                        "on": {
+                                          "type": "boolean"
+                                        },
+                                        "cards": {
+                                          "type": "number"
+                                        },
+                                        "booked": {
+                                          "type": "number"
+                                        },
+                                        "waiting": {
+                                          "type": "number"
+                                        },
+                                        "leftOut": {
+                                          "type": "number"
+                                        },
+                                        "byHand": {
+                                          "type": "number"
+                                        },
+                                        "notSent": {
+                                          "type": "number"
+                                        },
+                                        "differs": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "app",
+                                        "on",
+                                        "cards",
+                                        "booked",
+                                        "waiting",
+                                        "leftOut",
+                                        "byHand",
+                                        "notSent",
+                                        "differs"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "say": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "day",
+                                  "decimals",
+                                  "start",
+                                  "startWritten",
+                                  "brought",
+                                  "left",
+                                  "byHand",
+                                  "notSent",
+                                  "differs",
+                                  "apps",
+                                  "say"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -150915,9 +151262,11 @@
                           "apart",
                           "tried",
                           "open",
+                          "unentered",
                           "seen",
                           "real",
-                          "whole"
+                          "whole",
+                          "cards"
                         ],
                         "additionalProperties": false
                       }
@@ -151070,6 +151419,9 @@
                                     "left-out",
                                     "test-payment",
                                     "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
                                     "real-sale"
                                   ]
                                 },
@@ -151170,6 +151522,9 @@
                                     "left-out",
                                     "test-payment",
                                     "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
                                     "real-sale"
                                   ]
                                 },
@@ -151289,6 +151644,9 @@
                                     "left-out",
                                     "test-payment",
                                     "open",
+                                    "no-way",
+                                    "cards-differ",
+                                    "not-entered",
                                     "real-sale"
                                   ]
                                 },
@@ -152456,6 +152814,51 @@
                         }
                       ]
                     },
+                    "unentered": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 36
+                          },
+                          "tableName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191
+                          },
+                          "rowKey": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "decimals": {
+                            "type": "number"
+                          },
+                          "total": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "connectionId",
+                          "tableName",
+                          "rowKey",
+                          "label",
+                          "currency",
+                          "decimals",
+                          "total"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "events": {
                       "type": "array",
                       "items": {
@@ -152818,6 +153221,7 @@
                     "settledBy",
                     "rows",
                     "sides",
+                    "unentered",
                     "events",
                     "now"
                   ],
