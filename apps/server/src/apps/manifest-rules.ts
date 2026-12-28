@@ -909,6 +909,10 @@ export async function writeManifestRules(input: {
         return real === undefined || declared === undefined ? [] : [[real.id, declared] as const];
       }),
     ),
+    (ref) => {
+      const record = records.find((one) => one.ref === ref);
+      return record === undefined ? undefined : tableOfReal(model, realTableOf(record))?.id;
+    },
   );
 
   // What this version asks for, against the real tables.

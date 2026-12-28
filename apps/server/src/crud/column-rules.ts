@@ -205,6 +205,8 @@ export interface ColumnCheck {
   requiredWhenFolds?: boolean;
   /** An admin's `column.validation`. */
   validation?: ColumnValidation;
+  /** A total goes by this column (`rollup.where`, `capUnless`) and the database would keep it empty: a row with none would drop out of the total unseen. */
+  neverEmpty?: true;
   /** Days of the week a price by the night reads (`fri,sat`): each word a day's three letters. */
   weekdays?: true;
   /** A time of day a moment reads from the row (`time: {column}`): `HH:MM`, or no moment at all. */
@@ -1097,6 +1099,15 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   const model = target.view?.model?.tables === undefined ? undefined : modelRollups(target.view.model as { tables: readonly EffectiveTable[] });
   for (const totals of model?.values() ?? []) {
     rollupsInto.push(...totals.filter((rollup) => rollup.child === target.table.id));
+  }
+  // A column an update added, which a total goes by: refused empty here, as the database refuses it on a table made with the column.
+  const goneBy = new Set([...rollupsInto.flatMap((rollup) => rollup.where?.column ?? []), ...columns.flatMap((column) => column.rollup?.capUnless?.column ?? [])]);
+  for (const name of goneBy) {
+    const column = columns.find((candidate) => candidate.name === name);
+    if (column === undefined || !column.nullable) continue;
+    const found = checks.find((check) => check.column === name);
+    if (found !== undefined) found.neverEmpty = true;
+    else checks.push({ column: name, logicalType: column.logicalType, neverEmpty: true });
   }
   // This table's own totals and balances: settled when one of its rows is
   // created or its `of`/`minus` changes, and written by nothing else.
@@ -2012,6 +2023,12 @@ export function checkRow(
         const row = { ...base, ...values };
         if (blank(row[check.column]) && requiredBy(check, row[when.column])) add(check.column, { code: 'required' });
       }
+    }
+    if (check.neverEmpty === true && supplied && blank(values[check.column])) {
+      // One Adminium works out is mended in what it is worked out from: the empty ones are named.
+      const formula = rules.formulas?.find((one) => one.column === check.column);
+      const inputs = formula === undefined ? [check.column] : inputsOf(rules.formulas ?? [], formula).filter((column) => blank(({ ...(ctx.stored ?? {}), ...values } as Row)[column]));
+      for (const column of inputs.length > 0 ? inputs : [check.column]) add(column, { code: 'required' });
     }
     if (!supplied) continue;
     // A row SQLite kept with such a value from before can still be changed in its other fields: sent back as it is, to the

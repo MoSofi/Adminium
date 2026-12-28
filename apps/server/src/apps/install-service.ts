@@ -127,7 +127,7 @@ import {
   type PageClash,
 } from './manifest-pages.js';
 import { envelopePlanProblems } from './manifest-envelopes.js';
-import { totalsOnEmpty } from './never-empty.js';
+import { leftEmpty, totalsOnEmpty } from './never-empty.js';
 import { addedDefault, missingColumnsEdit, offered, type OfferedColumn } from './missing-columns.js';
 import type { AppSchemaTarget } from './schema-target.js';
 import { AddOnInstallError, keptByDatabase, type ExistingTable } from '../add-ons/install-ddl.js';
@@ -4740,7 +4740,18 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     });
     // One transaction, filled whole or not at all; given up in a lock race with the live app's writes (a deadlock), run again.
     const fill = await retryLockRace(
-      () => ownWrite(deps.meta, { connectionId, view, db: source.db, dialect: source.dialect }, filling, (around) => source.db.transaction().execute((trx) => around(trx, () => fillDerivedColumns({ db: trx, dialect: source.dialect, view, columns, realName: (ref) => real[ref] ?? ref, currency })))),
+      () => ownWrite(deps.meta, { connectionId, view, db: source.db, dialect: source.dialect }, filling, (around) => source.db.transaction().execute((trx) => around(trx, async () => {
+        const done = await fillDerivedColumns({ db: trx, dialect: source.dialect, view, columns, realName: (ref) => real[ref] ?? ref, currency });
+        // A total goes by one of them, and a row has none: nothing is filled, and the update says which.
+        const lost = await leftEmpty(manifest, done.filled, async (ref, column) => {
+          const found = tableOfReal(view.model, real[ref] ?? ref);
+          if (found === undefined) return 0;
+          const row = (await trx.selectFrom(found.id as never).select((eb) => eb.fn.countAll().as('n')).where(column as never, 'is', null as never).executeTakeFirst()) as { n: unknown } | undefined;
+          return Number(row?.n ?? 0);
+        });
+        if (lost !== null) throw new ValidationFailedError(lost, { reason: 'TOTAL_ON_EMPTY' });
+        return done;
+      }))),
       { onRetry: (attempt, error) => host.log.info({ app: manifest.key, attempt, err: error }, 'the columns this version works out lost a lock race with a write; filling them again') },
     );
     if (fill.skipped.length > 0) host.log.info({ app: manifest.key, skipped: fill.skipped }, 'columns this version works out, left as they were');

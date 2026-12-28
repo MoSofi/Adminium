@@ -238,6 +238,12 @@ A total may go by a column the same update adds (`where`, `capUnless`) if that c
 Adminium 0.4.25. Where rows there would have none, they could drop out of the total unseen, so the
 check refuses the update with `TOTAL_ON_EMPTY`, before anything is changed.
 
+Such a column is never empty from then on, as on a table made with it: a save that would leave it
+empty is refused `422` with `required`, on the column itself or, where Adminium works it out, on the
+empty columns it is worked out from. If a row already there leaves Adminium nothing to work out, the
+update stops at `derived-columns` and says which column. A copy that follows (`follow`) a column that
+may be empty, and a formula over a total, do not count as worked out here.
+
 A foreign key's target must be one of the package's own tables or a table that already exists in
 the database.
 
