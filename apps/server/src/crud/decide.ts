@@ -88,7 +88,7 @@ import { lateRuleFor, lateVerdict, lateWindow, refusedBy } from './late.js';
 import { dayPlus, momentOf, momentSettings, momentVias, shifted, wallOn, type MomentContext } from './moments.js';
 import { StateTooLate } from './state-conditions.js';
 import { clearedByUndo, emptiedByUndo, keptByUndo, undoMoveOf } from './undo-moves.js';
-import { dayOf } from './states.js';
+import { dayAtVenue } from './states.js';
 import { venueClock } from './venue-time.js';
 import type { RuleSettingsReader } from './rule-settings.js';
 import { fillTimetableRow } from '../timetable/fill.js';
@@ -536,7 +536,7 @@ function stampValue(stamp: ColumnStamp, context: DecideContext, row: Row): unkno
     if (guest) return context.claimed?.[set.claim] ?? undefined;
     return set.staff === undefined ? undefined : who(set.staff);
   }
-  if ('addDays' in set) return daysAfter(stamp, set.addDays, row);
+  if ('addDays' in set) return daysAfter(stamp, set.addDays, row, context.table, context.zone ?? 'UTC');
   // A fingerprint is sealed later, over everything the write stored.
   return undefined;
 }
@@ -559,9 +559,16 @@ function provedNow(context: DecideContext, column: string, row: Row): boolean {
 
 type AddDays = Extract<ColumnStamp['set'], { addDays: unknown }>['addDays'];
 
+/** Whether a stamp counts its days from a moment, whose day is the venue's to say. */
+export function countsFromMoment(stamp: ColumnStamp, table: ResolvedTable): boolean {
+  if (typeof stamp.set !== 'object' || !('addDays' in stamp.set)) return false;
+  const type = table.columns.get(stamp.set.addDays.date)?.logicalType;
+  return type === 'timestamp' || type === 'timestamptz';
+}
+
 /** What an `addDays` stamp writes on `row`: null with no date to count from, undefined with no number of days. */
-function daysAfter(stamp: ColumnStamp, rule: AddDays, row: Row): unknown {
-  const from = dayOf(row[rule.date]);
+function daysAfter(stamp: ColumnStamp, rule: AddDays, row: Row, table: ResolvedTable, zone: string): unknown {
+  const from = dayAtVenue(table.columns.get(rule.date)?.logicalType, row[rule.date], zone);
   if (from === null) return null;
   const { days, map } = rule;
   const count = typeof days === 'number' ? days : map !== undefined ? map[String(row[days])] : Number(row[days]);
@@ -585,15 +592,16 @@ function daysAfter(stamp: ColumnStamp, rule: AddDays, row: Row): unknown {
  * same write, except on a row whose `unless` column is filled (a task already
  * done keeps its dates). A yes-or-no column is filled when it says yes. Empty
  * for a table with no such stamp: without the word, a follow is unchanged.
+ * `zone` is asked only for a date counted from a moment.
  */
-export function followedStamps(rules: TableRules | null, table: ResolvedTable, stored: Row, row: Row, moved: readonly string[]): Row {
+export async function followedStamps(rules: TableRules | null, table: ResolvedTable, stored: Row, row: Row, moved: readonly string[], zone: () => Promise<string | undefined>): Promise<Row> {
   const out: Row = {};
   for (const stamp of rules?.stamps ?? []) {
     if (stamp.follows === undefined || typeof stamp.set !== 'object' || !('addDays' in stamp.set)) continue;
     if (!moved.includes(stamp.set.addDays.date)) continue;
     const unless = stamp.follows.unless;
     if (unless !== undefined && filled(table, unless, row[unless])) continue;
-    const value = daysAfter(stamp, stamp.set.addDays, row);
+    const value = daysAfter(stamp, stamp.set.addDays, row, table, (countsFromMoment(stamp, table) ? await zone() : undefined) ?? 'UTC');
     if (value === undefined) continue;
     const next = laterOf(stamp, value, stored);
     if (!sameValue(stored[stamp.column], next)) out[stamp.column] = next;

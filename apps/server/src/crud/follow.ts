@@ -308,6 +308,8 @@ export async function followChanged(input: {
     const links = (childRules?.rollupsInto ?? []).map((rollup) => rollup.via);
     const kept = (row: Row): Row => (input.hold === false ? row : Object.fromEntries(links.map((column) => [column, row[column]])));
     let currency: string | null | undefined;
+    let asked: Promise<string | undefined> | undefined;
+    const zoneOnce = () => (asked ??= input.zone?.(childRules) ?? Promise.resolve(undefined));
     const timed = input.zone === undefined || followedMomentColumns(childRules, follows.map((follow) => follow.column)).length === 0 ? null : { db, zone: (await input.zone(childRules)) ?? 'UTC', settings: momentSettings(db) };
     for (let at = 0; at < keys.length; at += FOLLOW_CHUNK) {
       const rows = await rowsOf(db, table, keys.slice(at, at + FOLLOW_CHUNK), { column: via, key }, hold && dialect === 'mysql');
@@ -320,7 +322,7 @@ export async function followChanged(input: {
         }
         if (Object.keys(next).length === 0) continue;
         // A date counted from a copied one, worked out again when the stamp says so (`stamp.follows`); none without the word.
-        Object.assign(next, followedStamps(childRules, table, row, { ...row, ...next }, Object.keys(next)));
+        Object.assign(next, await followedStamps(childRules, table, row, { ...row, ...next }, Object.keys(next), zoneOnce));
         if (timed !== null) Object.assign(next, await followedMoments(childRules, table, row, next, timed));
         const again = Object.keys(next).filter((column) => !follows.some((follow) => follow.column === column));
         if (again.length > 0) times.push({ pk: Object.fromEntries(table.primaryKey.map((column) => [column, row[column]])), before: Object.fromEntries(again.map((column) => [column, row[column]])) });
@@ -393,7 +395,7 @@ export async function followNow(input: {
   if (Object.keys(next).length === 0) return values;
   if (input.stamps !== undefined) {
     const { table, stored, zone } = input.stamps;
-    Object.assign(next, followedStamps(rules, table, stored ?? {}, { ...values, ...next }, Object.keys(next)));
+    Object.assign(next, await followedStamps(rules, table, stored ?? {}, { ...values, ...next }, Object.keys(next), zone));
     if (followedMomentColumns(rules, Object.keys(next)).length > 0) Object.assign(next, await followedMoments(rules, table, values, next, { db, zone: (await zone()) ?? 'UTC', settings: momentSettings(db) }));
   }
   const formulas = touchedFormulas(rules?.formulas ?? [], Object.keys(next));

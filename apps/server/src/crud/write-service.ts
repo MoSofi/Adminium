@@ -107,7 +107,7 @@ import { ExchangeForbidden, givenChanges, givesFor, handsOver } from './exchange
 import type { MoverMayChange, PersonReads } from './mover.js';
 import { bookingColumn, bookingCounts, isPlain, lockDays, bookingLockName, bookingLocks, bookingNeed, bookingRefusal, checkBooking, sameDays, touchesBooking, withBookingLock } from './booking-guard.js';
 import { mayRaiseRevision, raisedRevision } from './booking-revision.js';
-import { decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields, stampsAfterFormulas, stampsAfterSettle, type DecideContext } from './decide.js';
+import { countsFromMoment, decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields, stampsAfterFormulas, stampsAfterSettle, type DecideContext } from './decide.js';
 import { judgeChangeGuards } from './change-guards.js';
 import { renewedColumns, withRenewRetry } from './code-renew.js';
 import { isLookupIssue, lookupIssue, reservedIssue, type LookupMiss } from './code-lookup.js';
@@ -3540,7 +3540,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const boundsDay = (bound: DateBound): boolean =>
       bound.notAfter === 'today' ||
       (bound.kind === 'date' && [bound.notBefore, bound.notAfter].some((side) => typeof side === 'object' && (moment(typeOf(bound.column)) || moment(side.through === undefined ? typeOf(side.column) : side.through.type))));
-    const readsDay = (rules?.stamps ?? []).some((stamp) => saysToday(stamp.set)) || (rules?.bounds ?? []).some(boundsDay);
+    const readsDay = (rules?.stamps ?? []).some((stamp) => saysToday(stamp.set) || countsFromMoment(stamp, target.table)) || (rules?.bounds ?? []).some(boundsDay);
     // A move waiting for a time, a late or timed move, a stamp worked out from a moment: all read the venue's clock.
     const readsClock = statesReadClock(rules?.states, rules?.stamps) || (rules?.codeLookups?.length ?? 0) > 0;
     // A row that posts into a ledger: the add-on's code is told what day it is where the venue is (a batch's last day).

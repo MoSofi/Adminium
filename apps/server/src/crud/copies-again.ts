@@ -52,7 +52,7 @@ export async function copiesAgain(input: { db: Db; dialect: Dialect; rules: Tabl
     for (const copy of group) if (!sameValue(values[copy.column], parent[copy.from])) next[copy.column] = parent[copy.from] ?? null;
   }
   if (Object.keys(next).length === 0) return values;
-  Object.assign(next, followedStamps(rules, table, values, { ...values, ...next }, Object.keys(next)));
+  Object.assign(next, await followedStamps(rules, table, values, { ...values, ...next }, Object.keys(next), input.zone));
   if (followedMomentColumns(rules, Object.keys(next)).length > 0) Object.assign(next, await followedMoments(rules, table, values, next, { db, zone: await input.zone(), settings: momentSettings(db) }));
   const formulas = touchedFormulas(rules?.formulas ?? [], Object.keys(next));
   if (formulas.length > 0) {
