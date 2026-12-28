@@ -288,6 +288,8 @@ export const RECORD_BY_FLOOR = '0.4.20';
 
 /** The first Adminium that reads what an app has for the books (`books`, a shape's `books`). The release round sets the real version here, in this one edit. */
 export const BOOKS_FLOOR = '0.4.22';
+/** The first Adminium that books gift cards an add-on sells itself (`books.cards`), that asks whether every payment is entered (`unentered`), and that knows the day a refund was done (`refunds.done`). The release round sets the real version here, in this one edit. */
+export const BOOKS_CARDS_FLOOR = '0.4.23';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -1186,6 +1188,10 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // Which rows are sales and which are money, for the business's own books; and how a shape's invoice goes there (BOOKS_FLOOR).
   'books',
   'addOn.shapes.books',
+  // Gift cards an add-on sells on its own page, sales counted as far as they were paid, and the day a refund was done (BOOKS_CARDS_FLOOR).
+  'books.cards',
+  'books.takings.unentered',
+  'books.takings.refunds.done',
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
@@ -1790,6 +1796,9 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'statusPages.pay': STATUS_PAGES_FLOOR,
   books: BOOKS_FLOOR,
   'addOn.shapes.books': BOOKS_FLOOR,
+  'books.cards': BOOKS_CARDS_FLOOR,
+  'books.takings.unentered': BOOKS_CARDS_FLOOR,
+  'books.takings.refunds.done': BOOKS_CARDS_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
@@ -2610,6 +2619,14 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   learningNextWords(document, out);
   addOnRowWords(document, out);
   if (document['books'] !== undefined) out.push({ word: 'books', path: 'books' });
+  if (isDoc(document['books'])) {
+    if (document['books']['cards'] !== undefined) out.push({ word: 'books.cards', path: 'books.cards' });
+    list(document['books']['takings']).forEach((entry, e) => {
+      if (!isDoc(entry)) return;
+      if (entry['unentered'] !== undefined) out.push({ word: 'books.takings.unentered', path: `books.takings.${String(e)}.unentered` });
+      if (isDoc(entry['refunds']) && entry['refunds']['done'] !== undefined) out.push({ word: 'books.takings.refunds.done', path: `books.takings.${String(e)}.refunds.done` });
+    });
+  }
   if (isDoc(document['addOn'])) {
     list(document['addOn']['shapes']).forEach((shape, s) => {
       if (isDoc(shape) && shape['books'] !== undefined) out.push({ word: 'addOn.shapes.books', path: `addOn.shapes.${String(s)}.books` });

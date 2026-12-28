@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { BOOKS_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
+import { BOOKS_CARDS_FLOOR, BOOKS_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
 import { shapeBooksIssues } from '../src/books.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -178,6 +178,86 @@ describe('the word "books"', () => {
   it('goes with the part of the app it hangs on', () => {
     expect((withoutModules(till(), ['drawer']) as Doc)['books']).toEqual({ takings: [takings()] });
     expect((withoutModules(till((doc) => (doc['requiredSchema'].tables[1].module = 'drawer')), ['drawer']) as Doc)['books']).toBeUndefined();
+  });
+});
+
+/** An add-on that sells gift cards on a page of its own. */
+function counterCards(change: (doc: Doc) => void = () => undefined): Doc {
+  const doc: Doc = {
+    kind: 'add-on',
+    manifestVersion: 1,
+    key: 'offers',
+    name: 'Offers',
+    version: '1.0.0',
+    publisher: { id: 'adminium', name: 'Adminium' },
+    license: 'MIT',
+    description: { key: 'o.desc', fallback: 'Gift cards.' },
+    categories: ['marketing'],
+    compatibility: { minAdminiumVersion: BOOKS_CARDS_FLOOR, requires: [] },
+    addOn: { attaches: [{ app: '*' }], connect: { kind: 'none' }, slots: [] },
+    requiredSchema: {
+      prefixed: true,
+      tables: [
+        { ref: 'gift_cards', columns: [id, money('balance')] },
+        {
+          ref: 'card_ledger',
+          columns: [id, { ref: 'card_id', type: 'fk', references: 'gift_cards' }, money('amount'), { ref: 'books_way', type: 'enum', enum: ['app', 'cash', 'card', 'corrected'], nullable: true }, { ref: 'source_table', type: 'text', maxLength: 96, nullable: true, rules: { tableRef: true } }, { ref: 'at', type: 'timestamptz' }],
+        },
+      ],
+    },
+    books: { cards: { table: 'card_ledger', amount: 'amount', at: 'at', source: 'source_table', way: { column: 'books_way', money: ['cash', 'card'], other: ['corrected'], elsewhere: ['app'] }, balances: { table: 'gift_cards', amount: 'balance' } } },
+  };
+  change(doc);
+  return doc;
+}
+
+describe('gift cards an add-on sells itself', () => {
+  const judged = (change: (cards: Doc, doc: Doc) => void): string => {
+    const result = validateManifest(counterCards((doc) => change(doc['books'].cards, doc)));
+    return result.ok ? 'accepted' : result.issues.map((issue) => `${String(issue.path)}: ${issue.message}`).join('\n');
+  };
+
+  it('takes one that says it whole, from a floor of its own on', () => {
+    expect(judged(() => undefined)).toBe('accepted');
+    expect(installFloorWords(counterCards()).map((one) => one.word)).toContain('books.cards');
+    expect(judged((_, doc) => (doc['compatibility'].minAdminiumVersion = BOOKS_FLOOR))).toContain(`"books.cards" is read by Adminium ${BOOKS_CARDS_FLOOR} and later`);
+  });
+
+  it('wants every way in exactly one list, and one link to the cards', () => {
+    expect(judged((cards) => delete cards['way'].other)).toContain('"books_way" may also be "corrected": say it in "money", "other" or "elsewhere"');
+    expect(judged((cards) => cards['way'].money.push('app'))).toContain('"app" is in "money" and in "elsewhere"');
+    expect(judged((cards) => cards['way'].money.push('points'))).toContain('"points" is not one of "books_way"\'s values');
+    expect(judged((_, doc) => doc['requiredSchema'].tables[1].columns.push({ ref: 'other_card', type: 'fk', references: 'gift_cards', nullable: true }))).toContain('has one link to "gift_cards"');
+    expect(judged((cards) => (cards['balances'].table = 'card_ledger'))).toContain('stands in another table');
+    expect(judged((cards) => (cards['source'] = 'books_way'))).toContain('is not the name of a table (rules.tableRef)');
+    expect(judged((cards) => (cards['at'] = 'amount'))).toContain('is not a moment (timestamptz)');
+    expect(judged((cards) => (cards['table'] = 'nowhere'))).toContain('"nowhere" is not a table of this manifest');
+  });
+
+  it('refuses a word that nothing would read: an app\'s in an add-on, and an add-on\'s in an app', () => {
+    expect(judged((_, doc) => (doc['books'].takings = [takings()]))).toContain('"takings" is an app\'s word');
+    expect(judged((_, doc) => (doc['books'] = { takings: [takings()] }))).toContain('nothing of it would reach the books');
+    expect(judged((_, doc) => (doc['books'].drawers = [{ table: 'card_ledger', amount: 'amount', at: 'at' }]))).toContain('"drawers" is an app\'s word');
+    expect(judged((_, doc) => (doc['books'] = {}))).toContain('say in "cards" what goes to the books');
+    expect(said((_, doc) => (doc['books'].cards = counterCards()['books'].cards))).toContain('"cards" is an add-on\'s word');
+    expect(said((_, doc) => delete doc['books'].takings)).toContain('say in "takings" which rows are sales');
+  });
+
+  it('goes with the part that keeps its cards', () => {
+    const parted = counterCards((doc) => (doc['requiredSchema'].tables[0].module = 'cards'));
+    expect((withoutModules(parted, ['cards']) as Doc)['books']).toBeUndefined();
+    expect((withoutModules(parted, ['other']) as Doc)['books'].cards).toBeDefined();
+  });
+});
+
+describe('what a second look at the word brought', () => {
+  it('knows the day a refund was done, and asks whether every payment is entered', () => {
+    const later = (_: Doc, doc: Doc) => (doc['compatibility'].minAdminiumVersion = BOOKS_CARDS_FLOOR);
+    expect(said((entry, doc) => (later(entry, doc), (entry['refunds'].done = 'made_at'), (entry['unentered'] = 'ask')))).toBe('accepted');
+    expect(said((entry) => (entry['refunds'].done = 'made_at'))).toContain(`"books.takings.refunds.done" is read by Adminium ${BOOKS_CARDS_FLOOR} and later`);
+    expect(said((entry) => (entry['unentered'] = 'ask'))).toContain(`"books.takings.unentered" is read by Adminium ${BOOKS_CARDS_FLOOR} and later`);
+    expect(said((entry, doc) => (later(entry, doc), (entry['refunds'].done = 'amount')))).toContain('is not a moment (timestamptz)');
+    expect(said((entry, doc) => (later(entry, doc), (entry['sold'].at = 'paid'), (entry['unentered'] = 'ask')))).toContain('is always paid, so there is nothing to ask');
   });
 });
 
