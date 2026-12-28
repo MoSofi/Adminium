@@ -325,7 +325,8 @@ function secretIn(text: string): string | null {
   const shaped = providerSecret(text);
   if (shaped !== null) return shaped;
   // A picture's or a page's address names files by long ids on purpose: only what it hands over after `?` or `#` can be a key.
-  const plain = text.replace(/\bhttps?:\/\/[^\s?#"'<>]+/giu, ' ');
+  // A template's own pictures are named by their spot and the first eight digits of their hash (`logo-white-b805d3fa.webp`): that ending is no key either.
+  const plain = text.replace(/\bhttps?:\/\/[^\s?#"'<>]+/giu, ' ').replace(/-[0-9a-f]{8}\.(?:webp|avif|jpe?g|png|gif)\b/gu, ' ');
   return randomLooking(plain) === null ? null : 'a long random string, like a key';
 }
 

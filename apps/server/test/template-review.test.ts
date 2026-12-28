@@ -326,6 +326,11 @@ describe('what it holds', () => {
     // A picture's address names its file by a long id: no key.
     const credited = await review(withPicture((files) => edit(files, 'assets/pictures/CREDITS.json', (credits) => (credits[0].page = 'https://www.flickr.com/photos/52345678901_abcdef1234_bq8ZxR'))));
     expect(codes(credited.findings).filter((code) => code.startsWith('secret'))).toEqual([]);
+    // Nor is a picture's own name, its spot and the start of its hash; a key in front of such an ending still is.
+    const named = (name: string) => review(withPicture((files) => edit(files, 'assets/pictures/spots.json', (spots) => ((spots['hero'] as { file: string }).file = name))));
+    const secrets = async (name: string) => codes((await named(name)).findings).filter((code) => code.startsWith('secret'));
+    expect(await secrets('logo-white-b805d3fa.webp')).toEqual([]);
+    expect(await secrets('aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1-b805d3fa.webp')).toEqual(['secret @ assets/pictures/spots.json › hero › file']);
   });
 
   it('has sample rows and settings defaults plainly made up', async () => {
