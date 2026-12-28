@@ -88,6 +88,8 @@ const refundsSchema = z
     /** The refund's link to the row that says what came back, and that row's sum for each part. */
     via: refSchema.optional(),
     parts: z.partialRecord(z.enum(BOOKS_PARTS), refSchema).optional(),
+    /** One made before `sold.at` is only money: the order's total stands, and what went back is owed again. Left out: every refund takes its part of the sale with it. */
+    beforeSale: z.literal('money').optional(),
   })
   .strict();
 

@@ -37,8 +37,8 @@
 | `references/manifest/health-questions.md` | Health questions | 4247 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
-| `references/manifest/books.md` | Books | 5435 |
-| `references/manifest/books--gift-cards-an-add-on-sells.md` | Books — Gift cards an add-on sells | 1658 |
+| `references/manifest/books.md` | Books | 6422 |
+| `references/manifest/books--gift-cards-an-add-on-sells.md` | Books — Gift cards an add-on sells | 1593 |
 | `references/manifest/books--books-in-a-shape.md` | Books — Books in a shape | 1315 |
 | `references/manifest/points-to-check.md` | Points to check | 3065 |
 | `references/manifest/shipping.md` | Shipping | 5707 |

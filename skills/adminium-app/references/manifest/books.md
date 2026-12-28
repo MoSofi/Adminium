@@ -42,7 +42,7 @@ An app whose invoices are built on an add-on's shape says nothing for them: [the
 | `money` | Only where the payable does not say enough: `amount`, `tips` and `less` (money given back that a payment keeps as a figure) of the payment, `tipNow` of the order, `minus` for payment rows that are money given back, and `undone` for payments that went back by themselves. |
 | `paid` | The order's own sum of its payments, and whether money given back is still in it (`left-in`) or not (`taken-off`). It is checked against the payment rows. |
 | `rest` | Money taken with no payment row: its `amount`, the `way` it was paid, and `at`. |
-| `refunds` | Needed where the payable's refunds are rows. `at` is when one was made; `way` how it was given back. `done` (needs 0.4.23) is when the money of one that was only asked for went: it is booked on that day, and on `at` where `done` is empty. |
+| `refunds` | Needed where the payable's refunds are rows. `at` is when one was made; `way` how it was given back. `done` (needs 0.4.23) is when the money of one that was only asked for went: it is booked on that day, and on `at` where `done` is empty. `beforeSale` says what one made before `sold.at` is, see below (needs 0.4.24). |
 | `unentered` | `"ask"`, where a business may not enter every payment here (needs 0.4.23; not with `sold.at` as `"paid"`). The owner is asked before the first day goes. On a no, a sale is booked only as far as its money was entered, on the day it was, and the rest is named beside the month. |
 | `drawers` | Cash counted less cash expected, of a drawer or shift that is closed. |
 
@@ -53,6 +53,15 @@ beside `rate` names a state or a region, for a tax that comes on top of the pric
 
 **A refund is split like its order**, unless it says more: its own `tax`, the parts it can ever give back (`only`), or a
 link to the row that says what came back (`via`) with a sum for each part (`parts`).
+
+**Money given back before the sale.** An order is paid in part, some of it goes back, and only then it is picked up. Does
+the customer owe that money again? Then say `"beforeSale": "money"` in `refunds`: the order's `total` stands, and a refund
+made (`at`) before the moment in `sold.at` is only money, whenever that money went. So 10.00 paid, 4.00 given back and
+23.00 paid at pickup are a sale of 29.00. One made at the moment of the sale or after it takes its part of the sale with
+it. Money given back that is only a figure on a payment (`money.less`) has no day: it takes nothing of the sale as far as
+more was paid since than the `total`. Without the word every refund takes its part of the sale, which is right where the
+order is settled as it stands: 30.00 paid, 5.00 given back and nothing owed is a sale of 25.00. A cancelled order that
+keeps money (`kept`) is the same with the word and without.
 
 **What stops a day.** An order that does not add up to its `total`, or whose payments are not what `paid` says, stops the
 day it is in, with the order named. It is never corrected by a guess. Name no column with personal data: the check refuses it.

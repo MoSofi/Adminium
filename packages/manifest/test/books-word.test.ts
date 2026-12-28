@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { BOOKS_CARDS_FLOOR, BOOKS_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
+import { BOOKS_CARDS_FLOOR, BOOKS_EARLY_FLOOR, BOOKS_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
 import { shapeBooksIssues } from '../src/books.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -258,6 +258,14 @@ describe('what a second look at the word brought', () => {
     expect(said((entry) => (entry['unentered'] = 'ask'))).toContain(`"books.takings.unentered" is read by Adminium ${BOOKS_CARDS_FLOOR} and later`);
     expect(said((entry, doc) => (later(entry, doc), (entry['refunds'].done = 'amount')))).toContain('is not a moment (timestamptz)');
     expect(said((entry, doc) => (later(entry, doc), (entry['sold'].at = 'paid'), (entry['unentered'] = 'ask')))).toContain('is always paid, so there is nothing to ask');
+  });
+
+  it('knows that money given back before the sale is owed again', () => {
+    const later = (_: Doc, doc: Doc) => (doc['compatibility'].minAdminiumVersion = BOOKS_EARLY_FLOOR);
+    expect(said((entry, doc) => (later(entry, doc), (entry['refunds'].beforeSale = 'money')))).toBe('accepted');
+    expect(said((entry, doc) => (later(entry, doc), (entry['sold'].at = 'paid'), (entry['refunds'].beforeSale = 'money')))).toBe('accepted');
+    expect(said((entry) => (entry['refunds'].beforeSale = 'money'))).toContain(`"books.takings.refunds.beforeSale" is read by Adminium ${BOOKS_EARLY_FLOOR} and later`);
+    expect(said((entry, doc) => (later(entry, doc), (entry['refunds'].beforeSale = 'sale')))).not.toBe('accepted');
   });
 });
 

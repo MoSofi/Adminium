@@ -17,7 +17,7 @@ import { venueClock, venueDay, wallTimeToInstant } from '../../crud/venue-time.j
 import { bindWriteValue } from '../../crud/write-values.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
 import { movedBack, NOT_REAL, realMoney, type Moved } from '../moved.js';
-import type { Family, OrderPart, PaymentFigures, RefundFigures, RowKind } from './figures.js';
+import { filledBy, type Family, type OrderPart, type PaymentFigures, type RefundFigures, type RowKind } from './figures.js';
 import type { AppPlace, TakingsEntry } from './places.js';
 
 /** The rows of money the payment service told of stand under this name: they are in no table of the app. */
@@ -453,7 +453,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
             continue;
           }
           told += move.way === 'back' ? amount : -amount;
-          movedRows.push({ key: move.ref, moved: true, payment: paymentKey, day: dayAt(move.at, clock), at: move.at, line, amount, done: true, counted: false, tax: null, only: null, weights: null, turns: move.way === 'returned' ? `back:${move.row.id}` : null });
+          movedRows.push({ key: move.ref, moved: true, payment: paymentKey, day: dayAt(move.at, clock), at: move.at, made: move.at, line, amount, done: true, counted: false, tax: null, only: null, weights: null, turns: move.way === 'returned' ? `back:${move.row.id}` : null });
         }
         return {
           key: paymentKey,
@@ -484,7 +484,8 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
         const moved = tied.get(refundKey) ?? [];
         const went = moved.find((move) => move.way === 'back');
         const done = refunds!.done === null || state !== 'done' ? null : whenOf(refunds!.table, refunds!.done, one, clock);
-        const asked = done !== null && done.day !== null ? done : whenOf(refunds!.table, refunds!.at, one, clock);
+        const first = whenOf(refunds!.table, refunds!.at, one, clock);
+        const asked = done !== null && done.day !== null ? done : first;
         const said = refunds!.via === null || one[refunds!.via.column] === null ? undefined : via.get(String(one[refunds!.via.column]));
         const came = paymentKey === null ? undefined : lineOfPayment.get(paymentKey);
         const way = refunds!.way === null || text(one[refunds!.way]) === '' ? undefined : text(one[refunds!.way]);
@@ -500,6 +501,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
           payment: paymentKey,
           day: went === undefined ? asked.day : dayAt(went.at, clock),
           at: went?.at ?? asked.at,
+          made: first.day === null ? (went?.at ?? asked.at) : first.at,
           line,
           amount,
           // One the service made stays made, also when it came back later: that is a movement of its own.
@@ -511,15 +513,17 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
           turns: null,
         });
         for (const move of moved) {
-          if (move.way === 'returned') movedRows.push({ key: move.ref, moved: true, payment: paymentKey, day: dayAt(move.at, clock), at: move.at, line, amount, done: true, counted: false, tax: null, only: null, weights: null, turns: refundKey });
+          if (move.way === 'returned') movedRows.push({ key: move.ref, moved: true, payment: paymentKey, day: dayAt(move.at, clock), at: move.at, made: move.at, line, amount, done: true, counted: false, tax: null, only: null, weights: null, turns: refundKey });
         }
       }
 
       const total = minorOf(row[word.total], scale);
       const inTime = own.filter((one) => !one.minus).sort((a, b) => a.at - b.at);
-      let filled = 0;
-      const full = inTime.find((one) => (filled += one.amount) >= total && total > 0);
-      const soldDay = word.sold.at === 'paid' ? null : whenOf(orders, word.sold.at, row, clock).day;
+      const owedAgain = word.refunds?.beforeSale === 'money';
+      const full = filledBy({ payments: own, refunds: [...refundFigures, ...movedRows] }, total, owedAgain);
+      const soldOn = word.sold.at === 'paid' ? null : whenOf(orders, word.sold.at, row, clock);
+      const soldDay = soldOn?.day ?? null;
+      const soldAt = soldOn === null ? full?.at : soldOn.day === null ? undefined : soldOn.at;
       const restWay = rest?.way.map((column) => text(row[column])).find((one) => one !== '');
       const restAmount = rest === undefined ? 0 : minorOf(row[rest.amount], scale);
       // Whoever tries things out goes on to the end: no state makes it a sale, only real money, money taken at the door, or somebody's word.
@@ -549,6 +553,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
             triedIn: triedSum,
             paidLeftIn: leftIn,
             rest: rest === undefined || restAmount === 0 ? null : { amount: restAmount, line: moneyLine(restWay ?? 'cash', null, pay.online), day: whenOf(orders, rest.at, row, clock).day },
+            ...(owedAgain && soldAt !== undefined ? { owedAgainBefore: soldAt } : {}),
           },
           payments: own,
           refunds: [...refundFigures, ...movedRows],

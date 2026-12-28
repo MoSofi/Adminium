@@ -290,6 +290,8 @@ export const RECORD_BY_FLOOR = '0.4.20';
 export const BOOKS_FLOOR = '0.4.22';
 /** The first Adminium that books gift cards an add-on sells itself (`books.cards`), that asks whether every payment is entered (`unentered`), and that knows the day a refund was done (`refunds.done`). The release round sets the real version here, in this one edit. */
 export const BOOKS_CARDS_FLOOR = '0.4.23';
+/** The first Adminium that knows money given back before the sale (`refunds.beforeSale`). The release round sets the real version here, in this one edit. */
+export const BOOKS_EARLY_FLOOR = '0.4.24';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -1192,6 +1194,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'books.cards',
   'books.takings.unentered',
   'books.takings.refunds.done',
+  // Money given back before the sale, that is owed again (BOOKS_EARLY_FLOOR).
+  'books.takings.refunds.beforeSale',
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
@@ -1799,6 +1803,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'books.cards': BOOKS_CARDS_FLOOR,
   'books.takings.unentered': BOOKS_CARDS_FLOOR,
   'books.takings.refunds.done': BOOKS_CARDS_FLOOR,
+  'books.takings.refunds.beforeSale': BOOKS_EARLY_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
@@ -2625,6 +2630,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (!isDoc(entry)) return;
       if (entry['unentered'] !== undefined) out.push({ word: 'books.takings.unentered', path: `books.takings.${String(e)}.unentered` });
       if (isDoc(entry['refunds']) && entry['refunds']['done'] !== undefined) out.push({ word: 'books.takings.refunds.done', path: `books.takings.${String(e)}.refunds.done` });
+      if (isDoc(entry['refunds']) && entry['refunds']['beforeSale'] !== undefined) out.push({ word: 'books.takings.refunds.beforeSale', path: `books.takings.${String(e)}.refunds.beforeSale` });
     });
   }
   if (isDoc(document['addOn'])) {

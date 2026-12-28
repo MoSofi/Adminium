@@ -55,10 +55,10 @@ function life(roll: ReturnType<typeof dice>, id: number): (day: number) => Made 
     const on = Math.min(Math.max(from.from, soldOn) + roll.to(4), 11);
     const amount = roll.often(0.4) ? room : 1 + roll.to(room);
     room -= amount;
-    const refund = { from: on, key: `r${String(id)}.${String(i)}`, moved: false, payment: from.key, day: DAYS[on]!, at: on * 100 + 50 + i, line: from.line, amount, done: true, counted: true, tax: null, only: null, weights: null, turns: null };
+    const refund = { from: on, key: `r${String(id)}.${String(i)}`, moved: false, payment: from.key, day: DAYS[on]!, at: on * 100 + 50 + i, made: on * 100 + 50 + i, line: from.line, amount, done: true, counted: true, tax: null, only: null, weights: null, turns: null };
     refunds.push(refund);
     if (roll.often(0.15) && on < 11) {
-      refunds.push({ ...refund, from: on + 1, key: `returned:${refund.key}`, moved: true, day: DAYS[on + 1]!, at: (on + 1) * 100, turns: refund.key });
+      refunds.push({ ...refund, from: on + 1, key: `returned:${refund.key}`, moved: true, day: DAYS[on + 1]!, at: (on + 1) * 100, made: (on + 1) * 100, turns: refund.key });
       room += amount;
     }
   }

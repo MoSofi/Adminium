@@ -42,6 +42,11 @@ export interface OrderFigures {
   /** Whether what was given back is still in `paid`. */
   paidLeftIn: boolean;
   rest: { amount: number; line: string; day: string | null } | null;
+  /**
+   * Money given back before this moment, that of the sale, is owed again: the total stands, and it takes nothing of the
+   * sale. Left out where the app does not say so: then all that goes back takes its part of the sale with it.
+   */
+  owedAgainBefore?: number;
 }
 
 export interface PaymentFigures {
@@ -68,6 +73,8 @@ export interface RefundFigures {
   payment: string | null;
   day: string | null;
   at: number;
+  /** When it was made or asked for, which may be days before the money went. */
+  made: number;
   line: string;
   amount: number;
   /** Whether the money went. One that is only asked for is nothing yet. */
@@ -245,8 +252,45 @@ function partOf(sale: readonly Share[], upTo: number, whole: number): { gross: n
   });
 }
 
-/** What of an order's money was ever entered here, whatever went back since. */
-const enteredOf = ({ order, payments }: Family): number => payments.reduce((sum, one) => sum + (one.minus || one.undone ? 0 : one.amount), 0) + (order.rest?.amount ?? 0);
+const inTime = <T extends { at: number; key: string }>(rows: readonly T[]): T[] => [...rows].sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+/** A row of money given back. `went`: what really left by it. `early`: it is owed again, and takes nothing of the sale. */
+type Back = RefundFigures & { row: RowKind; went: number; early: boolean };
+
+/** All that came back of an order, in the order it did. */
+function backsOf({ order, payments, refunds }: Family): Back[] {
+  // One that went back by itself, whole, has given back what its refund rows say already: those that went the same way
+  // count for nothing then. What was handed out another way left all the same.
+  const whole = new Map(payments.filter((one) => one.undone && !one.minus).map((one) => [one.key, one.line]));
+  const rows = [
+    ...refunds.map((one) => ({ ...one, row: one.moved ? ('moved' as const) : ('refund' as const) })),
+    ...payments.filter((one) => one.minus).map((one) => ({ row: 'payment' as const, key: one.key, moved: false, payment: null, day: one.day, at: one.at, made: one.at, line: one.line, amount: one.amount + one.tip, done: !one.undone, counted: true, tax: null, only: null, weights: null, turns: null })),
+  ];
+  const { owedAgainBefore } = order;
+  const isEarly = (one: RefundFigures): boolean => order.is === 'sold' && owedAgainBefore !== undefined && one.made < owedAgainBefore;
+  const early = new Set(rows.filter((one) => one.row !== 'payment' && isEarly(one)).map((one) => one.key));
+  return inTime(rows).map((one) => ({
+    ...one,
+    went: one.done && (one.payment === null || whole.get(one.payment) !== one.line) ? one.amount : 0,
+    early: one.turns === null ? isEarly(one) : early.has(one.turns),
+  }));
+}
+/** What was given back before the sale and is owed again. One that came back since is not. */
+const owedAgain = (backs: readonly Back[]): number => backs.reduce((sum, one) => sum + (one.early ? (one.turns === null ? one.went : -one.went) : 0), 0);
+
+/** What of an order's money was ever entered here, whatever went back since the sale. */
+const enteredOf = (family: Family): number => family.payments.reduce((sum, one) => sum + (one.minus || one.undone ? 0 : one.amount), 0) + (family.order.rest?.amount ?? 0) - owedAgain(backsOf(family));
+
+/** The payment that filled an order. `owed`: money given back before that is owed again, and has to come once more. */
+export function filledBy({ payments, refunds }: Pick<Family, 'payments' | 'refunds'>, total: number, owed: boolean): PaymentFigures | undefined {
+  const steps: { at: number; key: string; adds: number; by: PaymentFigures | null }[] = payments.filter((one) => !one.minus).map((one) => ({ at: one.at, key: one.key, adds: one.amount, by: one }));
+  if (owed) {
+    for (const one of refunds) if (one.done) steps.push({ at: one.turns === null ? one.made : one.at, key: one.key, adds: one.turns === null ? -one.amount : one.amount, by: null });
+    for (const one of payments) if (one.minus && !one.undone) steps.push({ at: one.at, key: one.key, adds: -one.amount, by: null });
+  }
+  let filled = 0;
+  return inTime(steps).find((one) => (filled += one.adds) >= total && total > 0 && one.by !== null)?.by ?? undefined;
+}
 
 /** What of a sale is not in the books, for its money was never entered. Empty: nothing. */
 export function notEntered(family: Family, rules: FigureRules): Figures {
@@ -262,7 +306,7 @@ export function notEntered(family: Family, rules: FigureRules): Figures {
 
 /** Every event of one order. */
 export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
-  const { order, payments, refunds } = family;
+  const { order, payments } = family;
   const out: FigureEvent[] = [];
   const rates: Record<string, number> = {};
   const shares = sharesOf(order, rules, rates);
@@ -280,15 +324,8 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
     return to;
   };
 
-  const inTime = <T extends { at: number; key: string }>(rows: readonly T[]): T[] => [...rows].sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const taken = inTime(payments.filter((one) => !one.minus));
-  // One that went back by itself, whole, has given back what its refund rows say already: those that went the same way
-  // count for nothing then. What was handed out another way left all the same.
-  const whole = new Map(taken.filter((one) => one.undone).map((one) => [one.key, one.line]));
-  const backRows: (RefundFigures & { row: RowKind })[] = [
-    ...refunds.map((one) => ({ ...one, row: one.moved ? ('moved' as const) : ('refund' as const) })),
-    ...payments.filter((one) => one.minus).map((one) => ({ row: 'payment' as const, key: one.key, moved: false, payment: null, day: one.day, at: one.at, line: one.line, amount: one.amount + one.tip, done: !one.undone, counted: true, tax: null, only: null, weights: null, turns: null })),
-  ];
+  const backs = backsOf(family);
 
   // The tip as it stands now goes to the last payment, where the payments do not say it.
   const tips = taken.reduce((sum, one) => sum + one.tip, 0);
@@ -306,7 +343,7 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
 
   // What the sale is. Money kept without one is income at the order's own rate.
   let sale: Share[] = [];
-  /** What each payment brings of a sale that counts only as far as it was paid; and the money taken with no payment, under ''. */
+  /** What each payment brings of a sale that counts only as far as it was paid, and money owed again takes; and the money taken with no payment, under ''. */
   const brings = new Map<string, Figures>();
   if (order.is === 'sold' && rules.asEntered === true && order.total > 0) {
     let [money, before] = [0, shares.map(() => ({ gross: 0, tax: 0 }))];
@@ -318,7 +355,11 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
       brings.set(key, tidy({ ...figures, ...rates }));
       before = now;
     };
-    for (const one of taken) if (!one.undone) next(one.key, one.amount);
+    const steps = [
+      ...taken.flatMap((one) => (one.undone ? [] : [{ at: one.at, key: `payment ${one.key}`, adds: one.amount }])),
+      ...backs.flatMap((one) => (one.early ? [{ at: one.at, key: `${one.row} ${one.key}`, adds: one.turns === null ? -one.went : one.went }] : [])),
+    ];
+    for (const one of inTime(steps)) next(one.key, one.adds);
     if (order.rest !== null) next('', order.rest.amount);
     sale = shares.map((one, i) => ({ ...one, ...before[i]! }));
   } else if (order.is === 'sold') sale = shares;
@@ -363,13 +404,15 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
 
   const saleDay = order.is === 'sold' ? order.soldDay : null;
   const later = (day: string | null): Pick<FigureEvent, 'when' | 'day'> => (day === null || order.is !== 'sold' || saleDay === null ? { when: 'seen', day } : { when: 'own', day: day > saleDay ? day : saleDay });
-  for (const one of inTime(backRows)) {
-    const amount = one.done && (one.payment === null || whole.get(one.payment) !== one.line) ? one.amount : 0;
+  for (const one of backs) {
+    const amount = one.went;
     const money = byWay(one.line, one.turns === null ? -amount : amount);
     out.push({ row: one.row, key: one.key, aspect: 'money', when: one.day === null ? 'seen' : 'own', day: one.day, figures: tidy(money) });
     if (order.is === 'none') continue;
     let figures: Figures = {};
-    if (one.turns === null) figures = amount === 0 ? {} : giveBack(amount, one, one.row === 'payment' ? `payment:${one.key}` : one.key);
+    // The total stands, and it was to be paid once more: only money.
+    if (one.early) figures = brings.get(`${one.row} ${one.key}`) ?? {};
+    else if (one.turns === null) figures = amount === 0 ? {} : giveBack(amount, one, one.row === 'payment' ? `payment:${one.key}` : one.key);
     else {
       const turned = gave.get(one.turns);
       turned?.gross.forEach((gross, i) => {
@@ -383,10 +426,15 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   }
   // Money given back that is only a figure on its payment: nobody knows the day.
   if (order.is !== 'none') {
+    // Where it is owed again: what more came than the total has paid for it once more, whenever that was.
+    let paidAgain = order.is !== 'sold' || order.owedAgainBefore === undefined ? 0 : Math.max(0, taken.reduce((sum, one) => sum + (one.undone ? 0 : one.amount), 0) + (order.rest?.amount ?? 0) - owedAgain(backs) - order.total);
     for (const one of taken) {
-      const share = brings.get(one.key);
+      const share = brings.get(`payment ${one.key}`);
+      const again = one.undone ? 0 : Math.min(one.undated, paidAgain);
+      paidAgain -= again;
+      const lost = one.undone ? 0 : one.undated - again;
       if (share !== undefined) out.push({ row: 'payment', key: one.key, aspect: 'share', ...later(one.day), figures: share });
-      out.push({ row: 'payment', key: one.key, aspect: 'sale', ...later(one.day), figures: one.undated === 0 || one.undone ? {} : giveBack(one.undated, { tax: null, only: null, weights: null }, `less:${one.key}`) });
+      out.push({ row: 'payment', key: one.key, aspect: 'sale', ...later(one.day), figures: lost === 0 ? {} : giveBack(lost, { tax: null, only: null, weights: null }, `less:${one.key}`) });
     }
   }
   return out;

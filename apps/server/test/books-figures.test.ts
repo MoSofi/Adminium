@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { bookDay, type BookedFigures, type CountedState, type DayBooked, type DayRules, type FamilyState } from '../src/books/takings/day.js';
-import { drawerFigures, type Family, type FigureRules, type OrderFigures, type OrderPart, type PaymentFigures, type RefundFigures } from '../src/books/takings/figures.js';
+import { drawerFigures, eventsOf, filledBy, leftOpen, notEntered, plus, share, type Family, type Figures, type FigureRules, type OrderFigures, type OrderPart, type PaymentFigures, type RefundFigures } from '../src/books/takings/figures.js';
 
 const split = (as: string, net: number, tax: number, rate = 19_000, place: string | null = null): OrderPart => ({ as, mode: 'split', net, tax, rate, place });
 const inside = (as: string, gross: number): OrderPart => ({ as, mode: 'inside', net: gross, tax: 0, rate: 0, place: null });
@@ -19,7 +19,7 @@ const order = (parts: OrderPart[], over: Partial<OrderFigures> = {}): OrderFigur
   return { key: String(++key), label: `#${String(key)}`, is: 'sold', soldDay: '2026-03-02', parts, total, tipNow: null, paid: null, paidLeftIn: true, rest: null, ...over };
 };
 const payment = (line: string, amount: number, day: string, over: Partial<PaymentFigures> = {}): PaymentFigures => ({ key: String(++key), day, at: Date.parse(day) + key, line, amount, tip: 0, less: 0, undated: 0, minus: false, undone: false, ...over });
-const refund = (line: string, amount: number, day: string, over: Partial<RefundFigures> = {}): RefundFigures => ({ key: String(++key), moved: false, payment: null, day, at: Date.parse(day) + key, line, amount, done: true, counted: true, tax: null, only: null, weights: null, turns: null, ...over });
+const refund = (line: string, amount: number, day: string, over: Partial<RefundFigures> = {}): RefundFigures => ({ key: String(++key), moved: false, payment: null, day, at: Date.parse(day) + key, made: Date.parse(day) + key, line, amount, done: true, counted: true, tax: null, only: null, weights: null, turns: null, ...over });
 
 /** Books kept from day to day, as a server keeps them: what one day booked is what the next one starts from. */
 function ledger(rules: Partial<FigureRules> & { taxed?: boolean; corrections?: boolean } = {}) {
@@ -155,5 +155,116 @@ describe('twelve cases, booked', () => {
     const back = { order: month, payments: [paid], refunds: [refund('online:stripe', 4000, TUE)] };
     expect(said(books.day(TUE, [back]))).toEqual({ sales: { memberships: [-3361, -639] }, money: { 'online:stripe': -4000 }, both: -4000 });
     expect(said(books.day(THU, [back]))).toEqual({ sales: {}, money: {}, both: 0 });
+  });
+});
+
+describe('money given back before the sale', () => {
+  const at = (day: string) => Date.parse(day);
+  /** Sold on Thursday. `owed`: what went back before is owed again. */
+  const sold = (parts: OrderPart[], owed = true): OrderFigures => order(parts, { soldDay: THU, ...(owed ? { owedAgainBefore: at(THU) } : {}) });
+  const waits = (one: OrderFigures): OrderFigures => ({ ...one, is: 'none', soldDay: null, owedAgainBefore: undefined });
+  /** What stays open of all that is in the books. */
+  const open = (books: ReturnType<typeof ledger>) => books.booked.reduce((sum, one) => sum + (one.aspect.startsWith('open') ? -leftOpen(one.figures) : 0), 0);
+
+  it('is only money where it is owed again: 10.00, 4.00 back, 26.40 at pickup are a sale of 32.40', () => {
+    const books = ledger();
+    const meal = sold([split('sales', 3028, 212, 7_000)]);
+    const [first, back, rest] = [payment('card', 1000, MON), refund('card', 400, TUE), payment('cash', 2640, THU)];
+    expect(said(books.day(MON, [{ order: waits(meal), payments: [first], refunds: [] }]))).toEqual({ sales: { open: [1000, 0] }, money: { card: 1000 }, both: 1000 });
+    expect(said(books.day(TUE, [{ order: waits(meal), payments: [first], refunds: [back] }]))).toEqual({ sales: { open: [-400, 0] }, money: { card: -400 }, both: -400 });
+    expect(said(books.day(THU, [{ order: meal, payments: [first, rest], refunds: [back] }]))).toEqual({ sales: { 'sales.700': [3028, 212], open: [-600, 0] }, money: { cash: 2640 }, both: 2640 });
+    expect(open(books)).toBe(0);
+  });
+
+  it('takes its part of the sale without the word, as before', () => {
+    const books = ledger();
+    const visit = sold([split('sales', 2521, 479)], false);
+    const family = { order: visit, payments: [payment('card', 3000, MON)], refunds: [refund('card', 500, TUE)] };
+    for (const [day, now] of [[MON, { ...family, order: waits(visit), refunds: [] }], [TUE, { ...family, order: waits(visit) }], [THU, family]] as const) books.day(day, [now]);
+    expect(books.booked.filter((one) => one.aspect === 'sale').reduce<Figures>((sum, one) => plus(sum, one.figures), {})).toMatchObject({ 'sales.1900': [2101, 399] });
+    expect(open(books)).toBe(0);
+  });
+
+  it('goes by when it was made, not by when the money went, and one made at the sale or after it takes its part', () => {
+    const paid = [payment('card', 2900, MON), payment('cash', 400, THU)];
+    const sale = (back: RefundFigures) => eventsOf({ order: sold([plain('sales', 2900)]), payments: paid, refunds: [back] }, { cardsTax: 'used', rateOf: () => 0 }).find((one) => one.row === 'refund' && one.aspect === 'sale')!.figures;
+    expect(sale(refund('card', 400, '2026-03-09', { made: at(TUE) }))).toEqual({});
+    expect(sale(refund('card', 400, THU, { made: at(THU) }))).toEqual({ sales: [-400, 0] });
+    expect(sale(refund('card', 400, '2026-03-09'))).toEqual({ sales: [-400, 0] });
+  });
+
+  it('that comes back again, as a refund that failed, is only money too', () => {
+    const back = refund('online:stripe', 400, TUE);
+    const turned = refund('online:stripe', 400, '2026-03-06', { moved: true, turns: back.key });
+    const events = eventsOf({ order: sold([plain('sales', 2900)]), payments: [payment('online:stripe', 2900, MON)], refunds: [back, turned] }, { cardsTax: 'used', rateOf: () => 0 });
+    expect(events.filter((one) => one.row !== 'payment' && one.row !== 'order').map((one) => one.figures)).toEqual([{ 'm.online:stripe': -400 }, {}, { 'm.online:stripe': 400 }, {}]);
+  });
+
+  it('keeps to the order in one that was cancelled: what is kept is what was not given back', () => {
+    const events = eventsOf({ order: { ...sold([plain('sales', 2900)]), is: 'kept' }, payments: [payment('card', 1000, MON)], refunds: [refund('card', 400, TUE)] }, { cardsTax: 'used', rateOf: () => 0 });
+    expect(events.filter((one) => one.aspect === 'sale').reduce<Figures>((sum, one) => plus(sum, one.figures), {})).toEqual({ sales: [600, 0] });
+  });
+
+  it('without a day of its own takes nothing as far as more was paid than the total', () => {
+    const gone = (again: number, owed = true): number => {
+      const events = eventsOf({ order: sold([plain('sales', 2900)], owed), payments: [payment('card', 1000, MON, { less: 400, undated: 400 }), payment('cash', 1900 + again, THU)], refunds: [] }, { cardsTax: 'used', rateOf: () => 0 });
+      const sum = events.reduce<Figures>((all, one) => plus(all, one.figures), {});
+      return (sum['sales'] as [number, number])[0];
+    };
+    expect([gone(400), gone(150), gone(0), gone(400, false)]).toEqual([2900, 2650, 2500, 2500]);
+  });
+
+  it('is not entered either, where a sale counts only as far as its money was entered', () => {
+    const rules: FigureRules = { cardsTax: 'used', rateOf: () => 0, asEntered: true };
+    const back = refund('card', 400, TUE);
+    const family = (last: number, refunds = [back]): Family => ({ order: sold([plain('sales', 2900)]), payments: [payment('card', 1000, MON), ...(last === 0 ? [] : [payment('cash', last, THU)])], refunds });
+    const sum = (one: Family) => eventsOf(one, rules).reduce<Figures>((all, event) => plus(all, event.figures), {});
+    for (const [last, entered] of [[2300, 2900], [1900, 2500], [0, 600]] as const) {
+      expect(sum(family(last))['sales'], String(last)).toEqual([entered, 0]);
+      expect(leftOpen(sum(family(last)))).toBe(0);
+      expect(notEntered(family(last), rules)).toEqual(entered === 2900 ? {} : { sales: [2900 - entered, 0] });
+    }
+    const turned = refund('card', 400, '2026-03-06', { moved: true, turns: back.key });
+    expect([sum(family(1900, [back, turned]))['sales'], notEntered(family(1900, [back, turned]), rules)]).toEqual([[2900, 0], {}]);
+  });
+
+  it('has to come once more before an order dated by its payment is filled', () => {
+    const [first, second, third] = [payment('transfer', 1000, MON), payment('transfer', 1900, TUE), payment('transfer', 400, THU)];
+    const back = refund('transfer', 400, MON);
+    const of = (owed: boolean, refunds = [back]) => filledBy({ payments: [first, second, third], refunds }, 2900, owed)?.key;
+    expect([of(false), of(true), of(true, [{ ...back, done: false }])]).toEqual([second.key, third.key, second.key]);
+  });
+
+  it('comes out even in 3,000 orders by chance, wherever the total is paid once more', () => {
+    let seed = 7;
+    const roll = (to: number): number => ((seed = (seed * 48_271) % 2_147_483_647), seed % to);
+    for (let nth = 0; nth < 3000; nth += 1) {
+      const net = 100 + roll(9000);
+      const parts = [split('sales', net, share(net, 19_000, 100_000)), ...(roll(3) === 0 ? [plain('delivery', 1 + roll(500))] : [])];
+      const one = sold(parts);
+      const payments: PaymentFigures[] = [];
+      const refunds: RefundFigures[] = [];
+      let kept = 0;
+      for (let step = 0; step < 1 + roll(3); step += 1) {
+        const amount = 1 + roll(one.total - kept);
+        payments.push(payment('card', amount, MON, { at: at(MON) + 2 * step }));
+        kept += amount;
+        if (roll(2) === 0) {
+          const back = 1 + roll(kept);
+          refunds.push(refund('card', back, MON, { at: at(MON) + 2 * step + 1, made: at(MON) + 2 * step + 1 }));
+          kept -= back;
+        }
+        if (kept === one.total) break;
+      }
+      if (kept < one.total) payments.push(payment('cash', one.total - kept, THU));
+      const after = roll(2) === 0 ? 0 : 1 + roll(one.total);
+      if (after > 0) refunds.push(refund('cash', after, '2026-03-09'));
+      for (const asEntered of [false, true]) {
+        const sum = eventsOf({ order: one, payments, refunds }, { cardsTax: 'used', rateOf: () => 19_000, asEntered }).reduce<Figures>((all, event) => plus(all, event.figures), {});
+        expect(leftOpen(sum), `order ${String(nth)}`).toBe(0);
+        const sales = Object.entries(sum).reduce((all, [line, figure]) => all + (!line.startsWith('r.') && typeof figure !== 'number' ? figure[0] + figure[1] : 0), 0);
+        expect(sales, `order ${String(nth)}`).toBe(one.total - after);
+      }
+    }
   });
 });
