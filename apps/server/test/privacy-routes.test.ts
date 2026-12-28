@@ -159,7 +159,7 @@ for (const [dialect, reachable] of LEGS) {
 
       // The invoice she was sent, as Adminium rendered it, and the payment it keeps for it; and Ben's.
       const doc = (rowKey: string) => ({
-        id: newId('doc'), profileId: null, addOnKey: 'invoices', kind: 'invoice', connectionId: s.connectionId, entity: null, entityTable: s.t('invoices'), entityId: rowKey,
+        id: newId('doc'), profileId: null, addOnKey: 'invoices', kind: 'invoice', connectionId: s.connectionId, entity: packJson({ connectionId: s.connectionId, table: s.t('invoices'), pk: { id: Number(rowKey) }, label: rowKey }), entityTable: s.t('invoices'), entityId: `id=${rowKey}`,
         subject: packJson({ fields: { number: `INV-${rowKey}` } }), number: `INV-${rowKey}`, fileId: null, htmlFileId: null, locale: 'en-US', format: 'pdf', status: 'rendered', error: null, delivery: 'sent', sentAt: 5,
         jobId: null, requestedBy: null, actorKind: 'system', claim: null, renderedAt: 5, voidedAt: null, voidReason: null, createdAt: 5, reuseKey: null,
       });

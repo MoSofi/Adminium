@@ -194,16 +194,18 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   if (byAddress || tables.length > 0) for await (const batch of batches((after) => {
     let query = db
       .selectFrom('adminium_documents')
-      .select(['id', 'addOnKey', 'kind', 'connectionId', 'entityTable', 'entityId', 'subject', 'number', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt'])
+      .select(['id', 'addOnKey', 'kind', 'connectionId', 'entity', 'entityTable', 'entityId', 'subject', 'number', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt'])
       .where((eb) => eb.or([...(byAddress ? [holdsAny(meta, 'subject', [address])] : []), ...(tables.length === 0 ? [] : [eb('entityTable', 'in', tables)])]));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
   })) {
     for (const row of batch) {
       const subject = readJson<unknown>(row.subject);
-      if (!isOneOf(index, row.connectionId, row.entityTable, row.entityId) && !addressOf(jsonHoldsAddress(subject, address), row.connectionId, row.entityTable, row.entityId)) continue;
+      // A document names its row by its whole key (`id=3`), where a person's rows are known by the value alone.
+      const key = refKey(readJson<{ pk?: unknown } | null>(row.entity)?.pk);
+      if (!isOneOf(index, row.connectionId, row.entityTable, key) && !addressOf(jsonHoldsAddress(subject, address), row.connectionId, row.entityTable, key)) continue;
       documentIds.push(row.id);
-      const { subject: _subject, ...kept } = row;
+      const { subject: _subject, entity: _entity, ...kept } = row;
       add(documents, row.id, plainRow({ ...kept, fields: (subject as { fields?: unknown } | null)?.fields ?? null }));
     }
   }

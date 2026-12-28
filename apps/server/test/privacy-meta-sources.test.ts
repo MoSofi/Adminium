@@ -30,6 +30,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { findInMeta } from '../src/privacy/meta-sources.js';
+import { Others } from '../src/privacy/others.js';
 import { holdsAddress } from '../src/privacy/values.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
@@ -88,9 +89,9 @@ for (const engine of META_ENGINES) {
         addOnKey: 'invoices',
         kind: 'invoice',
         connectionId: entityTable === null ? null : conn,
-        entity: null,
+        entity: entityId === null ? null : packJson({ connectionId: conn, table: entityTable, pk: { id: Number(entityId) }, label: entityId }),
         entityTable,
-        entityId,
+        entityId: entityId === null ? null : `id=${entityId}`,
         subject: packJson({ now: { iso: '2026-10-01T00:00:00Z', timezone: 'UTC' }, locale: 'en-US', currency: 'GBP', business: { name: 'Meridian', lines: [] }, entity: null, number: null, fields }),
         number: 'INV-1',
         fileId: null,
@@ -203,6 +204,24 @@ for (const engine of META_ENGINES) {
       expect(byKind['files']!.keys).toEqual([ids['file']]);
       // With no row found, nothing at all.
       expect(await findInMeta(meta, MARTA, [], { byAddress: false })).toEqual([]);
+    });
+
+    it('leaves a document of somebody else’s row that names her address with whose row it is', async () => {
+      const hers = [{ connectionId: conn, table: 'public.crm_contacts', tableName: 'crm_contacts', key: '7' }];
+      const documentsWith = async (others?: Others) => (await findInMeta(meta, MARTA, hers, others === undefined ? {} : { others })).find((one) => one.kind === 'documents')!.keys.sort();
+      const child = newId('doc');
+      const { docNaming } = ids as { docNaming: string };
+      const naming = await meta.db.selectFrom('adminium_documents').selectAll().where('id', '=', docNaming).executeTakeFirstOrThrow();
+      const json = (value: unknown) => (typeof value === 'string' ? value : packJson(value));
+      await meta.db.insertInto('adminium_documents').values({ ...naming, id: child, subject: json(naming.subject), connectionId: conn, entity: packJson({ connectionId: conn, table: 'public.crm_invoices', pk: { id: 12 }, label: '12' }), entityTable: 'public.crm_invoices', entityId: 'id=12' } as never).execute();
+      try {
+        expect(await documentsWith()).toEqual([child, docNaming].sort());
+        const others = new Others();
+        others.add({ connectionId: conn, table: 'public.crm_invoices', tableName: 'crm_invoices', key: '12' });
+        expect(await documentsWith(others)).toEqual([docNaming]);
+      } finally {
+        await meta.db.deleteFrom('adminium_documents').where('id', '=', child).execute();
+      }
     });
 
     it('finds nothing for an address nobody has', async () => {
