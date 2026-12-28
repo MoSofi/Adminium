@@ -29,7 +29,8 @@ import { peopleAt, peopleWith, sameName, type PeopleListDeps } from './people-li
 import { sameRow, type RowTarget } from './reading.js';
 import type { AppScope } from './scope.js';
 import { findPerson, ownRowsOf } from './sources.js';
-import { whatStays, type StaysItem } from './what-stays.js';
+import type { KeptItem, StaysItem } from './types.js';
+import { whatStays } from './what-stays.js';
 import { holderOf, tablesOf, type Person } from './whose.js';
 
 export interface KeptDeps extends PeopleListDeps {
@@ -37,9 +38,6 @@ export interface KeptDeps extends PeopleListDeps {
   manager: Pick<ConnectionManager, 'data'>;
   now?: (() => number) | undefined;
 }
-
-/** What is kept, as the result and the audit entry say it. */
-export type KeptItem = Omit<StaysItem, 'connectionId'>;
 
 export const keptItems = (items: readonly StaysItem[]): KeptItem[] =>
   items.map(({ connectionId: _connectionId, ...item }) => item);

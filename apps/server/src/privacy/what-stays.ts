@@ -39,28 +39,9 @@ import type { KeptByLawReason } from '@adminium/manifest';
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 
 import type { PersonFound } from './sources.js';
-import type { SourceKind, StaysKind } from './types.js';
+import type { StaysItem } from './types.js';
 
-export type StaysReason = KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance' | 'live-membership' | 'not-proved';
-
-export interface StaysItem {
-  kind: StaysKind;
-  reason: StaysReason;
-  /** How many of theirs; null where they are not counted (exports staff made of a table). */
-  count: number | null;
-  /** Kept for this many days; null with `forever` false: as long as the app keeps them. */
-  keptDays: number | null;
-  forever: boolean;
-  /** An app table's, for `app-rows`. */
-  connectionId?: string;
-  table?: string;
-  app?: string;
-  label?: string;
-  /** For `other-address` and `other-number`: what it is, as the search names it (`types.ts`). */
-  source?: SourceKind;
-  /** For `memberships`: what of them is left on it. `address`: that alone, their own row is emptied at once; `payer`: only the address of whoever pays. Absent: their row, whole. */
-  holds?: 'address' | 'payer';
-}
+export type { StaysItem };
 
 /** What stays of a person once erased (see the header). `listed`: whether an erasure puts their address on the do-not-email list. */
 export async function whatStays(meta: MetaDb, found: PersonFound, listed: boolean): Promise<StaysItem[]> {

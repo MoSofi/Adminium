@@ -116,7 +116,7 @@ import type { AnswerFilesRemover } from '../forms/answers.js';
 import { foundRowsOf, personHash, personHashes } from './export.js';
 import type { AppScope } from './scope.js';
 import { phoneColumnsOf } from './copy-rows.js';
-import { keptItems, staysOf, type KeptItem } from './kept.js';
+import { keptItems, staysOf } from './kept.js';
 import { rowsWithNumber, searchedNumber } from './number-rows.js';
 import { peopleAt, peopleWith, type PeopleList } from './people-list.js';
 import { rowSubject, sameRow, targetOf, type PhoneTarget, type RowTarget } from './reading.js';
@@ -125,13 +125,12 @@ import type { StillRunning } from './still-running.js';
 import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipping/labels.js';
 import { heldDatabases } from './held-tables.js';
 import { countHeldOf, forgetHeldOf, type HeldCount } from './held-values.js';
-import type { StaysItem } from './what-stays.js';
 import type { PinErasure } from '../pin/gone.js';
 import type { StatusErasure } from '../status/erased.js';
 import { holdersOf, personAt, subjectOf, tablesOf, type Person } from './whose.js';
 import { dropPlan, onList, openPlanFor, personOfPlan, updatePlan, writePlan, type ErasePlan, type OpenPlan, type PlanAsked, type PlannedRow } from './erase-plan.js';
 import { endLinksTo } from './child-links.js';
-import type { GoesKind } from './types.js';
+import type { GoesKind, KeptItem, StaysItem } from './types.js';
 import type { DeskErasePart, DeskErasure } from '../desk/erase.js';
 
 export interface EraseDeps {

@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { openPlan, PRIVACY_ERASE_AGAIN_JOB, writePlan, type ErasePlan } from '../src/privacy/erase-plan.js';
 import { erasePeople, erasePerson, finishErasure, type EraseDeps } from '../src/privacy/erase.js';
-import type { KeptItem } from '../src/privacy/kept.js';
+import type { KeptItem } from '../src/privacy/types.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { privacyWorld, type World } from './privacy-world.helpers.js';
 import { servePublic } from './public-lane.helpers.js';

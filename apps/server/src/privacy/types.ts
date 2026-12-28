@@ -91,3 +91,27 @@ export type GoesKind = (typeof GOES_KINDS)[number];
 /** What stays, by kind and by reason: the dashboard has words for each too. */
 export const STAYS_KINDS = ['app-rows', 'documents', 'invoices', 'payments', 'payment-events', 'shipping-bookings', 'automation-runs', 'notifications', 'campaign-failures', 'exports', 'do-not-email', 'held-values', 'memberships', 'other-address', 'other-number'] as const;
 export type StaysKind = (typeof STAYS_KINDS)[number];
+
+export type StaysReason = KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance' | 'live-membership' | 'not-proved';
+
+export interface StaysItem {
+  kind: StaysKind;
+  reason: StaysReason;
+  /** How many of theirs; null where they are not counted (exports staff made of a table). */
+  count: number | null;
+  /** Kept for this many days; null with `forever` false: as long as the app keeps them. */
+  keptDays: number | null;
+  forever: boolean;
+  /** An app table's, for `app-rows`. */
+  connectionId?: string;
+  table?: string;
+  app?: string;
+  label?: string;
+  /** For `other-address` and `other-number`: what it is, as the search names it (`types.ts`). */
+  source?: SourceKind;
+  /** For `memberships`: what of them is left on it. `address`: that alone, their own row is emptied at once; `payer`: only the address of whoever pays. Absent: their row, whole. */
+  holds?: 'address' | 'payer';
+}
+
+/** A thing that stays, as an answer and a kept plan name it: without where it is. */
+export type KeptItem = Omit<StaysItem, 'connectionId'>;

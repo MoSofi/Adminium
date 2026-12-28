@@ -24,7 +24,7 @@ import { openAddress, sealText } from '../consent/keys.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { textSubject } from '../sms/consent/service.js';
 import { again } from './again.js';
-import type { KeptItem } from './kept.js';
+import type { KeptItem } from './types.js';
 import type { AppScope } from './scope.js';
 import { sameRow, type RowTarget } from './reading.js';
 import type { Person } from './whose.js';
