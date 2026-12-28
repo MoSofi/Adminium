@@ -181,7 +181,9 @@ export default {
       "sample": "{orders}: jsou to ukázková data nebo test. Do účetnictví nikdy nejdou. Vyjměte je ze dne.",
       "invoiceLines": "{orders}: položky faktury nedávají její součty. Opravte ji v aplikaci, nebo ji vynechte.",
       "invoiceTotal": "{orders}: základ a daň faktury nedávají její součet. Opravte ji v aplikaci, nebo ji vynechte.",
-      "party": "{orders}: na faktuře není zákazník. Doplňte ho v aplikaci a faktura půjde dál."
+      "party": "{orders}: na faktuře není zákazník. Doplňte ho v aplikaci a faktura půjde dál. Pokud byl zákazník odstraněn, odešlete ji na souhrnný kontakt, nebo ji zapište do účetnictví ručně a tady ji vynechte.",
+      "customerRemoved": "{orders}: zákazník byl v aplikaci odstraněn dřív, než to šlo do účetnictví. Samo to už nepůjde. Odešlete to na souhrnný kontakt, nebo to zapište do účetnictví ručně a tady to vynechte.",
+      "creditCustomerRemoved": "{orders}: zákazník byl v aplikaci odstraněn dřív, než tento dobropis šel do účetnictví. Sám už nepůjde. Odešlete ho bez jména k faktuře, která už v účetnictví je. Nebo ho zapište ručně a tady ho vynechte."
     },
     "why": {
       "dayNotOver": "Den ještě neskončil. Potom to do účetnictví odejde samo.",
@@ -236,6 +238,7 @@ export default {
       "reverseCharge": "Přenesení daňové povinnosti",
       "cardsOther": "Opravené nebo ukončené dárkové karty"
     },
+    "collectiveContact": "Různí zákazníci",
     "customer": {
       "name": "jméno",
       "email": "e-mailová adresa",

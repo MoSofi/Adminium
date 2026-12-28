@@ -181,7 +181,9 @@ export default {
       "sample": "{orders} : ce sont des données d’exemple ou un test. Cela ne va jamais dans la comptabilité. Retirez-les du jour.",
       "invoiceLines": "{orders} : les lignes de la facture ne donnent pas ses montants. Corrigez-la dans l’application, ou écartez-la.",
       "invoiceTotal": "{orders} : le net et la taxe de la facture ne donnent pas son total. Corrigez-la dans l’application, ou écartez-la.",
-      "party": "{orders} : la facture n’indique aucun client. Ajoutez-en un dans l’application, et elle continuera."
+      "party": "{orders} : la facture n’indique aucun client. Ajoutez-en un dans l’application, et elle continuera. Si le client a été supprimé, envoyez-la au contact collectif, ou saisissez-la à la main dans la comptabilité et écartez-la ici.",
+      "customerRemoved": "{orders} : le client a été supprimé dans l’application avant l’envoi à la comptabilité. Rien ne part plus tout seul. Envoyez l’écriture au contact collectif, ou saisissez-la à la main dans la comptabilité et écartez-la ici.",
+      "creditCustomerRemoved": "{orders} : le client a été supprimé dans l’application avant l’envoi de cet avoir à la comptabilité. Il ne part plus tout seul. Envoyez-le sans le nom, pour la facture qui est déjà dans la comptabilité. Ou saisissez-le à la main et écartez-le ici."
     },
     "why": {
       "dayNotOver": "La journée n’est pas terminée. Cela partira ensuite tout seul vers la comptabilité.",
@@ -236,6 +238,7 @@ export default {
       "reverseCharge": "Autoliquidation",
       "cardsOther": "Cartes cadeaux corrigées ou clôturées"
     },
+    "collectiveContact": "Clients divers",
     "customer": {
       "name": "nom",
       "email": "adresse e-mail",

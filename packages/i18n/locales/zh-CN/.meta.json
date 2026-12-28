@@ -103,9 +103,17 @@
     "status": "mt",
     "srcHash": "8fadafaf6bd3"
   },
+  "addOns.books.check.creditCustomerRemoved": {
+    "status": "mt",
+    "srcHash": "2736bd334625"
+  },
   "addOns.books.check.currency": {
     "status": "mt",
     "srcHash": "e4aab9b26763"
+  },
+  "addOns.books.check.customerRemoved": {
+    "status": "mt",
+    "srcHash": "18ac0207d80e"
   },
   "addOns.books.check.dayPayments": {
     "status": "mt",
@@ -141,7 +149,7 @@
   },
   "addOns.books.check.party": {
     "status": "mt",
-    "srcHash": "d2350b66855d"
+    "srcHash": "88e9e7f2aeac"
   },
   "addOns.books.check.sample": {
     "status": "mt",
@@ -150,6 +158,10 @@
   "addOns.books.check.someOrders": {
     "status": "mt",
     "srcHash": "e0118a1d1cb8"
+  },
+  "addOns.books.collectiveContact": {
+    "status": "mt",
+    "srcHash": "252f6e831d47"
   },
   "addOns.books.customer.address": {
     "status": "mt",

@@ -181,7 +181,9 @@ export default {
       "sample": "{orders}: Das sind Beispieldaten oder ein Test. So etwas geht nie in die Buchhaltung. Nehmen Sie es aus dem Tag heraus.",
       "invoiceLines": "{orders}: Die Positionen der Rechnung ergeben nicht ihre Summen. Berichtigen Sie sie in der App, oder lassen Sie sie aus.",
       "invoiceTotal": "{orders}: Netto und Steuer der Rechnung ergeben nicht ihre Summe. Berichtigen Sie sie in der App, oder lassen Sie sie aus.",
-      "party": "{orders}: Die Rechnung nennt keinen Kunden. Tragen Sie einen in der App ein, dann geht sie weiter."
+      "party": "{orders}: Die Rechnung nennt keinen Kunden. Tragen Sie einen in der App ein, dann geht sie weiter. Wurde der Kunde entfernt, senden Sie sie an den Sammelkontakt, oder tragen Sie sie von Hand in die Buchhaltung ein und lassen Sie sie hier aus.",
+      "customerRemoved": "{orders}: Der Kunde wurde in der App entfernt, bevor dies in die Buchhaltung ging. Von selbst geht es nicht mehr. Senden Sie es an den Sammelkontakt, oder tragen Sie es von Hand in die Buchhaltung ein und lassen Sie es hier aus.",
+      "creditCustomerRemoved": "{orders}: Der Kunde wurde in der App entfernt, bevor diese Gutschrift in die Buchhaltung ging. Von selbst geht sie nicht mehr. Senden Sie sie ohne den Namen, zu der Rechnung, die schon in der Buchhaltung steht. Oder tragen Sie sie von Hand ein und lassen Sie sie hier aus."
     },
     "why": {
       "dayNotOver": "Der Tag ist noch nicht vorbei. Danach geht es von selbst in die Buchhaltung.",
@@ -236,6 +238,7 @@ export default {
       "reverseCharge": "Umkehr der Steuerschuld",
       "cardsOther": "Gutscheine berichtigt oder beendet"
     },
+    "collectiveContact": "Diverse Kunden",
     "customer": {
       "name": "Name",
       "email": "E-Mail-Adresse",

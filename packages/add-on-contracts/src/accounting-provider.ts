@@ -272,6 +272,13 @@ export interface FindInput {
   kind: AccountingDocumentKind;
   /** At most {@link AccountingTraits.batch}. */
   numbers: readonly string[];
+  /**
+   * True only where a create of this one number was asked for and never
+   * answered. The provider may then finish what belongs to that create (set a
+   * credit note against its invoice), and makes no second document. Left out
+   * in every other look, which writes nothing at all.
+   */
+  afterPut?: boolean;
 }
 
 export interface PutInput {
@@ -325,7 +332,7 @@ export interface AccountingProvider {
   accounts(input: { company: string }): Promise<AccountingAnswer<AccountsAnswer>>;
   taxCodes(input: { company: string }): Promise<AccountingAnswer<TaxCodesAnswer>>;
   closedUntil(input: { company: string }): Promise<AccountingAnswer<ClosedUntilAnswer>>;
-  /** Every document of a kind under these numbers, the void ones and the doubles too. A read that could not finish is an error. */
+  /** Every document of a kind under these numbers, the void ones and the doubles too. A read that could not finish is an error. Reads only, unless {@link FindInput.afterPut}. */
   find(input: FindInput): Promise<AccountingAnswer<FindAnswer>>;
   /** Creates one document. Never changes one. */
   put(input: PutInput): Promise<AccountingAnswer<PutAnswer>>;

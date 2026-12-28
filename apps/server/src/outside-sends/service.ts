@@ -226,7 +226,7 @@ export interface SendLink {
   /** The last day of the closed months. Null: none, or the place cannot say. */
   closedUntil(signal: AbortSignal): Promise<{ ok: true; day: string | null } | Refused>;
   /** Everything of a kind under these numbers: void ones, doubles and other people's too. */
-  look(kind: string, numbers: readonly string[], signal: AbortSignal): Promise<{ ok: true; found: readonly HeldOutside[] } | Refused>;
+  look(kind: string, numbers: readonly string[], signal: AbortSignal, afterPut?: boolean): Promise<{ ok: true; found: readonly HeldOutside[] } | Refused>;
   read(kind: string, ids: readonly string[], signal: AbortSignal): Promise<{ ok: true; found: readonly HeldOutside[] } | Refused>;
   /**
    * Whatever was made since then with a mark that begins so, at most 500: void
@@ -659,7 +659,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     const stillRight = () => rightNow(run, send, drafted, later('app'));
     if (!out && (await stillRight()) === null) return 'done';
 
-    const seen = await within(times.lookMs, (signal) => link.look(send.kind, [send.number], signal));
+    const seen = await within(times.lookMs, (signal) => link.look(send.kind, [send.number], signal, out));
     if (!seen.ok) {
       const said = await placeSaid(run, seen);
       await settle('looking', seen.how === 'hold' ? later('hold', false, 0) : seen.how === 'busy' ? later('busy', false, 0) : later('down'));

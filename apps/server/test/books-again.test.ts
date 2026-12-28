@@ -458,7 +458,7 @@ for (const [dialect, available] of LEGS) {
         ['POST', `/company/${id}/seen`, { rows: [{ connectionId: shop.s.connectionId, tableName: shop.s.t('tickets'), rowKey: '1', seen: '0'.repeat(64) }] }], ['POST', `/company/${id}/not-seen`, { ids: ['x'] }],
         ['POST', `/entries/${entry}/send`, { seen: '0'.repeat(64) }], ['POST', `/entries/${entry}/leave-out`, { reason: 'x' }], ['POST', `/entries/${entry}/without`, { rows: [{ connectionId: shop.s.connectionId, tableName: shop.s.t('tickets'), rowKey: '1' }], reason: 'x' }],
         ['POST', `/entries/${entry}/seen`, { seen: 'changed:0' }],
-        ...['put-back', 'real-sale', 'same', 'look-again'].map((path): ['POST', string] => ['POST', `/entries/${entry}/${path}`]),
+        ...['put-back', 'real-sale', 'collective-contact', 'same', 'look-again'].map((path): ['POST', string] => ['POST', `/entries/${entry}/${path}`]),
       ];
       // Whoever compares the month leaves what it came to on the start page: nothing else changes by looking.
       await call(shop, 'owner', 'GET', reads[2]!);

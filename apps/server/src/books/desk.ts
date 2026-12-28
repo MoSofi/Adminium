@@ -24,7 +24,7 @@ import { OUTSIDE_TIMES, channelMarkOf, type NamedRow, type OutsideSends, type Se
 import { CUSTOMER_FIELDS, addOnOf, fieldsText, fileServiceOf, isFileLine, type BooksFiles, type FileWriterHere } from './file.js';
 import { BOOKS_CHANNEL, isAnswered, refusalOf, standingOf, type BooksWishes } from './kind.js';
 import { booksProviderFor, companyOf, isDemoBooks, placeOf, serviceOfAccount, type BooksProviderDeps } from './provider.js';
-import { rowRef, type AppSides, type BooksLine, type BooksOpening, type BooksProof, type BooksSources, type BooksUndated, type NamedCustomer, type ProvedRow } from './sources.js';
+import { NOBODY_NAMED, collectiveQuestion, rowRef, type AppSides, type BooksLine, type BooksOpening, type BooksProof, type BooksSources, type BooksUndated, type NamedCustomer, type ProvedRow } from './sources.js';
 import { canBeSeenTo, lineOf } from './takings/seen.js';
 import { LESS, NOTHING_OPEN } from './takings/standing.js';
 
@@ -840,6 +840,16 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       if (order === null) throw new BooksRefused('no-test-payment', 'now');
       await store.sayReal(channel.id, order, by, now());
       await repo.forgetWritten(channel.id, send.code!, [send.source]);
+      await sends.nudge(channel.id);
+      return send;
+    },
+
+    /** One that names nobody any more goes to the contact that all such share. It goes on by its switch, as any other. */
+    async toCollective(sendId: string, by: BooksPerson): Promise<OutsideSend> {
+      const { send, channel } = await openSend(sendId);
+      const drafted = ['prepared', 'needs-you', 'closed-month'].includes(send.state) ? (await sends.preview(sendId))?.drafted : undefined;
+      if (drafted === undefined || drafted.ok || drafted.why !== 'stuck' || drafted.part !== 'check' || !NOBODY_NAMED.includes(drafted.ref ?? '')) throw new BooksRefused('changed', 'now');
+      await store.setAnswer(channel.id, { question: collectiveQuestion(send.id), answer: 'yes', about: null }, by, now());
       await sends.nudge(channel.id);
       return send;
     },

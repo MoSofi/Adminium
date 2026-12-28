@@ -650,6 +650,7 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
     for (const [path, verb, action] of [
       ['put-back', 'putBack', 'put-back'],
       ['real-sale', 'realSale', 'said-to-be-a-real-sale'],
+      ['collective-contact', 'toCollective', 'sent-to-the-collective-contact'],
       ['same', 'same', 'said-to-be-the-same'],
       ['look-again', 'lookAgain', 'looked-for-again'],
     ] as const) {

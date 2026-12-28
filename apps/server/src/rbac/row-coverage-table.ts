@@ -164,6 +164,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/books/company/:id/opening': rows('system', 'What was open before the first day, as sums, read as the system under the books grant, which says it shows the books whatever tables the role reads.'),
   'POST /api/v1/books/entries/:id/seen': noRows('A person\'s word that they have seen what was changed in the bookkeeping service, in the meta store: no source row.'),
   'POST /api/v1/books/entries/:id/put-back': noRows('Moves one entry for the books on in the meta store: no source row.'),
+  'POST /api/v1/books/entries/:id/collective-contact': noRows('Writes down in the meta store that an entry goes to the collective contact: no source row.'),
   'POST /api/v1/books/entries/:id/real-sale': noRows('Writes down in the meta store that an order is a real sale: no source row.'),
   'POST /api/v1/books/entries/:id/same': noRows('Moves one entry for the books on in the meta store: no source row.'),
   'POST /api/v1/books/entries/:id/look-again': noRows('Moves one entry for the books on in the meta store: no source row.'),

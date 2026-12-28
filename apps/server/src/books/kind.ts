@@ -21,7 +21,7 @@ import type { BooksGear, OutsideChannel, OutsidePart, OutsideSeenTo } from '@adm
 import { OUTSIDE_TIMES, type Drafted, type HeldOutside, type News, type Opened, type Refused, type SendKind, type SendLink, type SendRow } from '../outside-sends/service.js';
 import { isFileLine, type BooksFiles } from './file.js';
 import { booksProviderFor, companyOf, serviceOf, type BooksProviderDeps } from './provider.js';
-import type { AppSides, BooksAnswers, BooksQuestion, BooksSources } from './sources.js';
+import { COLLECTIVE, type AppSides, type BooksAnswers, type BooksQuestion, type BooksSources } from './sources.js';
 
 export const BOOKS_CHANNEL = 'books';
 
@@ -159,7 +159,7 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       batch: traits.batch,
       settleMs: traits.settleMs,
       closedUntil: (signal) => (traits.readsClosed ? ask(channel, signal, looks, (books) => books.closedUntil({ company }), (answer) => ({ ok: true as const, day: answer.day })) : Promise.resolve({ ok: true, day: null })),
-      look: (kind, numbers, signal) => ask(channel, signal, looks, (books) => books.find({ company, kind: kind as AccountingDocumentKind, numbers }), (answer, books) => ({ ok: true as const, found: answer.found.map(heldBy(books, company)) })),
+      look: (kind, numbers, signal, afterPut = false) => ask(channel, signal, looks, (books) => books.find({ company, kind: kind as AccountingDocumentKind, numbers, ...(afterPut ? { afterPut } : {}) }), (answer, books) => ({ ok: true as const, found: answer.found.map(heldBy(books, company)) })),
       read: (kind, ids, signal) =>
         ask(channel, signal, looks, (books) => books.read({ company, documents: ids.map((id) => ({ kind: kind as AccountingDocumentKind, id })) }), (answer, books) => ({ ok: true as const, found: answer.documents.map(heldBy(books, company)) })),
       ...(traits.findsMarked
@@ -289,7 +289,7 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       const turned = last(rules.values());
       const matched = last(matches.values());
       const seen: OutsideSeenTo[] = [...matches].map(([line, one]) => ({ code: 'no-match', ref: line, since: Math.max(turned, one.setAt ?? 0) }));
-      seen.push({ code: 'does-not-add-up', since: Math.max(turned, last([...answers].filter(([question]) => !question.startsWith('@')).map(([, one]) => one))) });
+      seen.push({ code: 'does-not-add-up', since: Math.max(turned, last([...answers].filter(([question]) => !question.startsWith('@') || question.startsWith(COLLECTIVE)).map(([, one]) => one))) });
       if (!isFileLine(channel)) seen.push({ code: 'not-matched', since: matched });
       else {
         const writer = await deps.files.of(channel);

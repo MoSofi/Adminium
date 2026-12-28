@@ -181,7 +181,9 @@ export default {
       "sample": "{orders}: det er eksempeldata eller en test. Det kommer aldrig i regnskabet. Tag det ud af dagen.",
       "invoiceLines": "{orders}: fakturaens linjer giver ikke dens beløb. Ret den i appen, eller udelad den.",
       "invoiceTotal": "{orders}: fakturaens nettobeløb og moms giver ikke dens total. Ret den i appen, eller udelad den.",
-      "party": "{orders}: fakturaen nævner ingen kunde. Tilføj en i appen, så går den videre."
+      "party": "{orders}: fakturaen nævner ingen kunde. Tilføj en i appen, så går den videre. Hvis kunden blev fjernet, så send den til samlekontakten, eller indtast den i regnskabet i hånden og udelad den her.",
+      "customerRemoved": "{orders}: kunden blev fjernet i appen, før dette gik til regnskabet. Det går ikke længere af sig selv. Send det til samlekontakten, eller indtast det i regnskabet i hånden og udelad det her.",
+      "creditCustomerRemoved": "{orders}: kunden blev fjernet i appen, før denne kreditnota gik til regnskabet. Den går ikke længere af sig selv. Send den uden navnet, til den faktura, der allerede står i regnskabet. Eller indtast den i hånden og udelad den her."
     },
     "why": {
       "dayNotOver": "Dagen er ikke slut endnu. Derefter går det af sig selv til regnskabet.",
@@ -236,6 +238,7 @@ export default {
       "reverseCharge": "Omvendt betalingspligt",
       "cardsOther": "Gavekort rettet eller afsluttet"
     },
+    "collectiveContact": "Diverse kunder",
     "customer": {
       "name": "navn",
       "email": "e-mailadresse",

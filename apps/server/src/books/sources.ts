@@ -275,6 +275,13 @@ export interface BooksSources {
   openings?(channel: OutsideChannel, start?: string): Promise<readonly BooksOpening[]>;
 }
 
+/** Checks that say: nobody is left to name on it. */
+export const NOBODY_NAMED: readonly string[] = ['party', 'customer-removed', 'credit-customer-removed'];
+/** How the kept word begins. */
+export const COLLECTIVE = '@collective:';
+/** Where a person's word is kept that this entry goes to the collective contact. */
+export const collectiveQuestion = (sendId: string): string => `${COLLECTIVE}${sendId}`;
+
 export const rowRef = (row: Pick<SendRow, 'tableName' | 'rowKey'>): string => `${row.tableName} ${row.rowKey}`;
 
 /** The kinds of source: every document kind, and what was open at the start. */

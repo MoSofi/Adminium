@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** Invoices and the month's file at their edges: what is changed after it went, and what a file does not hold. */
 import { demoAccountingFile, type AccountingFileCustomer, type AccountingFileInput } from '@adminium/add-on-contracts';
-import { outsideSendsRepo } from '@adminium/meta';
+import { outsideSendsRepo, settingsRepo } from '@adminium/meta';
 import { describe, expect, it, vi } from 'vitest';
 
 import { BILLER, INVOICES_ADD_ON, openShop, type Shop } from './books-days.helpers.js';
@@ -129,6 +129,113 @@ for (const [dialect, available] of LEGS) {
       expect((await shop.sends()).map((one) => [one.state, one.remoteId])).toEqual(sent.map((one) => [one.state, one.remoteId]));
       expect((await make(shop)).statusCode).toBe(200);
     }));
+
+    it('a customer removed while something of theirs waits: a person decides, what went stays, and the removal is never held up', async () => {
+      // The app says where its customers are, and one of them must have a name.
+      const manifest = BILLER() as { requiredSchema: { tables: { ref: string; columns: Record<string, unknown>[] }[] }; people?: unknown };
+      const clients = manifest.requiredSchema.tables.find((one) => one.ref === 'clients')!;
+      clients.columns = clients.columns.map((one) => (one['ref'] === 'company' ? { ref: 'company', type: 'text', maxLength: 120 } : one));
+      clients.columns.push({ ref: 'email', type: 'text', maxLength: 120, nullable: true });
+      manifest.people = [{ table: 'clients', kind: 'people', email: 'email', name: 'company', copies: [] }];
+      const shop = await openShop(dialect, '2026-03-02', manifest, { key: 'biller', addOns: [INVOICES_ADD_ON()] });
+      try {
+        await shop.gear('invoices', 'self');
+        await shop.gear('corrections', 'self');
+        const person = (name: string) => shop.put('clients', { company: name, email: `${name.split(' ')[0]!.toLowerCase()}@example.com`, address: 'Hafenstr. 1', tax_number: 'DE1' });
+        const bill = async (number: string, client_id: number, day = '2026-03-03') => {
+          const key = await shop.put('bills', { number, status: 'draft', issued_on: day, due_on: day, currency: 'EUR', client_id, net: '100.00', tax: '19.00', total: '119.00' });
+          await shop.put('bill_lines', { document_id: key, net: '100.00', tax: '19.00', tax_rate: '19' });
+          await shop.set('bills', key, { status: 'sent' });
+          return key;
+        };
+        const erase = async (name: string) => {
+          const address = `${name}@example.com`;
+          const done = await shop.s.send('owner', 'POST', '/api/v1/privacy/erase', { address, confirm: address });
+          expect(done.statusCode, done.body).toBe(200);
+        };
+        const of = async (kind: string, number: string) => (await shop.sends()).find((one) => one.kind === kind && one.number === number)!;
+        const stands = async (kind: string, number: string) => {
+          const { state, code, part, ref } = await of(kind, number);
+          return [state, code, part, ref];
+        };
+        const now = async (id: string) => (await shop.s.send('owner', 'GET', `/api/v1/books/entries/${id}`)).json() as { now: { ok: boolean; ref: string; say: string; seen: string; document: { party: string } } };
+        const collective = async (id: string) => (await shop.s.send('owner', 'POST', `/api/v1/books/entries/${id}/collective-contact`)).statusCode;
+        const there = (number: string) => shop.s.books.demo!.documents('acme').find((one) => one.number === number);
+
+        const [ada, ben, cleo] = [await person('Ada Lund'), await person('Ben Okafor'), await person('Cleo Marsh')];
+        const first = await bill('N-1', ada);
+        await shop.at('2026-03-03T10:00:00Z');
+        await shop.at('2026-03-03T10:20:00Z');
+        expect(there('N-1')).toMatchObject({ party: 'Ada Lund' });
+        const sent = await of('invoice', 'N-1');
+
+        // Of Ada a credit note, a payment and an invoice wait; of Ben an invoice that a person has to say yes to.
+        await shop.gear('invoices', 'first');
+        await bill('N-2', ada);
+        await bill('N-3', ben);
+        await bill('N-4', cleo);
+        await shop.put('bill_credits', { document_id: first, number: 'C-1', issued_on: '2026-03-03', amount: '19.00' });
+        await shop.put('bill_payments', { document_id: first, amount: '100.00', method: 'cash', paid_on: '2026-03-03' });
+        await shop.at('2026-03-03T11:00:00Z');
+        const yes = await of('invoice', 'N-3');
+        expect(yes.state).toBe('prepared');
+        expect((await shop.s.send('owner', 'POST', `/api/v1/books/entries/${yes.id}/send`, { seen: (await now(yes.id)).now.seen })).statusCode).toBe(200);
+        // One that can still be named takes no such word.
+        expect(await collective((await of('invoice', 'N-4')).id)).toBe(409);
+        await erase('ada');
+        await erase('ben');
+        expect((await shop.s.rows(`SELECT company, email FROM ${shop.s.t('clients')} WHERE id = ${String(ada)}`))[0]).toEqual({ company: 'Erased person', email: null });
+
+        await shop.gear('invoices', 'self');
+        await shop.at('2026-03-03T12:20:00Z');
+        await shop.at('2026-03-03T12:40:00Z');
+        const waits = (ref: string) => ['needs-you', 'does-not-add-up', 'check', ref];
+        expect(await stands('invoice', 'N-2')).toEqual(waits('customer-removed'));
+        expect(await stands('invoice', 'N-3')).toEqual(waits('customer-removed'));
+        expect(await stands('credit', 'C-1')).toEqual(waits('credit-customer-removed'));
+        expect((await shop.sends()).filter((one) => one.kind === 'payment').map((one) => [one.total, one.state])).toEqual([[10_000, 'sent']]);
+        expect((await of('invoice', 'N-4')).state).toBe('sent');
+        // Nobody is told a name that is none, and what went stays as it went.
+        expect(shop.s.books.demo!.documents('acme').some((one) => one.party === 'Erased person')).toBe(false);
+        expect(await of('invoice', 'N-1')).toMatchObject({ state: 'sent', remoteId: sent.remoteId, driftAt: null });
+        expect(there('N-1')).toMatchObject({ party: 'Ada Lund', state: 'live' });
+        const asked = await now((await of('invoice', 'N-2')).id);
+        expect(asked.now).toMatchObject({ ok: false, ref: 'customer-removed', say: expect.stringMatching(/^N-2: the customer was removed/) });
+
+        // In another language of the install the name an earlier removal left still counts.
+        await settingsRepo(shop.s.meta).set('locale.default', 'de_DE');
+        // The two ways out: to the contact all such share, or by hand.
+        expect(await collective((await of('invoice', 'N-2')).id)).toBe(200);
+        expect(await collective((await of('credit', 'C-1')).id)).toBe(200);
+        expect((await shop.s.send('owner', 'POST', `/api/v1/books/entries/${(await of('invoice', 'N-3')).id}/leave-out`, { reason: 'Entered by hand' })).statusCode).toBe(200);
+        await shop.at('2026-03-03T13:00:00Z');
+        await shop.at('2026-03-03T13:20:00Z');
+        expect([(await of('invoice', 'N-2')).state, (await of('credit', 'C-1')).state, (await of('invoice', 'N-3')).state]).toEqual(['sent', 'sent', 'left-out']);
+        expect(there('N-2')!.party).toBe('Diverse Kunden');
+        expect(there('N-3')).toBeUndefined();
+        // Said once it is done, and a word for one says nothing for the next.
+        expect(await collective((await of('invoice', 'N-2')).id)).toBe(409);
+        await bill('N-5', ada);
+        // One that names nobody at all has the same two ways, and what takes back an invoice that went waits as its credit notes do.
+        const nobody = await shop.put('bills', { number: 'N-6', status: 'draft', issued_on: '2026-03-03', due_on: '2026-03-03', currency: 'EUR', net: '100.00', tax: '19.00', total: '119.00' });
+        await shop.put('bill_lines', { document_id: nobody, net: '100.00', tax: '19.00', tax_rate: '19' });
+        await shop.set('bills', nobody, { status: 'sent' });
+        await shop.set('bills', first, { status: 'void' });
+        await shop.at('2026-03-03T14:30:00Z');
+        await shop.at('2026-03-03T14:50:00Z');
+        expect(await stands('invoice', 'N-5')).toEqual(waits('customer-removed'));
+        expect(await stands('invoice', 'N-6')).toEqual(waits('party'));
+        const back = async () => (await shop.sends()).find((one) => one.source.includes('~void~'))!;
+        expect(await back()).toMatchObject({ state: 'needs-you', ref: 'credit-customer-removed', total: 10_000 });
+        expect(await collective((await of('invoice', 'N-6')).id)).toBe(200);
+        expect(await collective((await back()).id)).toBe(200);
+        await shop.at('2026-03-03T15:10:00Z');
+        await shop.at('2026-03-03T15:30:00Z');
+        expect([(await of('invoice', 'N-6')).state, (await back()).state]).toEqual(['sent', 'sent']);
+      } finally {
+        await shop.close();
+      }
+    });
 
     it('a file is told of a customer only what its format names and the owner agreed to', using(true, async (shop, bill) => {
       const about = demoAccountingFile.about.bind(demoAccountingFile);

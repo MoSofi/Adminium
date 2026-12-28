@@ -346,6 +346,13 @@ for (const dialect of META_ENGINES) {
 
     it('an answer that never comes is looked for, not asked for again', async () => {
       const w = await start();
+      // Only the look after a create without an answer lets the add-on finish what belongs to it.
+      const looks: (boolean | undefined)[] = [];
+      const inner = w.demo.providerFor;
+      w.demo.providerFor = (subject) => {
+        const books = inner(subject);
+        return { ...books, find: (input) => (looks.push(input.afterPut), books.find(input)) };
+      };
       w.app.set('invoice/1', invoice('INV-1'));
       w.next({ how: 'silent', saved: true });
       await w.run();
@@ -359,6 +366,7 @@ for (const dialect of META_ENGINES) {
       expect(await w.of('1')).toMatchObject({ state: 'sent', how: 'found' });
       expect(w.demo.callCount('put')).toBe(1);
       expect(w.books()).toHaveLength(1);
+      expect(looks).toEqual([undefined, true]);
     });
 
     it('a create that lands while nobody listens any more is found, though its key is long forgotten', async () => {

@@ -181,7 +181,9 @@ export default {
       "sample": "{orders}: this is sample data or a test. It never goes to the books. Take it out of the day.",
       "invoiceLines": "{orders}: the lines of the invoice do not add up to its sums. Put it right in the app, or leave it out.",
       "invoiceTotal": "{orders}: net and tax of the invoice do not add up to its total. Put it right in the app, or leave it out.",
-      "party": "{orders}: the invoice names no customer. Add one in the app, then it goes on."
+      "party": "{orders}: the invoice names no customer. Add one in the app, then it goes on. If the customer was removed, send it to the collective contact, or enter it in the books by hand and leave it out here.",
+      "customerRemoved": "{orders}: the customer was removed in the app before this went to the books. It does not go by itself any more. Send it to the collective contact, or enter it in the books by hand and leave it out here.",
+      "creditCustomerRemoved": "{orders}: the customer was removed in the app before this credit note went to the books. It does not go by itself any more. Send it without their name, for the invoice that is in the books already. Or enter it by hand and leave it out here."
     },
     "why": {
       "dayNotOver": "The day is not over yet. It goes to the books by itself after that.",
@@ -236,6 +238,7 @@ export default {
       "reverseCharge": "Reverse charge",
       "cardsOther": "Gift cards corrected or ended"
     },
+    "collectiveContact": "Various customers",
     "customer": {
       "name": "name",
       "email": "email address",

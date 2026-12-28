@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 
 import type { AccountingParty } from '@adminium/add-on-contracts';
+import { BUILTIN_LOCALE_IDS } from '@adminium/i18n';
 import { currencyScale } from '@adminium/manifest';
 import { booksRepo, outsideSendsRepo, paymentAttemptsRepo, refundsRepo, type BooksSeen, type MetaDb, type OutsideChannel, type OutsidePart, type OutsideSend, type PartFigures } from '@adminium/meta';
 import type { Kysely } from 'kysely';
@@ -15,10 +16,13 @@ import { sampleKeyOf, sampleKeysOf } from '../../apps/sample-ledger.js';
 import type { SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
+import { translatorFor } from '../../i18n/server-i18n.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
+import { isErasedAddress } from '../../privacy/erase-values.js';
+import { erasedNameOf } from '../../privacy/sources.js';
 import type { SourceRef } from '../../outside-sends/service.js';
 import { movedBack, realMoney } from '../moved.js';
-import { rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksLine, type BooksProof, type BooksUndated, type BooksWhy, type NamedCustomer } from '../sources.js';
+import { collectiveQuestion, rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksLine, type BooksProof, type BooksUndated, type BooksWhy, type NamedCustomer } from '../sources.js';
 import { rateBp, share } from './figures.js';
 import type { AppPlace, InvoicesEntry } from './places.js';
 import { whyOfEntry } from './proof.js';
@@ -32,6 +36,9 @@ export const OLD_INVOICE = 'old-invoice';
 const UNDATED_PAGE = 500;
 const UNDATED_LOOKED = 10_000;
 const sumIn = (figures: PartFigures): number => Object.values(figures).reduce<number>((sum, one) => sum + (typeof one === 'number' ? one : (one[0] ?? 0) + (one[1] ?? 0)), 0);
+/** So long the words for a removed customer are kept, and so short a cut of them still counts. */
+const NAMES_KEPT_MS = 60_000;
+const ERASED_CUT = 8;
 const NEAR_DAYS = 60;
 const FAR_DAYS = 400;
 const HOUR_MS = 3_600_000;
@@ -307,8 +314,25 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     };
   }
 
-  /** Who it is for, by the columns the app names for its invoices. */
-  async function partyOf(place: AppPlace, entry: InvoicesEntry, doc: Row): Promise<AccountingParty | null> {
+  /** What the name of a removed customer may read, in every language: the install's may be another one by now. */
+  let erased: { until: number; names: Promise<readonly string[]> } | null = null;
+  const erasedNames = (): Promise<readonly string[]> => {
+    if (erased === null || now() >= erased.until || now() < erased.until - NAMES_KEPT_MS) {
+      const names = Promise.all(BUILTIN_LOCALE_IDS.map((locale) => erasedNameOf(meta, locale)));
+      const mine = { until: now() + NAMES_KEPT_MS, names };
+      erased = mine;
+      names.catch(() => {
+        if (erased === mine) erased = null;
+      });
+    }
+    return erased.names;
+  };
+  /** Whether a name is only what an erasure left: "Erased person", cut to its column or put together of two, or a value of its own. */
+  const isErased = async (name: string): Promise<boolean> =>
+    /^erased-[0-9a-f]{12}$/.test(name) || (await erasedNames()).some((one) => name.replaceAll(one, '').trim() === '' || (name.length >= ERASED_CUT && one.startsWith(name)));
+
+  /** Who it is for, by the columns the app names for its invoices. `removed`: nobody any more, their details were erased. */
+  async function partyOf(place: AppPlace, entry: InvoicesEntry, doc: Row): Promise<AccountingParty | 'removed' | null> {
     if (entry.party === null) return null;
     const rows = new Map<string, Row | null>();
     const value = async (key: string): Promise<string> => {
@@ -320,11 +344,12 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     };
     const name = plain((await value('customerName')) || (await value('customerContact')), 256);
     if (name === null) return null;
+    if (await isErased(name)) return 'removed';
     const email = await value('customerEmail');
     const country = (await value('customerCountry')).toUpperCase();
     return {
       name,
-      email: email.length >= 3 && email.length <= 320 ? email : null,
+      email: email.length >= 3 && email.length <= 320 && !isErasedAddress(email) ? email : null,
       taxNumber: plain(await value('customerTaxNumber'), 64),
       address: (await value('customerLines')).split(/\r?\n/).flatMap((line) => plain(line, 256) ?? []).slice(0, 6),
       country: /^[A-Z]{2}$/.test(country) ? country : null,
@@ -332,6 +357,19 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
   }
 
   const GONE: AppDocumentAnswer = { ok: false, why: 'gone' };
+
+  /**
+   * Who a document is made out to. Where nobody is left to name, it waits for
+   * a person: every removed customer would share one contact otherwise. They
+   * may say that this one goes to the collective contact.
+   */
+  async function namedFor(channel: OutsideChannel, id: string | null, found: AccountingParty | 'removed' | null, credit: boolean): Promise<{ party: AccountingParty | null; check: string | null }> {
+    if (found !== null && found !== 'removed') return { party: found, check: null };
+    const said = id !== null && (await store.answers(channel.id)).some((one) => one.question === collectiveQuestion(id) && one.answer !== null);
+    if (!said) return { party: null, check: found === null ? 'party' : credit ? 'credit-customer-removed' : 'customer-removed' };
+    const { t } = await translatorFor(meta, null);
+    return { party: { name: t('addOns:books.collectiveContact', { defaultValue: 'Various customers' }), email: null, taxNumber: null, address: [], country: null }, check: null };
+  }
 
   async function document(channel: OutsideChannel, place: AppPlace, what: InvoiceSource & { asDay: string | null; id: string | null }, answers: BooksAnswers): Promise<AppDocumentAnswer> {
     const entry = place.invoices;
@@ -349,18 +387,20 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
       const said = await read(place, entry, doc);
       if (said === null || stands(entry, doc) !== (what.of === 'invoice' ? 'sent' : 'void')) return GONE;
       const { wrong, ...figures } = said;
-      const party = await partyOf(place, entry, doc);
+      const label = { connectionId: place.connectionId, tableName: entry.document.id, rowKey: what.key, label: said.number };
+      const whose = await namedFor(channel, what.id, await partyOf(place, entry, doc), what.of === 'void');
+      const { party } = whose;
       if (what.of === 'void') {
         // What its credit notes left of it: the books must come to nothing in all.
         const left = await uncredited(place, entry, doc, said, null);
         if (left.total === 0) return GONE;
         const made: AppDocument = { ...figures, ...left, due: null, number: `${channel.mark}-${hash(`void~${place.place}~${what.key}`)}`, day: what.asDay ?? send?.day ?? today, party, money: [], parts: [part(entry.document, what.key, 'void', { net: left.net, tax: left.tax })], needs: base(what.key) };
-        return { ok: true, document: made };
+        return whose.check === null ? { ok: true, document: made } : { ok: false, why: 'failed', check: whose.check, rows: [label], document: made };
       }
       const old = said.day < start;
       const made: AppDocument = { ...figures, day: what.asDay ?? said.day, party, money: [], parts: [part(entry.document, what.key, 'invoice', { net: said.net, tax: said.tax })], ...(old && mine ? { never: OLD_INVOICE } : old ? { lookOnly: true } : {}) };
-      const check = wrong ?? (party === null && !old ? 'party' : null);
-      return check === null ? { ok: true, document: made } : { ok: false, why: 'failed', check, rows: [{ connectionId: place.connectionId, tableName: entry.document.id, rowKey: what.key, label: said.number }], document: made };
+      const check = wrong ?? (old ? null : whose.check);
+      return check === null ? { ok: true, document: made } : { ok: false, why: 'failed', check, rows: [label], document: made };
     }
 
     const at = what.of === 'credit' ? creditParts(entry) : paidParts(entry);
@@ -371,7 +411,9 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     const said = await read(place, entry, doc);
     if (said === null) return GONE;
     const theirs = said.day < start && mine ? { never: OLD_INVOICE } : {};
-    const head = { due: null, currency: said.currency, decimals: said.decimals, party: await partyOf(place, entry, doc) };
+    const found = await partyOf(place, entry, doc);
+    // Money goes to the invoice that is there: it names nobody of its own.
+    const head = { due: null, currency: said.currency, decimals: said.decimals, party: found === 'removed' ? null : found };
     const nth = what.of === 'refund' ? what.nth : 1;
     const word = `${channel.mark}-${hash(`${what.of}~${place.place}~${what.key}${what.of === 'refund' ? `~${String(nth)}` : ''}`)}`;
 
@@ -380,7 +422,10 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
       const day = calendarDay(row[columns.day]);
       const left = await uncredited(place, entry, doc, said, what.key);
       if (day === null || left.total === 0 || day < start) return GONE;
-      return { ok: true, document: { ...head, ...left, number: text(row[columns.number]) || word, day: what.asDay ?? day, money: [], parts: [part(at.table, what.key, 'credit', { net: left.net, tax: left.tax })], needs: base(docKey), ...theirs } };
+      const whose = await namedFor(channel, what.id, found, true);
+      const made: AppDocument = { ...head, party: whose.party, ...left, number: text(row[columns.number]) || word, day: what.asDay ?? day, money: [], parts: [part(at.table, what.key, 'credit', { net: left.net, tax: left.tax })], needs: base(docKey), ...theirs };
+      if (whose.check === null || made.never !== undefined) return { ok: true, document: made };
+      return { ok: false, why: 'failed', check: whose.check, rows: [{ connectionId: place.connectionId, tableName: at.table.id, rowKey: what.key, label: made.number }], document: made };
     }
 
     const { said: columns } = paidParts(entry)!;
