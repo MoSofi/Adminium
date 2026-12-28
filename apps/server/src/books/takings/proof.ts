@@ -136,7 +136,7 @@ const inAMonth = ({ family }: Standing, start: string): boolean =>
 /** Whether the rows of an order leave a day unsaid. */
 const lacksDay = (one: Standing): boolean => one.family !== null && ((one.family.order.is === 'sold' && one.family.order.soldDay === null) || [...one.family.payments, ...one.family.refunds].some((row) => row.day === null));
 
-export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: Pick<Days, 'openedOf' | 'cardsSince' | 'notPaid'> }) {
+export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: Pick<Days, 'openedOf' | 'cardsSince' | 'broughtAtStart' | 'notPaid'> }) {
   const { meta, now, days } = deps;
   const repo = outsideSendsRepo(meta);
   const store = booksRepo(meta);
