@@ -309,7 +309,7 @@ export function createStandings(meta: MetaDb) {
         const says = (): Figures => {
           if (row === undefined || way === 'elsewhere') return {};
           if (way === null) return drawerFigures(sum);
-          if (unknown || way === 'unknown') return sum === 0 ? {} : { cards: [sum, 0] };
+          if (unknown) return sum === 0 ? {} : { cards: [sum, 0] };
           return cardFigures(sum, way, rulesOf(place, wishes, held.filter((part) => part.dead !== true)));
         };
         out.push({
