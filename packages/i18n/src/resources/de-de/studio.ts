@@ -4763,6 +4763,7 @@ export default {
       "kept": "{addOn} bleibt installiert. Deinstallieren Sie es unter „Add-ons“, wenn nichts anderes es nutzt.",
       "link": "Die Verbindung zu {addOn}"
     },
+    "updateBeforeOn": "{addOn} ist ausgeschaltet. Aktualisieren Sie es, bevor Sie es wieder einschalten: Die Version hier kann die personenbezogenen Daten, die {app} ihm jetzt gibt, nicht löschen.",
     "updateToo": "Ebenfalls aktualisieren",
     "roleTables": {
       "summary": "Die Rollen von {app} erhalten Zugriff auf {count, plural, one {# seiner Tabellen} other {# seiner Tabellen}}. Sehen Sie, was sie lesen und ändern.",

@@ -116,6 +116,8 @@ export interface AppAddOnRow {
   problems: { code: string; message: string }[];
   /** Connected here at a version the app may not leave as it is: why, when its update is not asked for. */
   leftBehind?: { code: 'PEOPLE_NOT_REACHED'; message: string };
+  /** Switched off here, and refused at the switch once this version of the app is there, until it is updated: why. */
+  updateBeforeOn?: { code: 'PEOPLE_NOT_REACHED'; message: string };
 }
 
 /** Every version on offer for one key, newest first. */
@@ -265,6 +267,8 @@ export async function resolveAppAddOns(
     const inRange = offers.filter((offer) => satisfiesSemverRange(offer.version, entry.range));
     const problems: { code: string; message: string }[] = [];
     let installedManifest: AddOnManifest | null = null;
+    /** Connected to this app, and switched off there. */
+    let switchedOff = false;
     let name = pickLocalized(feed.get(key)?.name, 'en') ?? key;
 
     const row: AppAddOnRow = {
@@ -300,6 +304,7 @@ export async function resolveAppAddOns(
       row.satisfiesRange = satisfiesSemverRange(version, entry.range);
       const attachment = installed.attachments.find((a) => a.attachedTo === app && (appHere === null || a.hostInstall === appHere.row.id));
       row.enabled = attachment !== undefined && attachment.disabledAt === null;
+      switchedOff = attachment !== undefined && attachment.disabledAt !== null;
       try {
         installedManifest = parseAddOnDocument(installed.document, key, [], 'installed').manifest;
         name = installedManifest.name;
@@ -369,6 +374,13 @@ export async function resolveAppAddOns(
     if (installedManifest !== null && row.action === 'update' && row.enabled) {
       const [unreached] = peopleNotReached(input.manifest, [installedManifest]);
       if (unreached !== undefined) row.leftBehind = { code: 'PEOPLE_NOT_REACHED', message: unreached.message };
+    }
+    // Switched off, it holds nothing up: nothing is handed to it. But it stays off until it is updated, which is said before the app moves.
+    if (installedManifest !== null && switchedOff) {
+      const [unreached] = peopleNotReached(input.manifest, [installedManifest]);
+      if (unreached !== undefined) {
+        row.updateBeforeOn = { code: 'PEOPLE_NOT_REACHED', message: `${name} is switched off, and has to be updated before it is switched on again: ${unreached.message}.` };
+      }
     }
 
     if (input.withPlans && problems.length === 0) {

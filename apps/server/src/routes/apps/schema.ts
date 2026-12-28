@@ -249,6 +249,8 @@ export const appAddOnRow = z.object({
   problems: z.array(z.object({ code: z.string(), message: z.string() })),
   /** Connected here at a version this app may not leave as it is: the reason, while its update is not asked for. */
   leftBehind: z.object({ code: z.string(), message: z.string() }).optional(),
+  /** Switched off here, at a version that can't be switched on beside this version of the app: the reason. It holds nothing up. */
+  updateBeforeOn: z.object({ code: z.string(), message: z.string() }).optional(),
 });
 
 /** What the install or update did to the add-ons — the done line ("Also installed: …"). */

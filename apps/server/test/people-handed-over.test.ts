@@ -526,6 +526,75 @@ describe('an add-on that does not say what its rows hold of people', () => {
     }
   }, 120_000);
 
+  /*
+   * Switched off, it holds no update up. On again beside the new version it would be handed people no erasure reaches:
+   * the switch refuses, by whichever door, until the add-on is updated.
+   */
+  it.each(LEGS)('may stay behind while it is switched off, and comes on again only once it is updated — %s', async (engine, available) => {
+    if (!available) return;
+    const next = shop();
+    const person = (next['people'] as [Doc])[0];
+    // The version before already erased its people, and said nothing of what the van was handed.
+    const before = { ...next, version: '0.9.0', people: [{ ...person, copies: (person['copies'] as Doc[]).filter((copy) => copy['posting'] === undefined) }] };
+    const s = await ledgerApp(engine, before, { kit: vanKit(null, '1.0.0'), files: vanKitFiles(vanKit(null, '1.0.0')), attach: true });
+    const send = (method: 'POST' | 'PATCH', url: string, payload: Doc) => s.h.inject({ method, url, payload });
+    const flip = (enabled: boolean) => send('PATCH', '/add-ons/van-kit', { attachedTo: 'shop', enabled });
+    const isOn = async () => (await s.h.meta.db.selectFrom('adminium_manifest_attachments').select('disabledAt').where('attachedTo', '=', 'shop').execute()).map((row) => row.disabledAt === null);
+    const erase = async (address: string) => {
+      const res = await s.send('boss', 'POST', '/api/v1/privacy/erase', { address, confirm: address });
+      expect(res.statusCode, res.body).toBe(200);
+    };
+    const names = async () => (await s.rows('SELECT name FROM van_kit_stops ORDER BY id')).map((row) => row['name']);
+    try {
+      await s.rows(`INSERT INTO shop_customers (id, name, email) VALUES (1, 'Lea Brandt', '${LEA}'), (2, 'Ben Other', '${BEN}')`);
+      for (const [customer, name, email] of [[1, 'Lea Brandt', LEA], [2, 'Ben Other', BEN]] as const) {
+        const id = await s.made(s.make('boss', 'shop_orders', { customer_id: customer, ship_name: name, email, town: 'Kiel' }));
+        expect((await s.change('boss', 'shop_orders', id, { status: 'packed' })).statusCode).toBe(200);
+      }
+      // Removed while neither said it: her name stays with the van, as it did.
+      await erase(LEA);
+      expect(await names()).toEqual(['Lea Brandt', 'Ben Other']);
+
+      expect((await flip(false)).statusCode).toBe(200);
+      await s.h.stageApp(next);
+      const plan = await send('POST', '/apps/plan', { key: 'shop', version: '1.0.0', connectionId: s.h.connectionId });
+      const checked = (plan.json() as { plan: { installable: boolean; addOns: Doc[] } }).plan;
+      expect(checked.installable).toBe(true);
+      const row = checked.addOns.find((one) => one['key'] === 'van-kit')!;
+      expect(row).toMatchObject({ enabled: false, updateBeforeOn: { code: 'PEOPLE_NOT_REACHED' } });
+      expect((row['updateBeforeOn'] as { message: string }).message).toMatch(/^Van kit is switched off, and has to be updated before it is switched on again: /);
+      const moved = await send('POST', '/apps/shop/update', {});
+      expect(moved.statusCode, moved.body).toBe(200);
+
+      const on = await flip(true);
+      expect(on.statusCode, on.body).toBe(409);
+      expect(on.json()).toMatchObject({ error: { code: 'PEOPLE_NOT_REACHED', details: { addOn: 'van-kit', app: 'shop', version: '1.0.0' } } });
+      expect(on.body).toContain('Update Van kit first, then switch it on.');
+      // Connected anew, or named in an update of the app: no way round it.
+      const anew = await send('POST', '/add-ons/van-kit/attachments', { app: 'shop' });
+      expect(anew.statusCode, anew.body).toBe(422);
+      expect(anew.body).toContain('PEOPLE_NOT_REACHED');
+      expect(await isOn()).toEqual([false]);
+
+      const says = vanKit(HOLDS_PEOPLE, '1.1.0');
+      await s.h.stageAddOn(says, { bundled: true, files: vanKitFiles(says) });
+      const updated = await send('POST', '/add-ons/van-kit/upgrade', { version: '1.1.0' });
+      expect(updated.statusCode, updated.body).toBe(200);
+      expect(await isOn()).toEqual([false]);
+      expect((await flip(true)).statusCode).toBe(200);
+      expect(await isOn()).toEqual([true]);
+
+      // From here an erasure reaches the van, for a stop made before too.
+      await erase(BEN);
+      expect((await names())[1]).not.toMatch(/Ben/);
+      // What stayed of somebody removed before that is not found again: nothing of the shop leads from her address to it any more.
+      await erase(LEA);
+      expect((await names())[0]).toBe('Lea Brandt');
+    } finally {
+      await s.close();
+    }
+  }, 180_000);
+
   it('is no matter while it is there and not connected to the shop', async () => {
     const h = await addOnHarness(dialect, { unbuiltWords: {} });
     try {

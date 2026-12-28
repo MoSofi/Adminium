@@ -5826,9 +5826,12 @@ The add-on says, on the [action](#ledgers), which of its rows hold them:
 
 An app whose posting carries people is not installed, connected or updated together with an add-on
 whose action says nothing of them (`PEOPLE_NOT_REACHED`): erasing somebody would leave their details
-there. The add-on is updated first.
+there. The add-on is updated first. One that is switched off doesn't hold up the app's update, since
+nothing is handed to it; switching it on again is refused until it is updated.
 
-Two limits. "Delete my details" on the app's own pages reaches the add-on's rows where the entry
+Three limits. A copy left in an add-on from the time it said nothing of them is not found later: once
+the add-on is updated, an erasure reaches the people removed from then on, and what stayed of somebody
+removed before is emptied by hand. "Delete my details" on the app's own pages reaches the add-on's rows where the entry
 says `"forget": { "copies": true }`, by the receipts of the rows linked to the person. Without it the app
 keeps its copies and so does the add-on. And an add-on that was removed with its tables kept is not
 reached until it is installed again.

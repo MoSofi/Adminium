@@ -127,6 +127,7 @@ import {
   parseAddOnDocument,
   planAddOn,
   planAddOnUpdate,
+  switchOnRefusal,
   updateAddOn,
   upgradeAddOn,
   type Actor,
@@ -2650,7 +2651,16 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         }
 
         // The host installs it is attached to under that key (one, but for a server-wide add-on on several databases).
-        const targets = installed.attachments.filter((attachment) => attachment.attachedTo === host).map((attachment) => ({ key: host, hostInstall: attachment.hostInstall }));
+        const attached = installed.attachments.filter((attachment) => attachment.attachedTo === host);
+        const targets = attached.map((attachment) => ({ key: host, hostInstall: attachment.hostInstall }));
+        // Off while the app moved on, it may not reach the people the app hands it now: asked before it comes on again.
+        if (request.body.enabled) {
+          for (const { hostInstall, disabledAt } of attached) {
+            if (disabledAt === null || hostInstall === '') continue;
+            const refused = switchOnRefusal(installed, await manifests.findById(hostInstall));
+            if (refused !== null) throw refused;
+          }
+        }
         const toggle = async (enabled: boolean, at?: number): Promise<boolean> => {
           let any = false;
           for (const target of targets) any = (await manifests.setAttachmentEnabled(installed.row.id, target, enabled, at)) || any;

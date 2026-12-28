@@ -437,6 +437,8 @@ export interface AppAddOnRow {
   problems: { code: string; message: string }[];
   /** Connected here at a version the app may not leave as it is: why, when its update is not asked for. */
   leftBehind?: { code: string; message: string };
+  /** Switched off here, and refused at the switch beside this version until it is updated: why. It holds nothing up. */
+  updateBeforeOn?: { code: string; message: string };
 }
 
 /** An add-on's own install plan, as its consent reads it. */

@@ -4763,6 +4763,7 @@ export default {
       "kept": "{addOn} 將保持安裝。如果沒有其他項目使用它，可在「附加元件」中解除安裝。",
       "link": "它與 {addOn} 的連接"
     },
+    "updateBeforeOn": "{addOn} 已關閉。重新開啟前請先更新：這裡的版本無法刪除 {app} 現在交給它的個人資料。",
     "updateToo": "一併更新",
     "roleTables": {
       "summary": "{count, plural, other {{app} 的角色可存取它的 # 張資料表。查看它們讀取與變更的內容。}}",

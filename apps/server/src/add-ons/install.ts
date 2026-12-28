@@ -155,6 +155,20 @@ export function peopleNotReached(app: Manifest | null, addOns: readonly AddOnMan
   }).map((one) => ({ addOn: addOns.find((addOn) => addOn.key === one.addOn)?.name ?? one.addOn, message: one.message }));
 }
 
+/**
+ * The refusal to switch an add-on back on at an app that by now hands it
+ * people it does not reach, or null. While it was off nothing was handed
+ * over, so the app could be updated beside it; on again, it would keep
+ * somebody after they are removed.
+ */
+export function switchOnRefusal(installed: InstalledManifest, host: InstalledManifest | null): AppError | null {
+  const read = validateManifest(installed.document);
+  if (host === null || !read.ok || !isAddOnManifest(read.manifest)) return null;
+  const unreached = peopleNotReached(host.document as Manifest | null, [read.manifest])[0];
+  if (unreached === undefined) return null;
+  return new AppError(409, 'PEOPLE_NOT_REACHED', `${unreached.message}. Update ${unreached.addOn} first, then switch it on.`, { addOn: installed.row.manifestKey, app: host.row.manifestKey, version: installed.row.version });
+}
+
 /** An add-on plan, with the attach checks folded in. */
 export interface AddOnPlanned {
   plan: InstallPlan;

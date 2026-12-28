@@ -1178,6 +1178,30 @@ describe('checking a new version and renaming to the prefix', () => {
     expect(posted('/api/v1/apps/clinic/update')[0]?.body).toMatchObject({ addOns: [{ key: 'invoicing', version: '1.0.26', update: true }] });
   });
 
+  it('lets a switched-off add-on stay behind, and says it must be updated before it is switched on again', async () => {
+    catalog = {
+      apps: [row({ version: '0.1.1', source: 'disk', state: 'installed', installed: true, updateTo: '0.1.2', updateStaged: true })],
+      catalogFetchedAt: 1,
+      onlineEnabled: true,
+    };
+    plan = {
+      ...contextPlan({ action: 'reuse', class: 'own-leftover', offers: ['reuse'] }),
+      checksum: 'a'.repeat(64),
+      installable: true,
+      problems: [],
+      addOns: [outdatedAddOn({ need: 'suggests', checked: false, enabled: false, updateBeforeOn: { code: 'PEOPLE_NOT_REACHED', message: 'server words' } })],
+    };
+    await renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    const dialog = await screen.findByRole('dialog');
+    const words = 'Invoices is switched off. Update it before you switch it on again: its version here can’t delete the personal data clinic now gives it.';
+    expect(within(dialog).getByText(words)).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Update' }).hasAttribute('disabled')).toBe(false);
+    // Ticked, it is updated with the app: nothing to say.
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Invoices' }));
+    expect(within(dialog).queryByText(words)).toBeNull();
+  });
+
   it('lists the endpoints a new version would show visitors more through, and updates only once allowed', async () => {
     catalog = {
       apps: [row({ version: '0.1.1', source: 'disk', state: 'installed', installed: true, updateTo: '0.1.2', updateStaged: true })],

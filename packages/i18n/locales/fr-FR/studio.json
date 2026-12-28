@@ -4753,6 +4753,7 @@
       "kept": "{addOn} reste installé. Désinstallez-le depuis Modules si rien d’autre ne l’utilise.",
       "link": "Sa connexion à {addOn}"
     },
+    "updateBeforeOn": "{addOn} est désactivé. Mettez-le à jour avant de le réactiver : sa version ici ne peut pas supprimer les données personnelles que {app} lui transmet désormais.",
     "updateToo": "Le mettre à jour aussi",
     "roleTables": {
       "summary": "Les rôles de {app} accèdent à {count, plural, one {# de ses tables} other {# de ses tables}}. Voyez ce qu’ils lisent et modifient.",

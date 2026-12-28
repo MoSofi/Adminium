@@ -36631,6 +36631,10 @@
     "status": "mt",
     "srcHash": "e903e5f0779b"
   },
+  "studio.appAddOns.updateBeforeOn": {
+    "status": "mt",
+    "srcHash": "27530f2274c7"
+  },
   "studio.appAddOns.updateToo": {
     "status": "mt",
     "srcHash": "36478a3e3f31"

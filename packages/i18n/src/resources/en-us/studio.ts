@@ -4763,6 +4763,7 @@ export default {
       "kept": "{addOn} stays installed. Uninstall it from Add-ons if nothing else uses it.",
       "link": "Its link to {addOn}"
     },
+    "updateBeforeOn": "{addOn} is switched off. Update it before you switch it on again: its version here can’t delete the personal data {app} now gives it.",
     "updateToo": "Update it too",
     "roleTables": {
       "summary": "{app}’s roles get {count, plural, one {# of its tables} other {# of its tables}}. See what they read and change.",

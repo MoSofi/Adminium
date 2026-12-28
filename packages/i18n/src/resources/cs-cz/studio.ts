@@ -4763,6 +4763,7 @@ export default {
       "kept": "{addOn} zůstane nainstalován. Pokud ho nic jiného nepoužívá, odinstalujte ho v sekci Doplňky.",
       "link": "Jeho propojení s {addOn}"
     },
+    "updateBeforeOn": "{addOn} je vypnutý. Než ho znovu zapnete, aktualizujte ho: jeho zdejší verze neumí smazat osobní údaje, které mu {app} nově předává.",
     "updateToo": "Aktualizovat také",
     "roleTables": {
       "summary": "Role aplikace {app} získají přístup k {count, plural, one {# jeho tabulce} few {# jeho tabulkám} many {# jeho tabulkám} other {# jeho tabulkám}}. Podívejte se, co čtou a mění.",

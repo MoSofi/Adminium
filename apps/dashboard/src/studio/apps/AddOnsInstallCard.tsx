@@ -284,6 +284,18 @@ function AddOnRow({ row, ...props }: AddOnsInstallCardProps & { row: AppAddOnRow
             </span>
           </p>
         ) : null}
+        {!selected && row.updateBeforeOn !== undefined ? (
+          <p className="mt-1.5 flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-warn" data-part="add-on-update-first">
+            <CircleAlert aria-hidden className="mt-px size-[13px] shrink-0" />
+            <span>
+              {t(
+                'studio:appAddOns.updateBeforeOn',
+                '{addOn} is switched off. Update it before you switch it on again: its version here can’t delete the personal data {app} now gives it.',
+                { addOn: row.name, app: appName },
+              )}
+            </span>
+          </p>
+        ) : null}
         {grantedRoles.length === 0 ? null : (
           <p className="mt-1.5 flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-muted" data-part="add-on-grant">
             <KeyRound aria-hidden className="mt-px size-[13px] shrink-0 text-fg-subtle" />

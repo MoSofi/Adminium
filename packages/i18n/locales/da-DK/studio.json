@@ -4753,6 +4753,7 @@
       "kept": "{addOn} forbliver installeret. Afinstallér den under Tilføjelser, hvis intet andet bruger den.",
       "link": "Dens forbindelse til {addOn}"
     },
+    "updateBeforeOn": "{addOn} er slået fra. Opdater den, før du slår den til igen: versionen her kan ikke slette de personoplysninger, som {app} nu giver den.",
     "updateToo": "Opdatér den også",
     "roleTables": {
       "summary": "Rollerne i {app} får adgang til {count, plural, one {# af dens tabeller} other {# af dens tabeller}}. Se, hvad de læser og ændrer.",
