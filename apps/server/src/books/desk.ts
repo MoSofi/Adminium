@@ -20,7 +20,7 @@ import { ACCOUNTING_PROVIDER_CONTRACT, ACCOUNTING_PROVIDER_VERSION, isAccounting
 import { INSTALL_ACCOUNT_TABLE, OUTSIDE_PERSON_HOLDS, booksRepo, usersRepo, type BooksFile, type BooksGear, type ConnectedAccount, type MetaDb, type OutsideChannel, type OutsideHold, type OutsideSend, type OutsideSendState } from '@adminium/meta';
 
 import { providersFor } from '../add-ons/runtime.js';
-import { OUTSIDE_TIMES, channelMarkOf, type NamedRow, type OutsideSends, type SendRow } from '../outside-sends/service.js';
+import { OUTSIDE_TIMES, channelMarkOf, type Drafted, type NamedRow, type OutsideSends, type SendRow } from '../outside-sends/service.js';
 import { CUSTOMER_FIELDS, addOnOf, fieldsText, fileServiceOf, isFileLine, type BooksFiles, type FileWriterHere } from './file.js';
 import { BOOKS_CHANNEL, isAnswered, refusalOf, standingOf, type BooksWishes } from './kind.js';
 import { booksProviderFor, companyOf, isDemoBooks, placeOf, serviceOfAccount, type BooksProviderDeps } from './provider.js';
@@ -187,6 +187,10 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     if (send === null) throw new BooksRefused('no-entry', 'missing');
     return { send, channel: await theChannel(send.channelId) };
   }
+  /** Whether an entry waits because nobody is left to name on it: it may go to the collective contact then. */
+  const namesNobody = (send: OutsideSend, drafted: Drafted | null | undefined): boolean =>
+    ['prepared', 'needs-you', 'closed-month'].includes(send.state) && send.remoteId === null && send.putAt === null && drafted?.ok === false && drafted.why === 'stuck' && drafted.part === 'check' && NOBODY_NAMED.includes(drafted.ref ?? '');
+
   async function openSend(id: string): Promise<{ send: OutsideSend; channel: OutsideChannel }> {
     const { send } = await theSend(id);
     return { send, channel: await openOne(send.channelId) };
@@ -793,7 +797,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       add('changed', send.driftAt);
       add('seen', send.driftSeenAt, send.driftSeenBy);
       if (send.state === 'left-out' && send.settledBy !== null) add('left-out', send.updatedAt, people.settledBy);
-      return { send, rows, sides, unentered: unentered ?? [], events: events.sort((a, b) => a.at - b.at), ...people, now: rightNow };
+      return { send, rows, sides, unentered: unentered ?? [], events: events.sort((a, b) => a.at - b.at), ...people, now: rightNow, ...(namesNobody(send, drafted) ? { collective: true as const } : {}) };
     },
 
     /** Yes, to what was seen. `asDay`: on that day instead, for an entry whose month is closed. Null: on its own again. */
@@ -847,8 +851,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     /** One that names nobody any more goes to the contact that all such share. It goes on by its switch, as any other. */
     async toCollective(sendId: string, by: BooksPerson): Promise<OutsideSend> {
       const { send, channel } = await openSend(sendId);
-      const drafted = ['prepared', 'needs-you', 'closed-month'].includes(send.state) ? (await sends.preview(sendId))?.drafted : undefined;
-      if (drafted === undefined || drafted.ok || drafted.why !== 'stuck' || drafted.part !== 'check' || !NOBODY_NAMED.includes(drafted.ref ?? '')) throw new BooksRefused('changed', 'now');
+      if (!namesNobody(send, (await sends.preview(sendId))?.drafted)) throw new BooksRefused('changed', 'now');
       await store.setAnswer(channel.id, { question: collectiveQuestion(send.id), answer: 'yes', about: null }, by, now());
       await sends.nudge(channel.id);
       return send;

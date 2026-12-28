@@ -158,7 +158,7 @@ for (const [dialect, available] of LEGS) {
           const { state, code, part, ref } = await of(kind, number);
           return [state, code, part, ref];
         };
-        const now = async (id: string) => (await shop.s.send('owner', 'GET', `/api/v1/books/entries/${id}`)).json() as { now: { ok: boolean; ref: string; say: string; seen: string; document: { party: string } } };
+        const now = async (id: string) => (await shop.s.send('owner', 'GET', `/api/v1/books/entries/${id}`)).json() as { collective?: true; now: { ok: boolean; ref: string; say: string; seen: string; document: { party: string } } };
         const collective = async (id: string) => (await shop.s.send('owner', 'POST', `/api/v1/books/entries/${id}/collective-contact`)).statusCode;
         const there = (number: string) => shop.s.books.demo!.documents('acme').find((one) => one.number === number);
 
@@ -181,6 +181,7 @@ for (const [dialect, available] of LEGS) {
         expect(yes.state).toBe('prepared');
         expect((await shop.s.send('owner', 'POST', `/api/v1/books/entries/${yes.id}/send`, { seen: (await now(yes.id)).now.seen })).statusCode).toBe(200);
         // One that can still be named takes no such word.
+        expect(await now((await of('invoice', 'N-4')).id)).not.toHaveProperty('collective');
         expect(await collective((await of('invoice', 'N-4')).id)).toBe(409);
         await erase('ada');
         await erase('ben');
@@ -200,6 +201,7 @@ for (const [dialect, available] of LEGS) {
         expect(await of('invoice', 'N-1')).toMatchObject({ state: 'sent', remoteId: sent.remoteId, driftAt: null });
         expect(there('N-1')).toMatchObject({ party: 'Ada Lund', state: 'live' });
         const asked = await now((await of('invoice', 'N-2')).id);
+        expect(asked.collective).toBe(true);
         expect(asked.now).toMatchObject({ ok: false, ref: 'customer-removed', say: expect.stringMatching(/^N-2: the customer was removed/) });
 
         // In another language of the install the name an earlier removal left still counts.
@@ -213,6 +215,7 @@ for (const [dialect, available] of LEGS) {
         expect([(await of('invoice', 'N-2')).state, (await of('credit', 'C-1')).state, (await of('invoice', 'N-3')).state]).toEqual(['sent', 'sent', 'left-out']);
         expect(there('N-2')!.party).toBe('Diverse Kunden');
         expect(there('N-3')).toBeUndefined();
+        for (const [kind, number] of [['invoice', 'N-2'], ['invoice', 'N-3']] as const) expect(await now((await of(kind, number)).id)).not.toHaveProperty('collective');
         // Said once it is done, and a word for one says nothing for the next.
         expect(await collective((await of('invoice', 'N-2')).id)).toBe(409);
         await bill('N-5', ada);

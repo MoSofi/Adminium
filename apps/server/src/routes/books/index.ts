@@ -208,6 +208,8 @@ const entryReply = z.object({
       z.object({ ok: z.literal(false), why: z.enum(['stuck', 'gone', 'off', 'later']), seen: z.string().nullable(), about: about.nullable(), code: z.string().nullable(), part: z.string().nullable(), ref: z.string().nullable(), rows: z.array(row.extend({ label: z.string() })), /** The same in words: what is wrong, with which order, and what to do. */ say: z.string().nullable() }),
     ])
     .nullable(),
+  /** It names nobody any more, and may go to the collective contact right now. Left out otherwise. */
+  collective: z.literal(true).optional(),
 });
 
 const listQuery = z.object({
@@ -599,10 +601,10 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
 
     app.get('/books/entries/:id', { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ asDay: day.optional() }), response: { 200: entryReply } } }, async (request) => {
       await reader(request);
-      const { send, approvedBy, settledBy, now, rows, sides, unentered, events } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
+      const { send, approvedBy, settledBy, now, rows, sides, unentered, events, collective } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
       const words = await wordsOf(request);
       const [one] = await shown(request, [send], words);
-      const entry = { entry: one!, approvedBy, settledBy, rows, sides: sides === null ? null : { of: sides.of, decimals: sides.decimals, ...named(sides, words) }, unentered: unentered.map((of) => ({ ...of, decimals: currencyScale(of.currency) })), events };
+      const entry = { entry: one!, approvedBy, settledBy, rows, sides: sides === null ? null : { of: sides.of, decimals: sides.decimals, ...named(sides, words) }, unentered: unentered.map((of) => ({ ...of, decimals: currencyScale(of.currency) })), events, ...(collective === true ? { collective } : {}) };
       if (now === null) return { ...entry, now };
       if (now.ok) {
         const doc = now.document;
