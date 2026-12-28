@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 
 import { escapeHtml } from '../surfaces/page-head.js';
 import { LOOK_COOKIE } from './looks.js';
+import { domainPart } from './visitors.js';
 
 export const DEMO_PREFIX = '/x/demo';
 export const MARK_PATH = `${DEMO_PREFIX}/mark.js`;
