@@ -10,7 +10,7 @@ import { REFUSED_RANGE_FLOOR } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { solveProof } from '../src/public-api/proof.js';
-import { INSTALL_LEGS, installInvoicing, invoicingManifest, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { installInvoicing, invoicingManifest, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
@@ -101,7 +101,7 @@ for (const [dialect, reachable] of LEGS) {
   });
 }
 
-describe.each(INSTALL_LEGS)('a guest is told the same — %s', (dialect, available) => {
+describe.each(LEGS)('a guest is told the same — %s', (dialect, available) => {
   let h: (InvoicingHarness & { reply: Record<string, unknown> }) | undefined;
   let served: Served;
   let ip = 0;
