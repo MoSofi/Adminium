@@ -7,41 +7,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { booksRepo } from '@adminium/meta';
 
-import { both, openShop, SELLER, type Shop } from './books-days.helpers.js';
+import { both, openShop, SEVERAL, type Shop } from './books-days.helpers.js';
 import { LEGS } from './whole-server.helpers.js';
 
 vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).BOOKS_RATES_FLOOR }));
-
-type Table = { ref: string; columns: Record<string, unknown>[] };
-type Entry = { id: string; parts: Record<string, unknown>[]; refunds: Record<string, unknown> };
-const money = (ref: string) => ({ ref, type: 'decimal', scale: 2, nullable: true });
-const rate = (ref: string) => ({ ref, type: 'decimal', scale: 3, nullable: true });
-
-const SEVERAL = (): Record<string, unknown> => {
-  const manifest = JSON.parse(JSON.stringify(SELLER())) as { compatibility: Record<string, unknown>; requiredSchema: { tables: Table[] }; books: { takings: Entry[] } };
-  manifest.compatibility['minAdminiumVersion'] = '0.4.25';
-  const more = (ref: string, ...columns: Record<string, unknown>[]) => manifest.requiredSchema.tables.find((one) => one.ref === ref)!.columns.push(...columns);
-  more('tickets', ...['net_2', 'tax_2', 'net_3', 'tax_3'].map(money), rate('rate_2'), rate('rate_3'));
-  more('till_refunds', ...['net_1', 'tax_1', 'net_2', 'tax_2', 'net_3', 'tax_3'].map(money));
-  more('orders', money('net_2'), money('tax_2'), rate('rate_2'));
-  more('shop_returns', money('books_back'));
-  manifest.books.takings = manifest.books.takings.filter((one) => one.id === 'tickets' || one.id === 'orders');
-  const [till, web] = manifest.books.takings as [Entry, Entry];
-  till.parts = [
-    { ...till.parts[0], back: { net: 'net_1', tax: 'tax_1' } },
-    { as: 'sales', net: 'net_2', tax: 'tax_2', rate: 'rate_2', back: { net: 'net_2', tax: 'tax_2' } },
-    { as: 'sales', net: 'net_3', tax: 'tax_3', rate: 'rate_3', back: { net: 'net_3', tax: 'tax_3' } },
-    till.parts[1]!,
-  ];
-  till.refunds = { at: 'made_at', way: 'method', only: ['sales'] };
-  web.parts = [
-    { as: 'sales', net: 'net', tax: 'tax', rate: 'books_rate', back: { amount: 'goods_back' } },
-    { as: 'sales', net: 'net_2', tax: 'tax_2', rate: 'rate_2', back: { amount: 'books_back' } },
-    { as: 'delivery', amount: 'delivery', tax: 'none', back: { amount: 'delivery_back' } },
-  ];
-  web.refunds = { at: 'made_at', way: 'method', via: 'back_id' };
-  return manifest as unknown as Record<string, unknown>;
-};
 
 for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`an order with more than one tax rate, on ${dialect}`, () => {

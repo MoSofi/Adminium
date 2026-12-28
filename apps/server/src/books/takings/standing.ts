@@ -13,7 +13,7 @@ import { booksRepo, outsideSendsRepo, type BookedPart, type BooksSeen, type Meta
 
 import type { ResolvedTable } from '../../crud/identifiers.js';
 import type { BooksAnswers } from '../sources.js';
-import type { BookedFigures, CountedState, FamilyState } from './day.js';
+import type { BookedFigures, ByHand, CountedState, FamilyState } from './day.js';
 import { cardFigures, drawerFigures, minus, plus, type CardWay, type FigureRules, type Figures, type RowKind } from './figures.js';
 import { pastOf, THEN, thenOf, type StartMarks } from './past.js';
 import type { AppPlace, TakingsEntry } from './places.js';
@@ -40,13 +40,18 @@ export interface DaySource {
   nth: number;
   /** One order alone, taken out of its day. */
   alone: { entry: string; key: string } | null;
+  /** What changed of a day that was left out: it goes only with a person's yes, whatever the switches say. */
+  asks: boolean;
 }
+export const dayName = (place: string, day: string, currency: string, nth: number, asks = false): string => `${place}~${day}~${currency}${nth === 1 && !asks ? '' : `#${String(nth)}`}${asks ? '?' : ''}`;
 export function daySourceOf(source: string): DaySource | null {
   const [place, day, last, entry, ...key] = source.split('~');
-  const said = /^([A-Z]{3})(?:#(\d{1,4}))?$/.exec(last ?? '');
+  const said = /^([A-Z]{3})(?:#(\d{1,4})(\?)?)?$/.exec(last ?? '');
   if (place === undefined || day === undefined || said === null || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-  return { place, day, currency: said[1]!, nth: Number(said[2] ?? 1), alone: entry === undefined || key.length === 0 ? null : { entry, key: key.join('~') } };
+  return { place, day, currency: said[1]!, nth: Number(said[2] ?? 1), alone: entry === undefined || key.length === 0 ? null : { entry, key: key.join('~') }, asks: said[3] !== undefined };
 }
+/** Whether it is what changed of a day that was left out. From the name alone. */
+export const isAsked = (ref: { kind: string; source: string }): boolean => ref.kind === 'takings' && daySourceOf(ref.source)?.asks === true;
 export const openingName = (place: string, currency: string): string => `${place}~open~${currency}`;
 const isOpening = (part: Pick<BookedPart, 'source'>): boolean => part.source.split('~')[1] === 'open';
 
@@ -70,6 +75,16 @@ export const isDead = (part: Pick<Where, 'state' | 'code'>): boolean => isTrial(
  * day (it was put right with another date) falls into its new one.
  */
 const isApart = (part: Where): boolean => part.state !== 'sent' && !isDead(part) && daySourceOf(part.source)?.alone != null;
+
+/** The word of a day whose figures do not agree. */
+const WRONG = 'does-not-add-up';
+/** Who took care of a part, where its day was left out by a person. What changed of a day that did not add up is that day's too. */
+function handOf(part: Pick<BookedPart, 'state' | 'code' | 'reason' | 'source'>, wrong: ReadonlySet<string> | undefined): { hand?: ByHand } {
+  const at = daySourceOf(part.source);
+  if (at === null || at.alone !== null || isDead(part)) return {};
+  if (at.asks && wrong?.has(at.day) === true) return { hand: { how: 'wrong', day: at.day } };
+  return part.state === 'left-out' && part.reason !== null ? { hand: { how: part.code === WRONG ? 'wrong' : 'left', day: at.day } } : {};
+}
 
 /** A part that is written down, with the entry it is in. `part: null`: from before the books, in no entry of theirs. */
 export interface Held extends BookedFigures {
@@ -97,6 +112,8 @@ export interface Wishes {
   real: ReadonlyMap<string, { id: string; by: string; at: number }>;
   /** Lines of the proof that somebody has seen to by hand: of an order, by its owner's name, and by the row itself. */
   seen: { ofOrder: ReadonlyMap<string, readonly BooksSeen[]>; ofRow: ReadonlyMap<string, readonly BooksSeen[]> };
+  /** Days that did not add up and that somebody left out, by currency. */
+  wrong: ReadonlyMap<string, ReadonlySet<string>>;
   /** Whether every payment is entered in this app: the answers in turn, each until a day. The last one counts on. */
   entered: readonly { all: boolean; until: string | null }[];
 }
@@ -164,9 +181,11 @@ export function createStandings(meta: MetaDb) {
 
   async function wishesOf(channel: OutsideChannel, place: AppPlace, answers: BooksAnswers): Promise<Wishes> {
     const asks = place.takings.some((entry) => entry.word.unentered === 'ask');
-    const [rules, matches, real, seen, said] = await Promise.all([store.rules(channel.id), store.matches(channel.id), store.realSales(channel.id, place.place), store.seen(channel.id, place.place), asks ? store.answers(channel.id) : []]);
+    const [rules, matches, real, seen, left, said] = await Promise.all([store.rules(channel.id), store.matches(channel.id), store.realSales(channel.id, place.place), store.seen(channel.id, place.place), repo.leftOutWith(channel.id, 'takings', `${place.place}~`, WRONG), asks ? store.answers(channel.id) : []]);
     const all = answers.get(enteredQuestion(place.place)) ?? said.find((one) => one.question === enteredQuestion(place.place))?.answer;
     const mine = rules.find((one) => one.rule === `days:${place.place}`);
+    const wrong = new Map<string, Set<string>>();
+    for (const one of left.map(daySourceOf)) if (one !== null && one.alone === null && !one.asks) wrong.set(one.currency, (wrong.get(one.currency) ?? new Set()).add(one.day));
     return {
       clock: { timezone: place.timezone, ends: Number(answers.get('day-ends') ?? 0) },
       cardsTax: answers.get('cards-tax') === 'sold' ? 'sold' : 'used',
@@ -177,6 +196,7 @@ export function createStandings(meta: MetaDb) {
       rates: new Map(matches.flatMap((one) => (one.rateBp === null || one.rateBp === undefined ? [] : [[one.line, one.rateBp * 10]]))),
       real: new Map(real.map((one) => [`${one.entry}~${one.rowKey}`, { id: one.id, by: one.setName, at: one.setAt }])),
       seen: { ofOrder: grouped(seen.filter((one) => one.owner !== null), (one) => one.owner!), ofRow: grouped(seen, (one) => rowName(one.tableName, one.rowKey)) },
+      wrong,
       entered: asks ? [...turnsOf(said.find((one) => one.question === enteredBefore(place.place))?.toldAbout), { all: all !== 'no', until: null }] : [],
     };
   }
@@ -235,7 +255,8 @@ export function createStandings(meta: MetaDb) {
     return loaded.map((one): Standing => {
       const mine = byOwner.get(nameOf(one)) ?? [];
       const others = mine.filter(({ part }) => part.sendId !== id);
-      const held = others.filter(({ part }) => part.aspect !== LESS).map(({ row, part }): Held => ({ row, key: part.rowKey, aspect: part.aspect, figures: (part.figures ?? {}) as Figures, part, ...(isDead(part) ? { dead: true } : {}) }));
+      const wrong = wishes.wrong.get(one.currency);
+      const held = others.filter(({ part }) => part.aspect !== LESS).map(({ row, part }): Held => ({ row, key: part.rowKey, aspect: part.aspect, figures: (part.figures ?? {}) as Figures, part, ...(isDead(part) ? { dead: true } : {}), ...handOf(part, wrong) }));
       // The same rows as another order's: their names are taken, and what goes on here is a change.
       const foreign = partsOfFamily(one).flatMap(({ row, key }) => (byRow.get(`${row} ${key}`) ?? []).filter((part) => part.owner !== nameOf(one) && part.aspect !== LESS).map((part) => ({ row, part })));
       const moved = foreign.filter(({ part }) => part.sendId !== id && FIXED.has(part.state) && !isDead(part));
@@ -250,7 +271,7 @@ export function createStandings(meta: MetaDb) {
       // Money that named no order when somebody saw to it, and names this one now, is known by itself.
       const loose = (one.family?.payments ?? []).flatMap((row) => (wishes.seen.ofRow.get(rowName(entry.payments.id, row.key)) ?? []).filter((mark) => mark.owner === null));
       const byHand = [...(wishes.seen.ofOrder.get(nameOf(one)) ?? []), ...loose].filter((mark) => mark.parts !== null);
-      const hand = byHand.flatMap((mark) => mark.parts!.map((part): Held => ({ row: part.row as RowKind, key: part.key, aspect: part.aspect, figures: part.figures as Figures, past: true, part: null })));
+      const hand = byHand.flatMap((mark) => mark.parts!.map((part): Held => ({ row: part.row as RowKind, key: part.key, aspect: part.aspect, figures: part.figures as Figures, past: true, part: null, hand: { how: 'seen', day: null } })));
       const past = one.family === null || one.tried ? [] : pastOf(one.family, wishes.start, marks, rules).map((part): Held => ({ ...part, part: null }));
       return {
         ...one,
@@ -263,11 +284,12 @@ export function createStandings(meta: MetaDb) {
           key: one.key,
           family: one.family,
           rules,
-          booked: [...held, ...foreign.map(({ row, part }): Held => ({ row, key: part.rowKey, aspect: part.aspect, figures: {}, part, dead: true })), ...past, ...hand],
+          booked: [...held, ...foreign.map(({ row, part }): Held => ({ row, key: part.rowKey, aspect: part.aspect, figures: {}, part, dead: true, ...handOf(part, wrong) })), ...past, ...hand],
           own: mine.filter(({ part }) => part.sendId === id).map(({ row, part }) => ({ row, key: part.rowKey, aspect: part.aspect })),
           noted: noted.has(one.key),
           taxed: wishes.depositTax,
           moved: new Set(moved.map(({ row, part }) => `${row} ${part.rowKey}`)),
+          ...(wrong === undefined ? {} : { wrong }),
           ...(elsewhere.has(one.key) ? { elsewhere: elsewhere.get(one.key)! } : {}),
         },
       };
@@ -285,6 +307,7 @@ export function createStandings(meta: MetaDb) {
     const out: StandingCounted[] = [];
     if (place.currency === null) return out;
     const scale = currencyScale(place.currency);
+    const wrong = wishes.wrong.get(place.currency);
     for (const { row: kind, table, amount, at, more } of countedTables(place)) {
       const columns = [amount, at, ...more];
       const asked = which.keys.get(table.id) ?? [];
@@ -302,7 +325,7 @@ export function createStandings(meta: MetaDb) {
         const byHand = marks.filter((mark) => mark.parts !== null);
         if (way === 'elsewhere' && mine.length === 0 && byHand.length === 0) continue;
         const others = mine.filter((part) => part.sendId !== id);
-        const held = others.map((part): Held => ({ row: kind, key, aspect: part.aspect, figures: (part.figures ?? {}) as Figures, part, ...(isDead(part) ? { dead: true } : {}) }));
+        const held = others.map((part): Held => ({ row: kind, key, aspect: part.aspect, figures: (part.figures ?? {}) as Figures, part, ...(isDead(part) ? { dead: true } : {}), ...handOf(part, wrong) }));
         const sum = row === undefined ? 0 : minorOf(row[amount], scale);
         // Whoever entered it by hand said where its money went: it stays theirs, also once the row says it too.
         const unknown = way === 'unknown' || (way !== 'elsewhere' && way !== null && byHand.some((mark) => mark.why === 'no-way'));
@@ -324,6 +347,7 @@ export function createStandings(meta: MetaDb) {
           booked: [...held, ...byHand.flatMap((mark) => mark.parts!.map((part): Held => ({ row: kind, key, aspect: part.aspect, figures: part.figures as Figures, past: true, part: null })))],
           own: mine.filter((part) => part.sendId === id).map((part) => ({ row: kind, key, aspect: part.aspect })),
           noted: notes.has(key),
+          ...(wrong === undefined ? {} : { wrong }),
           waits: others.some((part) => !FIXED.has(part.state)),
         });
       }

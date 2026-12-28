@@ -712,6 +712,20 @@ export function outsideSendsRepo(meta: MetaDb) {
       return rows.map(sendOf).filter((one) => one.source.startsWith(prefix));
     },
 
+    /** The sources beginning so that a person left out while they were stuck with this code. */
+    async leftOutWith(channelId: string, kind: string, prefix: string, code: string): Promise<string[]> {
+      const rows = await db
+        .selectFrom('adminium_outside_sends')
+        .select('source')
+        .where('channelId', '=', channelId)
+        .where('state', '=', 'left-out')
+        .where('kind', '=', kind)
+        .where('code', '=', code)
+        .where('reason', 'is not', null)
+        .execute();
+      return rows.map((row) => row.source).filter((source) => source.startsWith(prefix));
+    },
+
     /**
      * Writes a send with its rows, both or neither. A row that is in another
      * send already makes this one wait for a person, with none of its rows: a

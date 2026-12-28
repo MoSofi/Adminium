@@ -265,13 +265,13 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       // A number that is empty or too long has its own word, given by the sender.
       const problems = !known ? ['shape'] : number === '' || number.length > 64 ? [] : documentProblems({ ...body, on: document.needs == null ? null : 'base' });
       if (problems.length > 0) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'figures', ref: problems[0]!, about, parts, shown };
-      return { ok: true, about, parts, body, who: party?.name ?? null, needs: document.needs ?? null, corrects: what.kind === 'credit', byItself: rule.gear === 'self', shown };
+      return { ok: true, about, parts, body, who: party?.name ?? null, needs: document.needs ?? null, corrects: what.kind === 'credit', byItself: rule.gear === 'self' && deps.sources.asks?.(what) !== true, shown };
     },
 
     async mayPut(channel, send) {
       const rule = (await standingOf(deps, channel)).rules.get(deps.sources.ruleOf(send));
       if (rule === undefined || send.day < rule.sinceDay) return false;
-      return rule.gear === 'self' || (rule.gear === 'first' && send.approvedBy !== null);
+      return (rule.gear === 'self' && deps.sources.asks?.(send) !== true) || (rule.gear !== 'off' && send.approvedBy !== null);
     },
 
     file: {

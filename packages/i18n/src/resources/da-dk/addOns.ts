@@ -217,7 +217,8 @@ export default {
       "opening": "Det var stadig åbent aftenen før din første dag. Det er kun til sammenligning og sendes aldrig.",
       "nothing": "Det hele ender på nul. Der er intet at sende.",
       "less": "Det blev givet tilbage før din første dag. Det gemmes kun her og sendes aldrig.",
-      "nothingOpen": "Intet var åbent aftenen før din første dag. Der er ikke noget at gøre."
+      "nothingOpen": "Intet var åbent aftenen før din første dag. Der er ikke noget at gøre.",
+      "changed": "Du udelod denne dag, og dens tal er ændret her siden. Sammenlign før og efter. Send så forskellen, eller udelad den, hvis regnskabet allerede er rigtigt."
     },
     "line": {
       "atRate": "{line} med {rate}",

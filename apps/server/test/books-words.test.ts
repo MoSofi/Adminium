@@ -72,6 +72,10 @@ describe.each(LOCALES)('the words of the books in %s', async (locale) => {
     expect(new Set(said).size).toBe(said.length);
     expect(words.entry({ ...send, code: 'old-invoice' })).toBe(words.entry({ ...send, code: 'before-start' }));
     expect(words.entry({ ...send, state: 'sent' })).toBeNull();
+    // A change of a day that was left out says so, and does not only wait like any other.
+    const waits = (source: string) => words.entry({ ...send, state: 'prepared', kind: 'takings', source })!;
+    good(waits('pos~2026-03-02~EUR#2?'));
+    expect(waits('pos~2026-03-02~EUR#2?')).not.toBe(waits('pos~2026-03-02~EUR#2'));
   });
 
   it('has a sentence for every reason why nothing goes, and names the orders a list blames', () => {

@@ -236,6 +236,10 @@ export interface BooksSources {
   lines(channel: OutsideChannel): Promise<readonly BooksLine[]>;
   /** The switch a source belongs to. Pure: from the name alone. */
   ruleOf(ref: SourceRef): string;
+  /** Whether this one goes only with a person's yes, whatever its switch says. Pure: from the name alone. */
+  asks?(ref: SourceRef): boolean;
+  /** Where an entry is what changed of a day that was left out: that day's entry, and its figures before this. Null: it is no such entry. */
+  before?(channel: OutsideChannel, send: OutsideSend): Promise<{ entry: OutsideSend; sides: AppSides } | null>;
   /** Sources of these rules that may be new; a base before what needs it. */
   collect(channel: OutsideChannel, rules: ReadonlySet<string>, fresh: (kind: string, sources: readonly string[]) => Promise<string[]>, answers: BooksAnswers): AsyncIterable<SourceRef> | Iterable<SourceRef>;
   /** What a source is right now, on `asDay` if that is given. `id`: the send it has already. */

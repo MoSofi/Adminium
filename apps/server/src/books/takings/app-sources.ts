@@ -15,7 +15,7 @@ import { leftOpen } from './figures.js';
 import { createPlaces, hasDays, type AppPlace, type PlacesDeps } from './places.js';
 import { createDaysProof, type CardsApp } from './proof.js';
 import { createRows, createTables, dayAt, minorOf, shiftDay, startOf, type Clock } from './read.js';
-import { daySourceOf, depositTaxStart, enteredBefore, enteredQuestion, FAR_DAYS, isTrial, OPENING, openingName, sampleCards, turned, wayOfCard } from './standing.js';
+import { daySourceOf, depositTaxStart, enteredBefore, enteredQuestion, FAR_DAYS, isAsked, isTrial, OPENING, openingName, sampleCards, turned, wayOfCard } from './standing.js';
 
 /** The questions are asked before every single create: what they are about is read from an app once in a while. */
 const RATES_KEPT_MS = 60_000;
@@ -192,6 +192,13 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
     async apps(sends) {
       const known = new Map((await places.names()).map((one) => [one.place, one.appName]));
       return new Map(sends.flatMap((send) => (known.has(placeIn(send)) ? [[send.id, known.get(placeIn(send))!] as const] : [])));
+    },
+
+    asks: isAsked,
+
+    async before(channel, send) {
+      const place = isAsked(send) ? await open(placeIn(send)) : null;
+      return place === null ? null : days.before(channel, place, send);
     },
 
     async sides(channel, send) {

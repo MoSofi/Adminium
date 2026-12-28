@@ -190,6 +190,7 @@ const document = z.object({
   tax: z.number(),
   total: z.number(),
 });
+const changedSides = z.object({ net: z.number(), tax: z.number(), total: z.number(), ...sideLines });
 const entryReply = z.object({
   entry: entryOut,
   approvedBy: z.string().nullable(),
@@ -197,6 +198,8 @@ const entryReply = z.object({
   rows: z.array(row.extend({ aspect: z.string(), /** Its order or invoice by number, never a person's name. */ label: z.string().nullable(), /** What it gave: sales by line, and money by `m.` and its way. */ figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])) })),
   /** Whatever state it is in. `of`: as it would go now, or as it was written down. An account is null where nothing is matched, or was not yet when it went. */
   sides: z.object({ of: z.enum(['now', 'written']), decimals: z.number(), ...sideLines }).nullable(),
+  /** Where it is what changed of a day that was left out: that day's entry, its figures as they were, and as they are with this. It goes only with a yes. Null: it is no such entry. */
+  changed: z.object({ entry: z.object({ id: z.string(), number: z.string(), reason: z.string().nullable() }), before: changedSides, after: changedSides }).nullable(),
   /** Orders of this day of which not all money was ever entered: how much of each is in no entry. Whatever state it is in, as things are now. */
   unentered: z.array(row.extend({ label: z.string(), currency: z.string(), decimals: z.number(), total: z.number() })),
   /** What happened, the oldest first. */
@@ -601,10 +604,10 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
 
     app.get('/books/entries/:id', { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ asDay: day.optional() }), response: { 200: entryReply } } }, async (request) => {
       await reader(request);
-      const { send, approvedBy, settledBy, now, rows, sides, unentered, events, collective } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
+      const { send, approvedBy, settledBy, now, rows, sides, changed, unentered, events, collective } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
       const words = await wordsOf(request);
       const [one] = await shown(request, [send], words);
-      const entry = { entry: one!, approvedBy, settledBy, rows, sides: sides === null ? null : { of: sides.of, decimals: sides.decimals, ...named(sides, words) }, unentered: unentered.map((of) => ({ ...of, decimals: currencyScale(of.currency) })), events, ...(collective === true ? { collective } : {}) };
+      const entry = { entry: one!, approvedBy, settledBy, rows, sides: sides === null ? null : { of: sides.of, decimals: sides.decimals, ...named(sides, words) }, changed: changed === null ? null : { entry: changed.entry, before: { ...changed.before, ...named(changed.before, words) }, after: { ...changed.after, ...named(changed.after, words) } }, unentered: unentered.map((of) => ({ ...of, decimals: currencyScale(of.currency) })), events, ...(collective === true ? { collective } : {}) };
       if (now === null) return { ...entry, now };
       if (now.ok) {
         const doc = now.document;

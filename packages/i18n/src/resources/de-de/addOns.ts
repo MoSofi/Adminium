@@ -217,7 +217,8 @@ export default {
       "opening": "Das war am Abend vor Ihrem ersten Tag noch offen. Es ist nur zum Vergleichen da und wird nie gesendet.",
       "nothing": "Alles darin ergibt null. Es gibt nichts zu senden.",
       "less": "Das wurde vor Ihrem ersten Tag zurückgegeben. Es wird hier nur festgehalten und nie gesendet.",
-      "nothingOpen": "Am Abend vor Ihrem ersten Tag war nichts offen. Es ist nichts zu tun."
+      "nothingOpen": "Am Abend vor Ihrem ersten Tag war nichts offen. Es ist nichts zu tun.",
+      "changed": "Sie haben diesen Tag ausgelassen, und seine Zahlen wurden hier seitdem geändert. Vergleichen Sie vorher und nachher. Senden Sie dann den Unterschied, oder lassen Sie ihn aus, wenn die Buchhaltung schon stimmt."
     },
     "line": {
       "atRate": "{line} zu {rate}",

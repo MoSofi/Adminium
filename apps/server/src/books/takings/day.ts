@@ -9,6 +9,12 @@
  * on. So a day that was sent never has to change: what comes later is on
  * another day, or in an addition to it.
  *
+ * WHAT A PERSON TOOK CARE OF. A day that did not add up and was left out was
+ * entered by hand, if at all, with other figures than were written down here.
+ * Nothing of it goes by itself any more: what changes later is put together as
+ * an entry of its own that waits for a yes. So does a change that only moves
+ * the same sum to other lines or rates, on any day that was left out.
+ *
  * Pure.
  */
 import { eventsOf, leftOpen, minus, openSplit, plus, tidy, wrongWith, type Family, type FigureEvent, type FigureRules, type Figures, type RowKind } from './figures.js';
@@ -24,6 +30,15 @@ export interface BookedFigures {
   dead?: boolean;
   /** It was so before the first day of the books, and stands in none of their entries. */
   past?: boolean;
+  /** A person took care of it. */
+  hand?: ByHand;
+}
+
+/** `wrong`: left out with its day, which did not add up. `left`: left out with its day for another reason. `seen`: entered by hand, order by order. */
+export interface ByHand {
+  how: 'wrong' | 'left' | 'seen';
+  /** The day that was left out. */
+  day: string | null;
 }
 
 export interface FamilyState {
@@ -42,6 +57,8 @@ export interface FamilyState {
   moved?: ReadonlySet<string>;
   /** Where the order is not there any more: rows of it that are another order's now. Only those are taken back by themselves. */
   elsewhere?: ReadonlySet<string>;
+  /** Days that did not add up and were left out: nothing goes on one of them by itself. */
+  wrong?: ReadonlySet<string>;
 }
 
 export interface DayRules {
@@ -50,6 +67,8 @@ export interface DayRules {
   corrections: boolean;
   /** Somebody said yes to it: no row joins it any more. */
   closed: boolean;
+  /** It is the change of this day, which was left out: only what a person has to say yes to. */
+  asks?: boolean;
 }
 
 export interface DayPart {
@@ -69,9 +88,24 @@ export interface Unbooked {
   /** Something of this row and matter was booked before. */
   again: boolean;
   figures: Figures;
+  /** It does not go by itself, for a person took care of what was there. */
+  asks?: ByHand;
 }
 
-export function unbookedOf(state: Pick<FamilyState, 'family' | 'rules' | 'booked' | 'moved' | 'elsewhere'>): Unbooked[] {
+/** The same sum on other lines or at other rates, and no money moved. */
+function onlySplit(figures: Figures): boolean {
+  const some = Object.entries(figures).filter(([line]) => !line.startsWith('r.'));
+  return some.length > 0 && some.every(([, one]) => typeof one !== 'number') && some.reduce((sum, [, one]) => sum + (one as readonly [number, number])[0] + (one as readonly [number, number])[1], 0) === 0;
+}
+/** `hands`: who took care of what was there. `day`: of a figure that was never written down, the day it belongs to. */
+function asksOf(hands: readonly ByHand[], figures: Figures, day: string | null, wrong: ReadonlySet<string> | undefined): ByHand | undefined {
+  const did = hands.find((one) => one.how === 'wrong') ?? (hands.length > 0 && onlySplit(tidy(figures)) ? (hands.find((one) => one.how === 'left') ?? hands[0]) : undefined);
+  return did ?? (day !== null && wrong?.has(day) === true ? { how: 'wrong', day } : undefined);
+}
+/** Whether it goes into the change of a day that was left out. A pure change of the split is a correction like any other, but for the yes. */
+export const asksOn = (asks: ByHand | undefined, day: string, corrections: boolean): boolean => asks !== undefined && asks.day === day && (asks.how === 'wrong' || corrections);
+
+export function unbookedOf(state: Pick<FamilyState, 'family' | 'rules' | 'booked' | 'moved' | 'elsewhere' | 'wrong'>): Unbooked[] {
   const live = state.booked.filter((one) => one.dead !== true && baseOf(one.aspect) !== 'open');
   const before = new Map<string, Figures>();
   for (const one of live) before.set(idOf(one), plus(before.get(idOf(one)) ?? {}, one.figures));
@@ -83,8 +117,13 @@ export function unbookedOf(state: Pick<FamilyState, 'family' | 'rules' | 'booked
   return [...events, ...gone].map((event) => {
     const had = before.get(idOf(event));
     // A figure on a payment that says money went back is a change of that payment.
-    const changes = event.row === 'payment' && event.aspect === 'sale' && before.has(idOf({ ...event, aspect: 'money' }));
-    return { event, again: had !== undefined || changes || state.moved?.has(`${event.row} ${event.key}`) === true, figures: minus(event.figures, had ?? {}) };
+    const money = idOf({ ...event, aspect: 'money' });
+    const changes = event.row === 'payment' && event.aspect === 'sale' && before.has(money);
+    const again = had !== undefined || changes || state.moved?.has(`${event.row} ${event.key}`) === true;
+    const figures = minus(event.figures, had ?? {});
+    const hands = state.booked.flatMap((one) => (one.hand !== undefined && (idOf(one) === idOf(event) || (changes && idOf(one) === money)) ? [one.hand] : []));
+    const asks = asksOf(hands, figures, !again && event.when === 'own' ? event.day : null, state.wrong);
+    return { event, again, figures, ...(asks === undefined ? {} : { asks }) };
   });
 }
 
@@ -103,10 +142,12 @@ export function bookFamily(state: FamilyState, rules: DayRules, taken = new Map<
 
   const parts: DayPart[] = [];
   let sum: Figures = {};
-  for (const { event, again, figures } of unbookedOf(state)) {
+  for (const { event, again, figures, asks } of unbookedOf(state)) {
     const id = idOf(event);
     if (Object.keys(tidy(figures)).length === 0) continue;
-    const here = again ? rules.corrections && (state.noted || own.has(id)) : event.when === 'own' ? event.day === rules.day && rules.day >= rules.startDay : state.noted || own.has(id);
+    // What a day holds itself is its own, whatever became of its change.
+    if (rules.asks === true ? !asksOn(asks, rules.day, rules.corrections) : asks !== undefined && !(own.has(id) && asks.day === rules.day)) continue;
+    const here = rules.asks === true ? true : again ? rules.corrections && (state.noted || own.has(id)) : event.when === 'own' ? event.day === rules.day && rules.day >= rules.startDay : state.noted || own.has(id);
     if (!here || (rules.closed && !own.has(id))) continue;
     parts.push({ row: event.row, key: event.key, aspect: named(id, event.aspect), figures });
     sum = plus(sum, figures);
@@ -151,6 +192,12 @@ export interface CountedState {
   booked: readonly BookedFigures[];
   own: readonly Pick<BookedFigures, 'row' | 'key' | 'aspect'>[];
   noted: boolean;
+  wrong?: ReadonlySet<string>;
+}
+
+/** What is said of a row that is counted by itself, and of nobody but its day. */
+export function countedAsks(state: Pick<CountedState, 'booked' | 'day' | 'wrong'>, figures: Figures): ByHand | undefined {
+  return asksOf(state.booked.flatMap((one) => one.hand ?? []), figures, state.booked.some((one) => one.dead !== true) ? null : state.day, state.wrong);
 }
 
 export function bookCounted(state: CountedState, rules: DayRules): DayPart[] {
@@ -159,7 +206,9 @@ export function bookCounted(state: CountedState, rules: DayRules): DayPart[] {
   const figures = minus(state.says, live.reduce<Figures>((sum, one) => plus(sum, one.figures), {}));
   const mine = state.own[0]?.aspect;
   if (Object.keys(figures).length === 0 || (rules.closed && mine === undefined)) return [];
-  const here = live.length > 0 ? rules.corrections && (state.noted || mine !== undefined) : state.day === rules.day && rules.day >= rules.startDay;
+  const asks = countedAsks(state, figures);
+  if (rules.asks === true ? !asksOn(asks, rules.day, rules.corrections) : asks !== undefined && !(mine !== undefined && asks.day === rules.day)) return [];
+  const here = rules.asks === true ? true : live.length > 0 ? rules.corrections && (state.noted || mine !== undefined) : state.day === rules.day && rules.day >= rules.startDay;
   const n = Math.max(0, ...state.booked.map((one) => numberOf(one.aspect))) + 1;
   return here ? [{ row: state.row, key: state.key, aspect: mine ?? (n === 1 ? state.row : `${state.row}.${String(n)}`), figures }] : [];
 }

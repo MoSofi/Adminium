@@ -217,7 +217,8 @@ export default {
       "opening": "C’est ce qui restait ouvert la veille de votre premier jour. Cela sert seulement à comparer et n’est jamais envoyé.",
       "nothing": "Le total est nul. Il n’y a rien à envoyer.",
       "less": "Cela a été rendu avant votre premier jour. C’est seulement conservé ici et jamais envoyé.",
-      "nothingOpen": "Rien n’était ouvert la veille au soir de votre premier jour. Il n’y a rien à faire."
+      "nothingOpen": "Rien n’était ouvert la veille au soir de votre premier jour. Il n’y a rien à faire.",
+      "changed": "Vous avez écarté cette journée, et ses chiffres ont été modifiés ici depuis. Comparez avant et après. Envoyez ensuite la différence, ou écartez-la si la comptabilité est déjà juste."
     },
     "line": {
       "atRate": "{line} à {rate}",

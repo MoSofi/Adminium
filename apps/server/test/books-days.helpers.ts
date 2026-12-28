@@ -4,7 +4,7 @@
  * kitchen whose guests pay the rest at the door, and visits with a deposit.
  * And books it is connected to, on a clock the test moves.
  */
-import { BOOKS_FLOOR } from '@adminium/manifest';
+import { BOOKS_FLOOR, BOOKS_RATES_FLOOR } from '@adminium/manifest';
 import { booksRepo, manifestsRepo, outsideSendsRepo, paymentAttemptsRepo, type OutsideChannel, type OutsideSend } from '@adminium/meta';
 import { sql } from 'kysely';
 import { expect, vi } from 'vitest';
@@ -128,6 +128,37 @@ export const SELLER = (): Record<string, unknown> => ({
   pages: [{ ref: 'staff-tickets', template: 'page-crud', title: { key: 't', fallback: 'Tickets' }, nav: { group: 'records', icon: 'list', order: 1 }, bindings: { rows: 'tickets' } }],
   frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
 });
+
+type Table = { ref: string; columns: Record<string, unknown>[] };
+type Entry = { id: string; parts: Record<string, unknown>[]; refunds: Record<string, unknown> };
+
+/** The same app with up to three tax rates on a ticket and two on an order, and nothing else in its days. */
+export const SEVERAL = (): Record<string, unknown> => {
+  const manifest = JSON.parse(JSON.stringify(SELLER())) as { compatibility: Record<string, unknown>; requiredSchema: { tables: Table[] }; books: { takings: Entry[] } };
+  manifest.compatibility['minAdminiumVersion'] = BOOKS_RATES_FLOOR;
+  // Empty where there is no such rate.
+  const more = (ref: string, ...columns: { ref: string; default: number }[]) => manifest.requiredSchema.tables.find((one) => one.ref === ref)!.columns.push(...columns.map(({ default: _, ...one }) => ({ ...one, nullable: true })));
+  more('tickets', ...['net_2', 'tax_2', 'net_3', 'tax_3'].map(money), rate('rate_2'), rate('rate_3'));
+  more('till_refunds', ...['net_1', 'tax_1', 'net_2', 'tax_2', 'net_3', 'tax_3'].map(money));
+  more('orders', money('net_2'), money('tax_2'), rate('rate_2'));
+  more('shop_returns', money('books_back'));
+  manifest.books.takings = manifest.books.takings.filter((one) => one.id === 'tickets' || one.id === 'orders');
+  const [till, web] = manifest.books.takings as [Entry, Entry];
+  till.parts = [
+    { ...till.parts[0], back: { net: 'net_1', tax: 'tax_1' } },
+    { as: 'sales', net: 'net_2', tax: 'tax_2', rate: 'rate_2', back: { net: 'net_2', tax: 'tax_2' } },
+    { as: 'sales', net: 'net_3', tax: 'tax_3', rate: 'rate_3', back: { net: 'net_3', tax: 'tax_3' } },
+    till.parts[1]!,
+  ];
+  till.refunds = { at: 'made_at', way: 'method', only: ['sales'] };
+  web.parts = [
+    { as: 'sales', net: 'net', tax: 'tax', rate: 'books_rate', back: { amount: 'goods_back' } },
+    { as: 'sales', net: 'net_2', tax: 'tax_2', rate: 'rate_2', back: { amount: 'books_back' } },
+    { as: 'delivery', amount: 'delivery', tax: 'none', back: { amount: 'delivery_back' } },
+  ];
+  web.refunds = { at: 'made_at', way: 'method', via: 'back_id' };
+  return manifest as unknown as Record<string, unknown>;
+};
 
 /** An invoice as an add-on's shape has it, with what the books need of it said once. */
 const SHAPE = {

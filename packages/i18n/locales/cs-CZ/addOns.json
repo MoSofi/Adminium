@@ -207,7 +207,8 @@
       "opening": "Tohle bylo otevřené večer před vaším prvním dnem. Slouží to jen k porovnání a nikdy se to neposílá.",
       "nothing": "Všechno vychází na nulu. Není co poslat.",
       "less": "Tohle se vrátilo před vaším prvním dnem. Je to tu jen uložené a nikdy se to neposílá.",
-      "nothingOpen": "Večer před vaším prvním dnem nebylo nic otevřené. Není co dělat."
+      "nothingOpen": "Večer před vaším prvním dnem nebylo nic otevřené. Není co dělat.",
+      "changed": "Tento den jste vynechali a jeho čísla se tu od té doby změnila. Porovnejte stav před a po. Pak rozdíl odešlete, nebo ho vynechte, pokud je účetnictví už správně."
     },
     "line": {
       "atRate": "{line} se sazbou {rate}",

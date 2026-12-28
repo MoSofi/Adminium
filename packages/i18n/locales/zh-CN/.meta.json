@@ -187,6 +187,10 @@
     "status": "mt",
     "srcHash": "ed6e05aecb91"
   },
+  "addOns.books.leftOut.changed": {
+    "status": "mt",
+    "srcHash": "3fd96408e1f1"
+  },
   "addOns.books.leftOut.gone": {
     "status": "mt",
     "srcHash": "83541b1bd2b6"

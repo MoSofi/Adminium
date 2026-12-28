@@ -109,6 +109,35 @@ export interface EntrySides {
   money: { line: string; account: string | null; amount: number }[];
 }
 
+/** What changed of a day that was left out: its figures before this, and with it. */
+export interface EntryChange {
+  /** The day's entry that was left out, and why. */
+  entry: Pick<OutsideSend, 'id' | 'number' | 'reason'>;
+  before: ChangedSides;
+  after: ChangedSides;
+}
+export interface ChangedSides extends Pick<EntrySides, 'lines' | 'money'> {
+  net: number;
+  tax: number;
+  total: number;
+}
+/** Both together, line by line. */
+function together(a: Pick<AppSides, 'lines' | 'money'>, b: Pick<AppSides, 'lines' | 'money'>): Pick<AppSides, 'lines' | 'money'> {
+  const lines = new Map<string, { net: number; tax: number }>();
+  for (const { line, net, tax } of [...a.lines, ...b.lines]) lines.set(line, { net: (lines.get(line)?.net ?? 0) + net, tax: (lines.get(line)?.tax ?? 0) + tax });
+  const money = new Map<string, number>();
+  for (const { line, amount } of [...a.money, ...b.money]) money.set(line, (money.get(line) ?? 0) + amount);
+  const byLine = ([x]: [string, unknown], [y]: [string, unknown]): number => (x < y ? -1 : 1);
+  return {
+    lines: [...lines].filter(([, one]) => one.net !== 0 || one.tax !== 0).sort(byLine).map(([line, one]) => ({ line, ...one })),
+    money: [...money].filter(([, amount]) => amount !== 0).sort(byLine).map(([line, amount]) => ({ line, amount })),
+  };
+}
+function summed(sides: Pick<AppSides, 'lines' | 'money'>, of: Parameters<typeof withAccounts>[1]): ChangedSides {
+  const [net, tax] = [sides.lines.reduce((sum, one) => sum + one.net, 0), sides.lines.reduce((sum, one) => sum + one.tax, 0)];
+  return { net, tax, total: net + tax, ...withAccounts(sides, of) };
+}
+
 function withAccounts(sides: Pick<AppSides, 'lines' | 'money'>, of: (line: string) => { account: string; taxCode: string | null } | undefined): Pick<EntrySides, 'lines' | 'money'> {
   return {
     lines: sides.lines.map(({ line, net, tax }) => ({ line, account: of(line)?.account ?? null, taxCode: of(line)?.taxCode ?? null, net, tax })),
@@ -764,11 +793,12 @@ export function createBooksDesk(deps: BooksDeskDeps) {
               ? { ok: false as const, why: 'stuck' as const, seen: seen.seen, about: drafted.about, code: drafted.code as string, part: drafted.part ?? null, ref: drafted.ref ?? null, rows: (drafted.rows ?? []) as readonly NamedRow[] }
               : { ok: false as const, why: drafted.why, seen: null };
       const shown = drafted !== null && (drafted.ok ? drafted.never === undefined : drafted.why === 'stuck') ? ((drafted as { shown?: unknown }).shown as AppSides | undefined) : undefined;
-      const [written, labels, matches, unentered] = await Promise.all([
+      const [written, labels, matches, unentered, left] = await Promise.all([
         shown === undefined ? sources.sides?.(channel, send).catch(() => null) : null,
         sources.labels?.(send, parts).catch(() => undefined),
         store.matches(channel.id),
         sources.unentered?.(channel, send).catch(() => undefined),
+        sources.before?.(channel, send).catch(() => null),
       ]);
       const by = new Map(matches.map((one) => [one.line, one]));
       const both = shown ?? written ?? null;
@@ -778,6 +808,8 @@ export function createBooksDesk(deps: BooksDeskDeps) {
         return match === undefined || (send.sentAt !== null && match.setAt > send.sentAt) ? undefined : match;
       };
       const sides: EntrySides | null = both === null ? null : { of: shown === undefined ? 'written' : 'now', decimals: both.decimals, ...withAccounts(both, goesTo) };
+      const changed: EntryChange | null =
+        left == null || both === null ? null : { entry: { id: left.entry.id, number: left.entry.number, reason: left.entry.reason }, before: summed(left.sides, goesTo), after: summed(together(left.sides, both), goesTo) };
       const rows = parts.map(({ connectionId, tableName, rowKey, aspect, figures }) => ({
         connectionId,
         tableName,
@@ -797,7 +829,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       add('changed', send.driftAt);
       add('seen', send.driftSeenAt, send.driftSeenBy);
       if (send.state === 'left-out' && send.settledBy !== null) add('left-out', send.updatedAt, people.settledBy);
-      return { send, rows, sides, unentered: unentered ?? [], events: events.sort((a, b) => a.at - b.at), ...people, now: rightNow, ...(namesNobody(send, drafted) ? { collective: true as const } : {}) };
+      return { send, rows, sides, changed, unentered: unentered ?? [], events: events.sort((a, b) => a.at - b.at), ...people, now: rightNow, ...(namesNobody(send, drafted) ? { collective: true as const } : {}) };
     },
 
     /** Yes, to what was seen. `asDay`: on that day instead, for an entry whose month is closed. Null: on its own again. */

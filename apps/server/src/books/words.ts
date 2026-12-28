@@ -12,6 +12,7 @@ import type { OutsideSend } from '@adminium/meta';
 import { currencyScale } from '@adminium/manifest';
 
 import type { BooksCardsProof, BooksWhy, CardsNotSent } from './sources.js';
+import { isAsked } from './takings/standing.js';
 
 type Group = 'refused' | 'stuck' | 'check' | 'why' | 'leftOut' | 'line' | 'customer' | 'proof';
 type Detail = Readonly<Record<string, unknown>>;
@@ -103,7 +104,7 @@ export function booksWords(i18n: I18nInstance) {
     cardsNotSent: (of: Pick<CardsNotSent, 'app' | 'from' | 'count' | 'sums'>): string => say('proof', 'cardsNotSent', { app: of.app, count: of.count, month: month(of.from.slice(0, 7)), sum: list(of.sums.map((one) => money(one.total, one.currency))) }),
 
     /** Why an entry is not in the books, as it was written down. Null: it is there. */
-    entry(send: Pick<OutsideSend, 'state' | 'code' | 'part' | 'ref' | 'number' | 'reason'> & Partial<Pick<OutsideSend, 'blamed'>>): string | null {
+    entry(send: Pick<OutsideSend, 'state' | 'code' | 'part' | 'ref' | 'number' | 'reason'> & Partial<Pick<OutsideSend, 'blamed' | 'kind' | 'source'>>): string | null {
       switch (send.state) {
         case 'sent':
           return null;
@@ -112,7 +113,7 @@ export function booksWords(i18n: I18nInstance) {
         case 'closed-month':
           return say('why', 'closedMonth');
         case 'prepared':
-          return say('why', 'needsYes');
+          return send.kind !== undefined && send.source !== undefined && isAsked({ kind: send.kind, source: send.source }) ? say('leftOut', 'changed') : say('why', 'needsYes');
         case 'left-out': {
           const key = LEFT_OUT[send.code ?? ''] ?? camel(send.code ?? '');
           if (send.reason === null && send.code === 'test-payment') return say('why', 'testPayment');

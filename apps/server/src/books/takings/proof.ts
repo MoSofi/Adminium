@@ -16,7 +16,7 @@ import { leftOpen, minus, onCards, plus, tidy, type Figures } from './figures.js
 import type { AppPlace } from './places.js';
 import { breathe, createRows, createTables, dayAt, shiftDay, type Span } from './read.js';
 import { isEqual, noLists, put, seenRow, type ProofLists, type Unseen } from './seen.js';
-import { arrived, countedLeft, createStandings, daySourceOf, FAR_DAYS, isDead, NOTHING, OPENING, openingName, orderOf, ownerOf, reached, rowName, sumOf, type Held, type Standing, type StandingCounted, type Wishes } from './standing.js';
+import { arrived, countedLeft, createStandings, daySourceOf, FAR_DAYS, isAsked, isDead, NOTHING, OPENING, openingName, orderOf, ownerOf, reached, rowName, sumOf, type Held, type Standing, type StandingCounted, type Wishes } from './standing.js';
 
 /** Why an entry that is written down is not in the books. */
 export function whyOfEntry(state: BookedPart['state']): BooksWhy {
@@ -156,8 +156,8 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     }
     const { onlyTried } = one;
     if (onlyTried !== null && (onlyTried.day === null ? undated : !undated && onlyTried.day >= wishes.start && onlyTried.day <= to)) out.add('test-payment', one.noSale[0]?.sendId ?? null, triedFigures(one, onlyTried.day), { day: onlyTried.day });
-    const written = new Map<string, Held>();
-    for (const part of one.state.booked) if (!arrived(part) && part.dead !== true && part.part !== null) written.set(idOf(part), part);
+    const written = new Map<string, Held[]>();
+    for (const part of one.state.booked) if (!arrived(part) && part.dead !== true && part.part !== null) written.set(idOf(part), [...(written.get(idOf(part)) ?? []), part]);
     const taken = one.state.booked.find((part) => one.apart && part.part?.state === 'left-out' && !arrived(part) && part.dead !== true)?.part ?? null;
     const dayOf = (part: BookedPart | null): string | null => (part === null ? null : (daySourceOf(part.source)?.day ?? null));
     const lost = lacksDay(one);
@@ -173,7 +173,7 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     const joined = one.family.payments.some((row) => row.day !== null && row.day >= wishes.start);
     // Of an order that has nothing in an entry nobody comes by for a row without a day.
     const own = joined || one.state.booked.some((part) => (undated ? part.part !== null && part.dead !== true : true));
-    for (const { event, again, figures } of unbookedOf({ ...one.state, booked: held })) {
+    for (const { event, again, figures, asks } of unbookedOf({ ...one.state, booked: held })) {
       if (undated) {
         if (own || event.when === 'own' || event.day !== null) continue;
         // A figure on a payment that says money went back is a change of that payment.
@@ -184,12 +184,19 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
       }
       // Before the first day it is the owner's own matter; after the time asked about it is not asked about, also where it is written down already.
       if (!again && event.when === 'own' && event.day !== null && (event.day < wishes.start || event.day > to)) continue;
-      const there = written.get(idOf(event));
+      const all = written.get(idOf(event)) ?? [];
+      // The day that was left out, and what changed of it since, are two entries with one reason each.
+      const changes = all.filter((part) => isAsked({ kind: 'takings', source: part.part!.source }));
+      const there = all.findLast((part) => !changes.includes(part)) ?? changes.pop();
       const at = { day: event.day, part: event };
-      if (there !== undefined) out.add(whyOfEntry(there.part!.state), there.part!.sendId, figures, { day: dayOf(there.part) });
+      if (there !== undefined) {
+        const waiting = changes.filter((part) => part.part!.state !== 'left-out');
+        for (const part of waiting) out.add(whyOfEntry(part.part!.state), part.part!.sendId, part.figures, { day: dayOf(part.part) });
+        out.add(whyOfEntry(there.part!.state), there.part!.sendId, minus(figures, sumOf(waiting)), { day: dayOf(there.part) });
+      }
       else if (one.apart) out.add('left-out', taken?.sendId ?? null, figures, { day: dayOf(taken) });
       else if (again) {
-        const why = !wishes.corrections ? 'corrections-off' : reached(one, today) ? 'next-day' : 'too-old';
+        const why = !wishes.corrections ? 'corrections-off' : asks?.how === 'seen' ? 'by-hand' : reached(one, today) ? 'next-day' : 'too-old';
         out.add(why, null, figures, why === 'next-day' ? { day: today } : at);
       } else if (event.when === 'own') {
         if (event.day !== null) out.add(whyOfDay(event.day, wishes, today), null, figures, at);

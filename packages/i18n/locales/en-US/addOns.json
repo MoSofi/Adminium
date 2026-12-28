@@ -207,7 +207,8 @@
       "opening": "This is what was still open on the evening before your first day. It is only for you to compare and is never sent.",
       "nothing": "Everything in it comes to nothing. There is nothing to send.",
       "less": "This was given back before your first day. It is only kept here and is never sent.",
-      "nothingOpen": "Nothing was open on the evening before your first day. There is nothing to do."
+      "nothingOpen": "Nothing was open on the evening before your first day. There is nothing to do.",
+      "changed": "You left this day out, and its figures were changed here since. Compare before and after. Then send the difference, or leave it out if the books are right already."
     },
     "line": {
       "atRate": "{line} at {rate}",

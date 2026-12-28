@@ -13,12 +13,12 @@ import { booksRepo, outsideSendsRepo, type MetaDb, type OutsideChannel, type Out
 
 import type { NamedRow, SendRow, SourceRef } from '../../outside-sends/service.js';
 import { rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksLine, type BooksOpening } from '../sources.js';
-import { bookDay, unbookedOf, type DayBooked, type DayRules, type Unbooked } from './day.js';
+import { asksOn, bookDay, countedAsks, unbookedOf, type DayBooked, type DayRules, type Unbooked } from './day.js';
 import { cardFigures, eventsOf, leftOpen, notEntered, openSplit, plus, tidy, type Figures, type OrderFigures, type RowKind } from './figures.js';
 import { asItStood, THEN, thenByRows, thenFigure } from './past.js';
 import { hasDays, type AppPlace, type TakingsEntry } from './places.js';
 import { breathe, createRows, createTables, dayAt, minorOf, moneyLine, shiftDay, startOf, tableNameOf, type LoadedFamily, type Rows, type Span, type Tables } from './read.js';
-import { CLOSED, countedLeft, createStandings, daySourceOf, FAR_DAYS, FIXED, isBrought, LESS, lineName, NOTHING, NOTHING_OPEN, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, rowName, sampleCards, sumOf, wayOfCard, type DaySource, type Standing, type Wishes } from './standing.js';
+import { CLOSED, countedLeft, createStandings, dayName, type DaySource, daySourceOf, FAR_DAYS, FIXED, type Held, isBrought, isDead, LESS, lineName, NOTHING, NOTHING_OPEN, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, rowName, sampleCards, type Standing, sumOf, wayOfCard, type Wishes } from './standing.js';
 
 /** So many orders without a day are looked through each hour, for those that were only tried. */
 const UNDATED_MOST = 500;
@@ -43,7 +43,6 @@ export interface DaysDeps {
 }
 
 const hash = (text: string, length: number): string => createHash('sha256').update(text).digest('hex').slice(0, length).toUpperCase();
-const dayName = (place: string, day: string, currency: string, nth: number): string => `${place}~${day}~${currency}${nth === 1 ? '' : `#${String(nth)}`}`;
 
 const WORDS: Record<string, string> = { sales: 'sales', delivery: 'delivery', packs: 'packs', memberships: 'memberships', cards: 'gift cards', 'cards-other': 'gift cards corrected or ended', tips: 'tips', rounding: 'rounding', open: 'open orders', over: 'cash over or short' };
 function lineText(place: AppPlace, line: string): string {
@@ -162,6 +161,9 @@ export function createDays(deps: DaysDeps) {
     const { clock, start } = wishes;
     const wanted = new Map<string, Set<string>>();
     const want = (day: string, currency: string): void => void wanted.set(day, (wanted.get(day) ?? new Set()).add(currency));
+    /** Days that were left out and changed since: what changed goes only with a yes. */
+    const asked = new Map<string, Set<string>>();
+    const ask = (day: string, currency: string): void => void asked.set(day, (asked.get(day) ?? new Set()).add(currency));
     const noticed = new Set<string>();
 
     for (const entry of place.takings) {
@@ -202,6 +204,12 @@ export function createDays(deps: DaysDeps) {
           const mine = one.state.booked.some((part) => part.dead !== true) || (one.family?.payments ?? []).some((row) => row.day !== null && row.day >= start);
           for (const left of unbookedOf(one.state)) {
             if (!differs(left)) continue;
+            if (left.asks !== undefined) {
+              // What was entered by hand order by order has no day of its own: the comparison names it.
+              const { day } = left.asks;
+              if (day !== null && asksOn(left.asks, day, wishes.corrections)) ask(day, one.currency);
+              continue;
+            }
             if (!left.again && left.event.when === 'own') {
               if (left.event.day !== null && left.event.day >= start && over(left.event.day)) want(left.event.day, one.currency);
             } else if (left.again ? wishes.corrections && !one.waits : mine) {
@@ -216,6 +224,11 @@ export function createDays(deps: DaysDeps) {
     }
     for (const one of span === null ? [] : await countedOf(channel, place, createTables(meta, place, clock), wishes, { span, keys: new Map() }, null, new Set())) {
       if (one.is !== 'there' || one.unknown === true || Object.keys(countedLeft(one)).length === 0) continue;
+      const asks = countedAsks(one, countedLeft(one));
+      if (asks !== undefined) {
+        if (asks.day !== null && asksOn(asks, asks.day, wishes.corrections)) ask(asks.day, place.currency!);
+        continue;
+      }
       if (!one.booked.some((part) => part.dead !== true)) {
         if (one.day !== null && over(one.day)) want(one.day, place.currency!);
       } else if (wishes.corrections && !one.waits) await store.note(channel.id, place.place, today, [{ entry: DRAWER, rowKey: one.key }], now());
@@ -227,21 +240,34 @@ export function createDays(deps: DaysDeps) {
       for (const currency of currenciesOf(place, [...(wanted.get(day) ?? []), ...noticed])) noted.add(`${day}~${currency}`);
     }
 
+    /** Every entry of a day as a whole, the oldest first. */
+    const entriesOf = async (day: string, currency: string): Promise<{ send: OutsideSend; nth: number; asks: boolean }[]> =>
+      (await repo.beginning(channel.id, 'takings', dayName(place.place, day, currency, 1)))
+        .flatMap((send) => {
+          const named = daySourceOf(send.source);
+          return named === null || named.alone !== null ? [] : [{ send, nth: named.nth, asks: named.asks }];
+        })
+        .sort((a, b) => a.nth - b.nth);
     const needed = new Map<string, string>();
     const days = new Set([...[...wanted].flatMap(([day, some]) => [...some].map((currency) => `${day}~${currency}`)), ...noted]);
     for (const at of [...days].sort()) {
       const [day, currency] = at.split('~') as [string, string];
-      const there = (await repo.beginning(channel.id, 'takings', dayName(place.place, day, currency, 1))).flatMap((send) => {
-        const named = daySourceOf(send.source);
-        return named === null || named.alone !== null ? [] : [{ send, nth: named.nth }];
-      });
-      const newest = there.sort((a, b) => a.nth - b.nth).at(-1);
+      const there = await entriesOf(day, currency);
+      const newest = there.findLast((one) => !one.asks);
       const has = wanted.get(day)?.has(currency) === true;
       // One that waits takes the row in by itself.
       if (newest !== undefined && (!FIXED.has(newest.send.state) || !has)) continue;
-      const source = dayName(place.place, day, currency, (newest?.nth ?? 0) + 1);
+      const source = dayName(place.place, day, currency, (there.at(-1)?.nth ?? 0) + 1);
       if (has) needed.set(source, day);
       yield { kind: 'takings', source };
+    }
+    for (const [day, some] of [...asked].sort(([a], [b]) => (a < b ? -1 : 1))) {
+      for (const currency of some) {
+        const there = await entriesOf(day, currency);
+        const newest = there.findLast((one) => one.asks);
+        // One that waits for its yes takes the change in by itself.
+        if (newest === undefined || FIXED.has(newest.send.state)) yield { kind: 'takings', source: dayName(place.place, day, currency, (there.at(-1)?.nth ?? 1) + 1, true) };
+      }
     }
     const without = await fresh('takings', [...needed.keys()]);
     return without.map((source) => needed.get(source)!).sort()[0] ?? null;
@@ -296,15 +322,18 @@ export function createDays(deps: DaysDeps) {
   async function document(channel: OutsideChannel, place: AppPlace, what: DaySource & { asDay: string | null; id: string | null }, answers: BooksAnswers, again = false): Promise<AppDocumentAnswer> {
     const wishes = await wishesOf(channel, place, answers);
     const { clock, start } = wishes;
-    const { day, currency, alone } = what;
+    const { day, currency, alone, asks } = what;
     // Without what was open at the start, a sale of the first days would be booked with money nobody knows of.
     if (place.currency !== null && (await repo.bySource(channel.id, OPENING, openingName(place.place, place.currency))) === null) return { ok: false, why: 'later' };
     const send = what.id === null ? null : await repo.send(what.id);
     const own = send === null ? [] : await repo.partsOf(send.id);
-    const rules: DayRules = { day, startDay: start, corrections: wishes.corrections, closed: send !== null && CLOSED.has(send.state) };
+    const rules: DayRules = { day, startDay: start, corrections: wishes.corrections, closed: send !== null && CLOSED.has(send.state), asks };
     const notes = await store.notesOn(channel.id, place.place, day);
     const span = { from: day, to: day };
-    const mine = own.flatMap((part) => (part.owner === null ? [] : [orderOf(part.owner)!]));
+    // An order alone, or a day that a person looks at to put it back, goes with all that it is.
+    if (alone !== null || send?.state === 'left-out') wishes.wrong = new Map();
+    const held = asks ? [...own, ...(await leftOutOn(channel, place, day, currency))] : own;
+    const mine = held.flatMap((part) => (part.owner === null ? [] : [orderOf(part.owner)!]));
 
     const booked: DayBooked = nothingBooked();
     const parts: OutsidePart[] = [];
@@ -322,7 +351,7 @@ export function createDays(deps: DaysDeps) {
       const noted = new Set(notes.filter((one) => one.entry === entry.word.id).map((one) => one.rowKey));
       const keys = alone !== null ? [alone.key] : [...new Set([...mine.filter((one) => one.entry === entry.word.id).map((one) => one.key), ...(rules.closed ? [] : [...(await rows.touched(span)), ...noted])])];
       const loaded = await rows.families(keys);
-      if (alone === null && !rules.closed) {
+      if (alone === null && !rules.closed && !asks) {
         const wrong = await countsWrong(rows, entry, loaded, day, place);
         // A till may have written between the two counts: once more, and only then it is one.
         if (wrong !== null) {
@@ -336,6 +365,7 @@ export function createDays(deps: DaysDeps) {
       // Each order by itself: two kinds of takings may both have an order 7.
       for (const one of await standings(channel, place, entry, rows, wishes, ours, what.id, noted)) {
         if (one.apart && alone === null) continue;
+        if (!asks) one.state = { ...one.state, booked: withoutAsked(one.state.booked, day) };
         if (alone !== null && one.onlyTried !== null && one.family !== null && holdsNothing(one)) return { ok: true, document: noSale(channel, place, entry, what, one) };
         const its = bookDay([one.state], [], rules, taken);
         if (its.parts.length === 0) continue;
@@ -349,13 +379,44 @@ export function createDays(deps: DaysDeps) {
     }
     if (alone === null && currency === place.currency) {
       const counted = new Set(notes.filter((one) => one.entry === DRAWER).map((one) => one.rowKey));
-      const asked = countedKeys(place, [...own.filter((part) => part.owner === null), ...countedTables(place).flatMap(({ table }) => [...counted].map((rowKey) => ({ tableName: table.id, rowKey })))]);
-      for (const one of await countedOf(channel, place, createTables(meta, place, clock), wishes, { span, keys: asked }, what.id, counted)) if (one.is === 'there') add(bookDay([], [one], rules), () => one.table, null);
+      const asked = countedKeys(place, [...held.filter((part) => part.owner === null), ...countedTables(place).flatMap(({ table }) => [...counted].map((rowKey) => ({ tableName: table.id, rowKey })))]);
+      for (const one of await countedOf(channel, place, createTables(meta, place, clock), wishes, { span, keys: asked }, what.id, counted)) if (one.is === 'there') add(bookDay([], [asks ? one : { ...one, booked: withoutAsked(one.booked, day) }], rules), () => one.table, null);
     }
     if (parts.length === 0) return { ok: false, why: 'gone' };
     const made: AppDocument = documentOf(place, booked, { number: wordFor(channel, what), day: what.asDay ?? day, currency }, parts);
     const [worst] = blame;
     return worst === undefined ? { ok: true, document: made } : { ok: false, why: 'failed', check: worst[0], rows: worst[1].slice(0, 50), document: made };
+  }
+
+  /** What stands in the entries of a day that a person left out as a whole. */
+  async function leftOutOn(channel: OutsideChannel, place: AppPlace, day: string, currency: string): Promise<Required<OutsidePart>[]> {
+    const out: Required<OutsidePart>[] = [];
+    for (const send of await repo.beginning(channel.id, 'takings', dayName(place.place, day, currency, 1))) {
+      if (send.state === 'left-out' && send.reason !== null && daySourceOf(send.source)?.alone === null) out.push(...(await repo.partsOf(send.id)));
+    }
+    return out;
+  }
+
+  /** Seen from the day itself, what changed of it and still waits for a yes is only proposed. */
+  const withoutAsked = (booked: readonly Held[], day: string): Held[] =>
+    booked.map(({ hand, ...one }) => {
+      const at = one.part === null || FIXED.has(one.part.state) ? null : daySourceOf(one.part.source);
+      return at?.asks === true && at.day === day ? { ...one, dead: true } : { ...one, ...(hand === undefined ? {} : { hand }) };
+    });
+
+  /** What of a day that was left out is written down so far. Null: this entry is no change of one. */
+  async function before(channel: OutsideChannel, place: AppPlace, send: OutsideSend): Promise<{ entry: OutsideSend; sides: AppSides } | null> {
+    const what = daySourceOf(send.source);
+    if (what === null || !what.asks) return null;
+    const there = (await repo.beginning(channel.id, 'takings', dayName(what.place, what.day, what.currency, 1))).flatMap((one) => {
+      const at = daySourceOf(one.source);
+      return at === null || at.alone !== null || at.nth >= what.nth || isDead(one) ? [] : [{ one, at }];
+    });
+    const left = there.find(({ one, at }) => !at.asks && one.state === 'left-out' && one.reason !== null)?.one;
+    if (left === undefined) return null;
+    const parts: Required<OutsidePart>[] = [];
+    for (const { one } of there) parts.push(...(await repo.partsOf(one.id)));
+    return { entry: left, sides: sidesOf(place, what.currency, parts) };
   }
 
   /** An order that only a test payment stands for: what it would have been, with the reason it is none. */
@@ -618,7 +679,8 @@ export function createDays(deps: DaysDeps) {
   /** The one order a row of a day belongs to. */
   async function apart(place: AppPlace, send: OutsideSend, row: SendRow): Promise<SourceRef | null> {
     const what = daySourceOf(send.source);
-    if (what === null || what.alone !== null) return null;
+    // What changed of one order of a day that was left out is nothing alone.
+    if (what === null || what.alone !== null || what.asks) return null;
     const ref = (entry: string, key: string): SourceRef => ({ kind: send.kind, source: ownerOf(send.source, entry, key) });
     const written = (await repo.partsOf(send.id)).find((part) => part.connectionId === row.connectionId && part.tableName === row.tableName && part.rowKey === row.rowKey);
     const owner = written?.owner == null ? null : orderOf(written.owner);
@@ -651,9 +713,10 @@ export function createDays(deps: DaysDeps) {
             if (Object.keys(held).length > 0 && !marks.some((mark) => Object.keys(plus(held, mark.figures as Figures)).length === 0)) return true;
             continue;
           }
-          if (wishes.corrections && reached(one, today)) continue;
+          const goes = wishes.corrections && reached(one, today);
           const owner = ownerOf(place.place, entry.word.id, one.key);
-          if (unbookedOf(one.state).some((left) => left.again && differs(left) && has.has(`${owner} ${tableNameOf(entry, left.event.row)} ${left.event.key}`))) return true;
+          // The change of a day that was left out stands in an entry of its own; only what was entered by hand order by order does not.
+          if (unbookedOf(one.state).some((left) => left.again && differs(left) && (left.asks === undefined ? !goes : left.asks.how === 'seen' || !asksOn(left.asks, left.asks.day ?? '', wishes.corrections)) && has.has(`${owner} ${tableNameOf(entry, left.event.row)} ${left.event.key}`))) return true;
         }
       }
     }
@@ -729,6 +792,6 @@ export function createDays(deps: DaysDeps) {
     return out;
   }
 
-  return { collect, document, opening, openings, openedOf, cardsSince, broughtAtStart, notPaid, apart, changed, lines, sidesOf, labels };
+  return { collect, document, before, opening, openings, openedOf, cardsSince, broughtAtStart, notPaid, apart, changed, lines, sidesOf, labels };
 }
 export type Days = ReturnType<typeof createDays>;
