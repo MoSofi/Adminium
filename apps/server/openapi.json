@@ -152825,6 +152825,233 @@
                         }
                       ]
                     },
+                    "changed": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "entry": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "number": {
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "number",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "before": {
+                              "type": "object",
+                              "properties": {
+                                "net": {
+                                  "type": "number"
+                                },
+                                "tax": {
+                                  "type": "number"
+                                },
+                                "total": {
+                                  "type": "number"
+                                },
+                                "lines": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "line": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "account": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "taxCode": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "net": {
+                                        "type": "number"
+                                      },
+                                      "tax": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "line",
+                                      "name",
+                                      "account",
+                                      "taxCode",
+                                      "net",
+                                      "tax"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "money": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "line": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "account": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "amount": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "line",
+                                      "name",
+                                      "account",
+                                      "amount"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "net",
+                                "tax",
+                                "total",
+                                "lines",
+                                "money"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "after": {
+                              "type": "object",
+                              "properties": {
+                                "net": {
+                                  "type": "number"
+                                },
+                                "tax": {
+                                  "type": "number"
+                                },
+                                "total": {
+                                  "type": "number"
+                                },
+                                "lines": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "line": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "account": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "taxCode": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "net": {
+                                        "type": "number"
+                                      },
+                                      "tax": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "line",
+                                      "name",
+                                      "account",
+                                      "taxCode",
+                                      "net",
+                                      "tax"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "money": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "line": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "account": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "amount": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "line",
+                                      "name",
+                                      "account",
+                                      "amount"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "net",
+                                "tax",
+                                "total",
+                                "lines",
+                                "money"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "entry",
+                            "before",
+                            "after"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "unentered": {
                       "type": "array",
                       "items": {
@@ -153238,6 +153465,7 @@
                     "settledBy",
                     "rows",
                     "sides",
+                    "changed",
                     "unentered",
                     "events",
                     "now"

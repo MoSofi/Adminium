@@ -2,6 +2,25 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+- **When it is judged.** As `where` is, and also when a change moves the column `as` reads on the
+  row (a visit moved to another deal), the contact staying: the visit would no longer be the
+  deal's company's. The far row is read as it stands when the write is judged: a deal moved to
+  another company, or a contact who changes company, keeps the visits that name them.
+- **What the refusal says.** The same `422` `not-allowed` on the link's field, naming nothing of
+  either row. The far row of `as` is read through the write's own handle; a writer who names a
+  deal out of their reach is refused for that deal before this rule is asked, whichever contact
+  the visit names.
+- The validator refuses a column the linked table does not have, a secret on either side, a hop
+  through a column that is not a foreign key, the link compared with itself, and two columns that
+  can never hold one value (a number and a text). Admin checks that each column and link is
+  there.
+
+An operator may set the same rule on a column in Admin; Admin refuses one whose column is not a
+foreign key, or whose conditions name a column the linked table does not have. The screens are
+still the app's to filter: a picker that offers only active lines is kinder than a refusal.
+
+#### Who may change a column
+
 `changes` holds a column's changes to 1–8 guards. A quote's approval becomes approved or refused
 only from asked, and never by the person who asked for it nor by the deal's owner; an enquiry's
 deal is set only while the enquiry is claimed, and only by the person who claimed it:

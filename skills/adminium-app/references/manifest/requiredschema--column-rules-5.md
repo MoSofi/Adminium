@@ -32,6 +32,29 @@ A stamp beside `requiredWhen` needs Adminium 0.3.35.
                          "times": "qty", "unlessSet": "voided_at" } } }
 ```
 
+#### Refusing a range of numbers
+
+`validation.not` refuses the numbers from `from` to `to`, both counted, and says why in the app's own
+words:
+
+```json
+{ "ref": "tax_rate", "type": "int", "default": 0,
+  "rules": { "validation": { "min": 0, "not": { "from": 1, "to": 99, "say": {
+    "en-US": "Write 7 % as 700.",
+    "de-DE": "7 % wird als 700 geschrieben." } } } } }
+```
+
+Here a rate is kept in hundredths of a percent, and 1 to 99 is a rate somebody wrote as a percent. 0
+is still a rate. `say` holds 1 to 300 characters a language and always `en-US`; the record form shows
+the reader's language, or another of the same first part (`de-AT` reads `de-DE`), or US English.
+
+It is judged on a new row, and on a change where the value changes. A value the row holds already is
+no change when it is sent back, as the record form sends every field, so a row stored before the rule
+can still be edited. `min` and `max` are judged whenever the value is sent. A form, the data address,
+an import and a public entry are refused alike: `422` with `refused-range` and `words`, or
+`PUBLIC_WRITE_REFUSED` with `params.reason` and `params.words` for a guest. Only a number column takes
+it, and its fixed `default` may not lie in the range. Needs Adminium 0.4.25.
+
 #### Links to some rows
 
 `linkable` says that a foreign key names only a row meeting some conditions: a quote line names a
@@ -90,22 +113,3 @@ as numbers, so `120.00` and `120.0000` are one amount; text stays text. An empty
 so a deal with no company yet matches no contact; an empty link is still taken. `where` and
 `same` may be given together, and a rule gives at least one of them. Needs Adminium 0.3.28
 (`linkable.same`).
-
-- **When it is judged.** As `where` is, and also when a change moves the column `as` reads on the
-  row (a visit moved to another deal), the contact staying: the visit would no longer be the
-  deal's company's. The far row is read as it stands when the write is judged: a deal moved to
-  another company, or a contact who changes company, keeps the visits that name them.
-- **What the refusal says.** The same `422` `not-allowed` on the link's field, naming nothing of
-  either row. The far row of `as` is read through the write's own handle; a writer who names a
-  deal out of their reach is refused for that deal before this rule is asked, whichever contact
-  the visit names.
-- The validator refuses a column the linked table does not have, a secret on either side, a hop
-  through a column that is not a foreign key, the link compared with itself, and two columns that
-  can never hold one value (a number and a text). Admin checks that each column and link is
-  there.
-
-An operator may set the same rule on a column in Admin; Admin refuses one whose column is not a
-foreign key, or whose conditions name a column the linked table does not have. The screens are
-still the app's to filter: a picker that offers only active lines is kinder than a refusal.
-
-#### Who may change a column

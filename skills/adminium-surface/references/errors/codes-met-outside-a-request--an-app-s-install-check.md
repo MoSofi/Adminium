@@ -11,6 +11,7 @@
 | Code | Meaning |
 |---|---|
 | `LINK_ORPHANS` | A foreign key the update adds to a column that was there as a plain value, which rows already in the table break: they name a row that does not exist. Point them at one that does, or empty them, then check again. |
+| `TOTAL_ON_EMPTY` | A total the update brings goes by a column (`where`, `capUnless`) in which rows already there have no value, so they would drop out of it unseen. Give those rows a value, or let the app give the column a fixed default. |
 | `UNIQUE_DUPLICATES` | A unique rule the install adds, which rows already in the table break. Make them differ, then check again. |
 | `UNIQUE_KEY_TOO_LONG` | On MySQL, a unique column or set of columns wider than MySQL can index (3072 bytes together, 768 characters for one text column). Make the text columns shorter. |
 | `SAVED_FROM_HERE` | The file was saved with Save as app from this very database. Its tables and pages are here already, and installing it would run every rule twice. Install it on another database. |

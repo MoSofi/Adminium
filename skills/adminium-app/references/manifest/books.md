@@ -38,7 +38,7 @@ An app whose invoices are built on an add-on's shape says nothing for them: [the
 | `kept` | States without a sale in which money not given back stays with the business, such as a deposit after a no-show. |
 | `none` | States in which nothing is booked. **Every state stands in one of the three lists, and in one only.** |
 | `total` | What the order costs. Its parts add up to it. |
-| `parts` | 1 to 6 parts, each once: `sales`, `delivery`, `packs`, `memberships` or `cards` (gift cards sold). |
+| `parts` | 1 to 6 parts: `sales`, `delivery`, `packs`, `memberships` or `cards` (gift cards sold). Each once, or once for each tax rate, see below (needs 0.4.25). |
 | `money` | Only where the payable does not say enough: `amount`, `tips` and `less` (money given back that a payment keeps as a figure) of the payment, `tipNow` of the order, `minus` for payment rows that are money given back, and `undone` for payments that went back by themselves. |
 | `paid` | The order's own sum of its payments, and whether money given back is still in it (`left-in`) or not (`taken-off`). It is checked against the payment rows. |
 | `rest` | Money taken with no payment row: its `amount`, the `way` it was paid, and `at`. |
@@ -53,6 +53,22 @@ beside `rate` names a state or a region, for a tax that comes on top of the pric
 
 **A refund is split like its order**, unless it says more: its own `tax`, the parts it can ever give back (`only`), or a
 link to the row that says what came back (`via`) with a sum for each part (`parts`).
+
+**More than one tax rate on an order** (needs 0.4.25). Say the same part once for each rate, each with its own `net`, `tax`
+and `rate`. Each rate is a line of its own in the books, one with no sales on the order is left out, and `total` is checked
+against all of them. `back` beside a part names what a refund gave back of it: `net` and `tax`, or one `amount` with the
+tax in it. They are columns of the refund's own row, or, with `refunds.via`, of the row it links to. Say it at each part of
+the kind or at none; without it a refund is shared over the rates as the order has them. `refunds.tax` and `refunds.parts`
+know one sum for a kind and not one for each rate, so they are refused there. The owner of such an app is not asked whether
+each order has one rate.
+
+```json
+"parts": [
+  { "as": "sales", "net": "food_net", "tax": "food_tax", "rate": "food_rate", "back": { "net": "food_net", "tax": "food_tax" } },
+  { "as": "sales", "net": "drink_net", "tax": "drink_tax", "rate": "drink_rate", "back": { "net": "drink_net", "tax": "drink_tax" } }
+],
+"refunds": { "at": "made_at", "way": "method", "only": ["sales"] }
+```
 
 **Money given back before the sale.** An order is paid in part, some of it goes back, and only then it is picked up. Does
 the customer owe that money again? Then say `"beforeSale": "money"` in `refunds`: the order's `total` stands, and a refund

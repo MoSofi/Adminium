@@ -6,7 +6,7 @@
 
 `details.fields` names each refused column with its `code`: `required`, `too-long`, `too-short`,
 `too-small`, `too-large` (with `n`, the bound), `format`, `invalid`, `invalid-character`,
-`out-of-range`, `not-allowed`, `unknown`, `used-up`, `plain-text` (a column held to
+`out-of-range`, `refused-range` (with `words`, what the app says of it, by language), `not-allowed`, `unknown`, `used-up`, `plain-text` (a column held to
 [plain text](https://docs.adminium.dev/reference/manifest/#column-rules) was given an address or too many digits) and
 `not-found` (a [link into an add-on's table](https://docs.adminium.dev/reference/manifest/#column-rules) names no row there).
 
