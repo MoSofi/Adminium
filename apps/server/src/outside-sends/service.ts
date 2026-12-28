@@ -225,7 +225,7 @@ export interface SendLink {
   settleMs: number;
   /** The last day of the closed months. Null: none, or the place cannot say. */
   closedUntil(signal: AbortSignal): Promise<{ ok: true; day: string | null } | Refused>;
-  /** Everything of a kind under these numbers: void ones, doubles and other people's too. */
+  /** Everything of a kind under these numbers: void ones, doubles and other people's too. `afterPut`: a create of this one was asked for, and its answer never came here. */
   look(kind: string, numbers: readonly string[], signal: AbortSignal, afterPut?: boolean): Promise<{ ok: true; found: readonly HeldOutside[] } | Refused>;
   read(kind: string, ids: readonly string[], signal: AbortSignal): Promise<{ ok: true; found: readonly HeldOutside[] } | Refused>;
   /**
@@ -659,7 +659,15 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     const stillRight = () => rightNow(run, send, drafted, later('app'));
     if (!out && (await stillRight()) === null) return 'done';
 
-    const seen = await within(times.lookMs, (signal) => link.look(send.kind, [send.number], signal, out));
+    const look = (afterPut: boolean) => within(times.lookMs, (signal) => link.look(send.kind, [send.number], signal, afterPut));
+    let seen = await look(out);
+    /*
+     * Ours is there, and nobody here knew: its create landed after the look
+     * that missed it, and a later one was refused; or this is an old copy of
+     * the server. Its mark says so whatever was forgotten here, so it is
+     * looked at once more as what it is, and what belongs to it is finished.
+     */
+    if (!out && seen.ok && seen.found.some((held) => held.mark === send.mark && held.state === 'live')) seen = await look(true);
     if (!seen.ok) {
       const said = await placeSaid(run, seen);
       await settle('looking', seen.how === 'hold' ? later('hold', false, 0) : seen.how === 'busy' ? later('busy', false, 0) : later('down'));

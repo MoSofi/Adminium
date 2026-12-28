@@ -369,6 +369,128 @@ for (const dialect of META_ENGINES) {
       expect(looks).toEqual([undefined, true]);
     });
 
+    describe('a create that landed though its answer never came is always looked at as one', () => {
+      /** Its first create lands as the second one is asked for. `looks`: what each look was told. */
+      const slow = async () => {
+        const w = await start();
+        const looks: (boolean | undefined)[] = [];
+        const on = { put: null as (() => void) | null, after: null as (() => void) | null };
+        const inner = w.demo.providerFor;
+        w.demo.providerFor = (subject) => {
+          const books = inner(subject);
+          return {
+            ...books,
+            find: async (input) => {
+              looks.push(input.afterPut);
+              if (input.afterPut === true) on.after?.();
+              return books.find(input);
+            },
+            put: async (input) => {
+              on.put?.();
+              return books.put(input);
+            },
+          };
+        };
+        let land = (): void => undefined;
+        w.next({ how: 'late', until: new Promise<void>((resolve) => (land = resolve)) });
+        w.app.set('invoice/1', invoice('INV-1'));
+        await w.run();
+        expect(await w.of('1')).toMatchObject({ state: 'unsure' });
+        w.pass(17 * MIN);
+        const press = async () => {
+          const send = await w.of('1');
+          if (['needs-you', 'closed-month', 'prepared'].includes(send.state)) expect(await w.sends.approve(send.id, (await w.sends.preview(send.id))!.seen!, 'usr')).toBe('done');
+        };
+        const landed = () => expect.poll(() => w.books().length).toBe(1);
+        return { ...w, looks, on, land: () => land(), press, landed };
+      };
+
+      it.each(['NUMBER_TAKEN', 'RATE_LIMITED', 'CLOSED', 'REFUSED', 'NOT_MATCHED', 'TARGET_MISSING', 'PLAN_LIMIT', 'UNAUTHORIZED', 'PERMISSION_MISSING', 'SETTING_NEEDED'] as const)('after a second create that is refused with %s', async (code) => {
+        const w = await slow();
+        w.next({ how: 'refuse', error: accountingError(code) });
+        w.on.put = w.land;
+        await w.run();
+        await w.landed();
+        expect(await w.of('1')).toMatchObject({ putAt: null, remoteId: null });
+        await w.press();
+        await w.repo.endPassingHold(w.channel.id, w.now());
+        w.pass(HOUR);
+        await w.run();
+        expect(await w.of('1')).toMatchObject({ state: 'sent', how: 'found' });
+        expect(w.looks).toEqual([undefined, true, undefined, true]);
+        expect([w.books().length, w.demo.callCount('put')]).toEqual([1, 2]);
+      });
+
+      it('after its month was found closed, and a person said yes again', async () => {
+        const w = await slow();
+        w.demo.close(w.company, '2026-03-31');
+        await w.run();
+        expect(await w.of('1')).toMatchObject({ state: 'closed-month', keyTurn: 0, putAt: null });
+        w.demo.close(w.company, null);
+        w.land();
+        await w.landed();
+        await w.press();
+        expect((await w.of('1')).puts).toBe(0);
+        await w.run();
+        expect(await w.of('1')).toMatchObject({ state: 'sent', how: 'found' });
+        expect(w.looks.at(-1)).toBe(true);
+      });
+
+      it('on an old copy of the server, which knows nothing of it', async () => {
+        const w = await slow();
+        w.land();
+        await w.landed();
+        await made.meta.db.updateTable('adminium_outside_sends').set({ state: 'approved', putAt: null, puts: 0, tries: 0, code: null, nextAt: w.now() }).where('id', '=', (await w.of('1')).id).execute();
+        await w.run();
+        expect(await w.of('1')).toMatchObject({ state: 'sent', how: 'found' });
+        expect(w.looks).toEqual([undefined, undefined, true]);
+        expect(w.demo.callCount('put')).toBe(1);
+      });
+
+      it('once more where that look itself gets no answer', async () => {
+        const w = await slow();
+        w.next({ how: 'refuse', error: accountingError('NUMBER_TAKEN') });
+        w.on.put = w.land;
+        await w.run();
+        await w.landed();
+        w.on.after = () => {
+          throw new Error('no answer');
+        };
+        w.pass(HOUR);
+        await w.run();
+        expect(await w.of('1')).toMatchObject({ state: 'approved', remoteId: null });
+        w.on.after = null;
+        w.pass(7 * HOUR);
+        await w.run();
+        expect(await w.of('1')).toMatchObject({ state: 'sent', how: 'found' });
+        expect(w.looks.at(-1)).toBe(true);
+        expect(w.books()).toHaveLength(1);
+      });
+
+      it('and no other is: not one a person typed, nor one that was voided', async () => {
+        const w = await start();
+        const looks: (boolean | undefined)[] = [];
+        const inner = w.demo.providerFor;
+        w.demo.providerFor = (subject) => {
+          const books = inner(subject);
+          return { ...books, find: (input) => (looks.push(input.afterPut), books.find(input)) };
+        };
+        w.demo.type(w.company, { kind: 'invoice', number: 'INV-1', day: '2026-03-14', currency: 'GBP', total: 12_000, tax: 2_000, party: 'Anna Berg' });
+        w.app.set('invoice/1', invoice('INV-1'));
+        await w.run();
+        expect(await w.of('1')).toMatchObject({ state: 'sent', how: 'found' });
+        w.app.set('invoice/2', invoice('INV-2'));
+        w.pass(MIN);
+        await w.run();
+        const second = await w.of('2');
+        w.demo.voidDocument(w.company, second.remoteId!);
+        await made.meta.db.updateTable('adminium_outside_sends').set({ state: 'approved', remoteId: null, how: null, puts: 0, nextAt: w.now() }).where('id', '=', second.id).execute();
+        await w.run();
+        expect(await w.of('2')).toMatchObject({ state: 'needs-you', code: 'void' });
+        expect(looks.every((one) => one !== true)).toBe(true);
+      });
+    });
+
     it('a create that lands while nobody listens any more is found, though its key is long forgotten', async () => {
       const w = await start();
       w.demo.allowNumbersTwice(w.company);

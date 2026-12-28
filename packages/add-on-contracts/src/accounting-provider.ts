@@ -273,10 +273,12 @@ export interface FindInput {
   /** At most {@link AccountingTraits.batch}. */
   numbers: readonly string[];
   /**
-   * True only where a create of this one number was asked for and never
-   * answered. The provider may then finish what belongs to that create (set a
-   * credit note against its invoice), and makes no second document. Left out
-   * in every other look, which writes nothing at all.
+   * True only where a create of this one number was asked for and its answer
+   * never came: the sender still waits for it, or the look before this one
+   * found a document with this one's mark that the sender knew nothing of.
+   * The provider may then finish what belongs to that create (set a credit
+   * note against its invoice), and makes no second document; it may be asked
+   * so more than once. Left out in every other look, which writes nothing at all.
    */
   afterPut?: boolean;
 }
