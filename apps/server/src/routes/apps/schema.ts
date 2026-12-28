@@ -694,6 +694,14 @@ export const appInstallPlanDto = z.object({
     )
     .optional(),
   /**
+   * An update's check: whom the version lets record payments by hand who could
+   * not before (`payments.payables[].recordBy`), table by table. `anyone`:
+   * whoever may change the record; `refund`: whoever may give refunds of the
+   * app; `roles`: these. Nothing to answer: online payments go on, and the
+   * update tells those who manage payments. Absent when nobody new may.
+   */
+  recordByAdded: z.array(z.object({ table: z.string(), by: z.enum(['anyone', 'refund', 'roles']), roleNames: z.array(z.string()) })).optional(),
+  /**
    * What each role of the app would hold of the tables of the add-ons it
    * names (`roles[].tables`), for the check step to show: written when that
    * add-on is there for the app, taken back when it is not. Absent when none.

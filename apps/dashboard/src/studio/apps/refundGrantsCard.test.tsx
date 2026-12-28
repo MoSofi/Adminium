@@ -12,6 +12,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { installTestI18n } from '../../i18n/testing.js';
 import { RoleGrantsAddedCard } from './PrivacyGrantsCard.js';
 import { RefundGrantsCard } from './RefundGrantsCard.js';
+import type { AppInstallPlan } from './appsApi.js';
+import { asksGrants } from './UpdateReviewDialog.js';
 
 const GRANTS = [
   { role: 'counter-manager', roleName: 'Manager' },
@@ -72,6 +74,23 @@ describe('the refund card', () => {
     expect(screen.getByText('Packer can buy shipping labels, within the limits you set.')).toBeTruthy();
     expect(screen.getByText('Owner can ask for a shipping label to be refunded.')).toBeTruthy();
     expect(screen.getByText('Owner can declare customs for a parcel.')).toBeTruthy();
+  });
+
+  it('says whom an update newly lets record payments by hand, and opens the check for it', () => {
+    const recordByAdded: NonNullable<AppInstallPlan['recordByAdded']> = [
+      { table: 'orders', by: 'roles', roleNames: ['Till'] },
+      { table: 'rentals', by: 'roles', roleNames: ['Till', 'Floor'] },
+      { table: 'repairs', by: 'refund', roleNames: [] },
+      { table: 'lessons', by: 'anyone', roleNames: [] },
+    ];
+    render(<RoleGrantsAddedCard privacy={[]} addOn={[]} recordBy={recordByAdded} />);
+    expect([...screen.getByTestId('role-grants-added').querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+      'Till and Floor can record payments by hand.',
+      'Whoever may give refunds in this app can also record payments by hand.',
+      'Whoever may change a record that is paid for can now record payments on it by hand.',
+    ]);
+    expect(asksGrants({ recordByAdded } as AppInstallPlan)).toBe(true);
+    expect(asksGrants({} as AppInstallPlan)).toBe(false);
   });
 
   it('names a role an update newly lets refund', () => {

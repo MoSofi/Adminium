@@ -1119,7 +1119,10 @@
         "shippingBook": "{roles} can buy shipping labels, within the limits you set.",
         "shippingCancel": "{roles} can ask for a shipping label to be refunded.",
         "shippingCustoms": "{roles} can declare customs for a parcel.",
-        "legal": "{roles} can write and publish this app’s legal texts and the business its customers read."
+        "legal": "{roles} can write and publish this app’s legal texts and the business its customers read.",
+        "recordByRoles": "{roles} can record payments by hand.",
+        "recordByRefund": "Whoever may give refunds in this app can also record payments by hand.",
+        "recordByAnyone": "Whoever may change a record that is paid for can now record payments on it by hand."
       },
       "stopped": {
         "pages": "The update to {to} stopped while writing pages. Nothing was lost; {from}’s pages are still here.",

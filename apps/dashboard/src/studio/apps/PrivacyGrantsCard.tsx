@@ -101,6 +101,7 @@ export function RoleGrantsAddedCard({
   legal = [],
   shipping = [],
   desk = [],
+  recordBy = [],
 }: {
   privacy: readonly { role: string; roleName: string }[];
   addOn: readonly { role: string; roleName: string; addOn: string }[];
@@ -116,9 +117,12 @@ export function RoleGrantsAddedCard({
   shipping?: readonly { role: string; roleName: string; action: 'book' | 'cancel' | 'customs' }[];
   /** Roles newly given a right at the app's desk (`desk:@:assign`, `:merge`, …). */
   desk?: readonly { role: string; roleName: string; action: DeskRight }[];
+  /** Whom the version newly lets record payments by hand, table by table. */
+  recordBy?: readonly { by: 'anyone' | 'refund' | 'roles'; roleNames: readonly string[] }[];
 }) {
-  if (privacy.length === 0 && addOn.length === 0 && refund.length === 0 && people.length === 0 && leaveReport.length === 0 && legal.length === 0 && shipping.length === 0 && desk.length === 0) return null;
+  if (privacy.length === 0 && addOn.length === 0 && refund.length === 0 && people.length === 0 && leaveReport.length === 0 && legal.length === 0 && shipping.length === 0 && desk.length === 0 && recordBy.length === 0) return null;
   const shippers = (action: 'book' | 'cancel' | 'customs') => [...new Set(shipping.filter((grant) => grant.action === action).map((grant) => grant.roleName))];
+  const recorders = [...new Set(recordBy.flatMap((entry) => entry.roleNames))];
   const addOns = [...new Set(addOn.map((grant) => grant.addOn))];
   return (
     <section className="rounded-[14px] border border-warn/30 bg-warn-soft p-[14px]" data-testid="role-grants-added">
@@ -140,6 +144,21 @@ export function RoleGrantsAddedCard({
           })}
         </p>
       )}
+      {recorders.length === 0 ? null : (
+        <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
+          {t('studio:hostedApps.update.grantsAdded.recordByRoles', '{roles} can record payments by hand.', { roles: namesList(recorders) })}
+        </p>
+      )}
+      {recordBy.some((entry) => entry.by === 'refund') ? (
+        <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
+          {t('studio:hostedApps.update.grantsAdded.recordByRefund', 'Whoever may give refunds in this app can also record payments by hand.')}
+        </p>
+      ) : null}
+      {recordBy.some((entry) => entry.by === 'anyone') ? (
+        <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
+          {t('studio:hostedApps.update.grantsAdded.recordByAnyone', 'Whoever may change a record that is paid for can now record payments on it by hand.')}
+        </p>
+      ) : null}
       {people.length === 0 ? null : (
         <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
           {t('studio:hostedApps.install.peopleGrants.body', '{roles} can invite this app’s staff, suspend them and issue them new sign-in links. They can’t give anyone a role.', {

@@ -1119,7 +1119,10 @@
         "shippingBook": "{roles} 可以在你设定的限额内购买运单标签。",
         "shippingCancel": "{roles} 可以申请退还运单标签的费用。",
         "shippingCustoms": "{roles} 可以为包裹申报海关。",
-        "legal": "{roles} 可以撰写并发布此应用的法律文本以及客户看到的商家信息。"
+        "legal": "{roles} 可以撰写并发布此应用的法律文本以及客户看到的商家信息。",
+        "recordByRoles": "{roles} 可以手动记录付款。",
+        "recordByRefund": "凡是可以在此应用中退款的人，也可以手动记录付款。",
+        "recordByAnyone": "凡是可以更改需付款记录的人，现在也可以在该记录上手动记录付款。"
       },
       "stopped": {
         "pages": "更新到 {to} 时在写入页面期间停止。没有丢失任何内容；{from} 的页面仍在。",

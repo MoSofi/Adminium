@@ -192,6 +192,10 @@
       "title": "{app} wurde für Zahlungen ausgeschaltet",
       "body": "Sein Update hat geändert, wie Zahlungen angenommen werden. Prüfen Sie es unter Zahlungen und schalten Sie es wieder ein."
     },
+    "appRecordByWider": {
+      "title": "In {app} dürfen mehr Personen Zahlungen eintragen",
+      "body": "Das Update hat geändert, wer eine Zahlung von Hand eintragen darf. Online-Zahlungen laufen weiter wie bisher. Prüfen Sie, wer welche Rolle hat, wenn das weniger Personen dürfen sollen."
+    },
     "appMembershipsChanged": {
       "title": "Mitgliedschaften von {app} wurden ausgeschaltet",
       "body": "Sein Update hat geändert, wie die Mitgliedschaften geführt werden. Prüfen Sie sie unter Zahlungen und schalten Sie sie wieder ein."

@@ -1119,7 +1119,10 @@
         "shippingBook": "{roles} dürfen Versandetiketten kaufen, innerhalb der von Ihnen gesetzten Grenzen.",
         "shippingCancel": "{roles} dürfen die Erstattung eines Versandetiketts beantragen.",
         "shippingCustoms": "{roles} dürfen die Zollerklärung für ein Paket abgeben.",
-        "legal": "{roles} dürfen die Rechtstexte dieser App und die Angaben zum Unternehmen, die ihre Kunden lesen, schreiben und veröffentlichen."
+        "legal": "{roles} dürfen die Rechtstexte dieser App und die Angaben zum Unternehmen, die ihre Kunden lesen, schreiben und veröffentlichen.",
+        "recordByRoles": "{roles} dürfen Zahlungen von Hand eintragen.",
+        "recordByRefund": "Wer in dieser App Geld erstatten darf, darf auch Zahlungen von Hand eintragen.",
+        "recordByAnyone": "Wer einen Datensatz ändern darf, für den bezahlt wird, darf jetzt auch Zahlungen dazu von Hand eintragen."
       },
       "stopped": {
         "pages": "Die Aktualisierung auf {to} wurde beim Schreiben der Seiten unterbrochen. Nichts ging verloren; die Seiten von {from} sind noch da.",

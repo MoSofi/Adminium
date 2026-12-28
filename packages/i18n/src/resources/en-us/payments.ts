@@ -202,6 +202,10 @@ export default {
       "title": "{app} was switched off for payments",
       "body": "Its update changed how its payments are taken. Look at it in Payments and switch it on again."
     },
+    "appRecordByWider": {
+      "title": "More people can record payments in {app}",
+      "body": "Its update changed who may record a payment by hand. Online payments go on as before. Look at who holds which role, if you want fewer people to do it."
+    },
     "appMembershipsChanged": {
       "title": "Memberships of {app} were switched off",
       "body": "Its update changed how its memberships are kept. Look at them in Payments and switch them on again."

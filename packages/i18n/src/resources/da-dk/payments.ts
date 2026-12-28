@@ -202,6 +202,10 @@ export default {
       "title": "{app} er slået fra for betalinger",
       "body": "Opdateringen har ændret, hvordan betalinger modtages. Se den i Betalinger, og slå den til igen."
     },
+    "appRecordByWider": {
+      "title": "Flere kan registrere betalinger i {app}",
+      "body": "Opdateringen har ændret, hvem der må registrere en betaling manuelt. Onlinebetalinger fortsætter som før. Se, hvem der har hvilken rolle, hvis færre skal kunne gøre det."
+    },
     "appMembershipsChanged": {
       "title": "Medlemskaber i {app} er slået fra",
       "body": "Opdateringen har ændret, hvordan medlemskaberne føres. Se dem i Betalinger, og slå dem til igen."

@@ -10,11 +10,12 @@
  * An update that changes how its money lands switches the app off again and
  * tells the payment managers; one that changes nothing leaves the switch alone.
  */
-import { appAfterInstallRepo, notificationsRepo, payableProfilesRepo, permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { appAfterInstallRepo, auditRepo, notificationsRepo, payableProfilesRepo, permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import type { Manifest } from '@adminium/manifest';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { savedPartsRefusal } from '../src/apps/saved-parts.js';
+import { recordByWider } from '../src/payments/record-right.js';
 import { grantsFromMatrixRows, isGranted } from '../src/rbac/permissions.js';
 import { addOnHarness, appManifest, ENGINES, type Harness } from './app-add-ons.helpers.js';
 
@@ -193,29 +194,46 @@ for (const [dialect, available] of ENGINES) {
       expect((await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} })).statusCode).toBe(200);
       expect((await profile())[0]).toMatchObject({ id: made!.id, enabled: true });
 
-      // Who may write a payment down by hand, and nothing else: customers go on paying, and nobody is told.
+      // Who may write a payment down by hand, and nothing else: customers go on paying. Whom it lets do so who could not
+      // before is on the update's check, among the notices and in the audit log; where nobody new may, nobody is told.
       const by = (version: string, recordBy: Doc | undefined, from = ['paying']): Doc => {
         const doc = counter(version);
         doc['compatibility'].minAdminiumVersion = '0.4.20';
-        doc['roles'] = [{ key: 'counter-till', name: 'Till', permissions: ['table:@orders:read', 'table:@order_payments:create'] }];
+        doc['roles'] = ['Till', 'Floor'].map((name) => ({ key: `counter-${name.toLowerCase()}`, name, permissions: ['table:@orders:read', 'table:@order_payments:create'] }));
         doc['payments'].payables[0].status.from = from;
         if (recordBy !== undefined) doc['payments'].payables[0].recordBy = recordBy;
         return doc;
       };
       const owner = (await usersRepo(h.meta).list())[0]!;
       const told = async () => (await notificationsRepo(h!.meta).listForUser(owner.id)).map((one) => one.title);
-      for (const [version, recordBy] of [['1.0.2', { roles: ['counter-till'] }], ['1.0.3', undefined]] as const) {
+      const wider = 'More people can record payments in Counter';
+      const logged = async () => (await auditRepo(h!.meta).list({ action: 'payments.payable.record-by-widened' })).map((row) => row.changes);
+      const steps: [string, Doc | undefined, Doc | null][] = [
+        ['1.0.2', { roles: ['counter-till'] }, null],
+        ['1.0.3', { roles: ['counter-floor', 'counter-till'] }, { by: 'roles', roles: ['counter-floor'], roleNames: ['Floor'] }],
+        ['1.0.4', { roles: ['counter-till'] }, null],
+        ['1.0.5', undefined, { by: 'anyone', roleNames: [] }],
+      ];
+      for (const [version, recordBy, tells] of steps) {
         await h.stageApp(by(version, recordBy));
+        const check = await h.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'counter', version, connectionId: h.connectionId } });
+        expect(check.statusCode, check.body).toBe(200);
+        expect((check.json() as Doc)['plan'].recordByAdded).toEqual(tells === null ? undefined : [{ table: 'orders', by: tells['by'], roleNames: tells['roleNames'] }]);
+        const [toldBefore, loggedBefore] = [(await told()).filter((title) => title === wider).length, (await logged()).length];
         const reply = await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} });
         expect(reply.statusCode, reply.body).toBe(200);
         const [now] = await profile();
         expect(now).toMatchObject({ id: made!.id, enabled: true });
         expect(now!.mapping!.recordBy).toEqual(recordBy);
+        expect((await told()).filter((title) => title === wider)).toHaveLength(toldBefore + (tells === null ? 0 : 1));
+        const log = await logged();
+        expect(log).toHaveLength(loggedBefore + (tells === null ? 0 : 1));
+        if (tells !== null) expect(log.some((one) => JSON.stringify(one).includes(version) && JSON.stringify(one).includes(tells['roles'] === undefined ? '"by":"anyone"' : 'counter-floor'))).toBe(true);
       }
       expect(await told()).not.toContain('Counter was switched off for payments');
 
       // Money now marks the order paid from a second state: off until someone looks.
-      await h.stageApp(by('1.0.4', { roles: ['counter-till'] }, ['paying', 'cancelled']));
+      await h.stageApp(by('1.0.6', { roles: ['counter-till'] }, ['paying', 'cancelled']));
       const updated = await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} });
       expect(updated.statusCode, updated.body).toBe(200);
       const [after] = await profile();
@@ -225,12 +243,28 @@ for (const [dialect, available] of ENGINES) {
 
       // A version whose payable no longer checks out: the table stays guarded, and its switch goes off.
       await payableProfilesRepo(h.meta).update(made!.id, { enabled: true });
-      await h.stageApp(counter('1.0.5', { card: 'card' }));
+      await h.stageApp(counter('1.0.7', { card: 'card' }));
       expect((await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} })).statusCode).toBe(200);
       expect((await profile())[0]).toMatchObject({ id: made!.id, enabled: false });
     });
   });
 }
+
+describe('whom a change of who records payments lets do it newly', () => {
+  const only = (...roles: string[]) => ({ roles });
+  const refund = { right: 'refund' } as const;
+  it.each([
+    ['said for the first time', undefined, only('till'), null],
+    ['fewer roles, or in another order', only('till', 'boss'), only('boss', 'till'), null],
+    ['one role more', only('till'), only('till', 'boss'), { by: 'roles', roles: ['boss'] }],
+    ['roles instead of the refund right', refund, only('till'), { by: 'roles', roles: ['till'] }],
+    ['the refund right instead of roles', only('till'), refund, { by: 'refund' }],
+    ['nothing said any more', refund, undefined, { by: 'anyone' }],
+    ['as it was', refund, refund, null],
+  ])('%s', (_name, before, after, wider) => {
+    expect(recordByWider(before, after)).toEqual(wider);
+  });
+});
 
 describe('who may install them', () => {
   it("a catalog app's payables ask for no payments right; a file made here still does", async () => {

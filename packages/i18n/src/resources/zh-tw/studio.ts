@@ -1129,7 +1129,10 @@ export default {
         "shippingBook": "{roles} 可以在你設定的限額內購買貨運標籤。",
         "shippingCancel": "{roles} 可以申請退還貨運標籤的費用。",
         "shippingCustoms": "{roles} 可以為包裹申報海關。",
-        "legal": "{roles} 可以撰寫並發布此應用程式的法律文字以及客戶看到的商家資訊。"
+        "legal": "{roles} 可以撰寫並發布此應用程式的法律文字以及客戶看到的商家資訊。",
+        "recordByRoles": "{roles} 可以手動記錄付款。",
+        "recordByRefund": "凡是可以在此應用程式中退款的人，也可以手動記錄付款。",
+        "recordByAnyone": "凡是可以變更需付款記錄的人，現在也可以在該記錄上手動記錄付款。"
       },
       "stopped": {
         "pages": "更新至 {to} 時在寫入頁面期間停止。沒有遺失任何內容；{from} 的頁面仍在。",

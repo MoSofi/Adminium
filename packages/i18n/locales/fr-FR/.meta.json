@@ -31847,6 +31847,14 @@
     "status": "mt",
     "srcHash": "b6ba609fd978"
   },
+  "payments.notice.appRecordByWider.body": {
+    "status": "mt",
+    "srcHash": "57da7a1e4690"
+  },
+  "payments.notice.appRecordByWider.title": {
+    "status": "mt",
+    "srcHash": "7ef28816bf2c"
+  },
   "payments.notice.autoRefund.body": {
     "status": "mt",
     "srcHash": "6179ec9a945f"
@@ -42154,6 +42162,18 @@
   "studio.hostedApps.update.grantsAdded.legal": {
     "status": "mt",
     "srcHash": "61f081f2aeaa"
+  },
+  "studio.hostedApps.update.grantsAdded.recordByAnyone": {
+    "status": "mt",
+    "srcHash": "cdfe318707ba"
+  },
+  "studio.hostedApps.update.grantsAdded.recordByRefund": {
+    "status": "mt",
+    "srcHash": "89fc1316521c"
+  },
+  "studio.hostedApps.update.grantsAdded.recordByRoles": {
+    "status": "mt",
+    "srcHash": "c1a675e280d5"
   },
   "studio.hostedApps.update.grantsAdded.refund": {
     "status": "mt",

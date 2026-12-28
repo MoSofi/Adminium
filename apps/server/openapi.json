@@ -214599,6 +214599,37 @@
                             "additionalProperties": false
                           }
                         },
+                        "recordByAdded": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "table": {
+                                "type": "string"
+                              },
+                              "by": {
+                                "type": "string",
+                                "enum": [
+                                  "anyone",
+                                  "refund",
+                                  "roles"
+                                ]
+                              },
+                              "roleNames": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "table",
+                              "by",
+                              "roleNames"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "roleTables": {
                           "type": "array",
                           "items": {

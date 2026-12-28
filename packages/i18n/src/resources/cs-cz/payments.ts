@@ -202,6 +202,10 @@ export default {
       "title": "{app} má vypnuté platby",
       "body": "Její aktualizace změnila způsob přijímání plateb. Zkontrolujte ji v sekci Platby a znovu ji zapněte."
     },
+    "appRecordByWider": {
+      "title": "V aplikaci {app} smí zapisovat platby více lidí",
+      "body": "Její aktualizace změnila, kdo smí zapsat platbu ručně. Online platby běží dál jako dosud. Pokud to má smět méně lidí, podívejte se, kdo má kterou roli."
+    },
     "appMembershipsChanged": {
       "title": "Členství v {app} byla vypnuta",
       "body": "Její aktualizace změnila způsob vedení členství. Zkontrolujte je v sekci Platby a znovu je zapněte."

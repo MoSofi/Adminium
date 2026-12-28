@@ -202,6 +202,10 @@ export default {
       "title": "{app} a été désactivée pour les paiements",
       "body": "Sa mise à jour a changé la façon dont ses paiements sont encaissés. Vérifiez-la dans Paiements et réactivez-la."
     },
+    "appRecordByWider": {
+      "title": "Plus de personnes peuvent enregistrer des paiements dans {app}",
+      "body": "Sa mise à jour a changé qui peut enregistrer un paiement à la main. Les paiements en ligne continuent comme avant. Vérifiez qui a quel rôle si vous voulez que moins de personnes puissent le faire."
+    },
     "appMembershipsChanged": {
       "title": "Les abonnements de {app} ont été désactivés",
       "body": "Sa mise à jour a changé la façon dont ses abonnements sont tenus. Vérifiez-les dans Paiements et réactivez-les."

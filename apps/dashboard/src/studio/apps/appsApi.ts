@@ -1094,6 +1094,8 @@ export interface AppInstallPlan {
   legalGrants?: { role: string; roleName: string; added?: true }[];
   /** The roles that would hold a right on the app's own labels, one entry per role and right. */
   shippingGrants?: { role: string; roleName: string; action: 'book' | 'cancel' | 'customs'; added?: true }[];
+  /** An update's check: whom the version lets record payments by hand who could not before, table by table. */
+  recordByAdded?: { table: string; by: 'anyone' | 'refund' | 'roles'; roleNames: string[] }[];
   /** The roles that would do more at the desk than answer a ticket, one entry per role and right. */
   deskGrants?: { role: string; roleName: string; action: 'assign' | 'merge' | 'release' | 'macros' | 'reports' | 'settings' | 'intake'; added?: true }[];
   /**

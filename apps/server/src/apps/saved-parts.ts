@@ -62,6 +62,7 @@ import { ForbiddenError, ValidationFailedError } from '../errors.js';
 import { acceptInvoiceBody, bodyColumn as invoiceBodyColumn, withInferredCode } from '../invoices/document.js';
 import { summaryOf as invoiceSummaryOf } from '../invoices/summary.js';
 import { paymentAddOnKeys } from '../payments/ready.js';
+import { recordByWider, type RecordByWider } from '../payments/record-right.js';
 import { MANUAL_SOURCE } from '../payments/ways.js';
 import { businessName } from '../privacy/business.js';
 import { PERMISSIONS } from '../rbac/permissions.js';
@@ -145,6 +146,8 @@ export interface SavedPartsResult {
   /** Entries that could not be made here, with why. */
   skipped: { entry: string; reason: string }[];
   afterInstall: AfterInstallItem[];
+  /** The payables an update lets more people record payments on, by their tables' ids here: for the audit log. */
+  recordBy: ({ table: string } & RecordByWider)[];
 }
 
 export interface InstallSavedPartsInput {
@@ -553,6 +556,9 @@ async function installPayments(payments: SavedPayments | undefined, input: Insta
       const off = !local && here.enabled && hashOf(whereMoneyGoes(before ?? {})) !== hashOf(whereMoneyGoes(mapping));
       await profiles.update(here.id, { mapping, ...(off ? { enabled: false } : {}) }, input.at);
       if (off) changed = true;
+      // The payments stay on, so who may write one down by hand is told instead of asked.
+      const wider = local ? null : recordByWider(before?.recordBy, mapping.recordBy);
+      if (wider !== null) result.recordBy.push({ table, ...wider });
     }
     result.written.push(name);
   }
@@ -572,6 +578,22 @@ async function installPayments(payments: SavedPayments | undefined, input: Insta
         words: () => ({
           title: { key: 'appPayablesChanged.title', fallback: '{app} was switched off for payments' },
           body: { key: 'appPayablesChanged.body', fallback: 'Its update changed how its payments are taken. Look at it in Payments and switch it on again.' },
+          values: { app },
+        }),
+      },
+    ).catch(() => 0);
+  }
+  if (result.recordBy.length > 0) {
+    const app = input.manifest.name;
+    await tellPaymentManagers(
+      { meta, ...(input.at === undefined ? {} : { now: () => input.at! }) },
+      {
+        kind: 'payments.needs-look',
+        about: `app-record-by-wider:${connectionId}:${input.manifest.key}:${input.manifest.version}`,
+        actionUrl: '/studio/payments',
+        words: () => ({
+          title: { key: 'appRecordByWider.title', fallback: 'More people can record payments in {app}' },
+          body: { key: 'appRecordByWider.body', fallback: 'Its update changed who may record a payment by hand. Online payments go on as before. Look at who holds which role, if you want fewer people to do it.' },
           values: { app },
         }),
       },
@@ -656,7 +678,7 @@ export async function installSavedParts(input: InstallSavedPartsInput): Promise<
   const membersHere = (await membershipsRepo(input.meta).settingsOfApp(input.connectionId, input.manifest.key)).length > 0;
   if (parts.reports === undefined && parts.invoiceLayouts === undefined && parts.scheduledReports === undefined && parts.payments === undefined && records.length === 0 && !owned && !memberships && !membersHere) return undefined;
 
-  const result: SavedPartsResult = { written: [], kept: [], removed: [], skipped: [], afterInstall: [] };
+  const result: SavedPartsResult = { written: [], kept: [], removed: [], skipped: [], afterInstall: [], recordBy: [] };
   const pageIds = new Map((await pagesRepo(input.meta).listByManifest(input.manifestId)).map((page) => [page.slug, page.id]));
   const write = writers(input, pageIds);
   const pictured = async <E extends { body: Record<string, unknown> }>(entries: readonly E[]): Promise<E[]> =>
@@ -682,7 +704,7 @@ export async function installSavedParts(input: InstallSavedPartsInput): Promise<
 
 /** The uninstall's half: every unchanged report, layout and schedule the install made, and its payable tables. Ways to pay and the pay page stay. */
 export async function removeSavedParts(meta: MetaDb, manifestId: string, connectionId: string | null, appKey: string): Promise<SavedPartsResult> {
-  const result: SavedPartsResult = { written: [], kept: [], removed: [], skipped: [], afterInstall: [] };
+  const result: SavedPartsResult = { written: [], kept: [], removed: [], skipped: [], afterInstall: [], recordBy: [] };
   const write = writers({ meta, manifest: { kind: 'app' } as Manifest, manifestId, connectionId: connectionId ?? '', realId: () => null, timezone: 'UTC', createdBy: null }, new Map());
   const byKind = { report: write.report, 'invoice-layout': write.layout, 'scheduled-report': write.schedule } as const;
   for (const record of await appPartsRepo(meta).list(manifestId)) {

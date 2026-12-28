@@ -1129,7 +1129,10 @@ export default {
         "shippingBook": "{roles} må købe forsendelsesetiketter inden for de grænser, du sætter.",
         "shippingCancel": "{roles} må bede om refusion af en forsendelsesetiket.",
         "shippingCustoms": "{roles} må lave tolddeklaration for en pakke.",
-        "legal": "{roles} kan skrive og offentliggøre denne apps juridiske tekster og de virksomhedsoplysninger, kunderne læser."
+        "legal": "{roles} kan skrive og offentliggøre denne apps juridiske tekster og de virksomhedsoplysninger, kunderne læser.",
+        "recordByRoles": "{roles} må registrere betalinger manuelt.",
+        "recordByRefund": "Alle, der må give penge tilbage i denne app, må også registrere betalinger manuelt.",
+        "recordByAnyone": "Alle, der må ændre en post, der betales for, må nu også registrere betalinger på den manuelt."
       },
       "stopped": {
         "pages": "Opdateringen til {to} stoppede under skrivning af siderne. Intet gik tabt; siderne fra {from} er her stadig.",

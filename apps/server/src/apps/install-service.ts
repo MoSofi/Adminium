@@ -189,6 +189,7 @@ import { installOutbox, libraryFiles, mailCarries, plannedAfterInstallOfSenders,
 import { installAutomations, plannedAfterInstallOfRules, sampleTablesOf } from './manifest-automations.js';
 import { recordAfterInstall, type AfterInstallItem } from './after-install.js';
 import { requiredAppsHere, requiredTablesGone } from './required-apps.js';
+import { recordByAddedOf } from '../payments/record-right.js';
 import { deliveryItems, installSavedParts, plannedAfterInstallOfParts, savedPartsRefusal } from './saved-parts.js';
 import { INSTANCE_EVENTS, applyInstance, carriesInstance, instanceFileProblems, instanceRefusal, instanceValuesNow, reviewInstance, undoInstance, type InstanceResult } from './manifest-instance.js';
 import { announceRulesChanged } from '../documents/trigger-sync.js';
@@ -1506,6 +1507,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     // For an app already installed on this database: which of these grants its roles there were not given (`added`), which an update asks about.
     const runningApp = manifest.kind === 'app' ? (await manifests.list('app')).find((m) => m.row.manifestKey === manifest.key && m.row.connectionId === connectionId) : undefined;
     const added = grantsAdded((runningApp?.document as Manifest | null | undefined) ?? null, manifest);
+    const recordByAdded = recordByAddedOf((runningApp?.document as Manifest | null | undefined) ?? null, manifest);
     const isAdded = (role: string, addOn?: string) =>
       addOn === undefined ? added.privacyGrants.some((grant) => grant.role === role) : added.addOnGrants.some((grant) => grant.role === role && grant.addOn === addOn);
     const refundAdded = (role: string) => added.refundGrants.some((grant) => grant.role === role);
@@ -1594,6 +1596,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         ...(shippingGrantsOf(manifest).length === 0 ? {} : { shippingGrants: shippingGrantsOf(manifest).map((grant) => (shippingAdded(grant.role, grant.action) ? { ...grant, added: true as const } : grant)) }),
         // The roles that would do more at the desk than answer: said before anyone agrees.
         ...(deskGrantsOf(manifest).length === 0 ? {} : { deskGrants: deskGrantsOf(manifest).map((grant) => (deskAdded(grant.role, grant.action) ? { ...grant, added: true as const } : grant)) }),
+        // Whom an update lets record payments by hand who could not before: said, not asked, for the online payments go on.
+        ...(recordByAdded.length === 0 ? {} : { recordByAdded }),
         // What each role would hold of the tables of the add-ons the app names, once each is there for it: with the columns, cut to the add-on's words.
         ...(roleTables.length === 0 ? {} : { roleTables }),
         pageWarnings:
@@ -2545,6 +2549,16 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         if (saved !== undefined) {
           if (saved.kept.length > 0 || saved.skipped.length > 0) host.log.info({ kept: saved.kept, skipped: saved.skipped, app: manifest.key }, 'saved parts left as they are');
           afterInstall.push(...saved.afterInstall);
+          for (const wider of saved.recordBy) {
+            await auditRepo(deps.meta).append({
+              actorKind: actor.kind ?? 'user',
+              actorId: userId,
+              actorLabel: actor.label,
+              category: 'payments',
+              action: 'payments.payable.record-by-widened',
+              changes: { after: { connectionId, app: manifest.key, version: manifest.version, ...wider } },
+            });
+          }
         }
         afterInstall.push(...deliveryItems(manifest, await documentProfilesRepo(deps.meta).listOwnedBy(connectionId, manifest.key), realId));
       }

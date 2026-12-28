@@ -1119,7 +1119,10 @@
         "shippingBook": "{roles} smí kupovat přepravní štítky v rámci limitů, které nastavíte.",
         "shippingCancel": "{roles} smí požádat o vrácení peněz za přepravní štítek.",
         "shippingCustoms": "{roles} smí podat celní prohlášení k balíku.",
-        "legal": "{roles} mohou psát a zveřejňovat právní texty této aplikace a údaje o firmě, které čtou její zákazníci."
+        "legal": "{roles} mohou psát a zveřejňovat právní texty této aplikace a údaje o firmě, které čtou její zákazníci.",
+        "recordByRoles": "{roles} smí zapisovat platby ručně.",
+        "recordByRefund": "Kdo smí v této aplikaci vracet peníze, smí také zapisovat platby ručně.",
+        "recordByAnyone": "Kdo smí změnit záznam, za který se platí, k němu nyní smí také ručně zapisovat platby."
       },
       "stopped": {
         "pages": "Aktualizace na {to} se zastavila při zápisu stránek. Nic se neztratilo; stránky verze {from} tu stále jsou.",

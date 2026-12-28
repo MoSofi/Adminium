@@ -1119,7 +1119,10 @@
         "shippingBook": "{roles} peuvent acheter des étiquettes d’expédition, dans les limites que vous fixez.",
         "shippingCancel": "{roles} peuvent demander le remboursement d’une étiquette d’expédition.",
         "shippingCustoms": "{roles} peuvent faire la déclaration en douane d’un colis.",
-        "legal": "{roles} peuvent rédiger et publier les textes juridiques de cette application et l’entreprise que lisent ses clients."
+        "legal": "{roles} peuvent rédiger et publier les textes juridiques de cette application et l’entreprise que lisent ses clients.",
+        "recordByRoles": "{roles} peuvent enregistrer des paiements à la main.",
+        "recordByRefund": "Toute personne autorisée à rembourser dans cette application peut aussi enregistrer des paiements à la main.",
+        "recordByAnyone": "Toute personne autorisée à modifier une fiche à payer peut désormais y enregistrer des paiements à la main."
       },
       "stopped": {
         "pages": "La mise à jour vers {to} s’est arrêtée pendant l’écriture des pages. Rien n’a été perdu ; les pages de {from} sont toujours là.",

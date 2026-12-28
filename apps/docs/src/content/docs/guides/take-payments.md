@@ -51,6 +51,10 @@ due, without **Record a payment**, and cannot add, change or delete a payment re
 anywhere else either: in the payments table, by an import or with an API key. A Super Admin always
 can. Needs Adminium 0.4.20.
 
+An app's update may change who that is. Where it lets more people record payments, the check before
+the update says so, and afterwards those who manage payments get a notice and the audit log an
+entry. Online payments stay on.
+
 The Payment panel follows what a person may read of the record. Someone whose role reads the record
 but not its total, or not what is due (a packer who sees an order's items and address, and nothing of
 what it cost), gets no Payment panel on it and no paid or unpaid badge beside it in a list, and may
