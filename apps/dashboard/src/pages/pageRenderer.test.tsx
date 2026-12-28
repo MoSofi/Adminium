@@ -509,7 +509,12 @@ describe('an app’s page with its sample data loaded', () => {
         atFirstRows = box !== null && (box.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 ? box : null;
       }
     });
+    // happy-dom holds an observer's callback by a weak reference alone: a garbage collection in the middle of the
+    // test would silence it for good, and no wait brings it back. What it makes here is held as long as the page is.
+    const Weak = globalThis.WeakRef;
+    vi.stubGlobal('WeakRef', class<T> { constructor(private readonly held: T) {} deref = (): T => this.held; });
     observer.observe(document.body, { childList: true, subtree: true });
+    vi.stubGlobal('WeakRef', Weak);
     try {
       const { fetchMock } = await renderAt('/p/customers', { appKey: 'pos', sampleLoaded: true, systemActions: ['manifests.manage'], sampleHeld });
       // Asked beside the page document, not after the page has drawn.
