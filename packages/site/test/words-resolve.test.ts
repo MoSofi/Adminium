@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: MIT
 import { readFileSync } from 'node:fs';
 
-// SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 
 import { FRAME_BREAKS, motionClasses, styleClasses, utilityCss } from '../src/resolve.js';
