@@ -1421,11 +1421,11 @@ export const SETTINGS_REGISTRY = {
    */
   'privacy.copiesLeft': def<z.infer<typeof copiesLeftSchema> | null>(copiesLeftSchema.nullable(), null, 'Which add-ons were looked through for copies of people removed earlier'),
   /**
-   * By connection: how its times with no zone were read at the last start, and
-   * before the last change (`connections/clock.ts`). Not portable; a full archive
+   * By connection: how its times with no zone were read at the last start, and on
+   * the clocks before it, the oldest first (`connections/clock.ts`). Not portable; a full archive
    * keeps it, so a server in another zone that is restored from it says so.
    */
-  'connections.clocks': def<Record<string, z.infer<typeof clockSchema> & { before?: z.infer<typeof clockSchema> | undefined }>>(z.record(z.string(), clockSchema.extend({ before: clockSchema.optional() })), {}, 'Which clock the times of each MySQL connection were read on'),
+  'connections.clocks': def<Record<string, z.infer<typeof clockSchema> & { before?: z.infer<typeof clockSchema>[] | undefined }>>(z.record(z.string(), clockSchema.extend({ before: z.array(clockSchema).max(8).optional() })), {}, 'Which clock the times of each MySQL connection were read on'),
 } as const;
 
 export type SettingsRegistry = typeof SETTINGS_REGISTRY;

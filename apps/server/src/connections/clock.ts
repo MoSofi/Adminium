@@ -7,7 +7,8 @@
  * same database under an Adminium in another zone shows every such time hours
  * off, and what is saved from then on is on the new clock beside the old. So
  * each start keeps how every MySQL connection reads two fixed times, one in
- * winter and one in summer, and says when that is no longer as it was.
+ * winter and one in summer, and on which clocks it was before, and says when
+ * that is on a clock it wasn't on yet.
  */
 import { settingsRepo, type MetaDb, type SettingValue } from '@adminium/meta';
 import { sql } from 'kysely';
@@ -41,13 +42,18 @@ export async function warnOfClocks(deps: ClockDeps): Promise<void> {
         continue;
       }
       if (same(last.reads, reads)) continue;
-      // Put back to how it was before the change it was told of: nothing more to say.
-      const back = last.before !== undefined && same(last.before.reads, reads);
-      next[connection.id] = back ? now : { ...now, before: { zone: last.zone, reads: last.reads } };
-      if (back) continue;
+      const before = last.before ?? [];
+      // Put back to a clock it was on before, after one move or after several: nothing more to say.
+      const back = before.findIndex((one) => same(one.reads, reads));
+      const kept = back === -1 ? [...before, { zone: last.zone, reads: last.reads }].slice(-8) : before.slice(0, back);
+      next[connection.id] = kept.length === 0 ? now : { ...now, before: kept };
+      if (back !== -1) continue;
+      // After a second move nobody here can tell on which of them the times were saved: each is named, the last one first.
+      const zones = [...new Set(kept.map((one) => one.zone).reverse())].filter((one) => one !== zone);
+      const advice = zones.length === 1 ? `Set TZ=${zones[0]!} for Adminium` : `Set TZ for Adminium to the zone they were saved in (${zones.join(' or ')})`;
       const data = { connectionId: connection.id, connection: connection.name, zone, before: last.zone };
       if (last.zone === zone) deps.logger.warn(data, `The times of the MySQL connection "${connection.name}" are read on another clock than at the last start: those saved before now show hours off. Put the timezone in its connection string back as it was`);
-      else deps.logger.warn(data, `This server runs in the time zone ${zone}, and ran in ${last.zone} at the last start. MySQL keeps many times on the server's clock: those saved before in "${connection.name}" now show hours off. Set TZ=${last.zone} for Adminium and restart it before anything new is saved`);
+      else deps.logger.warn(data, `This server runs in the time zone ${zone}, and ran in ${last.zone} at the last start. MySQL keeps many times on the server's clock: those saved before in "${connection.name}" now show hours off. ${advice} and restart it before anything new is saved`);
     }
     if (JSON.stringify(next) !== JSON.stringify(known)) await settings.set('connections.clocks', next);
   } catch {

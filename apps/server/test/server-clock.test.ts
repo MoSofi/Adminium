@@ -71,6 +71,21 @@ for (const [dialect, available] of LEGS) {
       expect(await inZone('America/New_York')).toHaveLength(1);
     });
 
+    it('after two moves says nothing when it is put back to either of them, and names both while it is not', async () => {
+      if (dialect !== 'mysql') return;
+      await inZone('Europe/Berlin');
+      expect((await inZone('UTC'))[0]!.message).toContain('TZ=Europe/Berlin');
+      expect((await inZone('America/New_York'))[0]!.message).toContain('(UTC or Europe/Berlin)');
+      // The first of all: right again, and the ones after it are forgotten.
+      expect(await inZone('Europe/Berlin')).toEqual([]);
+      expect((await kept())[s.connectionId]).not.toHaveProperty('before');
+      expect((await inZone('UTC'))[0]!.message).toContain('TZ=Europe/Berlin');
+      // The one in between, and from there the first.
+      expect(await inZone('America/New_York')).toHaveLength(1);
+      expect(await inZone('UTC')).toEqual([]);
+      expect(await inZone('Europe/Berlin')).toEqual([]);
+    });
+
     it('is right that they moved: a time saved in Berlin reads two hours off in UTC', async () => {
       if (dialect !== 'mysql') return;
       const at = async () => {
