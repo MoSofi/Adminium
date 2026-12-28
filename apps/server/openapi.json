@@ -186233,6 +186233,15 @@
                               "key": {
                                 "type": "string"
                               },
+                              "addOn": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "whole": {
+                                "type": "boolean"
+                              },
                               "texts": {
                                 "type": "array",
                                 "items": {
@@ -186270,6 +186279,8 @@
                               "table",
                               "tableLabel",
                               "key",
+                              "addOn",
+                              "whole",
                               "texts"
                             ],
                             "additionalProperties": false
