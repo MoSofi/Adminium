@@ -521,7 +521,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
           counted: state !== 'not-sent',
           tax: word.refunds?.tax === undefined ? null : minorOf(one[word.refunds.tax], scale),
           only: word.refunds?.only ?? null,
-          back: partsBack(refunds!.via === null ? one : said, scale),
+          back: partsBack(refunds!.via === null ? one : said, scale) ?? null,
           weights: said === undefined || word.refunds?.parts === undefined ? null : Object.fromEntries(Object.entries(refunds!.via!.parts).map(([as, column]) => [as, minorOf(said[column], scale)])),
           turns: null,
         });
