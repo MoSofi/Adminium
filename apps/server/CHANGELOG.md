@@ -1,5 +1,34 @@
 # @adminium/server
 
+## 0.4.23
+
+### Patch Changes
+
+- 937f125: - Demo mode: each app or site of a demo can have an address of its own, and a visitor's copy is the same on all of them (`ADMINIUM_DEMO_COOKIE_DOMAIN`). The Demo tab and the list of sites lead to those addresses.
+- 9d23292: An add-on that is switched off and can't delete the personal data an app's new version gives it is refused when it is switched on again, until it is updated: on 0.4.19 to 0.4.22 it came on, and kept the details of customers removed after that. The app's update still goes through beside it, and says that the add-on has to be updated before it is switched on again.
+- 6e05a31: Accounting: gift cards that an add-on sells on a page of its own go to the books, as one entry a day, with what was left on the cards at the start. Each month shows whether the books owe as much on the cards as is left on them. An add-on says so with `books.cards`; `books.takings` in an add-on is refused, because nothing would come of it. While such cards are not sent, the books say how many were sold this month and the month before, and for how much.
+- 6e05a31: Accounting: an app can ask its owner whether every payment is entered in it (`unentered`). On a no, a sale goes to the books only as far as its money was entered, and the rest is named beside the month.
+- 6e05a31: Accounting: a refund that is asked for on one day and goes on another is booked on the day it went, where the app keeps that day (`refunds.done`).
+- bae4164: A form sent back whole can be saved again where an add-on's rule reads one of its numbers: `1.00` sent for a stored `1.0000` was taken for a change before the save and for none in it, and on PostgreSQL and MySQL the save was refused as a conflict each time. A number, a day or a moment written another way is no change now, nor for a locked record, a guarded column or a value the writer says they saw. A day sent with a time and a zone behind it is stored as that day on every database, where MySQL could store the day before or after and SQLite kept the whole text. A number sent for a text is stored as its digits, where SQLite made `7.0` of 7.
+- da4d778: An add-on that is too old for its app's new version no longer ends up switched on beside it when somebody switches it on at the very moment the app is updated: whichever comes second puts it off again, and the audit log says so.
+- Updated dependencies [9d23292]
+- Updated dependencies [6e05a31]
+- Updated dependencies [6e05a31]
+- Updated dependencies [6e05a31]
+  - @adminium/i18n@0.4.23
+  - @adminium/manifest@0.4.23
+  - @adminium/meta@0.4.23
+  - @adminium/legal-kit@0.4.23
+  - @adminium/engine@0.4.23
+  - @adminium/llm@0.4.23
+  - @adminium/adapter-mysql@0.4.23
+  - @adminium/adapter-postgres@0.4.23
+  - @adminium/adapter-sqlite@0.4.23
+  - @adminium/schema-import@0.4.23
+  - @adminium/add-on-contracts@0.4.23
+  - @adminium/site@0.4.23
+  - @adminium/skin-kit@0.4.23
+
 ## 0.4.22
 
 ### Patch Changes

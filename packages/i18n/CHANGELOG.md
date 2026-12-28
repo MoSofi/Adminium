@@ -1,5 +1,13 @@
 # @adminium/i18n
 
+## 0.4.23
+
+### Patch Changes
+
+- 9d23292: An add-on that is switched off and can't delete the personal data an app's new version gives it is refused when it is switched on again, until it is updated: on 0.4.19 to 0.4.22 it came on, and kept the details of customers removed after that. The app's update still goes through beside it, and says that the add-on has to be updated before it is switched on again.
+- 6e05a31: Accounting: gift cards that an add-on sells on a page of its own go to the books, as one entry a day, with what was left on the cards at the start. Each month shows whether the books owe as much on the cards as is left on them. An add-on says so with `books.cards`; `books.takings` in an add-on is refused, because nothing would come of it. While such cards are not sent, the books say how many were sold this month and the month before, and for how much.
+- 6e05a31: Accounting: an app can ask its owner whether every payment is entered in it (`unentered`). On a no, a sale goes to the books only as far as its money was entered, and the rest is named beside the month.
+
 ## 0.4.22
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @adminium/manifest
 
+## 0.4.23
+
+### Patch Changes
+
+- 6e05a31: Accounting: gift cards that an add-on sells on a page of its own go to the books, as one entry a day, with what was left on the cards at the start. Each month shows whether the books owe as much on the cards as is left on them. An add-on says so with `books.cards`; `books.takings` in an add-on is refused, because nothing would come of it. While such cards are not sent, the books say how many were sold this month and the month before, and for how much.
+- 6e05a31: Accounting: an app can ask its owner whether every payment is entered in it (`unentered`). On a no, a sale goes to the books only as far as its money was entered, and the rest is named beside the month.
+- 6e05a31: Accounting: a refund that is asked for on one day and goes on another is booked on the day it went, where the app keeps that day (`refunds.done`).
+- @adminium/add-on-contracts@0.4.23
+
 ## 0.4.22
 
 ### Patch Changes
