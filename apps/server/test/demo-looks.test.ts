@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sha512Integrity } from '../src/add-ons/store.js';
 import { endsPick, LOOK_COOKIE, pickOf } from '../src/demo/looks.js';
 import { packageTarball } from './app-bundle-helpers.js';
-import { Browser, DEMO_TEST_URL, DemoServer, ORIGIN, OWNER } from './demo-server.js';
+import { Browser, DEMO_TEST_URL, DemoServer, HOST, ORIGIN, OWNER } from './demo-server.js';
 import { invoicingManifest } from './invoicing-install.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -238,7 +238,7 @@ describe.skipIf(DEMO_TEST_URL === undefined)('a demo whose apps have addresses o
   const on = (host: string) => ({ host, origin: `https://${host}` });
   let table = '';
   beforeAll(async () => {
-    table = await setUpBoth(server, { ADMINIUM_DEMO_COOKIE_DOMAIN: 'demo.example.com' }, { [SHOP_HOST]: 'studio', [SITE_HOST]: 'corner-cafe' });
+    table = await setUpBoth(server, { ADMINIUM_DEMO_COOKIE_DOMAIN: 'demo.example.com', ADMINIUM_OPERATOR_DOMAINS: `${HOST},${SHOP_HOST},${SITE_HOST}` }, { [SHOP_HOST]: 'studio', [SITE_HOST]: 'corner-cafe' });
   }, 180_000);
   afterAll(() => server.tearDown());
 

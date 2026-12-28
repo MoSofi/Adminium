@@ -1440,9 +1440,11 @@ ADMINIUM_DEMO_ACCOUNTS=[{"label":"Owner","email":"owner@example.com","password":
   the Demo tab leads from one to the next. `adminium template pack --app` packs a
   template's site to install.
 - **An address for each app or site:** before the template is made, map one to its public
-  side ([app domains](/self-hosting/app-domains/)). Set `ADMINIUM_DEMO_COOKIE_DOMAIN` to the
-  domain they share with `ADMINIUM_PUBLIC_ORIGIN`, so that a visitor's copy is the same on
-  all of them. The staff side stays at `ADMINIUM_PUBLIC_ORIGIN`.
+  side ([app domains](/self-hosting/app-domains/)). Then set, in demo mode,
+  `ADMINIUM_OPERATOR_DOMAINS` to the host of `ADMINIUM_PUBLIC_ORIGIN` **first** and the
+  mapped ones after it, and `ADMINIUM_DEMO_COOKIE_DOMAIN` to the domain they share, so that
+  a visitor's copy is the same on all of them. The staff side stays at
+  `ADMINIUM_PUBLIC_ORIGIN`.
 - **Search engines** are told not to list the demo.
 - **After an update** of Adminium, make the template again: one from another version is
   not used, and the demo says that it is being updated.
