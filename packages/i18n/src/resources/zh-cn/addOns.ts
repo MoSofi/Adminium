@@ -249,7 +249,7 @@ export default {
       "differs": "尚不一致。列表会说明缺少什么以及接下来会怎样。",
       "undated": "{count, plural, other {有 # 行没有日期，列在各月份旁边。}}",
       "undatedMore": "超过 {count} 行没有日期。其中最新的列在各月份旁边。",
-      "cardsNotSent": "在 {app} 中售出的礼品卡不会发送：本月 {count} 张，共 {sum}。请手动记入账簿。",
+      "cardsNotSent": "在 {app} 中售出的礼品卡不会发送：{month} {count} 张，共 {sum}。请手动记入账簿。",
       "cardsEqual": "礼品卡相符：账簿中的欠款与卡内余额相同。",
       "cardsDiffer": "礼品卡与账簿还不相符：相差 {sum}，涉及 {apps}。请将礼品卡的历史记录与这些日期的条目进行比较。",
       "cardsNotAll": "礼品卡与已发送的内容相符。但 {apps} 在日期未发送期间售出或使用了礼品卡：{sum}，请手动记入账簿。"

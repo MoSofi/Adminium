@@ -148,7 +148,7 @@ for (const [dialect, available] of LEGS) {
       await shop.answer(`one-rate:${shop.place}`, 'yes');
       await shop.gear(`days:${shop.place}`, 'self');
       vi.setSystemTime(Date.parse('2026-03-02T15:00:00Z'));
-      expect(await notSent(shop)).toMatchObject([{ app: 'Counter', count: 1, sums: [{ currency: 'EUR', decimals: 2, total: 10_000 }], say: 'Cards sold in Counter are not sent: 1 this month, €100.00. Enter them in the books by hand.' }]);
+      expect(await notSent(shop)).toMatchObject([{ app: 'Counter', count: 1, sums: [{ currency: 'EUR', decimals: 2, total: 10_000 }], say: 'Cards sold in Counter are not sent: 1 in March 2026, €100.00. Enter them in the books by hand.' }]);
     });
 
     it('writes down what was left at the start, and one entry a day', async () => {
@@ -370,6 +370,21 @@ for (const [dialect, available] of LEGS) {
         expect([await mine(shop, counter), await mine(shop, counter, 'april')]).toEqual([right, right]);
       }), 240_000);
 
+    it('takes what the till names from both months in which the card moved', () =>
+      using('off', async (shop, counter) => {
+        const card = await counter.card();
+        await counter.move(card, 50, '2026-03-02T09:00:00.000Z', 'cash');
+        const paid = await ticket(shop, counter, card);
+        for (let day = Date.parse('2026-03-03'); day <= Date.parse('2026-03-31'); day += 86_400_000) await shop.at(`${new Date(day).toISOString().slice(0, 10)}T03:10:00Z`);
+        await counter.move(card, 6, '2026-03-31T12:00:00.000Z', 'app', 'seller:tickets');
+        for (const day of ['01', '02']) await shop.at(`2026-04-${day}T03:10:00Z`);
+        await shop.set('tickets', paid, { status: 'void' });
+        await counter.move(card, 4, '2026-04-02T12:00:00.000Z', 'app', 'seller:tickets');
+        await counter.move(card, -7, '2026-04-03T12:00:00.000Z', 'app', 'seller:tickets');
+        for (const day of ['03', '04', '05']) await shop.at(`2026-04-${day}T03:10:00Z`);
+        expect([await mine(shop, counter), await mine(shop, counter, 'april')]).toEqual([right, { equal: false, differ: ['cards-differ'], differs: -700 }]);
+      }), 240_000);
+
     it('is right again once somebody has seen to a row that is gone', () =>
       using('self', async (shop, counter) => {
         const card = await counter.card();
@@ -411,6 +426,27 @@ for (const [dialect, available] of LEGS) {
   });
 
   describe.skipIf(!available)(`gift cards of a version that says nothing to the books, on ${dialect}`, () => {
+    it('are said of the month before too, which is closed only now', async () => {
+      const { shop, counter } = await open(dialect, 'offers', false);
+      try {
+        await shop.answer(`one-rate:${shop.place}`, 'yes');
+        await shop.gear(`days:${shop.place}`, 'self');
+        const card = await counter.card();
+        // Before the first day of the books: theirs who kept them before.
+        await counter.move(card, 90, '2026-03-01T10:00:00.000Z', null);
+        await counter.move(card, 50, '2026-03-30T10:00:00.000Z', null);
+        for (let day = Date.parse('2026-03-03'); day <= Date.parse('2026-04-01'); day += 86_400_000) await shop.at(`${new Date(day).toISOString().slice(0, 10)}T12:00:00Z`);
+        const march = 'Cards sold in Counter are not sent: 1 in March 2026, €50.00. Enter them in the books by hand.';
+        expect((await notSent(shop)).map((one) => one.say)).toEqual([march]);
+        await counter.move(card, 20, '2026-04-01T11:00:00.000Z', null);
+        expect((await notSent(shop)).map((one) => one.say)).toEqual([march, 'Cards sold in Counter are not sent: 1 in April 2026, €20.00. Enter them in the books by hand.']);
+        await shop.at('2026-05-01T12:00:00Z');
+        expect((await notSent(shop)).map((one) => one.count)).toEqual([1]);
+      } finally {
+        await shop.close();
+      }
+    }, 240_000);
+
     it('are named with their count and sum, and cannot be switched on', async () => {
       const { shop, counter } = await open(dialect, 'offers', false);
       try {
@@ -420,7 +456,7 @@ for (const [dialect, available] of LEGS) {
         for (const amount of [50, 50, 50]) await counter.move(card, amount, '2026-03-02T05:00:00.000Z', null);
         await counter.move(card, -20, '2026-03-02T05:30:00.000Z', null, 'seller:tickets');
         await counter.move(card, 7, '2026-03-02T05:30:00.000Z', null, 'seller:tickets');
-        expect(await notSent(shop)).toMatchObject([{ count: 3, sums: [{ total: 15_000 }], say: 'Cards sold in Counter are not sent: 3 this month, €150.00. Enter them in the books by hand.' }]);
+        expect(await notSent(shop)).toMatchObject([{ count: 3, sums: [{ total: 15_000 }], say: 'Cards sold in Counter are not sent: 3 in March 2026, €150.00. Enter them in the books by hand.' }]);
         expect((await shop.s.send('owner', 'PUT', `/api/v1/books/company/${shop.channel.id}/switches/days:${counter.place}`, { gear: 'self' })).statusCode).toBeGreaterThanOrEqual(400);
       } finally {
         await shop.close();

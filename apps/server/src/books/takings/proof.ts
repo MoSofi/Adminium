@@ -44,19 +44,33 @@ interface OnCards {
 }
 /**
  * What was seen to, or is named elsewhere, takes from what differs on the day
- * it came up: the day of its row where that is known, else the first on which
- * so much differs that way. A month before that day has nothing to do with it.
+ * it came up: the day of its row where that is known; else the first on which
+ * just so much differs that way, or more; else one day after the other, until
+ * nothing is left of it. A month before those days has nothing to do with it.
  */
 class CardDays {
   readonly all: OnCards[] = [];
   add(key: string | null, day: string, amount: number): void {
     if (amount !== 0) this.all.push({ key, day, amount });
   }
-  take(key: string | null, amount: number, first: string, day: string | null = null): void {
+  /** Answers what it took, and from which days. */
+  take(key: string | null, amount: number, first: string, day: string | null = null): { day: string; amount: number }[] {
     const byDay = new Map<string, number>();
     if (day === null) for (const one of this.all) if (one.key === key) byDay.set(one.day, (byDay.get(one.day) ?? 0) + one.amount);
-    const found = day ?? [...byDay].filter(([, left]) => left * Math.sign(amount) >= Math.abs(amount)).map(([at]) => at).sort()[0];
-    this.add(key, found ?? first, -amount);
+    const sign = Math.sign(amount);
+    const same = [...byDay].filter(([, left]) => left * sign > 0).sort(([a], [b]) => (a < b ? -1 : 1));
+    const whole = day ?? (same.find(([, left]) => left === amount) ?? same.find(([, left]) => left * sign >= amount * sign))?.[0];
+    const took: { day: string; amount: number }[] = [];
+    let left = amount;
+    for (const [at, some] of whole === undefined ? same : [[whole, amount] as const]) {
+      if (left === 0) break;
+      const now = some * sign < left * sign ? some : left;
+      took.push({ day: at, amount: now });
+      left -= now;
+    }
+    if (left !== 0) took.push({ day: first, amount: left });
+    for (const one of took) this.add(key, one.day, -one.amount);
+    return took;
   }
   until(day: string, of: (key: string | null) => boolean = () => true): number {
     return this.all.reduce((sum, one) => sum + (one.day <= day && of(one.key) ? one.amount : 0), 0);
@@ -355,8 +369,7 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
         for (const { figures } of gone ? [mark] : (mark.parts ?? [])) {
           const on = onCards(figures as Figures);
           if (on === 0) continue;
-          line.take(key, on, eve, mark.tableName === place.cards!.ledger.id ? (dayOfRow.get(mark.rowKey) ?? null) : null);
-          byHand.add(key, line.all.at(-1)!.day, on);
+          for (const took of line.take(key, on, eve, mark.tableName === place.cards!.ledger.id ? (dayOfRow.get(mark.rowKey) ?? null) : null)) byHand.add(key, took.day, took.amount);
         }
       }
     }
@@ -371,8 +384,7 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
       for (const app of known.values()) {
         if (app.appKey === place.appKey || sinceOf(app) === null || (line.until(wanted, (key) => key === app.appKey) === 0 && line.until(last, (key) => key === app.appKey) === 0)) continue;
         for (const amount of await listedOf(channel, app, parts.flatMap((part) => (part.place === app.place ? (part.owner ?? []) : [])), last, answers, open)) {
-          line.take(app.appKey, amount, eve);
-          listed.add(app.appKey, line.all.at(-1)!.day, amount);
+          for (const took of line.take(app.appKey, amount, eve)) listed.add(app.appKey, took.day, took.amount);
         }
       }
     }

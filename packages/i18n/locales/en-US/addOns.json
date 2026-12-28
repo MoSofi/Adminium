@@ -239,7 +239,7 @@
       "differs": "Not equal yet. The lists say what is missing, and what comes next.",
       "undated": "{count, plural, one {One line has no date. It stands beside the months.} other {# lines have no date. They stand beside the months.}}",
       "undatedMore": "More than {count} lines have no date. The newest of them stand beside the months.",
-      "cardsNotSent": "Cards sold in {app} are not sent: {count} this month, {sum}. Enter them in the books by hand.",
+      "cardsNotSent": "Cards sold in {app} are not sent: {count} in {month}, {sum}. Enter them in the books by hand.",
       "cardsEqual": "The gift cards agree: the books owe as much on them as is left.",
       "cardsDiffer": "The gift cards and the books do not agree yet: {sum} differs, in {apps}. Compare the history of the cards with the entries of these days.",
       "cardsNotAll": "The gift cards agree with what was sent. But {apps} sold or used cards while its days were not sent: {sum} that you enter in the books by hand."

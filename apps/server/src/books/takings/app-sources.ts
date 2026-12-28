@@ -264,22 +264,27 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
           const { cards } = place;
           const clock = { timezone: place.timezone, ends };
           const to = dayAt(now(), clock);
-          const span = { from: `${to.slice(0, 8)}01`, to };
+          // The month before too: it is closed in the days after it.
+          const first = `${to.slice(0, 8)}01`;
+          const last = shiftDay(first, -1);
+          const months = [{ from: `${last.slice(0, 8)}01`, to: last }, { from: first, to }].flatMap((month) => (month.to < channel.startDay ? [] : [{ ...month, from: month.from < channel.startDay ? channel.startDay : month.from }]));
           const tables = createTables(meta, place, clock);
-          const rows = (await tables.within(cards.ledger, cards.at, span, [cards.amount, cards.card, cards.source, cards.way?.column])).filter((row) => {
-            const way = wayOfCard(place, row);
-            // Put right, or ended: no card was sold.
-            return way === 'unknown' || (typeof way === 'object' && way.is === 'money');
-          });
-          const tried = await sampleCards(place, tables, rows);
-          let [count, total] = [0, 0];
-          for (const row of rows) {
-            const amount = minorOf(row[cards.amount], currencyScale(place.currency));
-            if (amount <= 0 || tried.has(String(row[cards.card])) || (await tables.isSample(cards.ledger, row))) continue;
-            count += 1;
-            total += amount;
+          for (const span of months) {
+            const rows = (await tables.within(cards.ledger, cards.at, span, [cards.amount, cards.card, cards.source, cards.way?.column])).filter((row) => {
+              const way = wayOfCard(place, row);
+              // Put right, or ended: no card was sold.
+              return way === 'unknown' || (typeof way === 'object' && way.is === 'money');
+            });
+            const tried = await sampleCards(place, tables, rows);
+            let [count, total] = [0, 0];
+            for (const row of rows) {
+              const amount = minorOf(row[cards.amount], currencyScale(place.currency));
+              if (amount <= 0 || tried.has(String(row[cards.card])) || (await tables.isSample(cards.ledger, row))) continue;
+              count += 1;
+              total += amount;
+            }
+            if (count > 0) out.push({ place: place.place, app: place.appName, ...span, count, sums: [{ currency: place.currency, total }] });
           }
-          if (count > 0) out.push({ place: place.place, app: place.appName, ...span, count, sums: [{ currency: place.currency, total }] });
         } catch {
           // One that cannot be read now keeps the page from nobody. The collector tells of it where it lasts.
         }

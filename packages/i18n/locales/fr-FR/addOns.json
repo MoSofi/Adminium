@@ -239,7 +239,7 @@
       "differs": "Pas encore identique. Les listes disent ce qui manque et ce qui vient ensuite.",
       "undated": "{count, plural, one {Une ligne n’a pas de date. Elle se trouve à côté des mois.} other {# lignes n’ont pas de date. Elles se trouvent à côté des mois.}}",
       "undatedMore": "Plus de {count} lignes n’ont pas de date. Les plus récentes se trouvent à côté des mois.",
-      "cardsNotSent": "Les cartes vendues dans {app} ne sont pas envoyées : {count} ce mois-ci, {sum}. Saisissez-les à la main dans la comptabilité.",
+      "cardsNotSent": "Les cartes vendues dans {app} ne sont pas envoyées : {count} en {month}, {sum}. Saisissez-les à la main dans la comptabilité.",
       "cardsEqual": "Les cartes cadeaux concordent : la comptabilité doit autant que ce qu’il reste sur les cartes.",
       "cardsDiffer": "Les cartes cadeaux et la comptabilité ne concordent pas encore : {sum} d’écart, dans {apps}. Comparez l’historique des cartes avec les écritures de ces jours.",
       "cardsNotAll": "Les cartes cadeaux concordent avec ce qui a été envoyé. Mais {apps} a vendu ou utilisé des cartes pendant que ses journées n’étaient pas envoyées : {sum} à saisir à la main dans la comptabilité."

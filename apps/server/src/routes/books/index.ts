@@ -77,7 +77,7 @@ const stateReply = z.object({
       compared: z
         .object({ from: z.string(), to: z.string(), at: z.number(), equal: z.boolean(), say: z.string(), counts: z.object({ differ: z.number(), waiting: z.number(), apart: z.number(), tried: z.number(), open: z.number(), unentered: z.number(), seen: z.number(), undated: z.number() }) })
         .nullable(),
-      /** Gift cards sold on an add-on's own page this month that nobody sends, each with its sentence. Empty: there are none. */
+      /** Gift cards sold on an add-on's own page that nobody sends, this month and the month before: a line for each app and month, with its sentence. Empty: there are none. */
       cardsNotSent: z.array(z.object({ place: z.string(), app: z.string(), from: z.string(), to: z.string(), count: z.number(), sums: z.array(z.object({ currency: z.string(), decimals: z.number(), total: z.number() })), say: z.string() })),
       /** So many of `needs-you` are looked at again right now: what they waited for was seen to. */
       lookingAgain: z.number(),

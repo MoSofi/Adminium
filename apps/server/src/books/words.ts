@@ -100,7 +100,7 @@ export function booksWords(i18n: I18nInstance) {
     },
 
     /** Gift cards sold on an add-on's own page that nobody sends. */
-    cardsNotSent: (of: Pick<CardsNotSent, 'app' | 'count' | 'sums'>): string => say('proof', 'cardsNotSent', { app: of.app, count: of.count, sum: list(of.sums.map((one) => money(one.total, one.currency))) }),
+    cardsNotSent: (of: Pick<CardsNotSent, 'app' | 'from' | 'count' | 'sums'>): string => say('proof', 'cardsNotSent', { app: of.app, count: of.count, month: month(of.from.slice(0, 7)), sum: list(of.sums.map((one) => money(one.total, one.currency))) }),
 
     /** Why an entry is not in the books, as it was written down. Null: it is there. */
     entry(send: Pick<OutsideSend, 'state' | 'code' | 'part' | 'ref' | 'number' | 'reason'> & Partial<Pick<OutsideSend, 'blamed'>>): string | null {

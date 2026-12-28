@@ -249,7 +249,7 @@ export default {
       "differs": "Ikke ens endnu. Listerne siger, hvad der mangler, og hvad der så sker.",
       "undated": "{count, plural, one {En linje har ingen dato. Den står ved siden af månederne.} other {# linjer har ingen dato. De står ved siden af månederne.}}",
       "undatedMore": "Mere end {count} linjer har ingen dato. De nyeste af dem står ved siden af månederne.",
-      "cardsNotSent": "Gavekort solgt i {app} bliver ikke sendt: {count} i denne måned, {sum}. Indtast dem selv i regnskabet.",
+      "cardsNotSent": "Gavekort solgt i {app} bliver ikke sendt: {count} i {month}, {sum}. Indtast dem selv i regnskabet.",
       "cardsEqual": "Gavekortene stemmer: regnskabet skylder lige så meget på dem, som der er tilbage.",
       "cardsDiffer": "Gavekortene og regnskabet stemmer ikke endnu: {sum} i forskel, i {apps}. Sammenlign kortenes historik med posteringerne for disse dage.",
       "cardsNotAll": "Gavekortene stemmer med det, der er sendt. Men {apps} solgte eller brugte kort, mens dagene ikke blev sendt: {sum}, som du selv indtaster i regnskabet."

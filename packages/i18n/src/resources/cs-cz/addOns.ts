@@ -249,7 +249,7 @@ export default {
       "differs": "Zatím se neshoduje. Seznamy říkají, co chybí a co bude dál.",
       "undated": "{count, plural, one {Jeden řádek nemá datum. Stojí vedle měsíců.} few {# řádky nemají datum. Stojí vedle měsíců.} other {# řádků nemá datum. Stojí vedle měsíců.}}",
       "undatedMore": "Více než {count} řádků nemá datum. Nejnovější z nich stojí vedle měsíců.",
-      "cardsNotSent": "Karty prodané v {app} se neodesílají: {count} tento měsíc, {sum}. Zapište je do účetnictví ručně.",
+      "cardsNotSent": "Karty prodané v {app} se neodesílají: {count} za {month}, {sum}. Zapište je do účetnictví ručně.",
       "cardsEqual": "Dárkové karty souhlasí: účetnictví na nich dluží tolik, kolik na nich zbývá.",
       "cardsDiffer": "Dárkové karty a účetnictví se zatím neshodují: rozdíl {sum}, v {apps}. Porovnejte historii karet se záznamy z těchto dnů.",
       "cardsNotAll": "Dárkové karty souhlasí s tím, co bylo odesláno. V {apps} se ale karty prodávaly nebo používaly v době, kdy se dny neodesílaly: {sum}. Zapište to do účetnictví ručně."
