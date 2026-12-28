@@ -92,7 +92,7 @@ import {
   type LinkedHold,
   type StateWindow,
 } from './state-conditions.js';
-import { venueClock } from './venue-time.js';
+import { venueClock, venueDay } from './venue-time.js';
 import { ruleNow, type WriteClock } from './write-clock.js';
 import type { WriteOrigin } from './write-context.js';
 import { booleanOf, sameValue } from './write-values.js';
@@ -637,6 +637,17 @@ export function dayOf(value: unknown): string | null {
   }
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value).trim());
   return match?.[1] ?? null;
+}
+
+/**
+ * The day a column's value falls on at the venue: a moment's where the venue
+ * is, a date as itself. The two sides of a comparison are both read by it: a
+ * moment's day in UTC is another one for half the evening west of it.
+ */
+export function dayAtVenue(logicalType: string | undefined, value: unknown, zone: string): string | null {
+  if (logicalType !== 'timestamp' && logicalType !== 'timestamptz') return dayOf(value);
+  const at = instantOf(value);
+  return at === null ? null : venueDay(new Date(at), zone);
 }
 
 /**

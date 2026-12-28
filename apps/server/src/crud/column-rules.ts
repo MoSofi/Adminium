@@ -288,7 +288,8 @@ export interface ColumnFormula {
 /** One side of a date bound, resolved: the other date is this row's, or read through a foreign key. */
 export interface DateBoundSide {
   column: string;
-  through?: { via: string; table: string; key: string };
+  /** `type`: what the linked row's column is kept as. */
+  through?: { via: string; table: string; key: string; type?: LogicalType | undefined };
   /** Held only while the row, as the write leaves it, meets these. */
   when?: StateCondition[];
   /** The same day is out: always, or while the row meets these. */
@@ -962,7 +963,9 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
         const relation = target.view?.model?.relations.find(
           (r) => r.through === null && r.from.tableId === target.table.id && r.from.columns.length === 1 && r.from.columns[0] === side.via,
         );
-        return relation === undefined ? undefined : { column: side.column, through: { via: side.via, table: relation.to.tableId, key: relation.to.columns[0] as string }, ...extra };
+        if (relation === undefined) return undefined;
+        const type = target.view?.model?.tables.find((one) => one.id === relation.to.tableId)?.columns.find((one) => one.name === side.column)?.logicalType;
+        return { column: side.column, through: { via: side.via, table: relation.to.tableId, key: relation.to.columns[0] as string, ...(type === undefined ? {} : { type }) }, ...extra };
       };
       const after = column.bounds.notAfter;
       if (after === 'today') bound.notAfter = 'today';

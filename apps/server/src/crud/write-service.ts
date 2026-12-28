@@ -150,7 +150,7 @@ import { defaultOfColumn, fillFromElsewhere, fillLinksFromElsewhere, settingsRea
 import { attachInSave, inSaveOf, nothingInSave, type InSave } from './in-save.js';
 import { attachSeals, sealRows, sealsOf, type WriteSeals } from './seal.js';
 import { balanceSet, balancesTogether, maySettleApart, overBalances, roundedSql, settleBalancesOf, settleParents, settlesTogether } from './settle-many.js';
-import { attachExpect, attachGuard, createdBy, dayOf, deleteRefusal, expectOf, guardOf, guardedDelete, holdLinkedFirst, holdParentsFirst, instantOf, guardedInsert, guardedUpdate, movesParentsOnCreate, rowMoved, StateMoveRefused, supersedesOnCreate, tiedToStates, type ClearColumns, type EffectWriter, type EffectWritten, type GivingWriter, type StateGuard } from './states.js';
+import { attachExpect, attachGuard, createdBy, dayAtVenue, deleteRefusal, expectOf, guardOf, guardedDelete, holdLinkedFirst, holdParentsFirst, instantOf, guardedInsert, guardedUpdate, movesParentsOnCreate, rowMoved, StateMoveRefused, supersedesOnCreate, tiedToStates, type ClearColumns, type EffectWriter, type EffectWritten, type GivingWriter, type StateGuard } from './states.js';
 import { attachWindows, holds, statesReadClock, waitVias, type StateWindow } from './state-conditions.js';
 import { momentVias } from './moments.js';
 import { refuseUnbuiltTable, RuleNotBuiltError } from './unbuilt-rules.js';
@@ -2877,9 +2877,9 @@ function dayNumber(day: string | null): number | null {
  */
 function comparable(
   kind: DateBound['kind'],
-  column: string,
   value: unknown,
-  day: (column: string, value: unknown) => string | null,
+  /** A date's day, or a moment's where the venue is ({@link dayAtVenue}): the same for both sides. */
+  day: (value: unknown) => string | null,
   want?: 'day' | 'number' | 'clock',
 ): { kind: 'day' | 'number' | 'clock'; value: number } | null {
   if (kind === 'number') {
@@ -2890,7 +2890,7 @@ function comparable(
     const minutes = clockMinutes(value);
     return minutes === null ? null : { kind: 'clock', value: minutes };
   }
-  const days = dayNumber(day(column, value));
+  const days = dayNumber(day(value));
   return days === null ? null : { kind: 'day', value: days };
 }
 
@@ -3534,7 +3534,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     // A stamp of the venue's date: `today`, or `today` as one side's word of a `byOrigin` stamp (a client's approval day).
     const saysToday = (set: unknown): boolean =>
       set === 'today' || (typeof set === 'object' && set !== null && 'byOrigin' in set && Object.values((set as { byOrigin: Record<string, unknown> }).byOrigin).includes('today'));
-    const readsDay = (rules?.stamps ?? []).some((stamp) => saysToday(stamp.set)) || (rules?.bounds ?? []).some((bound) => bound.notAfter === 'today');
+    // …and a moment read as a day: a date kept on one side of it, or counted from it.
+    const moment = (type: string | undefined): boolean => type === 'timestamp' || type === 'timestamptz';
+    const typeOf = (column: string): string | undefined => target.table.columns.get(column)?.logicalType;
+    const boundsDay = (bound: DateBound): boolean =>
+      bound.notAfter === 'today' ||
+      (bound.kind === 'date' && [bound.notBefore, bound.notAfter].some((side) => typeof side === 'object' && (moment(typeOf(bound.column)) || moment(side.through === undefined ? typeOf(side.column) : side.through.type))));
+    const readsDay = (rules?.stamps ?? []).some((stamp) => saysToday(stamp.set)) || (rules?.bounds ?? []).some(boundsDay);
     // A move waiting for a time, a late or timed move, a stamp worked out from a moment: all read the venue's clock.
     const readsClock = statesReadClock(rules?.states, rules?.stamps) || (rules?.codeLookups?.length ?? 0) > 0;
     // A row that posts into a ledger: the add-on's code is told what day it is where the venue is (a batch's last day).
@@ -3578,13 +3584,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     };
     const row = { ...(stored ?? {}), ...values };
     const zone = (await zoneFor(rules, target)) ?? 'UTC';
-    const moment = (column: string) => ['timestamp', 'timestamptz'].includes(target.table.columns.get(column)?.logicalType ?? '');
-    /** A value's day on the venue's calendar: a moment where the venue is, a date as itself. */
-    const venueDay = (column: string, value: unknown): string | null => {
-      if (!moment(column)) return dayOf(value);
-      const at = instantOf(value);
-      return at === null ? null : venueClock(new Date(at), zone).day;
-    };
+    const typeOf = (column: string) => target.table.columns.get(column)?.logicalType;
     /** The other side's value: this row's, or the one the link points at, read through the write's own handle. */
     const otherValue = async (side: DateBoundSide): Promise<unknown> => {
       if (side.through === undefined) return row[side.column];
@@ -3617,7 +3617,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
       // Judged when the value is written, and when what it is bounded by changes (a payment moved to another invoice, a credit's kind).
       if (!sent(bound.column) && !sides(bound).some((side) => reads(side).some(sent))) continue;
-      const own = comparable(bound.kind, bound.column, value, venueDay);
+      const own = comparable(bound.kind, value, (v) => dayAtVenue(typeOf(bound.column), v, zone));
       if (own === null) continue;
       // Today is history's to say: an import brings in a payment as it came.
       if (bound.notAfter === 'today' && !history && own.kind === 'day' && own.value > dayNumber(venueClock(new Date(), zone).day)!) {
@@ -3631,7 +3631,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (!(side.when ?? []).every((condition) => holds(condition, row))) continue;
         const raw = await otherValue(side);
         if (raw === null || raw === undefined || raw === '') continue;
-        const other = comparable(bound.kind, side.column, raw, (_column, v) => dayOf(v), own.kind);
+        const other = comparable(bound.kind, raw, (v) => dayAtVenue(side.through === undefined ? typeOf(side.column) : side.through.type, v, zone), own.kind);
         if (other === null || other.kind !== own.kind) continue;
         const limit = other.kind === 'day' && side.days !== undefined ? other.value + side.days : other.value;
         const strict = side.strict === true || (Array.isArray(side.strict) && side.strict.every((condition) => holds(condition, row)));
