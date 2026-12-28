@@ -86,6 +86,8 @@ export interface AdjustKit {
   rolesOf: ((actor: WriteActor | null) => Promise<ReadonlySet<string> | 'any'>) | undefined;
   /** Whether a signed-in person may read a row, asked on the save's own handle. Absent: nobody may. */
   personReads: PersonReads | undefined;
+  /** Which rows of a refund table gave nothing back: the payment service never sent their money. Undefined where Adminium sends none for its rows. */
+  refundNotSent(target: Pick<WriteTarget, 'connectionId' | 'view' | 'table'>): Promise<((row: Row) => boolean) | undefined>;
 }
 
 /** What a user may take off by hand: the most their roles allow. `amount` null: no limit in money. */
@@ -1265,8 +1267,11 @@ export function createAdjuster(kit: AdjustKit) {
     if (order === undefined || order === null) return null;
     const table = view.table(rule.table);
     const pk = table.primaryKey[0] ?? 'id';
-    const all = (await trx.selectFrom(table.id as never).selectAll().where(sql.ref(rule.via), '=', order[adjust.key] as never).orderBy(sql.ref(pk)).limit(REFUND_ROWS_MAX + 1).execute()) as Row[];
-    if (all.length > REFUND_ROWS_MAX) throw tooLarge();
+    const every = (await trx.selectFrom(table.id as never).selectAll().where(sql.ref(rule.via), '=', order[adjust.key] as never).orderBy(sql.ref(pk)).limit(REFUND_ROWS_MAX + 1).execute()) as Row[];
+    if (every.length > REFUND_ROWS_MAX) throw tooLarge();
+    // A refund whose money never went gave nothing back, and nothing it named was returned: neither counts against the next one.
+    const notSent = await kit.refundNotSent({ ...target, table });
+    const all = notSent === undefined ? every : every.filter((row) => !notSent(row));
     // Only the rows this save made are decided. A refund already there is never decided again, moved to another order or payment, or
     // taken away: what was given back stands, and a mistake is set right by the host's own way (a refund of the refund, a void).
     const mine = new Set(input.made.filter((one) => one.table === table.id && String(one.row[rule.via] ?? '') === String(order[adjust.key])).map((one) => String(one.row[pk])));

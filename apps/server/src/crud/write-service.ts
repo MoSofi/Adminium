@@ -2751,9 +2751,10 @@ export interface PaymentRowRule {
    * A table where the app keeps refunds as rows: a row that sends money
    * back (`sendsMoney`, the mapping's `when`) is made only by someone who may
    * refund (`mayRefund`), so a cashier who may write the table cannot move
-   * money; it is checked before the write commits.
+   * money; it is checked before the write commits. `notSent`: Adminium's
+   * stamp says that its money never went, or came back.
    */
-  refund?: { sendsMoney: (row: Row) => boolean; mayRefund: (context: WriteContext) => Promise<boolean> } | undefined;
+  refund?: { notSent: (row: Row) => boolean; sendsMoney: (row: Row) => boolean; mayRefund: (context: WriteContext) => Promise<boolean> } | undefined;
   /**
    * An app that keeps recording a payment to some of its staff (`payments/record-right.ts`): whether the writer may make,
    * change or delete this row. `before` is null for a new one, `after` for one that goes.
@@ -5717,6 +5718,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     customerKey: opts.customerKey,
     rolesOf: opts.rolesOf,
     personReads: opts.personReads,
+    refundNotSent: async (target) => (await opts.paymentRows?.(target))?.refund?.notSent,
   });
 
   /*

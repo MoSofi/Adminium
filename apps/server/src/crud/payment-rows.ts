@@ -52,7 +52,7 @@ async function mayRefund(context: WriteContext, ownerApp: string | null): Promis
 function refundRule(rows: RefundRowsMapping, ownerApp: string | null): Pick<PaymentRowRule, 'engineOnly' | 'refund'> {
   return {
     engineOnly: [rows.providerRef, rows.state],
-    refund: { sendsMoney: (row) => rows.when.every((condition) => conditionHolds(condition, row)), mayRefund: (context) => mayRefund(context, ownerApp) },
+    refund: { notSent: (row) => row[rows.state] === 'not-sent', sendsMoney: (row) => rows.when.every((condition) => conditionHolds(condition, row)), mayRefund: (context) => mayRefund(context, ownerApp) },
   };
 }
 

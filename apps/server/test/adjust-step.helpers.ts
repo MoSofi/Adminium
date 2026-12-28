@@ -66,6 +66,7 @@ export function stepperOf(w: PriceWorld): Stepper {
     zone: async (target) => target.timezone ?? 'UTC',
     customerKey: keyOf,
     personReads: undefined,
+    refundNotSent: async () => undefined,
     rolesOf: async () => 'any',
   });
   const kit = kitFor(w.runtime);
