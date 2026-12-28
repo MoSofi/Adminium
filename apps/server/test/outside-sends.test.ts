@@ -489,6 +489,40 @@ for (const dialect of META_ENGINES) {
         expect(await w.of('2')).toMatchObject({ state: 'needs-you', code: 'void' });
         expect(looks.every((one) => one !== true)).toBe(true);
       });
+
+      it('with two servers at once, and answers that are lost, late or a refusal in any order', async () => {
+        let seed = 7;
+        const random = () => ((seed = (seed * 1_103_515_245 + 12_345) & 0x7fffffff) / 0x7fffffff);
+        for (let round = 0; round < 60; round += 1) {
+          const w = await start();
+          const looks: (boolean | undefined)[] = [];
+          const inner = w.demo.providerFor;
+          w.demo.providerFor = (subject) => {
+            const books = inner(subject);
+            return { ...books, find: (input) => (looks.push(input.afterPut), books.find(input)) };
+          };
+          w.app.set('invoice/1', invoice('INV-1'));
+          const answers: string[] = [];
+          for (let i = 0; i < 3; i += 1) {
+            const which = random();
+            const how = which < 0.35 ? 'lost' : which < 0.6 ? 'silent' : which < 0.75 ? 'RATE_LIMITED' : which < 0.85 ? 'NUMBER_TAKEN' : null;
+            if (how === null) continue;
+            answers.push(how);
+            w.next(how === 'lost' || how === 'silent' ? { how, saved: random() < 0.5 } : { how: 'refuse', error: accountingError(how) });
+          }
+          const servers = [w.server(), w.server()];
+          for (let i = 0; i < 8; i += 1) {
+            if (random() < 0.3) w.demo.next('find', { how: 'lost', saved: false });
+            w.pass(Math.floor(random() * 20) * MIN);
+            await Promise.all(servers.map((one) => one.runChannel(w.channel.id)));
+          }
+          const send = await w.of('1');
+          const about = JSON.stringify({ round, answers, looks, state: send.state, code: send.code, how: send.how });
+          expect(w.books().length, about).toBeLessThanOrEqual(1);
+          if (send.state === 'sent') expect(w.books(), about).toHaveLength(1);
+          if (send.how === 'found') expect(looks.at(-1), about).toBe(true);
+        }
+      }, 240_000);
     });
 
     it('a create that lands while nobody listens any more is found, though its key is long forgotten', async () => {
