@@ -20,7 +20,7 @@
  * Read from the effective model: an app's rule and an owner's count alike,
  * and a rule switched off still names its table.
  */
-import { rowInput, type AddOnManifest } from '@adminium/manifest';
+import { rowInput, type LedgerInputType, type AddOnManifest } from '@adminium/manifest';
 
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { outboundKey } from '../documents/compose.js';
@@ -34,8 +34,8 @@ export interface HostTable {
 type Mapping = string | { row: true } | { parent: string } | { setting: string } | { value: unknown };
 
 /** The declared input types of one action of one of the add-on's ledgers. */
-function inputsOf(manifest: AddOnManifest, ledger: string, action: string): Record<string, string> {
-  const ledgers = (manifest.addOn as { ledgers?: { id: string; actions?: Record<string, { inputs?: Record<string, string> }> }[] }).ledgers ?? [];
+function inputsOf(manifest: AddOnManifest, ledger: string, action: string): Record<string, LedgerInputType> {
+  const ledgers = (manifest.addOn as { ledgers?: { id: string; actions?: Record<string, { inputs?: Record<string, LedgerInputType> }> }[] }).ledgers ?? [];
   return ledgers.find((candidate) => candidate.id === ledger)?.actions?.[action]?.inputs ?? {};
 }
 
