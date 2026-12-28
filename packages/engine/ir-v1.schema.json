@@ -264,6 +264,9 @@
                   "type": "boolean",
                   "const": true
                 },
+                "hidden": {
+                  "type": "boolean"
+                },
                 "enumRef": {
                   "default": null,
                   "type": [
