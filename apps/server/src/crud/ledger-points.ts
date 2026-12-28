@@ -74,6 +74,9 @@ export function postingScope(rules: { postings?: readonly DeclaredPosting[]; asL
   return postings.length + asLine.length + linePostings.length === 0 ? null : { postings, asLine, linePostings };
 }
 
+/** Whether two values of a column are the same one, however each is written. */
+export type SameInRow = (column: string, a: unknown, b: unknown) => boolean;
+
 const filled = (value: unknown): boolean => value !== null && value !== undefined && value !== '';
 const among = (value: unknown, list: readonly unknown[]): boolean => list.some((candidate) => sameValue(value, candidate));
 
@@ -116,8 +119,12 @@ const byRule = (a: FiredPoint, b: FiredPoint): number =>
  * `ended`: the states a row ends in with what it posted standing (a leave
  * request that is over, `closed`): moved there from where its rule posts, a
  * change made in the same save is posted again, not only given back.
+ *
+ * `same`: whether two values of a column of the row are one, however each is
+ * written. The look before the lock reads what was sent, the save what the
+ * database made of it: both have to see the same change.
  */
-export function firedPoints(scope: PostingScope, before: Row | null, after: Row | null, action: 'create' | 'update' | 'delete', stateColumn?: string, ended: readonly string[] = []): FiredPoint[] {
+export function firedPoints(scope: PostingScope, before: Row | null, after: Row | null, action: 'create' | 'update' | 'delete', stateColumn?: string, ended: readonly string[] = [], same: SameInRow = (_column, a, b) => sameValue(a, b)): FiredPoint[] {
   if (action === 'delete' || after === null) return [];
   const out: FiredPoint[] = [];
   const phasesOf = (posting: DeclaredPosting, judged: (point: Point) => boolean, role: FiredPoint['role'], lines?: FiredPoint['lines']): void => {
@@ -128,7 +135,7 @@ export function firedPoints(scope: PostingScope, before: Row | null, after: Row 
     }
   };
   for (const posting of scope.postings) {
-    if (repostOn(posting, before, after, action)) out.push(...reposted(posting, before!, after, stateColumn, ended));
+    if (repostOn(posting, before, after, action, same)) out.push(...reposted(posting, before!, after, stateColumn, ended));
     else phasesOf(posting, () => true, 'source');
   }
   // A line answers for its own create and its `own` points; its parent for the rest.
@@ -138,9 +145,9 @@ export function firedPoints(scope: PostingScope, before: Row | null, after: Row 
 }
 
 /** Whether an update changes what a rule posted again on a change reads of its row. */
-function repostOn(posting: DeclaredPosting, before: Row | null, after: Row, action: 'create' | 'update' | 'delete'): boolean {
+function repostOn(posting: DeclaredPosting, before: Row | null, after: Row, action: 'create' | 'update' | 'delete', same: SameInRow): boolean {
   if (posting.onChange !== 'repost' || posting.via !== undefined || action !== 'update' || before === null) return false;
-  return frozenColumns(posting).row.some((column) => !sameValue(before[column], after[column]));
+  return frozenColumns(posting).row.some((column) => !same(column, before[column], after[column]));
 }
 
 /**

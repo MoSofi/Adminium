@@ -46,7 +46,7 @@ import type { Row } from './mask.js';
 import { couldBeKey } from './soft-links.js';
 import { holds } from './state-conditions.js';
 import type { WriteAction, WriteContext, WriteTarget } from './write-context.js';
-import { sameValue } from './write-values.js';
+import { sameInColumn, sameValue } from './write-values.js';
 
 /** What the guards made of one write: the refusal, or what the statement must still find in the stored row. */
 export interface ChangeGuardVerdict {
@@ -151,7 +151,7 @@ export async function judgeChangeGuards(rules: TableRules | null, action: WriteA
     if (!has(values, rule.column)) continue;
     const next = values[rule.column];
     // A new row's value is a change from nothing; a value sent back as the row holds it is no change.
-    if (action === 'create' ? empty(next) : sameValue(next, stored![rule.column])) continue;
+    if (action === 'create' ? empty(next) : sameInColumn(target.table.columns.get(rule.column), next, stored![rule.column])) continue;
     for (const guard of rule.guards) {
       if (guard.to !== undefined && !guard.to.some((value) => sameValue(value, next))) continue;
       const to = guard.to === undefined ? 'change' : `change to ${said(guard.to)}`;

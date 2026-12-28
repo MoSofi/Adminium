@@ -107,7 +107,7 @@ import {
 } from '../../crud/after-record-write.js';
 import { ruledBlocksOf } from '../../files/column-blocks.js';
 import type { FileReconciler } from '../../files/reconcile.js';
-import { normalizeWriteValue, sameValue } from '../../crud/write-values.js';
+import { dayText, normalizeWriteValue, sameInColumn, sameValue } from '../../crud/write-values.js';
 import { bookingDays, bookingSlots, kindMinutes } from '../../crud/booking-guard.js';
 import { capacityCounts } from '../../crud/capacity/counts.js';
 import { quoteNights, storedNights } from '../../crud/per-night.js';
@@ -720,8 +720,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       for (const [name, value] of Object.entries(seen)) {
         const column = ctx.view.column(ctx.table, name);
         ctx.readView.readableColumn(ctx.readTable, name, ctx.unmasked);
-        const normalized = value === null ? null : normalizeWriteValue(column, value);
-        if (!sameValue(normalized, before[name])) {
+        // (A day as the database spells one: a longer text of it is no value of its column on every engine.)
+        const normalized = value === null ? null : column.logicalType === 'date' ? (dayText(value) ?? value) : normalizeWriteValue(column, value);
+        if (!sameInColumn(column, normalized, before[name])) {
           throw new ConflictError('The row changed while you were changing it; look again.', 'ROW_CHANGED', { column: name, expected: value, retry: true });
         }
         expect[name] = normalized;

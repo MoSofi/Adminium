@@ -52,7 +52,7 @@ import { pausedRow } from './ledger-paused.js';
 import { openRounds, phaseDue, receiptsOfLine, receiptsOfSource, roundOf, roundRows, type Receipt, type RoundState } from './ledger-receipts.js';
 import type { Row } from './mask.js';
 import { instantOf, RecordLocked, StateMoveRefused } from './states.js';
-import { sameValue } from './write-values.js';
+import { sameInColumn, sameValue } from './write-values.js';
 import type { WriteClock } from './write-clock.js';
 import { madeByHand, type WriteContext, type WriteTarget } from './write-context.js';
 import { venueDay } from './venue-time.js';
@@ -603,6 +603,18 @@ const AUDITED: ReadonlySet<string> = new Set(['planner-failed', 'too-large', 'ad
 
 const callKey = (call: { posting: { id: string }; phase: string; role?: string; late?: boolean | undefined; repost?: string | undefined }): string =>
   `${call.posting.id}|${call.phase}|${call.role ?? 'source'}${call.late === true ? '|late' : ''}${call.repost === undefined ? '' : `|${call.repost}`}`;
+/**
+ * What a look before the lock foresaw, as the calls a save may run. A round
+ * it expected to give back or to post again covers the plain call of the same
+ * phase: it was named from the same row, and the save, which reads what the
+ * database made of a value (rounded to its column, cut to its second), may
+ * find nothing changed. Without that the save would start again and see the
+ * same thing each time. What the call then stands on is still checked.
+ */
+const foreseen = (calls: readonly PostingCall[]): Set<string> =>
+  new Set(calls.flatMap((call) => (call.repost === undefined ? [callKey(call)] : [callKey(call), callKey({ ...call, repost: undefined })])));
+/** Whether two values of a column of this table are one, however each is written. */
+const sameIn = (table: ResolvedTable) => (column: string, a: unknown, b: unknown): boolean => sameInColumn(table.columns.get(column), a, b);
 const isHolds = (error: unknown): boolean => error instanceof PostingRefusedError && (error.details as { reason?: unknown } | undefined)?.reason === 'add-on-holds';
 const NUMBER = /^-?\d+(\.\d+)?$/;
 /** Whether a value sent is the value stored: a number is the same number however many zeros it is written with. */
@@ -720,7 +732,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         ...scope.linePostings.filter((line) => line.posting.id === only.posting).map((line) => ({ posting: line.posting, phase: only.phase, role: 'parent' as const, lines: { child: line.child, via: line.via, parentKey: line.parentKey } })),
       ];
     } else {
-      fired = firedPoints(scope, input.before, input.after, input.action, input.rules?.states?.column, input.rules?.leave === undefined ? [] : LEAVE_ENDED);
+      fired = firedPoints(scope, input.before, input.after, input.action, input.rules?.states?.column, input.rules?.leave === undefined ? [] : LEAVE_ENDED, sameIn(target.table));
       // A line made later: the phases its parent's points fire are run for it when its siblings' round has reached them (judged on their receipts, under the locks).
       for (const posting of scope.asLine) {
         // …and so is one that joins its siblings by a change: moved under another parent, or no longer left out (un-voided).
@@ -1282,7 +1294,7 @@ export function createLedgerWriter(kit: LedgerKit) {
     const { target, context, clock } = env;
     const dry = env.dry === true;
     if (jobs.length === 0) return [];
-    const known = new Set((peeked?.calls ?? []).map(callKey));
+    const known = foreseen(peeked?.calls ?? []);
     // A line made later is looked for only under the locks: with nothing to run, nothing of it needs a name.
     if (!dry) for (const { call } of jobs) if (!known.has(callKey(call)) && call.late !== true) throw new LockMoved(`posting ${callKey(call)}`);
     const ledgers = kit.ledgers!;
@@ -2060,7 +2072,7 @@ export function createLedgerWriter(kit: LedgerKit) {
     const ledgers = kit.ledgers;
     if (scope === null || ledgers === undefined) return [];
     const { target } = input;
-    const crossed = firedPoints(scope, input.before, input.row, 'update', input.rules?.states?.column).some(
+    const crossed = firedPoints(scope, input.before, input.row, 'update', input.rules?.states?.column, [], sameIn(target.table)).some(
       // (Posted again where it stood already: no point is crossed.)
       (point) => point.phase === 'post' && point.role !== 'line' && !(point.repost === 'again' && postStands(point.posting, input.before, input.rules?.states?.column)),
     );
@@ -2101,7 +2113,7 @@ export function createLedgerWriter(kit: LedgerKit) {
     if (scope === null || ledgers === undefined) return;
     const { target, stood } = input;
     const moved = (columns: readonly string[]): string | undefined =>
-      input.action === 'delete' ? undefined : columns.find((column) => Object.prototype.hasOwnProperty.call(input.values ?? {}, column) && !unchanged(stood[column], input.values![column]));
+      input.action === 'delete' ? undefined : columns.find((column) => Object.prototype.hasOwnProperty.call(input.values ?? {}, column) && !sameIn(target.table)(column, stood[column], input.values![column]));
     const judge = async (posting: DeclaredPosting, owner: ResolvedTable, as: 'source' | 'line' | 'parent'): Promise<void> => {
       // A rule posted again on a change is told of it, by the save itself: its round is given back as it was and posted again.
       if (as === 'source' && input.action === 'update' && reposts(posting)) return;

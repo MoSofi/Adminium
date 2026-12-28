@@ -251,6 +251,32 @@ export function sameNumber(a: unknown, b: unknown, exact: boolean, places?: numb
   return x === y || (!exact && Number(a) === Number(b));
 }
 
+/** The calendar day a value of a `date` column says: a driver's local midnight, or a text's first ten characters; null when it says none. */
+export function dayText(value: unknown): string | null {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : `${pad(value.getFullYear(), 4)}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`;
+  return typeof value === 'string' ? (/^\s*(\d{4}-\d{2}-\d{2})/.exec(value)?.[1] ?? null) : null;
+}
+
+const NUMBER_COLUMNS: ReadonlySet<string> = new Set(['integer', 'bigint', 'decimal', 'float']);
+
+/**
+ * Whether two values of ONE column are the same, read as the column's type is
+ * and however each is written: a number by its value (`1.00` sent is the
+ * `1.0000` a driver answers), a calendar day by its day, anything else as
+ * {@link sameValue} reads it. What a sent value is compared with a stored one
+ * by, wherever another spelling must not count as a change. A column nobody
+ * knows is compared as `sameValue` does: in a text, "007" is not "7".
+ */
+export function sameInColumn(column: Pick<ResolvedColumn, 'logicalType'> | undefined, a: unknown, b: unknown): boolean {
+  const type = column?.logicalType;
+  if (type !== undefined && NUMBER_COLUMNS.has(type)) return sameNumber(a, b, type !== 'float' && typeof a === 'string' && typeof b === 'string');
+  if (type === 'date') {
+    const [x, y] = [dayText(a), dayText(b)];
+    if (x !== null && y !== null) return x === y;
+  }
+  return sameValue(a, b);
+}
+
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/;
 
 /** A date-time as epoch ms: with a zone as it says, without one on this server's clock (how SQLite keeps it). */

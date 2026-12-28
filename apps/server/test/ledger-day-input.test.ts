@@ -30,6 +30,8 @@ const AGAIN = { id: 'again', into: INTO, map: MAP, post: { on: { create: true } 
 const PLAIN = { id: 'plain', into: INTO, map: { ...MAP, on: 'day' }, post: { on: { create: true } } };
 /** A window: the moment itself, not its day. */
 const WINDOW = { id: 'window', into: INTO, map: { ...MAP, on: 'day', from: 'starts_at' }, post: { on: { create: true } }, reverse: { on: { column: 'status', in: ['off'] } }, onChange: 'repost' };
+/** What a number, a day and a moment earn: posted while the rule is on, and again when one of them changes. */
+const RATE = { id: 'rate', into: INTO, map: { account: 'account_id', quantity: 'per_unit', on: 'day', from: 'starts_at' }, post: { on: { column: 'status', in: ['on'] } }, reverse: { on: { column: 'status', in: ['off'] } }, onChange: 'repost' };
 const SPELLED = { id: 'spelled', into: INTO, map: { ...MAP, on: 'day', from: { value: '2026-05-01T08:00:00+02:00' } }, post: { on: { create: true } } };
 const FIXED = { id: 'fixed', into: INTO, map: { ...MAP, on: { value: '2026-03-01' } }, post: { on: { create: true } } };
 const WRITTEN = { id: 'written', into: INTO, map: { ...MAP, on: 'typed' }, post: { on: { create: true } } };
@@ -86,6 +88,7 @@ describe.each(LEGS)('a moment handed to an add-on as a day — %s', (dialect, av
         notes: { columns, postings: [WRITTEN] },
         windows: { columns, postings: [WINDOW] },
         spelled: { columns, postings: [SPELLED] },
+        rates: { columns: `${columns}, per_unit DECIMAL(12,4) NULL`, postings: [RATE] },
         people: { columns: 'name VARCHAR(40) NULL', postings: [] },
         sales: { columns: `person_id INT NULL, sold_at ${moment} NULL, total DECIMAL(12,2) NULL`, postings: [] },
         payments: { columns: `person_id INT NULL, paid_at ${moment} NULL, amount DECIMAL(12,2) NULL`, postings: [] },
@@ -161,6 +164,26 @@ describe.each(LEGS)('a moment handed to an add-on as a day — %s', (dialect, av
     expect(await changed('Europe/Berlin', 'classes', once.id, { status: 'on' })).toEqual([]);
     expect(await changed('Europe/Berlin', 'classes', once.id, { status: 'over' })).toEqual([]);
     expect(await w.receiptsOf('pay', once.id)).toEqual(['post:1:planned:1']);
+  });
+
+  it.skipIf(!available)('a whole form sent back in other spellings is no change: it switches on, off and on again, and is never told to try again', async () => {
+    const zone = 'Europe/Berlin';
+    // As the form keeps them, not as the database answers them: fewer places, a longer day (MySQL takes none), another offset.
+    const form = { per_unit: '1.00', day: dialect === 'mysql' ? '2026-03-01' : '2026-03-01T00:00:00.000Z', starts_at: '2026-03-01T10:00:00+01:00' };
+    const { id, said } = await made(zone, 'rates', { per_unit: '1', day: '2026-03-01', starts_at: '2026-03-01T09:00:00.000Z', status: 'off' });
+    expect(said).toEqual([]);
+    const told = '2026-03-01 string 2026-03-01T09:00:00.000Z';
+    for (const round of [1, 2]) {
+      expect(await changed(zone, 'rates', id, { ...form, status: 'on' }), `on, ${String(round)}`).toEqual([`post ${told}`]);
+      // Sent again while it is on: nothing was changed, so nothing is given back.
+      expect(await changed(zone, 'rates', id, { ...form, status: 'on' })).toEqual([]);
+      expect(await changed(zone, 'rates', id, { ...form, status: 'off' })).toEqual([`reverse ${told}`]);
+    }
+    // Finer than its column keeps: the database rounds it to what stands there (SQLite keeps it, and posts it).
+    expect(await changed(zone, 'rates', id, { per_unit: '1.00001', status: 'on' })).toEqual([`post ${told}`]);
+    if (dialect !== 'sqlite') expect(await changed(zone, 'rates', id, { per_unit: '0.99999' })).toEqual([]);
+    // A real change is given back and posted again.
+    expect(await changed(zone, 'rates', id, { per_unit: '2.00' })).toEqual([`reverse ${told}`, `post ${told}`]);
   });
 
   it.skipIf(!available)('a statement lists a sale and a payment on the day they fell on at the venue, and in that day\'s period', async () => {

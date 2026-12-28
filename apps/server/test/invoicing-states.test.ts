@@ -122,6 +122,8 @@ for (const [dialect, available] of LEGS) {
       // A form sending the row back as it is changes nothing and is not refused.
       const stored = await row('invoices', invoice['id']);
       await w.update('invoices', invoice['id'], { tax_rate: stored['tax_rate'], terms: stored['terms'] });
+      // …however its number is written.
+      await w.update('invoices', invoice['id'], { tax_rate: `${Number(stored['tax_rate']).toFixed(1)}00000` });
       await expect(w.update('invoice_lines', line['id'], { rate: '90' })).rejects.toMatchObject({ code: 'RECORD_LOCKED' });
       await expect(w.create('invoice_lines', { invoice_id: invoice['id'], qty: '1', rate: '5' })).rejects.toMatchObject({ code: 'RECORD_LOCKED' });
       await expect(w.remove('invoice_lines', line['id'])).rejects.toMatchObject({ code: 'RECORD_LOCKED' });

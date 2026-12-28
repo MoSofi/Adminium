@@ -95,7 +95,7 @@ import {
 import { venueClock, venueDay } from './venue-time.js';
 import { ruleNow, type WriteClock } from './write-clock.js';
 import type { WriteOrigin } from './write-context.js';
-import { booleanOf, sameValue } from './write-values.js';
+import { booleanOf, sameInColumn, sameValue } from './write-values.js';
 import { refuseBookedChange, refuseBookedCreate } from '../book/gate.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -1215,7 +1215,7 @@ export async function guardedUpdate(
             throw new StateUnchanged(`This ${table.name} row is ${state} already.`, { column: states.column, state, ...strictEcho(table, states, stored, state) });
           }
         }
-        const changed = Object.keys(values).filter((column) => !sameValue(values[column], stored[column]));
+        const changed = Object.keys(values).filter((column) => !sameInColumn(table.columns.get(column), values[column], stored[column]));
         if (changed.length === 0) continue;
         // A row's own link made again by a server action, and nothing else: no lock keeps that code.
         const renewal = guard?.renewing !== undefined && changed.every((column) => guard.renewing!.includes(column));

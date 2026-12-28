@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { bindWriteValue, booleanOf, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from '../src/crud/write-values.js';
+import { bindWriteValue, booleanOf, normalizeWriteValue, sameInColumn, sameNumber, sameValue, zonedWriteValue } from '../src/crud/write-values.js';
 import type { ResolvedColumn } from '../src/crud/identifiers.js';
 
 function column(logicalType: ResolvedColumn['logicalType']): ResolvedColumn {
@@ -227,5 +227,29 @@ describe('sameNumber — two number columns, however each is written', () => {
       expect(sameNumber(a, b, false), `${String(a)} and ${String(b)}`).toBe(false);
     }
     expect(sameNumber(null, undefined, true)).toBe(true);
+  });
+});
+
+describe('sameInColumn — two values of one column, read as its type is', () => {
+  it('a number by its value, and only in a column of numbers', () => {
+    expect(sameInColumn(column('decimal'), '1.0000', '1.00')).toBe(true);
+    expect(sameInColumn(column('decimal'), '0.0000', '0')).toBe(true);
+    expect(sameInColumn(column('decimal'), 0.1, '0.10')).toBe(true);
+    expect(sameInColumn(column('decimal'), '1.0000', '1.0001')).toBe(false);
+    expect(sameInColumn(column('decimal'), '9007199254740993', '9007199254740992')).toBe(false);
+    expect(sameInColumn(column('bigint'), 7n, '7')).toBe(true);
+    expect(sameInColumn(column('decimal'), '0.0000', null)).toBe(false);
+    expect(sameInColumn(column('decimal'), '0.0000', '')).toBe(false);
+    expect(sameInColumn(column('text'), '007', '7')).toBe(false);
+    expect(sameInColumn(undefined, '1.00', '1.0')).toBe(false);
+  });
+
+  it('a calendar day by its day, a moment by its instant', () => {
+    const day = new Date(2026, 8, 1);
+    for (const spelled of ['2026-09-01', '2026-09-01T00:00:00.000Z', '2026-09-01 00:00:00', new Date(2026, 8, 1)]) expect(sameInColumn(column('date'), day, spelled), String(spelled)).toBe(true);
+    expect(sameInColumn(column('date'), day, '2026-09-02')).toBe(false);
+    expect(sameInColumn(column('date'), day, null)).toBe(false);
+    expect(sameInColumn(column('timestamptz'), new Date('2030-06-15T01:00:00Z'), '2030-06-15T03:00:00+02:00')).toBe(true);
+    expect(sameInColumn(column('timestamptz'), new Date('2030-06-15T01:00:00Z'), '2030-06-15T01:00:01Z')).toBe(false);
   });
 });

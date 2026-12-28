@@ -133,6 +133,15 @@ describe.each(LEGS)('moves through the data routes — %s', (dialect, available)
     expect((await routes.patch('orders', order['id'], { values: { cancel_code: 'desk' }, seen: { cancel_code: 'phone' } })).statusCode).toBe(200);
   });
 
+  it.runIf(available)('takes a day the writer saw in any spelling of that day', async () => {
+    const room = await made('rooms', { number: `R${String((n += 1))}` });
+    const stay = await made('stays', { room_id: room['id'], arrive: '2026-08-10' });
+    const same = await routes.patch('stays', stay['id'], { values: { depart: '2026-08-12' }, seen: { arrive: '2026-08-10T00:00:00.000Z' } });
+    expect(same.statusCode, same.body).toBe(200);
+    const other = await routes.patch('stays', stay['id'], { values: { depart: '2026-08-13' }, seen: { arrive: '2026-08-11' } });
+    expect(other.json()).toMatchObject({ error: { code: 'ROW_CHANGED', details: { column: 'arrive' } } });
+  });
+
   it.runIf(available)("turns the room occupied with the stay, audited as the same person's change", async () => {
     const room = await made('rooms', { number: `R${String((n += 1))}` });
     const stay = await made('stays', { room_id: room['id'], arrive: '2026-08-10' });
