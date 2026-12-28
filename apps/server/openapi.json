@@ -151252,6 +151252,12 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "cardsWait": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         },
                         "required": [
@@ -151270,7 +151276,8 @@
                           "seen",
                           "real",
                           "whole",
-                          "cards"
+                          "cards",
+                          "cardsWait"
                         ],
                         "additionalProperties": false
                       }
@@ -153217,6 +153224,12 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "collective": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     }
                   },
                   "required": [
@@ -153564,6 +153577,46 @@
       }
     },
     "/api/v1/books/entries/{id}/real-sale": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/books/entries/{id}/collective-contact": {
       "post": {
         "parameters": [
           {
