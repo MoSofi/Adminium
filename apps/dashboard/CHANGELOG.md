@@ -16,6 +16,7 @@
 - 771432e: What waited for an account, an answer or a setting of the add-on that writes the files goes on as soon as somebody has filled it in, and not an hour later. Nothing goes that a switch holds back. Whoever may see the books reads whether the adviser has looked at the accounts, who said so and when. An add-on that writes the files is told which line an amount belongs to, and can say something about a file as a whole.
   
   The menu no longer says that no pages are shared with a role above the pages of an add-on that it does have.
+- When a page of an add-on gets a new address, a link to the old one leads on to it, with the rest of the address as it was. The first is the page of Invoices, which moves with its next version.
 - Updated dependencies [91a7f25]
 - Updated dependencies [5548c28]
 - Updated dependencies [f9b48ac]

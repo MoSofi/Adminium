@@ -42,6 +42,25 @@ for (const dialect of TEST_DIALECTS) {
       expect(listed[0]?.changes).toEqual({ before: { status: 'draft' }, after: { status: 'paid' } });
     });
 
+    it('reads the changes of some rows since a moment, oldest first', async () => {
+      const audit = auditRepo(meta());
+      const change = (key: number, at: number, changes: { before: Record<string, unknown> | null; after: Record<string, unknown> | null } | null, table = 'public.takings') =>
+        audit.append({ actorKind: 'user', actorLabel: 'Ava Reyes', category: 'data', action: 'record.update', connectionId: 'conn_since', entity: { connectionId: 'conn_since', table, pk: { id: key }, label: String(key) }, ...(changes === null ? {} : { changes }) }, at);
+      await change(1, T0, { before: { paid: 1 }, after: { paid: 2 } });
+      await change(1, T0 + 20, { before: { paid: 2 }, after: { paid: 3 } });
+      await change(2, T0 + 10, { before: null, after: { paid: 5 } });
+      await change(2, T0 + 30, null);
+      await change(3, T0 + 15, { before: { paid: 8 }, after: null });
+      await change(1, T0 + 15, { before: { paid: 0 }, after: { paid: 9 } }, 'public.others');
+      expect(await audit.changesSince('conn_since', 'public.takings', ['1', '2'], T0 + 10)).toEqual([
+        { entityId: '2', at: T0 + 10, before: null, after: { paid: 5 } },
+        { entityId: '1', at: T0 + 20, before: { paid: 2 }, after: { paid: 3 } },
+        { entityId: '2', at: T0 + 30, before: null, after: null },
+      ]);
+      expect(await audit.changesSince('conn_since', 'public.takings', [], T0)).toEqual([]);
+      expect(await audit.changesSince('conn_other', 'public.takings', ['1'], T0)).toEqual([]);
+    });
+
     it('denormalizes entity keys at append (30 WS-A): single, composite, and none', async () => {
       const audit = auditRepo(meta());
       const single = await audit.append(

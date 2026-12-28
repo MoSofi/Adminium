@@ -83,6 +83,7 @@ const RAW: unknown = [
       { tag: 'Fixed', text: 'Two pages can no longer be live at one address, whoever publishes, renames or changes many at once.' },
       { tag: 'Improved', text: 'If MySQL refuses a save because of its “binlog_format”, the message says which setting to change and where.' },
       { tag: 'Improved', text: 'The delete window names tables as people know them, and checking an app before an update is quicker on a large database.' },
+      { tag: 'Improved', text: 'Links and bookmarks to the page of Invoices keep working when its next version gives that page a new address.' },
     ],
   },
   {
