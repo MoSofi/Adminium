@@ -132,6 +132,10 @@ describe('LEDGER_READ_CHAIN — a read whose key comes from nowhere', () => {
     const rowRef = { inputs: { account: 'link', quantity: 'decimal', what: 'rowRef' } };
     expect(reads([ACCOUNTS, read('links', 'holds', 'input.what', 'account_id')], rowRef)).toContain('read it as "input.what.table" or "input.what.row"');
     expect(reads([ACCOUNTS, read('links', 'holds', 'input.what.row', 'account_id')], rowRef)).toBe('');
+    // One that may be left empty is read the same way.
+    const maybe = { inputs: { ...rowRef.inputs, what: 'rowRef?' } };
+    expect(reads([ACCOUNTS, read('links', 'holds', 'input.what', 'account_id')], maybe)).toContain('read it as "input.what.table" or "input.what.row"');
+    expect(reads([ACCOUNTS, read('links', 'holds', 'input.what.row', 'account_id')], maybe)).toBe('');
     expect(reads([ACCOUNTS, read('links', 'holds', 'input.account.row', 'account_id')])).toContain('"account" is link: read it as "input.account"');
     expect(reads([read('accounts', 'accounts', 'setting.default_account')])).toContain('this add-on declares no settings table');
   });

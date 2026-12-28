@@ -557,7 +557,7 @@ or Adminium on its behalf, said no. Nothing was saved. `details.reason` says why
 
 | `reason` | Said by | Also in `details` |
 |---|---|---|
-| `out-of-stock`, `expired`, `needs-batch` | the add-on, on a ledger of stock | `ledger`, `posting`, `line`?, `path`?, `left`?, `item`? |
+| `out-of-stock`, `expired`, `needs-batch`, `blocked` (Adminium 0.4.25: set apart, not to be used) | the add-on, on a ledger of stock | `ledger`, `posting`, `line`?, `path`?, `left`?, `item`? |
 | `not-valid`, `inactive`, `void`, `empty`, `used-up`, `over-limit`, `needs-customer`, `refund-over`, `not-allowed` | the add-on, on a ledger of value | the same |
 | `out-of-stock`, `over-limit` | the ledger's own cap or limit, when the add-on let the save through | `phase: "reverse"` when it was a give-back that would go below zero |
 | `too-many-tries` | Adminium, before the add-on is asked: too many wrong proofs of who somebody is, for that person or by that user | `ledger`, `posting`, `retryAfterSeconds` |

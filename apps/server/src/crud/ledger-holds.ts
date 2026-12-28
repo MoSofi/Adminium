@@ -74,7 +74,9 @@ export function heldBack(input: HeldBackInput): HeldBack {
  * The reads that find what an action takes from, back to the ones that start
  * at the row handed over (`input.what`, a `rowRef`): the add-on's own list of
  * which rows it keeps something for. Null when what is taken from is found
- * any other way, and nothing can be said without the add-on.
+ * any other way, and nothing can be said without the add-on. A row that need
+ * not be handed over (`rowRef?`) says nothing: without it something may be
+ * taken all the same.
  */
 export function listedBy(action: Pick<LedgerAction, 'inputs' | 'reads' | 'unavailable'>): string[] | null {
   const allow = action.unavailable?.allow;

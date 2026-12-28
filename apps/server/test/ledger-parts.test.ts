@@ -142,7 +142,7 @@ describe('the parts of a table that posts into a ledger', () => {
     expect(problem({ columns: { amount: 'visit_id' } })).toBe('"amount" is not an input of ledger-kit/units/use. Its inputs are account, quantity, note (optional).');
     expect(problem({ columns: { quantity: 'nope' } })).toContain('"nope" is not a column of tables/visit_supplies.json.');
     expect(problem({ document: { kind: 'add-on', addOn: {} } })).toContain('keeps no ledger an app\'s rows post into');
-    expect(inputsInWords({ inputs: { item: 'link', place: 'link?' } })).toBe('item, place (optional)');
+    expect(inputsInWords({ inputs: { item: 'link', place: 'link?', job: 'rowRef?' } })).toBe('item, place (optional), job (optional)');
   });
 
   it('a moment that is not one, a step the action has not, and a link that is not one are refused', () => {

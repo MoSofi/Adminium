@@ -119,6 +119,13 @@ describe.each(LEGS)('what a posting reads — %s', (dialect, available) => {
     // An empty link is an empty row: named as missing on its column.
     expect(mapInputs({ posting: { map: { what: 'account_id' } }, action: { inputs: { what: 'rowRef' } }, table: entries, tableRef: 'e', row: { ...line, account_id: null }, settings, linkRef }).missing).toEqual([{ input: 'what', column: 'account_id' }]);
 
+    // One that may be empty is handed empty: its link holds nothing, or no column is mapped. A column that holds something and is no link is still named.
+    const maybe = (map: Record<string, unknown>, row: Record<string, unknown>) => mapInputs({ posting: { map: map as never }, action: { inputs: { what: 'rowRef?' } }, table: entries, tableRef: 'e', row, settings, linkRef });
+    expect(maybe({ what: 'account_id' }, line)).toMatchObject({ inputs: { what: { table: 'ledger-kit:accounts', row: '2' } }, missing: [] });
+    expect(maybe({ what: 'account_id' }, { ...line, account_id: null })).toMatchObject({ inputs: { what: null }, missing: [] });
+    expect(maybe({}, line)).toMatchObject({ inputs: { what: null }, missing: [] });
+    expect(maybe({ what: 'note' }, line)).toMatchObject({ inputs: { what: null }, missing: [{ input: 'what', column: 'note' }] });
+
     // A needed input left empty is named with its column; an optional one is handed empty.
     const bare = (await linesOf(db, entries, 'account_id', 2))[1]!;
     const short = mapInputs({ posting: { map: { account: 'account_id', quantity: 'kind', note: 'note', gone: { parent: 'x' } } }, action: { inputs: { account: 'link', quantity: 'decimal', note: 'text?', gone: 'link', unmapped: 'link?' } }, table: entries, tableRef: 'e', row: { ...bare, kind: null }, settings });

@@ -901,6 +901,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // `crud/ledger-reads.ts` runs them, however many and however deep, within the same rows a call.
   'ledger.manyReads',
   'ledger.deepReads',
+  // …and `mapInputs` there hands an empty one over as empty.
+  'ledger.optionalRowInput',
   'roles.answersNote',
   'outbox.statusLinks',
   // …sent without it where nobody could open it.

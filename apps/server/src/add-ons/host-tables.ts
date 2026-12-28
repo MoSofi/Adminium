@@ -20,7 +20,7 @@
  * Read from the effective model: an app's rule and an owner's count alike,
  * and a rule switched off still names its table.
  */
-import type { AddOnManifest } from '@adminium/manifest';
+import { rowInput, type AddOnManifest } from '@adminium/manifest';
 
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { outboundKey } from '../documents/compose.js';
@@ -64,7 +64,7 @@ function handing(view: SnapshotView, addOnKey: string, manifest: AddOnManifest, 
       const parentAt = posting.via === undefined ? null : outboundKey(view, table, posting.via);
       const parent = parentAt === null ? null : resolved(parentAt.tableId);
       for (const [name, type] of Object.entries(inputsOf(manifest, posting.into.ledger, posting.into.action))) {
-        if (type !== 'rowRef') continue;
+        if (!rowInput(type)) continue;
         const mapping = (posting.map as Record<string, Mapping>)[name];
         if (mapping === undefined) continue;
         // The row itself is this table's; a link column names the table it points at.

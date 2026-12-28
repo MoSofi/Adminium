@@ -43,6 +43,8 @@ export function ledgerRefusalText(reason: unknown, details: { waiting?: unknown;
       return t('errors:POSTING_REASON.refund-over', 'This is more than was paid this way.');
     case 'not-allowed':
       return t('errors:POSTING_REASON.not-allowed', 'This is not allowed here.');
+    case 'blocked':
+      return t('errors:POSTING_REASON.blocked', 'This is blocked and cannot be used.');
     case 'mapped-changed':
       return t('errors:POSTING_REASON.mapped-changed', 'This row still holds something: put it back first, then change it.');
     case 'receipt-open':

@@ -16,7 +16,7 @@
  * text, a moment as the instant in UTC (`2026-05-01T06:00:00.000Z`), a yes/no
  * as a boolean.
  */
-import type { LedgerAction as ManifestAction, LedgerRead } from '@adminium/manifest';
+import { rowInput, type LedgerAction as ManifestAction, type LedgerRead } from '@adminium/manifest';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 
@@ -179,7 +179,9 @@ export interface MappedLine {
  * the row itself, a column of the `via` parent, a column of the add-on's
  * settings row, or a fixed value. An input that takes a ROW of any table
  * (`rowRef`) is the row itself, or the row a link column points at: the
- * link's table by its stored name, and the key the column holds. An optional
+ * link's table by its stored name, and the key the column holds. One that may
+ * be empty (`rowRef?`) is empty only where the link is: a column that holds
+ * something and is no link is named in `missing` all the same. An optional
  * input left empty is handed empty; a needed one left empty is named in `missing`, and the caller
  * refuses the save on that column. An input that takes a day is handed the
  * day at the venue (`timezone`), whatever the column keeps; one that takes a
@@ -227,7 +229,7 @@ export function mapInputs(input: {
     const mapping = posting.map[name];
     const found = mapping === undefined ? { value: null, column: null } : read(mapping);
     let value: LineInputs[string];
-    if (type === 'rowRef') {
+    if (rowInput(type)) {
       // The row itself; or the row a link points at, named by the link's table and the key the column holds.
       if (found.value !== null && typeof found.value === 'object') value = found.value;
       else value = found.value !== null && typeof found.pointsAt === 'string' ? { table: found.pointsAt, row: String(found.value) } : null;
@@ -244,7 +246,8 @@ export function mapInputs(input: {
       value = asInput(type, found.value);
     }
     inputs[name] = value;
-    if (value === null && !optional(type)) missing.push({ input: name, column: found.column });
+    const unread = rowInput(type) && value === null && found.value !== null;
+    if ((value === null && !optional(type)) || unread) missing.push({ input: name, column: found.column });
   }
   const multipliers: Record<string, number> = {};
   for (const [name, mapping] of Object.entries(posting.multipliers ?? {})) {

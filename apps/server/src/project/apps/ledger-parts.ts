@@ -16,7 +16,7 @@
  *
  * Pure: no I/O. The caller reads the files and writes them.
  */
-import { linkInputTable, optionalInput, postingPointSchema, type Ledger, type LedgerAction, type Posting, type PostingPoint } from '@adminium/manifest';
+import { linkInputTable, optionalInput, rowInput, postingPointSchema, type Ledger, type LedgerAction, type Posting, type PostingPoint } from '@adminium/manifest';
 
 type Json = Record<string, unknown>;
 
@@ -46,7 +46,7 @@ export function hostActions(document: unknown, ledger: Ledger): string[] {
     ((document as { addOn?: { words?: { ledger?: unknown; action?: unknown }[] } } | null)?.addOn?.words ?? []).flatMap((words) => (words.ledger === ledger.id && typeof words.action === 'string' ? [words.action] : [])),
   );
   const all = Object.keys(ledger.actions);
-  const host = all.filter((name) => asked.has(name) || Object.values(ledger.actions[name]!.inputs).includes('rowRef'));
+  const host = all.filter((name) => asked.has(name) || Object.values(ledger.actions[name]!.inputs).some(rowInput));
   return host.length === 0 ? all : host;
 }
 
@@ -234,7 +234,7 @@ export function ledgerParts(input: LedgerPartsInput): LedgerPartsResult {
     const named = given[name];
     // An input the app did not name: needed ones are given a column; optional ones are left to the add-on.
     if (named === undefined && optionalInput(type) && !decided.has(name)) continue;
-    if (type === 'rowRef') {
+    if (rowInput(type)) {
       // The row itself, or the row a link of it points at (an order line's dish).
       if (named === undefined) {
         map[name] = { row: true };

@@ -29079,6 +29079,10 @@
     "status": "mt",
     "srcHash": "2eee17ed752a"
   },
+  "errors.POSTING_REASON.blocked": {
+    "status": "mt",
+    "srcHash": "92b2faf94c0b"
+  },
   "errors.POSTING_REASON.card-pays-card": {
     "status": "mt",
     "srcHash": "470a9bae9050"

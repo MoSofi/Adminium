@@ -59,6 +59,7 @@ export default {
     "needs-customer": "需要地址已確認的客戶。",
     "refund-over": "超過了以此方式支付的金額。",
     "not-allowed": "此處不允許這樣做。",
+    "blocked": "此項已被鎖定，無法使用。",
     "mapped-changed": "此列仍佔用著內容：請先歸還，再修改。",
     "receipt-open": "此項仍佔用著內容：請先歸還。",
     "one-at-a-time": "這些列需逐列儲存。",

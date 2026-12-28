@@ -897,6 +897,7 @@ export {
   ledgersSchema,
   linkInputTable,
   optionalInput,
+  rowInput,
   postingFitIssues,
   postingMapAt,
   postingReads,

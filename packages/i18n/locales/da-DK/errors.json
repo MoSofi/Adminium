@@ -49,6 +49,7 @@
     "needs-customer": "Dette kræver en kunde med bekræftet adresse.",
     "refund-over": "Dette er mere, end der blev betalt på denne måde.",
     "not-allowed": "Dette er ikke tilladt her.",
+    "blocked": "Dette er spærret og kan ikke bruges.",
     "mapped-changed": "Denne række holder stadig noget: Læg det tilbage først, og ret den derefter.",
     "receipt-open": "Dette holder stadig noget: Læg det tilbage først.",
     "one-at-a-time": "Disse rækker gemmes én ad gangen.",

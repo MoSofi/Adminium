@@ -59,6 +59,7 @@ export default {
     "needs-customer": "K tomu je potřeba zákazník s potvrzenou adresou.",
     "refund-over": "To je víc, než bylo tímto způsobem zaplaceno.",
     "not-allowed": "Toto zde není povoleno.",
+    "blocked": "Toto je zablokováno a nelze to použít.",
     "mapped-changed": "Tento řádek stále něco drží: nejdřív to vraťte, potom jej změňte.",
     "receipt-open": "Toto stále něco drží: nejdřív to vraťte.",
     "one-at-a-time": "Tyto řádky se ukládají po jednom.",

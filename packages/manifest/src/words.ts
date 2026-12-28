@@ -1226,6 +1226,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // More than six reads an action of a ledger, and a chain of four (LEDGER_READS_FLOOR).
   'ledger.manyReads',
   'ledger.deepReads',
+  // An input that takes a row of any table and may be left empty (LEDGER_READS_FLOOR).
+  'ledger.optionalRowInput',
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
@@ -1840,6 +1842,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'column.validation.not': REFUSED_RANGE_FLOOR,
   'ledger.manyReads': LEDGER_READS_FLOOR,
   'ledger.deepReads': LEDGER_READS_FLOOR,
+  'ledger.optionalRowInput': LEDGER_READS_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
@@ -1979,6 +1982,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(action) && isDoc(action['unavailable']) && isDoc(action['unavailable']['allow']) && action['unavailable']['allow']['unless'] !== undefined) out.push({ word: 'ledger.unavailable.unless', path: `addOn.ledgers.${String(l)}.actions.${name}.unavailable.allow.unless` });
         if (isDoc(action) && list(action['reads']).length > 6) out.push({ word: 'ledger.manyReads', path: `addOn.ledgers.${String(l)}.actions.${name}.reads` });
         if (isDoc(action) && readsDeep(list(action['reads'])) > 3) out.push({ word: 'ledger.deepReads', path: `addOn.ledgers.${String(l)}.actions.${name}.reads` });
+        if (isDoc(action) && isDoc(action['inputs']) && Object.values(action['inputs']).includes('rowRef?')) out.push({ word: 'ledger.optionalRowInput', path: `addOn.ledgers.${String(l)}.actions.${name}.inputs` });
         if (isDoc(action) && action['settledFirst'] !== undefined) out.push({ word: 'ledger.settledFirst', path: `addOn.ledgers.${String(l)}.actions.${name}.settledFirst` });
         if (isDoc(action) && action['tells'] !== undefined) out.push({ word: 'ledger.tells', path: `addOn.ledgers.${String(l)}.actions.${name}.tells` });
       }

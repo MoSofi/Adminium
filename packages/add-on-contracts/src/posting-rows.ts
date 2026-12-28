@@ -45,11 +45,12 @@ export const POSTING_REASONS = [
   'needs-batch',
   'refund-over',
   'not-allowed',
+  'blocked',
 ] as const;
 export type PostingReason = (typeof POSTING_REASONS)[number];
 
 /** What a provider tells staff about a line without refusing it. */
-export const POSTING_NOTES = ['not-linked', 'short', 'batch-unknown', 'to-check', 'cost-to-check', 'no-supplier'] as const;
+export const POSTING_NOTES = ['not-linked', 'short', 'batch-unknown', 'to-check', 'cost-to-check', 'no-supplier', 'blocked'] as const;
 export type PostingNote = (typeof POSTING_NOTES)[number];
 
 /** One use a price question recorded, handed to the posting that records uses. */

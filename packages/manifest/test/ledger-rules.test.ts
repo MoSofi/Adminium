@@ -88,6 +88,16 @@ describe('a ledger declaration', () => {
     expect([WORD_FLOORS['ledger.manyReads'], WORD_FLOORS['ledger.deepReads']]).toEqual([LEDGER_READS_FLOOR, LEDGER_READS_FLOOR]);
   });
 
+  it('a row that may be left empty only from the release that hands it over, and a posting may leave it out', () => {
+    const use = { ...LEDGER.actions.use, inputs: { ...LEDGER.actions.use.inputs, job: 'rowRef?' } };
+    const asked = (inputs: unknown) => installFloorWords(kit({ ledger: { actions: { use: { ...LEDGER.actions.use, inputs } } } })).filter((one) => one.word === 'ledger.optionalRowInput');
+    expect(asked(use.inputs)).toEqual([{ word: 'ledger.optionalRowInput', path: 'addOn.ledgers.0.actions.use.inputs' }]);
+    expect(asked({ ...use.inputs, job: 'rowRef' })).toEqual([]);
+    expect(WORD_FLOORS['ledger.optionalRowInput']).toBe(LEDGER_READS_FLOOR);
+    const read = (from: string) => ledgersSchema.safeParse([{ ...LEDGER, actions: { use: { ...use, reads: [...LEDGER.actions.use.reads, { as: 'held', table: 'accounts', by: [{ column: 'id', from }] }] } } }]).success;
+    expect(read('input.job.row')).toBe(true);
+  });
+
   it('an action reads at most ten times, by known sources, and never deletes', () => {
     const action = LEDGER.actions.use;
     const withReads = (reads: unknown[]) => ledgersSchema.safeParse([{ ...LEDGER, actions: { use: { ...action, reads } } }]).success;

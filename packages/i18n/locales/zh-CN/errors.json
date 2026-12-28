@@ -49,6 +49,7 @@
     "needs-customer": "需要地址已确认的客户。",
     "refund-over": "超过了以此方式支付的金额。",
     "not-allowed": "此处不允许这样做。",
+    "blocked": "此项已被锁定，无法使用。",
     "mapped-changed": "此行仍占用着内容：请先归还，再修改。",
     "receipt-open": "此项仍占用着内容：请先归还。",
     "one-at-a-time": "这些行需逐行保存。",

@@ -22,6 +22,7 @@ export default {
     "needs-customer": "This needs a customer whose address is confirmed.",
     "refund-over": "This is more than was paid this way.",
     "not-allowed": "This is not allowed here.",
+    "blocked": "This is blocked and cannot be used.",
     "mapped-changed": "This row still holds something: put it back first, then change it.",
     "receipt-open": "This still holds something: put it back first.",
     "one-at-a-time": "These rows are saved one at a time.",

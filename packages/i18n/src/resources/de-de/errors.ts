@@ -59,6 +59,7 @@ export default {
     "needs-customer": "Dafür wird ein Kunde mit bestätigter Adresse benötigt.",
     "refund-over": "Das ist mehr, als auf diesem Weg bezahlt wurde.",
     "not-allowed": "Das ist hier nicht erlaubt.",
+    "blocked": "Das ist gesperrt und kann nicht verwendet werden.",
     "mapped-changed": "Diese Zeile hält noch etwas fest: Geben Sie es zuerst zurück und ändern Sie sie dann.",
     "receipt-open": "Hier wird noch etwas festgehalten: Geben Sie es zuerst zurück.",
     "one-at-a-time": "Diese Zeilen werden einzeln gespeichert.",
