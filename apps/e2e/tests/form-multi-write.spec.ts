@@ -101,11 +101,13 @@ test('a line-items field writes its rows with the parent, and Undo takes them ba
     await form.getByLabel(/^Order Id/).fill('30211');
     await form.getByLabel(/^Ship Name/).fill('Two lines');
     for (const [index, line] of [
-      { product: '1', qty: '3', unit: '10.00' },
-      { product: '2', qty: '1', unit: '5.50' },
+      { product: 'Chai', qty: '3', unit: '10.00' },
+      { product: 'Chang', qty: '1', unit: '5.50' },
     ].entries()) {
       await form.getByTestId('child-add').click();
-      await form.getByLabel(`Product Id ${String(index + 1)}`).fill(line.product);
+      // A line's product is chosen by its name, as in the form's own fields; its key is what is saved.
+      await form.getByRole('combobox', { name: `Product Id ${String(index + 1)}` }).fill(line.product);
+      await page.getByRole('option', { name: line.product }).first().click();
       await form.getByLabel(`Quantity ${String(index + 1)}`).fill(line.qty);
       await form.getByLabel(`Unit Price ${String(index + 1)}`).fill(line.unit);
       await form.getByLabel(`Discount ${String(index + 1)}`).fill('0');
@@ -124,6 +126,7 @@ test('a line-items field writes its rows with the parent, and Undo takes them ba
     expect(written).toHaveLength(2);
     // The foreign key was never in the form and is on every row.
     expect(written.every((row) => String(row['order_id']) === '30211')).toBe(true);
+    expect(written.map((row) => Number(row['product_id'])).sort()).toEqual([1, 2]);
 
     await page.getByRole('button', { name: /^Undo$/ }).click();
     await expect

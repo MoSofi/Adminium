@@ -168,7 +168,8 @@ describe.each(LEGS)('a row staff make finds its new person — %s', (dialect, av
     expect((await create(admin, orders, { email: 'lena@example.com', name: 'Lena', client_key: 'taken-key-1' })).statusCode).toBe(201);
     const refused = await create(admin, orders, { email: 'second.try@example.com', name: 'Second Try', client_key: 'taken-key-1' });
     expect(refused.statusCode, refused.body).toBeGreaterThanOrEqual(400);
-    expect(await people()).toEqual(before);
+    // Taken back right after the answer, not before it.
+    await vi.waitFor(async () => expect(await people()).toEqual(before));
     const again = await create(admin, orders, { email: 'second.try@example.com', name: 'Second Try', client_key: 'own-key-1' });
     expect(again.statusCode, again.body).toBe(201);
     const made = (await people()).at(-1)!;
