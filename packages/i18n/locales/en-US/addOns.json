@@ -196,7 +196,8 @@
       "byHand": "You entered it in the books by hand, and it was changed here since. Compare the two, and then say here again that you have seen to it.",
       "realSale": "Only a test payment was made for it. It is in the books because somebody said that it was a real sale.",
       "noWay": "This gift card entry does not say how it was paid, so it was not sent. Enter it in the books by hand, and then say here that you have seen to it.",
-      "notEntered": "Not all of its money was entered in the app. That part of the sale is not in the books, as you said it should be."
+      "notEntered": "Not all of its money was entered in the app. That part of the sale is not in the books, as you said it should be.",
+      "cardsDiffer": "What is left on the gift cards is not what the books owe on them, and no other line here says why. Compare the history of the cards with the entries of these days, enter the difference by hand, and then say here that you have seen to it."
     },
     "leftOut": {
       "gone": "It was taken back in the app before it went. There is nothing to do.",
@@ -240,7 +241,8 @@
       "undatedMore": "More than {count} lines have no date. The newest of them stand beside the months.",
       "cardsNotSent": "Cards sold in {app} are not sent: {count} this month, {sum}. Enter them in the books by hand.",
       "cardsEqual": "The gift cards agree: the books owe as much on them as is left.",
-      "cardsDiffer": "The gift cards and the books do not agree yet: {sum} differs, in {apps}. Compare the history of the cards with the entries of these days."
+      "cardsDiffer": "The gift cards and the books do not agree yet: {sum} differs, in {apps}. Compare the history of the cards with the entries of these days.",
+      "cardsNotAll": "The gift cards agree with what was sent. But {apps} sold or used cards while its days were not sent: {sum} that you enter in the books by hand."
     }
   },
   "dataKit": {

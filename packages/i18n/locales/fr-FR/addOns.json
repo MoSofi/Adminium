@@ -196,7 +196,8 @@
       "byHand": "Vous l’avez saisi à la main dans la comptabilité, et cela a été modifié ici depuis. Comparez les deux, puis indiquez à nouveau ici que c’est réglé.",
       "realSale": "Il n’y a eu qu’un paiement de test. C’est dans la comptabilité parce que quelqu’un a dit que c’était une vraie vente.",
       "noWay": "Cette écriture de carte cadeau n’indique pas comment elle a été payée. Elle n’a donc pas été envoyée. Saisissez-la à la main dans la comptabilité, puis confirmez ici que vous vous en êtes occupé.",
-      "notEntered": "Tout l’argent de cette vente n’a pas été saisi dans l’application. Cette partie de la vente n’est pas dans la comptabilité, comme vous l’avez choisi."
+      "notEntered": "Tout l’argent de cette vente n’a pas été saisi dans l’application. Cette partie de la vente n’est pas dans la comptabilité, comme vous l’avez choisi.",
+      "cardsDiffer": "Ce qu’il reste sur les cartes cadeaux n’est pas ce que la comptabilité doit, et aucune autre ligne ici ne dit pourquoi. Comparez l’historique des cartes avec les écritures de ces jours, saisissez l’écart à la main, puis confirmez ici que vous vous en êtes occupé."
     },
     "leftOut": {
       "gone": "Cela a été annulé dans l’application avant l’envoi. Il n’y a rien à faire.",
@@ -240,7 +241,8 @@
       "undatedMore": "Plus de {count} lignes n’ont pas de date. Les plus récentes se trouvent à côté des mois.",
       "cardsNotSent": "Les cartes vendues dans {app} ne sont pas envoyées : {count} ce mois-ci, {sum}. Saisissez-les à la main dans la comptabilité.",
       "cardsEqual": "Les cartes cadeaux concordent : la comptabilité doit autant que ce qu’il reste sur les cartes.",
-      "cardsDiffer": "Les cartes cadeaux et la comptabilité ne concordent pas encore : {sum} d’écart, dans {apps}. Comparez l’historique des cartes avec les écritures de ces jours."
+      "cardsDiffer": "Les cartes cadeaux et la comptabilité ne concordent pas encore : {sum} d’écart, dans {apps}. Comparez l’historique des cartes avec les écritures de ces jours.",
+      "cardsNotAll": "Les cartes cadeaux concordent avec ce qui a été envoyé. Mais {apps} a vendu ou utilisé des cartes pendant que ses journées n’étaient pas envoyées : {sum} à saisir à la main dans la comptabilité."
     }
   },
   "dataKit": {

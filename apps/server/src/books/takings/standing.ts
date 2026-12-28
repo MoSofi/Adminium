@@ -63,7 +63,7 @@ export const CLOSED: ReadonlySet<string> = new Set(['approved', 'looking', 'putt
 type Where = Pick<BookedPart, 'state' | 'code' | 'source'>;
 export const isTrial = (part: Pick<Where, 'state' | 'code'>): boolean => part.state === 'left-out' && part.code === ONLY_TRIED;
 const isGone = (part: Pick<Where, 'state' | 'code'>): boolean => part.state === 'left-out' && part.code === 'gone';
-const isDead = (part: Pick<Where, 'state' | 'code'>): boolean => isTrial(part) || isGone(part);
+export const isDead = (part: Pick<Where, 'state' | 'code'>): boolean => isTrial(part) || isGone(part);
 /**
  * An order somebody took out of its day and that has not gone by itself:
  * nothing of it goes on any day meanwhile. One that has nothing left on that

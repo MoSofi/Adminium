@@ -166,7 +166,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
     async proof(channel, span, only) {
       const [answers, on] = [await answersOf(channel), await rulesOn(channel)];
       const rules = new Map((await store.rules(channel.id)).map((one) => [one.rule, one]));
-      const apps = (await places.names()).map(({ place, appKey, appName, connectionId }): CardsApp => ({ place, appKey, appName, connectionId, since: on.has(`days:${place}`) ? rules.get(`days:${place}`)!.sinceDay : null }));
+      const apps = (await places.names()).map(({ place, appKey, appName, connectionId }): CardsApp => ({ place, appKey, appName, connectionId, since: on.has(`days:${place}`) ? rules.get(`days:${place}`)!.sinceDay : null, doneTo: rules.get(`days:${place}`)?.doneTo ?? null }));
       return each(async (place) => [
         ...(hasDays(place) && on.has(`days:${place.place}`) ? [await daysProof.proof(channel, place, span, answers, apps, only)] : []),
         ...(place.invoices !== null && on.has('invoices') ? [await invoices.proof(channel, place, span, answers, only)] : []),

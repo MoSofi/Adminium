@@ -91,9 +91,13 @@ export function booksWords(i18n: I18nInstance) {
       return of.undated === 0 ? first : `${first} ${say('proof', of.more ? 'undatedMore' : 'undated', { count: of.undated })}`;
     },
 
-    /** Whether what is left on the gift cards is what the books owe on them. */
-    cards: (of: Pick<BooksCardsProof, 'apps' | 'differs'>, currency: string): string =>
-      of.differs === 0 ? say('proof', 'cardsEqual') : say('proof', 'cardsDiffer', { sum: money(of.differs, currency), apps: list(of.apps.filter((one) => one.on && one.differs !== 0).map((one) => one.app)) }),
+    /** Whether what is left on the gift cards is what the books owe on them. `place`: whose cards they are. */
+    cards(of: Pick<BooksCardsProof, 'apps' | 'byHand' | 'differs' | 'notSent'>, currency: string, place: string): string {
+      const named = (key: 'differs' | 'notSent'): string => list(of.apps.filter((one) => one[key] !== 0).map((one) => one.app)) || place;
+      // Once a person has entered some of it by hand, nobody can tell whose the rest is.
+      if (of.differs !== 0) return say('proof', 'cardsDiffer', { sum: money(Math.abs(of.differs), currency), apps: of.byHand === 0 ? named('differs') : place });
+      return of.notSent === 0 ? say('proof', 'cardsEqual') : say('proof', 'cardsNotAll', { sum: money(Math.abs(of.notSent), currency), apps: named('notSent') });
+    },
 
     /** Gift cards sold on an add-on's own page that nobody sends. */
     cardsNotSent: (of: Pick<CardsNotSent, 'app' | 'count' | 'sums'>): string => say('proof', 'cardsNotSent', { app: of.app, count: of.count, sum: list(of.sums.map((one) => money(one.total, one.currency))) }),

@@ -58,6 +58,7 @@ interface Counter {
   card(balance?: number): Promise<number>;
   db(): Promise<Awaited<ReturnType<Shop['s']['manager']['data']>>['db']>;
   ledger: string;
+  cards: string;
 }
 
 async function install(shop: Shop, key: string, said: boolean): Promise<Counter> {
@@ -77,6 +78,7 @@ async function install(shop: Shop, key: string, said: boolean): Promise<Counter>
   return {
     place: placeOfApp(key, s.connectionId),
     ledger,
+    cards,
     db,
     async card(balance = 0) {
       await sql`insert into ${sql.table(cards)} (code, balance) values ('C', ${balance})`.execute(await db());
@@ -95,8 +97,9 @@ async function install(shop: Shop, key: string, said: boolean): Promise<Counter>
 interface Proved {
   place: string;
   equal: boolean;
-  differ: { rowKey: string; why: string; seen: string }[];
-  cards: { start: number; startWritten: number | null; left: number; differs: number; say: string; apps: { app: string; on: boolean; cards: number; booked: number; waiting: number; byHand: number; differs: number }[] } | null;
+  differ: { rowKey: string; why: string; label: string; seen: string }[];
+  seen: { why: string }[];
+  cards: { start: number; startWritten: number | null; brought: number; left: number; byHand: number; notSent: number; differs: number; say: string; apps: { app: string; on: boolean; cards: number; booked: number; waiting: number; byHand: number; differs: number }[] } | null;
 }
 const MARCH = { from: '2026-03-01', to: '2026-03-31' };
 const proofOf = async (shop: Shop): Promise<Proved[]> => {
@@ -126,6 +129,7 @@ for (const [dialect, available] of LEGS) {
     let counter: Counter;
     let big: number;
     let unknown: number;
+    const mineNow = async (): Promise<Proved> => (await proofOf(shop)).find((some) => some.place === counter.place)!;
     beforeAll(async () => {
       ({ shop, counter } = await open(dialect));
     }, 240_000);
@@ -215,13 +219,35 @@ for (const [dialect, available] of LEGS) {
       expect((await bookedOf(shop, counter.place, '2026-03-05'))).toBeNull();
     });
 
-    it('shows a card used in an app that booked nothing for it', async () => {
+    it('shows a card used in an app that booked nothing for it, until somebody has seen to it', async () => {
       await counter.move(big, 60, '2026-03-06T09:00:00.000Z', 'card');
       await counter.move(big, -15, '2026-03-06T10:00:00.000Z', 'app', 'seller:tickets');
       await shop.at('2026-03-07T03:10:00Z');
       const mine = (await proofOf(shop)).find((some) => some.place === counter.place)!;
-      expect(mine).toMatchObject({ equal: false, differ: [], cards: { differs: 1500 } });
+      expect(mine).toMatchObject({ equal: false, differ: [{ rowKey: '@cards', why: 'cards-differ', label: 'Counter' }], cards: { differs: -1500, say: expect.stringContaining('€15.00 differs, in Seller') } });
       expect(mine.cards!.apps.map((some) => [some.app, some.differs])).toEqual([['Counter', 0], ['Seller', -1500]]);
+      const [row] = mine.differ;
+      const see = () => shop.s.send('owner', 'POST', `/api/v1/books/company/${shop.channel.id}/seen`, { span: MARCH, rows: [{ connectionId: shop.s.connectionId, tableName: counter.cards, rowKey: '@cards', seen: row!.seen }] });
+      const res = await see();
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await mineNow()).toMatchObject({ equal: true, differ: [], cards: { differs: 0, byHand: -1500 }, seen: [{ why: 'no-way' }, { why: 'cards-differ' }] });
+      // The same once more is another matter.
+      await counter.move(big, -15, '2026-03-06T11:00:00.000Z', 'app', 'seller:tickets');
+      expect(await mineNow()).toMatchObject({ equal: false, differ: [{ why: 'cards-differ' }], cards: { differs: -1500 } });
+      await counter.move(big, 15, '2026-03-06T11:00:00.000Z', 'app', 'seller:tickets');
+      expect(await mineNow()).toMatchObject({ equal: true });
+    });
+
+    it('takes a card that was brought over with its value for what the books hold already', async () => {
+      await counter.move(await counter.card(), 70, '2026-03-06T12:00:00.000Z', 'brought');
+      expect(await mineNow()).toMatchObject({ equal: true, cards: { brought: 7000, differs: 0 } });
+    });
+
+    it('sees that what was there at the start is another sum by now', async () => {
+      await counter.move(big, 9, '2026-02-10T12:00:00.000Z', 'cash');
+      expect(await mineNow()).toMatchObject({ equal: false, differ: [{ why: 'cards-differ' }], cards: { start: 3900, startWritten: 3000, differs: 900, say: expect.stringContaining('€9.00 differs, in Counter') } });
+      await counter.move(big, -9, '2026-02-10T12:00:00.000Z', 'cash');
+      expect(await mineNow()).toMatchObject({ equal: true });
     });
 
     it('takes a figure that was changed after its day back into the next one', async () => {
@@ -233,6 +259,22 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-09T03:10:00Z');
       expect(await bookedOf(shop, counter.place, '2026-03-08')).toEqual({ 'm.card': 2500, 'm.cash': -2500 });
     });
+  });
+
+  describe.skipIf(!available)(`gift cards beside an app whose days do not go, on ${dialect}`, () => {
+    it('says what that app did with them, and holds it against nobody', async () => {
+      const { shop, counter } = await open(dialect);
+      try {
+        const card = await counter.card();
+        await counter.move(card, 100, '2026-03-02T10:00:00.000Z', 'cash');
+        await counter.move(card, -40, '2026-03-02T11:00:00.000Z', 'app', 'seller:tickets');
+        await shop.gear(`days:${counter.place}`, 'self');
+        await shop.at('2026-03-03T03:10:00Z');
+        expect((await proofOf(shop))[0]).toMatchObject({ equal: true, differ: [], cards: { left: 6000, differs: 0, notSent: -4000, say: 'The gift cards agree with what was sent. But Seller sold or used cards while its days were not sent: €40.00 that you enter in the books by hand.' } });
+      } finally {
+        await shop.close();
+      }
+    }, 240_000);
   });
 
   describe.skipIf(!available)(`gift cards taxed when they are sold, on ${dialect}`, () => {

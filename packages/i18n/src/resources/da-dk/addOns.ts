@@ -206,7 +206,8 @@ export default {
       "byHand": "Du skrev det i hånden ind i regnskabet, og det er ændret her siden. Sammenlign de to, og sig så her igen, at det er klaret.",
       "realSale": "Der var kun en testbetaling for det. Det står i regnskabet, fordi nogen sagde, at det var et rigtigt salg.",
       "noWay": "Denne gavekortpostering siger ikke, hvordan der blev betalt, så den blev ikke sendt. Indtast den selv i regnskabet, og bekræft så her, at du har taget dig af den.",
-      "notEntered": "Ikke alle pengene for den blev indtastet i appen. Den del af salget står ikke i regnskabet, sådan som du har valgt."
+      "notEntered": "Ikke alle pengene for den blev indtastet i appen. Den del af salget står ikke i regnskabet, sådan som du har valgt.",
+      "cardsDiffer": "Der er ikke lige så meget tilbage på gavekortene, som regnskabet skylder på dem, og ingen anden linje her siger hvorfor. Sammenlign kortenes historik med posteringerne for disse dage, indtast forskellen selv, og bekræft så her, at du har taget dig af den."
     },
     "leftOut": {
       "gone": "Det blev taget tilbage i appen, før det blev sendt. Der er intet at gøre.",
@@ -250,7 +251,8 @@ export default {
       "undatedMore": "Mere end {count} linjer har ingen dato. De nyeste af dem står ved siden af månederne.",
       "cardsNotSent": "Gavekort solgt i {app} bliver ikke sendt: {count} i denne måned, {sum}. Indtast dem selv i regnskabet.",
       "cardsEqual": "Gavekortene stemmer: regnskabet skylder lige så meget på dem, som der er tilbage.",
-      "cardsDiffer": "Gavekortene og regnskabet stemmer ikke endnu: {sum} i forskel, i {apps}. Sammenlign kortenes historik med posteringerne for disse dage."
+      "cardsDiffer": "Gavekortene og regnskabet stemmer ikke endnu: {sum} i forskel, i {apps}. Sammenlign kortenes historik med posteringerne for disse dage.",
+      "cardsNotAll": "Gavekortene stemmer med det, der er sendt. Men {apps} solgte eller brugte kort, mens dagene ikke blev sendt: {sum}, som du selv indtaster i regnskabet."
     }
   },
   "dataKit": {

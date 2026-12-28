@@ -262,9 +262,12 @@ const proofOut = z.object({
       decimals: z.number(),
       start: z.number(),
       startWritten: z.number().nullable(),
+      brought: z.number(),
       left: z.number(),
+      byHand: z.number(),
+      notSent: z.number(),
       differs: z.number(),
-      apps: z.array(z.object({ app: z.string(), /** Its days go to the books. */ on: z.boolean(), /** What it did to the cards since the first day, and what of that is in the books. */ cards: z.number(), booked: z.number(), waiting: z.number(), leftOut: z.number(), byHand: z.number(), differs: z.number() })),
+      apps: z.array(z.object({ app: z.string(), /** Its days go to the books. */ on: z.boolean(), /** What it did to the cards since the first day, and what of that is in the books. */ cards: z.number(), booked: z.number(), waiting: z.number(), leftOut: z.number(), byHand: z.number(), notSent: z.number(), differs: z.number() })),
       say: z.string(),
     })
     .nullable(),
@@ -508,7 +511,7 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
         const sum = comparedOf(found);
         const apps = found.apps.map((one) => ({
           ...one,
-          cards: one.cards === null ? null : { ...one.cards, apps: [...one.cards.apps], decimals: currencyScale(one.currency!), say: words.cards(one.cards, one.currency!) },
+          cards: one.cards === null ? null : { ...one.cards, apps: [...one.cards.apps], decimals: currencyScale(one.currency!), say: words.cards(one.cards, one.currency!, one.app) },
           ...{ differ: pageOf(one.differ, at, words), waiting: pageOf(one.waiting, at, words), apart: pageOf(one.apart, at, words), tried: pageOf(one.tried, at, words), open: pageOf(one.open, at, words), unentered: pageOf(one.unentered, at, words), seen: seenPage(one.seen, at, words), real: seenPage(one.real, at, words) },
           whole: Object.fromEntries(PROOF_LISTS.map((list) => [list, wholeOf(one[list])])) as z.infer<typeof proofOut>['whole'],
         }));

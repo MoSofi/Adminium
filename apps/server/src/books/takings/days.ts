@@ -18,7 +18,7 @@ import { cardFigures, eventsOf, leftOpen, notEntered, openSplit, plus, tidy, typ
 import { asItStood, THEN, thenByRows, thenFigure } from './past.js';
 import { hasDays, type AppPlace, type TakingsEntry } from './places.js';
 import { breathe, createRows, createTables, dayAt, minorOf, moneyLine, shiftDay, startOf, tableNameOf, type LoadedFamily, type Rows, type Span } from './read.js';
-import { CLOSED, countedLeft, createStandings, daySourceOf, FAR_DAYS, FIXED, LESS, lineName, NOTHING, NOTHING_OPEN, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, rowName, sampleCards, sumOf, type DaySource, type Standing, type Wishes } from './standing.js';
+import { CLOSED, countedLeft, createStandings, daySourceOf, FAR_DAYS, FIXED, LESS, lineName, NOTHING, NOTHING_OPEN, ONLY_TRIED, OPENING, openingName, orderOf, ownerOf, reached, rowName, sampleCards, sumOf, wayOfCard, type DaySource, type Standing, type Wishes } from './standing.js';
 
 /** So many orders without a day are looked through each hour, for those that were only tried. */
 const UNDATED_MOST = 500;
@@ -52,8 +52,14 @@ function lineText(place: AppPlace, line: string): string {
   return `${place.appName}: ${WORDS[as] ?? as}${percent}${where === undefined ? '' : ` ${where.toUpperCase()}`}`;
 }
 
+/** What was left on gift cards at the start, on how many of them, and every row since. */
+export interface CardsSince {
+  count: number;
+  total: number;
+  rows: readonly { day: string; amount: number; from: string | null }[];
+}
 /** The row under which what was left on all gift cards at the start is written down, and how many they were: a figure no sum counts. */
-const CARDS = '@cards';
+export const CARDS = '@cards';
 const CARDS_COUNT = 'r.count';
 const cardsIn = (parts: readonly OutsidePart[]): number => parts.reduce((sum, part) => sum + (part.aspect === 'cards' ? Number(part.figures?.[CARDS_COUNT] ?? 0) : 0), 0);
 
@@ -464,38 +470,46 @@ export function createDays(deps: DaysDeps) {
   /**
    * Gift cards since the first day: what was left on them the evening before
    * (what is left now, less what was done with them since), and each row since.
-   * `from`: the app it came from. No sample, and nothing done with one.
+   * `from`: the app it came from; null for one that was brought over with its
+   * value, which the books hold already. No sample, and nothing done with one.
    */
-  async function cardsSince(place: AppPlace, wishes: Wishes): Promise<{ start: ReadonlyMap<string, number>; rows: { day: string; amount: number; from: string }[] } | null> {
+  async function cardsSince(place: AppPlace, wishes: Wishes): Promise<CardsSince | null> {
     const { cards } = place;
     if (cards?.way == null || place.currency === null) return null;
     const scale = currencyScale(place.currency);
     const tables = createTables(meta, place, wishes.clock);
+    const columns = [cards.amount, cards.at, cards.card, cards.way.column, ...(cards.source === null ? [] : [cards.source])];
     const start = new Map<string, number>();
-    // The rows first: one that is made meanwhile is in the sum then, and shows as a difference, never hides one.
     // A day ahead: a clock that is a little off leaves no row out.
-    const since = await tables.byWeek(cards.ledger, cards.at, { from: wishes.start, to: shiftDay(dayAt(now(), wishes.clock), 1) }, [cards.amount, cards.at, cards.card, cards.source]);
+    const since = await tables.byWeek(cards.ledger, cards.at, { from: wishes.start, to: shiftDay(dayAt(now(), wishes.clock), 1) }, columns);
+    // One that lacks its day is named as such: it was no part of the start.
+    since.push(...(await tables.byKeys(cards.ledger, await tables.undatedOf(cards.ledger, cards.amount, cards.at), columns)));
     for await (const rows of tables.newest(cards.cards, [cards.balance], (query) => query.where(tables.ref(`o.${cards.balance}`) as never, '<>', 0 as never))) {
       for (const row of rows) if (!(await tables.isSample(cards.cards, row))) start.set(tables.keyOf(cards.cards, row), minorOf(row[cards.balance], scale));
     }
     const tried = await sampleCards(place, tables, since);
-    const rows: { day: string; amount: number; from: string }[] = [];
+    const rows: { day: string; amount: number; from: string | null }[] = [];
     for (const row of since) {
       const card = String(row[cards.card]);
-      const day = tables.dayOf(cards.ledger, cards.at, row);
-      if (day === null || tried.has(card) || (await tables.isSample(cards.ledger, row))) continue;
+      if (tried.has(card) || (await tables.isSample(cards.ledger, row))) continue;
       const amount = minorOf(row[cards.amount], scale);
-      const source = cards.source === null ? '' : String(row[cards.source] ?? '');
       start.set(card, (start.get(card) ?? 0) - amount);
-      rows.push({ day, amount, from: source === '' ? place.appKey : source.split(':')[0]! });
+      const day = tables.dayOf(cards.ledger, cards.at, row);
+      const from = cards.source === null ? '' : String(row[cards.source] ?? '').split(':')[0]!;
+      if (day !== null) rows.push({ day, amount, from: from !== '' && from !== place.appKey ? from : wayOfCard(place, row) === 'elsewhere' ? null : place.appKey });
     }
-    return { start, rows };
+    const then = [...start.values()].filter((one) => one !== 0);
+    return { count: then.length, total: then.reduce((sum, one) => sum + one, 0), rows };
   }
-  async function cardsAt(place: AppPlace, wishes: Wishes): Promise<{ count: number; total: number } | null> {
-    const found = await cardsSince(place, wishes);
-    if (found === null) return null;
-    const then = [...found.start.values()].filter((one) => one !== 0);
-    return { count: then.length, total: then.reduce((sum, one) => sum + one, 0) };
+  /** What is written down as the start: read until it says the same twice, for a card may be sold between its two tables being read. */
+  async function cardsAt(place: AppPlace, wishes: Wishes): Promise<CardsSince | null> {
+    let last = await cardsSince(place, wishes);
+    for (let n = 0; last !== null && n < 4; n += 1) {
+      const next = await cardsSince(place, wishes);
+      if (next?.total === last.total) break;
+      last = next;
+    }
+    return last;
   }
   function openingOf(channel: OutsideChannel, place: AppPlace, wishes: Wishes, currency: string, all: readonly OpenOrder[], cards: { count: number; total: number } | null): AppDocument {
     const booked = nothingBooked();

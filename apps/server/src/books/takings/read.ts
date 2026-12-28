@@ -159,11 +159,16 @@ export function createTables(meta: MetaDb, place: AppPlace, clock: Clock) {
     }
     return out;
   }
-  const pks = (table: ResolvedTable, keys: readonly string[]): unknown[] =>
-    keys.flatMap((key) => {
+  /** Keys come from every table of a comparison: one that this table can have no row for is not asked, for PostgreSQL refuses it. */
+  const pks = (table: ResolvedTable, keys: readonly string[]): unknown[] => {
+    const type = table.columns.get(table.primaryKey[0]!)?.logicalType;
+    return keys.flatMap((key) => {
+      if ((type === 'integer' || type === 'bigint') && !/^-?\d+$/.test(key)) return [];
+      if (type === 'uuid' && !/^[0-9a-f-]{32,36}$/i.test(key)) return [];
       const pk = pkOfRowKey(table, key);
       return pk === null ? [] : [pk[table.primaryKey[0]!]];
     });
+  };
 
   /** The rows with this moment in the span, by the column's own way of keeping one. */
   async function within(table: ResolvedTable, column: string, span: Span, columns: readonly (string | null | undefined)[], notNought: string | null = null): Promise<Row[]> {

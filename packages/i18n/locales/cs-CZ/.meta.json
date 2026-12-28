@@ -399,6 +399,10 @@
     "status": "mt",
     "srcHash": "54c01ecbd185"
   },
+  "addOns.books.proof.cardsNotAll": {
+    "status": "mt",
+    "srcHash": "e9e5b9f27384"
+  },
   "addOns.books.proof.cardsNotSent": {
     "status": "mt",
     "srcHash": "e1310c8ac0f9"
@@ -654,6 +658,10 @@
   "addOns.books.why.byHand": {
     "status": "mt",
     "srcHash": "d0315a9d9ee9"
+  },
+  "addOns.books.why.cardsDiffer": {
+    "status": "mt",
+    "srcHash": "62db5131b903"
   },
   "addOns.books.why.changed": {
     "status": "mt",

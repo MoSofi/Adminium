@@ -39,12 +39,13 @@ const LIST: Record<Exclude<BooksWhy, 'real-sale'>, Exclude<keyof ProofLists, 'se
   'test-payment': 'tried',
   open: 'open',
   'no-way': 'differ',
+  'cards-differ': 'differ',
   'not-entered': 'unentered',
 };
 /** What goes by itself, or with a yes, is nobody's to see to by hand. */
 export const canBeSeenTo = (row: Pick<ProvedRow, 'why'>): boolean => row.why !== 'real-sale' && LIST[row.why] !== 'waiting' && LIST[row.why] !== 'open' && LIST[row.why] !== 'unentered';
 /** These would go by themselves once a date is entered or corrections are switched on: seen to, they count as entered. */
-export const COUNTS: ReadonlySet<BooksWhy> = new Set<BooksWhy>(['corrections-off', 'too-old', 'incomplete', 'no-order', 'no-way', 'by-hand']);
+export const COUNTS: ReadonlySet<BooksWhy> = new Set<BooksWhy>(['corrections-off', 'too-old', 'incomplete', 'no-order', 'no-way', 'cards-differ', 'by-hand']);
 
 const sorted = (figures: PartFigures): [string, unknown][] => Object.entries(figures).sort(([a], [b]) => (a < b ? -1 : 1));
 function digestOf(row: Unseen): string {

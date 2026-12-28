@@ -115,14 +115,15 @@ export type BooksAnswers = ReadonlyMap<string, string>;
  *    currency), `no-order`, `not-sent` (money for an invoice nobody sent),
  *    `other-currency`, `by-hand` (somebody saw to it, and it changed since),
  *    `no-way` (a gift card's row that says neither what was paid with nor whose
- *    it is);
+ *    it is), `cards-differ` (what is left on gift cards is not what the books
+ *    owe on them, and no line of the add-on's own days says why);
  *  - left out: `left-out` (by a person), `test-payment`;
  *  - `open`: sold, and not all of its money is here, or too much;
  *  - `not-entered`: sold, and its money was never entered here, so that much of
  *    the sale is not in the books, as the owner said it should be;
  *  - `real-sale`: in the books because somebody said so.
  */
-export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'incomplete', 'changed', 'no-order', 'not-sent', 'other-currency', 'by-hand', 'left-out', 'test-payment', 'open', 'no-way', 'not-entered', 'real-sale'] as const;
+export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'incomplete', 'changed', 'no-order', 'not-sent', 'other-currency', 'by-hand', 'left-out', 'test-payment', 'open', 'no-way', 'cards-differ', 'not-entered', 'real-sale'] as const;
 export type BooksWhy = (typeof BOOKS_WHYS)[number];
 
 /** An order or an invoice the books and its rows do not agree about, with the figures it is about (lines of sales, and of money as `m.cash`). */
@@ -166,11 +167,17 @@ export interface BooksCardsProof {
   /** Left on them on the evening before the first day, as the rows tell it now; and as it was written down then. */
   start: number;
   startWritten: number | null;
+  /** Brought over since with a value that the books hold already. */
+  brought: number;
   /** Left on them that evening. */
   left: number;
-  /** Each app with a part in it: what it did to the cards since, and what of that the books hold. `on`: its days go there. */
-  apps: readonly { app: string; on: boolean; cards: number; booked: number; waiting: number; leftOut: number; byHand: number; differs: number }[];
-  /** What nobody booked, of the apps that are on: nought is how it should be. */
+  /** Each app with a part in it: what it did to the cards since, and what of that the books hold. `on`: its days go there. `notSent`: what it did while they did not. */
+  apps: readonly { app: string; on: boolean; cards: number; booked: number; waiting: number; leftOut: number; byHand: number; notSent: number; differs: number }[];
+  /** What a person entered by hand against such a difference. */
+  byHand: number;
+  /** Done with cards while the days of that app did not go. */
+  notSent: number;
+  /** What nobody booked: nought is how it should be. Above it, the books owe too little. */
   differs: number;
 }
 

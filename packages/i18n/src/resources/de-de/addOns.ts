@@ -206,7 +206,8 @@ export default {
       "byHand": "Sie haben es von Hand in die Buchhaltung eingetragen, und seitdem wurde es hier geändert. Vergleichen Sie beides und sagen Sie dann hier noch einmal, dass es erledigt ist.",
       "realSale": "Dafür gab es nur eine Testzahlung. Es steht in der Buchhaltung, weil jemand gesagt hat, dass es ein echter Verkauf war.",
       "noWay": "Bei dieser Gutscheinbuchung steht nicht, wie bezahlt wurde. Deshalb wurde sie nicht gesendet. Tragen Sie sie von Hand in die Bücher ein und bestätigen Sie hier, dass Sie sich darum gekümmert haben.",
-      "notEntered": "In der App wurde nicht das ganze Geld dafür eingetragen. Dieser Teil des Verkaufs steht nicht in den Büchern, so wie Sie es gewählt haben."
+      "notEntered": "In der App wurde nicht das ganze Geld dafür eingetragen. Dieser Teil des Verkaufs steht nicht in den Büchern, so wie Sie es gewählt haben.",
+      "cardsDiffer": "Auf den Gutscheinen ist nicht so viel übrig, wie die Bücher darauf schulden, und keine andere Zeile hier sagt, warum. Vergleichen Sie den Verlauf der Gutscheine mit den Einträgen dieser Tage, tragen Sie den Unterschied von Hand ein und bestätigen Sie hier, dass Sie sich darum gekümmert haben."
     },
     "leftOut": {
       "gone": "Es wurde in der App zurückgenommen, bevor es ging. Es ist nichts zu tun.",
@@ -250,7 +251,8 @@ export default {
       "undatedMore": "Mehr als {count} Zeilen haben kein Datum. Die neuesten davon stehen neben den Monaten.",
       "cardsNotSent": "In {app} verkaufte Gutscheine werden nicht gesendet: {count} in diesem Monat, {sum}. Tragen Sie sie von Hand in die Bücher ein.",
       "cardsEqual": "Die Gutscheine stimmen: Die Bücher schulden darauf so viel, wie noch übrig ist.",
-      "cardsDiffer": "Die Gutscheine und die Bücher stimmen noch nicht überein: {sum} Unterschied, bei {apps}. Vergleichen Sie den Verlauf der Gutscheine mit den Einträgen dieser Tage."
+      "cardsDiffer": "Die Gutscheine und die Bücher stimmen noch nicht überein: {sum} Unterschied, bei {apps}. Vergleichen Sie den Verlauf der Gutscheine mit den Einträgen dieser Tage.",
+      "cardsNotAll": "Die Gutscheine stimmen mit dem überein, was gesendet wurde. In {apps} wurden aber Gutscheine verkauft oder eingelöst, während die Tage nicht gesendet wurden: {sum}. Tragen Sie das von Hand in die Bücher ein."
     }
   },
   "dataKit": {

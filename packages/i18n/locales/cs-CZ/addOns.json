@@ -196,7 +196,8 @@
       "byHand": "Zapsali jste to do účetnictví ručně a od té doby se to tady změnilo. Porovnejte obojí a pak zde znovu řekněte, že je to vyřízené.",
       "realSale": "Byla za to jen zkušební platba. V účetnictví to je, protože někdo řekl, že to byl skutečný prodej.",
       "noWay": "U tohoto záznamu dárkové karty není uvedeno, jak se platilo, proto nebyl odeslán. Zapište ho do účetnictví ručně a pak zde potvrďte, že jste se o něj postarali.",
-      "notEntered": "V aplikaci nebyly zadány všechny peníze za tento prodej. Tato část prodeje v účetnictví není, jak jste zvolili."
+      "notEntered": "V aplikaci nebyly zadány všechny peníze za tento prodej. Tato část prodeje v účetnictví není, jak jste zvolili.",
+      "cardsDiffer": "Na dárkových kartách nezbývá tolik, kolik na nich účetnictví dluží, a žádný jiný řádek zde neříká proč. Porovnejte historii karet se záznamy z těchto dnů, zapište rozdíl ručně a pak zde potvrďte, že jste se o něj postarali."
     },
     "leftOut": {
       "gone": "V aplikaci se to vzalo zpět dřív, než to odešlo. Není co dělat.",
@@ -240,7 +241,8 @@
       "undatedMore": "Více než {count} řádků nemá datum. Nejnovější z nich stojí vedle měsíců.",
       "cardsNotSent": "Karty prodané v {app} se neodesílají: {count} tento měsíc, {sum}. Zapište je do účetnictví ručně.",
       "cardsEqual": "Dárkové karty souhlasí: účetnictví na nich dluží tolik, kolik na nich zbývá.",
-      "cardsDiffer": "Dárkové karty a účetnictví se zatím neshodují: rozdíl {sum}, v {apps}. Porovnejte historii karet se záznamy z těchto dnů."
+      "cardsDiffer": "Dárkové karty a účetnictví se zatím neshodují: rozdíl {sum}, v {apps}. Porovnejte historii karet se záznamy z těchto dnů.",
+      "cardsNotAll": "Dárkové karty souhlasí s tím, co bylo odesláno. V {apps} se ale karty prodávaly nebo používaly v době, kdy se dny neodesílaly: {sum}. Zapište to do účetnictví ručně."
     }
   },
   "dataKit": {
