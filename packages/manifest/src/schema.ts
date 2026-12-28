@@ -2967,10 +2967,11 @@ export function appReferenceIssues(
       }
       const refused = rules.validation?.not;
       if (refused !== undefined) {
+        const start = (column as { default?: unknown }).default;
         if (!NUMERIC_TYPES.includes(column.type)) out.push({ path: here('validation', 'not'), message: `only a number has a range to refuse, and "${table.ref}.${column.ref}" is ${column.type}` });
         else if (refused.from > refused.to) out.push({ path: here('validation', 'not'), message: 'the range begins after it ends' });
-        else if (typeof column.default === 'number' && column.default >= refused.from && column.default <= refused.to) {
-          out.push({ path: here('validation', 'not'), message: `"${table.ref}.${column.ref}" starts at ${String(column.default)}, which the range refuses` });
+        else if (typeof start === 'number' && start >= refused.from && start <= refused.to) {
+          out.push({ path: here('validation', 'not'), message: `"${table.ref}.${column.ref}" starts at ${String(start)}, which the range refuses` });
         }
       }
       if (rules.default !== undefined) {

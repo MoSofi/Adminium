@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// @vitest-environment happy-dom
 /**
  * A refused value as a sentence: every code the server or the form can give
  * has one, and the two that say something a person can act on — text that
