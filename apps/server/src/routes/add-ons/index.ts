@@ -2654,13 +2654,16 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         const attached = installed.attachments.filter((attachment) => attachment.attachedTo === host);
         const targets = attached.map((attachment) => ({ key: host, hostInstall: attachment.hostInstall }));
         // Off while the app moved on, it may not reach the people the app hands it now: asked before it comes on again.
-        if (request.body.enabled) {
-          for (const { hostInstall, disabledAt } of attached) {
-            if (disabledAt === null || hostInstall === '') continue;
+        const comingOn = request.body.enabled ? attached.filter(({ hostInstall, disabledAt }) => disabledAt !== null && hostInstall !== '') : [];
+        const refusedOn = async (): Promise<AppError | null> => {
+          for (const { hostInstall } of comingOn) {
             const refused = switchOnRefusal(installed, await manifests.findById(hostInstall));
-            if (refused !== null) throw refused;
+            if (refused !== null) return refused;
           }
-        }
+          return null;
+        };
+        const refusedBefore = await refusedOn();
+        if (refusedBefore !== null) throw refusedBefore;
         const toggle = async (enabled: boolean, at?: number): Promise<boolean> => {
           let any = false;
           for (const target of targets) any = (await manifests.setAttachmentEnabled(installed.row.id, target, enabled, at)) || any;
@@ -2673,6 +2676,12 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           throw new NotFoundError(
             `"${request.params.key}" is not attached to "${request.body.attachedTo}".`,
           );
+        }
+        // The app may have been updated in between. Asked once more: an update that comes later finds it on, and asks itself.
+        const refusedAfter = await refusedOn();
+        if (refusedAfter !== null) {
+          for (const { hostInstall, disabledAt } of comingOn) await manifests.setAttachmentEnabled(installed.row.id, { key: host, hostInstall }, false, disabledAt!);
+          throw refusedAfter;
         }
 
         await auditRepo(deps.meta).append({

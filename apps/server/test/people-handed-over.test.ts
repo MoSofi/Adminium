@@ -595,6 +595,33 @@ describe('an add-on that does not say what its rows hold of people', () => {
     }
   }, 180_000);
 
+  it('is not on beside the new version when it is switched on while the app is updated', async () => {
+    const next = shop();
+    const person = (next['people'] as [Doc])[0];
+    const before = { ...next, version: '0.9.0', people: [{ ...person, copies: (person['copies'] as Doc[]).filter((copy) => copy['posting'] === undefined) }] };
+    const silent = vanKit(null, '1.0.0');
+    for (const wait of [0, 5, 20, 60]) {
+      const h = await addOnHarness(dialect, { unbuiltWords: {} });
+      try {
+        await h.stageAddOn(silent, { bundled: true, files: vanKitFiles(silent) });
+        await h.stageApp(before);
+        const first = await h.install('shop', '0.9.0', { addOns: [{ key: 'van-kit', version: '1.0.0' }] });
+        expect(first.statusCode, first.body).toBe(200);
+        await h.stageApp(next);
+        const flip = (enabled: boolean) => h.inject({ method: 'PATCH', url: '/add-ons/van-kit', payload: { attachedTo: 'shop', enabled } });
+        expect((await flip(false)).statusCode).toBe(200);
+        const [moved, on] = await Promise.all([h.inject({ method: 'POST', url: '/apps/shop/update', payload: {} }), new Promise((go) => setTimeout(go, wait)).then(() => flip(true))]);
+        expect([200, 409], on.body).toContain(on.statusCode);
+        const at = (await h.meta.db.selectFrom('adminium_manifests').select('version').where('manifestKey', '=', 'shop').execute()).map((row) => row.version);
+        const links = (await h.meta.db.selectFrom('adminium_manifest_attachments').select('disabledAt').execute()).map((row) => row.disabledAt === null);
+        // Whichever came first: on beside the old version, or off beside the new one.
+        expect([at, links], `${String(wait)} ms: ${moved.body.slice(0, 300)}`).toEqual(moved.statusCode === 200 ? [['1.0.0'], [false]] : [['0.9.0'], [true]]);
+      } finally {
+        await h.close();
+      }
+    }
+  }, 300_000);
+
   it('is no matter while it is there and not connected to the shop', async () => {
     const h = await addOnHarness(dialect, { unbuiltWords: {} });
     try {

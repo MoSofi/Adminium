@@ -206,7 +206,7 @@ import { hasLimits, judgeCapacity } from './capacity/judge.js';
 import { LockMoved, beginOn, heldNames, withNamedLocks, type NamedLock } from './capacity/locks.js';
 import { figureFrom, refusedOn } from './refusal-table.js';
 import type { JudgedRow, LockNameRow, MovedAside, PoolState } from './capacity/types.js';
-import { bindWriteValue, booleanOf, dayWriteValue, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
+import { bindWriteValue, booleanOf, dayWriteValue, textWriteValue, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
 import type { WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
 import { setsListing } from './row-writes.js';
 import { refuseHeldWrite } from '../connections/write-hold.js';
@@ -401,7 +401,8 @@ type AnyDelete = DeleteQueryBuilder<SourceDatabase, string, DeleteResult>;
  * And an instant for a MySQL `TIMESTAMP` is spelled as its UTC wall time — an
  * ISO one is refused there, and a Date read back (an undo) would be written in
  * this process's zone (`bindWriteValue`). A day with a time behind it is
- * stored as its day, on every engine (`dayWriteValue`).
+ * stored as its day, on every engine (`dayWriteValue`), and a number sent for a
+ * text as its digits (`textWriteValue`).
  */
 function storable(table: ResolvedTable, values: CheckedRow, dialect: Dialect): CheckedRow {
   let out: Row | null = null;
@@ -422,6 +423,12 @@ function storable(table: ResolvedTable, values: CheckedRow, dialect: Dialect): C
         out[name] = bound;
         continue;
       }
+    }
+    const text = textWriteValue(table.columns.get(name), value);
+    if (text !== value) {
+      out ??= { ...values };
+      out[name] = text;
+      continue;
     }
     if (typeof value === 'boolean' && dialect === 'sqlite') {
       out ??= { ...values };

@@ -80,7 +80,7 @@ import {
 import type { z } from 'zod';
 
 import { lenientMinimum, type CatalogClient } from '../add-ons/catalog.js';
-import { addOnManifestFromStore, mapsUnanswered, peopleNotReached, type AddOnInstallerDeps } from '../add-ons/install.js';
+import { addOnManifestFromStore, mapsUnanswered, peopleNotReached, switchOnRefusal, type AddOnInstallerDeps } from '../add-ons/install.js';
 import { addOnsHereFor, asInstalledHere, modulesFor, unknownPicks } from './app-modules.js';
 import { forgetClosedDoors } from '../rbac/app-parts.js';
 import { builtOnTables, shapeProblems, shapeRecordsFor, shapesForPlan } from './app-shapes.js';
@@ -2131,6 +2131,29 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     return { problems: [...problems, ...saved], clashes };
   }
 
+  /**
+   * An add-on switched on while the app was being updated, and too old for
+   * the people the new version hands it: off again. The check before the
+   * update saw it off, and the switch still read the old version.
+   */
+  async function offUnreached(actor: InstallActor, app: string, hostInstall: string): Promise<void> {
+    const host = await manifests.findById(hostInstall);
+    for (const one of await manifests.attachedToHost(app, hostInstall)) {
+      if (one.row.kind !== 'add-on' || !one.attachments.some((link) => link.attachedTo === app && link.hostInstall === hostInstall && link.disabledAt === null)) continue;
+      const refused = switchOnRefusal(one, host);
+      if (refused === null) continue;
+      await manifests.setAttachmentEnabled(one.row.id, { key: app, hostInstall }, false);
+      await auditRepo(deps.meta).append({
+        actorKind: actor.kind ?? 'user',
+        actorId: actor.id,
+        actorLabel: actor.label,
+        category: 'add-on',
+        action: 'add-on.disabled',
+        changes: { after: { key: one.row.manifestKey, attachedTo: app, reason: refused.message } },
+      });
+    }
+  }
+
   /** The entries an app's key was not given, each with why: audited, as what it was given is. */
   async function auditLeftOut(actor: InstallActor, app: string, connectionId: string, userId: string | null, skipped: readonly { ref: string; reason: string }[], addOn?: string) {
     if (skipped.length === 0) return;
@@ -3082,6 +3105,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       await importLegalAdded(manifest, installed.row, names, host);
       stage = 'finish';
       await manifests.setVersion(installed.row.id, { version: to, document: manifest });
+      await offUnreached(actor, key, installed.row.id);
       // Over the switches as they stand now, not as they stood when this began: one flipped meanwhile is kept.
       await manifests.setModules(installed.row.id, modulesFor(manifest, await manifests.modulesOfRow(installed.row.id), undefined, names ?? (connectionId === null ? {} : await appTablesRepo(deps.meta).realNames(connectionId, key))));
       forgetClosedDoors(deps.meta);
@@ -4393,6 +4417,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       // Kept until what the version brings is written: run again, the update finishes from here.
       await updates.begin({ manifestId: installed.row.id, fromVersion: from, toVersion: to, fromTables: tableRefsOf(installed.document) });
       await manifests.setVersion(installed.row.id, { version: to, document: manifest });
+      await offUnreached(actor, key, installed.row.id);
       // Over the switches as they stand now, not as they stood when this began: one flipped meanwhile is kept.
       await manifests.setModules(installed.row.id, modulesFor(manifest, await manifests.modulesOfRow(installed.row.id), undefined, names ?? (connectionId === null ? {} : await appTablesRepo(deps.meta).realNames(connectionId, key))));
       forgetClosedDoors(deps.meta);

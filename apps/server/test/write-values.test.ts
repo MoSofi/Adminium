@@ -243,6 +243,8 @@ describe('sameInColumn — two values of one column, read as its type is', () =>
     expect(sameInColumn(column('text'), '007', '7')).toBe(false);
     expect(sameInColumn(column('text'), '007', 7)).toBe(false);
     expect(sameInColumn(column('varchar'), 7, '7')).toBe(true);
+    expect(sameInColumn(column('text'), '1', true)).toBe(false);
+    expect(sameInColumn(column('text'), 'true', true)).toBe(true);
     expect(sameInColumn(undefined, '1.00', '1.0')).toBe(false);
   });
 

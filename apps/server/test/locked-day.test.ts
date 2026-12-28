@@ -55,4 +55,14 @@ describe.each(LEGS)('a day of a locked record — %s', (dialect, available) => {
     }
     expect(await stored()).toBe('2026-09-25');
   });
+
+  it.runIf(available)('keeps a number sent for a text as its digits', async () => {
+    const w = await settledWriter(h);
+    const client = await w.create('clients', { email: 'seven@example.test', name: 7 });
+    const id = String(client['id']);
+    const name = async () => (await h.rows(`SELECT name FROM ${h.real('clients')} WHERE id = ${id}`))[0]!['name'];
+    expect(await name()).toBe('7');
+    expect((await routes.patch('clients', id, { values: { name: 1200.5 } })).statusCode).toBe(200);
+    expect(await name()).toBe('1200.5');
+  });
 });

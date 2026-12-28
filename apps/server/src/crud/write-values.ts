@@ -270,6 +270,12 @@ export function dayWriteValue(column: Pick<ResolvedColumn, 'logicalType'> | unde
   return column?.logicalType === 'date' && typeof value === 'string' ? (dayText(value) ?? value) : value;
 }
 
+/** A number, a yes or a no as a text column keeps it, the same on every engine: SQLite made "7.0" of 7. */
+export function textWriteValue(column: Pick<ResolvedColumn, 'logicalType'> | undefined, value: unknown): unknown {
+  if (column?.logicalType !== 'text' && column?.logicalType !== 'varchar') return value;
+  return typeof value === 'number' || typeof value === 'bigint' || typeof value === 'boolean' ? String(value) : value;
+}
+
 const NUMBER_COLUMNS: ReadonlySet<string> = new Set(['integer', 'bigint', 'decimal', 'float']);
 
 /**
@@ -287,8 +293,11 @@ export function sameInColumn(column: Pick<ResolvedColumn, 'logicalType'> | undef
     const [x, y] = [dayText(a), dayText(b)];
     if (x !== null && y !== null) return x === y;
   }
-  // A number sent for a text is stored as its digits: "7" is not the "007" that stands there.
-  if ((type === 'text' || type === 'varchar') && [a, b].some((one) => typeof one === 'number' || typeof one === 'bigint') && a != null && b != null) return String(a) === String(b);
+  // A number or a yes sent for a text is stored as it is written: 7 is not the "007" that stands there, and true not the "1".
+  if (a != null && b != null) {
+    const [x, y] = [textWriteValue(column, a), textWriteValue(column, b)];
+    if (x !== a || y !== b) return x === y;
+  }
   return sameValue(a, b);
 }
 
