@@ -67,6 +67,22 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.23',
+    date: '2026-12-28',
+    title: 'Gift cards in the books, and saves that no longer clash',
+    summary:
+      'Small mends for everybody, and two more parts of accounting. The accounting parts wait for new versions of your apps and add-ons, which come later.',
+    changes: [
+      { tag: 'Fixed', text: 'A form could be refused as changed by somebody else each time it was saved, though nobody had changed anything. It can be saved again.' },
+      { tag: 'Fixed', text: 'A day sent together with a time and a time zone is stored as that day on every database.' },
+      { tag: 'Improved', text: 'An add-on that is switched off and too old for its app can’t be switched on until it is updated: it could not delete the personal data the app now gives it. The app’s update says so before you start it.' },
+      { tag: 'New', text: 'Accounting: gift cards that an add-on sells can go to the books, one entry a day. Each month shows whether the books owe as much on the cards as is left on them.' },
+      { tag: 'New', text: 'Accounting: an app can ask you whether every payment is entered in it. If not, only the money that was entered goes to the books, and the rest is named beside the month.' },
+      { tag: 'Improved', text: 'Accounting: a refund that is paid out later than it was asked for can be booked on the day it went.' },
+      { tag: 'New', text: 'Demo mode: each app or site of a public demo can have an address of its own, and a visitor sees the same copy on all of them.' },
+    ],
+  },
+  {
     version: '0.4.22',
     date: '2026-12-28',
     title: 'Accounting, the first part',
