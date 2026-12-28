@@ -376,6 +376,17 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     );
   }
 
+  /** What a refund's row, or the one it links to, says came back of each part. Null: this app's say nothing of the kind. */
+  function partsBack(row: Row | undefined, scale: number): RefundFigures['back'] {
+    if (row === undefined || word.parts.every((part) => part.back === undefined)) return null;
+    return word.parts.map(({ back }) => {
+      if (back === undefined) return null;
+      if (back.amount !== undefined) return { gross: minorOf(row[back.amount], scale), tax: null };
+      const tax = minorOf(row[back.tax!], scale);
+      return { gross: minorOf(row[back.net!], scale) + tax, tax };
+    });
+  }
+
   /** These orders with everything of theirs. */
   async function families(keys: readonly string[]): Promise<LoadedFamily[]> {
     const out: LoadedFamily[] = [];
@@ -390,7 +401,8 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     const less = money?.less ?? [];
     const paidRows = await among(payments, pay.link, pks(orders, keys), [pay.link, pay.amount, pay.at, pay.method, pay.provider, pay.reference, pay.currency, money?.tips, money?.minus?.column, ...less]);
     const paidOrder = new Map(paidRows.map((row) => [rowKeyOf(payments, row), String(row[pay.link])]));
-    const back = refunds === null ? [] : [refunds.payment, refunds.order, refunds.amount, refunds.state, refunds.at, refunds.done, refunds.way, refunds.via?.column, word.refunds?.tax];
+    const cameBack = word.parts.flatMap((part) => [part.back?.net, part.back?.tax, part.back?.amount]);
+    const back = refunds === null ? [] : [refunds.payment, refunds.order, refunds.amount, refunds.state, refunds.at, refunds.done, refunds.way, refunds.via?.column, word.refunds?.tax, ...(refunds.via === null ? cameBack : [])];
     const refundRows = new Map<string, Row>();
     if (refunds !== null) {
       const read = [...(await among(refunds.table, refunds.payment, pks(payments, [...paidOrder.keys()]), back)), ...(refunds.order === null ? [] : await among(refunds.table, refunds.order, pks(orders, keys), back))];
@@ -399,7 +411,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     const via = new Map<string, Row>();
     if (refunds !== null && refunds.via !== null) {
       const { column, table, parts } = refunds.via;
-      for (const row of await among(table, table.primaryKey[0]!, pks(table, [...new Set(keysOf([...refundRows.values()], column))]), Object.values(parts))) via.set(rowKeyOf(table, row), row);
+      for (const row of await among(table, table.primaryKey[0]!, pks(table, [...new Set(keysOf([...refundRows.values()], column))]), [...Object.values(parts), ...cameBack])) via.set(rowKeyOf(table, row), row);
     }
     const paidOnline = await online(paidRows, new Set(refundRows.keys()));
 
@@ -509,7 +521,8 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
           counted: state !== 'not-sent',
           tax: word.refunds?.tax === undefined ? null : minorOf(one[word.refunds.tax], scale),
           only: word.refunds?.only ?? null,
-          weights: said === undefined ? null : Object.fromEntries(Object.entries(refunds!.via!.parts).map(([as, column]) => [as, minorOf(said[column], scale)])),
+          back: partsBack(refunds!.via === null ? one : said, scale),
+          weights: said === undefined || word.refunds?.parts === undefined ? null : Object.fromEntries(Object.entries(refunds!.via!.parts).map(([as, column]) => [as, minorOf(said[column], scale)])),
           turns: null,
         });
         for (const move of moved) {

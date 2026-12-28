@@ -894,6 +894,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'books.takings.refunds.done',
   'books.takings.refunds.beforeSale',
   'books.cards.way.brought',
+  'books.takings.parts.again',
+  'books.takings.parts.back',
   'roles.answersNote',
   'outbox.statusLinks',
   // …sent without it where nobody could open it.

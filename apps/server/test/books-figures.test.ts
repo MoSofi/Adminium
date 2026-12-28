@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { bookDay, type BookedFigures, type CountedState, type DayBooked, type DayRules, type FamilyState } from '../src/books/takings/day.js';
-import { drawerFigures, eventsOf, filledBy, leftOpen, notEntered, plus, share, type Family, type Figures, type FigureRules, type OrderFigures, type OrderPart, type PaymentFigures, type RefundFigures } from '../src/books/takings/figures.js';
+import { drawerFigures, eventsOf, filledBy, leftOpen, notEntered, plus, share, wrongWith, type Family, type Figures, type FigureRules, type OrderFigures, type OrderPart, type PaymentFigures, type RefundFigures } from '../src/books/takings/figures.js';
 
 const split = (as: string, net: number, tax: number, rate = 19_000, place: string | null = null): OrderPart => ({ as, mode: 'split', net, tax, rate, place });
 const inside = (as: string, gross: number): OrderPart => ({ as, mode: 'inside', net: gross, tax: 0, rate: 0, place: null });
@@ -155,6 +155,57 @@ describe('twelve cases, booked', () => {
     const back = { order: month, payments: [paid], refunds: [refund('online:stripe', 4000, TUE)] };
     expect(said(books.day(TUE, [back]))).toEqual({ sales: { memberships: [-3361, -639] }, money: { 'online:stripe': -4000 }, both: -4000 });
     expect(said(books.day(THU, [back]))).toEqual({ sales: {}, money: {}, both: 0 });
+  });
+});
+
+describe('more than one tax rate on an order', () => {
+  const food = (net: number, tax: number) => split('sales', net, tax, 7_000);
+  const drink = (net: number, tax: number) => split('sales', net, tax);
+  /** 21.40 of food and 11.90 of drink. */
+  const table = (over: Partial<OrderFigures> = {}) => ({ order: order([food(2000, 140), drink(1000, 190)], over), payments: [payment('card', 3330, MON)], refunds: [] as RefundFigures[] });
+  const back = (foods: [number, number], drinks: [number, number]) => ({ back: [{ gross: foods[0] + foods[1], tax: foods[1] }, { gross: drinks[0] + drinks[1], tax: drinks[1] }] });
+
+  it('has a line for each, and none for a rate without sales', () => {
+    const sold = { sales: { 'sales.700': [2000, 140], 'sales.1900': [1000, 190] }, money: { card: 3330 }, both: 3330 };
+    expect(said(ledger().day(MON, [table()]))).toEqual(sold);
+    const third = table();
+    expect(said(ledger().day(MON, [{ ...third, order: { ...third.order, parts: [...third.order.parts, split('sales', 0, 0, 0)] } }]))).toEqual(sold);
+    // Two columns at one rate are one line.
+    expect(said(ledger().day(MON, [{ order: order([drink(1000, 190), drink(500, 95)]), payments: [payment('cash', 1785, MON)], refunds: [] }]))).toEqual({ sales: { 'sales.1900': [1500, 285] }, money: { cash: 1785 }, both: 1785 });
+  });
+
+  it('takes what came back from the rate it was sold at', () => {
+    const books = ledger();
+    const sale = table();
+    books.day(MON, [sale]);
+    const drinks = refund('card', 595, TUE, back([0, 0], [500, 95]));
+    expect(said(books.day(TUE, [{ ...sale, refunds: [drinks] }]))).toEqual({ sales: { 'sales.1900': [-500, -95] }, money: { card: -595 }, both: -595 });
+    const rest = refund('card', 2735, THU, back([2000, 140], [500, 95]));
+    expect(said(books.day(THU, [{ ...sale, refunds: [drinks, rest] }]))).toEqual({ sales: { 'sales.700': [-2000, -140], 'sales.1900': [-500, -95] }, money: { card: -2735 }, both: -2735 });
+  });
+
+  it('shares a refund that is less than what came back, one that says nothing like its order, and gives back no more than a rate had', () => {
+    const one = (it: RefundFigures) => {
+      const books = ledger();
+      const sale = table();
+      books.day(MON, [sale]);
+      return said(books.day(TUE, [{ ...sale, refunds: [it] }])).sales;
+    };
+    expect(one(refund('card', 595, TUE, back([0, 0], [1000, 190])))).toEqual({ 'sales.1900': [-500, -95] });
+    expect(one(refund('card', 333, TUE, back([0, 0], [0, 0])))).toEqual({ 'sales.700': [-200, -14], 'sales.1900': [-100, -19] });
+    expect(one(refund('card', 1400, TUE, back([0, 0], [1176, 224])))).toEqual({ 'sales.700': [-196, -14], 'sales.1900': [-1000, -190] });
+  });
+
+  it('keeps the money of a ticket that was no sale at the rates it had, or at the first', () => {
+    const kept = (family: ReturnType<typeof table>) => said(ledger().day(MON, [family])).sales;
+    expect(kept({ ...table({ is: 'kept', soldDay: null }), payments: [payment('card', 1000, MON)] })).toEqual({ 'sales.700': [601, 42], 'sales.1900': [300, 57] });
+    expect(kept({ order: order([food(0, 0), drink(0, 0)], { is: 'kept', soldDay: null, total: 0 }), payments: [payment('card', 1070, MON)], refunds: [] })).toEqual({ 'sales.700': [1000, 70] });
+  });
+
+  it('checks the total against all of them', () => {
+    expect(wrongWith(table())).toBeNull();
+    expect(wrongWith(table({ total: 2140 }))).toBe('order-total');
+    expect(wrongWith(table({ total: 3332 }))).toBe('order-total');
   });
 });
 

@@ -84,6 +84,8 @@ export interface RefundFigures {
   tax: number | null;
   only: readonly string[] | null;
   weights: Readonly<Record<string, number>> | null;
+  /** What the row says came back of each part, in the order's own list of them; `tax` null: like its part. Null: it says nothing of the kind. */
+  back?: readonly ({ gross: number; tax: number | null } | null)[] | null;
   /** It came back again (a refund that failed, a dispute won): the key of the one it turns round. */
   turns: string | null;
 }
@@ -183,6 +185,8 @@ export function lineOf(part: Pick<OrderPart, 'as' | 'mode' | 'rate' | 'place'>):
 }
 
 interface Share {
+  /** Its place among the order's parts. Null: it is none of them. */
+  part: number | null;
   as: string;
   line: string;
   gross: number;
@@ -193,16 +197,16 @@ interface Share {
 
 /** An order's parts, each with its tax worked out. */
 function sharesOf(order: OrderFigures, rules: FigureRules, used: Record<string, number>): Share[] {
-  const shares = order.parts.map((part): Share => {
+  const shares = order.parts.map((part, at): Share => {
     const line = lineOf(part);
-    if (part.mode === 'split') return { as: part.as, line, gross: part.net + part.tax, tax: part.tax, rate: part.rate };
-    if (part.mode === 'none' || (part.mode === 'cards' && rules.cardsTax === 'used')) return { as: part.as, line, gross: part.net, tax: 0, rate: null };
+    if (part.mode === 'split') return { part: at, as: part.as, line, gross: part.net + part.tax, tax: part.tax, rate: part.rate };
+    if (part.mode === 'none' || (part.mode === 'cards' && rules.cardsTax === 'used')) return { part: at, as: part.as, line, gross: part.net, tax: 0, rate: null };
     const rate = rules.rateOf(line) ?? 0;
     used[`r.${part.as}`] = rate;
-    return { as: part.as, line, gross: part.net, tax: taxInside(part.net, rate), rate };
+    return { part: at, as: part.as, line, gross: part.net, tax: taxInside(part.net, rate), rate };
   });
   const cent = centOf(order);
-  return cent === 0 ? shares : [...shares, { as: 'rounding', line: 'rounding', gross: cent, tax: 0, rate: null }];
+  return cent === 0 ? shares : [...shares, { part: null, as: 'rounding', line: 'rounding', gross: cent, tax: 0, rate: null }];
 }
 
 const over = (order: OrderFigures): number => order.total - order.parts.reduce((sum, one) => sum + one.net + one.tax, 0);
@@ -366,7 +370,11 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   else if (order.is === 'kept') {
     const kept = taken.reduce((sum, one) => sum + (one.undone ? 0 : one.amount), 0) + (order.rest?.amount ?? 0);
     const as = shares.find((one) => one.as === 'sales') ?? shares.find((one) => one.as !== 'cards');
-    if (as !== undefined && kept !== 0) sale = [{ ...as, gross: kept, tax: as.rate === null ? 0 : taxInside(kept, as.rate) }];
+    // At more than one rate: as the order has them. Nothing left on it: at the first.
+    const each = as === undefined ? [] : shares.filter((one) => one.as === as.as && one.gross > 0);
+    const those = each.length > 1 ? each : as === undefined ? [] : [each[0] ?? as];
+    const parts = shareOut(kept, those.map((one) => one.gross), those.map(() => Math.max(kept, 0)));
+    if (kept !== 0) sale = those.map((one, i) => ({ ...one, gross: those.length === 1 ? kept : parts[i]! })).map((one) => ({ ...one, tax: one.rate === null ? 0 : taxInside(one.gross, one.rate) }));
   }
   if (order.is !== 'none') {
     const figures: Figures = {};
@@ -377,10 +385,12 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
 
   // What came back, in the order it did: each part gives back no more than it had, and the last one all that is left.
   // A tip goes back last, and only where more goes back than the sale has left.
-  const room = [...sale, ...(tipped > 0 ? [{ as: 'tips', line: 'tips', gross: tipped, tax: 0, rate: null }] : [])].map((one) => ({ ...one, left: one.gross, taxLeft: one.tax }));
+  const room = [...sale, ...(tipped > 0 ? [{ part: null, as: 'tips', line: 'tips', gross: tipped, tax: 0, rate: null }] : [])].map((one) => ({ ...one, left: one.gross, taxLeft: one.tax }));
   const gave = new Map<string, { gross: number[]; tax: number[] }>();
-  const giveBack = (amount: number, how: Pick<RefundFigures, 'tax' | 'only' | 'weights'>, key: string): Figures => {
-    const weights = room.map((one) => (one.as === 'rounding' || one.as === 'tips' ? 0 : how.weights !== null ? Math.max(0, how.weights[one.as] ?? 0) : how.only !== null ? (how.only.includes(one.as) ? one.gross : 0) : one.gross));
+  const giveBack = (amount: number, how: Pick<RefundFigures, 'tax' | 'only' | 'weights' | 'back'>, key: string): Figures => {
+    const cameBack = room.map((one) => (one.part === null ? null : (how.back?.[one.part] ?? null)));
+    const parted = cameBack.some((one) => one !== null && one.gross > 0);
+    const weights = room.map((one, i) => (parted ? Math.max(0, cameBack[i]?.gross ?? 0) : one.as === 'rounding' || one.as === 'tips' ? 0 : how.weights !== null ? Math.max(0, how.weights[one.as] ?? 0) : how.only !== null ? (how.only.includes(one.as) ? one.gross : 0) : one.gross));
     // A refund says where it can never go: what fits nowhere stays open, and is seen.
     const rooms = room.map((one) => (how.only !== null && one.as !== 'rounding' && one.as !== 'tips' && !how.only.includes(one.as) ? 0 : Math.max(0, one.left)));
     const gross = shareOut(amount, weights, rooms);
@@ -390,6 +400,8 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
       const from = room[i]!;
       if (from.rate === null || one === 0) return 0;
       if (one === from.left) return from.taxLeft;
+      const its = cameBack[i];
+      if (parted && its != null && its.gross > 0 && its.tax !== null) return Math.min(Math.max(share(its.tax, one, its.gross), 0), from.taxLeft);
       const upTo = how.tax !== null ? share(how.tax, one, taxed) : share(from.tax, from.gross - from.left + one, from.gross) - (from.tax - from.taxLeft);
       return Math.min(Math.max(upTo, 0), from.taxLeft);
     });

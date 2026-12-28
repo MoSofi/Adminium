@@ -18,7 +18,8 @@
  * Every state of an order stands in one list and in one only (`sold`, `kept`,
  * `none`), so a state added later is not left out of the books in silence. A
  * rate is read, never worked out from a sum: a row that does not add up to its
- * own `total` stops the day, with the row named.
+ * own `total` stops the day, with the row named. An order with more than one
+ * rate says the same kind of part once for each.
  *
  * Pure.
  */
@@ -52,6 +53,8 @@ const partSchema = z
     amount: refSchema.optional(),
     /** Where it was sold, such as a state: only for tax that comes on top. */
     place: refSchema.optional(),
+    /** What a refund gave back of this part: columns of the refund's own row, or of the row it links to (`refunds.via`). `amount` has its tax in it. */
+    back: z.object({ net: refSchema.optional(), tax: refSchema.optional(), amount: refSchema.optional() }).strict().optional(),
   })
   .strict();
 export type BooksPart = z.infer<typeof partSchema>;
@@ -254,11 +257,17 @@ const keptFrom = (table: BooksTable): string | null => (table.private === true ?
 
 /** What is wrong with one part of an order. */
 function partIssues(entry: BooksTakings, at: (...rest: Path) => Path, check: Check, issue: (path: Path, message: string) => void): void {
-  const said = new Set<string>();
+  const said = new Map<string, BooksPart[]>();
   entry.parts.forEach((part, p) => {
     const here = (...rest: Path) => at('parts', p, ...rest);
-    if (said.has(part.as)) issue(here('as'), `"${part.as}" is a part of this order already: one sum for each`);
-    said.add(part.as);
+    const before = said.get(part.as) ?? [];
+    if (before.length > 0) {
+      // Its rate tells one from the other in the books. Two sums without one would be the same line twice.
+      if ([...before, part].some((one) => one.net === undefined)) issue(here('as'), `"${part.as}" is a part of this order already: it stands once for each tax rate, each with its own "net", "tax" and "rate", or once with one "amount"`);
+      for (const key of ['net', 'tax'] as const) if (part[key] !== undefined && before.some((one) => one[key] === part[key])) issue(here(key), `"${part[key]}" is the sum of another "${part.as}" already: it would be booked twice`);
+      if ((part.back === undefined) !== (before[0]!.back === undefined)) issue(here('back'), `say "back" at every "${part.as}" of this order, or at none`);
+    }
+    said.set(part.as, [...before, part]);
     if ((part.net === undefined) === (part.amount === undefined)) {
       issue(here(), `"${part.as}" says either "net" with its "tax" and "rate", or one "amount"`);
       return;
@@ -341,8 +350,9 @@ function takingsIssues(m: BooksManifest, entry: BooksTakings, e: number, tables:
 
   const rows = payable.refunds?.model === 'rows' ? payable.refunds : null;
   const back = entry.refunds;
+  const parted = entry.parts.some((part) => part.back !== undefined);
   if (rows === null) {
-    if (back !== undefined) issue(at('refunds'), `"${entry.table}" keeps no refunds as rows in payments.payables, so there is nothing to split`);
+    if (back !== undefined || parted) issue(at('refunds'), `"${entry.table}" keeps no refunds as rows in payments.payables, so there is nothing to split`);
     return;
   }
   if (back?.at === undefined) issue(at('refunds'), `the refunds of "${entry.table}" are rows of "${rows.table}": name the moment one was made in "refunds.at", so that it stands on its own day`);
@@ -356,6 +366,25 @@ function takingsIssues(m: BooksManifest, entry: BooksTakings, e: number, tables:
     if (!has.has(as)) issue(at('refunds', 'only', o), `"${as}" is no part of this order`);
   });
   if (back.tax !== undefined && !entry.parts.some((part) => part.net !== undefined && (back.only ?? [part.as]).includes(part.as))) issue(at('refunds', 'tax'), 'a refund\'s own tax belongs to a part with a "tax" column, and no part it gives back has one');
+  const several = [...new Set(entry.parts.filter((part, p) => entry.parts.some((other, o) => o !== p && other.as === part.as)).map((part) => part.as))];
+  for (const as of several) {
+    if (back.tax !== undefined && (back.only ?? [as]).includes(as)) issue(at('refunds', 'tax'), `"${as}" has more than one tax rate, and one tax does not say which came back: name what came back of each in its "back"`);
+    if (back.parts?.[as] !== undefined) issue(at('refunds', 'parts', as), `"${as}" has more than one tax rate, and one sum does not say which came back: name what came back of each in its "back"`);
+  }
+  if (parted) {
+    if (back.tax !== undefined || back.parts !== undefined) issue(at('refunds'), 'what came back is said at each part ("back"), or in "tax" or "parts" here, not in both');
+    const link = back.via === undefined ? undefined : check(rows.table, back.via, at('refunds', 'via'), (c) => c.type === 'fk', 'a link to the row that says what came back');
+    const table = back.via === undefined ? rows.table : link?.type === 'fk' ? link.references : undefined;
+    entry.parts.forEach((part, p) => {
+      if (part.back === undefined) return;
+      const { net, tax, amount } = part.back;
+      if ((amount === undefined) === (net === undefined) || (net === undefined) !== (tax === undefined)) issue(at('parts', p, 'back'), 'what came back is "net" with its "tax", or one "amount" with the tax in it');
+      if (net !== undefined && part.net === undefined) issue(at('parts', p, 'back', 'net'), `"${part.as}" is one "amount", so what came back of it is one too`);
+      if (back.only !== undefined && !back.only.includes(part.as)) issue(at('parts', p, 'back'), `"refunds.only" says that "${part.as}" is never given back`);
+      if (table !== undefined) for (const [key, ref] of Object.entries({ net, tax, amount })) if (ref !== undefined) check(table, ref, at('parts', p, 'back', key), money, 'a sum of money');
+    });
+    return;
+  }
   if ((back.via === undefined) !== (back.parts === undefined)) issue(at('refunds'), '"via" names the link to the row that says what came back, and "parts" its sums: say both or neither');
   if (back.via === undefined || back.parts === undefined) return;
   if (back.tax !== undefined || back.only !== undefined) issue(at('refunds'), 'a refund is split by its own "tax" and "only", or by the row it links to ("via", "parts"), not by both');

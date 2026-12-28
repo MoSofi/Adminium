@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { BOOKS_CARDS_FLOOR, BOOKS_EARLY_FLOOR, BOOKS_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
+import { BOOKS_CARDS_FLOOR, BOOKS_EARLY_FLOOR, BOOKS_FLOOR, BOOKS_RATES_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
 import { shapeBooksIssues } from '../src/books.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -266,6 +266,35 @@ describe('what a second look at the word brought', () => {
     expect(said((entry, doc) => (later(entry, doc), (entry['sold'].at = 'paid'), (entry['refunds'].beforeSale = 'money')))).toBe('accepted');
     expect(said((entry) => (entry['refunds'].beforeSale = 'money'))).toContain(`"books.takings.refunds.beforeSale" is read by Adminium ${BOOKS_EARLY_FLOOR} and later`);
     expect(said((entry, doc) => (later(entry, doc), (entry['refunds'].beforeSale = 'sale')))).not.toBe('accepted');
+  });
+
+  it('knows an order with more than one tax rate, and what came back of each', () => {
+    type Part = Record<string, unknown>;
+    const second: Part = { as: 'sales', net: 'cards_sold', tax: 'due', rate: 'books_rate' };
+    const judged = (parts: (first: Part) => Part[], refunds: Record<string, unknown> = { at: 'made_at' }, floor = BOOKS_RATES_FLOOR) =>
+      said((entry, doc) => {
+        doc['compatibility'].minAdminiumVersion = floor;
+        entry['parts'] = parts(entry['parts'][0]);
+        entry['refunds'] = refunds;
+      });
+    const back = { net: 'amount', tax: 'tax' };
+    expect(judged((first) => [first, second])).toBe('accepted');
+    expect(judged((first) => [{ ...first, back }, { ...second, back: { amount: 'amount' } }], { at: 'made_at', only: ['sales'] })).toBe('accepted');
+    expect(judged((first) => [{ ...first, back: { amount: 'goods_back' } }, { ...second, back: { amount: 'goods_back' } }], { at: 'made_at', via: 'back_id' })).toBe('accepted');
+    const old = judged((first) => [{ ...first, back }, { ...second, back }], { at: 'made_at' }, BOOKS_EARLY_FLOOR);
+    expect(old).toContain(`"books.takings.parts.again" is read by Adminium ${BOOKS_RATES_FLOOR} and later`);
+    expect(old).toContain(`"books.takings.parts.back" is read by Adminium ${BOOKS_RATES_FLOOR} and later`);
+
+    expect(judged((first) => [first, { as: 'sales', amount: 'cards_sold', tax: 'none' }])).toContain('it stands once for each tax rate');
+    expect(judged((first) => [first, { ...second, net: 'net' }])).toContain('"net" is the sum of another "sales" already');
+    expect(judged((first) => [{ ...first, back }, second])).toContain('say "back" at every "sales" of this order, or at none');
+    expect(judged((first) => [first, second], { at: 'made_at', tax: 'tax' })).toContain('one tax does not say which came back');
+    expect(judged((first) => [first, second], { at: 'made_at', via: 'back_id', parts: { sales: 'goods_back' } })).toContain('one sum does not say which came back');
+    expect(judged((first) => [{ ...first, back }], { at: 'made_at', tax: 'tax' })).toContain('not in both');
+    expect(judged((first) => [{ ...first, back: { net: 'amount' } }])).toContain('"net" with its "tax", or one "amount"');
+    expect(judged((first) => [{ ...first, back: { amount: 'gone' } }])).toContain('"ticket_refunds.gone" is not a column');
+    expect(judged((first) => [first, { as: 'cards', amount: 'cards_sold', back: { amount: 'amount' } }], { at: 'made_at', only: ['sales'] })).toContain('"refunds.only" says that "cards" is never given back');
+    expect(said((entry, doc) => (delete doc['payments'].payables[0].refunds, delete entry['refunds'], (entry['parts'][0].back = back)))).toContain('keeps no refunds as rows');
   });
 
   it('knows value that was only brought over to a gift card', () => {

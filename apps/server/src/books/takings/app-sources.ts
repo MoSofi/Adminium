@@ -64,6 +64,9 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
     }
   }
 
+  /** Whether an order of this kind can have more than one tax rate, each with its own sums. */
+  const saysItsRates = ({ parts }: { parts: readonly { as: string }[] }): boolean => new Set(parts.map((part) => part.as)).size < parts.length;
+
   type Named = Awaited<ReturnType<typeof places.names>>[number];
   const sellsCards = (one: Named): boolean => one.said.books?.cards?.way != null;
   const withDays = async () => (await places.names()).filter((one) => (one.said.books?.takings.length ?? 0) > 0 || sellsCards(one));
@@ -99,14 +102,17 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       for (const one of daily) {
         // Gift cards alone have no rate, and no order that could have two.
         if (one.said.books!.takings.length === 0) continue;
-        const rule = rules.find((some) => some.rule === `days:${one.place}`);
-        const from = rule === undefined ? null : rule.doneTo === null ? (rule.sinceDay > channel.startDay ? rule.sinceDay : channel.startDay) : shiftDay(rule.doneTo, 1);
-        const question = `one-rate:${one.place}`;
-        const before = said.get(question)?.about ?? '';
-        const rates = (await ratesOf(one, from)) ?? [];
-        const known = new Set(before.split('+'));
-        const about = rates.length < 2 || rates.every((rate) => known.has(String(rate))) ? before : rates.join('+');
-        out.push({ question, options: ['yes', 'no'], about, start: null, needed: { answer: 'yes', rules: [`days:${one.place}`] }, words: { key: 'one-rate', app: one.appName } });
+        // An app whose orders say each of their rates is not asked whether they have only one.
+        if (!one.said.books!.takings.every(saysItsRates)) {
+          const rule = rules.find((some) => some.rule === `days:${one.place}`);
+          const from = rule === undefined ? null : rule.doneTo === null ? (rule.sinceDay > channel.startDay ? rule.sinceDay : channel.startDay) : shiftDay(rule.doneTo, 1);
+          const question = `one-rate:${one.place}`;
+          const before = said.get(question)?.about ?? '';
+          const rates = (await ratesOf(one, from)) ?? [];
+          const known = new Set(before.split('+'));
+          const about = rates.length < 2 || rates.every((rate) => known.has(String(rate))) ? before : rates.join('+');
+          out.push({ question, options: ['yes', 'no'], about, start: null, needed: { answer: 'yes', rules: [`days:${one.place}`] }, words: { key: 'one-rate', app: one.appName } });
+        }
         if (one.said.books!.takings.some((entry) => entry.unentered === 'ask')) out.push({ question: enteredQuestion(one.place), options: ['yes', 'no'], about: null, start: null, needed: { answer: null, rules: [`days:${one.place}`] }, words: { key: 'unentered', app: one.appName } });
       }
       if (daily.length > 0) {

@@ -292,6 +292,8 @@ export const BOOKS_FLOOR = '0.4.22';
 export const BOOKS_CARDS_FLOOR = '0.4.23';
 /** The first Adminium that knows money given back before the sale (`refunds.beforeSale`), and value brought over to gift cards (`books.cards.way.brought`). The release round sets the real version here, in this one edit. */
 export const BOOKS_EARLY_FLOOR = '0.4.24';
+/** The first Adminium that books an order with more than one tax rate: a kind of part once for each (`books.takings[].parts`), and what a refund gave back of each (`parts[].back`). The release round sets the real version here, in this one edit. */
+export const BOOKS_RATES_FLOOR = '0.4.25';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -1198,6 +1200,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'books.takings.refunds.beforeSale',
   // Value brought over to gift cards from another system (BOOKS_EARLY_FLOOR).
   'books.cards.way.brought',
+  // More than one tax rate on an order, and what a refund gave back of each (BOOKS_RATES_FLOOR).
+  'books.takings.parts.again',
+  'books.takings.parts.back',
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
@@ -1807,6 +1812,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'books.takings.refunds.done': BOOKS_CARDS_FLOOR,
   'books.takings.refunds.beforeSale': BOOKS_EARLY_FLOOR,
   'books.cards.way.brought': BOOKS_EARLY_FLOOR,
+  'books.takings.parts.again': BOOKS_RATES_FLOOR,
+  'books.takings.parts.back': BOOKS_RATES_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
@@ -2636,6 +2643,13 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (entry['unentered'] !== undefined) out.push({ word: 'books.takings.unentered', path: `books.takings.${String(e)}.unentered` });
       if (isDoc(entry['refunds']) && entry['refunds']['done'] !== undefined) out.push({ word: 'books.takings.refunds.done', path: `books.takings.${String(e)}.refunds.done` });
       if (isDoc(entry['refunds']) && entry['refunds']['beforeSale'] !== undefined) out.push({ word: 'books.takings.refunds.beforeSale', path: `books.takings.${String(e)}.refunds.beforeSale` });
+      const kinds = new Set<unknown>();
+      list(entry['parts']).forEach((part, p) => {
+        if (!isDoc(part)) return;
+        if (kinds.has(part['as'])) out.push({ word: 'books.takings.parts.again', path: `books.takings.${String(e)}.parts.${String(p)}` });
+        kinds.add(part['as']);
+        if (part['back'] !== undefined) out.push({ word: 'books.takings.parts.back', path: `books.takings.${String(e)}.parts.${String(p)}.back` });
+      });
     });
   }
   if (isDoc(document['addOn'])) {
