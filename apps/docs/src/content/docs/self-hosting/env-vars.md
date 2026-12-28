@@ -72,6 +72,7 @@ half-configured and fail later.
 | `ADMINIUM_DEMO_MAX_COPIES` | No | `300` | Demo mode: copies kept at the same time. Past it a new visitor is told that the demo is full. |
 | `ADMINIUM_DEMO_CUSTOMER` | No | *(unset)* | Demo mode: the sample customer's address, named in the demo's panel for signing in on the app's customer side. |
 | `ADMINIUM_DEMO_ABOUT_URL` | No | *(unset)* | Demo mode: the `https://` page about the app, linked in the demo's panel. |
+| `ADMINIUM_DEMO_COOKIE_DOMAIN` | No | *(unset)* | Demo mode: the domain every address of the demo is under, such as `example.com`, where its apps have [addresses of their own](/self-hosting/app-domains/). Without it, each address has visitors of its own. |
 | `ADMINIUM_OPERATOR_PROJECT` | No | `off` | Trial or hosted mode only: `on` runs the instance as a project with no config file. Its config is built from the environment (`main` is `ADMINIUM_SOURCE_URL`), its folder is `<ADMINIUM_DATA_DIR>/project` (or `ADMINIUM_PROJECT_DIR`) with only `apps/` and `.adminium/`, and nothing written into that folder is ever read as configuration or run. No config file can say an app of the folder may have [public access](/projects/apps/), so a signed-in person who may manage API keys allows it on the app's page; its customer screens also need `ADMINIUM_PUBLIC_API_ORIGINS` (at least `self`). `adminium archive create` and `archive restore` also take it without either mode, for a stopped trial's one-off. |
 | `ADMINIUM_YOUR_DATABASE` | No | *(unset)* | Needs `ADMINIUM_OPERATOR_PROJECT`: the user's own Postgres or MySQL database, as JSON `{"url", "intent", "tables", "readOnly", "label", "notes"}`. Connected after the server listens (a 5-second check, then retries at 1, 2, 5 and 15 minutes), so a database that is down never holds up the boot. `read-only-analytics` forces read-only. `notes` (at most 2,000 characters, addresses and passwords taken out) go to the schema assistant once. If your AI server refuses that run with a 429 before answering, nothing is counted: the run waits for the `Retry-After` it was given (30 seconds when none; 15 minutes for one over 5 minutes, such as a daily cap, or after 10 refusals in a row) and starts again by itself, after a restart too. `GET /api/v1/llm/yours-assist` shows `waiting` and the time. It never runs again on a store restored from an archive. A secret: taken out of the environment at boot. |
 | `ADMINIUM_DATABASE_USER_HOST` | No | *(unset)* | Trial or hosted mode: the one `host:port` of the user's own database, outside `ADMINIUM_DATABASE_HOSTS`. Public addresses only; the port is required, 1024 or above, and not a known non-database service. With `ADMINIUM_YOUR_DATABASE` it must be that database's host and port. |
@@ -1438,6 +1439,10 @@ ADMINIUM_DEMO_ACCOUNTS=[{"label":"Owner","email":"owner@example.com","password":
 - **Several sites** can share one demo: `/x/demo` lists the sites and apps to open, and
   the Demo tab leads from one to the next. `adminium template pack --app` packs a
   template's site to install.
+- **An address for each app or site:** before the template is made, map one to its public
+  side ([app domains](/self-hosting/app-domains/)). Set `ADMINIUM_DEMO_COOKIE_DOMAIN` to the
+  domain they share with `ADMINIUM_PUBLIC_ORIGIN`, so that a visitor's copy is the same on
+  all of them. The staff side stays at `ADMINIUM_PUBLIC_ORIGIN`.
 - **Search engines** are told not to list the demo.
 - **After an update** of Adminium, make the template again: one from another version is
   not used, and the demo says that it is being updated.

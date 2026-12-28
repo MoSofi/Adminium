@@ -17,6 +17,7 @@ import { bcp47 } from '../i18n/bcp47.js';
 import { negotiateLocale } from '../plugins/surfaces.js';
 import { escapeHtml } from '../surfaces/page-head.js';
 import { pickOf, type DemoLook, type DemoPlace } from './looks.js';
+import { normalizeHost } from '../security/csrf.js';
 import { DEMO_PREFIX, MARK_PATH, MARK_SCRIPT, markPages, markTag, type MarkChoices } from './mark.js';
 import type { DemoOutbox, KeptMessage } from './outbox.js';
 
@@ -75,6 +76,10 @@ export interface DemoPagesOptions {
   about: string | null;
   /** The address a visitor signs in with as a customer (`ADMINIUM_DEMO_CUSTOMER`), or null. */
   customer: string | null;
+  /** The demo's public address, where its staff side is. */
+  origin?: string | null | undefined;
+  /** The domain its addresses are under (`ADMINIUM_DEMO_COOKIE_DOMAIN`). */
+  domain?: string | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -84,9 +89,11 @@ export interface DemoPages {
   tagFor(request: FastifyRequest): Promise<string>;
 }
 
+/** `href` is where it is opened; `mount`, where it is on every address of this server. */
+type Place = DemoPlace & { mount: string };
 type Say = (key: string, english: string, args?: Record<string, unknown>) => string;
 
-export function createDemoPages({ outbox, about, customer, now = Date.now }: DemoPagesOptions): DemoPages {
+export function createDemoPages({ outbox, about, customer, origin = null, domain, now = Date.now }: DemoPagesOptions): DemoPages {
   const words = new Map<LocaleId, Promise<Say>>();
   const tags = new Map<LocaleId, Promise<string>>();
   const localeOf = (request: FastifyRequest): LocaleId => {
@@ -110,10 +117,13 @@ export function createDemoPages({ outbox, about, customer, now = Date.now }: Dem
   };
 
   /** What the server offers never changes while it runs: a demo's setup is locked. */
-  let places: Promise<DemoPlace[]> | undefined;
+  let places: Promise<Place[]> | undefined;
   const looks = new Map<string, Promise<DemoLook[]>>();
-  const placesOf = (request: FastifyRequest): Promise<DemoPlace[]> => {
-    places ??= request.server.demoChoices.places();
+  const placesOf = (request: FastifyRequest): Promise<Place[]> => {
+    // An app with an address of its own is at its root, and its staff side at the demo's: neither answers for the other.
+    places ??= request.server.demoChoices.places().then((all) =>
+      all.map((place) => ({ ...place, mount: place.href, ...(place.host === null || origin === null ? {} : { href: `${new URL(origin).protocol}//${place.host}/`, staff: new URL(place.staff, origin).href }) })),
+    );
     places.catch(() => (places = undefined));
     return places;
   };
@@ -162,7 +172,8 @@ export function createDemoPages({ outbox, about, customer, now = Date.now }: Dem
       app.get<{ Querystring: { at?: string } }>(`${DEMO_PREFIX}/choices`, { config, schema }, async (request, reply) => {
         const at = `${request.query.at ?? ''}/`;
         const all = await placesOf(request);
-        const here = all.find((place) => at.startsWith(place.href));
+        const host = normalizeHost(request.host);
+        const here = all.find((place) => place.host !== null && normalizeHost(place.host) === host) ?? all.find((place) => at.startsWith(place.mount));
         const picked = pickOf(request.headers.cookie);
         const offered = here === undefined || here.site ? [] : await looksOf(request, here.appKey);
         const worn = picked !== null && picked.appKey === here?.appKey ? `${picked.kind}.${picked.id}` : null;
@@ -264,6 +275,7 @@ ${
               staff: say('x:demo.mark.staff', 'Open the staff side'),
             },
             about,
+            domain,
           ),
         );
         tags.set(locale, tag);

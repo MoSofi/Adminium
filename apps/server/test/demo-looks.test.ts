@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sha512Integrity } from '../src/add-ons/store.js';
 import { endsPick, LOOK_COOKIE, pickOf } from '../src/demo/looks.js';
 import { packageTarball } from './app-bundle-helpers.js';
-import { Browser, DEMO_TEST_URL, DemoServer, ORIGIN } from './demo-server.js';
+import { Browser, DEMO_TEST_URL, DemoServer, ORIGIN, OWNER } from './demo-server.js';
 import { invoicingManifest } from './invoicing-install.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -84,6 +84,51 @@ describe('the pick', () => {
   });
 });
 
+/** A shop with two skins to try and a site, installed as an operator does; the products' table. `domains`: an address of its own for each. */
+async function setUpBoth(server: DemoServer, more: Record<string, string> = {}, domains: Record<string, string> = {}): Promise<string> {
+  let table = '';
+  await server.setUp(more, async (maker) => {
+    const ok = async (method: 'GET' | 'POST' | 'PUT', url: string, body?: object) => {
+      const answer = await maker.send(method, `/api/v1${url}`, body);
+      expect(answer.status, `${url} ${JSON.stringify(answer.body)}`).toBeLessThan(300);
+      const jobId = answer.body['jobId'];
+      for (let tries = 0; typeof jobId === 'string'; tries += 1) {
+        const job = (await maker.send('GET', `/api/v1/jobs/${jobId}`)).body['data'] as { status: string; lastError: string | null };
+        expect(job.status, String(job.lastError)).not.toBe('failed');
+        if (job.status === 'succeeded') break;
+        expect(tries).toBeLessThan(200);
+        await new Promise((done) => setTimeout(done, 100));
+      }
+      return answer.body;
+    };
+    const upload = async (kind: 'apps' | 'add-ons', files: Record<string, string>) => {
+      const tarball = packageTarball(files);
+      const sent = await maker.raw('POST', `/api/v1/${kind}/upload?expectedSha512=${encodeURIComponent(sha512Integrity(tarball))}`, Buffer.from(tarball) as never, { 'content-type': 'application/octet-stream' });
+      expect(sent.statusCode, sent.body).toBe(200);
+    };
+    const install = async (manifest: Record<string, unknown>, files: Record<string, string>) => {
+      await upload('apps', { 'manifest.json': JSON.stringify(manifest), ...files });
+      const wanted = { key: manifest['key'], version: manifest['version'], connectionId: server.connection };
+      const { plan } = (await ok('POST', '/apps/plan', wanted)) as { plan: { checksum: string } };
+      await ok('POST', '/apps/install', { ...wanted, planChecksum: plan.checksum });
+    };
+    await install(SHOP, { 'staff/index.html': PAGE, 'customer/index.html': PAGE, 'customer/skin-contract.json': JSON.stringify({ ...CONTRACT, looks: LOOKS }) });
+    await install(SITE, { 'site/.published/site.json': JSON.stringify(DOC) });
+    // Installed on no shop: offered, worn by nobody who did not pick it. One is for another app.
+    for (const [key, app] of [['local-salt-skin', 'studio'], ['local-kiln-skin', 'studio']] as const) {
+      await upload('add-ons', { 'manifest.json': JSON.stringify(skinManifest(key, app)), 'skin.json': skinJson(key) });
+      await ok('POST', '/add-ons', { key, version: '1.0.0', attachTo: [], connectionId: server.connection });
+    }
+    await ok('PUT', '/public-api', { enabled: true });
+    await ok('PUT', '/settings/email', { publicOrigin: ORIGIN });
+    await ok('PUT', '/surfaces/domains', { domains: Object.fromEntries(Object.entries(domains).map(([host, appKey]) => [host, { appKey, side: 'customer', primary: true }])) });
+    const data = JSON.stringify((await maker.send('GET', '/api/v1/bootstrap')).body);
+    table = /"(studio_[a-z_]*products)"/.exec(data)?.[1] ?? 'studio_products';
+    await ok('POST', `/data/${server.connection}/${table}`, { values: { title: 'Bowl' } });
+  });
+  return table;
+}
+
 describe.skipIf(DEMO_TEST_URL === undefined)('a demo of a shop with skins, and of a site', () => {
   const server = new DemoServer();
   let ips = 0;
@@ -94,44 +139,7 @@ describe.skipIf(DEMO_TEST_URL === undefined)('a demo of a shop with skins, and o
   let table = '';
 
   beforeAll(async () => {
-    await server.setUp({}, async (maker) => {
-      const ok = async (method: 'GET' | 'POST' | 'PUT', url: string, body?: object) => {
-        const answer = await maker.send(method, `/api/v1${url}`, body);
-        expect(answer.status, `${url} ${JSON.stringify(answer.body)}`).toBeLessThan(300);
-        const jobId = answer.body['jobId'];
-        for (let tries = 0; typeof jobId === 'string'; tries += 1) {
-          const job = (await maker.send('GET', `/api/v1/jobs/${jobId}`)).body['data'] as { status: string; lastError: string | null };
-          expect(job.status, String(job.lastError)).not.toBe('failed');
-          if (job.status === 'succeeded') break;
-          expect(tries).toBeLessThan(200);
-          await new Promise((done) => setTimeout(done, 100));
-        }
-        return answer.body;
-      };
-      const upload = async (kind: 'apps' | 'add-ons', files: Record<string, string>) => {
-        const tarball = packageTarball(files);
-        const sent = await maker.raw('POST', `/api/v1/${kind}/upload?expectedSha512=${encodeURIComponent(sha512Integrity(tarball))}`, Buffer.from(tarball) as never, { 'content-type': 'application/octet-stream' });
-        expect(sent.statusCode, sent.body).toBe(200);
-      };
-      const install = async (manifest: Record<string, unknown>, files: Record<string, string>) => {
-        await upload('apps', { 'manifest.json': JSON.stringify(manifest), ...files });
-        const wanted = { key: manifest['key'], version: manifest['version'], connectionId: server.connection };
-        const { plan } = (await ok('POST', '/apps/plan', wanted)) as { plan: { checksum: string } };
-        await ok('POST', '/apps/install', { ...wanted, planChecksum: plan.checksum });
-      };
-      await install(SHOP, { 'staff/index.html': PAGE, 'customer/index.html': PAGE, 'customer/skin-contract.json': JSON.stringify({ ...CONTRACT, looks: LOOKS }) });
-      await install(SITE, { 'site/.published/site.json': JSON.stringify(DOC) });
-      // Installed on no shop: offered, worn by nobody who did not pick it. One is for another app.
-      for (const [key, app] of [['local-salt-skin', 'studio'], ['local-kiln-skin', 'studio']] as const) {
-        await upload('add-ons', { 'manifest.json': JSON.stringify(skinManifest(key, app)), 'skin.json': skinJson(key) });
-        await ok('POST', '/add-ons', { key, version: '1.0.0', attachTo: [], connectionId: server.connection });
-      }
-      await ok('PUT', '/public-api', { enabled: true });
-      await ok('PUT', '/settings/email', { publicOrigin: ORIGIN });
-      const data = JSON.stringify((await maker.send('GET', '/api/v1/bootstrap')).body);
-      table = /"(studio_[a-z_]*products)"/.exec(data)?.[1] ?? 'studio_products';
-      await ok('POST', `/data/${server.connection}/${table}`, { values: { title: 'Bowl' } });
-    });
+    table = await setUpBoth(server);
   }, 180_000);
   afterAll(() => server.tearDown());
 
@@ -220,5 +228,59 @@ describe.skipIf(DEMO_TEST_URL === undefined)('a demo of a shop with skins, and o
     expect(page.body).toContain('Probieren Sie die Websites aus');
     // On a site: the others, and no skins.
     expect(await choices(visitor(), '/apps/corner-cafe/customer/menu')).toMatchObject({ appKey: 'corner-cafe', staff: '/login', looks: [], sites: [{ href: '/apps/studio/customer/' }] });
+  });
+});
+
+describe.skipIf(DEMO_TEST_URL === undefined)('a demo whose apps have addresses of their own', () => {
+  const server = new DemoServer();
+  const SHOP_HOST = 'studio.demo.example.com';
+  const SITE_HOST = 'cafe.demo.example.com';
+  const on = (host: string) => ({ host, origin: `https://${host}` });
+  let table = '';
+  beforeAll(async () => {
+    table = await setUpBoth(server, { ADMINIUM_DEMO_COOKIE_DOMAIN: 'demo.example.com' }, { [SHOP_HOST]: 'studio', [SITE_HOST]: 'corner-cafe' });
+  }, 180_000);
+  afterAll(() => server.tearDown());
+
+  it('keeps a visitor one visitor on all of them, by a cookie no other demo there reads', async () => {
+    const ada = new Browser(server, '192.0.2.71');
+    const sent = await ada.raw('POST', '/api/v1/auth/login', { email: OWNER.email, password: OWNER.password });
+    expect(sent.statusCode, sent.body).toBe(200);
+    const cookie = ([sent.headers['set-cookie']].flat() as string[]).find((line) => line.startsWith('adminium_demo'));
+    expect(cookie).toMatch(/^adminium_demo_[0-9a-f]{8}=[\w-]{43}; Domain=demo\.example\.com; Path=\/; Max-Age=86400; HttpOnly; SameSite=Lax; Secure$/);
+    // Who is signed in stays the staff side's alone.
+    expect(([sent.headers['set-cookie']].flat() as string[]).filter((line) => line.includes('Domain='))).toHaveLength(1);
+    const before = await server.databases();
+    // On the shop's address, a change of theirs finds the copy they have.
+    const key = ((await ada.raw('GET', '/surface-config.json', undefined, on(SHOP_HOST))).json() as { publishableKey?: string }).publishableKey;
+    expect(key).toBeTruthy();
+    const list = await ada.raw('GET', `/api/v1/public/data/products`, undefined, { ...on(SHOP_HOST), 'x-adminium-key': String(key) });
+    expect(list.statusCode, list.body).not.toBe(404);
+    expect(await server.databases()).toEqual(before);
+    expect(table).toContain('products');
+  });
+
+  it('names each at its address, and the staff side at the demo’s', async () => {
+    const ada = new Browser(server, '192.0.2.72');
+    const shop = (await ada.raw('GET', '/x/demo/choices?at=%2Fproducts%2F1', undefined, on(SHOP_HOST))).json();
+    expect(shop).toMatchObject({ appKey: 'studio', staff: `${ORIGIN}/apps/studio/staff/`, sites: [{ name: 'Corner Cafe', href: `https://${SITE_HOST}/` }] });
+    expect(shop.looks).toHaveLength(4);
+    const site = (await ada.raw('GET', '/x/demo/choices?at=%2F', undefined, on(SITE_HOST))).json();
+    expect(site).toMatchObject({ appKey: 'corner-cafe', staff: `${ORIGIN}/login`, sites: [{ href: `https://${SHOP_HOST}/` }] });
+    // The long address still opens, and is still known.
+    expect((await ada.raw('GET', '/x/demo/choices?at=%2Fapps%2Fstudio%2Fcustomer%2F')).json()).toMatchObject({ appKey: 'studio' });
+    expect((await ada.raw('GET', '/x/demo/choices?at=%2F')).json()).toMatchObject({ appKey: null });
+    expect((await ada.raw('GET', '/x/demo')).body).toContain(`href="https://${SITE_HOST}/"`);
+  });
+
+  it('serves the shop at the root of its address in the look picked, and ends the pick for the whole domain', async () => {
+    const ada = new Browser(server, '192.0.2.73');
+    const page = await ada.raw('GET', '/', undefined, { ...on(SHOP_HOST), accept: 'text/html' });
+    expect([page.statusCode, page.body.includes('/x/demo/mark.js'), page.body.includes('; Domain=demo.example.com')]).toEqual([200, true, true]);
+    ada.jar.set(LOOK_COOKIE, 'studio.look.poster');
+    expect((await ada.raw('GET', '/surface-config.json', undefined, on(SHOP_HOST))).json()).toMatchObject({ look: 'poster' });
+    await ada.signIn();
+    const saved = await ada.send('PATCH', `/api/v1/data/${server.connection}/${table}/1`, { values: { skin: 'plain' } });
+    expect(saved.setCookie).toContain(`${LOOK_COOKIE}=; Domain=demo.example.com; Path=/; Max-Age=0`);
   });
 });

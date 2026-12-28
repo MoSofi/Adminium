@@ -406,6 +406,7 @@ export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_DEMO_MAX_COPIES',
   'ADMINIUM_DEMO_ABOUT_URL',
   'ADMINIUM_DEMO_CUSTOMER',
+  'ADMINIUM_DEMO_COOKIE_DOMAIN',
   'ADMINIUM_PUBLIC_ORIGIN',
   'ADMINIUM_DATABASE_HOSTS',
   'ADMINIUM_LOCAL_DATABASES',
@@ -475,6 +476,8 @@ function readDemoAccounts(value: string): DemoAccount[] | null {
 const TRIAL_ONLY_ENV = OPERATOR_DECIDED_ENV.filter((name) => name.startsWith('ADMINIUM_TRIAL_') && name !== 'ADMINIUM_TRIAL_MODE');
 
 /** The ones that hold only for a demo. */
+/** Whether an origin's host is `domain` or under it. */
+const under = (origin: string | undefined, domain: string): boolean => origin !== undefined && `.${new URL(origin).hostname}`.endsWith(`.${domain}`);
 const DEMO_ONLY_ENV = OPERATOR_DECIDED_ENV.filter((name) => name.startsWith('ADMINIUM_DEMO_') && name !== 'ADMINIUM_DEMO_MODE');
 
 /** The variables this plan added: a control character in one fails the boot on any server. */
@@ -1561,6 +1564,11 @@ export const envSchema = z.object({
   ADMINIUM_DEMO_ABOUT_URL: z.preprocess(emptyToUndefined, z.string().max(500).regex(/^https:\/\/[^\s"'<>]+$/, 'must be an https:// address').optional()),
   /* A customer of the sample data, whose address signs in on the app's customer side: a code goes only to somebody on file. */
   ADMINIUM_DEMO_CUSTOMER: z.preprocess(emptyToUndefined, z.string().max(200).regex(/^[^\s@<>"]+@[^\s@<>"]+$/, 'must be an e-mail address of the sample data').optional()),
+  /* The domain all of the demo's addresses are under, where its apps have addresses of their own: a visitor is then one visitor on all of them. */
+  ADMINIUM_DEMO_COOKIE_DOMAIN: z.preprocess(
+    emptyToUndefined,
+    z.string().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/, 'must be a plain lower-case domain, e.g. example.com').optional(),
+  ),
   /* Copies at once, over every demo that shares the control database. */
   ADMINIUM_DEMO_MAX_COPIES: z.preprocess(
     emptyToUndefined,
@@ -1844,6 +1852,11 @@ export const envSchema = z.object({
       need(env.ADMINIUM_META_URL === undefined || !/^postgres(?:ql)?:\/\//.test(env.ADMINIUM_META_URL), 'ADMINIUM_META_URL', 'must be a postgres:// address in demo mode: each visitor gets a PostgreSQL database copied from the template.');
       need(env.ADMINIUM_DEMO_CONTROL_URL === undefined, 'ADMINIUM_DEMO_CONTROL_URL', 'is required in demo mode: the database that remembers which visitor has which copy, with a login that may create databases, e.g. postgres://demo:password@pg:5432/demo_control');
       need(env.ADMINIUM_DEMO_TEMPLATE === undefined, 'ADMINIUM_DEMO_TEMPLATE', 'is required in demo mode: the database each visitor\'s copy is made from, e.g. shop_template');
+      need(
+        env.ADMINIUM_DEMO_COOKIE_DOMAIN !== undefined && !under(env.ADMINIUM_PUBLIC_ORIGIN, env.ADMINIUM_DEMO_COOKIE_DOMAIN),
+        'ADMINIUM_DEMO_COOKIE_DOMAIN',
+        'must be the host of ADMINIUM_PUBLIC_ORIGIN or a domain above it: a browser keeps no other cookie.',
+      );
       const store = databaseNameOf(env.ADMINIUM_META_URL);
       need(
         env.ADMINIUM_DEMO_TEMPLATE !== undefined && (store === env.ADMINIUM_DEMO_TEMPLATE || databaseNameOf(env.ADMINIUM_DEMO_CONTROL_URL) === env.ADMINIUM_DEMO_TEMPLATE),
@@ -2235,6 +2248,7 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_DEMO_CONTROL_URL: 'the database that remembers which visitor has which copy, postgres://user:password@host:5432/demo_control; its login creates and drops databases (demo mode only)',
   ADMINIUM_DEMO_TEMPLATE: 'the database each visitor\'s copy is made from, on the same server, e.g. shop_template (demo mode only)',
   ADMINIUM_DEMO_ACCOUNTS: 'the accounts the sign-in page shows, [{"label":"Owner","email":"owner@example.com","password":"demo-password"}] (demo mode only)',
+  ADMINIUM_DEMO_COOKIE_DOMAIN: 'the domain every address of the demo is under, e.g. example.com for demo.example.com and shop.example.com (demo mode only; without it each address has visitors of its own)',
   ADMINIUM_DEMO_MAX_COPIES: 'visitors\' copies at once, over every demo on the control database (default 300; demo mode only)',
   ADMINIUM_OPERATOR_DOMAINS: 'CSV of the user\'s own verified domains: plain lower-case host names, e.g. shop.example.com',
   ADMINIUM_PREVIEW_ORIGIN: 'the address the Designer\'s preview is served on, on a different site from ADMINIUM_PUBLIC_ORIGIN, e.g. https://shop.preview-example.com (needs ADMINIUM_PUBLIC_ORIGIN)',
