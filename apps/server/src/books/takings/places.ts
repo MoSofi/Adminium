@@ -58,7 +58,7 @@ export interface InvoicesEntry {
   word: ShapeBooks;
   document: ResolvedTable;
   parts: ReadonlyMap<string, { table: ResolvedTable; link: string }>;
-  /** Who an invoice is for: columns of the document or of a row it links to. Null: the app does not say. */
+  /** Who an invoice is for: columns of the document or of a row it links to. Null: what the app says of it names no column that is there. */
   party: Readonly<Record<string, { via: string | null; table: ResolvedTable; column: string }>> | null;
 }
 
@@ -255,7 +255,8 @@ export function createPlaces(deps: PlacesDeps) {
 
     let invoices: InvoicesEntry | null = null;
     const document = resolved(invoiced);
-    if (shape !== undefined && document !== null) {
+    // An app that says nobody an invoice is for has no switch for them, so nothing of them stands anywhere else either.
+    if (shape !== undefined && document !== null && said.parties.length > 0) {
       const siblings = new Map<string, { table: ResolvedTable; link: string }>();
       for (const record of records) {
         const part = BUILT_ON.exec(record.builtOn ?? '')?.[2];

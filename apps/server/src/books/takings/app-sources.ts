@@ -67,7 +67,9 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
   type Named = Awaited<ReturnType<typeof places.names>>[number];
   const sellsCards = (one: Named): boolean => one.said.books?.cards?.way != null;
   const withDays = async () => (await places.names()).filter((one) => (one.said.books?.takings.length ?? 0) > 0 || sellsCards(one));
-  const withInvoices = async () => (await places.names()).filter((one) => one.shapes.size > 0 && one.said.parties.length > 0);
+  /** One whose invoices the books can take, and have a switch for: it says who an invoice is for. */
+  const sellsByInvoice = (one: Pick<Named, 'shapes' | 'said'>): boolean => one.shapes.size > 0 && one.said.parties.length > 0;
+  const withInvoices = async () => (await places.names()).filter(sellsByInvoice);
 
   async function each<T>(run: (place: AppPlace) => Promise<readonly T[]>): Promise<T[]> {
     const out: T[] = [];
@@ -299,7 +301,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       const late = new Set<string>();
       for (const one of await places.names()) {
         const mine = on.get(`days:${one.place}`);
-        const invoiced = on.has('invoices') && one.shapes.size > 0 && one.said.parties.length > 0;
+        const invoiced = on.has('invoices') && sellsByInvoice(one);
         if (mine === undefined && !invoiced) continue;
         const place = await places.open(one);
         // One that cannot be read now has said nothing of its last day.
@@ -321,7 +323,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       let asked = false;
       for (const one of await places.names()) {
         const days = on.has(`days:${one.place}`);
-        if (!days && !(on.has('invoices') && one.shapes.size > 0)) continue;
+        if (!days && !(on.has('invoices') && sellsByInvoice(one))) continue;
         const place = await places.open(one);
         // One that cannot be read now has no say in it.
         if (place === null) continue;

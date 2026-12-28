@@ -139,3 +139,23 @@ for (const [dialect, available] of LEGS) {
     });
   });
 }
+
+describe.skipIf(!LEGS[0]![1])('an app that says nobody its invoices are for', () => {
+  it('has no switch, and none of its lines is on the matching page', async () => {
+    const shop = await openShop('sqlite', '2026-03-02', { ...BILLER(), documents: undefined }, { key: 'biller', addOns: [INVOICES_ADD_ON()] });
+    try {
+      const client = await shop.put('clients', { company: 'Nordlicht GmbH' });
+      const key = await shop.put('bills', { number: 'R-1', status: 'draft', issued_on: '2026-03-02', due_on: '2026-03-02', currency: 'EUR', client_id: client, net: '100.00', tax: '19.00', total: '119.00' });
+      await shop.put('bill_lines', { document_id: key, net: '100.00', tax: '19.00', tax_rate: '19' });
+      await shop.put('bill_payments', { document_id: key, amount: '119.00', method: 'cash', paid_on: '2026-03-02' });
+      expect(await shop.sources.rules(shop.channel)).toEqual([]);
+      expect(await shop.sources.lines(shop.channel)).toEqual([]);
+      // Beside another app's invoices, whose switch is on: this one's are nobody's to send.
+      const found = [];
+      for await (const one of shop.sources.collect(shop.channel, new Set(['invoices', 'corrections']), async (_kind, sources) => [...sources], new Map())) found.push(one);
+      expect(found).toEqual([]);
+    } finally {
+      await shop.close();
+    }
+  }, 240_000);
+});
