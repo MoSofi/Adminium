@@ -4623,7 +4623,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // What the writer gave, written over by a pick that no longer stands: judged now, as it would have been.
       if (again.typed.length > 0) {
         const given = Object.fromEntries(again.typed.map((column) => [column, written[column]]));
-        const issues = checkRow(rules, 'update', given, { dialect: target.dialect, stored: { ...prior, ...written }, columns: target.table.columns });
+        const issues = checkRow(rules, 'update', given, { dialect: target.dialect, stored: { ...prior, ...written }, was: prior, columns: target.table.columns });
         if (issues !== null) await guardedValue(() => Promise.reject(refusal(issues)), how.mapError);
       }
       return again.moved;
@@ -6022,7 +6022,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           out.push(null);
           continue;
         }
-        const own = checkRow(judgedBy(rules, target, context), action, values, { dialect: target.dialect, columns: target.table.columns });
+        const own = checkRow(judgedBy(rules, target, context), action, values, { dialect: target.dialect, was: checkOpts?.stored?.[index] ?? null, columns: target.table.columns });
         const issue = mergeIssues(
           mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, values, checkOpts?.stored?.[index] ?? null)?.fields ?? null), own), await boundIssues(rules, action, target, context, values, null)),
           mergeIssues(

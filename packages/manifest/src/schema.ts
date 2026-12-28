@@ -65,6 +65,7 @@ import {
   isRef,
   labelsSchema,
   refSchema,
+  refusalWordsSchema,
   scalarSchema,
   settingSourceSchema,
   tableIndex,
@@ -751,6 +752,13 @@ export const columnRulesSchema = z
         max: z.number().optional(),
         minLength: z.number().int().nonnegative().optional(),
         maxLength: z.number().int().positive().optional(),
+        /**
+         * Numbers refused, both ends counted, with the app's own words for it
+         * (a tax rate in hundredths of a percent: 1 to 99 is a rate somebody
+         * wrote as a percent). Judged on a new row and where the value
+         * changes, never on a value the row holds already.
+         */
+        not: z.object({ from: z.number(), to: z.number(), say: refusalWordsSchema }).strict().optional(),
       })
       .strict()
       .optional(),
@@ -2956,6 +2964,14 @@ export function appReferenceIssues(
         // A stamp fills a person's write, never a write that brings history: a won deal brought in carries its own closed date, or is named.
         const stampedLive = deciders.length === 1 && deciders[0] === 'stamp';
         if (deciders.length > 0 && !fillsWhatIsLeftOut && !stampedLive) out.push({ path: here('requiredWhen'), message: 'Adminium fills this column, so nobody is asked for it' });
+      }
+      const refused = rules.validation?.not;
+      if (refused !== undefined) {
+        if (!NUMERIC_TYPES.includes(column.type)) out.push({ path: here('validation', 'not'), message: `only a number has a range to refuse, and "${table.ref}.${column.ref}" is ${column.type}` });
+        else if (refused.from > refused.to) out.push({ path: here('validation', 'not'), message: 'the range begins after it ends' });
+        else if (typeof column.default === 'number' && column.default >= refused.from && column.default <= refused.to) {
+          out.push({ path: here('validation', 'not'), message: `"${table.ref}.${column.ref}" starts at ${String(column.default)}, which the range refuses` });
+        }
       }
       if (rules.default !== undefined) {
         const from = rules.default.from;

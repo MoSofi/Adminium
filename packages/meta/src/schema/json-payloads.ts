@@ -1350,6 +1350,10 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       max: z.number().optional(),
       minLength: z.number().int().nonnegative().optional(),
       maxLength: z.number().int().positive().optional(),
+      /** Numbers refused, both ends counted, and what is said then, by language. */
+      not: z
+        .object({ from: z.number(), to: z.number(), say: z.record(z.string().max(35), z.string().min(1).max(300)).refine((words) => words['en-US'] !== undefined, { message: 'the words must include en-US' }) })
+        .optional(),
     }),
   }),
   /*

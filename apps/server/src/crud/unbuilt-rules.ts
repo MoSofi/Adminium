@@ -896,6 +896,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'books.cards.way.brought',
   'books.takings.parts.again',
   'books.takings.parts.back',
+  // `crud/column-rules.ts` judges it: a new row, and a value that changes.
+  'column.validation.not',
   'roles.answersNote',
   'outbox.statusLinks',
   // …sent without it where nobody could open it.

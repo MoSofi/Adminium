@@ -28,6 +28,7 @@ export const FIELD_ISSUE_CODES = [
   'too-small',
   'too-large',
   'out-of-range',
+  'refused-range',
   'email',
   'url',
   'phone',
@@ -62,6 +63,18 @@ export interface FieldIssue {
   n?: number | undefined;
   /** Why, where the code alone does not say it: `cannot-open` with `second-factor`. */
   reason?: string | undefined;
+  /** With `refused-range`: the app's own words, by language. */
+  words?: Readonly<Record<string, string>> | undefined;
+}
+
+/** The words for the reader: their language, one that shares its first part, US English; null where there are none. */
+function readersWords(words: Readonly<Record<string, string>> | undefined): string | null {
+  if (words === undefined) return null;
+  const tag = typeof document === 'undefined' ? '' : document.documentElement.lang.toLowerCase();
+  const all = Object.entries(words);
+  const base = tag.split('-')[0];
+  const found = all.find(([key]) => key.toLowerCase() === tag) ?? all.find(([key]) => key.toLowerCase().split('-')[0] === base);
+  return found?.[1] ?? words['en-US'] ?? null;
 }
 
 type Translate = (key: string, fallback: string, args?: Record<string, unknown>) => string;
@@ -102,6 +115,9 @@ export function fieldIssueMessage(t: Translate, issue: FieldIssue): string {
       return t('ui:formDialog.issue.tooLarge', 'Must be {max} or less.', { max: n ?? 0 });
     case 'out-of-range':
       return t('ui:formDialog.issue.outOfRange', 'This number is out of range.');
+    // A number the app refuses, for a reason only the app can say.
+    case 'refused-range':
+      return readersWords(issue.words) ?? t('ui:formDialog.issue.invalid', 'This value is not valid here.');
     case 'duplicate':
       return t('ui:formDialog.issue.duplicate', 'Already added.');
     // U+0000, usually pasted in from elsewhere: no database keeps it the same way.
@@ -181,9 +197,9 @@ export function fieldMessagesOf(t: Translate, reason: unknown): Record<string, s
   const out: Record<string, string> = {};
   for (const [column, issue] of Object.entries(issues as Record<string, unknown>)) {
     if (typeof issue !== 'object' || issue === null) continue;
-    const { code, n, reason: why } = issue as { code?: unknown; n?: unknown; reason?: unknown };
+    const { code, n, reason: why, words } = issue as { code?: unknown; n?: unknown; reason?: unknown; words?: unknown };
     if (typeof code !== 'string') continue;
-    out[column] = fieldIssueMessage(t, { code, ...(typeof n === 'number' ? { n } : {}), ...(typeof why === 'string' ? { reason: why } : {}) });
+    out[column] = fieldIssueMessage(t, { code, ...(typeof n === 'number' ? { n } : {}), ...(typeof why === 'string' ? { reason: why } : {}), ...(typeof words === 'object' && words !== null ? { words: words as Record<string, string> } : {}) });
   }
   return Object.keys(out).length === 0 ? null : out;
 }

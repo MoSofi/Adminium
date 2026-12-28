@@ -425,7 +425,7 @@ change or delete is theirs from then on.
 | `enumLabels` | `{ "labels": { "<value>": label }, "tones"?: { "<value>": "<tone>" } }` | Display labels (and badge tones) for an enum's values. Each label is a [label](#conventions): a keyed one follows the reader's language on pages (the list, the record and the form), and on dashboard cards, falling back to `en-US`. A page that sets its own labels or tones for the column keeps them. |
 | `required` | `true` | The server requires a value on every write. |
 | `requiredWhen` | `{ "column", "in" }` | The server requires a value only while another column of the same row holds one of the values in `in` (1–32): an away event names who is away, an event in the office names nobody. See [Required for some values](#required-for-some-values). |
-| `validation` | `{ "format"?, "min"?, "max"?, "minLength"?, "maxLength"? }` | `format` is `email`, `url` (at most 2,048 characters) or `phone`. |
+| `validation` | `{ "format"?, "min"?, "max"?, "minLength"?, "maxLength"?, "not"? }` | `format` is `email`, `url` (at most 2,048 characters) or `phone`. `not` refuses a range of numbers in the app's own words. See [Refusing a range of numbers](#refusing-a-range-of-numbers). |
 | `copy` | `{ "via", "from", "mode"?, "follow"? }` | Copies a value from a linked row. `via` is a foreign-key column of this table, `from` a column of the table it points at. With `mode: "default"` (the default) the copy fills only a value the write leaves out; with `"always"` it always wins when it copies (a create, and a change of the link). It is no lock: a change of the copied column alone, by a role that may update the table, is kept until the link next moves; keep such a column from writers by not granting them the update. With `"follow": true` it keeps in step when that row changes later; see [Copies that follow](#copies-that-follow). `via` may itself be a copied column (a ticket's show, copied from its type): that copy runs first, in the same write. A column kept from readers is copied only into one kept the same way: a `secret` into a `secret`, a `personal` column into a `personal` one (or a `secret`), and a shared link's code never. The same holds for a stamp that copies a column of its row, and for a formula's inputs. |
 | `default` | `{ "from" }` | A value filled on a create that leaves the column empty, read when the row is made. See [Values from elsewhere](#values-from-elsewhere). |
 | `sequence` | `{ "start"?, "gapless"?, "startSetting"?, "scope"? }` | The next number in a running series. Without `gapless`, the column's own counter; `start` is at least 1. With `"gapless": true`, a number with no gaps and none repeated. See [Numbers without gaps](#numbers-without-gaps). |
@@ -565,6 +565,29 @@ A stamp beside `requiredWhen` needs Adminium 0.3.35.
   "rules": { "rollup": { "from": "ticket_items", "via": "ticket_id", "sum": "unit_price",
                          "times": "qty", "unlessSet": "voided_at" } } }
 ```
+
+#### Refusing a range of numbers
+
+`validation.not` refuses the numbers from `from` to `to`, both counted, and says why in the app's own
+words:
+
+```json
+{ "ref": "tax_rate", "type": "int", "default": 0,
+  "rules": { "validation": { "min": 0, "not": { "from": 1, "to": 99, "say": {
+    "en-US": "Write 7 % as 700.",
+    "de-DE": "7 % wird als 700 geschrieben." } } } } }
+```
+
+Here a rate is kept in hundredths of a percent, and 1 to 99 is a rate somebody wrote as a percent. 0
+is still a rate. `say` holds 1 to 300 characters a language and always `en-US`; the record form shows
+the reader's language, or another of the same first part (`de-AT` reads `de-DE`), or US English.
+
+It is judged on a new row, and on a change where the value changes. A value the row holds already is
+no change when it is sent back, as the record form sends every field, so a row stored before the rule
+can still be edited. `min` and `max` are judged whenever the value is sent. A form, the data address,
+an import and a public entry are refused alike: `422` with `refused-range` and `words`, or
+`PUBLIC_WRITE_REFUSED` with `params.reason` and `params.words` for a guest. Only a number column takes
+it, and its fixed `default` may not lie in the range. Needs Adminium 0.4.25.
 
 #### Links to some rows
 

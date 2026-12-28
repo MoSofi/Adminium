@@ -139,6 +139,7 @@ function fieldReason(field: { column: string; code: string }): string {
     case 'too-long':
       return t('assistant:proposal.refused.field.tooLong', '“{column}” is too long', { column });
     case 'out-of-range':
+    case 'refused-range':
     case 'too-small':
     case 'too-large':
       return t('assistant:proposal.refused.field.outOfRange', '“{column}” is out of range', { column });

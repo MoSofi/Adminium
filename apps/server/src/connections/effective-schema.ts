@@ -754,6 +754,8 @@ export interface ColumnValidation {
   max?: number;
   minLength?: number;
   maxLength?: number;
+  /** Numbers refused, both ends counted, and what is said then, by language. Judged where the value changes. */
+  not?: { from: number; to: number; say: Record<string, string> };
 }
 
 /** `column.requiredWhen`: another column of the row, and the values of it that make this one required. */

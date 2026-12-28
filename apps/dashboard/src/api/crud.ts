@@ -60,7 +60,7 @@ export type {
  * in the reader's language (`field-issues.ts`).
  */
 export interface FieldIssues {
-  [column: string]: { code: string; n?: number; reason?: string };
+  [column: string]: { code: string; n?: number; reason?: string; words?: Record<string, string> };
 }
 
 /** How many rows one row-by-row call carries. */
@@ -97,9 +97,9 @@ function fieldIssuesIn(error: unknown): FieldIssues | null {
   const out: FieldIssues = {};
   for (const [column, issue] of Object.entries(fields as Record<string, unknown>)) {
     if (typeof issue !== 'object' || issue === null) continue;
-    const { code, n, reason } = issue as { code?: unknown; n?: unknown; reason?: unknown };
+    const { code, n, reason, words } = issue as { code?: unknown; n?: unknown; reason?: unknown; words?: unknown };
     if (typeof code !== 'string' || code === '') continue;
-    out[column] = { code, ...(typeof n === 'number' ? { n } : {}), ...(typeof reason === 'string' ? { reason } : {}) };
+    out[column] = { code, ...(typeof n === 'number' ? { n } : {}), ...(typeof reason === 'string' ? { reason } : {}), ...(typeof words === 'object' && words !== null ? { words: words as Record<string, string> } : {}) };
   }
   return Object.keys(out).length === 0 ? null : out;
 }

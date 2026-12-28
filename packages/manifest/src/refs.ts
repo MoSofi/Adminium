@@ -56,6 +56,9 @@ export const wordsOrLabels = z.union([
   z.record(bcp47TagSchema, z.string().min(1).max(300)).refine((labels) => labels['en-US'] !== undefined, { message: 'labels must include en-US' }),
 ]);
 
+/** The words a refused value is told with, by language: chosen for the reader where they read them, US English where theirs is missing. */
+export const refusalWordsSchema = z.record(bcp47TagSchema, z.string().min(1).max(300)).refine((words) => words['en-US'] !== undefined, { message: 'the words must include en-US' });
+
 /** One column of the app's one-row settings table, read when the rule runs. */
 export const settingRefSchema = z.object({ table: refSchema, column: refSchema }).strict();
 

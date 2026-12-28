@@ -94,6 +94,8 @@ export type RemapOverride =
         max?: number;
         minLength?: number;
         maxLength?: number;
+        /** A refused range an app brings, with its words. Kept whole through a save. */
+        not?: { from: number; to: number; say: Record<string, string> };
       };
     }
   /*

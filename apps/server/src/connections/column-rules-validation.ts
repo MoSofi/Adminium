@@ -354,6 +354,11 @@ export function columnRuleIssue(
       if (bounds && !NUMERIC_TYPES.has(column.logicalType)) {
         return `A smallest or largest value needs a number column; ${name} is ${column.logicalType}.`;
       }
+      const refused = value['not'] as { from: number; to: number } | undefined;
+      if (refused !== undefined) {
+        if (!NUMERIC_TYPES.has(column.logicalType)) return `A range to refuse needs a number column; ${name} is ${column.logicalType}.`;
+        if (refused.from > refused.to) return 'The refused range begins after it ends.';
+      }
       if (value['format'] !== undefined && !TEXTUAL_TYPES.has(column.logicalType)) {
         return `A format rule needs a text column; ${name} is ${column.logicalType}.`;
       }

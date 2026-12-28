@@ -230,6 +230,7 @@ The reasons:
 | `required` | Left empty on a create. A change is never told `required`. |
 | `too-long` | Longer than the column allows. |
 | `too-short`, `too-small`, `too-large` | Outside the column's bounds. Named on a create that goes the tree's way only: child rows, a dry run, a price check, a retry key, a person found by address, a row's own link or an agreement. |
+| `refused-range` | A number the app refuses ([`validation.not`](/reference/manifest/#column-rules)). `params.words` holds what the app says of it, by language, always with `en-US`. |
 | `format` | Not an address, phone number or web address the column asks for; a time of day that does not read as `HH:MM`; a retry key that is not 22 to 64 letters, digits, `-` or `_`. |
 | `invalid-character` | Holds the character U+0000; or a number holds a space or a mark nobody sees, as one copied from a sheet can. |
 | `unknown` | A typed code that finds no code. |
@@ -465,7 +466,7 @@ the column the guest typed the design's code into, and the same `reason`, `part`
 
 `details.fields` names each refused column with its `code`: `required`, `too-long`, `too-short`,
 `too-small`, `too-large` (with `n`, the bound), `format`, `invalid`, `invalid-character`,
-`out-of-range`, `not-allowed`, `unknown`, `used-up`, `plain-text` (a column held to
+`out-of-range`, `refused-range` (with `words`, what the app says of it, by language), `not-allowed`, `unknown`, `used-up`, `plain-text` (a column held to
 [plain text](/reference/manifest/#column-rules) was given an address or too many digits) and
 `not-found` (a [link into an add-on's table](/reference/manifest/#column-rules) names no row there).
 

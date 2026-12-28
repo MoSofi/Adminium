@@ -103,6 +103,8 @@ export type IssueCode =
   | 'too-small'
   | 'too-large'
   | 'out-of-range'
+  // A number in a range the app refuses, told in the app's own words.
+  | 'refused-range'
   | 'invalid-character'
   // A code typed that finds no code the venue offers; one whose uses are all taken.
   | 'unknown'
@@ -130,6 +132,8 @@ export type IssueCode =
 export interface FieldIssue {
   code: IssueCode;
   n?: number;
+  /** With `refused-range`: what the app says of it, by language; the reader's is chosen where it is shown. */
+  words?: Record<string, string>;
 }
 
 /** A column that links a row to a row of an add-on's table (`addOnLink`), as its rule resolves here: inert while `tableId` is null. */
@@ -1710,10 +1714,10 @@ function installedIssue(kind: NonNullable<ColumnCheck['installedAs']>, logicalTy
  * has to be read for it.
  */
 export function sendsMisfit(rules: Pick<TableRules, 'checks'> | null, values: Row, dialect: Dialect): boolean {
-  if (dialect !== 'sqlite') return false;
   return (rules?.checks ?? []).some((check) => {
     const value = values[check.column];
-    return check.installedAs !== undefined && value !== null && value !== undefined && installedIssue(check.installedAs, check.logicalType, value) !== null;
+    if (refusedRange(check, value) !== null) return true;
+    return dialect === 'sqlite' && check.installedAs !== undefined && value !== null && value !== undefined && installedIssue(check.installedAs, check.logicalType, value) !== null;
   });
 }
 
@@ -1769,6 +1773,14 @@ function validationIssue(rules: ColumnValidation, value: unknown): FieldIssue | 
     }
   }
   return null;
+}
+
+/** A number in the range the app refuses (`validation.not`), with the app's words. Whether the value changed is the caller's to know. */
+function refusedRange(check: ColumnCheck, value: unknown): FieldIssue | null {
+  const refused = check.validation?.not;
+  if (refused === undefined || blank(value)) return null;
+  const n = typeof value === 'number' ? value : Number(String(value).trim());
+  return Number.isFinite(n) && n >= refused.from && n <= refused.to ? { code: 'refused-range', words: refused.say } : null;
 }
 
 function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect, unchanged = false): FieldIssue | null {
@@ -1979,7 +1991,7 @@ export function checkRow(
   rules: TableRules | null,
   action: WriteAction,
   values: Row,
-  ctx: { dialect: Dialect; stored?: Row | null; columns?: ReadonlyMap<string, { readonly logicalType: LogicalType }> },
+  ctx: { dialect: Dialect; stored?: Row | null; /** The row before the write, where `stored` is not it: what a refused range tells a change by. */ was?: Row | null; columns?: ReadonlyMap<string, { readonly logicalType: LogicalType }> },
 ): FieldIssues | null {
   // Text no engine keeps alike is refused on a table with no rules too.
   let issues: FieldIssues | null = unstorableText(values, ctx.columns, ctx.dialect);
@@ -2036,6 +2048,11 @@ export function checkRow(
     const unchanged = action === 'update' && check.installedAs !== undefined && values[check.column] === ctx.stored?.[check.column];
     const issue = issueFor(check, values[check.column], ctx.dialect, unchanged);
     if (issue !== null) add(check.column, issue);
+    // A value the row holds from before the rule may be sent back with the rest of the form: only a new one is refused.
+    else if (action === 'create' || changes(values, ctx.was ?? ctx.stored, check.column)) {
+      const refused = refusedRange(check, values[check.column]);
+      if (refused !== null) add(check.column, refused);
+    }
   }
   /*
    * A worked-out number the column cannot hold — the hours between two

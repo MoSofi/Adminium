@@ -294,6 +294,8 @@ export const BOOKS_CARDS_FLOOR = '0.4.23';
 export const BOOKS_EARLY_FLOOR = '0.4.24';
 /** The first Adminium that books an order with more than one tax rate: a kind of part once for each (`books.takings[].parts`), and what a refund gave back of each (`parts[].back`). The release round sets the real version here, in this one edit. */
 export const BOOKS_RATES_FLOOR = '0.4.25';
+/** The first Adminium that refuses a range of numbers in the app's own words (`rules.validation.not`). The release round sets the real version here, in this one edit. */
+export const REFUSED_RANGE_FLOOR = '0.4.25';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -1203,6 +1205,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // More than one tax rate on an order, and what a refund gave back of each (BOOKS_RATES_FLOOR).
   'books.takings.parts.again',
   'books.takings.parts.back',
+  // A range of numbers a column refuses, in the app's own words (REFUSED_RANGE_FLOOR).
+  'column.validation.not',
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
@@ -1814,6 +1818,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'books.cards.way.brought': BOOKS_EARLY_FLOOR,
   'books.takings.parts.again': BOOKS_RATES_FLOOR,
   'books.takings.parts.back': BOOKS_RATES_FLOOR,
+  'column.validation.not': REFUSED_RANGE_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
@@ -2245,6 +2250,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (rules[key] !== undefined) out.push({ word: `column.${key}`, path: `${here}.${key}` });
       }
       // Whether a staff member has a second factor, kept by Adminium (LEARNING_044_FLOOR).
+      if (isDoc(rules['validation']) && rules['validation']['not'] !== undefined) out.push({ word: 'column.validation.not', path: `${here}.validation.not` });
       if (rules['secondFactor'] !== undefined) out.push({ word: 'column.secondFactor', path: `${here}.secondFactor` });
       if (isDoc(rules['code']) && rules['code']['givenByLedger'] !== undefined) out.push({ word: 'code.givenByLedger', path: `${here}.code.givenByLedger` });
       if (isDoc(rules['lookup']) && rules['lookup']['held'] !== undefined) out.push({ word: 'lookup.held', path: `${here}.lookup.held` });

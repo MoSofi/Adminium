@@ -673,7 +673,7 @@ class PublicPriceChanged extends Error {
  * not take, too large, too many.
  */
 const FILE_NAMED = ['file-not-here', 'file-type', 'file-too-large', 'too-many-files'] as const;
-const TREE_NAMED: ReadonlySet<string> = new Set(['newcomers-only', 'too-long', 'format', 'required', 'invalid-character', 'too-short', 'too-small', 'too-large', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
+const TREE_NAMED: ReadonlySet<string> = new Set(['newcomers-only', 'refused-range', 'too-long', 'format', 'required', 'invalid-character', 'too-short', 'too-small', 'too-large', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
 
 /**
  * The state a row must be in for an update to touch it (`writable_when`), as
@@ -993,8 +993,8 @@ const BOOKING_REASONS: Readonly<Record<string, string>> = {
  * turn on what the stored row holds in another one (`requiredWhen`), which a
  * caller who may change a row need not be able to read.
  */
-const CREATE_NAMED: ReadonlySet<string> = new Set(['newcomers-only', 'too-long', 'format', 'required', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
-const UPDATE_NAMED: ReadonlySet<string> = new Set(['too-long', 'format', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
+const CREATE_NAMED: ReadonlySet<string> = new Set(['newcomers-only', 'refused-range', 'too-long', 'format', 'required', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
+const UPDATE_NAMED: ReadonlySet<string> = new Set(['refused-range', 'too-long', 'format', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
 
 /** What a caller may be told of a refused value: the entry's writable columns, and the reasons above. */
 interface Told {
@@ -1011,7 +1011,7 @@ function asCard(named: { column?: string | undefined; reason: string } | null, c
 }
 
 /** The first refused field of a check the caller may be told of, or null. */
-function namedIn(fields: unknown, told: Told): { column: string; reason: string; amount?: string } | null {
+function namedIn(fields: unknown, told: Told): { column: string; reason: string; amount?: string; words?: Record<string, string> } | null {
   if (typeof fields !== 'object' || fields === null) return null;
   for (const [column, issue] of Object.entries(fields as Record<string, unknown>)) {
     const code = typeof issue === 'object' && issue !== null ? (issue as { code?: unknown }).code : undefined;
@@ -1019,7 +1019,9 @@ function namedIn(fields: unknown, told: Told): { column: string; reason: string;
     if (typeof code !== 'string' || !told.reasons.has(code) || !told.writable.has(column)) continue;
     // A code under its minimum says the minimum: the one figure a refused code tells.
     const amount = code === 'needs-minimum' ? (issue as { amount?: unknown }).amount : undefined;
-    return { column, reason: code, ...(typeof amount === 'string' ? { amount } : {}) };
+    // …and a number the app refuses brings the app's own words, in every language it has them.
+    const words = code === 'refused-range' ? (issue as { words?: Record<string, string> }).words : undefined;
+    return { column, reason: code, ...(typeof amount === 'string' ? { amount } : {}), ...(words === undefined ? {} : { words }) };
   }
   return null;
 }

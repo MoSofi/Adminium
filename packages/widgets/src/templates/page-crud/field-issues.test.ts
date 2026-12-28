@@ -35,4 +35,19 @@ describe('a refused value, as a sentence', () => {
     expect(told).toContain('has not set up their second factor');
     expect(fieldMessagesOf(t, { fieldIssues: { user_id: { code: 'cannot-open', reason: 'something-newer' } } })!['user_id']).toBe(plain);
   });
+
+  it("a number the app refuses: the app's own words in the reader's language, else one like it, else US English", () => {
+    const words = { 'en-US': 'Write 7 % as 700.', 'de-DE': '7 % wird als 700 geschrieben.' };
+    const before = document.documentElement.lang;
+    const told = (lang: string) => {
+      document.documentElement.lang = lang;
+      return fieldMessagesOf(t, { fieldIssues: { rate: { code: 'refused-range', words } } })!['rate'];
+    };
+    try {
+      expect([told('de-DE'), told('de-AT'), told('en-US'), told('fr-FR'), told('')]).toEqual([words['de-DE'], words['de-DE'], words['en-US'], words['en-US'], words['en-US']]);
+    } finally {
+      document.documentElement.lang = before;
+    }
+    expect(fieldIssueMessage(t, { code: 'refused-range' })).toBe(fieldIssueMessage(t, { code: 'invalid' }));
+  });
 });
