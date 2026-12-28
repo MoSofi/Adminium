@@ -5892,11 +5892,12 @@ export default {
   "privacy": {
     "textsLeft": {
       "title": "Textes peut-être restés de personnes supprimées",
-      "sub": "Ces lignes n’ont plus de coordonnées, mais un texte qu’Adminium en avait tiré dit encore quelque chose. Il peut venir d’une personne supprimée, ou d’un client noté avec son seul nom complet. Adminium ne peut pas le savoir et n’en modifie donc aucune de lui-même.",
+      "sub": "Ces lignes disent peut-être encore quelque chose d’une personne supprimée : un texte qu’Adminium avait tiré de ses coordonnées, ou ce qu’un module complémentaire a reçu avec une commande. Il peut aussi s’agir d’un client noté avec son seul nom complet. Adminium ne peut pas le savoir et n’en modifie donc aucune de lui-même.",
       "looking": "Adminium parcourt une base de données en ce moment. Revenez dans quelques minutes.",
       "all": "Choisir toutes les lignes affichées",
       "row": "{table}, ligne {key}",
       "rowIn": "{table}, ligne {key} · {database}",
+      "toDelete": "(la ligne serait supprimée)",
       "toEmpty": "(serait vide)",
       "toText": "(serait « {text} »)",
       "tooMany": "{count, plural, one {# autre a été trouvée.} other {# autres ont été trouvées.}} La liste en contient 500 par base de données ; le guide sur la confidentialité explique comment trouver les autres.",
@@ -5905,6 +5906,7 @@ export default {
       "empty": "Vider les textes choisis…",
       "askTitle": "Vider les textes de {count, plural, one {# ligne} other {# lignes}} ?",
       "askBody": "Cette action est irréversible. Les textes disparaissent des lignes et du journal d’activité. Si l’un d’eux est le nom d’un client, ce nom est perdu.",
+      "askWhole": "Une ligne qui serait supprimée part avec ses photos et ses fichiers.",
       "cancel": "Annuler",
       "confirm": "Vider définitivement",
       "emptied": "Textes vidés dans {count, plural, one {# ligne} other {# lignes}}",

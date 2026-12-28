@@ -117,11 +117,11 @@ const NOTHING: Left = { values: {}, told: [], stale: false };
 const EMPTY = (value: unknown): boolean => value === null || value === undefined;
 
 /** The roles of declared copies, by column. */
-const rolesOf = (table: ResolvedTable, copies: readonly DeclaredCopy[]): Map<string, ErasedRole> =>
+export const rolesOf = (table: ResolvedTable, copies: readonly DeclaredCopy[]): Map<string, ErasedRole> =>
   new Map(copies.flatMap((copy) => (table.columns.has(copy.column) ? [[copy.column, copy.json === true ? 'json' : copy.holds === 'email' ? 'email' : copy.holds === 'name' ? 'name' : 'other'] as const] : [])));
 
 /** Of what is theirs, the columns nobody works out: what the others are worked out from. */
-const typed = (table: ResolvedTable, roles: Roles): Map<string, ErasedRole> => {
+export const typed = (table: ResolvedTable, roles: Roles): Map<string, ErasedRole> => {
   const made = new Set(formulasFor(table).map(({ column }) => column));
   return new Map([...roles].filter(([column]) => !made.has(column)));
 };
@@ -130,7 +130,7 @@ const typed = (table: ResolvedTable, roles: Roles): Map<string, ErasedRole> => {
 const toldBy = (table: ResolvedTable, roles: Roles): boolean => touchedFormulas(formulasFor(table), typed(table, roles).keys()).length > 0;
 
 /** The columns that say who somebody is: a full name worked out from two others is those two. */
-function whoColumns(table: ResolvedTable, columns: readonly (string | null | undefined)[], roles: Roles): Map<string, ErasedRole> {
+export function whoColumns(table: ResolvedTable, columns: readonly (string | null | undefined)[], roles: Roles): Map<string, ErasedRole> {
   const out = new Map<string, ErasedRole>();
   const add = (column: string, seen: ReadonlySet<string>): void => {
     if (seen.has(column) || !table.columns.has(column)) return;
@@ -349,7 +349,7 @@ export async function lookAt(deps: Pick<WorkedOutAgainDeps, 'meta' | 'manager'>,
   // Most databases work nothing out of what is a person's.
   if (![...theirs.values()].some(({ table }) => readsOn(theirs, table))) return null;
   const { db, dialect } = await deps.manager.data(connectionId);
-  const names = [...new Set(await Promise.all(BUILTIN_LOCALE_IDS.map((locale) => erasedNameOf(meta, locale))))];
+  const names = await erasedNames(meta);
   const here = new Reading(connectionId, view, db, dialect, (await connectionTenantConfig(meta, connectionId))?.currency ?? null, names, await holdsRepo(meta).heldKeys(), await isOneFile(meta, db, dialect));
   return { view, here, declared, theirs, forgets, kept: await keptTablesOf(meta, connectionId, apps, view), names };
 }
@@ -406,6 +406,22 @@ function onceEach(rows: readonly Maybe[]): Maybe[] {
   return [...by.values()];
 }
 
+/** The databases that can be looked through now: Adminium writes to them, and every app on them is there whole. */
+export async function readyDatabases(meta: MetaDb): Promise<ReadonlySet<string>> {
+  const statuses = new Map<string, string[]>();
+  for (const { connectionId, status } of await meta.db.selectFrom('adminium_manifests').select(['connectionId', 'status']).where('kind', '=', 'app').execute()) {
+    if (connectionId !== null) statuses.set(connectionId, [...(statuses.get(connectionId) ?? []), status]);
+  }
+  return new Set([...(await writableConnections(meta))].filter((id) => statuses.get(id)?.every((status) => PRESENT.has(status)) === true));
+}
+
+/** "Erased person" in every language. */
+export const erasedNames = async (meta: MetaDb): Promise<string[]> => [...new Set(await Promise.all(BUILTIN_LOCALE_IDS.map((locale) => erasedNameOf(meta, locale))))];
+
+/** The tables an app made itself: on one that was there before, a stamp may be another program's. */
+export const madeTables = async (meta: MetaDb, connectionId: string, view: SnapshotView): Promise<ReadonlySet<string>> =>
+  new Set((await appTablesRepo(meta).forConnection(connectionId)).flatMap((record) => (record.owned ? (tableIdOrNull(view.model, realTableOf(record)) ?? []) : [])));
+
 export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Promise<void> } {
   const { meta } = deps;
   const now = deps.now ?? Date.now;
@@ -429,8 +445,7 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
     if (look === null) return out;
     const { view, here, declared, theirs, forgets, kept, names } = look;
     const reads = (table: ResolvedTable | null): boolean => readsOn(theirs, table);
-    /** The tables an app made itself: on one that was there before, a stamp may be another program's. */
-    const made = new Set((await appTablesRepo(meta).forConnection(connectionId)).flatMap((record) => (record.owned ? (tableIdOrNull(view.model, realTableOf(record)) ?? []) : [])));
+    const made = await madeTables(meta, connectionId, view);
     // A look at a big database takes minutes: a hold placed meanwhile counts from the next portion on.
     const turn = async (): Promise<void> => {
       await pause();
@@ -629,15 +644,6 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
     }
   }
 
-  /** The databases that can be looked through now: Adminium writes to them, and every app on them is there whole. */
-  async function ready(): Promise<ReadonlySet<string>> {
-    const statuses = new Map<string, string[]>();
-    for (const { connectionId, status } of await meta.db.selectFrom('adminium_manifests').select(['connectionId', 'status']).where('kind', '=', 'app').execute()) {
-      if (connectionId !== null) statuses.set(connectionId, [...(statuses.get(connectionId) ?? []), status]);
-    }
-    return new Set([...(await writableConnections(meta))].filter((id) => statuses.get(id)?.every((status) => PRESENT.has(status)) === true));
-  }
-
   /** The databases said to be away, once each. */
   const saidAway = new Set<string>();
 
@@ -652,7 +658,7 @@ export function createWorkedOutAgain(deps: WorkedOutAgainDeps): { settle(): Prom
     const databases = (await meta.db.selectFrom('adminium_connections').select('id').orderBy('id').execute()).map((row) => row.id);
     // Those there are at the first start; one connected later has nobody removed before.
     let left = seen.state === null ? databases : databases.filter((id) => seen.state!.left.includes(id) || freed.includes(id));
-    const can = await ready();
+    const can = await readyDatabases(meta);
     const due = left.filter((id) => can.has(id));
     // Nothing to look through now: nothing is claimed, and nothing written every hour.
     if (seen.state !== null && due.length === 0) return;

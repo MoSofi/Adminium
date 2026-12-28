@@ -370,6 +370,22 @@ const workedOutAgainSchema = z.object({
   more: z.array(z.object({ connection: z.string(), count: z.number().int() })).optional(),
 });
 
+const copiesLeftSchema = z.object({
+  by: z.object({ id: z.string(), at: z.number().int() }).nullable(),
+  /** The add-ons looked through, each with a hash of what it said then that its rows hold of people. */
+  seen: z.array(z.object({ connection: z.string(), addOn: z.string(), says: z.string() })),
+  /** Those where a hold kept a row as it was, with the holds there were. */
+  held: z.array(z.object({ connection: z.string(), addOn: z.string(), holds: z.array(z.string()) })).optional(),
+  /** Those that could not be looked through to their end, and how often. */
+  tries: z.array(z.object({ connection: z.string(), addOn: z.string(), times: z.number().int() })).optional(),
+  /** Rows that may be a removed person's, for a person to decide on: keys and columns, never a value. `source`: the row of the app each was made of. */
+  maybe: z.array(z.object({ connection: z.string(), addOn: z.string(), app: z.string(), table: z.string(), key: z.string(), columns: z.array(z.string()), source: z.object({ table: z.string(), key: z.string() }).nullable() })).optional(),
+  /** Rows of that list somebody said are right. */
+  right: z.array(z.object({ connection: z.string(), table: z.string(), key: z.string() })).optional(),
+  /** How many such rows are not among them. */
+  more: z.array(z.object({ connection: z.string(), addOn: z.string(), count: z.number().int() })).optional(),
+});
+
 /** How one MySQL connection reads its `DATETIME`s: this server's zone, and what a day in January and one in July come out as. */
 const clockSchema = z.object({ zone: z.string(), reads: z.array(z.number().int()) });
 
@@ -1398,6 +1414,12 @@ export const SETTINGS_REGISTRY = {
    * a full archive keeps it, so what is restored is not looked through again.
    */
   'privacy.workedOutAgain': def<z.infer<typeof workedOutAgainSchema> | null>(workedOutAgainSchema.nullable(), null, 'Which databases are still to be looked through for people removed earlier'),
+  /**
+   * Which add-ons were looked through for what they still hold of people
+   * removed while they didn't say what their rows hold (`privacy/copies-left.ts`),
+   * and the rows only a person can decide on. Not portable; a full archive keeps it.
+   */
+  'privacy.copiesLeft': def<z.infer<typeof copiesLeftSchema> | null>(copiesLeftSchema.nullable(), null, 'Which add-ons were looked through for copies of people removed earlier'),
   /**
    * By connection: how its times with no zone were read at the last start, and
    * before the last change (`connections/clock.ts`). Not portable; a full archive

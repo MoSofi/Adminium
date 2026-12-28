@@ -10,7 +10,7 @@ import { SETTINGS_REGISTRY, readJsonFrom, type MetaDb, type SettingValue } from 
 /** A claim older than this is a server's that stopped. */
 export const CLAIM_MS = 5 * 60_000;
 
-type OnceKey = 'automations.firstStarts' | 'privacy.workedOutAgain';
+type OnceKey = 'automations.firstStarts' | 'privacy.workedOutAgain' | 'privacy.copiesLeft';
 
 export interface OnceState<T> {
   read(): Promise<{ state: T | null; stamp: number }>;

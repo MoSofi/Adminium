@@ -270,6 +270,16 @@ and says one of two things:
   row, and the old text goes from the activity log. This can't be undone.
 - **They are right**: the rows stay as they are and go off the list.
 
+The same list holds **what an add-on may still have of a removed person**. An app can hand an order
+to an add-on, a van's round say. If the add-on didn't yet say which of its rows hold people, or was
+switched off meanwhile at such a version, a removal left the name and the address there. Once a
+version that says it is installed, Adminium looks through the add-on's rows one time for the people
+removed before (within an hour, also after a start). It empties by itself only what is certain: the
+person was removed, and the order was emptied with them, or the law keeps it and the app wrote down
+when they were removed, after the order was last handed over. The audit log gets one entry with how
+many rows it was. Anything less certain is on the list, with the add-on's name. A row that the
+add-on says goes whole, such as a photo at the door, reads "the row would be deleted".
+
 A row on hold, or whose person has a name again, is not shown and never changed.
 The list holds up to 500 rows for each database and shows 50 at a time. If more
 were found, look for the rest in the table itself: filter for rows whose name and

@@ -5892,11 +5892,12 @@ export default {
   "privacy": {
     "textsLeft": {
       "title": "Texts that may be left from removed people",
-      "sub": "These rows have no details left, but a text Adminium worked out from them still says something. It may be from a removed person, or a customer who was written down with a full name only. Adminium can’t tell, so it changes none of them by itself.",
+      "sub": "These rows may still say something about a removed person: a text Adminium worked out from their details, or what an add-on was given with an order. It may also be a customer who was written down with a full name only. Adminium can’t tell, so it changes none of them by itself.",
       "looking": "Adminium is looking through a database right now. Come back in a few minutes.",
       "all": "Choose all rows shown",
       "row": "{table}, row {key}",
       "rowIn": "{table}, row {key} · {database}",
+      "toDelete": "(the row would be deleted)",
       "toEmpty": "(would be empty)",
       "toText": "(would be “{text}”)",
       "tooMany": "{count, plural, one {# more was found.} other {# more were found.}} The list holds 500 for each database; the privacy guide says how to find the rest.",
@@ -5905,6 +5906,7 @@ export default {
       "empty": "Empty the chosen texts…",
       "askTitle": "Empty the texts on {count, plural, one {# row} other {# rows}}?",
       "askBody": "This can’t be undone. The texts go from the rows and from the activity log. If one of them is a customer’s name, that name is lost.",
+      "askWhole": "A row that would be deleted goes with its photos and files.",
       "cancel": "Cancel",
       "confirm": "Empty them for good",
       "emptied": "Texts emptied on {count, plural, one {# row} other {# rows}}",

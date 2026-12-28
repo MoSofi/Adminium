@@ -5892,11 +5892,12 @@ export default {
   "privacy": {
     "textsLeft": {
       "title": "Texty, které mohly zůstat po odebraných osobách",
-      "sub": "V těchto řádcích už nejsou žádné údaje, ale text, který z nich Adminium vytvořilo, stále něco říká. Může být po odebrané osobě, nebo po zákazníkovi zapsaném jen celým jménem. Adminium to nepozná, a proto samo žádný nezmění.",
+      "sub": "Tyto řádky možná stále něco říkají o odebrané osobě: text, který Adminium vytvořilo z jejích údajů, nebo to, co doplněk dostal s objednávkou. Může jít i o zákazníka zapsaného jen celým jménem. Adminium to nepozná, a proto samo žádný nezmění.",
       "looking": "Adminium právě prochází databázi. Vraťte se za pár minut.",
       "all": "Vybrat všechny zobrazené řádky",
       "row": "{table}, řádek {key}",
       "rowIn": "{table}, řádek {key} · {database}",
+      "toDelete": "(řádek by byl smazán)",
       "toEmpty": "(byl by prázdný)",
       "toText": "(bylo by „{text}“)",
       "tooMany": "{count, plural, one {Nalezen byl ještě # další.} few {Nalezeny byly ještě # další.} many {Nalezeno bylo ještě # dalšího.} other {Nalezeno bylo ještě # dalších.}} Seznam pojme 500 na každou databázi; jak najít zbytek, popisuje průvodce ochranou soukromí.",
@@ -5905,6 +5906,7 @@ export default {
       "empty": "Vyprázdnit vybrané texty…",
       "askTitle": "Vyprázdnit texty v {count, plural, one {# řádku} few {# řádcích} many {# řádku} other {# řádcích}}?",
       "askBody": "Tuto akci nelze vrátit. Texty zmizí z řádků i ze záznamu aktivit. Pokud je některý z nich jménem zákazníka, bude toto jméno ztraceno.",
+      "askWhole": "Řádek, který by byl smazán, zmizí i se svými fotografiemi a soubory.",
       "cancel": "Zrušit",
       "confirm": "Nadobro vyprázdnit",
       "emptied": "Texty vyprázdněny v {count, plural, one {# řádku} few {# řádcích} many {# řádku} other {# řádcích}}",

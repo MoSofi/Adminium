@@ -43,6 +43,7 @@ import type { SourceDatabase } from '../connections/manager.js';
 import type { SharedRowsRepo } from '@adminium/meta';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { readInstant } from '../crud/moments.js';
 import { pkLabel } from '../crud/records.js';
 import { keysOf } from './shared-notes.js';
 import type { ErasedRole } from '../privacy/erase-values.js';
@@ -173,10 +174,12 @@ async function rowsIn(db: Kysely<SourceDatabase>, table: ResolvedTable, column: 
 const said = (value: unknown): string => String(value).trim().toLowerCase();
 
 /** What of a shared row is the person's: the columns of the app's row that are (null: nobody can say), what stands in them, and their address. */
-interface Part {
+export interface Part {
   columns: ReadonlySet<string> | null;
   values: ReadonlySet<string>;
   address: string;
+  /** On a row another order is on as well: everything that one says. */
+  others?: ReadonlySet<string>;
 }
 
 /** One of the app's rows found for the person; `theirs`: only these columns of it are, somebody else is on it too. */
@@ -253,6 +256,18 @@ function receiptsOf(posted: PostedPeople): { row: string; mine: ReturnType<typeo
   const [table, row] = posted.lines ? (['line_table', 'source_line'] as const) : (['source_table', 'source_row'] as const);
   const own = posted.lines ? sql<boolean>`1 = 1` : sql<boolean>`${sql.ref('line_table')} = ''`;
   return { row, mine: sql<boolean>`${sql.ref(table)} = ${posted.sourceRef} and ${sql.ref('ledger')} = ${posted.ledger} and ${sql.ref('posting')} = ${posted.posting} and ${own}` };
+}
+
+/** When each of these rows was last handed over by the posting; null: no receipt says when. */
+export async function lastHandedOver(db: Kysely<SourceDatabase>, posted: PostedPeople, receipts: ResolvedTable, keys: readonly string[]): Promise<Map<string, number | null>> {
+  const { row, mine } = receiptsOf(posted);
+  const out = new Map<string, number | null>();
+  for (const one of await rowsIn(db, receipts, row, keys, undefined, mine)) {
+    const [key, at] = [String(one[row]), readInstant(one['at'])?.getTime() ?? null];
+    const known = out.get(key);
+    out.set(key, at === null || known === null ? null : Math.max(at, known ?? at));
+  }
+  return out;
 }
 
 /** What a table's rows hold of the person, by column; never a key, a secret or a link (`links`). */
@@ -387,7 +402,7 @@ async function judgeShared(at: { db: Kysely<SourceDatabase>; posted: PostedPeopl
     const living = others.map((other) => `${other.table} ${other.key}`).filter((id) => there.has(id));
     if (living.length > 0) {
       const theirs = new Set(living.flatMap((id) => Object.values(there.get(id) ?? {})).filter(isSet).map(said));
-      one.part = { columns: null, values: new Set([...at.details].filter((value) => !theirs.has(value))), address: theirs.has(input.address) ? '' : input.address };
+      one.part = { columns: null, values: new Set([...at.details].filter((value) => !theirs.has(value))), address: theirs.has(input.address) ? '' : input.address, others: theirs };
       delete one.unsure;
     } else if (others.length === 0 && !unknown) delete one.unsure;
     else if (one.part === null) one.unsure = true;

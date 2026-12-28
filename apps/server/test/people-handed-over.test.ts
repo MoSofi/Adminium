@@ -24,7 +24,7 @@
  *  - an add-on that does not say what its rows hold is not put together with
  *    such a shop, whichever of the two comes last.
  */
-import { filesRepo } from '@adminium/meta';
+import { filesRepo, settingsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.17' }));
@@ -33,6 +33,7 @@ import { createConsentService } from '../src/consent/service.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import type { DeclaredCopy } from '../src/people/declared.js';
 import { peopleTablesOf } from '../src/people/tables-of.js';
+import { createCopiesLeft } from '../src/privacy/copies-left.js';
 import { theirCopyRows } from '../src/privacy/copy-rows.js';
 import { findPersonRows, plannedRows, rowsOnList, writePersonRows } from '../src/privacy/erase-rows.js';
 import { findPerson } from '../src/privacy/sources.js';
@@ -589,6 +590,11 @@ describe('an add-on that does not say what its rows hold of people', () => {
       expect((await names())[1]).not.toMatch(/Ben/);
       // What stayed of somebody removed before that is not found again: nothing of the shop leads from her address to it any more.
       await erase(LEA);
+      expect((await names())[0]).toBe('Lea Brandt');
+      // The add-on is looked through once, now that it says it. Her order is kept by law and her row is blank: a person decides.
+      const { meta, manager, connectionId } = s.h;
+      await createCopiesLeft({ meta, manager, letGo: {}, enqueue: (job) => s.served.composed.jobs.enqueue(job) }).settle();
+      expect((await settingsRepo(meta).get('privacy.copiesLeft'))?.maybe).toEqual([expect.objectContaining({ connection: connectionId, addOn: 'van-kit', app: 'shop', table: s.t('van_kit_stops') })]);
       expect((await names())[0]).toBe('Lea Brandt');
     } finally {
       await s.close();

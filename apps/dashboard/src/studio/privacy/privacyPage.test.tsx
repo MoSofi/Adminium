@@ -1049,7 +1049,7 @@ describe('how long the counts are kept', () => {
 });
 
 describe('texts that may be left from removed people', () => {
-  const left = (key: string, text: string, after: string | null = null) => ({ connectionId: 'con_1', database: 'Shop', table: 'public.clients', tableLabel: 'Clients', key, texts: [{ column: 'full_name', label: 'Full name', text, after }] });
+  const left = (key: string, text: string, after: string | null = null) => ({ connectionId: 'con_1', database: 'Shop', table: 'public.clients', tableLabel: 'Clients', key, addOn: null as string | null, whole: false, texts: [{ column: 'full_name', label: 'Full name', text, after }] });
 
   it('is not there while there is nothing to decide', async () => {
     asSuperAdmin();
@@ -1080,6 +1080,26 @@ describe('texts that may be left from removed people', () => {
     expect(screen.getByText('1 row was left as they are: on hold, changed meanwhile, or refused by the database.')).toBeTruthy();
     expect(calls.find((call) => call.method === 'POST' && call.url === '/api/v1/privacy/texts-left')!.body).toEqual({ action: 'empty', rows: [{ connectionId: 'con_1', table: 'public.clients', key: '2' }, { connectionId: 'con_1', table: 'public.clients', key: '66' }] });
     await waitFor(() => expect(within(screen.getByTestId('texts-left')).getAllByTestId('texts-left-row')).toHaveLength(2));
+  });
+
+  it('says whose row an add-on’s is, and that one which goes whole takes its files along', async () => {
+    asSuperAdmin();
+    const ofVan = (key: string, tableLabel: string, whole: boolean) => ({ ...left(key, 'Lea Brandt'), table: `public.${tableLabel}`, tableLabel, addOn: 'Van kit', whole });
+    textsLeft = { looking: false, total: 2, more: 0, rows: [ofVan('4', 'Stops', false), ofVan('5', 'Proofs', true)] };
+    await renderAt('/studio/privacy?tab=person');
+    const card = await screen.findByTestId('texts-left');
+    expect(card.textContent).toContain('or what an add-on was given with an order');
+    expect(within(card).getAllByTestId('texts-left-row').map((row) => row.textContent)).toEqual(['Van kit · Stops, row 4Full name: Lea Brandt (would be empty)', 'Van kit · Proofs, row 5Full name: Lea Brandt (the row would be deleted)']);
+    const files = 'A row that would be deleted goes with its photos and files.';
+    await userEvent.click(within(card).getByRole('checkbox', { name: 'Van kit · Stops, row 4' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Empty the chosen texts…' }));
+    let dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).not.toContain(files);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(card).getByRole('checkbox', { name: 'Van kit · Proofs, row 5' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Empty the chosen texts…' }));
+    dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain(files);
   });
 
   it('takes those that are right off the list, all shown at once', async () => {

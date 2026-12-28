@@ -54043,6 +54043,10 @@
     "status": "mt",
     "srcHash": "47d42709a982"
   },
+  "studio.privacy.textsLeft.askWhole": {
+    "status": "mt",
+    "srcHash": "08dbe82552d4"
+  },
   "studio.privacy.textsLeft.cancel": {
     "status": "mt",
     "srcHash": "77dfd2135f4d"
@@ -54098,6 +54102,10 @@
   "studio.privacy.textsLeft.title": {
     "status": "mt",
     "srcHash": "7683d8f04e78"
+  },
+  "studio.privacy.textsLeft.toDelete": {
+    "status": "mt",
+    "srcHash": "a58ba2b5cb7d"
   },
   "studio.privacy.textsLeft.toEmpty": {
     "status": "mt",

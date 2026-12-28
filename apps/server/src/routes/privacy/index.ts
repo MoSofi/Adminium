@@ -745,7 +745,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     );
 
     // ── texts that may be left from people removed earlier ──────────────────
-    registerMaybeRemoved(app, { meta, manager: deps.manager, people, personOf });
+    registerMaybeRemoved(app, { meta, manager: deps.manager, letGo: { storage: deps.storage, calendars: deps.calendars, changed: (connectionId, table) => invalidateWidgetData(app, connectionId, table) }, enqueue: deps.enqueue, people, personOf });
 
     // ── erasing a person who has a staff account ────────────────────────────
     // By the account, never a made-up address, and only for whoever manages privacy for the whole server:

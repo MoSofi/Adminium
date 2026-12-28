@@ -5892,11 +5892,12 @@ export default {
   "privacy": {
     "textsLeft": {
       "title": "Tekster, der kan være tilbage fra fjernede personer",
-      "sub": "Disse rækker har ingen oplysninger tilbage, men en tekst, som Adminium dannede ud fra dem, siger stadig noget. Den kan stamme fra en fjernet person eller fra en kunde, der kun blev skrevet ind med fulde navn. Adminium kan ikke se forskel og ændrer derfor ingen af dem af sig selv.",
+      "sub": "Disse rækker siger måske stadig noget om en fjernet person: en tekst, som Adminium dannede ud fra vedkommendes oplysninger, eller det, en tilføjelse fik med en ordre. Det kan også være en kunde, der kun blev skrevet ind med fulde navn. Adminium kan ikke se forskel og ændrer derfor ingen af dem af sig selv.",
       "looking": "Adminium gennemgår en database lige nu. Kom tilbage om et par minutter.",
       "all": "Vælg alle viste rækker",
       "row": "{table}, række {key}",
       "rowIn": "{table}, række {key} · {database}",
+      "toDelete": "(rækken ville blive slettet)",
       "toEmpty": "(ville være tom)",
       "toText": "(ville være “{text}”)",
       "tooMany": "{count, plural, one {Der blev fundet # mere.} other {Der blev fundet # flere.}} Listen rummer 500 for hver database; privatlivsguiden fortæller, hvordan du finder resten.",
@@ -5905,6 +5906,7 @@ export default {
       "empty": "Tøm de valgte tekster…",
       "askTitle": "Tøm teksterne i {count, plural, one {# række} other {# rækker}}?",
       "askBody": "Det kan ikke fortrydes. Teksterne forsvinder fra rækkerne og fra aktivitetsloggen. Hvis en af dem er en kundes navn, går navnet tabt.",
+      "askWhole": "En række, der ville blive slettet, forsvinder med sine billeder og filer.",
       "cancel": "Annuller",
       "confirm": "Tøm dem for altid",
       "emptied": "Tekster tømt i {count, plural, one {# række} other {# rækker}}",

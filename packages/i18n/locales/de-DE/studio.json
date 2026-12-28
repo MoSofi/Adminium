@@ -5882,11 +5882,12 @@
   "privacy": {
     "textsLeft": {
       "title": "Texte, die von entfernten Personen übrig sein können",
-      "sub": "In diesen Zeilen stehen keine Angaben mehr, aber ein Text, den Adminium daraus gebildet hat, sagt noch etwas. Er kann von einer entfernten Person stammen oder von einem Kunden, der nur mit vollem Namen eingetragen wurde. Adminium kann das nicht erkennen und ändert deshalb von sich aus nichts.",
+      "sub": "Diese Zeilen sagen vielleicht noch etwas über eine entfernte Person: ein Text, den Adminium aus ihren Angaben gebildet hat, oder was ein Add-on mit einer Bestellung bekommen hat. Es kann auch ein Kunde sein, der nur mit vollem Namen eingetragen wurde. Adminium kann das nicht erkennen und ändert deshalb von sich aus nichts.",
       "looking": "Adminium sieht gerade eine Datenbank durch. Kommen Sie in ein paar Minuten wieder.",
       "all": "Alle angezeigten Zeilen auswählen",
       "row": "{table}, Zeile {key}",
       "rowIn": "{table}, Zeile {key} · {database}",
+      "toDelete": "(die Zeile würde gelöscht)",
       "toEmpty": "(wäre leer)",
       "toText": "(wäre „{text}“)",
       "tooMany": "{count, plural, one {# weitere wurde gefunden.} other {# weitere wurden gefunden.}} Die Liste fasst 500 je Datenbank; wie Sie die übrigen finden, steht in der Datenschutz-Anleitung.",
@@ -5895,6 +5896,7 @@
       "empty": "Ausgewählte Texte leeren …",
       "askTitle": "Texte in {count, plural, one {# Zeile} other {# Zeilen}} leeren?",
       "askBody": "Das lässt sich nicht rückgängig machen. Die Texte verschwinden aus den Zeilen und aus dem Aktivitätsprotokoll. Ist einer davon der Name eines Kunden, ist dieser Name verloren.",
+      "askWhole": "Eine Zeile, die gelöscht würde, geht mit ihren Fotos und Dateien.",
       "cancel": "Abbrechen",
       "confirm": "Endgültig leeren",
       "emptied": "Texte in {count, plural, one {# Zeile} other {# Zeilen}} geleert",

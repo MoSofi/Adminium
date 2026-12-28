@@ -278,13 +278,17 @@ export async function finishErasure(asked: Asked): Promise<EraseResult> {
 
 // --- texts that may be left from people removed earlier ---------------------------
 
-/** A row whose person's fields are blank while a text worked out from them still says something. */
+/** A row whose person's fields are blank while a text worked out from them, or an add-on's row, still says something. */
 export interface TextsLeftRow {
   connectionId: string;
   database: string;
   table: string;
   tableLabel: string;
   key: string;
+  /** The add-on whose row it is, by its name; null: a row with a text Adminium worked out. */
+  addOn: string | null;
+  /** The row would be deleted, not emptied. */
+  whole: boolean;
   /** Each text as it stands, and as it would be; null: empty. */
   texts: { column: string; label: string; text: string; after: string | null }[];
 }

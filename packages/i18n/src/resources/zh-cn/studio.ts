@@ -5892,11 +5892,12 @@ export default {
   "privacy": {
     "textsLeft": {
       "title": "可能是已移除人员留下的文本",
-      "sub": "这些行中已没有个人信息，但 Adminium 由这些信息生成的文本仍有内容。它可能来自已移除的人员，也可能来自只登记了全名的客户。Adminium 无法分辨，因此不会自行更改任何一行。",
+      "sub": "这些行可能仍含有已移除人员的内容：Adminium 由其个人信息生成的文本，或附加组件随订单收到的内容。它也可能来自只登记了全名的客户。Adminium 无法分辨，因此不会自行更改任何一行。",
       "looking": "Adminium 正在检查一个数据库。请几分钟后再来。",
       "all": "选择显示的所有行",
       "row": "{table}，第 {key} 行",
       "rowIn": "{table}，第 {key} 行 · {database}",
+      "toDelete": "（该行将被删除）",
       "toEmpty": "（将为空）",
       "toText": "（将为“{text}”）",
       "tooMany": "{count, plural, other {另外还找到 # 行。}}每个数据库的列表最多容纳 500 行；隐私指南说明了如何找到其余的行。",
@@ -5905,6 +5906,7 @@ export default {
       "empty": "清空所选文本…",
       "askTitle": "清空 {count, plural, other {# 行}}中的文本？",
       "askBody": "此操作无法撤消。文本将从这些行和活动日志中删除。如果其中有客户的姓名，该姓名将会丢失。",
+      "askWhole": "将被删除的行会连同其照片和文件一起删除。",
       "cancel": "取消",
       "confirm": "永久清空",
       "emptied": "已清空 {count, plural, other {# 行}}中的文本",

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * "Texts that may be left from removed people", on "A person's data"
- * (`privacy/maybe-removed.ts` says which they are).
+ * (`privacy/maybe-removed.ts` says which they are), and what an add-on may
+ * still hold of them (`privacy/copies-left.ts`).
  *
  *   GET  /privacy/texts-left   the rows to look at: each text as it stands, and as it would be after
  *   POST /privacy/texts-left   the chosen ones: `empty` them for good, or `keep` them and take them off the list
@@ -18,6 +19,7 @@ import { z } from 'zod';
 import { audited, auditExempt } from '../../audit/coverage.js';
 import { logOpens } from '../../crud/read-log-door.js';
 import { ForbiddenError } from '../../errors.js';
+import type { CopiesLeftDeps } from '../../privacy/copies-left.js';
 import { createMaybeRemoved } from '../../privacy/maybe-removed.js';
 import { privacyScopeOf, type AppScope } from '../../privacy/scope.js';
 import type { WorkedOutAgainDeps } from '../../privacy/worked-out-again.js';
@@ -35,6 +37,8 @@ const reply = z.object({
         table: z.string(),
         tableLabel: z.string(),
         key: z.string(),
+        addOn: z.string().nullable(),
+        whole: z.boolean(),
         texts: z.array(z.object({ column: z.string(), label: z.string(), text: z.string(), after: z.string().nullable() })),
       }),
     ),
@@ -51,6 +55,8 @@ const body = z
 export interface MaybeRemovedRoutesDeps {
   meta: MetaDb;
   manager: WorkedOutAgainDeps['manager'];
+  letGo: CopiesLeftDeps['letGo'];
+  enqueue: CopiesLeftDeps['enqueue'];
   /** Who may: the preHandler of a person's data. */
   people: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
   personOf: (request: FastifyRequest) => string;
@@ -59,7 +65,7 @@ export interface MaybeRemovedRoutesDeps {
 export function registerMaybeRemoved(instance: FastifyInstance, deps: MaybeRemovedRoutesDeps): void {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const { meta, people } = deps;
-  const texts = createMaybeRemoved({ meta, manager: deps.manager });
+  const texts = createMaybeRemoved({ meta, manager: deps.manager, letGo: deps.letGo, enqueue: deps.enqueue });
   const scopeOf = async (request: FastifyRequest): Promise<AppScope> => {
     const scope = await privacyScopeOf(meta, deps.personOf(request));
     if (scope === null) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { permission: PERMISSIONS.privacyPeople });

@@ -429,6 +429,7 @@ import { noteOldMatches } from './automations/old-matches.js';
 import { createFirstStarts } from './automations/first-starts.js';
 import { warnOfBinlogs } from './connections/binlog.js';
 import { warnOfClocks } from './connections/clock.js';
+import { createCopiesLeft } from './privacy/copies-left.js';
 import { createWorkedOutAgain } from './privacy/worked-out-again.js';
 import { scanDueSchedules } from './automations/schedule.js';
 import { INSIGHTS_JOB_KIND, INSIGHTS_SCHEDULE_NAME, insightsCron, registerInsightsHandler } from './jobs/insights.js';
@@ -3840,10 +3841,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const firstStarts = createFirstStarts({ meta, manager, manageGrant: PERMISSIONS.automationsManage, hub: app.realtime, logger: app.log });
   // What was worked out from people removed before 0.4.20 is worked out again once; a database that cannot be read then, within the hour it can.
   const workedOutAgain = createWorkedOutAgain({ meta, manager, logger: app.log });
+  // What add-ons still hold of people removed while they didn't say what their rows hold: once for each, whenever one says it.
+  const copiesLeft = createCopiesLeft({ meta, manager, logger: app.log, letGo: { storage, calendars: calendarSync, changed: (connectionId, table) => invalidateWidgetData(app, connectionId, table) }, enqueue: (input) => jobs.enqueue(input) });
   if (opts.demo === undefined) {
     app.addHook('onReady', async () => {
       void firstStarts.settle();
       void workedOutAgain.settle();
+      void copiesLeft.settle();
       void warnOfBinlogs({ manager, logger: app.log });
       void warnOfClocks({ meta, manager, logger: app.log });
       // Erasures that gave up because an earlier server could not read their list.
@@ -3853,6 +3857,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       );
     });
     jobs.scheduler.registerSchedule('privacy.worked-out-again', '23 * * * *', () => workedOutAgain.settle(), { jitterMs: 60_000 });
+    jobs.scheduler.registerSchedule('privacy.copies-left', '41 * * * *', () => copiesLeft.settle(), { jitterMs: 60_000 });
   }
   jobs.scheduler.registerSchedule(
     AUTOMATION_SCHEDULE_SCAN_NAME,

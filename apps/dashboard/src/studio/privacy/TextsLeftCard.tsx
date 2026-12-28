@@ -3,8 +3,9 @@
  * "Texts that may be left from removed people", on "A person's data": rows
  * with no details left and a text Adminium had worked out from them, a short
  * name say. A removal before 0.4.20 left such texts, and so does another
- * program that writes a full name and nothing else. Nothing on the row tells
- * which, so Adminium changes none of them by itself: somebody looks, and
+ * program that writes a full name and nothing else. Beside them, what an
+ * add-on may still hold of somebody removed while it didn't say that its rows
+ * hold people. Nothing on the row tells which, so Adminium changes none of them by itself: somebody looks, and
  * empties the chosen ones or says that they are right. Not there at all while
  * there is nothing to decide.
  */
@@ -19,6 +20,9 @@ import { useAppToasts } from '../../pages/toasts.js';
 import { decideTextsLeft, TEXTS_LEFT_QUERY_KEY, textsLeftQuery, type TextsLeftRow } from './privacyApi.js';
 
 const idOf = (row: TextsLeftRow): string => JSON.stringify([row.connectionId, row.table, row.key]);
+
+/** The table by its name, an add-on's with the add-on's before it. */
+const tableOf = (row: TextsLeftRow): string => (row.addOn === null ? row.tableLabel : `${row.addOn} · ${row.tableLabel}`);
 
 export function TextsLeftCard(): ReactNode {
   const client = useQueryClient();
@@ -68,7 +72,7 @@ export function TextsLeftCard(): ReactNode {
             {t('studio:privacy.textsLeft.title', 'Texts that may be left from removed people')}
           </h2>
           <p className="mt-1.5 max-w-[680px] text-body-sm text-fg-muted [text-wrap:pretty]">
-            {t('studio:privacy.textsLeft.sub', 'These rows have no details left, but a text Adminium worked out from them still says something. It may be from a removed person, or a customer who was written down with a full name only. Adminium can’t tell, so it changes none of them by itself.')}
+            {t('studio:privacy.textsLeft.sub', 'These rows may still say something about a removed person: a text Adminium worked out from their details, or what an add-on was given with an order. It may also be a customer who was written down with a full name only. Adminium can’t tell, so it changes none of them by itself.')}
           </p>
           {data.looking ? (
             <p role="status" className="mt-1.5 text-body-sm font-semibold text-fg-muted">
@@ -95,8 +99,8 @@ export function TextsLeftCard(): ReactNode {
               <div className="min-w-0 flex-1">
                 <label htmlFor={`${ids}-${String(index)}`} className="cursor-pointer text-[length:var(--cell-fs,13px)] font-bold text-fg [overflow-wrap:anywhere]">
                   {databases > 1
-                    ? t('studio:privacy.textsLeft.rowIn', '{table}, row {key} · {database}', { table: row.tableLabel, key: row.key, database: row.database })
-                    : t('studio:privacy.textsLeft.row', '{table}, row {key}', { table: row.tableLabel, key: row.key })}
+                    ? t('studio:privacy.textsLeft.rowIn', '{table}, row {key} · {database}', { table: tableOf(row), key: row.key, database: row.database })
+                    : t('studio:privacy.textsLeft.row', '{table}, row {key}', { table: tableOf(row), key: row.key })}
                 </label>
                 <dl id={`${ids}-${String(index)}-texts`} className="mt-1 flex flex-col gap-1">
                   {row.texts.map((one) => (
@@ -104,7 +108,7 @@ export function TextsLeftCard(): ReactNode {
                       <dt className="inline text-fg-subtle">{one.label}: </dt>
                       <dd className="inline">
                         <bdi className="font-semibold text-fg">{one.text}</bdi>{' '}
-                        <span className="text-fg-subtle">{one.after === null ? t('studio:privacy.textsLeft.toEmpty', '(would be empty)') : t('studio:privacy.textsLeft.toText', '(would be “{text}”)', { text: one.after })}</span>
+                        <span className="text-fg-subtle">{row.whole ? t('studio:privacy.textsLeft.toDelete', '(the row would be deleted)') : one.after === null ? t('studio:privacy.textsLeft.toEmpty', '(would be empty)') : t('studio:privacy.textsLeft.toText', '(would be “{text}”)', { text: one.after })}</span>
                       </dd>
                     </div>
                   ))}
@@ -136,6 +140,7 @@ export function TextsLeftCard(): ReactNode {
             <p className="text-[13px] leading-[1.55] text-fg-muted [text-wrap:pretty]">
               {t('studio:privacy.textsLeft.askBody', 'This can’t be undone. The texts go from the rows and from the activity log. If one of them is a customer’s name, that name is lost.')}
             </p>
+            {chosen.some((row) => row.whole) ? <p className="text-[13px] leading-[1.55] text-fg-muted [text-wrap:pretty]">{t('studio:privacy.textsLeft.askWhole', 'A row that would be deleted goes with its photos and files.')}</p> : null}
             {error === null ? null : <Alert tone="danger" title={error} />}
           </ModalBody>
           <ModalFooter className="flex-wrap gap-2">
