@@ -271,6 +271,17 @@ for (const [dialect, available] of LEGS) {
         await shop.gear(`days:${counter.place}`, 'self');
         await shop.at('2026-03-03T03:10:00Z');
         expect((await proofOf(shop))[0]).toMatchObject({ equal: true, differ: [], cards: { left: 6000, differs: 0, notSent: -4000, say: 'The gift cards agree with what was sent. But Seller sold or used cards while its days were not sent: €40.00 that you enter in the books by hand.' } });
+        // Switched on from the 4th: what it did before stays said, and what it does from then on is held against its days.
+        await shop.answer(`one-rate:${shop.place}`, 'yes');
+        const on = await shop.s.send('owner', 'PUT', `/api/v1/books/company/${shop.channel.id}/switches/days:${shop.place}`, { gear: 'self', sinceDay: '2026-03-04' });
+        expect(on.statusCode, on.body).toBe(200);
+        const ticket = await shop.put('tickets', { number: 'L1', status: 'paid', books_rate: '19', net: '8.40', tax: '1.60', total: '10.00', paid: '10.00', closed_at: '2026-03-04T12:00:00.000Z' });
+        await shop.put('till_payments', { order_id: ticket, method: 'gift_card', amount: '10.00', took: '10.00', paid_at: '2026-03-04T12:00:00.000Z' });
+        await counter.move(card, -10, '2026-03-04T12:00:00.000Z', 'app', 'seller:tickets');
+        await shop.at('2026-03-05T03:10:00Z');
+        expect((await proofOf(shop)).find((one) => one.place === counter.place)).toMatchObject({ equal: true, cards: { day: '2026-03-04', left: 5000, differs: 0, notSent: -4000 } });
+        await counter.move(card, -5, '2026-03-04T13:00:00.000Z', 'app', 'seller:tickets');
+        expect((await proofOf(shop)).find((one) => one.place === counter.place)).toMatchObject({ equal: false, cards: { differs: -500, notSent: -4000 } });
       } finally {
         await shop.close();
       }
