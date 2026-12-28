@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, ledgersOf, ledgersSchema, postingFitIssues, postingSchema, validateManifest, WORD_FLOORS, type Ledger, type Manifest, type Posting } from '../src/index.js';
+import { installFloorWords, LEDGER_READS_FLOOR, ledgersOf, ledgersSchema, postingFitIssues, postingSchema, validateManifest, WORD_FLOORS, type Ledger, type Manifest, type Posting } from '../src/index.js';
 import { LEDGER, LEDGER_HOST, LEDGER_KIT, RECEIPTS } from './ledger-kit-fixture.js';
 
 type Doc = Record<string, unknown>;
@@ -76,12 +76,24 @@ describe('a ledger declaration', () => {
     expect(installFloorWords(kit({ ledger: { actions: many(17) } })).find((one) => one.word === 'ledger.manyActions')).toEqual({ word: 'ledger.manyActions', path: 'addOn.ledgers.0.actions' });
   });
 
-  it('an action reads at most six times, by known sources, and never deletes', () => {
+  it('more than six reads, and a chain of four, only from the release that runs them', () => {
+    const read = (as: string, from: unknown) => ({ as, table: 'accounts', by: [{ column: 'id', from }] });
+    const words = (reads: unknown[]) => installFloorWords(kit({ ledger: { actions: { use: { ...LEDGER.actions.use, reads } } } })).filter((one) => one.word.endsWith('Reads'));
+    const chain = [read('a', 'input.account'), read('b', ['input.account', 'a.id']), read('c', 'b.id'), read('d', 'c.id')];
+    const path = 'addOn.ledgers.0.actions.use.reads';
+    expect(words(Array.from({ length: 6 }, (_, i) => read(`r${String(i)}`, 'input.account')))).toEqual([]);
+    expect(words(Array.from({ length: 7 }, (_, i) => read(`r${String(i)}`, 'input.account')))).toEqual([{ word: 'ledger.manyReads', path }]);
+    expect(words(chain.slice(0, 3))).toEqual([]);
+    expect(words(chain)).toEqual([{ word: 'ledger.deepReads', path }]);
+    expect([WORD_FLOORS['ledger.manyReads'], WORD_FLOORS['ledger.deepReads']]).toEqual([LEDGER_READS_FLOOR, LEDGER_READS_FLOOR]);
+  });
+
+  it('an action reads at most ten times, by known sources, and never deletes', () => {
     const action = LEDGER.actions.use;
     const withReads = (reads: unknown[]) => ledgersSchema.safeParse([{ ...LEDGER, actions: { use: { ...action, reads } } }]).success;
     const read = (as: string, from: unknown) => ({ as, table: 'accounts', by: [{ column: 'id', from }] });
-    expect(withReads(Array.from({ length: 6 }, (_, i) => read(`r${String(i)}`, 'input.account')))).toBe(true);
-    expect(withReads(Array.from({ length: 7 }, (_, i) => read(`r${String(i)}`, 'input.account')))).toBe(false);
+    expect(withReads(Array.from({ length: 10 }, (_, i) => read(`r${String(i)}`, 'input.account')))).toBe(true);
+    expect(withReads(Array.from({ length: 11 }, (_, i) => read(`r${String(i)}`, 'input.account')))).toBe(false);
     expect(withReads([read('a', ['input.account', 'accounts.id', 'source.row'])])).toBe(true);
     expect(withReads([read('a', 'input.what.table'), read('b', 'setting.low_below'), read('c', 'uses.voucher')])).toBe(true);
     expect(withReads([read('a', 'now')])).toBe(false);

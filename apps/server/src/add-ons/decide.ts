@@ -72,7 +72,7 @@ export const DECIDER_OUTPUT_MAX = 2 * 1024 * 1024;
 export const DECIDER_GATE_WAIT_MS = 30_000;
 
 /** What a ledger's reads and writes are held to (the write path's, kept with the other limits). */
-export const LEDGER_READS_MAX = 6;
+export const LEDGER_READS_MAX = 10;
 export const LEDGER_READ_ROWS = 1000;
 export const LEDGER_READ_ROWS_ALL = 3000;
 export const LEDGER_ROWS_WRITTEN = 500;

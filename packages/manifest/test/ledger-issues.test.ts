@@ -122,10 +122,10 @@ describe('LEDGER_READ_CHAIN — a read whose key comes from nowhere', () => {
     expect(reads([ACCOUNTS, read('mine', 'holds', 'accounts.colour', 'account_id')])).toContain('"accounts.colour": "accounts" has no column "colour"');
   });
 
-  it('a chain over three reads deep', () => {
-    const chain = [ACCOUNTS, read('a', 'holds', 'accounts.id', 'account_id'), read('b', 'entries', 'a.account_id', 'account_id'), read('c', 'holds', 'b.account_id', 'account_id')];
-    expect(reads(chain)).toContain('the read "c" is four reads deep: a chain of reads is at most three');
-    expect(reads(chain.slice(0, 3))).toBe('');
+  it('a chain over four reads deep', () => {
+    const chain = [ACCOUNTS, read('a', 'holds', 'accounts.id', 'account_id'), read('b', 'entries', 'a.account_id', 'account_id'), read('c', 'holds', 'b.account_id', 'account_id'), read('d', 'entries', 'c.account_id', 'account_id')];
+    expect(reads(chain)).toContain('the read "d" is 5 reads deep: a chain of reads is at most 4');
+    expect(reads(chain.slice(0, 4))).toBe('');
   });
 
   it('a row of any table is read by its two halves; a setting needs a settings table', () => {

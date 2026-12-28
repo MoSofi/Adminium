@@ -296,6 +296,22 @@ export const BOOKS_EARLY_FLOOR = '0.4.24';
 export const BOOKS_RATES_FLOOR = '0.4.25';
 /** The first Adminium that refuses a range of numbers in the app's own words (`rules.validation.not`). The release round sets the real version here, in this one edit. */
 export const REFUSED_RANGE_FLOOR = '0.4.25';
+/** The first Adminium that takes up to ten reads an action of an add-on's ledger, and a chain of four. The release round sets the real version here, in this one edit. */
+export const LEDGER_READS_FLOOR = '0.4.25';
+
+/** How many reads deep an action's longest chain is: a read is one deeper than the deepest read it takes a key from (raw). */
+function readsDeep(reads: readonly unknown[]): number {
+  const depth = new Map<unknown, number>();
+  let deepest = 0;
+  for (const read of reads) {
+    if (!isDoc(read)) continue;
+    const from = list(read['by']).flatMap((by) => (isDoc(by) ? (Array.isArray(by['from']) ? by['from'] : [by['from']]) : []));
+    const mine = 1 + Math.max(0, ...from.map((source) => (typeof source === 'string' ? (depth.get(source.split('.')[0]) ?? 0) : 0)));
+    depth.set(read['as'], mine);
+    deepest = Math.max(deepest, mine);
+  }
+  return deepest;
+}
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -1207,6 +1223,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'books.takings.parts.back',
   // A range of numbers a column refuses, in the app's own words (REFUSED_RANGE_FLOOR).
   'column.validation.not',
+  // More than six reads an action of a ledger, and a chain of four (LEDGER_READS_FLOOR).
+  'ledger.manyReads',
+  'ledger.deepReads',
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
@@ -1819,6 +1838,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'books.takings.parts.again': BOOKS_RATES_FLOOR,
   'books.takings.parts.back': BOOKS_RATES_FLOOR,
   'column.validation.not': REFUSED_RANGE_FLOOR,
+  'ledger.manyReads': LEDGER_READS_FLOOR,
+  'ledger.deepReads': LEDGER_READS_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
@@ -1956,6 +1977,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(action) && action['proof'] !== undefined) out.push({ word: 'ledger.proof', path: `addOn.ledgers.${String(l)}.actions.${name}.proof` });
         if (isDoc(action) && isDoc(action['unavailable']) && action['unavailable']['public'] !== undefined) out.push({ word: 'ledger.unavailable.public', path: `addOn.ledgers.${String(l)}.actions.${name}.unavailable.public` });
         if (isDoc(action) && isDoc(action['unavailable']) && isDoc(action['unavailable']['allow']) && action['unavailable']['allow']['unless'] !== undefined) out.push({ word: 'ledger.unavailable.unless', path: `addOn.ledgers.${String(l)}.actions.${name}.unavailable.allow.unless` });
+        if (isDoc(action) && list(action['reads']).length > 6) out.push({ word: 'ledger.manyReads', path: `addOn.ledgers.${String(l)}.actions.${name}.reads` });
+        if (isDoc(action) && readsDeep(list(action['reads'])) > 3) out.push({ word: 'ledger.deepReads', path: `addOn.ledgers.${String(l)}.actions.${name}.reads` });
         if (isDoc(action) && action['settledFirst'] !== undefined) out.push({ word: 'ledger.settledFirst', path: `addOn.ledgers.${String(l)}.actions.${name}.settledFirst` });
         if (isDoc(action) && action['tells'] !== undefined) out.push({ word: 'ledger.tells', path: `addOn.ledgers.${String(l)}.actions.${name}.tells` });
       }

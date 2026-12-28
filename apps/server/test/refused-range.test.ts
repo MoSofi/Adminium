@@ -6,12 +6,15 @@
  * the app's words in every language it has; a value the row holds from before
  * may be sent back with the rest of the form; a guest is told the same.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { REFUSED_RANGE_FLOOR } from '@adminium/manifest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { solveProof } from '../src/public-api/proof.js';
 import { INSTALL_LEGS, installInvoicing, invoicingManifest, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).REFUSED_RANGE_FLOOR }));
 
 const SAY = { 'en-US': 'Write 7 % as 700.', 'de-DE': '7 % wird als 700 geschrieben.', 'ar-EG': 'اكتب 7٪ على شكل 700.' };
 const validation = { min: 0, not: { from: 1, to: 99, say: SAY } };
@@ -37,7 +40,7 @@ function shop(): Record<string, unknown> {
     license: 'MIT',
     description: { key: 'mft.shop.desc', fallback: 'A shop.' },
     categories: ['crm'],
-    compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: REFUSED_RANGE_FLOOR, engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'sales', label: { 'en-US': 'Sales' }, order: 1 }],
     requiredSchema: { prefixed: true, tables: [rates] },
     pages: [{ ref: 'shop-rates', template: 'page-crud', title: { key: 't.rates', fallback: 'Rates' }, nav: { group: 'sales', icon: 'list', order: 1 }, bindings: { rows: 'rates' } }],
@@ -106,7 +109,7 @@ describe.each(INSTALL_LEGS)('a guest is told the same — %s', (dialect, availab
     if (!available) return;
     const manifest = invoicingManifest([rates]);
     manifest['key'] = 'shop';
-    manifest['compatibility'] = { minAdminiumVersion: '0.3.28' };
+    manifest['compatibility'] = { minAdminiumVersion: REFUSED_RANGE_FLOOR };
     (manifest['pages'] as { bindings: Record<string, string> }[])[0]!.bindings = { rows: 'rates' };
     manifest['frontends'] = [
       { side: 'staff', kind: 'spa', entry: 'index.html' },

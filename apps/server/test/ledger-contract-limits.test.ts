@@ -37,7 +37,7 @@ describe('the limits an add-on\'s deciding code is held to', () => {
       warn: 50,
       file: 512 * 1024,
       output: 2 * 1024 * 1024,
-      readsAnAction: 6,
+      readsAnAction: 10,
       rowsARead: 1000,
       rowsAllReads: 3000,
       rowsWritten: 500,

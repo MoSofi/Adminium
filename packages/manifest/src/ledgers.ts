@@ -43,7 +43,9 @@ export const LEDGER_ACTIONS_MAX = 24;
 /** The most tables one ledger may write. */
 export const LEDGER_WRITES_MAX = 12;
 /** The most reads one action declares. */
-export const LEDGER_READS_MAX = 6;
+export const LEDGER_READS_MAX = 10;
+/** The most reads in a chain, each looking for what the one before it found. */
+export const LEDGER_READS_DEEP = 4;
 /** The most rows one read returns. */
 export const LEDGER_READ_ROWS = 1000;
 /** The most postings one table carries. */
@@ -851,7 +853,7 @@ export function ledgerIssues(m: { tables: readonly LedgerScopeTable[]; ledgers: 
         for (const [w, condition] of (read.where ?? []).entries()) {
           if (table !== undefined && column(table, condition.column) === undefined) out.push({ code: 'LEDGER_READ_CHAIN', path: [...path, 'where', w, 'column'], message: `"${read.table}" has no column "${condition.column}"` });
         }
-        if (deepest + 1 > 3) out.push({ code: 'LEDGER_READ_CHAIN', path, message: `the read "${read.as}" is four reads deep: a chain of reads is at most three` });
+        if (deepest + 1 > LEDGER_READS_DEEP) out.push({ code: 'LEDGER_READ_CHAIN', path, message: `the read "${read.as}" is ${String(deepest + 1)} reads deep: a chain of reads is at most ${String(LEDGER_READS_DEEP)}` });
         readTables.set(read.as, table);
         depth.set(read.as, deepest + 1);
       });

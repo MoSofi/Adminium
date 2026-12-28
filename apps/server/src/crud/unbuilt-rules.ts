@@ -898,6 +898,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'books.takings.parts.back',
   // `crud/column-rules.ts` judges it: a new row, and a value that changes.
   'column.validation.not',
+  // `crud/ledger-reads.ts` runs them, however many and however deep, within the same rows a call.
+  'ledger.manyReads',
+  'ledger.deepReads',
   'roles.answersNote',
   'outbox.statusLinks',
   // …sent without it where nobody could open it.
