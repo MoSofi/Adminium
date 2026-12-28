@@ -22,7 +22,7 @@
  * supplies the URL and the integrity to pin for the module.
  */
 import { Component, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { useParams } from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Button, EmptyState, Spinner } from '@adminium/ui';
 
@@ -332,6 +332,25 @@ function InstallScoped({ addOnKey, installId, children }: { addOnKey: string; in
   return ready ? <>{children}</> : null;
 }
 
+/**
+ * Pages an add-on has since named otherwise: the ref a link still says, and
+ * the one it is now. An add-on cannot lead on by itself (its code is loaded
+ * only once its page is found), and a link stays in mails and bookmarks for
+ * years, so an entry is never taken out.
+ */
+const RENAMED_PAGES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  invoices: { documents: 'invoices' },
+};
+
+/** A page under the name it had: on to the one it has now, with the rest of the address, its query and its hash. */
+function RenamedPage({ address, splat }: { address: string; splat: string }) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    void navigate({ to: '/add-ons/$key/$', params: { key: address, _splat: splat }, search: true, hash: true, replace: true });
+  }, [navigate, address, splat]);
+  return null;
+}
+
 function ResolvedAddOnPage() {
   const { key: address, _splat } = useParams({ from: '/app/add-ons/$key/$' });
   const bootstrap = useSuspenseQuery(bootstrapQuery());
@@ -392,6 +411,11 @@ function ResolvedAddOnPage() {
   }
 
   if (page === undefined) {
+    // Only on to a page that is there: an older version of the add-on still has the old one, and is found above.
+    const renamed = Object.hasOwn(RENAMED_PAGES, key) && Object.hasOwn(RENAMED_PAGES[key]!, ref) ? RENAMED_PAGES[key]![ref]! : null;
+    if (renamed !== null && pages.some((candidate) => candidate.ref === renamed)) {
+      return <RenamedPage address={address} splat={`${renamed}${(_splat ?? '').slice(ref.length)}`} />;
+    }
     return (
       <EmptyState
         title={t('addOns:unknown.title', 'No such page')}

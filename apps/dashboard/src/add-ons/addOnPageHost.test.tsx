@@ -122,15 +122,18 @@ function stubFetch(over: { addOns?: unknown[]; pages?: unknown[]; addOnsStatus?:
   );
 }
 
-async function renderAt(path: string) {
+async function renderAt(...path: string[]) {
   const queryClient = createQueryClient();
   const router = createAppRouter(queryClient, {
-    history: createMemoryHistory({ initialEntries: [path] }),
+    history: createMemoryHistory({ initialEntries: path }),
   });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
+  return Object.assign(
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    ),
+    { router },
   );
 }
 
@@ -365,6 +368,61 @@ describe('mounting an add-on page', () => {
     stubFetch();
     await renderAt('/add-ons/invoices/nonsense');
     expect(await screen.findByText('No such page')).toBeDefined();
+  });
+
+  describe('a page an add-on has since named otherwise', () => {
+    const NOW = { ...PAGE, ref: 'invoices' };
+
+    it('leads an old link on to it, with the rest of the path, the query and the hash', async () => {
+      stubFetch({ pages: [NOW] });
+      restoreImporter = setAddOnModuleImporter(() => Promise.resolve({ default: () => <p>the invoices</p> }));
+      const { router } = await renderAt('/profile', '/add-ons/invoices/documents/42?kind=invoice&q=Ann%20Lee#notes');
+      expect(await screen.findByText('the invoices')).toBeDefined();
+      const { pathname, search, hash } = router.history.location;
+      expect([pathname, Object.fromEntries(new URLSearchParams(search)), hash]).toEqual(['/add-ons/invoices/invoices/42', { kind: 'invoice', q: 'Ann Lee' }, '#notes']);
+      // In place of the old address: Back leaves the page, and does not come to the old one again.
+      expect(router.history.length).toBe(2);
+    });
+
+    it('leads on from the bare old address', async () => {
+      stubFetch({ pages: [NOW] });
+      restoreImporter = setAddOnModuleImporter(() => Promise.resolve({ default: () => <p>the invoices</p> }));
+      const { router } = await renderAt('/add-ons/invoices/documents');
+      expect(await screen.findByText('the invoices')).toBeDefined();
+      expect(router.history.location.href).toBe('/add-ons/invoices/invoices');
+    });
+
+    it('stays with the copy the link names', async () => {
+      stubFetch({
+        pages: [
+          { ...NOW, address: 'invoices', installId: 'mft_birch', connectionId: 'conn_a', connectionName: 'Birch Row' },
+          { ...NOW, address: 'invoices~print', installId: 'mft_print', connectionId: 'conn_b', connectionName: 'Marlow Press' },
+        ],
+      });
+      restoreImporter = setAddOnModuleImporter(() => Promise.resolve({ default: () => <p>the invoices</p> }));
+      const { router } = await renderAt('/add-ons/invoices~print/documents/42');
+      expect(await screen.findByText('the invoices')).toBeDefined();
+      expect(router.history.location.href).toBe('/add-ons/invoices~print/invoices/42');
+    });
+
+    it('is left alone while the version installed still has the old one', async () => {
+      stubFetch();
+      restoreImporter = setAddOnModuleImporter(() => Promise.resolve({ default: () => <p>the documents</p> }));
+      const { router } = await renderAt('/add-ons/invoices/documents/42');
+      expect(await screen.findByText('the documents')).toBeDefined();
+      expect(router.history.location.href).toBe('/add-ons/invoices/documents/42');
+    });
+
+    it('says there is no such page when neither is there, and for the same word of another add-on', async () => {
+      stubFetch({ pages: [{ ...PAGE, ref: 'invoices-other' }] });
+      const { router, unmount } = await renderAt('/add-ons/invoices/documents');
+      expect(await screen.findByText('No such page')).toBeDefined();
+      expect(router.history.location.href).toBe('/add-ons/invoices/documents');
+      unmount();
+      stubFetch({ pages: [{ ...PAGE, addOnKey: 'forms', ref: 'forms' }] });
+      await renderAt('/add-ons/forms/documents');
+      expect(await screen.findByText('No such page')).toBeDefined();
+    });
   });
 
   it('says so when the package does not ship the file the manifest names', async () => {
