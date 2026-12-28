@@ -65,6 +65,16 @@ describe.each(LEGS)('a known address and an unknown one — %s', (dialect, avail
       return logged;
     });
     shop = await servePublic(h, (h.reply['publicAccess'] as { keys: Record<string, string> }).keys['customer']!);
+    // What a server looks at once when it starts runs on this database too, beside whichever request comes first:
+    // it is let pass, so that a trace holds its own request and nothing else.
+    logging = true;
+    expect((await (await ready('nobody@example.com', true))()).statusCode).toBe(200);
+    const deadline = performance.now() + 20_000;
+    for (let seen = -1; seen !== statements.length && performance.now() < deadline; ) {
+      seen = statements.length;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    logging = false;
   }, 180_000);
   afterAll(async () => {
     if (!available) return;
