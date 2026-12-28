@@ -370,6 +370,9 @@ const workedOutAgainSchema = z.object({
   more: z.array(z.object({ connection: z.string(), count: z.number().int() })).optional(),
 });
 
+/** How one MySQL connection reads its `DATETIME`s: this server's zone, and what a day in January and one in July come out as. */
+const clockSchema = z.object({ zone: z.string(), reads: z.array(z.number().int()) });
+
 export const SETTINGS_REGISTRY = {
   'appearance.theme': def<z.infer<typeof themeSchema>>(themeSchema, 'system', 'Default UI theme', P),
   'appearance.accent': def<z.infer<typeof accentSchema>>(accentSchema, 'indigo', 'Default accent color', P),
@@ -1395,6 +1398,12 @@ export const SETTINGS_REGISTRY = {
    * a full archive keeps it, so what is restored is not looked through again.
    */
   'privacy.workedOutAgain': def<z.infer<typeof workedOutAgainSchema> | null>(workedOutAgainSchema.nullable(), null, 'Which databases are still to be looked through for people removed earlier'),
+  /**
+   * By connection: how its times with no zone were read at the last start, and
+   * before the last change (`connections/clock.ts`). Not portable; a full archive
+   * keeps it, so a server in another zone that is restored from it says so.
+   */
+  'connections.clocks': def<Record<string, z.infer<typeof clockSchema> & { before?: z.infer<typeof clockSchema> | undefined }>>(z.record(z.string(), clockSchema.extend({ before: clockSchema.optional() })), {}, 'Which clock the times of each MySQL connection were read on'),
 } as const;
 
 export type SettingsRegistry = typeof SETTINGS_REGISTRY;

@@ -428,6 +428,7 @@ import { pollWatchedTables } from './automations/watch.js';
 import { noteOldMatches } from './automations/old-matches.js';
 import { createFirstStarts } from './automations/first-starts.js';
 import { warnOfBinlogs } from './connections/binlog.js';
+import { warnOfClocks } from './connections/clock.js';
 import { createWorkedOutAgain } from './privacy/worked-out-again.js';
 import { scanDueSchedules } from './automations/schedule.js';
 import { INSIGHTS_JOB_KIND, INSIGHTS_SCHEDULE_NAME, insightsCron, registerInsightsHandler } from './jobs/insights.js';
@@ -3844,6 +3845,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       void firstStarts.settle();
       void workedOutAgain.settle();
       void warnOfBinlogs({ manager, logger: app.log });
+      void warnOfClocks({ meta, manager, logger: app.log });
       // Erasures that gave up because an earlier server could not read their list.
       takeUpPlans(meta, env.ADMINIUM_SECRET, Date.now()).then(
         (taken) => taken > 0 && app.log.info({ erasures: taken }, 'erasures that had given up go on'),

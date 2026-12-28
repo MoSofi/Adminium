@@ -88,6 +88,8 @@ After the restore:
   [operator endpoint](/self-hosting/operator-endpoint/#post-apiv1operatorreinstall)
   fetch them all with `POST /api/v1/operator/reinstall` once the server is up.
 - Switch the Designer on again if you use it.
+- With a MySQL or MariaDB database connected: start the new server in the old one's
+  [time zone](/guides/connect/mysql/#time-zone), or the times saved before show hours off.
 - A line to a bookkeeping service sends nothing until someone with the permission
   for the books looks at it and lets it go on.
 

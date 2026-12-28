@@ -137,6 +137,25 @@ differs between a Linux server and a macOS one; a schema that introspects on one
 may not on the other. This bites during migrations more than during
 introspection.
 
+### Time zone
+
+A `DATETIME` column has no time zone. Adminium writes and reads it on
+the clock of the server Adminium runs on, and the tables it makes for an app on MySQL or MariaDB use
+`DATETIME` as well. So when Adminium moves to a server in another zone (a new host, a container,
+which runs in UTC, or a restored backup), every time saved before shows hours off, and new ones are
+saved on the new clock beside them. Before the first start there, set the old server's zone for
+Adminium:
+
+```bash
+TZ=Europe/Berlin
+```
+
+From 0.4.24 Adminium says so in its log when it starts in another zone than at the last start, with
+the name of the zone before. Set `TZ` and restart it before anything new is saved: what was saved in
+between keeps the wrong hour. `TIMESTAMP` columns, plain dates and SQLite databases are not moved. On
+PostgreSQL only your own `timestamp` columns without a zone are read this way; `timestamptz`, which
+the tables of apps use, is not.
+
 ## Troubleshooting
 
 **`Access denied for user`** — the user exists but not for the host Adminium is

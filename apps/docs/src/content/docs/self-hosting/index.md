@@ -115,6 +115,11 @@ Three things to back up, and they are not the same thing:
 A meta-store backup without the secret is unreadable. Back them up together, and
 test the restore.
 
+With a MySQL or MariaDB database connected, note the time zone of the server Adminium runs on as
+well. MySQL keeps many times on that server's clock, so a restore on a server in another zone, or a
+move to one, shows them hours off until `TZ` names the old zone:
+[Time zone](/guides/connect/mysql/#time-zone).
+
 On a host with no persistent disk, such as DigitalOcean App Platform, the data
 directory is empty again after every deploy, so there is nothing there to back
 up. Keep the meta store in a managed database and files in a

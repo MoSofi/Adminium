@@ -82,6 +82,13 @@ Adminium reads more variables than the compose file passes through — logging,
 proxy trust, CORS, telemetry. Add them to the `environment:` block as needed:
 [Environment variables](/self-hosting/env-vars/).
 
+:::note[A MySQL database, and a move from another server]
+The container runs in UTC. MySQL keeps many times on the clock of the server Adminium runs on, so if
+Adminium ran on that database before in another time zone, add that one to the `environment:` block,
+`TZ: Europe/Berlin` say, before the first start:
+[Time zone](/guides/connect/mysql/#time-zone).
+:::
+
 :::caution[Your own `NODE_OPTIONS` replaces the image's]
 The image sets `NODE_OPTIONS=--max-old-space-size=512`, the heap ceiling the
 server needs (it holds about 245 MB from boot). A `NODE_OPTIONS` in the

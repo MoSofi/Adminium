@@ -326,11 +326,13 @@ databases, and the migration checks.
 
 ## Backups
 
-Back up three things together, and test the restore:
+Back these up together, and test the restore:
 
 - the meta store: `pg_dump`, as in step 1 of the upgrade;
 - `/var/lib/adminium`: uploaded files and exports, and the meta store itself
   if it is SQLite;
+- the server's time zone (`timedatectl`), if a MySQL or MariaDB database is connected: on a server
+  in another zone, set `TZ` to it in `adminium.env`. [Why](/guides/connect/mysql/#time-zone);
 - `/etc/adminium/adminium.env`, or at least the secret in it. A meta store
   backup is unreadable without it.
 
