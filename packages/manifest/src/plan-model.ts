@@ -147,6 +147,8 @@ export interface PlanProblem {
     | 'UNIQUE_DUPLICATES'
     // Added by the server, which can read the rows: a link a table lacks, which rows already there break.
     | 'LINK_ORPHANS'
+    // Added by the server: a total an update brings would go by a column in which rows already there have no value.
+    | 'TOTAL_ON_EMPTY'
     // No longer added (an app may be installed once per database); kept so an older plan still reads.
     | 'APP_INSTALLED_ELSEWHERE'
     // Added by the server, which knows where each app is installed: another copy runs another version.

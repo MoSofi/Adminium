@@ -74,6 +74,7 @@ import {
 import { isMintedKey } from '../add-ons/install-ddl.js';
 import { installedShapes } from '../documents/app-profiles.js';
 import { ownsBlocks } from './owns-blocks.js';
+import { asDeclared } from './never-empty.js';
 import { canonicalJson } from './sample-ledger.js';
 import { FROM_TEMPLATE_TABLE_KEYS, deskValue, leaveValue, mapTableRefs } from './real-refs.js';
 import { fromTemplateRuleIssue } from '../crud/from-template.js';
@@ -898,6 +899,18 @@ export async function writeManifestRules(input: {
   );
   if (model === null || records.length === 0) return result;
 
+  // What the app made is judged as it says it is, also where an update could only add a column as one that may be empty.
+  const judgedOn = asDeclared(
+    model,
+    new Map(
+      records.flatMap((record) => {
+        const real = record.state === 'created' ? tableOfReal(model, realTableOf(record)) : undefined;
+        const declared = manifest.requiredSchema?.tables.find((table) => table.ref === record.ref)?.columns;
+        return real === undefined || declared === undefined ? [] : [[real.id, declared] as const];
+      }),
+    ),
+  );
+
   // What this version asks for, against the real tables.
   const realOf = (ref: string) => {
     const record = records.find((r) => r.ref === ref);
@@ -1145,7 +1158,7 @@ export async function writeManifestRules(input: {
       await overrides.delete(held.id);
       active.splice(active.indexOf(held), 1);
     }
-    const table = model.tables.find((t) => t.id === rule.table)!;
+    const table = judgedOn.tables.find((t) => t.id === rule.table)!;
     // The booking guard, the names and the key field are the table's, not a column's.
     const tableLevel = TABLE_OPS.has(rule.op);
     const column: ColumnModel | undefined = table.columns.find((c) => c.name === rule.column);
@@ -1189,13 +1202,13 @@ export async function writeManifestRules(input: {
         return;
       }
     } else if (rule.op === 'table.fromTemplate') {
-      const issue = fromTemplateRuleIssue(rule.value, table, model);
+      const issue = fromTemplateRuleIssue(rule.value, table, judgedOn);
       if (issue !== null) {
         judged(issue);
         return;
       }
     } else if (rule.op === 'table.belongs') {
-      const issue = belongsRuleIssue(rule.value, table, model);
+      const issue = belongsRuleIssue(rule.value, table, judgedOn);
       if (issue !== null) {
         judged(issue);
         return;
@@ -1231,7 +1244,7 @@ export async function writeManifestRules(input: {
                 : rule.op === 'table.check'
                   ? checkRuleIssue
                   : statesRuleIssue;
-      const issue = check(rule.value, table, model);
+      const issue = check(rule.value, table, judgedOn);
       if (issue !== null) {
         judged(issue);
         return;
@@ -1241,7 +1254,7 @@ export async function writeManifestRules(input: {
         rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.answers' | 'table.formsPart' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.history' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
         rule.value,
         column,
-        model,
+        judgedOn,
         knownLists,
       );
       if (issue !== null) {

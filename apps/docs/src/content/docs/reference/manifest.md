@@ -233,6 +233,11 @@ database, before the new version is recorded: a failure stops the update (`APP_U
 stage `derived-columns`), the running version stays, and updating again finishes it. Applying an
 app from its project folder fills them the same way. Needs Adminium 0.3.35.
 
+A total may go by a column the same update adds (`where`, `capUnless`) if that column has a fixed
+`default` or is one Adminium works out: then every row already there has a value in it. Needs
+Adminium 0.4.25. Where rows there would have none, they could drop out of the total unseen, so the
+check refuses the update with `TOTAL_ON_EMPTY`, before anything is changed.
+
 A foreign key's target must be one of the package's own tables or a table that already exists in
 the database.
 

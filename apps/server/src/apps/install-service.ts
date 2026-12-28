@@ -127,6 +127,7 @@ import {
   type PageClash,
 } from './manifest-pages.js';
 import { envelopePlanProblems } from './manifest-envelopes.js';
+import { totalsOnEmpty } from './never-empty.js';
 import { addedDefault, missingColumnsEdit, offered, type OfferedColumn } from './missing-columns.js';
 import type { AppSchemaTarget } from './schema-target.js';
 import { AddOnInstallError, keptByDatabase, type ExistingTable } from '../add-ons/install-ddl.js';
@@ -1460,6 +1461,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       ...shapeIssues.map((issue) => ({ code: issue.code as PlanProblem['code'], table: issue.table, message: issue.message })),
       ...(await repeatedUniques(pure, connectionId, manifest, dialect)),
       ...(await orphanedLinks(pure, connectionId, manifest, found)),
+      ...(installedDocument === null ? [] : await emptyTotals(pure, connectionId, manifest, installedDocument, found, new Set(own.flatMap((r) => (r.state === 'created' ? [r.ref] : []))))),
       ...(await endpointRefProblems(manifest, connectionId, pure)),
       // An app this one requires that is not here as it needs it, or a table of it that is gone.
       ...required.problems,
@@ -2113,6 +2115,21 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       }
     }
     return out;
+  }
+
+  /** A total an update brings that some row already there would drop out of: refused on the check, before anything moves. */
+  async function emptyTotals(plan: InstallPlan, connectionId: string, manifest: Manifest, before: Manifest, existing: readonly ExistingTable[], made: ReadonlySet<string>): Promise<PlanProblem[]> {
+    return totalsOnEmpty(
+      plan,
+      made,
+      manifest,
+      before,
+      (table, column) => {
+        const found = existing.find((candidate) => candidate.ref === table)?.columns.find((candidate) => candidate.ref === column);
+        return found === undefined ? null : { mayBeEmpty: found.nullable !== false, hasDefault: found.hasDefault !== false };
+      },
+      async (table, column) => (await deps.schemaTarget?.count?.(connectionId, table, { kind: 'null', column })) ?? 0,
+    );
   }
 
   /** A page's hand-written form or Overview layout, checked against the manifest itself. */
