@@ -492,7 +492,15 @@ function PersonRow({ person, ticked, onTick }: { person: PersonLine; ticked: boo
                 return (
                   <li key={`${source.kind}-${String(index)}`} className="flex items-center gap-2.5 py-1 text-[length:var(--cell-fs,13px)]" data-testid="privacy-source">
                     <Icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                      {label}
+                      {source.unsure === true ? (
+                        <span className="block text-caption text-fg-subtle" data-testid="privacy-source-unsure">
+                          {t('studio:privacy.person.unsure', 'May be somebody else’s: look at them. They are in no download.')}
+                          {(source.names ?? []).length === 0 ? null : ` ${listed((source.names ?? []).map((one) => `\u2068${one}\u2069`))}`}
+                        </span>
+                      ) : null}
+                    </span>
                     <span className="whitespace-nowrap text-fg" data-testid="privacy-source-count">
                       {count.pre}
                       {count.n === '' ? null : <span className="font-mono font-semibold">{count.n}</span>}

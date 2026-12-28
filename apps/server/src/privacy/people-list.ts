@@ -55,7 +55,7 @@ import { rowsWithNumber, type SearchedNumber } from './number-rows.js';
 import { rowsByKey, sameRow, tableOf, targetOf, type RowTarget } from './reading.js';
 import type { AppScope } from './scope.js';
 import { findPerson, type FoundSource, type PersonFound, type PrivacyFindDeps } from './sources.js';
-import { isAddress } from './values.js';
+import { isAddress, sameName } from './values.js';
 import { holderOf, rowsWith, tablesOf, type PeopleTable, type Person } from './whose.js';
 
 type Logged = PersonFound['loggedRows'][number];
@@ -114,8 +114,7 @@ interface Identity extends PersonPlace {
 
 const NOBODY: Person = { address: '', rows: [], except: [] };
 
-/** A name as two are compared: the same letters, whatever the case and the spaces. */
-export const sameName = (name: string | null): string => (name ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+export { sameName };
 
 /** The name a row gives somebody: the address itself, written where a name goes, is none. */
 const calledOn = (name: string | null, address: string | null): string | null => (name === null || sameName(name) === '' || (address !== null && address !== '' && isAddress(name, address)) ? null : name);
@@ -262,7 +261,8 @@ class Reading {
 
   /** Whether anything is kept of them. On the do-not-email list alone, an address is still nobody's. */
   async holds(person: Person): Promise<boolean> {
-    return (await findPerson(this.deps, person, this.scope)).sources.some((source) => source.kind !== 'stop-list');
+    const { sources, unsure } = await findPerson(this.deps, person, this.scope);
+    return unsure.length > 0 || sources.some((source) => source.kind !== 'stop-list');
   }
 
   /** The person a row is about: whoever has the address on it, by the row or by its name; else whoever the row alone names. */
@@ -330,7 +330,10 @@ export async function peopleAt(deps: PeopleListDeps, address: string, scope: App
   }
   for (const line of letters.sort(byName)) put(out, line);
   // Nobody's by name, and still kept: on the do-not-email list alone.
-  if (out.length === 0 && whole !== null && (await findPerson(deps, whole, scope)).sources.length > 0) out.push(reading.line('address', null, [], whole, []));
+  if (out.length === 0 && whole !== null) {
+    const { sources, unsure } = await findPerson(deps, whole, scope);
+    if (sources.length + unsure.length > 0) out.push(reading.line('address', null, [], whole, []));
+  }
   await withChildren(reading, out);
   return { people: out, whole: lines.length > 1 ? whole : null, logged: reading.logged };
 }
@@ -517,7 +520,8 @@ export function namesOf(list: PeopleList, picked: readonly Picked[]): string[] {
 }
 
 /** What hangs on somebody, by kind and place: what the list shows beside their name. */
-export async function hangsOn(deps: PeopleListDeps, person: Person, scope: AppScope): Promise<Pick<FoundSource, 'kind' | 'app' | 'label' | 'held' | 'count'>[]> {
-  return (await findPerson(deps, person, scope)).sources.map(({ kind, app, label, held, count }) => ({ kind, app, label, ...(held === undefined ? {} : { held }), count }));
+export async function hangsOn(deps: PeopleListDeps, person: Person, scope: AppScope): Promise<Pick<FoundSource, 'kind' | 'app' | 'label' | 'held' | 'count' | 'unsure' | 'names'>[]> {
+  const { sources, unsure } = await findPerson(deps, person, scope);
+  return [...sources, ...unsure].map(({ kind, app, label, held, count, unsure: isUnsure, names }) => ({ kind, app, label, ...(held === undefined ? {} : { held }), count, ...(isUnsure === undefined ? {} : { unsure: isUnsure }), ...(names === undefined ? {} : { names }) }));
 }
 

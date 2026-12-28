@@ -7,8 +7,8 @@
  *     of every recipient of a campaign; a row of an app table is found by it
  *     too, whatever address it was sent to;
  *   - a campaign's failure list (`{to, error}`);
- *   - rendered documents (a quote, an invoice): of one of their rows, or with
- *     their address in what was rendered;
+ *   - rendered documents (a quote, an invoice): those drawn for them
+ *     (`documentIsTheirs`);
  *   - designer invoices whose body holds their address;
  *   - payments of one of their rows, or of one of their documents; and the
  *     payment services' own messages holding their address;
@@ -27,6 +27,14 @@
  * by a plain text match and then checked string by string here
  * (`holdsAddress`), so `xmarta@…` never stands for `marta@…`.
  *
+ * ONLY WHAT IS THEIRS. A row may be somebody else's too (a quote for Ben that
+ * Marta signs), and a text may only mention the address. What such a row has
+ * in these stores is theirs where it says so itself: a document made out to
+ * them, a payment they were asked for, a notice that names them and nobody
+ * else. A document's file goes with the document. Where nothing tells, it is
+ * counted apart (`unsure`), by its number or its record alone, for somebody
+ * to look at: no download holds it.
+ *
  * Every store is read a batch at a time, in id order.
  *
  * A request narrowed to some apps (`byAddress: false`) reads only what is
@@ -39,9 +47,10 @@
 import { sql, type RawBuilder } from 'kysely';
 import { SHIPPING_LABEL_FILE_KIND, escapeLikeBang, readJson, type MetaDb } from '@adminium/meta';
 
+import { normaliseAddress } from '../public-api/claim-code.js';
 import type { Others } from './others.js';
 import type { FoundSource } from './types.js';
-import { holdsAddress, isAddress, jsonHoldsAddress, plainRow, plainValue } from './values.js';
+import { holdsAddress, isAddress, jsonHoldsAddress, plainRow, plainValue, sameName } from './values.js';
 
 /** A row of an app table found to be the person's (their row, a copy of them, their outbox mail). */
 export interface FoundRow {
@@ -52,6 +61,16 @@ export interface FoundRow {
   key: string;
   /** A row of theirs only as a copy (a design's version): its files are the ones `copyFileIds` says, never every file attached to it. */
   copy?: boolean;
+  /** Their own row of a people table: theirs, whoever it links to. */
+  own?: boolean;
+  /** Somebody else is on the row too (a quote for Ben that Marta signs): what is kept about it may be theirs. */
+  shared?: boolean;
+  /** The names and addresses of the others on a shared row, as far as they are known: a text that says one is not the person's alone. */
+  elses?: readonly string[];
+  /** Whether the person is who a shared row's payments are asked of, where its app says who that is. */
+  payer?: boolean;
+  /** What its table is called, for a list that names the row. */
+  label?: string;
 }
 
 /** How many rows of one store are read at a time. */
@@ -89,19 +108,6 @@ export function holdsAny(meta: MetaDb, column: string, needles: readonly string[
   )})`;
 }
 
-/** The found rows as keys: `connection, table, row`, by the table's id and by its name. */
-function rowIndex(rows: readonly FoundRow[]): Set<string> {
-  const out = new Set<string>();
-  for (const row of rows) {
-    out.add(`${row.connectionId}\u0000${row.table}\u0000${row.key}`);
-    out.add(`${row.connectionId}\u0000${row.tableName}\u0000${row.key}`);
-  }
-  return out;
-}
-
-const isOneOf = (index: Set<string>, connectionId: unknown, table: unknown, key: unknown): boolean =>
-  typeof connectionId === 'string' && typeof table === 'string' && key !== null && key !== undefined && index.has(`${connectionId}\u0000${table}\u0000${String(key)}`);
-
 /** A record reference (`{connectionId, table, pk}`) as its row key: the value of a one-column key, else the JSON tuple. */
 function refKey(pk: unknown): string | null {
   if (pk === null || typeof pk !== 'object') return null;
@@ -122,6 +128,107 @@ function add(found: FoundSource, key: string, row: Record<string, unknown>): voi
   }
 }
 
+/** All that is known of one row, whichever way and however often it was found. */
+interface Standing {
+  own: boolean;
+  shared: boolean;
+  /** Found as more than a copy: every file on it is listed. */
+  whole: boolean;
+  elses: Set<string>;
+  payer: boolean | null;
+  /** What was decided of the documents made of it. */
+  documents: (boolean | null)[];
+}
+
+/** The found rows by `connection, table, row` (the table by its id and by its name), a row found twice as one: somebody else's too when either says so. */
+function standings(rows: readonly FoundRow[]): Map<string, Standing> {
+  const out = new Map<string, Standing>();
+  for (const row of rows) {
+    const keys = [row.table, row.tableName].map((table) => `${row.connectionId}\u0000${table}\u0000${row.key}`);
+    const held = out.get(keys[0]!) ?? { own: false, shared: false, whole: false, elses: new Set<string>(), payer: null, documents: [] };
+    held.own ||= row.own === true;
+    held.shared ||= row.shared === true;
+    held.whole ||= row.copy !== true;
+    held.payer ??= row.payer ?? null;
+    for (const one of row.elses ?? []) held.elses.add(one.includes('@') ? normaliseAddress(one) : one);
+    for (const key of keys) out.set(key, held);
+  }
+  return out;
+}
+
+const standingOf = (index: ReadonlyMap<string, Standing>, connectionId: unknown, table: unknown, key: unknown): Standing | undefined =>
+  typeof connectionId === 'string' && typeof table === 'string' && key !== null && key !== undefined ? index.get(`${connectionId}\u0000${table}\u0000${String(key)}`) : undefined;
+
+/** The fields of a document that say whom it is made out to: the customer's, or a purchase order's supplier. */
+const PARTY_FIELD = /^(customer|supplier)/;
+/** Those of them that hold a name: of the company, or of the person there. */
+const PARTY_NAME_FIELD = /(Name|Contact)$/;
+/** How many of the things to look at are named. */
+const NAMES_MAX = 20;
+
+/** Who is looked for, as a text or a document may name them. */
+export interface Named {
+  address: string;
+  name: string | null;
+}
+
+/** An address, wherever one stands in a text. */
+const ADDRESS = /[^\s@<>()[\]{},;:"']+@[^\s@<>()[\]{},;:"']+/gu;
+/** The letters and digits of a text, a space between its words. */
+const words = (text: string): string => ` ${sameName(text.replace(/[^\p{L}\p{N}]+/gu, ' '))} `;
+
+/** Whether their name says that it is them: they have one, and nobody else on the row has the same (a father and a son). */
+const nameTells = (person: Named, elses: readonly string[]): boolean => words(person.name ?? '').trim() !== '' && !elses.some((one) => words(one) === words(person.name ?? ''));
+
+/** Whether a text is about this person and nobody else, as far as it says: it has their address or their name, and no other address and none of the others' names. */
+export function namesOnly(text: string, person: Named, elses: readonly string[] = [], addressIsElses = false): boolean {
+  const isAddressed = person.address !== '' && !addressIsElses && holdsAddress(text, person.address);
+  // An address may be spelled like the name, and is no name.
+  const isNamed = person.name !== null && nameTells(person, elses) && words(text.replace(ADDRESS, ' ')).includes(words(person.name));
+  if (!isAddressed && !isNamed) return false;
+  if (namesAnother(text, person)) return false;
+  return !elses.some((one) => words(one).trim() !== '' && words(text).includes(words(one).trim()) && sameName(one) !== sameName(person.name));
+}
+
+/** Whether a text holds an address that isn't this person's. */
+const namesAnother = (text: string, person: Named): boolean => [...text.matchAll(ADDRESS)].some(([one]) => person.address === '' || !holdsAddress(one, person.address));
+
+/** Whether a value holds an address at all. */
+const holdsAnyAddress = (value: unknown): boolean =>
+  typeof value === 'string' ? /[^\s@]@[^\s@]/.test(value) : value !== null && typeof value === 'object' && Object.values(value).some(holdsAnyAddress);
+
+/**
+ * Whether a document was drawn for this person: true, false (for somebody
+ * else), or null where nothing says so. `on`: whose row it was made of.
+ * `alone`, theirs and nobody else's; `shared`, theirs and somebody else's;
+ * `none`, not known as theirs. What the document says of its customer comes
+ * first: their address (unless it is known to serve somebody else there), or
+ * their name. `elses`, the names and addresses of the others on the row: with
+ * the same name, or with the address it is made out to, the name says nothing.
+ */
+export function documentIsTheirs(subject: unknown, person: Named, on: 'alone' | 'shared' | 'none', addressIsElses = false, elses: readonly string[] = []): boolean | null {
+  const fields = (subject as { fields?: unknown } | null)?.fields;
+  const party = Object.entries(fields !== null && typeof fields === 'object' ? fields : {}).filter(([field]) => PARTY_FIELD.test(field));
+  const nameOf = party.flatMap(([field, value]) => (PARTY_NAME_FIELD.test(field) && typeof value === 'string' && sameName(value) !== '' ? [sameName(value)] : []));
+  const isNamed = sameName(person.name) !== '' && nameOf.includes(sameName(person.name));
+  const isTheirAddress = person.address !== '' && !addressIsElses && party.some(([, value]) => jsonHoldsAddress(value, person.address));
+  if (isTheirAddress) return true;
+  const isToAnother = party.some(([, value]) => holdsAnyAddress(value) && !(person.address !== '' && jsonHoldsAddress(value, person.address)));
+  // An address they had before, on a paper in their name: theirs, unless it may be the other one's.
+  if (on === 'alone' && isNamed) return true;
+  if (on === 'shared' && isNamed) return nameTells(person, elses) && !(isToAnother && (elses.length === 0 || elses.some((one) => party.some(([, value]) => jsonHoldsAddress(value, one))))) ? true : null;
+  if (on === 'alone') return isToAnother ? null : true;
+  if (person.address !== '' && !addressIsElses && jsonHoldsAddress(subject, person.address)) return null;
+  // Made out to somebody of another name and address: not theirs, whoever else is on the row.
+  return on === 'none' || (isToAnother && nameOf.length > 0) ? false : null;
+}
+
+/** Whether a row's image is this person's, as far as it says: a field of it is their address, and it holds no other. */
+function isRowOf(image: unknown, person: Named): boolean {
+  if (image === null || typeof image !== 'object') return false;
+  return Object.values(image).some((value) => isAddress(value, person.address)) && !namesAnother(JSON.stringify(image), person);
+}
+
 /** Every row of `table` matching `where`, a batch at a time in id order. */
 async function* batches<T extends { id: string }>(read: (after: string | null) => Promise<T[]>): AsyncGenerator<T[]> {
   let after: string | null = null;
@@ -134,14 +241,31 @@ async function* batches<T extends { id: string }>(read: (after: string | null) =
   }
 }
 
-/** The meta store's sources for one person (see the header). Only sources with something in them are answered. */
-export async function findInMeta(meta: MetaDb, address: string, rows: readonly FoundRow[], options: { byAddress?: boolean; copyFiles?: readonly string[]; parcelRows?: readonly FoundRow[]; others?: Others } = {}): Promise<FoundSource[]> {
+/** The meta store's sources for one person (see the header), and after them those that may be somebody else's (`unsure`). Only sources with something in them are answered. */
+export async function findInMeta(meta: MetaDb, address: string, rows: readonly FoundRow[], options: { byAddress?: boolean; copyFiles?: readonly string[]; parcelRows?: readonly FoundRow[]; others?: Others; name?: string | null; known?: string | undefined } = {}): Promise<FoundSource[]> {
   const { db } = meta;
   const byAddress = options.byAddress !== false;
   // Matched by the address alone: only for the whole workspace.
   // …and never what is about somebody else's row, which the address only stands on.
   const addressOf = (matches: boolean, connectionId?: unknown, table?: unknown, key?: unknown): boolean => byAddress && matches && options.others?.has(connectionId, table, key) !== true;
-  const index = rowIndex(rows);
+  const index = standings(rows);
+  // With no address to search by, the one they are known by still says which document is theirs.
+  const person: Named = { address: address === '' ? (options.known ?? '') : address, name: options.name ?? null };
+  const isElses = (connectionId: unknown, table: unknown, key: unknown): boolean => options.others?.has(connectionId, table, key) === true;
+  /** Whether a row is somebody else's too. */
+  const isShared = (row: Standing, connectionId: unknown, table: unknown, key: unknown): boolean => !row.own && (row.shared || isElses(connectionId, table, key));
+  const tableLabels = new Map([...rows, ...(options.parcelRows ?? [])].flatMap((row) => [row.table, row.tableName].map((table) => [`${row.connectionId}\u0000${table}`, row.label ?? row.tableName])));
+  const unsure = new Map<FoundSource['kind'], FoundSource>();
+  /** One more that may be somebody else's: counted and named, with nothing of what it says. */
+  const doubt = (kind: FoundSource['kind'], group: FoundSource['group'], id: string, number: unknown, connectionId?: unknown, table?: unknown, key?: unknown): void => {
+    const held: FoundSource = unsure.get(kind) ?? { ...source(kind, group), id: `${kind}-unsure`, unsure: true, names: [] };
+    unsure.set(kind, held);
+    held.count += 1;
+    if (held.keys.length < ROWS_MAX) held.keys.push(id);
+    const record = typeof table === 'string' && key !== null && key !== undefined && key !== '' ? `${tableLabels.get(`${String(connectionId)}\u0000${table}`) ?? table} ${String(key)}` : null;
+    const name = typeof number === 'string' && number !== '' ? number : record;
+    if (name !== null && held.names!.length < NAMES_MAX && !held.names!.includes(name)) held.names!.push(name);
+  };
   const tables = [...new Set(rows.flatMap((row) => [row.table, row.tableName]))];
   const out: FoundSource[] = [];
 
@@ -164,7 +288,19 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
     return query.orderBy('id', 'asc').limit(BATCH).execute();
   })) {
     for (const row of batch) {
-      if (!addressOf(isAddress(row.address, address), row.connectionId, row.personTable, row.personKey) && !isOneOf(index, row.connectionId, row.personTable, row.personKey)) continue;
+      const on = standingOf(index, row.connectionId, row.personTable, row.personKey);
+      if (on === undefined && !addressOf(isAddress(row.address, address), row.connectionId, row.personTable, row.personKey)) continue;
+      if (on !== undefined && isShared(on, row.connectionId, row.personTable, row.personKey)) {
+        const elses = [...on.elses];
+        const isAddressed = person.address !== '' && isAddress(row.address, person.address) && !isElses(row.connectionId, row.personTable, row.personKey);
+        const isNamed = nameTells(person, elses) && sameName(row.name) === sameName(person.name) && elses.length > 0 && !elses.some((one) => isAddress(row.address, one));
+        if (!isAddressed && !isNamed) {
+          // Sent to somebody of another name and address: not theirs.
+          const isToAnother = row.address !== '' && sameName(row.name) !== '' && sameName(person.name) !== '' && sameName(row.name) !== sameName(person.name);
+          if (!isToAnother) doubt('campaign-mail', 'held', row.id, null, row.connectionId, row.personTable, row.personKey);
+          continue;
+        }
+      }
       add(sends, row.id, plainRow({ ...row, connectionId: undefined, personTable: undefined, personKey: undefined }));
     }
   }
@@ -191,10 +327,13 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   // ── rendered documents ────────────────────────────────────────────────────
   const documents = source('documents', 'held');
   const documentIds: string[] = [];
+  const doubtfulIds: string[] = [];
+  /** What was decided of the document each file is of. */
+  const fileOf = new Map<string, boolean | null>();
   if (byAddress || tables.length > 0) for await (const batch of batches((after) => {
     let query = db
       .selectFrom('adminium_documents')
-      .select(['id', 'addOnKey', 'kind', 'connectionId', 'entity', 'entityTable', 'entityId', 'subject', 'number', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt'])
+      .select(['id', 'addOnKey', 'kind', 'connectionId', 'entity', 'entityTable', 'entityId', 'subject', 'number', 'fileId', 'htmlFileId', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt'])
       .where((eb) => eb.or([...(byAddress ? [holdsAny(meta, 'subject', [address])] : []), ...(tables.length === 0 ? [] : [eb('entityTable', 'in', tables)])]));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
@@ -203,9 +342,18 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       const subject = readJson<unknown>(row.subject);
       // A document names its row by its whole key (`id=3`), where a person's rows are known by the value alone.
       const key = refKey(readJson<{ pk?: unknown } | null>(row.entity)?.pk);
-      if (!isOneOf(index, row.connectionId, row.entityTable, key) && !addressOf(jsonHoldsAddress(subject, address), row.connectionId, row.entityTable, key)) continue;
+      const on = standingOf(index, row.connectionId, row.entityTable, key);
+      if (on === undefined && !addressOf(jsonHoldsAddress(subject, address), row.connectionId, row.entityTable, key)) continue;
+      const theirs = documentIsTheirs(subject, person, on === undefined ? 'none' : isShared(on, row.connectionId, row.entityTable, key) ? 'shared' : 'alone', isElses(row.connectionId, row.entityTable, key), on === undefined ? [] : [...on.elses]);
+      on?.documents.push(theirs);
+      for (const file of [row.fileId, row.htmlFileId]) if (file !== null) fileOf.set(file, theirs);
+      if (theirs === null) {
+        doubt('documents', 'held', row.id, row.number, row.connectionId, row.entityTable, key);
+        doubtfulIds.push(row.id);
+      }
+      if (theirs !== true) continue;
       documentIds.push(row.id);
-      const { subject: _subject, entity: _entity, ...kept } = row;
+      const { subject: _subject, entity: _entity, fileId: _file, htmlFileId: _html, ...kept } = row;
       add(documents, row.id, plainRow({ ...kept, fields: (subject as { fields?: unknown } | null)?.fields ?? null }));
     }
   }
@@ -221,6 +369,11 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
     for (const row of batch) {
       const body = readJson<unknown>(row.body);
       if (!jsonHoldsAddress(body, address)) continue;
+      // One that only mentions the address is made out to somebody else.
+      if (documentIsTheirs({ fields: body }, person, 'none') !== true) {
+        doubt('invoices', 'held', row.id, row.number);
+        continue;
+      }
       add(invoices, row.id, plainRow({ ...row, body }));
     }
   }
@@ -228,7 +381,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
 
   // ── payments, and the payment services' own messages ──────────────────────
   const payments = source('payments', 'held');
-  if (tables.length > 0 || documentIds.length > 0) {
+  if (tables.length > 0 || documentIds.length > 0 || doubtfulIds.length > 0) {
     for await (const batch of batches((after) => {
       let query = db
         .selectFrom('adminium_payments')
@@ -236,7 +389,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
         .where((eb) =>
           eb.or([
             ...(tables.length === 0 ? [] : [eb('tableName', 'in', tables)]),
-            ...(documentIds.length === 0 ? [] : [eb.and([eb('payableKind', '=', 'document'), eb('rowKey', 'in', documentIds)])]),
+            ...(documentIds.length + doubtfulIds.length === 0 ? [] : [eb.and([eb('payableKind', '=', 'document'), eb('rowKey', 'in', [...documentIds, ...doubtfulIds])])]),
           ]),
         );
       if (after !== null) query = query.where('id', '>', after);
@@ -244,7 +397,17 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
     })) {
       for (const row of batch) {
         const ofDocument = row.payableKind === 'document' && documentIds.includes(row.rowKey);
-        if (!ofDocument && !isOneOf(index, row.connectionId, row.tableName, row.rowKey)) continue;
+        const on = standingOf(index, row.connectionId, row.tableName, row.rowKey);
+        if (!ofDocument) {
+          const inDoubt = row.payableKind === 'document' && doubtfulIds.includes(row.rowKey);
+          if (!inDoubt && on === undefined) continue;
+          // On a row somebody else is on: theirs when they are who it is asked of, or when all that was drawn of it is made out to them.
+          const isTheirs = !inDoubt && on !== undefined && (!isShared(on, row.connectionId, row.tableName, row.rowKey) || on.payer === true || (on.payer === null && on.documents.length > 0 && on.documents.every((one) => one === true)));
+          if (!isTheirs) {
+            doubt('payments', 'held', row.id, row.number, row.connectionId, row.tableName, row.rowKey);
+            continue;
+          }
+        }
         add(payments, row.id, plainRow({ ...row, voided: row.voided === true || row.voided === 1 }));
       }
     }
@@ -276,8 +439,15 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
     for (const row of batch) {
       const event = readJson<{ record?: { connectionId?: unknown; table?: unknown; pk?: unknown } | null; snapshot?: unknown; event?: unknown; occurredAt?: unknown } | null>(row.triggerEvent);
       const record = event?.record ?? null;
-      const theirs = record !== null && isOneOf(index, record.connectionId, record.table, refKey(record.pk));
-      if (!theirs && !addressOf(jsonHoldsAddress(event?.snapshot ?? null, address) || jsonHoldsAddress(event, address), record?.connectionId, record?.table, refKey(record?.pk))) continue;
+      const key = refKey(record?.pk);
+      const on = standingOf(index, record?.connectionId, record?.table, key);
+      if (on === undefined && !addressOf(jsonHoldsAddress(event?.snapshot ?? null, address) || jsonHoldsAddress(event, address), record?.connectionId, record?.table, key)) continue;
+      // A run holds the whole row as it stood: theirs when the row is, or when it has their address as its own and no other.
+      const isTheirs = on === undefined ? isRowOf(event?.snapshot, person) : !isShared(on, record?.connectionId, record?.table, key);
+      if (!isTheirs) {
+        doubt('automation-runs', 'held', row.id, null, record?.connectionId, record?.table, key);
+        continue;
+      }
       add(runs, row.id, plainRow({ id: row.id, automationId: row.automationId, status: row.status, event: event?.event ?? null, startedAt: row.startedAt, finishedAt: row.finishedAt, snapshot: event?.snapshot ?? null }));
     }
   }
@@ -295,8 +465,14 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   })) {
     for (const row of batch) {
       const entity = readJson<{ connectionId?: unknown; table?: unknown; pk?: unknown } | null>(row.entity);
-      const theirs = entity !== null && typeof entity === 'object' && isOneOf(index, entity.connectionId, entity.table, refKey(entity.pk));
-      if (!theirs && !addressOf(holdsAddress(row.title, address) || holdsAddress(row.body ?? '', address), entity?.connectionId, entity?.table, refKey(entity?.pk))) continue;
+      const key = refKey(entity?.pk);
+      const on = standingOf(index, entity?.connectionId, entity?.table, key);
+      if (on === undefined && !addressOf(holdsAddress(row.title, address) || holdsAddress(row.body ?? '', address), entity?.connectionId, entity?.table, key)) continue;
+      const isAlone = on !== undefined && !isShared(on, entity?.connectionId, entity?.table, key);
+      if (!isAlone && !namesOnly(`${row.title}\n${row.body ?? ''}`, person, on === undefined ? [] : [...on.elses], isElses(entity?.connectionId, entity?.table, key))) {
+        doubt('notifications', 'held', row.id, null, entity?.connectionId, entity?.table, key);
+        continue;
+      }
       add(notifications, row.id, plainRow({ id: row.id, kind: row.kind, title: row.title, body: row.body, createdAt: row.createdAt, readAt: row.readAt }));
     }
   }
@@ -305,7 +481,6 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   // ── files attached to their rows ──────────────────────────────────────────
   const files = source('files', 'gave');
   // A copy row's files are theirs only as `copyFileIds` says: never another column's, nor a file the row merely names.
-  const whole = rowIndex(rows.filter((row) => row.copy !== true));
   const ofCopies = new Set(options.copyFiles ?? []);
   const seen = new Set<string>();
   const fileRow = (row: Record<string, unknown>) =>
@@ -322,8 +497,14 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       return query.orderBy('id', 'asc').limit(BATCH).execute();
     })) {
       for (const row of batch) {
-        if (!ofCopies.has(row.id) && !isOneOf(whole, row.entityConnectionId, row.entityTable, row.entityId)) continue;
+        const on = standingOf(index, row.entityConnectionId, row.entityTable, row.entityId);
+        if (!ofCopies.has(row.id) && on?.whole !== true) continue;
         seen.add(row.id);
+        // A document's file goes with the document; another file is theirs in a column of theirs, or on a row nobody else is on.
+        const ofDocument = fileOf.get(row.id);
+        const isTheirs = ofDocument !== undefined ? ofDocument : ofCopies.has(row.id) || (on !== undefined && !isShared(on, row.entityConnectionId, row.entityTable, row.entityId)) ? true : null;
+        if (isTheirs === null) doubt('files', 'gave', row.id, null, row.entityConnectionId, row.entityTable, row.entityId);
+        if (isTheirs !== true) continue;
         add(files, row.id, fileRow(row));
       }
     }
@@ -337,7 +518,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       .where('id', 'in', rest.slice(at, at + BATCH))
       .orderBy('id', 'asc')
       .execute();
-    for (const row of batch) add(files, row.id, fileRow(row));
+    for (const row of batch) if ((fileOf.get(row.id) ?? true) === true) add(files, row.id, fileRow(row));
   }
   out.push(files);
 
@@ -346,7 +527,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   // Their rows, and the orders that point at them by a key alone.
   const parcelRows = [...rows, ...(options.parcelRows ?? [])];
   if (parcelRows.length > 0) {
-    const parcelIndex = rowIndex(parcelRows);
+    const parcelIndex = standings(parcelRows);
     const parcelTables = [...new Set(parcelRows.flatMap((row) => [row.table, row.tableName]))];
     const rowKeys = [...new Set(parcelRows.map((row) => row.key))];
     for (let at = 0; at < rowKeys.length; at += BATCH) {
@@ -358,12 +539,17 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
         .orderBy('id', 'asc')
         .execute();
       for (const row of batch) {
-        if (!isOneOf(parcelIndex, row.connectionId, row.tableName, row.rowKey)) continue;
+        const on = standingOf(parcelIndex, row.connectionId, row.tableName, row.rowKey);
+        if (on === undefined) continue;
+        if (isShared(on, row.connectionId, row.tableName, row.rowKey)) {
+          doubt('shipping-labels', 'held', row.id, row.parcelNumber, row.connectionId, row.tableName, row.rowKey);
+          continue;
+        }
         add(labels, row.id, plainRow({ id: row.id, carrier: row.carrierName ?? row.carrierKey, service: row.service, state: row.state, mode: row.mode, purpose: row.purpose, parcel: row.parcelNumber, tracking: row.tracking, labelHeld: row.labelRef !== null || row.customsRef !== null, labelDeletedAt: row.labelGoneAt, createdAt: row.createdAt }));
       }
     }
   }
   out.push(labels);
 
-  return out.filter((one) => one.count > 0);
+  return [...out, ...unsure.values()].filter((one) => one.count > 0);
 }

@@ -5937,6 +5937,7 @@
       "staffAddress": "此地址屬於這裡的一名員工。只有管理整台伺服器隱私的人才能查詢或刪除它。",
       "copyOf": "{label}（其副本）",
       "inApp": "{label} — {app}",
+      "unsure": "可能屬於其他人：請查看。任何下載中都不包含這些內容。",
       "kind": {
         "consent": "同意記錄",
         "consentConfirmations": "已透過電子郵件確認或等待確認的訂閱",

@@ -539,7 +539,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const shown = list.people.slice(0, PEOPLE_MAX);
         const holds: Awaited<ReturnType<typeof hangsOn>>[] = [];
         for (const one of shown.slice(0, HOLDS_MAX)) holds.push(await unlocked(() => hangsOn(deps, one.person, scope.apps)));
-        const sources = found.length === 1 ? found[0]!.sources : [];
+        const sources = found.length === 1 ? [...found[0]!.sources, ...found[0]!.unsure] : [];
         await app.rbac.audit(request, { category: 'data', action: 'privacy.find', changes: { after: { ...(await saidHash(asked)), people: list.people.length, counts: countsOf(sources) } } });
         const open = await unlocked(() => openPlanFor({ meta, secret }, { address: asked.subject }, scope.apps));
         return {

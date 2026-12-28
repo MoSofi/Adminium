@@ -5947,6 +5947,7 @@ export default {
       "staffAddress": "Diese Adresse gehört zu einem Mitarbeiterkonto hier. Nur wer den Datenschutz für den ganzen Server verwaltet, kann sie nachschlagen oder löschen.",
       "copyOf": "{label} (Kopien davon)",
       "inApp": "{label} — {app}",
+      "unsure": "Gehören vielleicht jemand anderem: Sehen Sie sie an. Sie sind in keinem Download.",
       "kind": {
         "consent": "Verlauf der Einwilligung",
         "consentConfirmations": "Per E-Mail bestätigte oder noch zu bestätigende Anmeldungen",

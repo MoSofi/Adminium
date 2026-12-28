@@ -224,6 +224,28 @@ for (const engine of META_ENGINES) {
       }
     });
 
+    it('on a row somebody else is on, takes a send to them alone; an invoice that only mentions them is to be looked at', async () => {
+      const mention = newId('inv');
+      const { invoice } = ids as { invoice: string };
+      const hers = await meta.db.selectFrom('adminium_invoice_documents').selectAll().where('id', '=', invoice).executeTakeFirstOrThrow();
+      await meta.db
+        .insertInto('adminium_invoice_documents')
+        .values({ ...hers, id: mention, number: 'D-2', body: packJson({ customerName: 'Ben', customer: ['ben@other.example'], notes: `Ask ${MARTA}` }), summary: packJson({}) })
+        .execute();
+      try {
+        // Contact 8 is Ben's, and she is on it too.
+        const found = await findInMeta(meta, MARTA, [{ connectionId: conn, table: 'public.crm_contacts', tableName: 'crm_contacts', key: '8', shared: true }], { name: 'Marta Kovac' });
+        const of = (id: string) => found.find((one) => one.id === id);
+        expect(of('campaign-mail')!.rows.map((row) => row['address'])).toEqual([MARTA.toUpperCase()]);
+        expect(of('campaign-mail-unsure')).toBeUndefined();
+        expect(of('invoices')!.keys).toEqual([invoice]);
+        expect(of('invoices-unsure')).toMatchObject({ unsure: true, count: 1, keys: [mention], names: ['D-2'], rows: [] });
+        expect(JSON.stringify(found)).not.toContain('ben@other.example');
+      } finally {
+        await meta.db.deleteFrom('adminium_invoice_documents').where('id', '=', mention).execute();
+      }
+    });
+
     it('finds nothing for an address nobody has', async () => {
       expect(await findInMeta(meta, 'nobody@nowhere.example', [])).toEqual([]);
     });

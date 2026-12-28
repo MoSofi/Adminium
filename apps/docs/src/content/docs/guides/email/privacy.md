@@ -51,6 +51,18 @@ It looks in:
   (on a row that is theirs only as a copy, the files its copy columns hold,
   and those the bin still keeps of them: the same files an erasure takes).
 
+A record may have somebody else on it too: a quote for one person that another one signs. What
+Adminium keeps about such a record is in a person's download only when it is surely theirs:
+
+- a document, with its file, that is made out to their name or address;
+- a payment they were asked for, or of a record whose documents are all made out to them;
+- a notification that names them and nobody else;
+- a file in a column of theirs.
+
+For everything else of such a record, and for a document that only mentions the address, the search
+says how many there are and names them by number or record, for you to look at. None of it is in a
+download, neither yours nor the one a person makes on a public page.
+
 An app may keep [two addresses for a person](/reference/manifest/#people): one for
 letters, which a family may share, and one to sign in with. Only the address they sign in
 with opens anything: what is kept under it, in every app, is theirs. The address for letters

@@ -5947,6 +5947,7 @@ export default {
       "staffAddress": "This address belongs to a member of staff here. Only someone who manages privacy for the whole server can look it up or erase it.",
       "copyOf": "{label} (copies of them)",
       "inApp": "{label} — {app}",
+      "unsure": "May be somebody else’s: look at them. They are in no download.",
       "kind": {
         "consent": "Consent history",
         "consentConfirmations": "Sign-ups confirmed by e-mail, or waiting for it",

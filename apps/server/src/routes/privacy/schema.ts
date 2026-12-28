@@ -86,6 +86,10 @@ const sourceView = z.object({
   /** Something they hold on an add-on's table (a card, a pass), not a copy of their details. */
   held: z.enum(['row', 'trail']).optional(),
   count: z.number(),
+  /** It may be somebody else's, and nothing tells: look at it. No download holds it. */
+  unsure: z.literal(true).optional(),
+  /** Of an unsure one: the numbers on the first 20, or the records they are about. */
+  names: z.array(z.string()).optional(),
   /** The rows' keys (record keys for an app table; ids for Adminium's own stores), at most 2,000. */
   keys: z.array(z.string()),
 });
@@ -117,7 +121,7 @@ export const privacyFindReply = z.object({
         /** A child's: how the one who follows them stands to them. */
         link: z.enum(['active', 'waiting', 'ended']).optional(),
         /** What hangs on them, by kind and place; null past the first twenty-five. */
-        holds: z.array(z.object({ kind: z.enum(SOURCE_KINDS), app: z.string().nullable(), label: z.string().nullable(), held: z.enum(['row', 'trail']).optional(), count: z.number() })).nullable(),
+        holds: z.array(z.object({ kind: z.enum(SOURCE_KINDS), app: z.string().nullable(), label: z.string().nullable(), held: z.enum(['row', 'trail']).optional(), count: z.number(), unsure: z.literal(true).optional(), names: z.array(z.string()).optional() })).nullable(),
       }),
     ),
     /** How many more there are than the list names. */

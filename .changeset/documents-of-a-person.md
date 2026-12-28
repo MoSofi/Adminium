@@ -1,5 +1,7 @@
 ---
 '@adminium/server': patch
+'@adminium/dashboard': patch
+'@adminium/i18n': patch
 ---
 
-Privacy: looking a person up, downloading their data and the list of what an erasure keeps now include every document made of their records (an invoice, a receipt), also one that does not name their e-mail address, with the payments recorded on it. A document of somebody else that only names the address is left out.
+Privacy: where two people are on one record (a quote for one that another signs), a person's download now holds only what is surely theirs of it: a document made out to them, with its file, a payment they were asked for, a notification that names only them. Until now such a download could hold the other person's document, file, payment or rule run. What can't be told apart is listed in the search by its number or record, for you to look at, and is in no download. Documents that don't name the person's e-mail address are found by their record now, with the payments recorded on them.

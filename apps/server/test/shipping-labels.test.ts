@@ -637,7 +637,7 @@ describe.each(LEGS)('a label\'s file on %s', (dialect, available) => {
     // A label is listed here alone, never again as a file on their row.
     expect(sources.find((one) => one.kind === 'files')).toBeUndefined();
 
-    const stays = await whatStays(meta, { address: 'ada@example.test', person: null, sources, lawLinked: [], classLinked: [], running: [], loggedRows: [], parcelRows: [] } as PersonFound, true);
+    const stays = await whatStays(meta, { address: 'ada@example.test', person: null, sources, unsure: [], lawLinked: [], classLinked: [], running: [], loggedRows: [], parcelRows: [] } as PersonFound, true);
     expect(stays).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'shipping-bookings', reason: 'carrier-records', count: 1, forever: true })]));
 
     // An order that points at them by a key alone is listed too, and nothing else of it.
@@ -647,5 +647,10 @@ describe.each(LEGS)('a label\'s file on %s', (dialect, available) => {
 
     const narrowed = await findInMeta(meta, 'ada@example.test', [], { byAddress: false });
     expect(narrowed.find((one) => one.kind === 'shipping-labels')).toBeUndefined();
+
+    // One that points at somebody else as well may be theirs: named by its parcel, with nothing of where it went.
+    const [unsure, ...more] = await findInMeta(meta, 'ada@example.test', [], { parcelRows: [{ connectionId: 'conn', table: 'shop_orders', tableName: 'orders', key: '13', label: 'Orders', shared: true }] });
+    expect(more).toEqual([]);
+    expect(unsure).toMatchObject({ id: 'shipping-labels-unsure', unsure: true, count: 1, keys: [linked.id], rows: [] });
   });
 });

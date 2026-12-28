@@ -5947,6 +5947,7 @@ export default {
       "staffAddress": "Denne adresse tilhører en medarbejder her. Kun en, der administrerer privatliv for hele serveren, kan slå den op eller slette den.",
       "copyOf": "{label} (kopier af dem)",
       "inApp": "{label} — {app}",
+      "unsure": "Er måske en andens: se på dem. De er ikke med i nogen download.",
       "kind": {
         "consent": "Samtykkehistorik",
         "consentConfirmations": "Tilmeldinger bekræftet via e-mail eller som venter på det",

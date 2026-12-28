@@ -520,6 +520,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
           const twice = other.rows.findIndex((row) => row.key === one.key);
           if (twice < 0) continue;
           for (const [column, role] of other.rows[twice]!.columns) if (!one.columns.has(column)) one.columns.set(column, role);
+          if (other.rows[twice]!.shared === true) one.shared = true;
           if (one.shown !== undefined) one.shown = new Set([...one.shown, ...other.rows[twice]!.columns.keys()]);
           other.rows.splice(twice, 1);
         }

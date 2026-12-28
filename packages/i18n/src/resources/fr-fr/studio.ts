@@ -5947,6 +5947,7 @@ export default {
       "staffAddress": "Cette adresse appartient à un membre de l’équipe ici. Seule une personne qui gère la confidentialité de tout le serveur peut la rechercher ou l’effacer.",
       "copyOf": "{label} (copies)",
       "inApp": "{label} — {app}",
+      "unsure": "Concernent peut-être quelqu’un d’autre : vérifiez. Ces éléments ne sont dans aucun téléchargement.",
       "kind": {
         "consent": "Historique du consentement",
         "consentConfirmations": "Inscriptions confirmées par e-mail, ou en attente de confirmation",

@@ -60,3 +60,6 @@ export function plainValue(value: unknown): unknown {
 export function plainRow(row: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, plainValue(value)]));
 }
+
+/** A name as two are compared: the same letters, whatever the case and the spaces. */
+export const sameName = (name: string | null): string => (name ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();

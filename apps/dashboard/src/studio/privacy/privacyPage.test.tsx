@@ -459,6 +459,14 @@ describe('a person’s data', () => {
   const off = (id: string) => (screen.getByTestId(id) as HTMLButtonElement).disabled;
   const asked = (calls: Call[], path: string) => calls.filter((call) => call.method === 'POST' && call.url === `/api/v1/privacy/${path}`).map((call) => call.body);
 
+  it('says of what may be somebody else’s that it is to be looked at, and names it', async () => {
+    people = [line('p_marta', { name: 'Marta Kovac', holds: [{ kind: 'documents', app: null, label: null, count: 1 }, { kind: 'documents', app: null, label: null, count: 2, unsure: true, names: ['Q-5', 'INV-3'] }] })];
+    await findMarta();
+    const [hers, unsure] = within(rows()[0]!).getAllByTestId('privacy-source');
+    expect(within(hers!).queryByTestId('privacy-source-unsure')).toBeNull();
+    expect(within(unsure!).getByTestId('privacy-source-unsure').textContent!.replace(/[\u2068\u2069]/g, '')).toBe('May be somebody else’s: look at them. They are in no download. Q-5, INV-3');
+  });
+
   it('names the person with their lists and what hangs on them, and has the only one ticked', async () => {
     const { calls } = await findMarta();
     const [row] = rows();

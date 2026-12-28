@@ -5947,6 +5947,7 @@ export default {
       "staffAddress": "此地址属于这里的一名员工。只有管理整个服务器隐私的人才能查找或删除它。",
       "copyOf": "{label}（其副本）",
       "inApp": "{label} — {app}",
+      "unsure": "可能属于其他人：请查看。任何下载中都不包含这些内容。",
       "kind": {
         "consent": "同意记录",
         "consentConfirmations": "已通过电子邮件确认或等待确认的订阅",

@@ -73,6 +73,10 @@ export interface FoundSource {
   count: number;
   /** The rows' keys (row keys as the record pages name them; ids for Adminium's stores), at most {@link ROWS_MAX}. */
   keys: string[];
+  /** It may be somebody else's, and nothing tells: named for somebody to look at (`PersonFound.unsure`), with no {@link rows}, and in no download. */
+  unsure?: true;
+  /** Of an unsure one: the numbers on the first few, or the records they are about, to look them up by. */
+  names?: string[];
   /** The rows as the download writes them (never sent by the find route). */
   rows: Record<string, unknown>[];
   /**

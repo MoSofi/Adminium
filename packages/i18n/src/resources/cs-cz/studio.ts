@@ -5947,6 +5947,7 @@ export default {
       "staffAddress": "Tato adresa patří zdejšímu zaměstnanci. Vyhledat nebo vymazat ji může jen ten, kdo spravuje ochranu soukromí celého serveru.",
       "copyOf": "{label} (jejich kopie)",
       "inApp": "{label} — {app}",
+      "unsure": "Možná patří někomu jinému: podívejte se na ně. V žádném stažení nejsou.",
       "kind": {
         "consent": "Historie souhlasu",
         "consentConfirmations": "Přihlášení potvrzená e-mailem nebo čekající na potvrzení",

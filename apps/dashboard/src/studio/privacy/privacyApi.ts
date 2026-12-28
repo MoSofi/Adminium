@@ -113,6 +113,10 @@ export interface FoundSource {
   /** Something they hold (a card, a pass), not a copy of their details. */
   held?: 'row' | 'trail' | undefined;
   count: number;
+  /** It may be somebody else's: for somebody to look at, and in no download. */
+  unsure?: true | undefined;
+  /** Of an unsure one: the numbers on the first few, or the records they are about. */
+  names?: string[] | undefined;
   keys: string[];
 }
 
@@ -139,7 +143,7 @@ export interface PersonLine {
 }
 
 /** One place somebody's data is kept, with how much. */
-export type Hold = Pick<FoundSource, 'kind' | 'app' | 'label' | 'held' | 'count'>;
+export type Hold = Pick<FoundSource, 'kind' | 'app' | 'label' | 'held' | 'count' | 'unsure' | 'names'>;
 
 export interface PeopleFound {
   /** What was searched by, as it may be shown: the address, or the number masked. */

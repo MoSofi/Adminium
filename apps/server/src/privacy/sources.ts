@@ -55,7 +55,7 @@
  * lower case on both sides; nothing else is folded.
  */
 import { KEPT_BY_LAW_REASONS, type KeptByLawReason, type Outbox, type RecordClass } from '@adminium/manifest';
-import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, realTableOf, surfaceMembersRepo, type MetaDb, shippingBookingsRepo } from '@adminium/meta';
+import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, payableProfilesRepo, realTableOf, surfaceMembersRepo, type MetaDb, shippingBookingsRepo } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
 import { looksLikeAddress, type ConsentEvent, type ConsentService } from '../consent/index.js';
@@ -70,7 +70,7 @@ import { ValidationFailedError } from '../errors.js';
 import { translatorFor, translatorIn } from '../i18n/server-i18n.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { peopleTablesOf } from '../people/tables-of.js';
-import { keyColumnOf, type DeclaredPeopleTable } from '../people/declared.js';
+import { addressColumnsOf, keyColumnOf, type DeclaredPeopleTable } from '../people/declared.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { theirCopyRows } from './copy-rows.js';
 import { copyFileIds, type CopyRowFiles } from './erase-meta.js';
@@ -111,6 +111,8 @@ export interface LawLinkedRows {
 
 /** How many rows of one table are read: every row of theirs is counted, though the download keeps {@link ROWS_MAX}. */
 const TABLE_ROWS_MAX = 1_000_000;
+/** How many keys go in one `in (…)`. */
+const KEYS_AT_ONCE = 500;
 
 export interface FindOptions {
   /** Only their rows in the apps' tables, past the download's cap: what an erasure needs to find their labels. */
@@ -123,6 +125,10 @@ export interface ParcelRow {
   table: string;
   tableName: string;
   key: string;
+  /** What its table is called. */
+  label?: string;
+  /** It points at somebody else as well. */
+  shared?: true;
 }
 
 export interface PersonFound {
@@ -131,6 +137,8 @@ export interface PersonFound {
   /** Their name (and company) as the first people row found gives it; null when no row holds it. */
   person: { name: string | null; company: string | null } | null;
   sources: FoundSource[];
+  /** What Adminium keeps that may be somebody else's, and nothing tells: for somebody to look at, and never in a download. */
+  unsure: FoundSource[];
   /** Kept-by-law rows that point at them. */
   lawLinked: LawLinkedRows[];
   /** Rows that point at them, of a record class the law keeps: no erasure touches one, and "What stays" says so. */
@@ -171,6 +179,34 @@ async function rowsWhere(db: Kysely<SourceDatabase>, table: ResolvedTable, condi
     .selectAll()
     .where(sql<boolean>`(${sql.join(conditions, sql` or `)})`);
   return (await (limit === null ? query : query.limit(limit)).execute()) as Row[];
+}
+
+/**
+ * The rows of a table that link to a person who isn't one of theirs
+ * (`keysOf`: theirs, per people table), by key, with the names and addresses
+ * of those people. A row that links to nobody else is not in it.
+ */
+async function othersLinked(input: { db: Kysely<SourceDatabase>; view: SnapshotView; declared: readonly DeclaredPeopleTable[]; table: ResolvedTable; rows: readonly Row[]; keysOf: ReadonlyMap<string, readonly unknown[]> }): Promise<Map<string, string[]>> {
+  const { db, view, declared, table, rows, keysOf } = input;
+  const out = new Map<string, string[]>();
+  for (const relation of view.model.relations) {
+    if (relation.through !== null || relation.from.tableId !== table.id || relation.from.columns.length !== 1) continue;
+    const column = relation.from.columns[0]!;
+    const people = tableOf(view, relation.to.tableId);
+    const entries = people === null ? [] : declared.filter((entry) => entry.kind === 'people' && tableOf(view, entry.table)?.id === people.id);
+    if (people === null || entries.length === 0) continue;
+    const theirs = new Set((keysOf.get(people.id) ?? []).map(String));
+    const linking = rows.filter((row) => row[column] !== null && row[column] !== undefined && !theirs.has(String(row[column])));
+    const keys = [...new Map(linking.map((row) => [String(row[column]), row[column]])).values()];
+    const said = new Map<string, string[]>();
+    const columns = [...new Set(entries.flatMap((entry) => [entry.name, ...addressColumnsOf(entry)]))].filter((one): one is string => one !== null && people.columns.has(one));
+    for (let at = 0; at < keys.length; at += KEYS_AT_ONCE) {
+      const found = await rowsWhere(db, people, [sql<boolean>`${sql.ref(relation.to.columns[0]!)} in (${sql.join(keys.slice(at, at + KEYS_AT_ONCE).map((key) => sql`${key as never}`))})`], null);
+      for (const person of found) said.set(String(person[relation.to.columns[0]!]), columns.flatMap((one) => (typeof person[one] === 'string' ? [person[one]] : [])));
+    }
+    for (const row of linking) out.set(rowKeyOf(table, row), [...(out.get(rowKeyOf(table, row)) ?? []), ...(said.get(String(row[column])) ?? [])]);
+  }
+  return out;
 }
 
 /** Each installed app on a database: its key, the manifest it stored, and its records of its tables. */
@@ -323,6 +359,8 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
   const loggedRows: PersonFound['loggedRows'] = [];
   /** Their copies' rows the erasure empties: their files are read from them (`copyFileIds`). */
   const copyRows: CopyRowFiles[] = [];
+  /** …and those a law keeps, that somebody else is on too. */
+  const keptRows: CopyRowFiles[] = [];
   const peopleRows: { connectionId: string; table: string; key: string }[] = [];
   let person: PersonFound['person'] = null;
 
@@ -351,8 +389,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
     const keysOf = new Map<string, unknown[]>();
     /** Their rows as found, per people table: their phone numbers are read from them. */
     const rowsOf = new Map<string, Row[]>();
-    const note = (table: ResolvedTable, rows: readonly Row[], copy = false) => {
-      for (const row of rows) appRows.push({ connectionId, table: table.id, tableName: table.name, key: rowKeyOf(table, row), ...(copy ? { copy } : {}) });
+    const logOpened = (table: ResolvedTable, rows: readonly Row[]): void => {
       const subject = table.table.readLog?.subject;
       if (subject !== undefined) {
         for (const row of rows) {
@@ -360,6 +397,26 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
           loggedRows.push({ connectionId, tableRef: table.id, rowKey: rowKeyOf(table, row), subjectKey: whose === null || whose === undefined ? null : String(whose) });
         }
       }
+    };
+    const note = async (table: ResolvedTable, rows: readonly Row[], { copy = false, shared = new Map() }: { copy?: boolean; shared?: ReadonlyMap<string, readonly string[]> } = {}) => {
+      const linked = await othersLinked({ db, view, declared, table, rows, keysOf });
+      const payer = shared.size + linked.size === 0 ? null : ((await payableProfilesRepo(meta).byTable(connectionId, table.id))?.mapping?.customerEmail ?? null);
+      for (const row of rows) {
+        const key = rowKeyOf(table, row);
+        const isShared = shared.has(key) || linked.has(key);
+        const paidBy = payer === null ? null : row[payer];
+        appRows.push({
+          connectionId,
+          table: table.id,
+          tableName: table.name,
+          label: table.table.label ?? table.name,
+          key,
+          ...(copy ? { copy } : {}),
+          ...(isShared ? { shared: true, elses: [...(shared.get(key) ?? []), ...(linked.get(key) ?? [])] } : {}),
+          ...(isShared && typeof paidBy === 'string' && paidBy.includes('@') ? { payer: isAddress(paidBy, address === '' ? (known ?? '') : address) && !others.has(connectionId, table.id, key) } : {}),
+        });
+      }
+      logOpened(table, rows);
     };
 
     // ── the people tables ───────────────────────────────────────────────────
@@ -373,7 +430,9 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
         addFound(found, rowKeyOf(table, row), () => exported(table, row), most);
         peopleRows.push({ connectionId, table: table.id, key: rowKeyOf(table, row) });
       }
-      note(table, rows);
+      // Their own row is theirs, whoever it links to.
+      for (const row of rows) appRows.push({ connectionId, table: table.id, tableName: table.name, label: table.table.label ?? table.name, key: rowKeyOf(table, row), own: true });
+      logOpened(table, rows);
       if (table.primaryKey.length === 1) keysOf.set(table.id, [...(keysOf.get(table.id) ?? []), ...rows.map((row) => row[table.primaryKey[0]!])]);
       rowsOf.set(table.id, [...(rowsOf.get(table.id) ?? []), ...rows]);
       if (person === null && entry.kind === 'people') person = await personOf(db, view, declared, entry, table, rows[0]!);
@@ -399,10 +458,18 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
         }
         // A table the law keeps stays whole, as the erasure leaves it: every file on its rows is listed, as on a kept row.
         const erased = !kept.has(table.id);
-        note(
+        /** The rows somebody else is on too, or may be, with what their copies there say of them. */
+        const shared = new Map<string, string[]>();
+        for (const theirs of rows) {
+          if (theirs.shared !== true && theirs.numberOnly !== true && theirs.shown === undefined) continue;
+          shared.set(theirs.key, copies.flatMap((copy) => (['name', 'email'].includes(copy.holds) && !theirs.columns.has(copy.column) && typeof theirs.row[copy.column] === 'string' ? [String(theirs.row[copy.column])] : [])));
+          // On a kept row the files of their own columns are theirs; of the others nothing says so.
+          if (!erased) keptRows.push({ connectionId, table, key: theirs.key, row: theirs.row, columns: new Set(theirs.columns.keys()) });
+        }
+        await note(
           table,
           rows.map((theirs) => theirs.row),
-          erased,
+          { copy: erased, shared },
         );
         // Only the columns the erasure empties: a file in one it cannot empty stays, and is not said to go.
         if (erased) for (const theirs of rows) copyRows.push({ connectionId, table, key: theirs.key, row: theirs.row, columns: new Set(theirs.shown ?? (whole === true ? theirs.columns.keys() : erasedColumns(table, theirs.row, theirs.columns, erasedName))) });
@@ -434,7 +501,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
       for (const row of rows) {
         addFound(found, rowKeyOf(table, row), () => exported(table, row), most);
       }
-      note(table, rows);
+      await note(table, rows);
       sources.push(found);
     }
 
@@ -480,8 +547,8 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
       const rows = await pointAtThem(table);
       if (rows.length === 0) continue;
       lawLinked.push({ connectionId, table: table.id, app: law.app, label: table.table.label ?? table.name, reason: law.reason, count: rows.length, keys: rows.map((row) => rowKeyOf(table, row)) });
-      // Their invoice's rendered document and its payment are theirs too.
-      note(table, rows);
+      // Their invoice's rendered document and its payment are theirs too, unless it is somebody else's as well.
+      await note(table, rows);
     }
 
     // ── orders with a parcel booked that point at them by a key alone ───────
@@ -498,7 +565,8 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
         links.map((relation) => sql<boolean>`${sql.ref(relation.from.columns[0]!)} in (${sql.join(keysOf.get(relation.to.tableId)!.map((pk) => sql`${pk as never}`))})`),
         TABLE_ROWS_MAX,
       );
-      for (const row of rows) parcelRows.push({ connectionId, table: table.id, tableName: table.name, key: rowKeyOf(table, row) });
+      const linked = await othersLinked({ db, view, declared, table, rows, keysOf });
+      for (const row of rows) parcelRows.push({ connectionId, table: table.id, tableName: table.name, label: table.table.label ?? table.name, key: rowKeyOf(table, row), ...(linked.has(rowKeyOf(table, row)) ? { shared: true } : {}) });
     }
   }
 
@@ -539,7 +607,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
     });
   }
 
-  if (options.rowsOnly === true) return { address, person, sources, lawLinked, classLinked, running, loggedRows, parcelRows };
+  if (options.rowsOnly === true) return { address, person, sources, unsure: [], lawLinked, classLinked, running, loggedRows, parcelRows };
 
   // ── what they hold on an add-on's table ──────────────────────────────────
   if (address !== '' || named.some((one) => one.as !== undefined)) {
@@ -588,9 +656,10 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
   if (whole && deps.secret !== undefined) sources.push(...(await surfaceInviteSources(meta, deps.secret, address)));
 
   // ── what Adminium keeps itself ────────────────────────────────────────────
-  sources.push(...(await findInMeta(meta, address, appRows, { byAddress: whole, copyFiles: await copyFileIds(meta, copyRows), parcelRows, others })));
+  const kept = await findInMeta(meta, address, appRows, { byAddress: whole, copyFiles: await copyFileIds(meta, [...copyRows, ...keptRows]), parcelRows, others, name: person?.name ?? null, known });
+  sources.push(...kept.filter((one) => one.unsure !== true));
 
-  return { address, person, sources, lawLinked, classLinked, running, loggedRows, parcelRows };
+  return { address, person, sources, unsure: kept.filter((one) => one.unsure === true), lawLinked, classLinked, running, loggedRows, parcelRows };
 }
 
 /** The rows named on this database, by their table's id, but for those two people may be on (`held-who.ts`). */

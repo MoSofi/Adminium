@@ -53,7 +53,8 @@ export async function whatStays(meta: MetaDb, found: PersonFound, listed: boolea
     settings.get('retention.notificationsDays'),
     settings.get('retention.exportsDays'),
   ]);
-  const count = (kind: string) => found.sources.filter((one) => one.kind === kind).reduce((sum, one) => sum + one.count, 0);
+  // What may be somebody else's stays as well, and is said to.
+  const count = (kind: string) => [...found.sources, ...found.unsure].filter((one) => one.kind === kind).reduce((sum, one) => sum + one.count, 0);
   const items: StaysItem[] = [];
 
   // Kept by law: their own rows and copies on such a table, and rows that point at them.
