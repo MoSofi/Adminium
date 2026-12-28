@@ -13,7 +13,7 @@
  */
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Image as ImageIcon, Info, Link as LinkIcon, Play, Monitor, Smartphone, Square, Tablet } from 'lucide-react';
-import { CLICK_NAME_MAX, PROFILE_RULES, SITE_SPACES, SITE_SPLITS, wordText, type SiteColorToken, type SiteFrame, type SiteLink, type SiteNode, type SiteOp, type SiteProfile, type SiteStyle, type SiteStyleKey } from '@adminium/site';
+import { CLICK_NAME_MAX, PROFILE_RULES, SITE_SPACES, SITE_SPLITS, wordText, type SiteColorToken, type SiteFrame, type SiteLink, type SiteLogo, type SiteNode, type SiteOp, type SiteProfile, type SiteStyle, type SiteStyleKey } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
 import { frameName, nodeChip } from '../names.js';
@@ -91,6 +91,8 @@ export interface StylePanelProps {
   settings?: LinkSettings;
   /** "Swap the picture": Assets opens to choose another file for this picture. */
   onSwapPicture?: (id: string) => void;
+  /** The site's pictures, for a link's logo. */
+  pictures?: readonly { id: string; label: string }[];
 }
 
 export function StylePanel(props: StylePanelProps): ReactNode {
@@ -600,6 +602,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
             </div>
           </Prop>
         )}
+        {node.kind === 'link' && props.profile === 'site' ? <LinkLogo logo={node.logo} pictures={props.pictures ?? []} disabled={dis} onChange={(logo) => nodeSet('logo', logo)} /> : null}
         {node.kind === 'button' || node.kind === 'link' ? <CountClicks node={node} document={document} language={props.language} disabled={dis} onChange={(name) => nodeSet('measure', name, `measure-${node.id}`)} /> : null}
       </div>
       {sectionsFor(document, node).map((section) => {
@@ -619,6 +622,27 @@ export function StylePanel(props: StylePanelProps): ReactNode {
         );
       })}
     </div>
+  );
+}
+
+/** A link's logo: one of the site's pictures in place of its words, and another for a dark page. */
+function LinkLogo(props: { logo: SiteLogo | undefined; pictures: readonly { id: string; label: string }[]; disabled: boolean; onChange: (logo: SiteLogo | undefined) => void }): ReactNode {
+  const { logo } = props;
+  if (logo === undefined && props.pictures.length === 0) return null;
+  const options = props.pictures.map((one) => ({ value: one.id, text: one.label }));
+  const label = t('designer:canvas.style.logo', 'Logo');
+  const dark = t('designer:canvas.style.logoDark', 'Logo on a dark page');
+  return (
+    <>
+      <Prop label={label}>
+        <Pick label={label} disabled={props.disabled} none={t('designer:canvas.style.logoNone', 'None: the link’s words')} value={logo?.src} options={options} onChange={(src) => props.onChange(src === undefined ? undefined : { ...logo, src })} />
+      </Prop>
+      {logo === undefined ? null : (
+        <Prop label={dark}>
+          <Pick label={dark} disabled={props.disabled} none={t('designer:canvas.style.logoSame', 'The same one')} value={logo.dark} options={options} onChange={(src) => props.onChange(src === undefined ? { src: logo.src } : { src: logo.src, dark: src })} />
+        </Prop>
+      )}
+    </>
   );
 }
 

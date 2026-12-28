@@ -433,6 +433,7 @@ export function SiteEditor(props: SiteEditorProps): ReactNode {
           onInspect={setInspect}
           onChoosePagePicture={() => setChooseFor({ page })}
           onSwapPicture={(node) => setChooseFor({ node })}
+          {...(props.pictures !== undefined ? { pictures: props.pictures } : {})}
           {...(agent !== undefined ? { agent } : {})}
           showAgent={agentAsks}
           {...(props.settings !== undefined ? { settings: props.settings } : {})}

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SiteDocument, SiteElement } from '../src/document.js';
 import { bookingForm, SiteView, type SiteSlots, type SiteViewProps } from '../src/render/index.js';
+import { picturesOf } from '../src/walk.js';
 import { site } from './fixtures.js';
 
 const ROWS = [
@@ -36,6 +37,14 @@ const draw = (doc: SiteDocument, props: Partial<SiteViewProps> = {}) =>
   renderToStaticMarkup(<SiteView document={doc} page="home" language="en" mode="visitor" slots={base} {...props} />).replace(/^(<link [^>]*\/>)+/, '');
 
 describe('every element kind', () => {
+  it('draws a link’s logo in the page’s scheme, and its words where there is no picture', () => {
+    const doc = holding([{ id: 'l', kind: 'link', label: 'w.a', link: { kind: 'url', href: 'https://example.com' }, logo: { src: 'logo', dark: 'logo-white' } }]);
+    const slots = { ...base, picture: (picture: { src: string }, { alt }: { alt: string }) => <img src={`/${picture.src}`} alt={alt} /> };
+    expect(draw(doc, { slots })).toContain('<span class="site-logo"><img src="/logo" alt="Alpha"/></span></a>');
+    expect(draw(doc, { slots, scheme: 'dark' })).toContain('<img src="/logo-white" alt="Alpha"/>');
+    expect(draw(doc, { slots: { ...base, picture: () => null } })).toMatch(/<a class="site-link"[^>]*>Alpha<\/a>/);
+    expect(picturesOf(doc).map((picture) => picture.src)).toEqual(expect.arrayContaining(['logo', 'logo-white']));
+  });
   it('draws the layout and text kinds', () => {
     const html = draw(
       holding([

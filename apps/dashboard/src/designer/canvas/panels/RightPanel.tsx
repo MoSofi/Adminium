@@ -39,6 +39,7 @@ export interface RightPanelProps {
   settings?: LinkSettings;
   onChoosePagePicture?: () => void;
   onSwapPicture?: (id: string) => void;
+  pictures?: readonly { id: string; label: string }[];
   drawPicture?: (picture: SitePicture) => ReactNode;
   initial?: RightTab;
   /** Counts the asks to show the Agent ("Ask the Designer" on the canvas): each new one opens it. */
@@ -123,6 +124,7 @@ export function RightPanel(props: RightPanelProps): ReactNode {
                 closed={closed}
                 onToggle={toggle}
                 {...(props.settings !== undefined ? { settings: props.settings } : {})}
+                {...(props.pictures !== undefined ? { pictures: props.pictures } : {})}
                 {...(props.onSwapPicture !== undefined ? { onSwapPicture: props.onSwapPicture } : {})}
               />
             ) : (

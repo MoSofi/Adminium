@@ -164,6 +164,9 @@
 .site-link, .site-paragraph a, .site-list a { color: var(--site-accent); text-underline-offset: 0.2em; }
 /* The site's name in its header reads as a name, not as a link in a text. */
 :where(.site-root) > header .site-link { color: inherit; text-decoration: none; }
+/* A logo is two lines of its link's text size high, whatever the file's own size. */
+.site-logo { display: inline-block; line-height: 0; vertical-align: top; }
+.site-logo img { display: block; block-size: 2em; inline-size: auto; max-inline-size: 100%; object-fit: contain; }
 /* A counted link the host draws: its name rides on this box, which draws nothing. */
 .site-measure { display: contents; }
 .site-icon { display: inline-flex; inline-size: 1.25em; block-size: 1.25em; }

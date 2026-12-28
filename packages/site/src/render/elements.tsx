@@ -45,6 +45,13 @@ function Picture({ picture, ctx, attrs }: { picture: SitePicture; ctx: Ctx; attr
   );
 }
 
+/** A link's logo in the page's scheme; its words where the host has no picture to show. */
+function Logo({ node, ctx }: { node: SiteElementOf<'link'>; ctx: Ctx }) {
+  const src = (ctx.props.scheme === 'dark' ? node.logo?.dark : undefined) ?? node.logo?.src ?? '';
+  const drawn = ctx.props.slots?.picture?.({ src, alt: node.label }, { alt: ctx.text(node.label), decorative: false });
+  return drawn === undefined || drawn === null ? <Words id={node.label} ctx={ctx} /> : <span className="site-logo">{drawn}</span>;
+}
+
 function Children({ nodes, ctx }: { nodes: readonly SiteElement[]; ctx: Ctx }) {
   return (
     <>
@@ -264,7 +271,7 @@ export function Element({ node, ctx }: { node: SiteElement; ctx: Ctx }): ReactNo
       const inner = (
         <>
           {node.kind === 'button' && node.icon !== undefined ? <span className="site-icon" aria-hidden="true">{ctx.props.slots?.icon?.(node.icon) ?? null}</span> : null}
-          <Words id={node.label} ctx={ctx} />
+          {node.kind === 'link' && node.logo !== undefined ? <Logo node={node} ctx={ctx} /> : <Words id={node.label} ctx={ctx} />}
         </>
       );
       const drawn = hostLink(node.link, ctx, attrs.className, inner);

@@ -332,6 +332,11 @@ export type TextElement = SiteNodeBase & { kind: 'text' } & (
     | { as: 'paragraph'; text: WordKey }
     | { as: 'list'; items: WordKey[]; ordered?: true }
   );
+/** A logo's picture spots: `src`, and `dark` where the page is dark (`src` there too when left out). */
+export interface SiteLogo {
+  src: string;
+  dark?: string;
+}
 export interface PictureElement extends SiteNodeBase {
   kind: 'picture';
   picture: SitePicture;
@@ -347,8 +352,11 @@ export interface ButtonElement extends SiteNodeBase {
 }
 export interface LinkElement extends SiteNodeBase {
   kind: 'link';
+  /** Its words. Under a logo they are its name, for people who can't see it. */
   label: WordKey;
   link: SiteLink;
+  /** A logo drawn in place of the words, as high as two lines of their size. A site's only. */
+  logo?: SiteLogo;
   /** Count its clicks, under this name (see {@link CLICK_NAME_MAX}). */
   measure?: string;
 }

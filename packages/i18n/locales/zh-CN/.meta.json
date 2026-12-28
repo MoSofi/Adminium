@@ -16803,6 +16803,22 @@
     "status": "mt",
     "srcHash": "d0517071aa37"
   },
+  "designer.canvas.style.logo": {
+    "status": "mt",
+    "srcHash": "83fce8327410"
+  },
+  "designer.canvas.style.logoDark": {
+    "status": "mt",
+    "srcHash": "5ec6229625f4"
+  },
+  "designer.canvas.style.logoNone": {
+    "status": "mt",
+    "srcHash": "7b8af5a79c71"
+  },
+  "designer.canvas.style.logoSame": {
+    "status": "mt",
+    "srcHash": "46786e9d0d56"
+  },
   "designer.canvas.style.medium": {
     "status": "mt",
     "srcHash": "d404968ea90b"

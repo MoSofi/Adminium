@@ -77,7 +77,10 @@ export function picturesOf(document: SiteDocument): SitePicture[] {
   add(document.icon);
   add(document.logo);
   for (const page of document.pages) add(page.picture);
-  for (const { node } of nodesOf(document)) if (node.kind === 'picture') add(node.picture);
+  for (const { node } of nodesOf(document)) {
+    if (node.kind === 'picture') add(node.picture);
+    if (node.kind === 'link' && node.logo !== undefined) for (const src of [node.logo.src, node.logo.dark]) if (src !== undefined) add({ src, alt: node.label });
+  }
   return out;
 }
 

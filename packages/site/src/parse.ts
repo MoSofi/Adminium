@@ -118,7 +118,7 @@ const KIND_KEYS: Record<string, readonly string[]> = {
   text: ['as', 'level', 'text', 'items', 'ordered'],
   picture: ['picture'],
   button: ['label', 'link', 'look', 'icon', 'measure'],
-  link: ['label', 'link', 'measure'],
+  link: ['label', 'link', 'logo', 'measure'],
   icon: ['icon', 'label'],
   divider: [],
   spacer: ['size'],
@@ -208,8 +208,10 @@ function picture(w: Walk, path: Path, value: unknown): void {
     if (value['decorative'] !== true) problem(w, [...path, 'decorative'], 'picture', 'decorative is true');
   } else word(w, [...path, 'alt'], value['alt'], 'alt');
   word(w, [...path, 'credit'], value['credit'], 'short', false, true);
-  const src = value['src'];
-  const at = [...path, 'src'];
+  pictureSrc(w, [...path, 'src'], value['src']);
+}
+
+function pictureSrc(w: Walk, at: Path, src: unknown): void {
   switch (w.rules.picture) {
     case 'spot':
       pattern(w, at, src, SPOT_RE, 'src is a picture spot of the site: lower-case letters, digits and "-"');
@@ -224,6 +226,15 @@ function picture(w: Walk, path: Path, value: unknown): void {
       if (pattern(w, at, src, PACKAGE_PICTURE_RE, 'src is a picture file of the package (.png, .jpg, .webp, .avif)') && w.files !== null && !w.files.has(src))
         problem(w, at, 'picture', `src "${src}" is not declared by the package`);
   }
+}
+
+/** A link's logo: picture spots, and only on a site. */
+function logo(w: Walk, path: Path, value: unknown): void {
+  if (!w.rules.site) return problem(w, path, 'unknown-key', "only a site's link carries a logo");
+  if (!isRecord(value)) return problem(w, path, 'picture', 'a logo is { src, dark? }');
+  keys(w, path, value, ['src', 'dark']);
+  pictureSrc(w, [...path, 'src'], value['src']);
+  if (value['dark'] !== undefined) pictureSrc(w, [...path, 'dark'], value['dark']);
 }
 
 function link(w: Walk, path: Path, value: unknown, inData: boolean): void {
@@ -405,6 +416,7 @@ function node(w: Walk, path: Path, n: unknown, depth: number, inData: boolean, t
     case 'link':
       word(w, at('label'), n['label'], 'label');
       link(w, at('link'), n['link'], inData);
+      if (n['logo'] !== undefined) logo(w, at('logo'), n['logo']);
       clickName(w, at('measure'), n['measure']);
       return;
     case 'icon':

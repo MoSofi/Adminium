@@ -35,6 +35,24 @@ describe('parseSite: valid documents', () => {
   });
 });
 
+describe('parseSite: a link’s logo', () => {
+  const withLogo = (logo: unknown, doc: SiteDocument = site()) => {
+    const label = doc.pages[0]!.title;
+    kids(doc).push({ id: 'home-logo', kind: 'link', label, link: { kind: 'page', page: doc.pages[0]!.id }, logo } as SiteElement);
+    return doc;
+  };
+  it('takes picture spots, and nothing else', () => {
+    expect(codes(withLogo({ src: 'logo' }))).toEqual([]);
+    expect(codes(withLogo({ src: 'logo', dark: 'logo-white' }))).toEqual([]);
+    for (const wrong of ['logo', { src: 'https://x.test/a.png' }, { dark: 'logo' }, { src: 'logo', dark: '/a.png' }, { src: 'logo', alt: 'x' }]) expect(codes(withLogo(wrong))).toHaveLength(1);
+  });
+  it('is a site’s only', () => {
+    const doc = landing();
+    kids(doc).push({ id: 'home-logo', kind: 'link', label: doc.pages[0]!.title, link: { kind: 'url', href: 'https://example.com' }, logo: { src: 'logo' } } as SiteElement);
+    expect(codes(doc, { profile: 'landing' }).some((code) => code.endsWith('logo unknown-key'))).toBe(true);
+  });
+});
+
 describe('parseSite: links', () => {
   const withLink = (link: unknown) => {
     const doc = site();

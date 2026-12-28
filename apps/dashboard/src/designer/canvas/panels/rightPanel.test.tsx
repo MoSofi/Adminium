@@ -38,7 +38,7 @@ function Harness(props: { locked?: boolean; theme?: boolean; start?: SiteDocumen
   const view = useCanvasView();
   const [inspect, setInspect] = useState<'theme' | null>(props.theme === true ? 'theme' : null);
   latest = { doc, view };
-  return <RightPanel doc={doc} view={view} page="home" language="en" inspect={inspect} onInspect={setInspect} locked={props.locked === true} settings={{ mail: ['contact.email'], tel: [] }} />;
+  return <RightPanel doc={doc} view={view} page="home" language="en" inspect={inspect} onInspect={setInspect} locked={props.locked === true} pictures={[{ id: 'logo', label: 'Logo' }, { id: 'logo-white', label: 'White logo' }]} settings={{ mail: ['contact.email'], tel: [] }} />;
 }
 
 const doc = () => latest!.doc.document;
@@ -152,6 +152,22 @@ describe('Style', () => {
     act(() => latest!.view.setEdited('phone'));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Darken the picture behind' }), 'None');
     expect(node('hero').style).toMatchObject({ shade: 'start' });
+  });
+
+  it('puts a logo in place of a link’s words, and another for a dark page', async () => {
+    const user = userEvent.setup();
+    const site = sampleSite();
+    site.pages[0]!.sections[0]!.children.push({ id: 'hero-home', kind: 'link', label: 'hero.title', link: { kind: 'page', page: 'home' } });
+    render(<Harness start={site} />);
+    act(() => latest!.view.select('hero-home'));
+    expect(screen.queryByRole('combobox', { name: 'Logo on a dark page' })).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Logo' }), 'Logo');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Logo on a dark page' }), 'White logo');
+    expect(node('hero-home')).toMatchObject({ logo: { src: 'logo', dark: 'logo-white' } });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Logo on a dark page' }), 'The same one');
+    expect(node('hero-home')).toMatchObject({ logo: { src: 'logo' } });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Logo' }), 'None: the link’s words');
+    expect(node('hero-home')).not.toHaveProperty('logo');
   });
 
   it('sets an appear and plays the motion once', async () => {
