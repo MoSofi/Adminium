@@ -162,7 +162,7 @@ describe('money given back before the sale', () => {
   const at = (day: string) => Date.parse(day);
   /** Sold on Thursday. `owed`: what went back before is owed again. */
   const sold = (parts: OrderPart[], owed = true): OrderFigures => order(parts, { soldDay: THU, ...(owed ? { owedAgainBefore: at(THU) } : {}) });
-  const waits = (one: OrderFigures): OrderFigures => ({ ...one, is: 'none', soldDay: null, owedAgainBefore: undefined });
+  const waits = ({ owedAgainBefore: _none, ...one }: OrderFigures): OrderFigures => ({ ...one, is: 'none', soldDay: null });
   /** What stays open of all that is in the books. */
   const open = (books: ReturnType<typeof ledger>) => books.booked.reduce((sum, one) => sum + (one.aspect.startsWith('open') ? -leftOpen(one.figures) : 0), 0);
 
