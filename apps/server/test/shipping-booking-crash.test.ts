@@ -375,7 +375,8 @@ describe.each(LEGS)('buying a label once, with the booking table on %s', (dialec
 
     answer(SHIPMENT);
     await expect.poll(async () => (await only(slot)).state, { timeout: 5000 }).toBe('booked');
-    expect(queued).toEqual([timedOut.id]);
+    // The state is written first, and the job right after it.
+    await expect.poll(() => queued, { timeout: 5000 }).toEqual([timedOut.id]);
   });
 
   it.skipIf(!available)('only a clear refusal frees the order, and gives the day\'s count back', async () => {
