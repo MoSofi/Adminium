@@ -7,13 +7,18 @@
  *
  * Pure.
  */
-import { SITE_APPEARS, SITE_COLOR_TOKENS, SITE_RADII, SITE_SHADOWS, SITE_SPACES, SITE_TEXT_SIZES, type SiteStyle, type SiteStyleKey } from './document.js';
+import { SITE_APPEARS, SITE_COLOR_TOKENS, SITE_FOCUSES, SITE_RADII, SITE_RATIOS, SITE_SHADES, SITE_SHADOWS, SITE_SPACES, SITE_SPLITS, SITE_TEXT_SIZES, type SiteStyle, type SiteStyleKey } from './document.js';
 
 /** Every value a key takes (a number range for `columns`, booleans for the switches). */
 export const STYLE_VALUES: Readonly<Record<SiteStyleKey, readonly (string | boolean | number)[]>> = {
+  // Written first in the stylesheet, so an element's own shape, ground and colour win over them.
+  layer: ['flow', 'behind'],
+  shade: SITE_SHADES,
   direction: ['row', 'column'],
   wrap: [true, false],
   columns: [1, 2, 3, 4, 5, 6],
+  split: SITE_SPLITS,
+  order: ['auto', 'first', 'last'],
   gap: SITE_SPACES,
   padding: SITE_SPACES,
   paddingBlock: SITE_SPACES,
@@ -21,6 +26,7 @@ export const STYLE_VALUES: Readonly<Record<SiteStyleKey, readonly (string | bool
   justify: ['start', 'center', 'end', 'between'],
   self: ['auto', 'start', 'center', 'end', 'stretch'],
   width: ['auto', 'full', 'narrow', 'medium', 'wide'],
+  content: ['page', 'wide', 'full'],
   height: ['auto', 'screen', 'half'],
   textSize: SITE_TEXT_SIZES,
   textAlign: ['start', 'center', 'end'],
@@ -33,8 +39,9 @@ export const STYLE_VALUES: Readonly<Record<SiteStyleKey, readonly (string | bool
   border: [true, false],
   visible: [true, false],
   sticky: [true, false],
-  ratio: ['auto', 'square', 'wide', 'tall'],
+  ratio: SITE_RATIOS,
   fit: ['cover', 'contain'],
+  focus: SITE_FOCUSES,
   appear: [...SITE_APPEARS, 'none'],
 };
 export const STYLE_KEYS = Object.keys(STYLE_VALUES) as SiteStyleKey[];

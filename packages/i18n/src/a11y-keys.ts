@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4997 entries. */
+/** `namespace:key` — 5003 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:kept.elsewhere.title',
@@ -1148,6 +1148,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.style.border',
   'designer:canvas.style.colour',
   'designer:canvas.style.columns',
+  'designer:canvas.style.content',
   'designer:canvas.style.corners',
   'designer:canvas.style.countClicks',
   'designer:canvas.style.countedAs',
@@ -1155,19 +1156,24 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.style.differs',
   'designer:canvas.style.direction',
   'designer:canvas.style.fitPicture',
+  'designer:canvas.style.focus',
   'designer:canvas.style.gap',
   'designer:canvas.style.height',
   'designer:canvas.style.hover',
+  'designer:canvas.style.layer',
   'designer:canvas.style.level',
   'designer:canvas.style.link',
   'designer:canvas.style.name',
+  'designer:canvas.style.order',
   'designer:canvas.style.padding',
   'designer:canvas.style.press',
   'designer:canvas.style.ratio',
   'designer:canvas.style.resetOne',
+  'designer:canvas.style.shade',
   'designer:canvas.style.shadow',
   'designer:canvas.style.shownOn',
   'designer:canvas.style.smooth',
+  'designer:canvas.style.split',
   'designer:canvas.style.stagger',
   'designer:canvas.style.stick',
   'designer:canvas.style.textAlign',

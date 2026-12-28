@@ -133,6 +133,27 @@ describe('Style', () => {
     expect(node('hero-h').phone).toEqual({ textSize: '2xl' });
   });
 
+  it('puts a photograph behind words, shapes it, and lets a section run to the edges', async () => {
+    const user = userEvent.setup();
+    const site = sampleSite();
+    site.pages[0]!.sections[0]!.children.push({ id: 'hero-photo', kind: 'picture', picture: { src: 'hero', decorative: true } });
+    render(<Harness start={site} />);
+    act(() => latest!.view.select('hero-photo'));
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Place' })).getByRole('radio', { name: 'Behind the rest' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Shape' }), 'Portrait (4:5)');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Keep in view' }), 'Top');
+    expect(node('hero-photo').style).toMatchObject({ layer: 'behind', ratio: 'portrait', focus: 'top' });
+
+    act(() => latest!.view.select('hero'));
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Content' })).getByRole('radio', { name: 'Edge to edge' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Darken the picture behind' }), 'From the start');
+    expect(node('hero').style).toMatchObject({ content: 'full', shade: 'start' });
+    // A phone may take the shade back; Desktop keeps it.
+    act(() => latest!.view.setEdited('phone'));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Darken the picture behind' }), 'None');
+    expect(node('hero').style).toMatchObject({ shade: 'start' });
+  });
+
   it('sets an appear and plays the motion once', async () => {
     const user = userEvent.setup();
     render(<Harness />);

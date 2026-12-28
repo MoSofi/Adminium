@@ -69,6 +69,20 @@ export function styleClasses(node: { style?: SiteStyle; tablet?: SiteStyle; phon
 
 const SPACE: Record<string, string> = { none: '0', xs: '0.25rem', s: '0.5rem', m: '1rem', l: '1.75rem', xl: '3rem', '2xl': '5rem' };
 const TEXT: Record<string, string> = { xs: '0.75rem', s: '0.875rem', m: '1rem', l: '1.25rem', xl: '1.5rem', '2xl': '2rem', '3xl': '2.75rem', '4xl': '3.75rem' };
+/** The display sizes follow the page's width, so a long word still fits a phone: the size, and its share of the width at most. */
+const DISPLAY: Record<string, [string, string]> = { '5xl': ['5rem', '13cqi'], '6xl': ['7rem', '15cqi'], '7xl': ['10rem', '19cqi'] };
+const RATIO: Record<string, string> = { auto: 'auto', square: '1 / 1', wide: '16 / 9', tall: '3 / 4', photo: '3 / 2', portrait: '4 / 5', panorama: '21 / 9' };
+const FOCUS: Record<string, string> = { center: '50% 50%', top: '50% 0%', bottom: '50% 100%' };
+/** A shade's black, from nothing to the most, over a photograph. */
+const SHADE: Record<string, string> = {
+  none: 'none',
+  soft: 'linear-gradient(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.4))',
+  medium: 'linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55))',
+  strong: 'linear-gradient(rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.7))',
+  start: 'linear-gradient(var(--site-to-end, 90deg), rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.6) 40%, rgb(0 0 0 / 0) 85%)',
+  end: 'linear-gradient(var(--site-to-start, 270deg), rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.6) 40%, rgb(0 0 0 / 0) 85%)',
+  bottom: 'linear-gradient(0deg, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.55) 45%, rgb(0 0 0 / 0) 90%)',
+};
 const WIDTH: Record<string, string> = { auto: 'none', full: '100%', narrow: '40rem', medium: '60rem', wide: '80rem' };
 const RADIUS: Record<string, string> = { none: '0', s: '4px', m: '10px', l: '20px', full: '999px' };
 const ALIGN: Record<string, string> = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch', between: 'space-between', auto: 'auto' };
@@ -82,7 +96,14 @@ function declarations(key: SiteStyleKey, value: string | number | boolean): stri
     case 'wrap':
       return `flex-wrap:${value === true ? 'wrap' : 'nowrap'}`;
     case 'columns':
-      return `grid-template-columns:repeat(${v},minmax(0,1fr))`;
+      // Rows draw their list inside the element: the columns ride down to it.
+      return `grid-template-columns:repeat(${v},minmax(0,1fr));--site-columns:repeat(${v},minmax(0,1fr))`;
+    case 'split': {
+      const [a, b] = v.split('-');
+      return `grid-template-columns:minmax(0,${a!}fr) minmax(0,${b!}fr)`;
+    }
+    case 'order':
+      return `order:${v === 'first' ? '-1' : v === 'last' ? '1' : '0'}`;
     case 'gap':
       return `gap:calc(${SPACE[v]!} * var(--site-density, 1))`;
     case 'padding':
@@ -97,9 +118,12 @@ function declarations(key: SiteStyleKey, value: string | number | boolean): stri
       return `align-self:${ALIGN[v]!}`;
     case 'width':
       return v === 'auto' ? 'max-width:none' : `max-width:${WIDTH[v]!};width:100%;margin-inline:auto`;
+    case 'content':
+      return v === 'full' ? '--site-content:none;padding-inline:0' : v === 'wide' ? '--site-content:90rem;padding-inline:max(var(--site-gutter), 3cqi)' : '--site-content:72rem;padding-inline:var(--site-gutter)';
     case 'height':
       return v === 'auto' ? 'min-height:0' : `min-height:calc(var(--site-screen, 100svh) * ${v === 'screen' ? '1' : '0.5'})`;
     case 'textSize':
+      if (DISPLAY[v] !== undefined) return `font-size:calc(min(${DISPLAY[v][0]}, ${DISPLAY[v][1]}) * var(--site-scale, 1));line-height:var(--site-display-line, 1);letter-spacing:var(--site-display-track, -0.015em)`;
       return `font-size:calc(${TEXT[v]!} * var(--site-scale, 1))`;
     case 'textAlign':
       // A paragraph's measure goes with its words: centred words in a centred box (it inherits, as text-align does).
@@ -121,14 +145,31 @@ function declarations(key: SiteStyleKey, value: string | number | boolean): stri
     case 'sticky':
       return value === true ? 'position:sticky;top:0;z-index:20' : 'position:static';
     case 'ratio':
-      return `aspect-ratio:${v === 'square' ? '1 / 1' : v === 'wide' ? '16 / 9' : v === 'tall' ? '3 / 4' : 'auto'}`;
+      return v === 'fill' ? 'aspect-ratio:auto;align-self:stretch;width:100%;--site-frame:absolute' : v === 'auto' ? 'aspect-ratio:auto;--site-frame:relative' : `aspect-ratio:${RATIO[v]!};width:100%;--site-frame:absolute`;
     case 'fit':
       return `--site-fit:${v}`;
+    case 'focus':
+      return `--site-focus:${FOCUS[v] ?? `var(--site-at-${v}) 50%`}`;
+    case 'layer':
+      return v === 'behind' ? 'position:absolute;inset:0;width:100%;height:100%;z-index:0;max-width:none;border-radius:0;--site-frame:absolute' : 'position:relative;inset:auto;width:auto;height:auto;--site-frame:relative';
+    case 'shade':
+      return v === 'none' ? '--site-shade:none;--site-fg:inherit;--site-fg-muted:inherit;--site-border:inherit;color:inherit' : `--site-shade:${SHADE[v]!};--site-fg:#ffffff;--site-fg-muted:#e8e8e8;--site-border:rgb(255 255 255 / 0.45);color:#ffffff`;
     case 'appear':
       return v === 'none' ? 'animation:none' : `animation-name:site-${v}`;
     default:
       return '';
   }
+}
+
+/**
+ * A headline in a grid has a column's width, not the page's: between a phone,
+ * where columns stack, and a wide page its size follows the column, so a long
+ * word is never cut in two. A frame's own size still wins.
+ */
+function inColumns(): string {
+  const sizes: [string, string, string][] = [['3xl', TEXT['3xl']!, '5cqi'], ['4xl', TEXT['4xl']!, '5.5cqi'], ['5xl', DISPLAY['5xl']![0], '6cqi'], ['6xl', DISPLAY['6xl']![0], '7cqi'], ['7xl', DISPLAY['7xl']![0], '9cqi']];
+  const rules = sizes.map(([size, rem, share]) => `.site-grid .s-textSize-${size}{font-size:calc(min(${rem}, ${share}) * var(--site-scale, 1))}`).join('\n');
+  return `@container site (min-width: ${String(FRAME_BREAKS.phone + 1)}px) and (max-width: 1279px) {\n${rules}\n}`;
 }
 
 /** The utility rules `site.css` carries: every key's every value, for Desktop, then Tablet, then Phone. */
@@ -137,6 +178,7 @@ export function utilityCss(): string {
     CLASS_KEYS.flatMap((key) => STYLE_VALUES[key].map((value) => `.site-root .${prefix}-${key}-${token(value)}{${declarations(key, value)}}`)).join('\n');
   return [
     rules(PREFIX.style),
+    inColumns(),
     `@container site (max-width: ${String(FRAME_BREAKS.tablet)}px) {\n${rules(PREFIX.tablet)}\n}`,
     `@container site (max-width: ${String(FRAME_BREAKS.phone)}px) {\n${rules(PREFIX.phone)}\n}`,
     `@container site (min-width: ${String(FRAME_BREAKS.tablet + 1)}px) {\n.site-root .s-hide-d{display:none}\n}`,

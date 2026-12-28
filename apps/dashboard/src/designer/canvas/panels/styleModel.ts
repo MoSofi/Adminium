@@ -115,11 +115,11 @@ export function sectionsFor(doc: SiteDocument, node: SiteNode): StyleSection[] {
 
 /** The style keys a section shows, for its "Reset to Desktop". */
 export const SECTION_KEYS: Readonly<Record<StyleSection, readonly SiteStyleKey[]>> = {
-  size: ['width', 'height', 'ratio', 'fit'],
-  layout: ['direction', 'columns', 'gap', 'padding', 'align'],
-  box: ['background', 'radius', 'shadow', 'border'],
+  size: ['width', 'height', 'content', 'ratio', 'fit', 'focus', 'layer'],
+  layout: ['direction', 'columns', 'split', 'gap', 'padding', 'align'],
+  box: ['background', 'shade', 'radius', 'shadow', 'border'],
   text: ['textSize', 'color', 'textAlign'],
-  position: ['self', 'sticky'],
+  position: ['self', 'order', 'sticky'],
   vis: ['visible'],
   motion: ['appear'],
   a11y: [],
@@ -127,6 +127,9 @@ export const SECTION_KEYS: Readonly<Record<StyleSection, readonly SiteStyleKey[]
 
 /** The comp's text styles, by the theme's text sizes. */
 export const TEXT_STYLES = [
+  ['poster', '7xl'],
+  ['banner', '6xl'],
+  ['title', '5xl'],
   ['display', '4xl'],
   ['h1', '3xl'],
   ['h2', '2xl'],

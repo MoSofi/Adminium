@@ -194,7 +194,7 @@ describe('parseSite: the tree', () => {
     const doc = site();
     kids(doc).push({ id: 'new', kind: 'carousel', slides: [] } as unknown as SiteElement);
     (kids(doc)[0] as unknown as Record<string, unknown>)['glow'] = true;
-    (kids(doc)[1] as unknown as Record<string, unknown>)['style'] = { textSize: '5xl', shimmer: 'on' };
+    (kids(doc)[1] as unknown as Record<string, unknown>)['style'] = { textSize: '9xl', shimmer: 'on' };
     expect(codes(doc)).toEqual([
       'pages.0.sections.0.children.0.glow unknown-key',
       'pages.0.sections.0.children.1.style.textSize style',

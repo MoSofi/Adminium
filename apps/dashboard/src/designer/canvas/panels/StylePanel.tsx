@@ -13,7 +13,7 @@
  */
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Image as ImageIcon, Info, Link as LinkIcon, Play, Monitor, Smartphone, Square, Tablet } from 'lucide-react';
-import { CLICK_NAME_MAX, PROFILE_RULES, SITE_SPACES, wordText, type SiteColorToken, type SiteFrame, type SiteLink, type SiteNode, type SiteOp, type SiteProfile, type SiteStyle, type SiteStyleKey } from '@adminium/site';
+import { CLICK_NAME_MAX, PROFILE_RULES, SITE_SPACES, SITE_SPLITS, wordText, type SiteColorToken, type SiteFrame, type SiteLink, type SiteNode, type SiteOp, type SiteProfile, type SiteStyle, type SiteStyleKey } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
 import { frameName, nodeChip } from '../names.js';
@@ -150,6 +150,21 @@ export function StylePanel(props: StylePanelProps): ReactNode {
             />
           </Prop>
         ) : null}
+        {node.kind === 'section' ? (
+          <Prop label={t('designer:canvas.style.content', 'Content')} over={over('content')} onReset={reset('content')} disabled={dis}>
+            <Seg
+              label={t('designer:canvas.style.content', 'Content')}
+              disabled={dis}
+              value={valueOn(node, frame, 'content')}
+              onChange={(value) => set('content', value)}
+              options={[
+                { value: 'page', text: t('designer:canvas.style.contentPage', 'The page’s width') },
+                { value: 'wide', text: t('designer:canvas.style.wide', 'Wide') },
+                { value: 'full', text: t('designer:canvas.style.contentFull', 'Edge to edge') },
+              ]}
+            />
+          </Prop>
+        ) : null}
         {node.kind === 'picture' ? (
           <>
             {props.onSwapPicture === undefined ? null : (
@@ -159,16 +174,21 @@ export function StylePanel(props: StylePanelProps): ReactNode {
               </button>
             )}
             <Prop label={t('designer:canvas.style.ratio', 'Shape')} over={over('ratio')} onReset={reset('ratio')} disabled={dis}>
-              <Seg
+              <Pick
                 label={t('designer:canvas.style.ratio', 'Shape')}
                 disabled={dis}
+                none={t('designer:canvas.style.themes', 'Theme’s')}
                 value={valueOn(node, frame, 'ratio')}
-                onChange={(value) => set('ratio', value)}
+                onChange={(value) => set('ratio', value as SiteStyle['ratio'])}
                 options={[
                   { value: 'auto', text: t('designer:canvas.style.ratioOwn', 'Its own') },
                   { value: 'square', text: t('designer:canvas.style.square', 'Square') },
-                  { value: 'wide', text: t('designer:canvas.style.wide', 'Wide') },
-                  { value: 'tall', text: t('designer:canvas.style.tall', 'Tall') },
+                  { value: 'photo', text: t('designer:canvas.style.ratioPhoto', 'Photograph (3:2)') },
+                  { value: 'wide', text: t('designer:canvas.style.ratioWide', 'Wide (16:9)') },
+                  { value: 'panorama', text: t('designer:canvas.style.ratioPanorama', 'Panorama (21:9)') },
+                  { value: 'portrait', text: t('designer:canvas.style.ratioPortrait', 'Portrait (4:5)') },
+                  { value: 'tall', text: t('designer:canvas.style.ratioTall', 'Tall (3:4)') },
+                  { value: 'fill', text: t('designer:canvas.style.ratioFill', 'The height of its row') },
                 ]}
               />
             </Prop>
@@ -181,6 +201,34 @@ export function StylePanel(props: StylePanelProps): ReactNode {
                 options={[
                   { value: 'cover', text: t('designer:canvas.style.cover', 'Fill the box') },
                   { value: 'contain', text: t('designer:canvas.style.contain', 'Show it all') },
+                ]}
+              />
+            </Prop>
+            <Prop label={t('designer:canvas.style.focus', 'Keep in view')} over={over('focus')} onReset={reset('focus')} disabled={dis}>
+              <Pick
+                label={t('designer:canvas.style.focus', 'Keep in view')}
+                disabled={dis}
+                none={t('designer:canvas.style.themes', 'Theme’s')}
+                value={valueOn(node, frame, 'focus')}
+                onChange={(value) => set('focus', value as SiteStyle['focus'])}
+                options={[
+                  { value: 'center', text: centre() },
+                  { value: 'top', text: t('designer:canvas.style.top', 'Top') },
+                  { value: 'bottom', text: t('designer:canvas.style.bottom', 'Bottom') },
+                  { value: 'start', text: start() },
+                  { value: 'end', text: end() },
+                ]}
+              />
+            </Prop>
+            <Prop label={t('designer:canvas.style.layer', 'Place')} over={over('layer')} onReset={reset('layer')} disabled={dis}>
+              <Seg
+                label={t('designer:canvas.style.layer', 'Place')}
+                disabled={dis}
+                value={valueOn(node, frame, 'layer')}
+                onChange={(value) => set('layer', value)}
+                options={[
+                  { value: 'flow', text: t('designer:canvas.style.layerFlow', 'In the page') },
+                  { value: 'behind', text: t('designer:canvas.style.layerBehind', 'Behind the rest') },
                 ]}
               />
             </Prop>
@@ -208,6 +256,11 @@ export function StylePanel(props: StylePanelProps): ReactNode {
             />
           </Prop>
         )}
+        {node.kind === 'grid' ? (
+          <Prop label={t('designer:canvas.style.split', 'Two columns')} over={over('split')} onReset={reset('split')} disabled={dis}>
+            <Pick label={t('designer:canvas.style.split', 'Two columns')} mono disabled={dis} none={t('designer:canvas.style.splitNone', 'Equal')} value={valueOn(node, frame, 'split')} onChange={(value) => set('split', value as SiteStyle['split'])} options={SITE_SPLITS.map((split) => ({ value: split, text: split.replace('-', ' : ') }))} />
+          </Prop>
+        ) : null}
         <div className="grid grid-cols-2 gap-2.5">
           <Prop label={t('designer:canvas.style.gap', 'Gap')} over={over('gap')} onReset={reset('gap')} disabled={dis}>
             <Pick label={t('designer:canvas.style.gap', 'Gap')} mono disabled={dis} none={t('designer:canvas.style.themes', 'Theme’s')} value={valueOn(node, frame, 'gap')} onChange={(value) => set('gap', value as SiteStyle['gap'])} options={SPACES()} />
@@ -244,6 +297,25 @@ export function StylePanel(props: StylePanelProps): ReactNode {
             options={[{ value: 'none', text: none() }, ...(['bg', 'surface', 'surface-2', 'accent', 'accent-2'] as const).map((token) => ({ value: token, text: tokenName(token) }))]}
           />
         </Prop>
+        {node.kind === 'section' || node.kind === 'stack' ? (
+          <Prop label={t('designer:canvas.style.shade', 'Darken the picture behind')} over={over('shade')} onReset={reset('shade')} disabled={dis}>
+            <Pick
+              label={t('designer:canvas.style.shade', 'Darken the picture behind')}
+              disabled={dis}
+              none={none()}
+              value={valueOn(node, frame, 'shade')}
+              onChange={(value) => set('shade', value as SiteStyle['shade'])}
+              options={[
+                { value: 'soft', text: t('designer:canvas.style.soft', 'Soft') },
+                { value: 'medium', text: t('designer:canvas.style.medium', 'Medium') },
+                { value: 'strong', text: t('designer:canvas.style.strong', 'Strong') },
+                { value: 'start', text: t('designer:canvas.style.shadeStart', 'From the start') },
+                { value: 'end', text: t('designer:canvas.style.shadeEnd', 'From the end') },
+                { value: 'bottom', text: t('designer:canvas.style.shadeBottom', 'From below') },
+              ]}
+            />
+          </Prop>
+        ) : null}
         <Prop label={t('designer:canvas.style.corners', 'Corners')} over={over('radius')} onReset={reset('radius')} disabled={dis}>
           <Seg
             label={t('designer:canvas.style.corners', 'Corners')}
@@ -324,6 +396,21 @@ export function StylePanel(props: StylePanelProps): ReactNode {
                 { value: 'center', text: centre() },
                 { value: 'end', text: end() },
                 { value: 'stretch', text: t('designer:canvas.style.stretch', 'Stretch') },
+              ]}
+            />
+          </Prop>
+        )}
+        {node.kind === 'section' ? null : (
+          <Prop label={t('designer:canvas.style.order', 'Order')} over={over('order')} onReset={reset('order')} disabled={dis}>
+            <Seg
+              label={t('designer:canvas.style.order', 'Order')}
+              disabled={dis}
+              value={valueOn(node, frame, 'order')}
+              onChange={(value) => set('order', value)}
+              options={[
+                { value: 'first', text: t('designer:canvas.style.orderFirst', 'First') },
+                { value: 'auto', text: t('designer:canvas.style.orderAuto', 'As written') },
+                { value: 'last', text: t('designer:canvas.style.orderLast', 'Last') },
               ]}
             />
           </Prop>
@@ -586,6 +673,12 @@ function CountClicks({ node, document, language, disabled, onChange }: { node: E
 
 function textStyleName(name: (typeof TEXT_STYLES)[number][0]): string {
   switch (name) {
+    case 'poster':
+      return t('designer:canvas.style.poster', 'Poster, largest');
+    case 'banner':
+      return t('designer:canvas.style.banner', 'Poster, large');
+    case 'title':
+      return t('designer:canvas.style.posterSmall', 'Poster');
     case 'display':
       return t('designer:canvas.style.display', 'Display');
     case 'h1':

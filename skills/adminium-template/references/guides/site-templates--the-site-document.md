@@ -15,6 +15,11 @@ description and its sections), its theme, and its words.
 - **Every link is typed**, and every picture is a picture spot's id, never an address.
 - **Every node has an `id`**, and may carry a `name`, a `motion` and a `style` with `tablet` and
   `phone` overrides, all from closed lists.
+- **Photographs can carry a page.** A picture whose style says `layer: behind` fills its section or
+  stack behind the words, and that section's `shade` darkens it so they stay readable. A section
+  with `content: full` runs from edge to edge, `split` gives a grid two unequal columns, `ratio`
+  shapes a picture (`photo`, `portrait`, `panorama`, or `fill` for the height of its row) and
+  `focus` says which part of it stays in view.
 - **The theme is tokens**: colours as `#rrggbb`, corners, shadows, density and text scale from
   closed lists, and faces from its own list. No value of it is CSS.
 

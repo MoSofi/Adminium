@@ -207,7 +207,15 @@ export type SitePicture = { src: string; alt: WordKey; credit?: WordKey } | { sr
 export const SITE_SPACES = ['none', 'xs', 's', 'm', 'l', 'xl', '2xl'] as const;
 export type SiteSpace = (typeof SITE_SPACES)[number];
 /** Text sizes, by token. */
-export const SITE_TEXT_SIZES = ['xs', 's', 'm', 'l', 'xl', '2xl', '3xl', '4xl'] as const;
+export const SITE_TEXT_SIZES = ['xs', 's', 'm', 'l', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl'] as const;
+/** A picture's shapes: `fill` takes the height of the row it stands in. */
+export const SITE_RATIOS = ['auto', 'square', 'wide', 'tall', 'photo', 'portrait', 'panorama', 'fill'] as const;
+/** Two columns of unequal width, by their shares. */
+export const SITE_SPLITS = ['1-2', '2-1', '2-3', '3-2', '1-3', '3-1'] as const;
+/** How a photograph behind words is darkened, so the words stay readable: all over, or from one side. */
+export const SITE_SHADES = ['none', 'soft', 'medium', 'strong', 'start', 'end', 'bottom'] as const;
+/** The part of a picture that stays in view when its box cuts it. */
+export const SITE_FOCUSES = ['center', 'top', 'bottom', 'start', 'end'] as const;
 /** Corners, by token. */
 export const SITE_RADII = ['none', 's', 'm', 'l', 'full'] as const;
 /** Shadows, from presets. */
@@ -224,6 +232,8 @@ export interface SiteStyle {
   direction?: 'row' | 'column';
   wrap?: boolean;
   columns?: number;
+  /** A grid of two unequal columns ("1-2": the second twice as wide). */
+  split?: (typeof SITE_SPLITS)[number];
   gap?: SiteSpace;
   padding?: SiteSpace;
   paddingBlock?: SiteSpace;
@@ -231,9 +241,13 @@ export interface SiteStyle {
   align?: 'start' | 'center' | 'end' | 'stretch';
   /** How children sit along the stack. */
   justify?: 'start' | 'center' | 'end' | 'between';
+  /** This node comes first or last in its stack or grid, whatever its place in the page. */
+  order?: 'auto' | 'first' | 'last';
   /** Where this node sits in its stack (Position). */
   self?: 'auto' | 'start' | 'center' | 'end' | 'stretch';
   width?: 'auto' | 'full' | 'narrow' | 'medium' | 'wide';
+  /** How wide a section's content runs: the page's measure, a wider one, or from edge to edge. */
+  content?: 'page' | 'wide' | 'full';
   height?: 'auto' | 'screen' | 'half';
   textSize?: (typeof SITE_TEXT_SIZES)[number];
   textAlign?: 'start' | 'center' | 'end';
@@ -249,9 +263,15 @@ export interface SiteStyle {
   /** A header section that stays at the top while the page scrolls. */
   sticky?: boolean;
   /** A picture's shape. */
-  ratio?: 'auto' | 'square' | 'wide' | 'tall';
+  ratio?: (typeof SITE_RATIOS)[number];
   /** How a picture fills its box. */
   fit?: 'cover' | 'contain';
+  /** The part of a picture that stays in view when its box cuts it. */
+  focus?: (typeof SITE_FOCUSES)[number];
+  /** A picture behind the rest of its section or stack, filling it. */
+  layer?: 'flow' | 'behind';
+  /** A section or stack over a picture: how the picture is darkened. Its words are then light. */
+  shade?: (typeof SITE_SHADES)[number];
   /** The node's `appear` motion on this frame (`none` turns it off there). */
   appear?: SiteAppear | 'none';
 }

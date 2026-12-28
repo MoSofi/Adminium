@@ -80,12 +80,44 @@ describe('resolve', () => {
     expect(motionClasses({ hover: 'lift', press: 'shrink', transition: 'colour' })).toEqual(['m-hover-lift', 'm-press-shrink', 'm-transition-colour']);
   });
 
+  it('lays a photograph behind words, darkened, and shapes a page of photographs', () => {
+    expect(styleClasses({ style: { shade: 'start', content: 'full', split: '2-3', order: 'last', textSize: '7xl' }, phone: { shade: 'none', columns: 1 } }).sort()).toEqual([
+      's-content-full',
+      's-order-last',
+      's-shade-start',
+      's-split-2-3',
+      's-textSize-7xl',
+      'sp-columns-1',
+      'sp-shade-none',
+    ]);
+    const css = utilityCss();
+    expect(css).toContain('.site-root .s-layer-behind{position:absolute;inset:0;');
+    expect(css).toContain('.site-root .s-split-2-3{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}');
+    // One column on a phone wins over the unequal two.
+    expect(css.indexOf('.sp-columns-1')).toBeGreaterThan(css.indexOf('.s-split-2-3'));
+    // A side of the page turns round in a language written from the right.
+    expect(css).toContain('var(--site-to-end, 90deg)');
+    // Words on the darkened picture are light, and a phone takes it all back.
+    expect(css).toMatch(/\.s-shade-start\{[^}]*--site-fg:#ffffff[^}]*\}/);
+    expect(css).toMatch(/\.sp-shade-none\{--site-shade:none;--site-fg:inherit[^}]*\}/);
+    // A phone that puts the picture back in the page gives it its own shape and its section its own colour.
+    expect(css.indexOf('.sp-ratio-square')).toBeGreaterThan(css.indexOf('.sp-layer-flow'));
+    expect(css.indexOf('.sp-color-accent-2-fg')).toBeGreaterThan(css.indexOf('.sp-shade-none'));
+    // The largest words never pass the page's width.
+    expect(css).toContain('min(10rem, 19cqi)');
+    // In a grid's column they follow the column; a tablet's own size comes later and wins.
+    expect(css).toContain('.site-grid .s-textSize-6xl{font-size:calc(min(7rem, 7cqi)');
+    expect(css.indexOf('.st-textSize-4xl')).toBeGreaterThan(css.indexOf('.site-grid .s-textSize-6xl'));
+    expect(css).toContain('--site-focus:var(--site-at-end) 50%');
+    expect(css).not.toMatch(/undefined|NaN/);
+  });
+
   it('draws the classes under container queries, never @media', () => {
     const css = utilityCss();
     expect(css).not.toContain('@media');
     expect(css).toContain(`@container site (max-width: ${String(FRAME_BREAKS.tablet)}px)`);
     expect(css).toContain('.site-root .s-padding-xl{padding:calc(3rem * var(--site-density, 1))}');
-    expect(css).toContain('.site-root .sp-columns-1{grid-template-columns:repeat(1,minmax(0,1fr))}');
+    expect(css).toContain('.site-root .sp-columns-1{grid-template-columns:repeat(1,minmax(0,1fr));--site-columns:repeat(1,minmax(0,1fr))}');
     expect(css).toContain('.site-root .s-background-none{background-color:transparent}');
     expect(css).toContain('.site-root .s-hide-t{display:none}');
     // Centred words keep their paragraph's measure centred too; a phone's own alignment takes it back.

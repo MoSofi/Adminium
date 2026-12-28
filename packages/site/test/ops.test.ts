@@ -172,7 +172,7 @@ describe('the save', () => {
       'pages.0.sections.2.children.0.size: a divider has no "size"; its own keys are none, beside id, kind, name, ai, origin, motion, style, tablet, phone',
     ]);
     expect(named([{ op: 'set', target: { node: 'hero-h' }, key: 'style', value: { glow: true, textSize: 'huge' } }])).toEqual([
-      expect.stringMatching(/^pages\.0\.sections\.0\.children\.0\.style\.glow: "glow" is no style key; the keys are direction, wrap, /),
+      expect.stringMatching(/^pages\.0\.sections\.0\.children\.0\.style\.glow: "glow" is no style key; the keys are layer, shade, direction, wrap, /),
       expect.stringMatching(/^pages\.0\.sections\.0\.children\.0\.style\.textSize: textSize is one of .*, not "huge"$/),
     ]);
     // A frame's own values put inside the style are pointed to their place beside it.
