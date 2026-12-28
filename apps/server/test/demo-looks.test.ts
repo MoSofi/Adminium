@@ -238,7 +238,7 @@ describe.skipIf(DEMO_TEST_URL === undefined)('a demo whose apps have addresses o
   const on = (host: string) => ({ host, origin: `https://${host}` });
   let table = '';
   beforeAll(async () => {
-    table = await setUpBoth(server, { ADMINIUM_DEMO_COOKIE_DOMAIN: 'demo.example.com', ADMINIUM_OPERATOR_DOMAINS: `${HOST},${SHOP_HOST},${SITE_HOST}` }, { [SHOP_HOST]: 'studio', [SITE_HOST]: 'corner-cafe' });
+    table = await setUpBoth(server, { ADMINIUM_PUBLIC_API_ORIGINS: 'self', ADMINIUM_DEMO_COOKIE_DOMAIN: 'demo.example.com', ADMINIUM_OPERATOR_DOMAINS: `${HOST},${SHOP_HOST},${SITE_HOST}` }, { [SHOP_HOST]: 'studio', [SITE_HOST]: 'corner-cafe' });
   }, 180_000);
   afterAll(() => server.tearDown());
 
@@ -251,13 +251,18 @@ describe.skipIf(DEMO_TEST_URL === undefined)('a demo whose apps have addresses o
     // Who is signed in stays the staff side's alone.
     expect(([sent.headers['set-cookie']].flat() as string[]).filter((line) => line.includes('Domain='))).toHaveLength(1);
     const before = await server.databases();
-    // On the shop's address, a change of theirs finds the copy they have.
-    const key = ((await ada.raw('GET', '/surface-config.json', undefined, on(SHOP_HOST))).json() as { publishableKey?: string }).publishableKey;
-    expect(key).toBeTruthy();
-    const list = await ada.raw('GET', `/api/v1/public/data/products`, undefined, { ...on(SHOP_HOST), 'x-adminium-key': String(key) });
-    expect(list.statusCode, list.body).not.toBe(404);
-    expect(await server.databases()).toEqual(before);
-    expect(table).toContain('products');
+    // Renamed on the staff side, seen on the shop's address by this visitor and by nobody else; no second copy.
+    ada.csrf = String((((await ada.send('GET', '/api/v1/bootstrap')).body['data'] ?? {}) as Record<string, unknown>)['csrfToken']);
+    expect((await ada.send('PATCH', `/api/v1/data/${server.connection}/${table}/1`, { values: { title: 'Ada’s bowl' } })).status).toBe(200);
+    const products = async (who: Browser) => {
+      const { publishableKey } = (await who.raw('GET', '/surface-config.json', undefined, on(SHOP_HOST))).json() as { publishableKey?: string };
+      const list = await who.raw('GET', `/api/v1/public/records/${table}`, undefined, { ...on(SHOP_HOST), authorization: `Bearer ${String(publishableKey)}` });
+      expect(list.statusCode, list.body).toBe(200);
+      return list.body;
+    };
+    expect(await products(ada)).toContain('Ada’s bowl');
+    expect(await products(new Browser(server, '192.0.2.74'))).not.toContain('Ada’s bowl');
+    expect(await server.databases()).toHaveLength(1);
   });
 
   it('names each at its address, and the staff side at the demo’s', async () => {
