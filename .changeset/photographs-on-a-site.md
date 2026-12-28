@@ -7,3 +7,4 @@
 
 - Sites: a photograph can stand behind the words of a section or a stack, darkened so they stay readable; a section can run from edge to edge; a grid can have two unequal columns; pictures have new shapes (3:2, 4:5, 21:9, the height of their row) and a part that stays in view; headlines have three larger sizes. All of it is in the canvas's Style tab.
 - Sites: a price list draws a line between its rows, rows and groups keep the columns they were given, a header or footer keeps its own background, and a picture keeps its own corners.
+- Sites: the gap set on a section now spaces its parts; it did nothing before.

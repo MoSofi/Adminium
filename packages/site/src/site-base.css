@@ -60,6 +60,7 @@
   position: relative;
   padding-block: calc(3rem * var(--site-density));
   padding-inline: var(--site-gutter);
+  gap: calc(1rem * var(--site-density));
 }
 :where(.site-root) > header.site-section,
 :where(.site-root) > footer.site-section {
@@ -73,7 +74,8 @@
 .site-section-inner {
   display: flex;
   flex-direction: column;
-  gap: calc(1rem * var(--site-density));
+  /* The section's own gap (the Designer sets it there) is the space between its parts. */
+  gap: inherit;
   max-inline-size: var(--site-content, 72rem);
   margin-inline: auto;
 }

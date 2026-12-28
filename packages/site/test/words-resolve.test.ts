@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 
@@ -128,4 +130,9 @@ describe('resolve', () => {
     expect(css.indexOf('.sp-padding-xl')).toBeGreaterThan(css.indexOf('.st-padding-xl'));
     expect(css).not.toMatch(/undefined|NaN/);
   });
+});
+
+it("spaces a section's parts by the gap set on the section", () => {
+  const base = readFileSync(new URL('../src/site-base.css', import.meta.url), 'utf8');
+  expect(/\.site-section-inner \{[^}]*gap: inherit;/.test(base)).toBe(true);
 });
