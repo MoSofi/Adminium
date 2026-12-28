@@ -16,6 +16,8 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
+import { domainPart } from './visitors.js';
+
 /** Read and written by the page's own script too, so not HttpOnly. It is no secret. */
 export const LOOK_COOKIE = 'adminium_demo_look';
 const COOKIE_RE = new RegExp(`(?:^|;\\s*)${LOOK_COOKIE}=([a-z][a-z0-9-]{1,79})\\.(look|skin)\\.([a-z][a-z0-9-]{0,79})(?:;|$)`);
@@ -43,9 +45,9 @@ export function endsPick(request: Pick<FastifyRequest, 'method' | 'url' | 'body'
 }
 
 /** The pick ends with the answer to a save that {@link endsPick}. */
-export function registerPickEnd(app: FastifyInstance): void {
+export function registerPickEnd(app: FastifyInstance, domain?: string): void {
   app.addHook('onSend', async (request, reply, payload) => {
-    if (reply.statusCode < 300 && pickOf(request.headers.cookie) !== null && endsPick(request)) void reply.header('set-cookie', `${LOOK_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`);
+    if (reply.statusCode < 300 && pickOf(request.headers.cookie) !== null && endsPick(request)) void reply.header('set-cookie', `${LOOK_COOKIE}=${domainPart(domain)}; Path=/; Max-Age=0; SameSite=Lax`);
     return payload;
   });
 }
@@ -60,7 +62,10 @@ export interface DemoPlace {
   appKey: string;
   name: string;
   about: string | null;
+  /** Where it is on every address of this server. */
   href: string;
+  /** The address of its own it is at the root of, or null. */
+  host: string | null;
   /** A picture of its home page, or null. */
   picture: string | null;
   site: boolean;

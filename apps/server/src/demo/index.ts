@@ -30,7 +30,7 @@ export interface Demo {
 }
 
 export async function createDemo(
-  env: Pick<Env, 'ADMINIUM_DEMO_CONTROL_URL' | 'ADMINIUM_DEMO_TEMPLATE' | 'ADMINIUM_DEMO_MAX_COPIES' | 'ADMINIUM_DATA_DIR' | 'ADMINIUM_DEMO_ABOUT_URL' | 'ADMINIUM_DEMO_CUSTOMER'>,
+  env: Pick<Env, 'ADMINIUM_DEMO_CONTROL_URL' | 'ADMINIUM_DEMO_TEMPLATE' | 'ADMINIUM_DEMO_MAX_COPIES' | 'ADMINIUM_DATA_DIR' | 'ADMINIUM_DEMO_ABOUT_URL' | 'ADMINIUM_DEMO_CUSTOMER' | 'ADMINIUM_DEMO_COOKIE_DOMAIN' | 'ADMINIUM_PUBLIC_ORIGIN'>,
   openPool: (url: string) => Promise<ControlPool>,
 ): Promise<Demo> {
   const { ADMINIUM_DEMO_CONTROL_URL: url, ADMINIUM_DEMO_TEMPLATE: template, ADMINIUM_DATA_DIR: dataDir } = env;
@@ -59,7 +59,7 @@ export async function createDemo(
   const outbox = createDemoOutbox(dataDir);
   return {
     outbox,
-    pages: createDemoPages({ outbox, about: env.ADMINIUM_DEMO_ABOUT_URL ?? null, customer: env.ADMINIUM_DEMO_CUSTOMER ?? null }),
+    pages: createDemoPages({ outbox, about: env.ADMINIUM_DEMO_ABOUT_URL ?? null, customer: env.ADMINIUM_DEMO_CUSTOMER ?? null, origin: env.ADMINIUM_PUBLIC_ORIGIN ?? null, domain: env.ADMINIUM_DEMO_COOKIE_DOMAIN }),
     routing,
     copies,
     setup,

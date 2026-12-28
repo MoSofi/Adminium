@@ -462,8 +462,8 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   if (opts.demo !== undefined) {
     const { demo } = opts;
     await demo.copies.open();
-    registerDemoVisitors(app, { ...demo, secure: env.ADMINIUM_PUBLIC_ORIGIN?.startsWith('https:') === true });
-    registerPickEnd(app);
+    registerDemoVisitors(app, { ...demo, origin: env.ADMINIUM_PUBLIC_ORIGIN, domain: env.ADMINIUM_DEMO_COOKIE_DOMAIN });
+    registerPickEnd(app, env.ADMINIUM_DEMO_COOKIE_DOMAIN);
     const stop = demo.start((err, what) => app.log.error({ err }, what));
     app.addHook('onClose', async () => {
       stop();

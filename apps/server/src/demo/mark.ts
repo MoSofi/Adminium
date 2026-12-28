@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 
 import { escapeHtml } from '../surfaces/page-head.js';
 import { LOOK_COOKIE } from './looks.js';
+import { domainPart } from './visitors.js';
 
 export const DEMO_PREFIX = '/x/demo';
 export const MARK_PATH = `${DEMO_PREFIX}/mark.js`;
@@ -83,7 +84,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #5b5bd6;outline-offset:2p
 function mark(this: void): void {
   const script = document.currentScript as HTMLScriptElement | null;
   if (script === null || window.top !== window) return;
-  const words = JSON.parse(script.dataset['words'] ?? '{}') as MarkWords & { css: string; cookie: string };
+  const words = JSON.parse(script.dataset['words'] ?? '{}') as MarkWords & { css: string; cookie: string; domain: string };
   const about = script.dataset['about'];
   const base = script.dataset['base'] ?? '';
   const host = document.createElement('div');
@@ -151,7 +152,7 @@ function mark(this: void): void {
             select.append(option);
           }
           select.addEventListener('change', () => {
-            document.cookie = `${words.cookie}=${select.value === '' ? '; Max-Age=0' : `${appKey}.${select.value}; Max-Age=86400`}; Path=/; SameSite=Lax`;
+            document.cookie = `${words.cookie}=${select.value === '' ? '; Max-Age=0' : `${appKey}.${select.value}; Max-Age=86400`}${words.domain}; Path=/; SameSite=Lax`;
             // The panel is open again after the reload, so the next one is a click away.
             try {
               sessionStorage.setItem(PICKED, '1');
@@ -254,8 +255,8 @@ export const MARK_SCRIPT = `(${mark.toString()})();\n`;
 const MARK_VERSION = createHash('sha256').update(MARK_SCRIPT).digest('hex').slice(0, 8);
 
 /** The script's tag, its words with it. */
-export function markTag(words: MarkWords, about: string | null): string {
-  return `<script src="${MARK_PATH}?v=${MARK_VERSION}" defer data-base="${DEMO_PREFIX}" data-words="${escapeHtml(JSON.stringify({ ...words, css: STYLE, cookie: LOOK_COOKIE }))}"${about === null ? '' : ` data-about="${escapeHtml(about)}"`}></script>`;
+export function markTag(words: MarkWords, about: string | null, domain?: string): string {
+  return `<script src="${MARK_PATH}?v=${MARK_VERSION}" defer data-base="${DEMO_PREFIX}" data-words="${escapeHtml(JSON.stringify({ ...words, css: STYLE, cookie: LOOK_COOKIE, domain: domainPart(domain) }))}"${about === null ? '' : ` data-about="${escapeHtml(about)}"`}></script>`;
 }
 
 /** `html` with the tag last in its body, or at its very end. */

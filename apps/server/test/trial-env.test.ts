@@ -358,6 +358,12 @@ describe('a public demo', () => {
     for (const name of ['Shop', 'shop"; drop', '1shop', 'a'.repeat(41)]) refused({ ...DEMO, ADMINIUM_DEMO_TEMPLATE: name }, 'ADMINIUM_DEMO_TEMPLATE');
   });
 
+  it('shares a visitor over the server’s own domain, and over no other', () => {
+    const at = (domain: string) => ({ ...DEMO, ADMINIUM_PUBLIC_ORIGIN: 'https://shop.demo.example.com', ADMINIUM_DEMO_COOKIE_DOMAIN: domain });
+    for (const domain of ['shop.demo.example.com', 'demo.example.com', 'example.com']) expect(booted(at(domain)).ADMINIUM_DEMO_COOKIE_DOMAIN, domain).toBe(domain);
+    for (const domain of ['other.com', 'mo.example.com', 'a.shop.demo.example.com', 'com', '.example.com', 'Example.com', '*.example.com', 'https://example.com', 'example.com; Path=/x']) refused(at(domain), 'ADMINIUM_DEMO_COOKIE_DOMAIN');
+  });
+
   it('reads the accounts its sign-in page shows, and refuses a list it cannot read without printing a password', () => {
     const accounts = [{ label: 'Owner', email: 'owner@example.com', password: 'demo-password' }];
     expect(booted({ ...DEMO, ADMINIUM_DEMO_ACCOUNTS: JSON.stringify(accounts) }).ADMINIUM_DEMO_ACCOUNTS).toEqual(accounts);
@@ -369,7 +375,7 @@ describe('a public demo', () => {
   it('is no trial and no paid installation, and its variables do nothing without it', () => {
     refused({ ...DEMO, ADMINIUM_HOSTED_MODE: 'on' }, 'ADMINIUM_HOSTED_MODE');
     refused({ ...TRIAL, ...DEMO }, 'ADMINIUM_TRIAL_MODE');
-    for (const [name, value] of [['ADMINIUM_DEMO_CONTROL_URL', DEMO.ADMINIUM_DEMO_CONTROL_URL], ['ADMINIUM_DEMO_TEMPLATE', 'shop_template'], ['ADMINIUM_DEMO_MAX_COPIES', '10']] as const) {
+    for (const [name, value] of [['ADMINIUM_DEMO_CONTROL_URL', DEMO.ADMINIUM_DEMO_CONTROL_URL], ['ADMINIUM_DEMO_TEMPLATE', 'shop_template'], ['ADMINIUM_DEMO_MAX_COPIES', '10'], ['ADMINIUM_DEMO_COOKIE_DOMAIN', 'example.com']] as const) {
       refused({ ADMINIUM_SECRET: TEST_SECRET, [name]: value }, name);
       refused({ ...HOSTED, [name]: value }, name);
     }
@@ -434,6 +440,6 @@ describe('the operator-decided list', () => {
     // operator's own admin page that frames a held package's preview, the template a new instance starts from, and
     // Adminium Studio's address and key, the host's own add-ons, and the video service's address, key and webhook secret,
     // and a public demo's five.
-    expect(fromSchema.length).toBe(56);
+    expect(fromSchema.length).toBe(57);
   });
 });

@@ -124,7 +124,7 @@ import { renderMovedPage, renderNotFoundPage, renderUnavailablePage, type MovedP
 import { asksForFrame, createSurfaceFraming } from './surface-frame.js';
 import { sendSurfaceIndex, type PageRewrite, type SurfaceAssistant } from './surface-index.js';
 import { tagRoutes } from '../security/route-audience.js';
-import { customerSurfaceForHost, customerSurfaceOf, showsPagesToAnyone, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
+import { customerSurfaceForHost, customerSurfaceOf, primaryHostIn, showsPagesToAnyone, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
 import { devSkinPackage, withDevFolders, wornLookOf } from '../skins/dev-folder.js';
 import { skinFrameOfCookies, type SkinDrafts, type SkinFrame } from '../skins/drafts.js';
 import { withSkinFrameScript } from '../surfaces/preview-mark.js';
@@ -1605,6 +1605,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       },
       places: async () => {
         const out: DemoPlace[] = [];
+        const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
         const names = opts.metaDb === undefined ? [] : await opts.metaDb.db.selectFrom('adminium_manifests').select(['manifestKey as key', 'manifest']).where('kind', '=', 'app').where('status', '=', 'installed').execute();
         for (const surface of allSurfaces()) {
           if (surface.side !== 'customer') continue;
@@ -1628,6 +1629,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
             name: said(site?.name) ?? (typeof document.name === 'string' ? document.name : surface.appKey),
             about: said(home?.description) ?? (site === null && typeof document.description?.fallback === 'string' ? document.description.fallback : null),
             href: `${surface.prefix}/`,
+            host: primaryHostIn(settings.domains, surface.appKey) ?? null,
             picture: spot === null ? null : `/x/sites/api/${surface.appKey}/pictures/${spot}`,
             site: site !== null,
             staff: staff === undefined ? '/login' : `${staff.prefix}/`,
