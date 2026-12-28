@@ -73,6 +73,22 @@ for (const dialect of TEST_DIALECTS) {
       expect(await holds.keysOf(hold.id)).toEqual([]);
     });
 
+    it('says whether one row is held at this moment: the person, a row of theirs, by either name of its table', async () => {
+      const holds = holdsRepo(meta());
+      const input = person({ connectionId: await connection() });
+      const hold = await holds.place(input, T0);
+      await holds.replaceKeys(hold.id, [{ connectionId: input.connectionId, tableRef: 'letters', rowKey: '7' }]);
+      const asks = (table: string, key: string, connectionId = input.connectionId) => holds.holdsRow(connectionId, table, key);
+      expect(await asks('public.hr_people', input.personKey)).toBe(true);
+      expect(await asks('public.letters', '7')).toBe(true);
+      expect(await asks('public.letters', '8')).toBe(false);
+      expect(await asks('public.orders', '7')).toBe(false);
+      expect(await asks('public.letters', '7', 'conn_other')).toBe(false);
+      await holds.lift(hold.id, 'usr_keeper', T0 + 1);
+      expect(await asks('public.hr_people', input.personKey)).toBe(false);
+      expect(await asks('public.letters', '7')).toBe(false);
+    });
+
     it('writes down who asked to be deleted under it, once each, and keeps it over the lift', async () => {
       const holds = holdsRepo(meta());
       const input = person({ connectionId: await connection() });
