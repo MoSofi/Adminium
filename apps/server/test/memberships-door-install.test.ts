@@ -164,6 +164,31 @@ for (const meta_ of META_ENGINES) {
       expect(await repo.settingsFor(name())).toMatchObject({ enabled: false, failedRule: 'grace', graceDays: 3, mapping: { returnTo: '/members' } });
     });
 
+    it('leaves them on where the app is only told more: when one ends, pauses or changes price, and of a request', async () => {
+      const told = (over: Record<string, unknown>, member: Record<string, unknown> = {}) => {
+        const one = entry(over);
+        const doc = app([{ ...one, member: { ...(one['member'] as Record<string, unknown>), ...member } }], { compatibility: { minAdminiumVersion: '0.4.20' } });
+        const { tables } = doc['requiredSchema'] as { tables: { ref: string; columns: Record<string, unknown>[] }[] };
+        tables.find((table) => table.ref === 'memberships')!.columns.push(...['ends_at', 'pauses_at', 'price_moves_at'].map((ref) => ({ ref, type: 'timestamptz', nullable: true })));
+        tables.push({ ref: 'cancel_requests', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'ref', type: 'text', maxLength: 64, unique: true }, { ref: 'membership_id', type: 'fk', references: 'memberships' }, { ref: 'state', type: 'enum', enum: ['open', 'decided'], default: 'open' }] });
+        return parsed(doc);
+      };
+      const requests = { table: 'cancel_requests', ref: 'ref', membership: 'membership_id', state: { column: 'state', open: 'open', decided: 'decided' } };
+      const install_ = (manifest: Manifest) => installMemberships({ meta, manifest, connectionId, realId: (ref) => (ref === 'cancel_requests' ? 'main.zz_cancel_requests' : real(ref)), payables: PAYABLE, at: 6_000 });
+      await appTablesRepo(meta).record({ appKey: 'studio', manifestId: null, connectionId, ref: 'cancel_requests', tableName: 'zz_cancel_requests', owned: true, state: 'created' });
+      await install_(told({}));
+      const repo = membershipsRepo(meta);
+      const made = (await repo.settingsFor(name()))!;
+      await repo.changeSettings(made.id, made.version, { enabled: true, failedRule: 'grace', graceDays: 3 }, null);
+      await install_(told({}, { endsAt: 'ends_at', pausesAt: 'pauses_at', priceMovesAt: 'price_moves_at' }));
+      expect(await repo.settingsFor(name())).toMatchObject({ enabled: true, mapping: { member: { endsAt: 'ends_at', pausesAt: 'pauses_at', priceMovesAt: 'price_moves_at' } } });
+      await install_(told({ requests }, { endsAt: 'ends_at' }));
+      expect(await repo.settingsFor(name())).toMatchObject({ enabled: true, mapping: { requests: { table: 'main.zz_cancel_requests' } } });
+      // With it, a change of what is sold: off.
+      await install_(told({ requests }, { endsAt: 'ends_at', nextPlan: null }));
+      expect(await repo.settingsFor(name())).toMatchObject({ enabled: false });
+    });
+
     it('sets up nothing whose periods cannot be paid, and turns an earlier one off', async () => {
       const refused = { written: [], skipped: [{ entry: 'payable:membership_periods', reason: 'amount: NOT_A_MONEY_COLUMN' }] };
       const first = await install(studio, refused);

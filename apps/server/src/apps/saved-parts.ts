@@ -453,6 +453,12 @@ function storedMapping(payable: SavedPayable, realId: (ref: string) => string | 
   };
 }
 
+/**
+ * What of a mapping switches the payments off when an update changes it. Who may write a payment down by hand
+ * (`recordBy`) is not among it: that moves no money anywhere else, and customers would find the pay page shut for it.
+ */
+const whereMoneyGoes = ({ recordBy: _recordBy, ...rest }: Pick<PayableMapping | ShapePayableMapping, 'recordBy'>): unknown => rest;
+
 async function installPayments(payments: SavedPayments | undefined, input: InstallSavedPartsInput, result: SavedPartsResult): Promise<void> {
   const { meta, connectionId } = input;
   const profiles = payableProfilesRepo(meta);
@@ -544,7 +550,7 @@ async function installPayments(payments: SavedPayments | undefined, input: Insta
     // changes where its money goes switches it off, for someone who manages payments to look at and switch on again.
     const before = here.shape ?? here.mapping;
     if (hashOf(before) !== hashOf(mapping)) {
-      const off = !local && here.enabled;
+      const off = !local && here.enabled && hashOf(whereMoneyGoes(before ?? {})) !== hashOf(whereMoneyGoes(mapping));
       await profiles.update(here.id, { mapping, ...(off ? { enabled: false } : {}) }, input.at);
       if (off) changed = true;
     }

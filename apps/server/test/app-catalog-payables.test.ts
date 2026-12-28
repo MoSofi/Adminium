@@ -193,22 +193,39 @@ for (const [dialect, available] of ENGINES) {
       expect((await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} })).statusCode).toBe(200);
       expect((await profile())[0]).toMatchObject({ id: made!.id, enabled: true });
 
+      // Who may write a payment down by hand, and nothing else: customers go on paying, and nobody is told.
+      const by = (version: string, recordBy: Doc | undefined, from = ['paying']): Doc => {
+        const doc = counter(version);
+        doc['compatibility'].minAdminiumVersion = '0.4.20';
+        doc['roles'] = [{ key: 'counter-till', name: 'Till', permissions: ['table:@orders:read', 'table:@order_payments:create'] }];
+        doc['payments'].payables[0].status.from = from;
+        if (recordBy !== undefined) doc['payments'].payables[0].recordBy = recordBy;
+        return doc;
+      };
+      const owner = (await usersRepo(h.meta).list())[0]!;
+      const told = async () => (await notificationsRepo(h!.meta).listForUser(owner.id)).map((one) => one.title);
+      for (const [version, recordBy] of [['1.0.2', { roles: ['counter-till'] }], ['1.0.3', undefined]] as const) {
+        await h.stageApp(by(version, recordBy));
+        const reply = await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} });
+        expect(reply.statusCode, reply.body).toBe(200);
+        const [now] = await profile();
+        expect(now).toMatchObject({ id: made!.id, enabled: true });
+        expect(now!.mapping!.recordBy).toEqual(recordBy);
+      }
+      expect(await told()).not.toContain('Counter was switched off for payments');
+
       // Money now marks the order paid from a second state: off until someone looks.
-      const moved = counter('1.0.2');
-      moved['payments'].payables[0].status.from = ['paying', 'cancelled'];
-      await h.stageApp(moved);
+      await h.stageApp(by('1.0.4', { roles: ['counter-till'] }, ['paying', 'cancelled']));
       const updated = await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} });
       expect(updated.statusCode, updated.body).toBe(200);
       const [after] = await profile();
       expect(after).toMatchObject({ id: made!.id, enabled: false });
       expect(after!.mapping!.status).toMatchObject({ from: ['paying', 'cancelled'] });
-      const owner = (await usersRepo(h.meta).list())[0]!;
-      const told = await notificationsRepo(h.meta).listForUser(owner.id);
-      expect(told.map((one) => one.title)).toContain('Counter was switched off for payments');
+      expect(await told()).toContain('Counter was switched off for payments');
 
       // A version whose payable no longer checks out: the table stays guarded, and its switch goes off.
       await payableProfilesRepo(h.meta).update(made!.id, { enabled: true });
-      await h.stageApp(counter('1.0.3', { card: 'card' }));
+      await h.stageApp(counter('1.0.5', { card: 'card' }));
       expect((await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} })).statusCode).toBe(200);
       expect((await profile())[0]).toMatchObject({ id: made!.id, enabled: false });
     });

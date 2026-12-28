@@ -12,8 +12,8 @@
  * As the app's payables do (`apps/saved-parts.ts`): an entry this version
  * cannot set up — a table the app did not make, or a period payable that was
  * refused — goes off where it was on, for someone who manages payments to
- * look at; an update that changes how the memberships are mapped switches
- * them off too. A member table the new version no longer names is let go,
+ * look at; an update that changes how the memberships are mapped, more than
+ * what the app is told of them, switches them off too. A member table the new version no longer names is let go,
  * unless memberships live there: then it stays, switched off.
  *
  * Memberships themselves are never deleted: an uninstall is refused while
@@ -54,6 +54,15 @@ export interface MembershipsInstallResult {
 }
 
 const hashOf = (value: unknown): string => createHash('sha256').update(canonicalJson(value)).digest('hex');
+/**
+ * What of an entry switches the memberships off when an update changes it: all but what the app is only told, for its
+ * mails and pages (the days a membership ends, pauses and changes price, and the serious-reason requests).
+ */
+const whatIsSold = (entry: unknown): unknown => {
+  const { requests: _requests, member = {}, ...rest } = (entry ?? {}) as Partial<MembershipEntry>;
+  const { endsAt: _endsAt, pausesAt: _pausesAt, priceMovesAt: _priceMovesAt, ...own } = member as Partial<MembershipEntry['member']>;
+  return { ...rest, member: own };
+};
 
 /** The word as it is kept: every table it names made real. */
 function storedEntry(entry: MembershipEntry, realId: (ref: string) => string | null): { entry: MembershipEntry } | { reason: string } {
@@ -154,7 +163,7 @@ export async function installMemberships(input: InstallMembershipsInput): Promis
     const settings = await repo.installSettings(table, stored.entry, MEMBERSHIP_WAYS_AT_INSTALL, input.at);
     keep.add(settings.id);
     // An update that maps the memberships another way: off, for someone who manages payments to look at.
-    if (earlier !== undefined && earlier.enabled && hashOf(earlier.mapping) !== hashOf(stored.entry)) {
+    if (earlier !== undefined && earlier.enabled && hashOf(whatIsSold(earlier.mapping)) !== hashOf(whatIsSold(stored.entry))) {
       if ((await repo.changeSettings(settings.id, settings.version, { enabled: false }, null, input.at)) !== null) switchedOff = true;
     }
     result.written.push(name);
