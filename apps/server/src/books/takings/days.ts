@@ -56,7 +56,7 @@ function lineText(place: AppPlace, line: string): string {
 export interface CardsSince {
   count: number;
   total: number;
-  rows: readonly { day: string; amount: number; from: string | null }[];
+  rows: readonly { key: string; day: string; amount: number; from: string | null }[];
 }
 /** The row under which what was left on all gift cards at the start is written down, and how many they were: a figure no sum counts. */
 export const CARDS = '@cards';
@@ -488,7 +488,7 @@ export function createDays(deps: DaysDeps) {
       for (const row of rows) if (!(await tables.isSample(cards.cards, row))) start.set(tables.keyOf(cards.cards, row), minorOf(row[cards.balance], scale));
     }
     const tried = await sampleCards(place, tables, since);
-    const rows: { day: string; amount: number; from: string | null }[] = [];
+    const rows: { key: string; day: string; amount: number; from: string | null }[] = [];
     for (const row of since) {
       const card = String(row[cards.card]);
       if (tried.has(card) || (await tables.isSample(cards.ledger, row))) continue;
@@ -496,7 +496,7 @@ export function createDays(deps: DaysDeps) {
       start.set(card, (start.get(card) ?? 0) - amount);
       const day = tables.dayOf(cards.ledger, cards.at, row);
       const from = cards.source === null ? '' : String(row[cards.source] ?? '').split(':')[0]!;
-      if (day !== null) rows.push({ day, amount, from: from !== '' && from !== place.appKey ? from : wayOfCard(place, row) === 'elsewhere' ? null : place.appKey });
+      if (day !== null) rows.push({ key: tables.keyOf(cards.ledger, row), day, amount, from: from !== '' && from !== place.appKey ? from : wayOfCard(place, row) === 'elsewhere' ? null : place.appKey });
     }
     const then = [...start.values()].filter((one) => one !== 0);
     return { count: then.length, total: then.reduce((sum, one) => sum + one, 0), rows };

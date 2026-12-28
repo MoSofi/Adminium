@@ -49,7 +49,8 @@ export const COUNTS: ReadonlySet<BooksWhy> = new Set<BooksWhy>(['corrections-off
 
 const sorted = (figures: PartFigures): [string, unknown][] => Object.entries(figures).sort(([a], [b]) => (a < b ? -1 : 1));
 function digestOf(row: Unseen): string {
-  const parts = (row.byHand?.parts ?? []).map((part) => [part.row, part.key, part.aspect, sorted(part.figures)]);
+  // Which days a difference on gift cards came up on is kept beside it, and says nothing new.
+  const parts = (row.why === 'cards-differ' ? [] : (row.byHand?.parts ?? [])).map((part) => [part.row, part.key, part.aspect, sorted(part.figures)]);
   return createHash('sha256').update(JSON.stringify([row.why, row.entry, row.currency, sorted(row.figures), parts])).digest('hex');
 }
 

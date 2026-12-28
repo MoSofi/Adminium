@@ -36,6 +36,36 @@ export interface CardsApp {
   doneTo: string | null;
 }
 
+/** What happened on a day to what is owed on cards and is not in the books, by the app that did it. Null: by none. */
+interface OnCards {
+  key: string | null;
+  day: string;
+  amount: number;
+}
+/**
+ * What was seen to, or is named elsewhere, takes from what differs on the day
+ * it came up: the day of its row where that is known, else the first on which
+ * so much differs that way. A month before that day has nothing to do with it.
+ */
+class CardDays {
+  readonly all: OnCards[] = [];
+  add(key: string | null, day: string, amount: number): void {
+    if (amount !== 0) this.all.push({ key, day, amount });
+  }
+  take(key: string | null, amount: number, first: string, day: string | null = null): void {
+    const byDay = new Map<string, number>();
+    if (day === null) for (const one of this.all) if (one.key === key) byDay.set(one.day, (byDay.get(one.day) ?? 0) + one.amount);
+    const found = day ?? [...byDay].filter(([, left]) => left * Math.sign(amount) >= Math.abs(amount)).map(([at]) => at).sort()[0];
+    this.add(key, found ?? first, -amount);
+  }
+  until(day: string, of: (key: string | null) => boolean = () => true): number {
+    return this.all.reduce((sum, one) => sum + (one.day <= day && of(one.key) ? one.amount : 0), 0);
+  }
+}
+/** The day such a difference came up on, in the name of its part. */
+const cardsPart = (day: string): string => `${CARDS}~${day}`;
+const dayOfPart = (key: string): string => key.slice(CARDS.length + 1);
+
 const nothing = (figures: Figures): boolean => Object.keys(tidy(figures)).length === 0;
 
 /** What is missing of one order or drawer, by reason and entry. */
@@ -54,6 +84,10 @@ class Missing {
     }
     this.found.set(at, known);
   }
+  /** What of it no entry says, on gift cards. */
+  onCards(): number[] {
+    return [...this.found.values()].flatMap((one) => (one.entry === null && onCards(one.figures) !== 0 ? [onCards(one.figures)] : []));
+  }
   into(lists: ProofLists, row: Omit<Unseen, 'why' | 'entry' | 'figures' | 'day' | 'byHand'>, owner: string | null, marks: readonly BooksSeen[]): void {
     // Two halves of an order that wait for the same reason may add up to nothing: it is missing all the same.
     for (const { why, entry, day, figures, parts } of this.found.values()) put(lists, { ...row, figures: tidy(figures) as PartFigures, why, entry, day, byHand: { owner, parts: parts.size === 0 ? null : [...parts.values()] } }, marks);
@@ -63,6 +97,8 @@ class Missing {
 /** So many lines without a day are named, the newest; and so many orders are looked through for them. */
 const UNDATED_MOST = 500;
 const UNDATED_LOOKED = 10_000;
+/** So many days back an app's own days are asked whether they name a card that was used and is not booked. */
+const LATE_DAYS = 7;
 
 /** What counts as entered by hand, by row and matter: told apart from what was before the start, which nobody entered here. */
 function handOf(marks: readonly BooksSeen[]): Map<string, BooksSeenPart> {
@@ -276,9 +312,10 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
    * What is left on the gift cards against what is owed on them in the books:
    * the start, and everything since on that one line, by every app that has a
    * part in it. A card sold, used or ended that nobody booked shows here.
-   * `rest`: what of the difference no line of the add-on's own days says.
+   * `rest`: what of the difference no line of any app's own days says, by the
+   * days it came up on.
    */
-  async function cardsProof(channel: OutsideChannel, place: AppPlace, wishes: Wishes, to: string, apps: readonly CardsApp[]): Promise<{ proof: BooksCardsProof; rest: number } | null> {
+  async function cardsProof(channel: OutsideChannel, place: AppPlace, wishes: Wishes, to: string, apps: readonly CardsApp[], open: (place: string) => Promise<AppPlace | null>, answers: BooksAnswers): Promise<{ proof: BooksCardsProof; rest: { day: string; amount: number }[] } | null> {
     const known = new Map(apps.filter((one) => one.connectionId === place.connectionId).map((one) => [one.appKey, one]));
     // Only as far as all of them were looked through: what nobody has looked at yet is no difference.
     const last = [lastOver(wishes, now()), ...[...known.values()].flatMap((one) => (one.since === null ? [] : [one.doneTo ?? '']))].sort()[0]!;
@@ -289,20 +326,62 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
       const at = daySourceOf(part.source);
       return at === null || isDead(part) ? [] : [{ ...part, day: at.day, place: at.place, on: onCards((part.figures ?? {}) as Figures) }];
     });
-    const marks = (await store.seen(channel.id)).filter((mark) => mark.connectionId === place.connectionId && mark.parts !== null);
+    const marks = (await store.seen(channel.id)).filter((mark) => mark.connectionId === place.connectionId);
     let found = await days.cardsSince(place, wishes);
     // A card may be sold between its two tables being read.
     if (found !== null && written !== null && found.total !== written.total) found = await days.cardsSince(place, wishes);
     if (found === null) return null;
     const { rows, total: start } = found;
     const sum = (some: readonly { on: number }[]): number => some.reduce((all, one) => all + one.on, 0);
-    const byHandOf = (some: readonly BooksSeen[]): number => sum(some.flatMap((mark) => mark.parts!.map((part) => ({ on: onCards(part.figures as Figures) }))));
-    const settled = byHandOf(marks.filter((mark) => mark.place === place.place && mark.rowKey === CARDS));
     const keys = [...new Set([place.appKey, ...rows.flatMap((row) => row.from ?? []), ...parts.map((part) => [...known.values()].find((one) => one.place === part.place)?.appKey ?? part.place.split('.')[0]!)])];
+    const sinceOf = (app: CardsApp | undefined): string | null => (app === undefined || app.since === null ? null : app.since > wishes.start ? app.since : wishes.start);
+
+    // Day by day what the rows say and the books do not, then what somebody saw to.
+    const line = new CardDays();
+    const eve = shiftDay(wishes.start, -1);
+    if (written !== null) line.add(null, eve, start - written.total);
+    const dayOfRow = new Map(rows.map((row) => [row.key, row.day]));
+    const byHand = new CardDays();
+    for (const key of keys) {
+      const app = known.get(key);
+      const since = sinceOf(app);
+      if (app === undefined || since === null) continue;
+      for (const row of rows) if (row.from === key && row.day >= since) line.add(key, row.day, row.amount);
+      for (const part of parts) if (part.place === app.place) line.add(key, part.day, -part.on);
+      for (const mark of marks) {
+        if (mark.place !== app.place || mark.rowKey === CARDS) continue;
+        // A row that is gone counts for no sum of its own; what is owed on cards goes without it all the same.
+        const gone = key === place.appKey && mark.parts === null && (mark.why === 'row-gone' || mark.why === 'sample') && mark.tableName === place.cards!.ledger.id && !dayOfRow.has(mark.rowKey);
+        for (const { figures } of gone ? [mark] : (mark.parts ?? [])) {
+          const on = onCards(figures as Figures);
+          if (on === 0) continue;
+          line.take(key, on, eve, mark.tableName === place.cards!.ledger.id ? (dayOfRow.get(mark.rowKey) ?? null) : null);
+          byHand.add(key, line.all.at(-1)!.day, on);
+        }
+      }
+    }
+    for (const mark of marks) if (mark.place === place.place && mark.rowKey === CARDS) for (const part of mark.parts ?? []) byHand.add(null, dayOfPart(part.key), onCards(part.figures as Figures));
+    for (const one of byHand.all) if (one.key === null) line.add(null, one.day, -one.amount);
+
+    // Another app's own days may name it: once is enough.
+    const listed = new CardDays();
+    const others = (key: string | null): boolean => key !== place.appKey;
+    const wanted = to < last ? to : last;
+    if (line.until(wanted, others) !== 0 || line.until(last, others) !== 0) {
+      for (const app of known.values()) {
+        if (app.appKey === place.appKey || sinceOf(app) === null || (line.until(wanted, (key) => key === app.appKey) === 0 && line.until(last, (key) => key === app.appKey) === 0)) continue;
+        for (const amount of await listedOf(channel, app, parts.flatMap((part) => (part.place === app.place ? (part.owner ?? []) : [])), last, answers, open)) {
+          line.take(app.appKey, amount, eve);
+          listed.add(app.appKey, line.all.at(-1)!.day, amount);
+        }
+      }
+    }
+
     const until = (day: string) => {
       const list = keys.map((key) => {
         const app = known.get(key);
-        const since = app === undefined || app.since === null ? null : app.since > wishes.start ? app.since : wishes.start;
+        const since = sinceOf(app);
+        const own = (some: string | null): boolean => some === key;
         const mine = parts.filter((part) => part.day <= day && (app === undefined ? part.place.split('.')[0] === key : part.place === app.place));
         const did = rows.filter((row) => row.from === key && row.day <= day);
         const cards = did.reduce((all, row) => all + row.amount, 0);
@@ -312,20 +391,18 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
         const waiting = sum(mine.filter((part) => part.state !== 'sent' && part.state !== 'left-out'));
         // Whoever left it out enters it, or not: that is theirs, and no fault.
         const leftOut = sum(mine.filter((part) => part.state === 'left-out' && part.code !== NOTHING));
-        const byHand = app === undefined ? 0 : byHandOf(marks.filter((mark) => mark.place === app.place && mark.rowKey !== CARDS));
-        const left = cards - booked - waiting - leftOut - byHand;
-        return { key, app: app?.appName ?? key, on: since !== null, cards, booked, waiting, leftOut, byHand, differs: since === null ? 0 : left - early, notSent: since === null ? left : early };
+        return { key, app: app?.appName ?? key, on: since !== null, cards, booked, waiting, leftOut, byHand: byHand.until(day, own), listed: listed.until(day, own), differs: since === null ? 0 : line.until(day, own), notSent: since === null ? cards - booked - waiting - leftOut : early };
       });
-      const moved = written === null ? 0 : start - written.total;
-      const differs = list.reduce((all, one) => all + one.differs, moved) - settled;
-      return { day, list, differs, rest: differs - (list.find((one) => one.key === place.appKey)?.differs ?? 0) };
+      return { day, list, differs: line.until(day), rest: line.until(day, others) };
     };
     const latest = until(last);
     const at = to < last ? until(to) : latest;
     // Put right a day later, over the end of a month: it is right by now.
     const right = at.differs === 0 || latest.differs === 0;
+    const cameUp = new Map<string, number>();
+    if (!right && latest.rest !== 0 && at.rest !== 0) for (const one of line.all) if (others(one.key) && one.day <= at.day) cameUp.set(one.day, (cameUp.get(one.day) ?? 0) + one.amount);
     return {
-      rest: right || latest.rest === 0 ? 0 : at.rest,
+      rest: [...cameUp].filter(([, amount]) => amount !== 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, amount]) => ({ day, amount })),
       proof: {
         day: at.day,
         start,
@@ -333,15 +410,33 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
         brought: rows.reduce((all, row) => all + (row.from === null && row.day <= at.day ? row.amount : 0), 0),
         left: start + rows.reduce((all, row) => all + (row.day <= at.day ? row.amount : 0), 0),
         apps: at.list.filter((one) => one.on || one.cards !== 0 || one.booked !== 0).map(({ key: _key, ...one }) => one).sort((a, b) => (a.app < b.app ? -1 : 1)),
-        byHand: settled,
+        byHand: byHand.until(at.day, (key) => key === null),
         notSent: at.list.reduce((all, one) => all + one.notSent, 0),
         differs: right ? 0 : at.differs,
       },
     };
   }
 
+  /** What the lines of an app's own days name of gift cards that no entry says: of the orders booked with one, and of the last days. */
+  async function listedOf(channel: OutsideChannel, app: CardsApp, owners: readonly string[], last: string, answers: BooksAnswers, open: (place: string) => Promise<AppPlace | null>): Promise<number[]> {
+    const place = await open(app.place);
+    if (place === null || place.takings.length === 0) return [];
+    const wishes = await wishesOf(channel, place, answers);
+    const booked = [...new Set(owners)].flatMap((owner) => orderOf(owner) ?? []);
+    const out: number[] = [];
+    for (const entry of place.takings) {
+      const rows = createRows(meta, place, entry, wishes.clock, wishes.real);
+      const late = await rows.touched({ from: shiftDay(last, -LATE_DAYS), to: last });
+      const all = [...new Set([...booked.flatMap((one) => (one.entry === entry.word.id ? [one.key] : [])), ...late])];
+      for (let at = 0; at < all.length; at += 200) {
+        for (const one of await standings(channel, place, entry, rows, wishes, await rows.families(all.slice(at, at + 200)), null, new Set())) out.push(...missingOf(one, wishes, dayAt(now(), wishes.clock), last).onCards());
+      }
+    }
+    return out;
+  }
+
   /** The rows of a time against the books. `only`: these rows alone, by their keys. `apps`: who else may have a part in the gift cards. */
-  async function proof(channel: OutsideChannel, place: AppPlace, span: Span, answers: BooksAnswers, apps: readonly CardsApp[], only?: ReadonlySet<string>): Promise<BooksProof> {
+  async function proof(channel: OutsideChannel, place: AppPlace, span: Span, answers: BooksAnswers, apps: readonly CardsApp[], open: (place: string) => Promise<AppPlace | null>, only?: ReadonlySet<string>): Promise<BooksProof> {
     const wishes = await wishesOf(channel, place, answers);
     const { clock, start } = wishes;
     const today = dayAt(now(), clock);
@@ -387,14 +482,15 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     }
     await looseOf(place, wishes, real, lists, only);
     if (place.cards?.way != null && (only === undefined || only.has(CARDS))) {
-      const found = await cardsProof(channel, place, wishes, real.to, apps);
+      const found = await cardsProof(channel, place, wishes, real.to, apps, open, answers);
       cards = found?.proof ?? null;
       const table = place.cards.cards.id;
-      if (found !== null && found.rest !== 0) {
-        const figures: PartFigures = { cards: [found.rest, 0] };
-        put(lists, { ...rowOf(place, table, CARDS, place.appName, place.currency!), figures, why: 'cards-differ', entry: null, day: found.proof.day, byHand: { owner: null, parts: [{ row: 'card', key: CARDS, aspect: 'card', figures }] } });
+      const rest = (found?.rest ?? []).reduce((sum, one) => sum + one.amount, 0);
+      if (found !== null && rest !== 0) {
+        const figures: PartFigures = { cards: [rest, 0] };
+        put(lists, { ...rowOf(place, table, CARDS, place.appName, place.currency!), figures, why: 'cards-differ', entry: null, day: found.proof.day, byHand: { owner: null, parts: found.rest.map((one) => ({ row: 'card', key: cardsPart(one.day), aspect: 'card', figures: { cards: [one.amount, 0] } })) } });
       }
-      for (const mark of marksOf(wishes, table, CARDS)) lists.seen.push(seenRow(mark));
+      for (const mark of marksOf(wishes, table, CARDS)) if (cards === null || (mark.parts ?? []).some((part) => dayOfPart(part.key) <= cards!.day)) lists.seen.push(seenRow(mark));
     }
     if (only !== undefined) return answer();
     for (const { entry, one, day, figures } of await days.notPaid(channel, place, real, answers)) put(lists, { ...rowOf(place, entry.orders.id, one.key, one.family!.order.label, one.currency), figures: figures as PartFigures, why: 'not-entered', entry: null, day });

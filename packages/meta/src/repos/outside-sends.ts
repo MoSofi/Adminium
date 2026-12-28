@@ -894,12 +894,12 @@ export function outsideSendsRepo(meta: MetaDb) {
     },
 
     /** Every part with a figure under one of these lines, of the days of one database since a day. */
-    async onLines(channelId: string, connectionId: string, currency: string, lines: readonly string[], from: string): Promise<Pick<BookedPart, 'source' | 'state' | 'code' | 'figures'>[]> {
+    async onLines(channelId: string, connectionId: string, currency: string, lines: readonly string[], from: string): Promise<Pick<BookedPart, 'source' | 'state' | 'code' | 'owner' | 'figures'>[]> {
       const text = meta.dialect === 'mysql' ? sql`cast(p.figures as char)` : sql`cast(p.figures as text)`;
       const rows = await db
         .selectFrom('adminium_outside_parts as p')
         .innerJoin('adminium_outside_sends as s', 's.id', 'p.sendId')
-        .select(['s.source', 's.state', 's.code', 'p.figures'])
+        .select(['s.source', 's.state', 's.code', 'p.owner', 'p.figures'])
         .where('s.channelId', '=', channelId)
         .where('s.kind', '=', 'takings')
         .where('s.day', '>=', from)
@@ -907,7 +907,7 @@ export function outsideSendsRepo(meta: MetaDb) {
         .where('p.connectionId', '=', connectionId)
         .where((eb) => eb.or(lines.map((line) => sql<boolean>`${text} like ${`%"${line}"%`}`)))
         .execute();
-      return rows.map((row) => ({ source: row.source, state: row.state as OutsideSendState, code: row.code, figures: readJsonOrNull<PartFigures>(row.figures) }));
+      return rows.map((row) => ({ source: row.source, state: row.state as OutsideSendState, code: row.code, owner: row.owner, figures: readJsonOrNull<PartFigures>(row.figures) }));
     },
 
     /** Whether a part of something that went, or is on its way, has a figure under this line. */

@@ -26,7 +26,7 @@ const WORD = {
     amount: 'amount',
     at: 'at',
     source: 'source_table',
-    way: { column: 'books_way', money: ['cash', 'card'], other: ['other', 'corrected', 'ended'], elsewhere: ['app', 'brought'] },
+    way: { column: 'books_way', money: ['cash', 'card', 'other'], other: ['corrected', 'ended'], elsewhere: ['app', 'brought'] },
     balances: { table: 'gift_cards', amount: 'balance' },
   },
 };
@@ -311,6 +311,103 @@ for (const [dialect, available] of LEGS) {
         await shop.close();
       }
     }, 240_000);
+  });
+
+  describe.skipIf(!available)(`what differs on gift cards, once and in its month, on ${dialect}`, () => {
+    const using = async (corrections: 'self' | 'off', run: (shop: Shop, counter: Counter) => Promise<void>): Promise<void> => {
+      const { shop, counter } = await open(dialect);
+      try {
+        await shop.answer(`one-rate:${shop.place}`, 'yes');
+        for (const place of [shop.place, counter.place]) await shop.gear(`days:${place}`, 'self');
+        await shop.gear('corrections', corrections);
+        await run(shop, counter);
+      } finally {
+        await shop.close();
+      }
+    };
+    type Line = { connectionId: string; tableName: string; rowKey: string; why: string; seen: string };
+    type App = Proved & { waiting: Line[] };
+    const spans = { march: MARCH, april: { from: '2026-04-01', to: '2026-04-30' } };
+    const month = async (shop: Shop, of: keyof typeof spans = 'march'): Promise<App[]> => {
+      const res = await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/proof?from=${spans[of].from}&to=${spans[of].to}`);
+      expect(res.statusCode, res.body).toBe(200);
+      return (res.json() as { apps: App[] }).apps;
+    };
+    const mine = async (shop: Shop, counter: Counter, of?: keyof typeof spans) => {
+      const { equal, differ, cards } = (await month(shop, of)).find((one) => one.place === counter.place)!;
+      return { equal, differ: differ.map((one) => one.why), differs: cards!.differs };
+    };
+    const seeAll = async (shop: Shop, of: keyof typeof spans = 'march'): Promise<void> => {
+      const rows = (await month(shop, of)).flatMap((one) => one.differ as unknown as Line[]).map(({ connectionId, tableName, rowKey, seen }) => ({ connectionId, tableName, rowKey, seen }));
+      const res = await shop.s.send('owner', 'POST', `/api/v1/books/company/${shop.channel.id}/seen`, { span: spans[of], rows });
+      expect(res.statusCode, res.body).toBe(200);
+    };
+    const right = { equal: true, differ: [], differs: 0 };
+    const ticket = async (shop: Shop, counter: Counter, card: number): Promise<number> => {
+      const made = await shop.put('tickets', { number: 'T1', status: 'paid', books_rate: '19', net: '8.40', tax: '1.60', total: '10.00', paid: '10.00', closed_at: '2026-03-02T12:00:00.000Z' });
+      await shop.put('till_payments', { order_id: made, method: 'gift_card', amount: '10.00', took: '10.00', paid_at: '2026-03-02T12:00:00.000Z' });
+      await counter.move(card, -10, '2026-03-02T12:00:00.000Z', 'app', 'seller:tickets');
+      return made;
+    };
+
+    it('says nothing against March for what came up in April, seen to or not', () =>
+      using('self', async (shop, counter) => {
+        const card = await counter.card();
+        await counter.move(card, 100, '2026-03-02T10:00:00.000Z', 'cash');
+        for (let day = Date.parse('2026-03-03'); day <= Date.parse('2026-04-04'); day += 86_400_000) await shop.at(`${new Date(day).toISOString().slice(0, 10)}T03:10:00Z`);
+        await counter.move(card, 40, '2026-04-03T10:00:00.000Z', null);
+        await counter.move(card, -15, '2026-04-04T10:00:00.000Z', 'app', 'seller:tickets');
+        await shop.at('2026-04-05T03:10:00Z');
+        await shop.at('2026-04-05T12:00:00Z');
+        expect([await mine(shop, counter), await mine(shop, counter, 'april')]).toEqual([right, { equal: false, differ: ['no-way', 'cards-differ'], differs: 2500 }]);
+        await seeAll(shop, 'april');
+        expect([await mine(shop, counter), await mine(shop, counter, 'april')]).toEqual([right, right]);
+        await counter.move(card, -7, '2026-04-04T11:00:00.000Z', 'app', 'seller:tickets');
+        expect([await mine(shop, counter), await mine(shop, counter, 'april')]).toEqual([right, { equal: false, differ: ['cards-differ'], differs: -700 }]);
+        await seeAll(shop, 'april');
+        // March has its own list of what was seen to: nothing.
+        expect((await month(shop)).find((one) => one.place === counter.place)!.seen).toEqual([]);
+        expect([await mine(shop, counter), await mine(shop, counter, 'april')]).toEqual([right, right]);
+      }), 240_000);
+
+    it('is right again once somebody has seen to a row that is gone', () =>
+      using('self', async (shop, counter) => {
+        const card = await counter.card();
+        const row = await counter.move(card, 50, '2026-03-02T10:00:00.000Z', 'cash');
+        await shop.at('2026-03-03T03:10:00Z');
+        await sql`delete from ${sql.table(counter.ledger)} where id = ${row}`.execute(await counter.db());
+        await sql`update ${sql.table(counter.cards)} set balance = 0 where id = ${card}`.execute(await counter.db());
+        await shop.at('2026-03-04T03:10:00Z');
+        expect(await mine(shop, counter)).toEqual({ equal: false, differ: ['row-gone'], differs: -5000 });
+        await seeAll(shop);
+        expect(await mine(shop, counter)).toEqual(right);
+      }), 240_000);
+
+    it.each(['self', 'off'] as const)('leaves to the till what the till names itself: a ticket paid with a card and voided later (corrections %s)', (corrections) =>
+      using(corrections, async (shop, counter) => {
+        const card = await counter.card();
+        await counter.move(card, 50, '2026-03-02T09:00:00.000Z', 'other');
+        const paid = await ticket(shop, counter, card);
+        await shop.at('2026-03-03T03:10:00Z');
+        // Paid another way is money that came, and no loss.
+        expect((await shop.s.send('owner', 'PUT', `/api/v1/books/company/${shop.channel.id}/lines`, { lines: [{ line: 'other', account: 'acc-cash', taxCode: null }] })).statusCode).toBe(200);
+        await shop.at('2026-03-03T04:10:00Z');
+        await shop.at('2026-03-03T05:30:00Z');
+        expect(await bookedOf(shop, counter.place, '2026-03-02')).toEqual({ cards: [5000, 0], 'm.other': 5000 });
+        await shop.at('2026-03-06T03:10:00Z');
+        await shop.set('tickets', paid, { status: 'void' });
+        await counter.move(card, 10, '2026-03-05T12:00:00.000Z', 'app', 'seller:tickets');
+        await shop.at('2026-03-06T12:00:00Z');
+        const till = async () => (await month(shop)).find((one) => one.place === shop.place)!;
+        const now = await till();
+        expect([...now.differ, ...now.waiting].map((one) => one.why)).toEqual([corrections === 'off' ? 'corrections-off' : 'next-day']);
+        expect(await mine(shop, counter)).toEqual(right);
+        if (corrections === 'off') await seeAll(shop);
+        await shop.at('2026-03-07T03:10:00Z');
+        await shop.at('2026-03-07T12:00:00Z');
+        await shop.at('2026-03-08T03:10:00Z');
+        expect([(await till()).equal, await mine(shop, counter)]).toEqual([true, right]);
+      }), 240_000);
   });
 
   describe.skipIf(!available)(`gift cards of a version that says nothing to the books, on ${dialect}`, () => {

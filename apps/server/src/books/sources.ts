@@ -171,8 +171,8 @@ export interface BooksCardsProof {
   brought: number;
   /** Left on them that evening. */
   left: number;
-  /** Each app with a part in it: what it did to the cards since, and what of that the books hold. `on`: its days go there. `notSent`: what it did while they did not. */
-  apps: readonly { app: string; on: boolean; cards: number; booked: number; waiting: number; leftOut: number; byHand: number; notSent: number; differs: number }[];
+  /** Each app with a part in it: what it did to the cards since, and what of that the books hold. `on`: its days go there. `notSent`: what it did while they did not. `listed`: what lines of its own days name already. */
+  apps: readonly { app: string; on: boolean; cards: number; booked: number; waiting: number; leftOut: number; byHand: number; listed: number; notSent: number; differs: number }[];
   /** What a person entered by hand against such a difference. */
   byHand: number;
   /** Done with cards while the days of that app did not go. */

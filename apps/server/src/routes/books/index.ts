@@ -267,7 +267,7 @@ const proofOut = z.object({
       byHand: z.number(),
       notSent: z.number(),
       differs: z.number(),
-      apps: z.array(z.object({ app: z.string(), /** Its days go to the books. */ on: z.boolean(), /** What it did to the cards since the first day, and what of that is in the books. */ cards: z.number(), booked: z.number(), waiting: z.number(), leftOut: z.number(), byHand: z.number(), notSent: z.number(), differs: z.number() })),
+      apps: z.array(z.object({ app: z.string(), /** Its days go to the books. */ on: z.boolean(), /** What it did to the cards since the first day, and what of that is in the books. */ cards: z.number(), booked: z.number(), waiting: z.number(), leftOut: z.number(), byHand: z.number(), /** What lines of its own days name already: it is said there, and not here once more. */ listed: z.number(), notSent: z.number(), differs: z.number() })),
       say: z.string(),
     })
     .nullable(),
