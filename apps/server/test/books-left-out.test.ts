@@ -7,7 +7,7 @@
  * it comes up for many days at once: an app is updated from one tax rate on an
  * order to several, with days that went, that are held and that were left out.
  */
-import { booksRepo, type OutsideSend } from '@adminium/meta';
+import { booksRepo, notificationsRepo, type OutsideSend } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { sha512Integrity } from '../src/add-ons/store.js';
@@ -24,6 +24,9 @@ const ONE = (): Record<string, unknown> => {
   manifest.books.takings = manifest.books.takings.filter((one) => one.id === 'tickets' || one.id === 'orders');
   return manifest as unknown as Record<string, unknown>;
 };
+
+/** An app that has the columns of a second rate already, and names only the first to the books. */
+const FIRST_ONLY = (): Record<string, unknown> => ({ ...SEVERAL(), books: ONE()['books'] });
 
 interface Sides {
   net: number;
@@ -193,5 +196,84 @@ for (const [dialect, available] of LEGS) {
       await night(19);
       expect((await proof()).differ.filter((one) => one.label === 'T15')).toEqual([]);
     });
+  });
+
+  describe.skipIf(!available)(`a day that was left out, when only the app's new version changes its figures, on ${dialect}`, () => {
+    it('sends nothing of it by itself, with days and corrections that go by themselves', async () => {
+      const shop = await openShop(dialect, '2026-03-02', FIRST_ONLY());
+      try {
+        const post = async (path: string, body: unknown = {}) => {
+          const res = await shop.s.send('owner', 'POST', `/api/v1${path}`, body);
+          expect(res.statusCode, res.body).toBeLessThan(300);
+        };
+        /** A stretch of a night long enough for the days of long ago to have their turn as well. */
+        const night = async (day: string) => {
+          for (let minute = 0; minute < 300; minute += 10) await shop.at(new Date(Date.parse(`${day}T03:10:00Z`) + minute * 60_000).toISOString());
+        };
+        const ticket = async (day: string, number: string, more: Record<string, string>, total: string) => {
+          const at = `${day}T12:00:00.000Z`;
+          const key = await shop.put('tickets', { number, status: 'paid', closed_at: at, net: '10.00', tax: '1.90', books_rate: '19', ...more, total, paid: total });
+          return { key, payment: await shop.put('till_payments', { order_id: key, method: 'cash', amount: total, took: total, paid_at: at }) };
+        };
+        const told = async () => (await notificationsRepo(shop.s.meta).listForUser(shop.s.ids['owner']!)).filter((one: { kind: string }) => one.kind === 'books.needs-you').length;
+        const takings = async () => {
+          const all = (await shop.sends()).filter((one) => one.kind === 'takings' && one.day >= '2026-03-03');
+          return Promise.all(all.map(async (one) => [one.source.split('~').slice(1).join(' ').replace(/ \d+$/, ''), one.state, one.code, await shop.booked(one)]));
+        };
+        for (const one of (await shop.sources.questions(shop.channel)).filter((question) => question.question.startsWith('one-rate:'))) await shop.answer(one.question, 'yes');
+        await shop.answer('deposit-tax', 'no');
+        await booksRepo(shop.s.meta).setMatch(shop.channel.id, { line: 'seller:sales.700', account: 'acc-sales', taxCode: 'tax-20', rateBp: 700 }, 'test', Date.now());
+        await shop.gear(`days:${shop.place}`, 'self');
+        await shop.gear('corrections', 'self');
+
+        // Food at 7 % and drinks at 19 % on one ticket: the books are told of the drinks alone, so no such day adds up.
+        const FOOD = { net_2: '20.00', tax_2: '1.40', rate_2: '7' };
+        const entered = await ticket('2026-03-03', 'A', FOOD, '33.30');
+        await ticket('2026-03-04', 'B', FOOD, '33.30');
+        const apart = await ticket('2026-03-05', 'C', FOOD, '33.30');
+        await ticket('2026-03-05', 'D', {}, '11.90');
+        await night('2026-03-06');
+        const held = (await shop.sends()).filter((one) => one.kind === 'takings' && one.day >= '2026-03-03');
+        expect(held.map((one) => [one.day, one.state, one.code])).toEqual(['03', '04', '05'].map((day) => [`2026-03-${day}`, 'needs-you', 'does-not-add-up']));
+
+        // One day is entered by hand, one is only held, and of the third the ticket is taken out and entered by hand.
+        await post(`/books/entries/${held[0]!.id}/leave-out`, { reason: 'Entered by hand' });
+        await post(`/books/entries/${held[2]!.id}/without`, { rows: [{ connectionId: shop.s.connectionId, tableName: shop.s.t('tickets'), rowKey: String(apart.key) }], reason: 'Entered by hand' });
+        await night('2026-03-07');
+        const DRINKS = { 'sales.1900': [1000, 190], open: [2140, 0], 'm.cash': 3330 };
+        const WHOLE = { 'sales.1900': [1000, 190], 'sales.700': [2000, 140], 'm.cash': 3330 };
+        const LEFT = [['2026-03-03 EUR', 'left-out', 'does-not-add-up', DRINKS]];
+        const APART = [['2026-03-05 EUR', 'sent', null, { 'sales.1900': [1000, 190], 'm.cash': 1190 }], ['2026-03-05 EUR tickets', 'left-out', expect.anything(), DRINKS]];
+        expect(await takings()).toEqual([...LEFT, ['2026-03-04 EUR', 'needs-you', 'does-not-add-up', DRINKS], ...APART]);
+
+        // The new version names both rates. Nobody writes to a ticket.
+        const before = await told();
+        const tarball = packageTarball({ 'manifest.json': JSON.stringify({ ...SEVERAL(), version: '1.1.0' }), 'staff/index.html': '<!doctype html><html><body></body></html>' });
+        const staged = await shop.s.app.inject({ method: 'POST', url: `/api/v1/apps/upload?expectedSha512=${encodeURIComponent(sha512Integrity(tarball))}`, headers: { cookie: shop.s.cookie['owner']!, 'content-type': 'application/octet-stream' }, payload: Buffer.from(tarball) });
+        expect(staged.statusCode, staged.body).toBe(200);
+        await post('/apps/seller/update');
+
+        // The held day goes, once. The change of the day that was left out waits for a yes, and of the ticket alone there is none.
+        const AFTER = [...LEFT, ['2026-03-03 EUR#2?', 'prepared', null, { 'sales.700': [2000, 140], open: [-2140, 0] }], ['2026-03-04 EUR', 'sent', null, WHOLE], ...APART];
+        for (const day of ['2026-03-08', '2026-03-09', '2026-03-16']) {
+          await night(day);
+          expect(await takings(), day).toEqual(AFTER);
+          // Nobody looks for it where days go by themselves, so somebody is told of it, once.
+          expect((await told()) - before, day).toBe(1);
+        }
+
+        // What is given back of that ticket later is another day's matter: it goes, and is put right, while the change still waits.
+        const refund = await shop.put('till_refunds', { payment_id: entered.payment, method: 'cash', amount: '11.90', net_1: '10.00', tax_1: '1.90', net_2: '0', tax_2: '0', made_at: '2026-03-17T12:00:00.000Z' });
+        await night('2026-03-18');
+        const BACK = ['2026-03-17 EUR', 'sent', null, { 'sales.1900': [-1000, -190], 'm.cash': -1190 }];
+        expect(await takings()).toEqual([...AFTER, BACK]);
+        await shop.set('till_refunds', refund, { amount: '5.95', net_1: '5.00', tax_1: '0.95' });
+        await night('2026-03-19');
+        await night('2026-03-20');
+        expect(await takings()).toEqual([...AFTER, BACK, ['2026-03-19 EUR', 'sent', null, { 'sales.1900': [500, 95], 'm.cash': 595 }]]);
+      } finally {
+        await shop.close();
+      }
+    }, 240_000);
   });
 }

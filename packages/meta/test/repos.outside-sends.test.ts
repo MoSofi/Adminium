@@ -673,6 +673,14 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.send(ids[1]!)).toMatchObject({ drift: null, driftAt: null, state: 'sent' });
     });
 
+    it('what changed of a day that was left out is told once, and a day that only waits is not', async () => {
+      await made('pos~2026-03-03~EUR', { kind: 'takings', as: 'prepared' });
+      const id = await made('pos~2026-03-02~EUR#2?', { kind: 'takings', as: 'prepared' });
+      expect((await repo.untold(channel.id, T0, 9)).map((one) => one.id)).toEqual([id]);
+      await repo.markTold([id], T0);
+      expect(await repo.untold(channel.id, T0, 9)).toEqual([]);
+    });
+
     it('a create without an answer is told after its time', async () => {
       const id = await made('1');
       await claimed();

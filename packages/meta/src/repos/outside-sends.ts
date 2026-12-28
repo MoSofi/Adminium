@@ -1414,13 +1414,14 @@ export function outsideSendsRepo(meta: MetaDb) {
 
     // ─── Telling ────────────────────────────────────────────────────────────
 
-    /** What a person has to know and was not told: stuck ones, drifts, creates without an answer since `slowBefore`, and those tried five times (some nine hours). */
+    /** What a person has to know and was not told: stuck ones, drifts, creates without an answer since `slowBefore`, those tried five times (some nine hours), and what changed of a day that was left out (`…?`), which goes only with a yes. */
     async untold(channelId: string, slowBefore: number, limit: number): Promise<OutsideSend[]> {
       const rows = await sends(channelId)
         .where('toldAt', 'is', null)
         .where((eb) =>
           eb.or([
             eb('state', 'in', ['needs-you', 'closed-month']),
+            eb.and([eb('state', '=', 'prepared'), eb('kind', '=', 'takings'), eb('source', 'like', '%?')]),
             eb.and([eb('state', '=', 'sent'), eb('drift', 'is not', null)]),
             eb.and([eb('state', '=', 'unsure'), eb('putAt', '<', slowBefore)]),
             eb.and([eb('state', '=', 'approved'), eb('tries', '>=', 5)]),

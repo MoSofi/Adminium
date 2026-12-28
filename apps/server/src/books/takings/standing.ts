@@ -66,6 +66,8 @@ export function orderOf(owner: string): { place: string; entry: string; key: str
 export const FIXED: ReadonlySet<string> = new Set(['approved', 'looking', 'putting', 'unsure', 'sent', 'left-out']);
 export const CLOSED: ReadonlySet<string> = new Set(['approved', 'looking', 'putting', 'unsure', 'sent']);
 type Where = Pick<BookedPart, 'state' | 'code' | 'source'>;
+/** Whether it still changes with the rows. What changed of a day that was left out takes in that day's matters only, so another change does not wait for it. */
+const takesIn = (part: Where): boolean => !FIXED.has(part.state) && daySourceOf(part.source)?.asks !== true;
 export const isTrial = (part: Pick<Where, 'state' | 'code'>): boolean => part.state === 'left-out' && part.code === ONLY_TRIED;
 const isGone = (part: Pick<Where, 'state' | 'code'>): boolean => part.state === 'left-out' && part.code === 'gone';
 export const isDead = (part: Pick<Where, 'state' | 'code'>): boolean => isTrial(part) || isGone(part);
@@ -277,7 +279,7 @@ export function createStandings(meta: MetaDb) {
         ...one,
         byHand,
         apart: others.some(({ part }) => isApart(part)),
-        waits: others.some(({ part }) => !FIXED.has(part.state)),
+        waits: others.some(({ part }) => takesIn(part)),
         noSale: others.filter(({ part }) => isTrial(part)).map(({ part }) => part),
         others: [...new Set(moved.flatMap(({ part }) => (part.owner === null ? [] : [part.owner])))],
         state: {
@@ -348,7 +350,7 @@ export function createStandings(meta: MetaDb) {
           own: mine.filter((part) => part.sendId === id).map((part) => ({ row: kind, key, aspect: part.aspect })),
           noted: notes.has(key),
           ...(wrong === undefined ? {} : { wrong }),
-          waits: others.some((part) => !FIXED.has(part.state)),
+          waits: others.some(takesIn),
         });
       }
     }

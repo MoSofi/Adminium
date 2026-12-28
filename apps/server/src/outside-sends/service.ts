@@ -889,7 +889,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     }
     const untold = await repo.untold(id, now() - times.slowMs, 500);
     for (const [what, sends] of [
-      ['needs-you', untold.filter((send) => send.state === 'needs-you' || send.state === 'closed-month')],
+      ['needs-you', untold.filter((send) => send.state === 'needs-you' || send.state === 'closed-month' || send.state === 'prepared')],
       ['no-answer', untold.filter((send) => send.state === 'unsure' || send.state === 'approved')],
       ['changed', untold.filter((send) => send.state === 'sent')],
     ] as const) {
