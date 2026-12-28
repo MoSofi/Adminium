@@ -117,7 +117,7 @@ for (const [dialect, reachable] of LEGS) {
     };
 
     const pick = (ref: string, key: string) => ({ connectionId: s.connectionId, table: s.t(ref), key });
-    const texts = (manager?: WholeServer['manager']) => createMaybeRemoved({ meta: s.meta, manager: manager ?? s.manager });
+    const texts = (manager?: WholeServer['manager']) => createMaybeRemoved({ meta: s.meta, manager: manager ?? s.manager, letGo: {}, enqueue: () => Promise.resolve() });
     const place = (personKey: string) => holdsRepo(s.meta).place({ connectionId: s.connectionId, personTable: s.t('contacts'), personKey, appKey: 'gym', reason: 'A dispute', placedBy: s.ids['owner']! });
     /** The manager, with something done first at the n-th transaction, or before the database is handed over. */
     const meddled = (on: { data?: () => Promise<void>; write?: (n: number) => Promise<void> }) => {
