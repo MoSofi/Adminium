@@ -184,7 +184,7 @@ export const shapeBooksSchema = z
         /** The one rate of the invoice, in percent; or its lines, each with its own. */
         rate: refSchema.optional(),
         lines: z.object({ part: refSchema, net: refSchema, tax: refSchema, rate: refSchema, exempt: refSchema.optional() }).strict().optional(),
-        /** Why there is no tax: reverse charge, exempt. */
+        /** Why there is no tax: reverse charge, exempt, or a rate of 0 % by law (`solar-zero-rate`), which is booked as a sale at 0 %. */
         note: refSchema.optional(),
       })
       .strict(),

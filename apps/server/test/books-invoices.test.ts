@@ -137,6 +137,21 @@ for (const [dialect, available] of LEGS) {
       expect(await shop.sources.changedHere!(shop.channel, sent!)).toBe(false);
       expect((await went()).filter(([, , , , state]) => state !== 'sent').map((one) => [one[1], one[5]])).toEqual([['A-5', 'does-not-add-up'], ['R-1', expect.any(String)], [expect.any(String), 'test-payment']]);
     });
+
+    it('books a rate of 0 % by law as a sale at 0 %, said for the whole invoice or for one line, and its credit note too', async () => {
+      const free = { exempt_reason: 'exempt' };
+      const solar = await bill('Z-1', '2026-03-03', [['1000.00', '0.00', '0']], { tax_note: 'solar-zero-rate' });
+      const mixed = await bill('Z-2', '2026-03-03', [['500.00', '0.00', '0', { exempt_reason: 'solar-zero-rate' }], ['40.00', '0.00', '0', free], ['100.00', '19.00', '19']]);
+      const exempt = await bill('Z-3', '2026-03-03', [['60.00', '0.00', '0']], { tax_note: 'exempt' });
+      const credit = await shop.put('bill_credits', { document_id: solar, number: 'GZ-1', issued_on: '2026-03-03', amount: '250.00' });
+      const lines = async (kind: string, key: number) => (await document(kind, `${shop.place}~${String(key)}`)).lines.map((one) => [one.line, one.text, one.net, one.tax]);
+      expect(await lines('invoice', solar)).toEqual([['biller:sales.0', 'Biller: sales 0%', 100000, 0]]);
+      expect(await lines('invoice', mixed)).toEqual([['biller:exempt', 'Biller: exempt', 4000, 0], ['biller:sales.0', 'Biller: sales 0%', 50000, 0], ['biller:sales.1900', 'Biller: sales 19%', 10000, 1900]]);
+      expect(await lines('invoice', exempt)).toEqual([['biller:exempt', 'Biller: exempt', 6000, 0]]);
+      expect(await lines('credit', credit)).toEqual([['biller:sales.0', 'Biller: sales 0%', 25000, 0]]);
+      // The line can be matched, at its rate, apart from what is exempt.
+      expect((await shop.sources.lines(shop.channel)).filter((one) => one.rateBp === 0).map((one) => [one.line, one.words.key])).toEqual(expect.arrayContaining([['biller:sales.0', 'sales'], ['biller:exempt', 'exempt'], ['biller:reverse-charge', 'reverse-charge']]));
+    });
   });
 }
 

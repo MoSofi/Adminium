@@ -260,7 +260,8 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     /** The check that does not hold. */
     wrong: string | null;
   }
-  const without = (note: string): string => (/reverse/i.test(note) ? 'reverse-charge' : 'exempt');
+  /** The line of a sale without tax. A rate of 0 % that the law names (`solar-zero-rate`) is a rate and no exemption: a sale at 0 %. */
+  const without = (note: string): string => (/reverse/i.test(note) ? 'reverse-charge' : /zero-rate/i.test(note) ? 'sales.0' : 'exempt');
   const words = (line: string): string => (line.startsWith('sales.') ? `sales ${String(Number(line.slice(6)) / 100)}%` : line.replace('-', ' '));
 
   async function read(place: AppPlace, entry: InvoicesEntry, doc: Row): Promise<Said | null> {
