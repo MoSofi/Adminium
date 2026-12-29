@@ -168278,6 +168278,9 @@
                                 "unanswered": {
                                   "type": "boolean"
                                 },
+                                "unsent": {
+                                  "type": "boolean"
+                                },
                                 "createdAt": {
                                   "type": "number"
                                 },
@@ -168483,6 +168486,9 @@
                               ]
                             },
                             "unanswered": {
+                              "type": "boolean"
+                            },
+                            "unsent": {
                               "type": "boolean"
                             },
                             "createdAt": {
@@ -172203,6 +172209,9 @@
                                       "unanswered": {
                                         "type": "boolean"
                                       },
+                                      "unsent": {
+                                        "type": "boolean"
+                                      },
                                       "byHand": {
                                         "type": "string"
                                       },
@@ -173281,6 +173290,9 @@
                                           ]
                                         },
                                         "unanswered": {
+                                          "type": "boolean"
+                                        },
+                                        "unsent": {
                                           "type": "boolean"
                                         },
                                         "createdAt": {
