@@ -85,6 +85,8 @@ describe('SiteView for a visitor', () => {
     expect(html).toContain('<h3 class="site-group-title">Pizza</h3>');
     expect(html.indexOf('Margherita')).toBeLessThan(html.indexOf('Diavola'));
     expect(html).toContain('€9.00');
+    // An amount never breaks over two lines: half a price reads as another price.
+    expect(html).toMatch(/<span class="site-field[^"]* site-money">€9\.00/);
     const dish = draw({ page: 'dish' });
     expect(dish).toContain('<span class="site-field">Margherita</span>');
     const empty = draw({ slots: { ...slots, rows: () => [] } });

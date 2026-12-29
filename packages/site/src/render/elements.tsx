@@ -174,7 +174,7 @@ function Field({ node, ctx }: { node: SiteElementOf<'field'>; ctx: Ctx }) {
     case 'picture':
       return ctx.entry === null ? null : <span {...props}>{slots.rowPicture?.(ctx.entry, ctx.row, node.column, '') ?? null}</span>;
     case 'money':
-      return <span {...props}>{slots.money?.(value, undefined) ?? String(value)}</span>;
+      return <span {...props} className={`${props.className} site-money`}>{slots.money?.(value, undefined) ?? String(value)}</span>;
     case 'date':
       return <span {...props}>{slots.date?.(value) ?? String(value)}</span>;
     default:

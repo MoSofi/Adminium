@@ -296,6 +296,8 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 .site-prices dl { margin: 0; display: flex; flex-direction: column; }
 .site-price { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1.5rem; padding-block: 0.85rem; border-block-start: 1px solid var(--site-border); }
 .site-price-value { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* An amount stays on one line: half a price reads as another price. */
+.site-money, .site-price-value { white-space: nowrap; }
 .site-price dt { font-weight: 600; }
 .site-price dd { margin: 0; }
 .site-price-note { grid-column: 1 / -1; color: var(--site-fg-muted); }

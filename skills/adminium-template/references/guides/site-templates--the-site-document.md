@@ -30,6 +30,20 @@ description and its sections), its theme, and its words.
   (`pointer`: `far`, `near`, `tilt`) and as the page scrolls (`scroll`: `drift`, `grow`, `turn`,
   `aside`). `ticker` lets a stack's children run past in one line, and it stops under the pointer.
   Someone whose device asks for less motion sees none of it.
+- **A picture can be a film.** Put the frames of a short film side by side in one picture, every frame of
+  the shape the picture's `ratio` has, and say so with `film: { "columns": 6, "count": 30 }` (at most 12
+  columns and 72 frames). The first frame stands until a motion called `play` runs it: under the pointer
+  (`hover`), with the pointer from side to side (`pointer`), with the page (`scroll`) or by itself
+  (`idle`). With `spill: true` each frame is twice as wide as the picture's place and lies over its
+  neighbours, for a thing that is narrow from the side and wide from the front.
+  A longer or larger film lies on several pictures: `sheets: ["turn-2", "turn-3"]` names the ones after
+  the first (11 at most, 144 frames in all). Every sheet is the same size and holds the same number of
+  frames; the last may hold fewer. The page glides from frame to frame, so 24 to 36 frames are enough
+  for a small turn and about 60 for one that fills the window.
+- **A section can wait.** `scroll: hold` keeps a section in the window while about two and a half
+  windows' height goes by. A film in it with `scroll: play` runs over that time, and a stack in it with
+  `scroll: steps` shows its children, five at most, one after another in the same place. Where the
+  browser can't, and for someone who asks for less motion, the parts stand one below the other.
 - **Something can stand before the words.** A picture with `layer: front` lies over its section or
   stack, and clicks go through it. A header section with `layer: front` lies over the first section
   of a page.
