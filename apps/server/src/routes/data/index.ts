@@ -50,6 +50,7 @@ import { isPrivilegeRefusal, privilegeRefusal, privilegesOf, writeRefused } from
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { applyDerivedFields } from '../../crud/derive.js';
 import { applyMeasureMask, fetchMeasureValues } from '../../crud/measures.js';
+import { gives } from '../../crud/left-out.js';
 import { runList } from '../../crud/list.js';
 import { keepReadsWhileSaving } from '../../crud/one-save.js';
 import { historyPermission, historyRefused } from '../../rbac/row-history.js';
@@ -67,7 +68,7 @@ import {
 import { canReadPii, codeColumnsOf, maskRow, piiCheckFor, renewingCodeColumnsOf, type Row } from '../../crud/mask.js';
 import { staffInstants } from '../../crud/instants.js';
 import { renewedBy, renewForUndo, withRenewRetry } from '../../crud/code-renew.js';
-import { assertMovedFrom, assertWithinCreateLimit, assertWithinLimit, changesRow, createLimitOf, movedFromSeen, updateLimitOf, type UpdateLimit } from '../../rbac/update-limits.js';
+import { assertMovedFrom, assertNoneLeftOut, assertWithinCreateLimit, assertWithinLimit, changesRow, createLimitOf, movedFromSeen, updateLimitOf, type UpdateLimit } from '../../rbac/update-limits.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { permissionSetAllows } from '../../rbac/resolver.js';
 import { readableImage, readsHidden, readViewOf, refuseHiddenIn } from '../../crud/read-view.js';
@@ -742,13 +743,18 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     /**
      * Refuse a NEW row the caller's create on its table may not make
      * (`creatable`, rbac/update-limits.ts): judged on what was sent, the state
-     * column at its first state and empty values being no choice of theirs.
+     * column at its first state and empty values being no choice of theirs —
+     * and, on the whole row, on a limited column left out, which would take
+     * its default. `also`: what the row is given beside `values`. A quote
+     * (`dry`) keeps nothing, and a form asks its price before every choice is
+     * made: what is left out is asked for by the save alone.
      */
-    async function assertCreatable(request: FastifyRequest, connectionId: string, table: ResolvedTable, values: Row): Promise<void> {
+    async function assertCreatable(request: FastifyRequest, connectionId: string, table: ResolvedTable, values: Row, also: readonly string[] = [], mode: 'save' | 'dry' = 'save'): Promise<void> {
       const limit = createLimitOf(await app.rbac.resolve(request), connectionId, table.id);
       if (limit === null) return;
       const states = table.table?.states;
       assertWithinCreateLimit(limit, table.id, values, states === undefined ? undefined : { column: states.column, state: states.initial });
+      if (mode === 'save') assertNoneLeftOut(limit, table, (column) => gives(values)(column) || also.includes(column));
     }
 
     /**
@@ -1107,6 +1113,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       fresh = false,
       /** What that new record itself was sent: a row under it may be its owner's. */
       parentValues?: Row,
+      mode: 'save' | 'dry' = 'save',
     ): Promise<RequestedChildren[]> {
       if (raw === undefined) return [];
       const out: RequestedChildren[] = [];
@@ -1121,7 +1128,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const { child } = resolution;
         const id = child.child.id;
         // A row the form adds (no key) is a create of the child table, held to that create's limit.
-        for (const row of rows) if (row.key === undefined || fresh) await assertCreatable(request, ctx.connectionId, child.child, row.values);
+        for (const row of rows) if (row.key === undefined || fresh) await assertCreatable(request, ctx.connectionId, child.child, row.values, [], mode);
         // …and names only rows and people its writer may: its link to this parent is the parent's own, never sent.
         // Whose the parent is, is asked where the link is known: here for a parent this save makes, and with the link below for one already there.
         for (const row of rows) if (row.key === undefined || fresh) await judgeWrite(ctx, id, allowlistChild(ctx, child, row.values), null, fresh ? { parentValues: parentValues ?? {} } : { parentLater: true });
@@ -1552,7 +1559,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             relations.set(relationId, grandchild);
             for (const [j, grandRow] of rows.entries()) {
               // A row two levels down is a new row of its own table: held to that table's create, and to whom and what it may name.
-              await assertCreatable(request, ctx.connectionId, grandchild.child, grandRow.values);
+              await assertCreatable(request, ctx.connectionId, grandchild.child, grandRow.values, [], mode);
               await judgeWrite(ctx, grandchild.child.id, allowlistChild(ctx, grandchild, grandRow.values), null, { parentValues: allowlistChild(ctx, child, row.values) });
               below.push({
                 name: relationId,
@@ -3306,7 +3313,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           throw new ValidationFailedError('Only the details a new person is made with may be filled.', { fields: Object.fromEntries(refusedFill.map((column) => [column, { code: 'not-fillable' }])) });
         }
         const fill = Object.keys(asked).length === 0 ? {} : allowlistValues(ctx, asked);
-        await assertCreatable(request, ctx.connectionId, ctx.table, fill);
+        // (Asked alike for an address on file and a new one: the address itself is given.)
+        await assertCreatable(request, ctx.connectionId, ctx.table, fill, [email]);
         await judgeWrite(ctx, ctx.table.id, fill, null);
         const context = requestWriteContext(request, 'dashboard');
         const rights = privilegesOf(await manager.tablePrivilegesById(ctx.connectionId), ctx.table.id);
@@ -3886,8 +3894,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const values = allowlistValues(ctx, request.body.values);
         await assertFileColumns(ctx, values);
         // What the caller chose for the new row, before a rule or the retry key adds to it; each value of a repeat too.
-        await assertCreatable(request, ctx.connectionId, ctx.table, values);
-        for (const value of request.body.repeat?.values ?? []) await assertCreatable(request, ctx.connectionId, ctx.table, { [request.body.repeat!.column]: value });
+        // (Each is the whole row with its own value: a column left out is judged on that, and the repeated one is not.)
+        await assertCreatable(request, ctx.connectionId, ctx.table, values, request.body.repeat === undefined ? [] : [request.body.repeat.column]);
+        for (const value of request.body.repeat?.values ?? []) await assertCreatable(request, ctx.connectionId, ctx.table, { ...values, [request.body.repeat!.column]: value });
         // …and names only rows and people the caller may: before anything is copied from a row a link points at.
         await judgeWrite(ctx, ctx.table.id, values, null);
         for (const value of request.body.repeat?.values ?? []) {
@@ -4234,7 +4243,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         if (request.body.expect !== undefined) throw quoteChecksNoPrice();
         const values = allowlistValues(ctx, request.body.values);
         await assertFileColumns(ctx, values);
-        await assertCreatable(request, ctx.connectionId, ctx.table, values);
+        await assertCreatable(request, ctx.connectionId, ctx.table, values, [], 'dry');
         // A quote copies from the rows it names as a save would: judged first, as a save is.
         await judgeWrite(ctx, ctx.table.id, values, null);
         const context = requestWriteContext(request, 'dashboard');
@@ -4244,7 +4253,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           if (writes.leave === undefined) throw new RuleNotBuiltError(ctx.table.id, 'leave');
           return { data: null, children: {}, leave: await writes.leave.quote(ctx.target, context, leaveRule, values, request.body.changing === undefined ? undefined : { changing: String(request.body.changing) }) };
         }
-        const children = await requestedChildren(request, ctx, context, sentChildren, true, values);
+        const children = await requestedChildren(request, ctx, context, sentChildren, true, values, 'dry');
         const tree = await staffTree(request, ctx, context, values, [], children, sentChildren ?? {}, 'dry');
         const shown: Record<string, { data: Row; children?: Record<string, { data: Row }[]> }[]> = {};
         const byPlace = new Map<string, { data: Row; children?: Record<string, { data: Row }[]> }>();
@@ -4319,7 +4328,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         assertMovedFrom(limit, ctx.table.id, before, values);
         await judgeWrite(ctx, ctx.table.id, values, before);
         const context = requestWriteContext(request, 'dashboard');
-        const children = await requestedChildren(request, ctx, context, sentChildren);
+        const children = await requestedChildren(request, ctx, context, sentChildren, false, undefined, 'dry');
         if (Object.values(sentChildren ?? {}).some((rows) => rows.some((row) => Object.keys(row.children ?? {}).length > 0))) {
           throw new ValidationFailedError('Rows below a child row are written with a new record only.', { code: 'not-allowed' });
         }

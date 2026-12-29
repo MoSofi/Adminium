@@ -45,6 +45,7 @@ import { addOnPagePermission, mayOpenAddOnPage } from '../../add-ons/page-gate.j
 import { resolveTableRef, storedTableRef, type TableRefIndex } from '../../apps/table-ref.js';
 import { tableOfReal } from '../../installs/table-id.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
+import { leftOutChoices } from '../../crud/left-out.js';
 import { readViewFor } from '../../crud/read-view.js';
 import { NotFoundError } from '../../errors.js';
 import { speaksForSources } from '../../lead-sources/state.js';
@@ -237,11 +238,13 @@ async function formsHosts(
       const links = new Set(view.model.relations.filter((relation) => relation.through === null && relation.from.tableId === table.id && relation.from.columns.length === 1).map((relation) => relation.from.columns[0]!));
       // A box for texts is drawn by the forms door itself: no question fills its column.
       const boxes = opened.textConsent.filter((box) => opened.writable.includes(box.column));
+      // A limited column whose default is none of its values: an answer without it is refused, so a question must fill it.
+      const choices = new Set(leftOutChoices(opened.writableValues, table, (column) => opened.defaults[column] !== undefined || opened.decided.includes(column)).map((one) => one.column));
       const columns = opened.writable.filter((column) => !boxes.some((box) => box.column === column)).flatMap((column) => {
         const resolved = table.columns.get(column);
         const facts = table.table.columns.find((candidate) => candidate.name === column);
         if (resolved === undefined || facts === undefined) return [];
-        const required = opened.requires.includes(column) || (!resolved.nullable && (facts.default ?? null) === null && opened.defaults[column] === undefined && !opened.decided.includes(column));
+        const required = opened.requires.includes(column) || choices.has(column) || (!resolved.nullable && (facts.default ?? null) === null && opened.defaults[column] === undefined && !opened.decided.includes(column));
         const values = facts.enumRef === null ? undefined : view.model.enums.find((one) => one.id === facts.enumRef)?.values;
         return [
           {

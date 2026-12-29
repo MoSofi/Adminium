@@ -96,6 +96,8 @@ function crm(): Record<string, unknown> {
             { ref: 'contact_id', type: 'fk', references: 'contacts', nullable: true },
             text('phone', 32, { nullable: true }),
             { ref: 'may_text', type: 'bool', default: false },
+            // Its default is none of the values the entry takes: only the desk writes it.
+            { ref: 'came_by', type: 'enum', enum: ['desk', 'web', 'show'], default: 'desk' },
           ],
         },
         { ref: 'secrets', columns: [pk, text('note', 200)] },
@@ -112,7 +114,8 @@ function crm(): Record<string, unknown> {
         methods: ['POST'],
         key: 'forms',
         // A link column the entry opens (an invitation fills it): the door never fills it from a question.
-        writable: ['person', 'email', 'message', 'form_name', 'contact_id', 'phone', 'may_text'],
+        writable: ['person', 'email', 'message', 'form_name', 'contact_id', 'phone', 'may_text', 'came_by'],
+        writableValues: { came_by: ['web', 'show'] },
         defaults: { state: 'open', source: 'form' },
         anonymous: { plainText: ['person'] },
         // The app's own unticked box for texts: the door draws it under a form that fills the number.
@@ -165,6 +168,15 @@ const TEXTING: FormDefinitionInput = {
   questions: [
     { id: 'qname', kind: 'short', role: 'name', required: true, label: en('Your name') },
     { id: 'qphone', kind: 'short', label: en('Your mobile') },
+  ],
+};
+
+/** The showroom form asking how the visitor came, only of somebody who wants to see the booths; the question may be left blank. */
+const ASKS_HOW: FormDefinitionInput = {
+  ...SHOWROOM,
+  questions: [
+    ...SHOWROOM.questions,
+    { id: 'qhow', kind: 'one', label: en('Where did you hear of us?'), choices: [{ id: 'web', label: en('Your website') }, { id: 'show', label: en('A trade show') }], showIf: { question: 'qsee', includes: 'booths' } },
   ],
 };
 
@@ -275,6 +287,7 @@ describe.each(LEGS)('the answer door — %s', (dialect, available) => {
     await insertForm('frm_blank', 'blank-email', { becomes: { table: enquiriesId, map: { qname: 'person', qemail: 'email' } } }, BLANK_EMAIL);
     await insertForm('frm_typed', 'typed-address', { becomes: { table: enquiriesId, map: { qname: 'person', qaddr: 'email' } } }, TYPED_ADDRESS);
     await insertForm('frm_texting', 'texting', { becomes: { table: enquiriesId, map: { qname: 'person', qphone: 'phone' } } }, TEXTING);
+    await insertForm('frm_how', 'asks-how', { becomes: { table: enquiriesId, map: { qname: 'person', qemail: 'email', qhow: 'came_by' } } }, ASKS_HOW);
     await insertForm('frm_box_mapped', 'box-mapped', { becomes: { table: enquiriesId, map: { qname: 'person', qphone: 'may_text' } } }, TEXTING);
 
     const settings = settingsRepo(h.meta);
@@ -347,7 +360,8 @@ describe.each(LEGS)('the answer door — %s', (dialect, available) => {
     const made = (await h.rows(`SELECT * FROM ${enquiries}`)) as Doc[];
     expect(made).toHaveLength(1);
     const { id: _id, phone: _phone, may_text: _box, ...row } = made[0]!;
-    expect(row).toEqual({ person: 'Marta Kovac', email: 'Marta@Cobalt.example', message: 'Two booths, please.', state: 'open', source: 'form', form_name: 'Showroom form', claimed_by_id: null, contact_id: null });
+    // (No question asks how they came: this form, published before such a limit was kept, goes on with the default.)
+    expect(row).toEqual({ came_by: 'desk', person: 'Marta Kovac', email: 'Marta@Cobalt.example', message: 'Two booths, please.', state: 'open', source: 'form', form_name: 'Showroom form', claimed_by_id: null, contact_id: null });
     // The contact with the same address is not touched.
     expect(await h.rows(`SELECT * FROM ${t('contacts')}`)).toEqual(before);
     // The answer, beside it: the row it became, and no network address (nothing was ticked).
@@ -706,6 +720,26 @@ describe.each(LEGS)('the answer door — %s', (dialect, available) => {
     // A box ticked for a class the page never drew counts for nothing.
     await send('texting', { qname: 'Mara Offers', qphone: '+4915123456783' }, { texts: ['marketing'] });
     expect(await asked('+4915123456783')).toMatchObject({ send: false, reason: 'no-consent' });
+  });
+
+  it.skipIf(!available)('a limited column is asked of a visitor who was shown its question; a form that never asked goes on with the default', async () => {
+    const how = async (person: string) => (await h.rows(`SELECT came_by FROM ${enquiries} WHERE person = '${person}'`)).map((row) => row['came_by']);
+    // As 0.4.24 stored it: no question for the column, and nothing said about it.
+    const old = await send('blank-email', { qname: 'Old Form' });
+    expect(old.json(), old.body).toEqual({ state: 'sent', ending: 'sent' });
+    expect(await how('Old Form')).toEqual(['desk']);
+    // Shown and left blank: said at the question, and nothing is made.
+    const blank = await send('asks-how', { qname: 'Blank How', qemail: 'how@cobalt.example', qsee: ['booths'] });
+    expect(blank.statusCode, blank.body).toBe(400);
+    expect(blank.json()).toEqual({ state: 'refused', errors: { qhow: 'required' } });
+    expect(await how('Blank How')).toEqual([]);
+    const told = await send('asks-how', { qname: 'Told How', qemail: 'how@cobalt.example', qsee: ['booths'], qhow: 'show' });
+    expect(told.json(), told.body).toEqual({ state: 'sent', ending: 'sent' });
+    expect(await how('Told How')).toEqual(['show']);
+    // Not shown: nothing the visitor could answer.
+    const unseen = await send('asks-how', { qname: 'Unseen How', qemail: 'how@cobalt.example', qsee: ['seating'] });
+    expect(unseen.json(), unseen.body).toEqual({ state: 'sent', ending: 'sent' });
+    expect(await how('Unseen How')).toEqual(['desk']);
   });
 
   it.skipIf(!available)('a form whose map fills the box\'s column itself serves nothing: only the visitor ticks it', async () => {

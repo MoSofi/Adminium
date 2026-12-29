@@ -34,8 +34,10 @@
  */
 import type { RolePermission, TableActions, UpdateLimit } from '@adminium/meta';
 
+import type { ResolvedTable } from '../crud/identifiers.js';
+import { leftOutChoice } from '../crud/left-out.js';
 import { sameValue as sameWrittenValue } from '../crud/write-values.js';
-import { ForbiddenError } from '../errors.js';
+import { ForbiddenError, ValidationFailedError } from '../errors.js';
 import { grantApplies, isGranted } from './permissions.js';
 
 export type { UpdateLimit };
@@ -135,6 +137,8 @@ export function updateLimitOf(
  * worth its price. Judged on what the caller sent for a NEW row — the create,
  * each value of a `repeat`, a child row a form adds, an import's new row —
  * where an empty value and the state column at its first state are no choice.
+ * A column whose values are limited and that is left out is judged too, as if
+ * its default had been sent ({@link assertNoneLeftOut}).
  */
 export function createLimitOfRow(row: RolePermission): UpdateLimit | null {
   if (row.resourceKind !== 'table') return null;
@@ -175,12 +179,35 @@ export function assertWithinCreateLimit(
 }
 
 /**
+ * Refuse a new row that leaves out a column whose values the role is limited
+ * to, where the default it would then hold is none of them: 422 naming the
+ * column, so a form says there that a choice is needed. Judged on the whole
+ * new row (`sent`), never on a part of it.
+ */
+export function assertNoneLeftOut(limit: UpdateLimit | null, table: Pick<ResolvedTable, 'id' | 'table'>, sent: (column: string) => boolean): void {
+  if (limit === null) return;
+  const left = leftOutChoice(limit.writableValues, table, sent);
+  if (left === null) return;
+  throw new ValidationFailedError(`Choose ${left.column}: ${leftOutWords(left)}.`, {
+    fields: { [left.column]: { code: 'choice-needed' } },
+    table: table.id,
+    column: left.column,
+    reason: 'create-limit',
+    writableValues: limit.writableValues![left.column],
+  });
+}
+
+const leftOutWords = (left: { value: unknown }): string => `left out, it would be ${left.value === null ? 'what the database gives it' : JSON.stringify(left.value)}, which your role may not give a new row on this table`;
+
+/**
  * An import brings new rows: every column it maps is held to the create
  * limit, and one whose values are limited is not brought in at all (each
- * file row would be a choice the role may not make).
+ * file row would be a choice the role may not make). Every row then takes
+ * that column's default, so a default the role may not give refuses the file.
  */
-export function assertImportCreatable(limit: UpdateLimit | null, table: string, mapping: readonly { to: string | null }[]): void {
+export function assertImportCreatable(limit: UpdateLimit | null, of: Pick<ResolvedTable, 'id' | 'table'>, mapping: readonly { to: string | null }[]): void {
   if (limit === null) return;
+  const table = of.id;
   const writable = new Set(limit.writable);
   for (const entry of mapping) {
     if (entry.to === null) continue;
@@ -192,6 +219,15 @@ export function assertImportCreatable(limit: UpdateLimit | null, table: string, 
         writable: limit.writable,
       });
     }
+  }
+  const left = leftOutChoice(limit.writableValues, of, () => false);
+  if (left !== null) {
+    throw new ForbiddenError(`A choice of ${left.column} is needed, which an import cannot make for your role: ${leftOutWords(left)}. Nothing is imported.`, 'COLUMN_FORBIDDEN', {
+      table,
+      column: left.column,
+      reason: 'create-limit',
+      writableValues: limit.writableValues![left.column],
+    });
   }
 }
 

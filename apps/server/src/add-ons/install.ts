@@ -202,6 +202,7 @@ export function parseAddOnDocument(
   const result = validateManifest(document, {
     // Every host this check knows: the ones being attached, and the dashboard.
     knownAppKeys: [DASHBOARD_HOST, ...hosts.map((host) => host.key)],
+    incoming: unbuiltWords !== 'installed',
     ...(hostTables === undefined ? {} : { hostTables }),
   });
   if (!result.ok) {

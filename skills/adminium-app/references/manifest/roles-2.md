@@ -35,9 +35,30 @@ values. The names are the ones [public access](https://docs.adminium.dev/referen
 | `writableFrom` | no | `{ "<column>": [1–32 values] }`: the update reaches a row only while that column of the row holds one of these values. Any column of the table, in `writable` or not. Needs `writable`, and `minAdminiumVersion` 0.3.19 or later. |
 | `readable` | no | The only columns the role's read of the table shows, 1–200, each once. The key is always read; a link to another row is read only when it is listed, as any column (0.3.35; before, every link was read). Needs the role's `table:@<ref>:read`. |
 | `creatable` | no | The only columns a new row the role creates may be given; the rest take their defaults or what Adminium decides. Needs the role's `table:@<ref>:create`. |
-| `creatableValues` | no | For a column in `creatable`, the only values a new row may be given (1–32). Needs `creatable`. |
+| `creatableValues` | no | For a column in `creatable`, the only values a new row may be given (1–32). Needs `creatable`. A column left out is judged as if its default had been sent (0.4.27): see below. |
 
 A limit names `writable`, `readable`, `creatable`, or any of them.
+
+**A limited column that is left out** (Adminium 0.4.27 and later). A new row that leaves out a
+column of `creatableValues` takes that column's default, so the default is judged as if it had been
+sent. When it is not one of the values, the save is refused `422` `VALIDATION_FAILED`, with
+`details.fields.<column>.code` `choice-needed`, and the form says so at the field. A column with no
+default stays empty and passes, and so does the state column at its table's first state. An import
+cannot make the choice, so a role that may not give the default cannot import into the table
+(`403` `COLUMN_FORBIDDEN`), and a button that makes such a row is not offered unless its `set` or
+its `form` names the column. A public entry's `writableValues` are judged the same way on a create.
+A dry run (a price asked for before every choice is made) is answered with the default, on both sides;
+only the save asks for the choice. A value that is sent is judged in a dry run as in a save.
+A form's answer is refused only when a question the visitor was shown fills the column and was left
+blank. A form that has no question for it goes on with the default, and its builder says that a
+question is missing.
+
+A column whose value Adminium works out (`copy`, `default`, `sequence`, `format`, `code`,
+`formula`, `perNight`, `lookup`, `linkBy`, `band`, `rollup`, `stamp`, `customerKey`) takes that value
+after the limit was asked, so the limit would not be kept. A manifest that names one in
+`creatableValues`, or in the `writableValues` of an entry that creates rows without filling the
+column itself (`defaults`, `requires`), is refused when it is installed, updated or checked. An app
+that is installed already goes on running.
 
 The table must be one the app declares, and the role must grant `table:@<ref>:update` itself or
 through `cloneFrom`. Someone who also holds a role with an unlimited update on the table is not

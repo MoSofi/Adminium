@@ -25,6 +25,7 @@ describe('a refused value, as a sentence', () => {
     const general = fieldIssueMessage(t, { code: 'invalid' });
     expect(fieldIssueMessage(t, { code: 'plain-text' })).toBe('Use letters, spaces and ordinary punctuation only: no web or email address.');
     expect(fieldIssueMessage(t, { code: 'not-found' })).toBe('This is no longer there. Choose another.');
+    expect(fieldIssueMessage(t, { code: 'choice-needed' })).toBe('Choose a value here: your role may not leave this open.');
     expect(fieldIssueMessage(t, { code: 'plain-text' })).not.toBe(general);
     expect(fieldIssueMessage(t, { code: 'not-found' })).not.toBe(general);
   });

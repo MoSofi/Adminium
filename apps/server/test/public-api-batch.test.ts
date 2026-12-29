@@ -31,7 +31,7 @@ afterEach(async () => {
 });
 
 /** An endpoint pinned to alice's notes, minting a `code` per row; a key with `methods`. */
-async function setUp(s: ServedSource, methods: string[]): Promise<string> {
+async function setUp(s: ServedSource, methods: string[], more: Record<string, unknown> = {}): Promise<string> {
   const list = await s.app.inject({ method: 'GET', url: `/api/v1/public-endpoints?connectionId=${s.connectionId}`, headers: { cookie: s.cookie } });
   const source = (list.json() as { sources: { id: string }[] }).sources.find((x) => x.id.endsWith('notes'))?.id ?? '';
   const save = await s.app.inject({
@@ -51,6 +51,7 @@ async function setUp(s: ServedSource, methods: string[]): Promise<string> {
         response: { shape: 'object', envelope: 'data' },
         writable: ['body'],
         defaults: { owner: 'alice', code: { $generate: 'uuid' } },
+        ...more,
       }),
     },
   });
@@ -110,6 +111,22 @@ for (const leg of SOURCE_LEGS) {
         params: { index: 2 },
       });
       expect(await snapshot(s)).toEqual(before);
+    }, 120_000);
+
+    it('a limited column a new row leaves out is refused where its default is not a value the entry takes', async () => {
+      // A default as a database somebody else made spells it, not as Adminium writes one.
+      const ddl = Object.fromEntries(Object.entries(SPEC.ddl).map(([dialect, [made]]) => [dialect, [made!.replace('code VARCHAR(40)', "code VARCHAR(40), via VARCHAR(10) NOT NULL DEFAULT 'desk'").replace('code varchar(40)', "code varchar(40), via varchar(10) NOT NULL DEFAULT 'desk'")]])) as SourceSpec['ddl'];
+      served = await leg.serve({ ...SPEC, ddl });
+      const s = served;
+      const token = await setUp(s, ['GET', 'PATCH', 'BATCH'], { writable: ['body', 'via'], writable_values: { via: ['page'] } });
+      const before = await snapshot(s);
+      const res = await batch(s, token, [{ body: 'x', via: 'page' }, { body: 'y' }]);
+      expect(res.statusCode, res.body).toBe(400);
+      expect((res.json() as { error: { code: string; params: unknown } }).error).toMatchObject({ code: 'PUBLIC_WRITE_REFUSED', params: { index: 1, column: 'via', reason: 'choice-needed' } });
+      expect(await snapshot(s)).toEqual(before);
+      // A change of a row that is there leaves it out as it always did.
+      const taken = await batch(s, token, [{ body: 'x', via: 'page' }, { id: 1, body: 'changed' }]);
+      expect(taken.statusCode, taken.body).toBe(200);
     }, 120_000);
 
     it('a constraint the database refuses mid-batch rolls back every row, naming nothing', async () => {

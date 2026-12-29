@@ -256,6 +256,23 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
     expect(await enquiries()).toHaveLength(1);
   });
 
+  it.skipIf(!available)('asks for a choice whose default the entry does not take, at its field', async () => {
+    const base = shopWithForm();
+    const [entry] = base['publicAccess'] as Record<string, unknown>[];
+    await installed({ ...base, publicAccess: [{ ...entry, writableValues: { topic: ['order'] } }] });
+    await serve(siteSide(`c-${dialect}`, true));
+    const left = await send('ask', { values: { name: 'Ada' } });
+    expect(left.statusCode, left.body).toBe(400);
+    expect(left.json()).toEqual({ state: 'refused', errors: { topic: 'required' } });
+    expect(await enquiries()).toHaveLength(0);
+    const sent = await send('ask', { values: { name: 'Ada', topic: 'order' } });
+    expect(sent.json(), sent.body).toEqual({ state: 'sent' });
+    // A form with no field for it: nothing the visitor could choose, so a form made before the limit was kept so goes on.
+    const other = await send('book', { values: { day: '2027-03-14', at_time: '19:30', name: 'Bo', phone: '+39 06 555 0100' } });
+    expect(other.json(), other.body).toEqual({ state: 'sent' });
+    expect(await enquiries()).toMatchObject([{ name: 'Ada', topic: 'order' }, { name: 'Bo', topic: 'other' }]);
+  });
+
   it.skipIf(!available)('stays open while the site\'s lists do not compile, and the server\'s log says why, once', async () => {
     // As a template's app is written: published by the person, so no check of a published app's order is made of it.
     const base = shopWithForm();

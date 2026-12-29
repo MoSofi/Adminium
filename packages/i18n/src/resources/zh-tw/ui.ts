@@ -83,6 +83,7 @@ export default {
     "issue": {
       "required": "此欄位為必填。",
       "notAllowed": "請選擇列出的值之一。",
+      "choiceNeeded": "請在此選擇一個值：您的角色不能將此項留空不選。",
       "invalid": "此處的該值無效。",
       "invalidCharacter": "此文字包含無法儲存的隱藏字元。請重新輸入。",
       "unknownCode": "此處沒有這樣的代碼。",

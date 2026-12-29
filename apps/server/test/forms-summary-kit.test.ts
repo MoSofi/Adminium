@@ -49,7 +49,7 @@ function shopWithForms(): Doc {
         {
           ref: 'enquiries',
           label: 'Enquiries',
-          columns: [pk, { ref: 'name', type: 'text', maxLength: 80, label: 'Name' }, { ref: 'email', type: 'text', maxLength: 254, nullable: true, label: 'E-mail' }, { ref: 'source', type: 'text', maxLength: 80, nullable: true }],
+          columns: [pk, { ref: 'name', type: 'text', maxLength: 80, label: 'Name' }, { ref: 'email', type: 'text', maxLength: 254, nullable: true, label: 'E-mail' }, { ref: 'source', type: 'text', maxLength: 80, nullable: true }, { ref: 'via', type: 'enum', enum: ['desk', 'form'], default: 'desk' }, { ref: 'mood', type: 'enum', enum: ['good', 'bad'], default: 'good' }],
         },
         {
           ref: 'feedback',
@@ -65,7 +65,7 @@ function shopWithForms(): Doc {
     },
     publicAccess: [
       { table: 'products', methods: ['GET'], select: ['id', 'name', 'price'] },
-      { table: 'enquiries', methods: ['POST'], key: 'forms', writable: ['name', 'email', 'source'], anonymous: { perKeyHour: 100, plainText: ['name'] } },
+      { table: 'enquiries', methods: ['POST'], key: 'forms', writable: ['name', 'email', 'source', 'via', 'mood'], writableValues: { via: ['form'], mood: ['good'] }, anonymous: { perKeyHour: 100, plainText: ['name'] } },
       { table: 'feedback', methods: ['POST'], key: 'forms', writable: ['job_id', 'score', 'text'], anonymous: { perKeyHour: 100 } },
     ],
   };
@@ -200,6 +200,9 @@ describe.each(LEGS)('what a forms add-on\'s pages read of the engine — %s', (d
       ['name', true, false],
       ['email', false, false],
       ['source', false, false],
+      // Its default is none of the values the entry takes; the next one's is.
+      ['via', true, false],
+      ['mood', false, false],
     ]);
   });
 });

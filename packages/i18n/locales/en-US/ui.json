@@ -73,6 +73,7 @@
     "issue": {
       "required": "This field is required.",
       "notAllowed": "Choose one of the listed values.",
+      "choiceNeeded": "Choose a value here: your role may not leave this open.",
       "invalid": "This value is not valid here.",
       "invalidCharacter": "This text contains a hidden character that cannot be saved. Type it again.",
       "unknownCode": "No code like this is on offer here.",

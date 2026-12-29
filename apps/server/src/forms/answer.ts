@@ -52,7 +52,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 
-import { checkAnswer, keepsNames, type CheckedAnswer, type Form, type FormQuestion, type FormTickPurpose } from '@adminium/add-on-contracts/forms';
+import { checkAnswer, keepsNames, visibleQuestions, type CheckedAnswer, type Form, type FormQuestion, type FormTickPurpose } from '@adminium/add-on-contracts/forms';
 import { ANSWER_INVITATION_COLUMN, FORMS_BECAME_TABLE_MAX, formsOf } from '@adminium/manifest';
 import { formMarksRepo, publicProofsRepo, settingsRepo, type ConsentPerson, type MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -63,6 +63,7 @@ import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { ConsentService } from '../consent/index.js';
 import { looksLikeAddress } from '../consent/service.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
+import { gives, leftOutChoices } from '../crud/left-out.js';
 import type { Row } from '../crud/mask.js';
 import { insertRow, type RecordWriteService, type WriteContext, type WriteTarget } from '../crud/write-service.js';
 import type { SourceDatabase } from '../connections/manager.js';
@@ -756,7 +757,18 @@ export function createAnswerDoor(deps: AnswerDoorDeps) {
     // The entry's own rules: only its writable columns and values, then its defaults over whatever the answer said.
     const values = prepareValues(opened.resource, raw, null, 'create', dialect, table.columns);
     if (values === null) return broken('a value is not one the entry takes');
-    const missing = (opened.resource.requires ?? []).find((column) => values[column] === null || values[column] === undefined || (typeof values[column] === 'string' && (values[column] as string).trim() === ''));
+    /*
+     * A column whose values the entry limits, asked by a question the visitor
+     * was shown and left blank: its default is none of the values. One no
+     * question asked for is the form's doing, not theirs: a form published
+     * before a limit was kept so goes on taking answers, with the default (its
+     * builder says that a question is missing).
+     */
+    const seen = new Set(visibleQuestions(live.form, checked.values).map((question) => question.id));
+    const leftBlank = leftOutChoices(opened.resource.writableValues, table, gives(values)).find((left) => seen.has(fedBy.get(left.column) ?? ''))?.column;
+    const missing =
+      (opened.resource.requires ?? []).find((column) => values[column] === null || values[column] === undefined || (typeof values[column] === 'string' && (values[column] as string).trim() === '')) ??
+      leftBlank;
     if (missing !== undefined) {
       const question = fedBy.get(missing);
       return question === undefined ? broken(`"${missing}" is required and nothing fills it`) : { state: 'refused', errors: { [question]: 'required' } };

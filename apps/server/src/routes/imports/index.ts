@@ -411,7 +411,7 @@ export function importsRoutes(deps: ImportsRoutesDeps): FastifyPluginAsyncZod {
           await canReadPii(request, connectionId, table.id),
         );
         // An import makes new rows: held to what the role's create may give one.
-        assertImportCreatable(createLimitOf(permissions, connectionId, table.id), table.id, mapping.columns);
+        assertImportCreatable(createLimitOf(permissions, connectionId, table.id), table, mapping.columns);
         // A cell naming its row by another column looks in the linked table: for somebody who reads it whole.
         await assertLinkByReadable({
           view,

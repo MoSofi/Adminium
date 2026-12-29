@@ -94,6 +94,7 @@ import { prepareValues } from '../../public-api/values.js';
 import { collectFilterColumns, parseWhereParam, type RecordFilter } from '../../crud/filters.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { wallTimesAsInstants } from '../../crud/instants.js';
+import { gives, leftOutChoices } from '../../crud/left-out.js';
 import { runList, type ListParams } from '../../crud/list.js';
 import { parseRecordId } from '../../crud/records.js';
 import type { Row } from '../../crud/mask.js';
@@ -740,7 +741,10 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
         // The entry's own rules: only its writable columns and values, then its defaults over whatever was sent.
         const values = prepareValues(opened.resource, raw, null, 'create', handle.dialect, table.columns);
         if (values === null) return reply.status(400).send({ state: 'refused', errors: { '*': 'shape' } });
-        const missing = (opened.resource.requires ?? []).find((column) => values[column] === null || values[column] === undefined || (typeof values[column] === 'string' && (values[column] as string).trim() === ''));
+        const missing =
+          (opened.resource.requires ?? []).find((column) => values[column] === null || values[column] === undefined || (typeof values[column] === 'string' && (values[column] as string).trim() === '')) ??
+          // …nor may a field whose values the entry limits be left to a default that is none of them. (A column the form has no field for is not the visitor's doing: a form made before goes on.)
+          leftOutChoices(opened.resource.writableValues, table, gives(values)).find((left) => fields.has(left.column))?.column;
         if (missing !== undefined) return reply.status(400).send({ state: 'refused', errors: { [fields.has(missing) ? missing : '*']: 'required' } });
 
         const target: WriteTarget = { connectionId: scope.connectionId, view, table, db: handle.db, dialect: handle.dialect };

@@ -35,7 +35,7 @@ const MANIFEST_FILE = 'manifest.json';
 
 /** What `validateManifest` says, as problems. Empty when the manifest is valid. */
 export function manifestProblems(document: unknown): { problems: GateProblem[]; manifest: Manifest | null } {
-  const validated = validateManifest(document, { allowLocalPublisher: true });
+  const validated = validateManifest(document, { allowLocalPublisher: true, incoming: true });
   if (!validated.ok) {
     return {
       manifest: null,

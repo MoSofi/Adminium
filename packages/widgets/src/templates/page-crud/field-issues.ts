@@ -20,6 +20,7 @@
 export const FIELD_ISSUE_CODES = [
   'required',
   'not-allowed',
+  'choice-needed',
   'invalid',
   'invalid-character',
   'format',
@@ -95,6 +96,9 @@ export function fieldIssueMessage(t: Translate, issue: FieldIssue): string {
       return t('ui:formDialog.issue.required', 'This field is required.');
     case 'not-allowed':
       return t('ui:formDialog.issue.notAllowed', 'Choose one of the listed values.');
+    // Left out, the field would take a value this person's role may not give.
+    case 'choice-needed':
+      return t('ui:formDialog.issue.choiceNeeded', 'Choose a value here: your role may not leave this open.');
     case 'email':
       return t('ui:formDialog.issue.email', 'Enter a valid email address.');
     case 'url':

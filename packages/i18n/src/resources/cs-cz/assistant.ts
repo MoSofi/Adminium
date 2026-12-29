@@ -506,6 +506,7 @@ export default {
         "outOfRange": "„{column}“ je mimo rozsah",
         "required": "„{column}“ potřebuje hodnotu",
         "tooLong": "„{column}“ je příliš dlouhé",
+        "choiceNeeded": "„{column}“ vyžaduje výběr: tato role jej nesmí nechat otevřený",
         "unknown": "sloupec „{column}“ neexistuje"
       },
       "notSeen": "Poslední verzi této kampaně napsal {name} a nikdo se na ni od té doby nepodíval. Nejprve ji otevřete v editoru a stiskněte „Je v pořádku“, nebo ji uložte."

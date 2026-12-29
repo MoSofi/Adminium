@@ -134,6 +134,8 @@ function fieldReason(field: { column: string; code: string }): string {
   switch (field.code) {
     case 'required':
       return t('assistant:proposal.refused.field.required', '“{column}” needs a value', { column });
+    case 'choice-needed':
+      return t('assistant:proposal.refused.field.choiceNeeded', '“{column}” needs a choice: this role may not leave it open', { column });
     case 'unknown':
       return t('assistant:proposal.refused.field.unknown', 'there is no column “{column}”', { column });
     case 'too-long':

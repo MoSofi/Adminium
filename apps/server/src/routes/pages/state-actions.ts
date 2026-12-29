@@ -26,7 +26,7 @@ import { writeRefused } from '../../connections/privileges.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
 import { readLimitsOn } from '../../rbac/read-limits.js';
 import { SUPER_ADMIN_SLUG, type PermissionSet } from '../../rbac/resolver.js';
-import { assertWithinCreateLimit, assertWithinLimit, createLimitOf, updateLimitOf } from '../../rbac/update-limits.js';
+import { assertNoneLeftOut, assertWithinCreateLimit, assertWithinLimit, createLimitOf, updateLimitOf } from '../../rbac/update-limits.js';
 import { rowReachesOf } from '../../rbac/row-limits.js';
 import { recordIsTable } from '../../installs/table-id.js';
 
@@ -215,7 +215,11 @@ export async function stateActionFacts(meta: MetaDb, asker: StateActionAsker, vi
           (await asker.can(`table:${connectionId}:${child.id}:create`)) &&
           !writeRefused(asker.rights ?? null, child.id, 'create') &&
           (createLimit === null || action.child.form.every((name) => createLimit.writable.includes(name))) &&
-          within(() => assertWithinCreateLimit(createLimit, child.id, set));
+          within(() => {
+            assertWithinCreateLimit(createLimit, child.id, set);
+            // A column neither set nor asked for takes its default, which the save judges.
+            assertNoneLeftOut(createLimit, child, (name) => name in set || name === action.child.via || action.child.form.includes(name));
+          });
         if (may) {
           // The states in which the child's tie to this row refuses a new one are not offered.
           const tie = child.table?.stateParents?.find((parent) => parent.table === resolved.id && parent.via === action.child.via);
@@ -317,7 +321,10 @@ export async function bulkActionFacts(asker: StateActionAsker, view: SnapshotVie
         (await asker.can(`table:${connectionId}:${child.id}:create`)) &&
         !writeRefused(asker.rights ?? null, child.id, 'create') &&
         (limit === null || [action.child.via, ...action.child.form].every((name) => limit.writable.includes(name))) &&
-        within(() => assertWithinCreateLimit(limit, child.id, set));
+        within(() => {
+          assertWithinCreateLimit(limit, child.id, set);
+          assertNoneLeftOut(limit, child, (name) => name in set || name === action.child.via || action.child.form.includes(name));
+        });
       if (!may) continue;
       out.push({
         id: action.id,

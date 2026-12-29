@@ -278,7 +278,7 @@ export function planCopy(source: ReadonlyMap<string, Buffer>, opts: { to: string
   const from = typeof document['key'] === 'string' ? document['key'] : '';
   if (from === '') return { files, build, changes, problems: ['The app’s manifest has no key.'] };
   const renamed = renameManifest(document, opts.to, opts.name);
-  const checked = validateManifest(renamed.manifest, { allowLocalPublisher: true });
+  const checked = validateManifest(renamed.manifest, { allowLocalPublisher: true, incoming: true });
   if (!checked.ok) problems.push(...checked.issues.slice(0, 6).map((issue) => `The renamed manifest is not valid: ${issue.path}: ${issue.message}`));
   for (const left of renamed.leftovers.slice(0, 6)) problems.push(`The old key is still named in the manifest: ${left}`);
 

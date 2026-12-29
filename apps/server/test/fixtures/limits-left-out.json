@@ -1,0 +1,837 @@
+{
+  "roles": [
+    {
+      "repository": "community",
+      "tag": "v0.1.0",
+      "commit": "acd45e92e11dcccedf429a025f335ffe4fa7770a",
+      "role": "team",
+      "table": "thread_messages",
+      "column": "from_team",
+      "limit": {
+        "creatable": [
+          "thread_id",
+          "person_id",
+          "team_id",
+          "from_team",
+          "body"
+        ],
+        "creatableValues": {
+          "from_team": [
+            true
+          ]
+        }
+      },
+      "columns": [
+        {
+          "ref": "id",
+          "type": "int",
+          "role": "pk"
+        },
+        {
+          "ref": "thread_id",
+          "type": "fk",
+          "references": "threads"
+        },
+        {
+          "ref": "from_team",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "ref": "person_id",
+          "type": "fk",
+          "references": "people",
+          "nullable": true
+        },
+        {
+          "ref": "team_id",
+          "type": "fk",
+          "references": "team",
+          "nullable": true
+        },
+        {
+          "ref": "body",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "repository": "community",
+      "tag": "v0.1.0",
+      "commit": "acd45e92e11dcccedf429a025f335ffe4fa7770a",
+      "role": "team",
+      "table": "posts",
+      "column": "by_team",
+      "limit": {
+        "creatable": [
+          "space_id",
+          "by_team",
+          "team_id",
+          "kind",
+          "title",
+          "body",
+          "pictures",
+          "picture_words",
+          "files",
+          "film_link",
+          "pinned_at",
+          "emptied",
+          "tell_all"
+        ],
+        "creatableValues": {
+          "by_team": [
+            true
+          ]
+        }
+      },
+      "columns": [
+        {
+          "ref": "id",
+          "type": "int",
+          "role": "pk"
+        },
+        {
+          "ref": "space_id",
+          "type": "fk",
+          "references": "spaces"
+        },
+        {
+          "ref": "by_team",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "ref": "team_id",
+          "type": "fk",
+          "references": "team",
+          "nullable": true
+        },
+        {
+          "ref": "kind",
+          "type": "enum",
+          "enum": [
+            "post",
+            "question"
+          ],
+          "default": "post"
+        },
+        {
+          "ref": "title",
+          "type": "text",
+          "maxLength": 140,
+          "nullable": true
+        },
+        {
+          "ref": "body",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "ref": "pictures",
+          "type": "json",
+          "nullable": true
+        },
+        {
+          "ref": "picture_words",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "ref": "files",
+          "type": "json",
+          "nullable": true
+        },
+        {
+          "ref": "film_link",
+          "type": "text",
+          "maxLength": 300,
+          "nullable": true
+        },
+        {
+          "ref": "pinned_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "ref": "emptied",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "ref": "tell_all",
+          "type": "bool",
+          "default": false
+        }
+      ]
+    },
+    {
+      "repository": "community",
+      "tag": "v0.1.0",
+      "commit": "acd45e92e11dcccedf429a025f335ffe4fa7770a",
+      "role": "team",
+      "table": "comments",
+      "column": "by_team",
+      "limit": {
+        "creatable": [
+          "space_id",
+          "post_id",
+          "answers_id",
+          "by_team",
+          "team_id",
+          "body",
+          "picture",
+          "picture_words"
+        ],
+        "creatableValues": {
+          "by_team": [
+            true
+          ]
+        }
+      },
+      "columns": [
+        {
+          "ref": "id",
+          "type": "int",
+          "role": "pk"
+        },
+        {
+          "ref": "space_id",
+          "type": "fk",
+          "references": "spaces"
+        },
+        {
+          "ref": "post_id",
+          "type": "fk",
+          "references": "posts"
+        },
+        {
+          "ref": "answers_id",
+          "type": "fk",
+          "references": "comments",
+          "nullable": true
+        },
+        {
+          "ref": "by_team",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "ref": "team_id",
+          "type": "fk",
+          "references": "team",
+          "nullable": true
+        },
+        {
+          "ref": "body",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "ref": "picture",
+          "type": "text",
+          "maxLength": 500,
+          "nullable": true
+        },
+        {
+          "ref": "picture_words",
+          "type": "text",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "repository": "booking-scheduler",
+      "tag": "v0.2.19",
+      "commit": "762daf17f9dc875c937c5364f6b361a67e37294b",
+      "role": "owner",
+      "table": "payments",
+      "column": "method",
+      "limit": {
+        "creatable": [
+          "booking_id",
+          "purchase_id",
+          "kind",
+          "amount",
+          "method",
+          "paid_at",
+          "client_key"
+        ],
+        "creatableValues": {
+          "method": [
+            "cash",
+            "card"
+          ]
+        }
+      },
+      "columns": [
+        {
+          "ref": "id",
+          "type": "int",
+          "role": "pk"
+        },
+        {
+          "ref": "booking_id",
+          "type": "fk",
+          "references": "bookings",
+          "nullable": true
+        },
+        {
+          "ref": "purchase_id",
+          "type": "fk",
+          "references": "purchases",
+          "nullable": true
+        },
+        {
+          "ref": "kind",
+          "type": "enum",
+          "enum": [
+            "taken",
+            "given_back"
+          ],
+          "default": "taken"
+        },
+        {
+          "ref": "amount",
+          "type": "decimal",
+          "scale": "currency",
+          "nullable": true
+        },
+        {
+          "ref": "method",
+          "type": "enum",
+          "enum": [
+            "online",
+            "gift_card",
+            "cash",
+            "card"
+          ],
+          "default": "online"
+        },
+        {
+          "ref": "paid_at",
+          "type": "timestamptz",
+          "default": "now"
+        },
+        {
+          "ref": "client_key",
+          "type": "text",
+          "maxLength": 64,
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "repository": "fitness-studio",
+      "tag": "v0.1.5",
+      "commit": "2490e4d727b0b098b811b88b9290ca04dd43caa2",
+      "role": "manager",
+      "table": "rule_signatures",
+      "column": "where",
+      "limit": {
+        "creatable": [
+          "person_id",
+          "rules_id",
+          "typed_name",
+          "where"
+        ],
+        "creatableValues": {
+          "where": [
+            "desk"
+          ]
+        }
+      },
+      "columns": [
+        {
+          "ref": "id",
+          "type": "int",
+          "role": "pk"
+        },
+        {
+          "ref": "person_id",
+          "type": "fk",
+          "references": "people"
+        },
+        {
+          "ref": "rules_id",
+          "type": "fk",
+          "references": "house_rules"
+        },
+        {
+          "ref": "typed_name",
+          "type": "text",
+          "maxLength": 120,
+          "nullable": true
+        },
+        {
+          "ref": "where",
+          "type": "enum",
+          "enum": [
+            "online",
+            "kiosk",
+            "desk"
+          ],
+          "default": "online"
+        }
+      ]
+    },
+    {
+      "repository": "fitness-studio",
+      "tag": "v0.1.5",
+      "commit": "2490e4d727b0b098b811b88b9290ca04dd43caa2",
+      "role": "desk",
+      "table": "rule_signatures",
+      "column": "where",
+      "limit": {
+        "creatable": [
+          "person_id",
+          "rules_id",
+          "typed_name",
+          "where"
+        ],
+        "creatableValues": {
+          "where": [
+            "desk"
+          ]
+        }
+      },
+      "columns": [
+        {
+          "ref": "id",
+          "type": "int",
+          "role": "pk"
+        },
+        {
+          "ref": "person_id",
+          "type": "fk",
+          "references": "people"
+        },
+        {
+          "ref": "rules_id",
+          "type": "fk",
+          "references": "house_rules"
+        },
+        {
+          "ref": "typed_name",
+          "type": "text",
+          "maxLength": 120,
+          "nullable": true
+        },
+        {
+          "ref": "where",
+          "type": "enum",
+          "enum": [
+            "online",
+            "kiosk",
+            "desk"
+          ],
+          "default": "online"
+        }
+      ]
+    },
+    {
+      "repository": "repair-shop",
+      "tag": "v0.1.1",
+      "commit": "0c6d75ba2415828dab82d7b8cc107e389730948e",
+      "role": "technician",
+      "table": "job_lines",
+      "column": "type",
+      "limit": {
+        "creatable": [
+          "job_id",
+          "source",
+          "type",
+          "title",
+          "quantity",
+          "unit",
+          "price",
+          "part_state",
+          "inventory_item_id"
+        ],
+        "creatableValues": {
+          "source": [
+            "within_limit",
+            "warranty"
+          ],
+          "type": [
+            "part"
+          ]
+        }
+      },
+      "columns": [
+        {
+          "ref": "id",
+          "type": "int",
+          "role": "pk"
+        },
+        {
+          "ref": "job_id",
+          "type": "fk",
+          "references": "jobs"
+        },
+        {
+          "ref": "source",
+          "type": "enum",
+          "enum": [
+            "approved",
+            "package",
+            "within_limit",
+            "warranty",
+            "agreed"
+          ]
+        },
+        {
+          "ref": "type",
+          "type": "enum",
+          "enum": [
+            "work",
+            "part",
+            "check",
+            "note"
+          ],
+          "default": "work"
+        },
+        {
+          "ref": "inventory_item_id",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "ref": "title",
+          "type": "text",
+          "maxLength": 200
+        },
+        {
+          "ref": "quantity",
+          "type": "decimal",
+          "scale": 2,
+          "default": 1
+        },
+        {
+          "ref": "unit",
+          "type": "text",
+          "maxLength": 20,
+          "nullable": true
+        },
+        {
+          "ref": "price",
+          "type": "money",
+          "nullable": true
+        },
+        {
+          "ref": "part_state",
+          "type": "enum",
+          "enum": [
+            "new",
+            "used",
+            "refurbished",
+            "original",
+            "compatible"
+          ],
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "repository": "repair-shop",
+      "tag": "v0.1.1",
+      "commit": "0c6d75ba2415828dab82d7b8cc107e389730948e",
+      "role": "technician-prices",
+      "table": "job_lines",
+      "column": "type",
+      "limit": {
+        "creatable": [
+          "job_id",
+          "source",
+          "type",
+          "title",
+          "quantity",
+          "unit",
+          "price",
+          "part_state",
+          "inventory_item_id"
+        ],
+        "creatableValues": {
+          "source": [
+            "within_limit",
+            "warranty"
+          ],
+          "type": [
+            "part"
+          ]
+        }
+      },
+      "columns": [
+        {
+          "ref": "id",
+          "type": "int",
+          "role": "pk"
+        },
+        {
+          "ref": "job_id",
+          "type": "fk",
+          "references": "jobs"
+        },
+        {
+          "ref": "source",
+          "type": "enum",
+          "enum": [
+            "approved",
+            "package",
+            "within_limit",
+            "warranty",
+            "agreed"
+          ]
+        },
+        {
+          "ref": "type",
+          "type": "enum",
+          "enum": [
+            "work",
+            "part",
+            "check",
+            "note"
+          ],
+          "default": "work"
+        },
+        {
+          "ref": "inventory_item_id",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "ref": "title",
+          "type": "text",
+          "maxLength": 200
+        },
+        {
+          "ref": "quantity",
+          "type": "decimal",
+          "scale": 2,
+          "default": 1
+        },
+        {
+          "ref": "unit",
+          "type": "text",
+          "maxLength": 20,
+          "nullable": true
+        },
+        {
+          "ref": "price",
+          "type": "money",
+          "nullable": true
+        },
+        {
+          "ref": "part_state",
+          "type": "enum",
+          "enum": [
+            "new",
+            "used",
+            "refurbished",
+            "original",
+            "compatible"
+          ],
+          "nullable": true
+        }
+      ]
+    }
+  ],
+  "public": [
+    {
+      "repository": "booking-scheduler",
+      "tag": "v0.2.19",
+      "commit": "762daf17f9dc875c937c5364f6b361a67e37294b",
+      "table": "bookings",
+      "column": "channel",
+      "entry": {
+        "writable": [
+          "service_id",
+          "team_id",
+          "starts_at",
+          "name",
+          "email",
+          "phone",
+          "language",
+          "note",
+          "channel",
+          "client_key",
+          "no_review_request",
+          "texts_ok",
+          "early_start",
+          "legal_version",
+          "points_each",
+          "points_by",
+          "points_from"
+        ],
+        "writableValues": {
+          "channel": [
+            "page",
+            "embed"
+          ],
+          "early_start": [
+            true
+          ]
+        },
+        "requires": [
+          "service_id",
+          "starts_at",
+          "name",
+          "email"
+        ]
+      },
+      "columns": [
+        {
+          "ref": "id",
+          "type": "int",
+          "role": "pk"
+        },
+        {
+          "ref": "service_id",
+          "type": "fk",
+          "references": "services"
+        },
+        {
+          "ref": "team_id",
+          "type": "fk",
+          "references": "team",
+          "nullable": true
+        },
+        {
+          "ref": "name",
+          "type": "text",
+          "maxLength": 80,
+          "nullable": true
+        },
+        {
+          "ref": "email",
+          "type": "text",
+          "maxLength": 254,
+          "nullable": true
+        },
+        {
+          "ref": "phone",
+          "type": "text",
+          "maxLength": 32,
+          "nullable": true
+        },
+        {
+          "ref": "language",
+          "type": "text",
+          "maxLength": 16,
+          "nullable": true
+        },
+        {
+          "ref": "note",
+          "type": "text",
+          "maxLength": 500,
+          "nullable": true
+        },
+        {
+          "ref": "no_review_request",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "ref": "texts_ok",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "ref": "channel",
+          "type": "enum",
+          "enum": [
+            "page",
+            "embed",
+            "desk"
+          ],
+          "default": "desk"
+        },
+        {
+          "ref": "client_key",
+          "type": "text",
+          "maxLength": 64,
+          "nullable": true
+        },
+        {
+          "ref": "starts_at",
+          "type": "timestamptz"
+        },
+        {
+          "ref": "points_each",
+          "type": "decimal",
+          "scale": 2,
+          "nullable": true
+        },
+        {
+          "ref": "points_by",
+          "type": "text",
+          "maxLength": 8,
+          "nullable": true
+        },
+        {
+          "ref": "points_from",
+          "type": "decimal",
+          "scale": "currency",
+          "nullable": true
+        },
+        {
+          "ref": "legal_version",
+          "type": "text",
+          "maxLength": 30,
+          "nullable": true
+        },
+        {
+          "ref": "early_start",
+          "type": "bool",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "repository": "clubs-associations",
+      "tag": "v0.1.1",
+      "commit": "2b744492fa17f4acc4faa958505cc0c52a1e13e8",
+      "table": "duty_people",
+      "column": "state",
+      "entry": {
+        "writable": [
+          "duty_id",
+          "member_id",
+          "state"
+        ],
+        "writableValues": {
+          "state": [
+            "coming"
+          ]
+        }
+      },
+      "columns": [
+        {
+          "ref": "id",
+          "type": "int",
+          "role": "pk"
+        },
+        {
+          "ref": "duty_id",
+          "type": "fk",
+          "references": "duties"
+        },
+        {
+          "ref": "member_id",
+          "type": "fk",
+          "references": "members"
+        },
+        {
+          "ref": "state",
+          "type": "enum",
+          "enum": [
+            "asked",
+            "coming",
+            "done",
+            "not_come"
+          ],
+          "default": "asked"
+        }
+      ]
+    }
+  ]
+}

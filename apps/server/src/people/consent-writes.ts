@@ -76,7 +76,7 @@ import { looksLikeAddress, type ConsentService, type ConsentTableSource, type St
 import type { EffectiveModel } from '../connections/effective-schema.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { literalDefault } from '../crud/column-rules.js';
+import { literalDefault } from '../crud/left-out.js';
 import { fetchByPk } from '../crud/records.js';
 import type { PeopleWrite, PublicConsentTick, PublicTextConsentTick, WriteContext } from '../crud/write-context.js';
 import type { TableTextBox } from '../public-api/consent-tick.js';

@@ -83,6 +83,7 @@ export default {
     "issue": {
       "required": "Dette felt er påkrævet.",
       "notAllowed": "Vælg en af de viste værdier.",
+      "choiceNeeded": "Vælg en værdi her: din rolle må ikke lade feltet stå åbent.",
       "invalid": "Denne værdi er ikke gyldig her.",
       "invalidCharacter": "Denne tekst indeholder et skjult tegn, som ikke kan gemmes. Skriv den igen.",
       "unknownCode": "Der findes ingen kode som denne her.",

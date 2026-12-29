@@ -451,7 +451,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
     reads = (tableId) => permissionSetAllows(permissions, `table:${row.connectionId}:${tableId}:read`);
     const canReadPii = unmaskAllows(permissions, row.connectionId, table.id);
     assertImportReadable(readView, table.id, row.mapping.columns, matchColumn, updateLimitOf(permissions, row.connectionId, table.id)?.writable ?? null, canReadPii);
-    assertImportCreatable(createLimitOf(permissions, row.connectionId, table.id), table.id, row.mapping.columns);
+    assertImportCreatable(createLimitOf(permissions, row.connectionId, table.id), table, row.mapping.columns);
     const rows = reach;
     await assertLinkByReadable({
       view,

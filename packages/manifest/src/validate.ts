@@ -21,6 +21,7 @@ import {
 } from './schema.js';
 import { heldColumns, namedByHolds, plainTextLengthWarnings, type ChildEntry, type PublicAccess } from './public-access.js';
 import { ledgerIndexIssues } from './ledger-indexes.js';
+import { limitsNotKept } from './kept-limits.js';
 import { emptyMailWarnings } from './outbox-readers.js';
 import { recordByWarnings, refundedTwiceWarnings } from './saved-parts.js';
 import { statusLinkWarnings } from './status-pages.js';
@@ -65,6 +66,13 @@ export interface ValidateManifestOptions {
    * on, anything but a template package is refused.
    */
   template?: boolean;
+  /**
+   * The document is coming IN: installed, updated, checked, copied, saved or
+   * reviewed, not one an install already keeps. A limit on values that is not
+   * kept (`kept-limits.ts`) is then refused; everywhere else it is a warning,
+   * so what is installed goes on running.
+   */
+  incoming?: boolean;
 }
 
 /** A template package's key: `template-<slug>`, whoever publishes it. */
@@ -544,6 +552,9 @@ export function validateManifest(
   if (manifest.kind === 'app') issues.push(...tableShapeIssues(manifest));
 
   const warnings = manifestWarnings(manifest);
+  // A limit on a new row's values in a column whose value Adminium works out: it reads as kept, and is not.
+  const unkept = limitsNotKept(manifest as Parameters<typeof limitsNotKept>[0]).map((issue) => ({ path: issue.path.map(String).join('.'), message: issue.message }));
+  (opts.incoming === true ? issues : warnings).push(...unkept);
   if (issues.length > 0) return { ok: false, issues, warnings };
   return { ok: true, manifest, warnings };
 }

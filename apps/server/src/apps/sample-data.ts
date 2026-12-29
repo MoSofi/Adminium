@@ -110,7 +110,8 @@ import type { ConnectionManager, DataHandle, SourceDatabase } from '../connectio
 import { revisionColumn } from '../crud/booking-revision.js';
 import { SnapshotView, type ResolvedTable } from '../crud/identifiers.js';
 import { settingsRow } from '../crud/settings-row.js';
-import { literalDefault, tableRulesFor } from '../crud/column-rules.js';
+import { tableRulesFor } from '../crud/column-rules.js';
+import { literalDefault } from '../crud/left-out.js';
 import { postingScope } from '../crud/ledger-points.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { isWriteConflict } from '../crud/db-errors.js';

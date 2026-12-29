@@ -496,6 +496,7 @@
         "outOfRange": "“{column}”超出范围",
         "required": "“{column}”需要一个值",
         "tooLong": "“{column}”太长",
+        "choiceNeeded": "“{column}”需要选择一个值：此角色不能将其留空不选",
         "unknown": "没有“{column}”这一列"
       },
       "notSeen": "这个营销活动的最新版本由 {name} 撰写，之后还没有人看过。请先在编辑器中打开它并按“确认无误”，或保存它。"

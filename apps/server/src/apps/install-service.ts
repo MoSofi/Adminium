@@ -1101,7 +1101,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
 
     // An app made on this install reads like any other here; where it could
     // pass for one from a catalogue it is refused at that door instead.
-    const validated = validateManifest(document, { allowLocalPublisher: true });
+    const validated = validateManifest(document, { allowLocalPublisher: true, incoming: true });
     if (!validated.ok) {
       /*
        * A NEWER APP, NOT A BROKEN ONE. Every block of the

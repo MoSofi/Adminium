@@ -44,9 +44,9 @@
 | `references/manifest/points-to-check.md` | Points to check | 3065 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
-| `references/manifest/public-access-2.md` | Public access (part 2) | 7542 |
-| `references/manifest/public-access-3.md` | Public access (part 3) | 7590 |
-| `references/manifest/public-access-4.md` | Public access (part 4) | 7126 |
+| `references/manifest/public-access-2.md` | Public access (part 2) | 7508 |
+| `references/manifest/public-access-3.md` | Public access (part 3) | 7689 |
+| `references/manifest/public-access-4.md` | Public access (part 4) | 7298 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
 | `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 6622 |

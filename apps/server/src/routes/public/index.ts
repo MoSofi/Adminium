@@ -81,6 +81,7 @@ import { erasedNameOf } from '../../privacy/sources.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { Dialect } from '@adminium/engine';
 import { sql, type Expression, type Kysely, type SqlBool } from 'kysely';
+import { gives, leftOutChoices } from '../../crud/left-out.js';
 import { runList } from '../../crud/list.js';
 import { keepReadsWhileSaving } from '../../crud/one-save.js';
 import { renewedBy } from '../../crud/code-renew.js';
@@ -827,6 +828,14 @@ function unfilled(resource: CompiledResource, values: Readonly<Record<string, un
     if (askedFor(resource, column, values) && (value === null || value === undefined || (typeof value === 'string' && value.trim() === ''))) return column;
   }
   return null;
+}
+
+/** What a create is refused with when it leaves out a column whose values the entry limits, and whose default is none of them. */
+const CHOICE_NEEDED = 'This needs a choice: left out, the column would take a value that may not be written here.';
+
+/** The limited columns a new row leaves out although their default is none of the values the entry takes. `values`: the whole row, the entry's defaults and the claim in it. */
+function choicesLeft(resource: { writableValues?: Readonly<Record<string, readonly (string | number | boolean)[]>> | undefined }, table: ResolvedTable, values: Readonly<Record<string, unknown>>): string[] {
+  return leftOutChoices(resource.writableValues, table, gives(values)).map((one) => one.column);
 }
 
 /**
@@ -3882,6 +3891,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
       const missing = unfilled(resource, values);
       if (missing !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'A value this write needs is missing.', { column: missing });
+      // (Not of a quote: a page asks a price before every choice is made, and a quote keeps nothing.)
+      const choice = dry ? undefined : choicesLeft(resource, table, values)[0];
+      if (choice !== undefined) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', CHOICE_NEEDED, { column: choice, reason: 'choice-needed' });
       // The retry key: kept only as a keyed hash; a quote carries none (an uncommitted one would hold the real save back).
       const keyColumn = resource.clientKey ?? null;
       let retryKey: string | null = null;
@@ -3922,6 +3934,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             }
             const need = (child.requires ?? []).find((column) => own[column] === null || own[column] === undefined || (typeof own[column] === 'string' && own[column].trim() === ''));
             if (need !== undefined) return { ...where, column: need, reason: 'required' };
+            const choice = dry ? undefined : choicesLeft(child, childTable, own)[0];
+            if (choice !== undefined) return { ...where, column: choice, reason: 'choice-needed' };
             // Text a guest types that reaches a kitchen screen or someone's inbox: plain, no links.
             const unplain = (child.plainText ?? []).find((entry) => !linkFreeText(own[plainColumn(entry)], plainRule(entry)));
             if (unplain !== undefined) return { ...where, column: plainColumn(unplain) };
@@ -4489,6 +4503,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (guessing && !admitGuess(request, reply, ok, typedCodes, writeRung(found.table, values, found.view))) return reply;
         const missing = unfilled(found.resource, values);
         if (missing !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'A value this write needs is missing.', { column: missing });
+        const [choice] = choicesLeft(found.resource, found.table, values);
+        if (choice !== undefined) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', CHOICE_NEEDED, { column: choice, reason: 'choice-needed' });
         // On an entry open only to holders, the row made is one of theirs (a class their plan covers).
         if (found.holding !== null && !holdingRow(found.holding, values)) return fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
         // A mark taken only with the open code of the session it names (an attendance by the code on the board): a miss is a guess spent.
@@ -5494,6 +5510,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             const values = prepareValues(resource, raw, ok.session, 'create', found.dialect, table.columns);
             if (values === null) return refuseRow(index, 'That column is not writable here.');
             if (unfilled(resource, values) !== null) return refuseRow(index, 'A value this write needs is missing.');
+            const [choice] = choicesLeft(resource, table, values);
+            if (choice !== undefined) return refuseRow(index, CHOICE_NEEDED, { column: choice, reason: 'choice-needed' });
             if (found.holding !== null && !holdingRow(found.holding, values)) return fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.', { index });
             // A name that is only a name, signed in or not, as for one create (a batch's creates pay no caps).
             const unplain = resource.anonymous === null ? null : notPlain(resource.anonymous, values);

@@ -506,6 +506,7 @@ export default {
         "outOfRange": "« {column} » est hors limites",
         "required": "« {column} » doit avoir une valeur",
         "tooLong": "« {column} » est trop long",
+        "choiceNeeded": "« {column} » demande un choix : ce rôle ne permet pas de le laisser ouvert",
         "unknown": "il n’y a pas de colonne « {column} »"
       },
       "notSeen": "{name} a écrit la dernière version de cette campagne et personne ne l’a relue depuis. Ouvrez-la d’abord dans l’éditeur et appuyez sur « C’est bon », ou enregistrez-la."

@@ -506,6 +506,7 @@ export default {
         "outOfRange": "“{column}” er uden for området",
         "required": "“{column}” skal have en værdi",
         "tooLong": "“{column}” er for lang",
+        "choiceNeeded": "“{column}” kræver et valg: denne rolle må ikke lade det stå åbent",
         "unknown": "der er ingen kolonne “{column}”"
       },
       "notSeen": "{name} skrev den seneste version af denne kampagne, og ingen har set på den siden. Åbn den i editoren, og tryk på “Ser rigtig ud”, eller gem den først."

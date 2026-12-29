@@ -83,6 +83,7 @@ export default {
     "issue": {
       "required": "Toto pole je povinné.",
       "notAllowed": "Vyberte jednu z uvedených hodnot.",
+      "choiceNeeded": "Vyberte zde hodnotu: vaše role nesmí toto pole nechat bez výběru.",
       "invalid": "Tato hodnota zde není platná.",
       "invalidCharacter": "Tento text obsahuje skrytý znak, který nelze uložit. Napište jej znovu.",
       "unknownCode": "Takový kód zde není k dispozici.",

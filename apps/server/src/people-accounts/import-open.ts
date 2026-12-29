@@ -140,7 +140,7 @@ export async function openPeopleImport(input: OpenPeopleImportInput): Promise<Op
     // A new person's manager is part of their create; a dated part's first date is written by the run.
     const firstFrom = (block.parts ?? []).find((part) => part.table === ref)?.firstFrom;
     const extra = [...(ref === block.root && mapping.manager !== null ? [{ to: block.self.column }] : []), ...(firstFrom === undefined ? [] : [{ to: firstFrom }])];
-    assertImportCreatable(createLimitOf(permissions, connectionId, table.id), table.id, [...columns, ...extra]);
+    assertImportCreatable(createLimitOf(permissions, connectionId, table.id), table, [...columns, ...extra]);
   }
 
   const reach = await rowLimitContextOf(meta, permissions, connectionId, person.view.model);
@@ -181,7 +181,7 @@ export async function openPeopleImport(input: OpenPeopleImportInput): Promise<Op
       const table = tableOf(ref);
       if (!allows(`table:${connectionId}:${table.id}:create`)) return false;
       try {
-        assertImportCreatable(createLimitOf(permissions, connectionId, table.id), table.id, columns.map((to) => ({ to })));
+        assertImportCreatable(createLimitOf(permissions, connectionId, table.id), table, columns.map((to) => ({ to })));
         return true;
       } catch {
         return false;

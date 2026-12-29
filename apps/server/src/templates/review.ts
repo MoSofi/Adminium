@@ -453,7 +453,7 @@ export async function reviewTemplate(pkg: TemplateFiles, options: TemplateReview
     else {
       app = composed.document;
       for (const issue of templateManifestIssues(app)) add('must-fix', 'not-allowed', at(`${TEMPLATE_APP}/${partOf(String(issue.path[0] ?? ''))}`, ...issue.path), issue.message);
-      const valid = validateManifest(app, { allowThirdPartyPublishers: true, allowLocalPublisher: true });
+      const valid = validateManifest(app, { allowThirdPartyPublishers: true, allowLocalPublisher: true, incoming: true });
       if (!valid.ok) for (const issue of valid.issues) add('must-fix', 'app-invalid', at(`${TEMPLATE_APP}/${partOf(issue.path.split('.')[0] ?? '')}`, issue.path), issue.message);
       const tables = isRecord(app['requiredSchema']) && Array.isArray(app['requiredSchema']['tables']) ? app['requiredSchema']['tables'] : [];
       if (tables.length === 0 || !Array.isArray(app['pages']) || app['pages'].length === 0) add('must-fix', 'app-empty', `${TEMPLATE_APP}/tables`, 'a site\'s app has at least one table and its staff page (where what the site takes in is read)');

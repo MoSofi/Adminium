@@ -87,6 +87,7 @@ import { linkBysOf, type ColumnLinkBy } from './link-by.js';
 import { isNowType, renderNow } from './instants.js';
 import { clockOf } from './moments.js';
 import { booleanOf, sameValue } from './write-values.js';
+import { literalDefault, literalDefaultsOf } from './left-out.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
 import { ownedRules, type OwnedRule } from './capacity/rules.js';
 import type { Row } from './mask.js';
@@ -1859,43 +1860,6 @@ const blank = (value: unknown): boolean => value === null || value === undefined
 
 /** Text columns MySQL compares by their collation, which ignores case (and, by default, accents). */
 const FOLDED_TEXT: ReadonlySet<LogicalType> = new Set<LogicalType>(['text', 'varchar']);
-
-/**
- * The value a literal database default stores, as the write path reads one:
- * `'away'::character varying` and `'away'` are `away` (MySQL 8 hands the bare
- * word), `true` is true, `3` is `3`. `undefined` for no default, or for one
- * worked out when the row is made (a clock, an expression).
- */
-export function literalDefault(
-  value: EffectiveColumn['default'] | undefined,
-  /** The column's type: a text default is its text, even `true` or `a::b`. */
-  logicalType?: string,
-): unknown {
-  if (value === null || value === undefined || value.kind !== 'literal') return undefined;
-  const text = value.text.trim();
-  const quoted = /^'((?:[^']|'')*)'(?:::.*)?$/s.exec(text);
-  if (quoted !== null) return (quoted[1] ?? '').replace(/''/g, "'");
-  if (logicalType !== undefined && !SCALAR_DEFAULT_TYPES.has(logicalType)) return value.text;
-  const bare = text.replace(/::.*$/s, '');
-  if (/^null$/i.test(bare)) return null;
-  if (/^(true|false)$/i.test(bare)) return bare.toLowerCase() === 'true';
-  return bare;
-}
-
-/** The literal defaults of a table's columns, each as a stored row would hand it back: an unticked box is `false`, a count is a number. */
-function literalDefaultsOf(columns: readonly EffectiveColumn[]): Row {
-  const out: Row = {};
-  for (const column of columns) {
-    const value = literalDefault(column.default, column.logicalType);
-    if (value === undefined || value === null) continue;
-    if (column.logicalType === 'boolean') out[column.name] = booleanOf(value) ?? value;
-    else out[column.name] = typeof value === 'string' && SCALAR_DEFAULT_TYPES.has(column.logicalType) && value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : value;
-  }
-  return out;
-}
-
-/** Types whose bare default is a number, a boolean or a typed NULL, not text. */
-const SCALAR_DEFAULT_TYPES: ReadonlySet<string> = new Set(['boolean', 'integer', 'bigint', 'decimal', 'float']);
 
 /** Whether two texts are one to a MySQL collation: no case, no accents, no spaces at the end. */
 const foldedSame = (a: string, b: string): boolean => a.trimEnd().localeCompare(b.trimEnd(), 'en', { sensitivity: 'base' }) === 0;

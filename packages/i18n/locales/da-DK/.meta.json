@@ -3095,6 +3095,10 @@
     "status": "mt",
     "srcHash": "0de8c5f8d30d"
   },
+  "assistant.proposal.refused.field.choiceNeeded": {
+    "status": "mt",
+    "srcHash": "694a6c120558"
+  },
   "assistant.proposal.refused.field.invalid": {
     "status": "mt",
     "srcHash": "c2accc0d5c04"
@@ -68370,6 +68374,10 @@
   "ui.formDialog.issue.cannotOpenSecondFactor": {
     "status": "mt",
     "srcHash": "409866268bcd"
+  },
+  "ui.formDialog.issue.choiceNeeded": {
+    "status": "mt",
+    "srcHash": "896c131930e3"
   },
   "ui.formDialog.issue.duplicate": {
     "status": "mt",

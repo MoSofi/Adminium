@@ -67,7 +67,7 @@ export function refusedFields(error: unknown): Record<string, string> | null {
   if (typeof fields !== 'object' || fields === null) return null;
   const out: Record<string, string> = {};
   for (const [column, issue] of Object.entries(fields as Record<string, { code?: unknown; message?: unknown }>)) {
-    out[column] = typeof issue?.message === 'string' ? issue.message : issue?.code === 'required' ? t('ui:pages.record.fieldRequired', 'Fill this in first.') : error.message;
+    out[column] = typeof issue?.message === 'string' ? issue.message : issue?.code === 'required' ? t('ui:pages.record.fieldRequired', 'Fill this in first.') : issue?.code === 'choice-needed' ? t('ui:formDialog.issue.choiceNeeded', 'Choose a value here: your role may not leave this open.') : error.message;
   }
   return Object.keys(out).length === 0 ? null : out;
 }

@@ -371,7 +371,7 @@ function uploadedManifest(bytes: Buffer, serverVersion: string): AddOnManifest {
   refuseTemplateUpload(document);
   // A part that would run on the server, where the operator takes uploads without one only: said as that, before any other rule.
   refuseServerParts((document as { addOn?: unknown } | null)?.addOn, DECIDER_CONTRACTS);
-  const result = validateManifest(document);
+  const result = validateManifest(document, { incoming: true });
   if (!result.ok) {
     // A NEWER ADD-ON, NOT A BROKEN ONE: a manifest using a field this server
     // does not know yet fails the strict parse, and its own floor says why.
