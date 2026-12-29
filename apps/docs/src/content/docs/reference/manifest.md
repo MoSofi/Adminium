@@ -264,6 +264,7 @@ the database.
 | `connectedAccounts` | no | Each row may connect its own outside account (a team member's calendar) through the add-ons it names: `{ "from", "address"?, "name"?, "active"? }`. `from` lists add-ons the app requires or suggests, `address` is the column a connect link is sent to, `name` the column naming the person, and `active` a bool whose row, switched off, has its connection ended. A role's `accounts:@:connect`, `send-link` and `disconnect` grants name who may act. Needs Adminium 0.3.71. |
 | `occupies` | no | Rows that take a resource for a time (a room for an hour, a van for a day), never overlapping; see [A resource and a time](#a-resource-and-a-time). A table has one of `capacity`, `booking` and `occupies`. Needs Adminium 0.3.28. |
 | `timetable` | no | Dated rows Adminium makes from a weekly timetable and keeps in step with it (the classes of a studio); see [A weekly timetable](#a-weekly-timetable). |
+| `fromTemplate` | no | A new row made from a template gets the template's own rows (a trip its days, parts and rooms), one list or up to four; see [A row made from a template](#a-row-made-from-a-template). An app's only. Needs Adminium 0.3.80; several lists need 0.4.26. |
 | `book` | no | Places in a class (a course, a tour), booked by what a person holds: a membership, a pack, a price of its own, or nothing; see [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.9. |
 | `access` | no | `"named"`: only a role that names the table reaches it, never one that may use every table. See [Whose a row is](#whose-a-row-is). On an add-on's table needs Adminium 0.4.17. |
 | `states` | no | The states a row moves through, what is locked in each, and the child tables tied to them; see [States](#states). |
@@ -2067,6 +2068,39 @@ a setting.
 `timetable`: the rows it would make, move, change, remove, keep (and `because` of what) or have refused
 (and by which `resource`), with how many people are in each. For a closure it lists the rows made by hand
 in those days too. Only rows the caller may read are listed; `elsewhere` counts the rest.
+
+### A row made from a template
+
+`fromTemplate` gives a new row the rows its template has, in the same save, whichever way the row is
+made: by a person, by a rule, by an import or by the public API. A trip made from a plan gets the
+plan's days, parts and rooms as its own:
+
+```json
+{
+  "ref": "trips",
+  "fromTemplate": [
+    { "column": "plan_id", "tasks": "plan_days", "children": "trip_days", "copy": ["day", "title"] },
+    { "column": "plan_id", "tasks": "plan_rooms", "children": "trip_rooms", "copy": ["kind", "price"] }
+  ]
+}
+```
+
+A row with one list gives that object alone, without the brackets. Two to four are a list.
+
+| Field | Rule |
+|---|---|
+| `column` | This table's link to the template (an `fk`). A new row that leaves it empty gets nothing of that list. |
+| `tasks` | The table of the template's rows. It has exactly one link to the template. |
+| `children` | The table of the new row's rows. It has exactly one link to this table. With several lists, each fills a table of its own. |
+| `copy` | 1–16 columns both tables have. No key and no link between the tables. With several lists, no column that holds a file: a file belongs to one row, so read the template's own through the link. |
+
+- **All or nothing.** The rows are written with the new row in one save. If a list is refused, or one
+  row of it, nothing is written, and the refusal names what was wrong.
+- **As any row of their table.** Each copied row is judged as a person's own would be: its rules, its
+  totals and its links. An empty value is copied as empty.
+- **How many.** At most 100 rows a list, and 200 together. A longer template makes no row.
+- **Only once.** A later change of the template changes no row made from it, and a change of the row's
+  `column` copies nothing.
 
 ### States
 
