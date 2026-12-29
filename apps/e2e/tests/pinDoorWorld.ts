@@ -61,6 +61,13 @@ export const at = (minutes: number): string => {
   return new Date(when - new Date(when).getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace('T', ' ');
 };
 
+/** Where it is between eleven and twelve in the morning, whenever this runs: no shift of the day reaches over a midnight, or the page would name the weekday with it. */
+const placeZone = (): string => {
+  const ahead = 11 - new Date().getUTCHours();
+  // These zones count the other way round: `Etc/GMT-2` is two hours ahead.
+  return ahead === 0 ? 'Etc/UTC' : `Etc/GMT${ahead > 0 ? '-' : '+'}${String(Math.abs(ahead))}`;
+};
+
 export async function startPinDoorWorld(): Promise<PinDoorWorld> {
   process.env['ADMINIUM_ADD_ON_DEV_TRUST'] = 'rota';
   process.env['NODE_ENV'] ??= 'test';
@@ -114,12 +121,13 @@ export async function startPinDoorWorld(): Promise<PinDoorWorld> {
 
   const db = new BetterSqlite3(sourceFile);
   const sql: PinDoorWorld['sql'] = (statement, ...args) => void db.prepare(statement).run(...args);
-  sql(`INSERT INTO rota_places (id, name, time_zone) VALUES (1, 'Markt', 'Europe/Berlin'), (2, 'Weststadt', 'Europe/Berlin')`);
+  const zone = placeZone();
+  sql(`INSERT INTO rota_places (id, name, time_zone) VALUES (1, 'Markt', ?), (2, 'Weststadt', ?)`, zone, zone);
   ['Ali D.', 'Jon P.', 'Lena H.', 'Mia K.', 'Nora L.', 'Olga P.', 'Sara C.', 'Tom R.', 'Viktor M.'].forEach((name, i) => {
     sql('INSERT INTO rota_persons (id, full_name) VALUES (?, ?)', i + 1, `${name} in full`);
     sql(`INSERT INTO rota_members (id, person_id, place_id, short_name, staff_no, active, "lead", clock_state, week_minutes) VALUES (?, ?, 1, ?, ?, 1, 0, ?, 720)`, i + 1, i + 1, name, 201 + i, /Jon|Lena|Viktor/.test(name) ? 'in' : 'out');
   });
-  sql(`UPDATE rota_members SET changed_day = ?, changed_minutes = 375, changed_why = 'The till had to be counted twice' WHERE id = 6`, at(-2 * 24 * 60).slice(0, 10));
+  sql(`UPDATE rota_members SET changed_day = ?, changed_minutes = 375, changed_why = 'The till had to be counted twice' WHERE id = 6`, new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(Date.now() - 2 * 24 * 60 * 60_000));
   const shift = (id: number, member: number, from: number, to: number) => sql(`INSERT INTO rota_shifts (id, member_id, starts_at, ends_at, week_state, job) VALUES (?, ?, ?, ?, 'published', 'Counter')`, id, member, at(from), at(to));
   shift(1, 6, 10, 370);
   shift(2, 8, 40, 400);
