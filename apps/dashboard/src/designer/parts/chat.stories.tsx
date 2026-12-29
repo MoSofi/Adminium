@@ -112,7 +112,7 @@ export const Cards = {
 const STYLES = [
   { key: 'warm', title: 'Warm table', description: 'Cream, terracotta and a serif. For restaurants, cafés and bakeries.', origin: 'built-in' as const, swatch: { bg: '#faf4ea', text: '#2c1d13', accent: '#a04e26' } },
   { key: 'craft-market', title: 'Craft market', description: 'Oat, charcoal and clay. For makers and small shops.', origin: 'built-in' as const, swatch: { bg: '#f5efe6', text: '#2a2622', accent: '#b4532a' } },
-  { key: 'night', title: 'Night', description: 'Near-black with amber. For bars, cinema and late venues.', origin: 'built-in' as const, swatch: { bg: '#0e0e12', text: '#f3f1ea', accent: '#f5a524' } },
+  { key: 'night', title: 'Night', description: 'Near-black with amber. For cinema, theatre and late venues.', origin: 'built-in' as const, swatch: { bg: '#0e0e12', text: '#f3f1ea', accent: '#f5a524' } },
   { key: 'house', title: 'Lucia house style', description: 'From this project', origin: 'project' as const },
 ];
 const NEEDS = [

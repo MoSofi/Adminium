@@ -4,7 +4,7 @@ description: Cream, terracotta and a serif for headings. For restaurants, cafés
 license: MIT
 metadata:
   title: Warm table
-  suits: restaurant, café, cafe, coffee, bakery, bistro, pizzeria, pizza, trattoria, food, menu, kitchen, catering, deli, brunch, tea, chocolate, wine
+  suits: restaurant, café, cafe, coffee, bakery, bistro, pizzeria, pizza, trattoria, food, menu, kitchen, catering, deli, brunch, tea, chocolate
 ---
 
 # Warm table
