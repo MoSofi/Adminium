@@ -1,5 +1,28 @@
 # @adminium/server
 
+## 0.4.26
+
+### Patch Changes
+
+- 565c0db: - Sites can move. A heading comes in word by word, a picture is uncovered, drifts in its frame, grows to its full size or turns as the page scrolls; something can float, breathe, sway or turn slowly at rest, follow the pointer a little, or come up from behind its neighbour under it; and a line of words can run past without end. All of it is in the canvas's Style tab, and none of it runs for someone whose device asks for less motion.
+  - Sites: a picture can stand before the words of its section, and a header can lie over the first section of a page.
+  - Sites: a picture behind words can turn over in a language written from the right, so its empty side stays under the words.
+  - Sites: buttons, links and questions that open answer the pointer. A heading is never drawn thicker than its own typeface.
+- Updated dependencies [565c0db]
+  - @adminium/site@0.4.26
+  - @adminium/i18n@0.4.26
+  - @adminium/add-on-contracts@0.4.26
+  - @adminium/skin-kit@0.4.26
+  - @adminium/manifest@0.4.26
+  - @adminium/engine@0.4.26
+  - @adminium/llm@0.4.26
+  - @adminium/legal-kit@0.4.26
+  - @adminium/adapter-mysql@0.4.26
+  - @adminium/adapter-postgres@0.4.26
+  - @adminium/adapter-sqlite@0.4.26
+  - @adminium/schema-import@0.4.26
+  - @adminium/meta@0.4.26
+
 ## 0.4.25
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @adminium/add-on-contracts
 
+## 0.4.26
+
+### Patch Changes
+
+- Updated dependencies [565c0db]
+  - @adminium/site@0.4.26
+
 ## 0.4.25
 
 ### Patch Changes
