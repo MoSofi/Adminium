@@ -15,6 +15,7 @@
  *
  * Pure.
  */
+import { SITE_FILM_COLUMNS_MAX, SITE_FILM_COUNT_MAX } from './document.js';
 import type { SiteMotion, SiteStyle, SiteStyleKey } from './document.js';
 import { STYLE_VALUES, styleOn } from './style.js';
 
@@ -149,7 +150,7 @@ function declarations(key: SiteStyleKey, value: string | number | boolean): stri
     case 'sticky':
       return value === true ? 'position:sticky;top:0;z-index:20' : 'position:static';
     case 'ratio':
-      return v === 'fill' ? 'aspect-ratio:auto;align-self:stretch;width:100%;--site-frame:absolute' : v === 'auto' ? 'aspect-ratio:auto;--site-frame:relative' : `aspect-ratio:${RATIO[v]!};width:100%;--site-frame:absolute`;
+      return v === 'fill' ? 'aspect-ratio:auto;align-self:stretch;width:100%;--site-frame:absolute' : v === 'auto' ? 'aspect-ratio:auto;--site-frame:relative' : `aspect-ratio:${RATIO[v]!};--site-shape:${RATIO[v]!};width:100%;--site-frame:absolute`;
     case 'fit':
       return `--site-fit:${v}`;
     case 'focus':
@@ -181,12 +182,19 @@ function inColumns(): string {
   return `@container site (min-width: ${String(FRAME_BREAKS.phone + 1)}px) and (max-width: 1279px) {\n${rules}\n}`;
 }
 
+/** A film's sheet: how many frames stand side by side, and how many there are. */
+function films(): string {
+  const upTo = (key: string, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `.site-film-${key}-${String(from + i)}{--film-${key}:${String(from + i)}}`).join('\n');
+  return `${upTo('columns', 1, SITE_FILM_COLUMNS_MAX)}\n${upTo('count', 2, SITE_FILM_COUNT_MAX)}`;
+}
+
 /** The utility rules `site.css` carries: every key's every value, for Desktop, then Tablet, then Phone. */
 export function utilityCss(): string {
   const rules = (prefix: string) =>
     CLASS_KEYS.flatMap((key) => STYLE_VALUES[key].map((value) => `.site-root .${prefix}-${key}-${token(value)}{${declarations(key, value)}}`)).join('\n');
   return [
     rules(PREFIX.style),
+    films(),
     inColumns(),
     `@container site (max-width: ${String(FRAME_BREAKS.tablet)}px) {\n${rules(PREFIX.tablet)}\n}`,
     `@container site (max-width: ${String(FRAME_BREAKS.phone)}px) {\n${rules(PREFIX.phone)}\n}`,

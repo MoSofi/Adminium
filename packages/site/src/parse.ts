@@ -32,6 +32,8 @@ import {
   type SiteDocument,
   type SiteTextUse,
   SITE_APPEARS,
+  SITE_FILM_COLUMNS_MAX,
+  SITE_FILM_COUNT_MAX,
   SITE_HOVERS,
   SITE_IDLES,
   SITE_POINTERS,
@@ -121,7 +123,7 @@ const KIND_KEYS: Record<string, readonly string[]> = {
   grid: ['children'],
   disclosure: ['summary', 'children'],
   text: ['as', 'level', 'text', 'items', 'ordered'],
-  picture: ['picture'],
+  picture: ['picture', 'film'],
   button: ['label', 'link', 'look', 'icon', 'measure'],
   link: ['label', 'link', 'logo', 'measure'],
   icon: ['icon', 'label'],
@@ -218,6 +220,19 @@ function picture(w: Walk, path: Path, value: unknown): void {
   } else word(w, [...path, 'alt'], value['alt'], 'alt');
   word(w, [...path, 'credit'], value['credit'], 'short', false, true);
   pictureSrc(w, [...path, 'src'], value['src']);
+}
+
+/** The frames of a picture's sheet. */
+function film(w: Walk, path: Path, value: unknown): void {
+  if (!isRecord(value)) return problem(w, path, 'film', 'a film is { columns, count, spill? }');
+  keys(w, path, value, ['columns', 'count', 'spill']);
+  const whole = (key: string, from: number, to: number) => {
+    const n = value[key];
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < from || n > to) problem(w, [...path, key], 'film', `${key} is a whole number from ${from} to ${to}`);
+  };
+  whole('columns', 1, SITE_FILM_COLUMNS_MAX);
+  whole('count', 2, SITE_FILM_COUNT_MAX);
+  if (value['spill'] !== undefined && value['spill'] !== true) problem(w, [...path, 'spill'], 'value', 'spill is true or left out');
 }
 
 function pictureSrc(w: Walk, at: Path, src: unknown): void {
@@ -414,6 +429,7 @@ function node(w: Walk, path: Path, n: unknown, depth: number, inData: boolean, t
     }
     case 'picture':
       picture(w, at('picture'), n['picture']);
+      if (n['film'] !== undefined) film(w, at('film'), n['film']);
       return;
     case 'button':
       word(w, at('label'), n['label'], 'label');

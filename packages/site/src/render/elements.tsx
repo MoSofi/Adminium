@@ -12,7 +12,7 @@
  */
 import type { ReactNode } from 'react';
 
-import type { FormElement, SiteElement, SiteElementOf, SiteNode, SitePicture, SiteSection } from '../document.js';
+import type { FormElement, SiteFilm, SiteElement, SiteElementOf, SiteNode, SitePicture, SiteSection } from '../document.js';
 import { isClickName } from '../links.js';
 import { styleClasses } from '../resolve.js';
 import { rowText } from '../words.js';
@@ -28,14 +28,17 @@ export function nodeProps(node: SiteNode, ctx: Ctx, base: string): { className: 
   return { className, 'data-node-id': node.id, ...(node.ai === true ? { 'data-ai': 'true' } : {}), ...(node.origin === 'template' ? { 'data-template': 'true' } : {}) };
 }
 
-function Picture({ picture, ctx, attrs }: { picture: SitePicture; ctx: Ctx; attrs: ReturnType<typeof nodeProps> }) {
+/** A film's sheet, as classes: how many frames stand side by side, and how many there are. */
+const filmClasses = (film: SiteFilm): string => ['site-film', `site-film-columns-${film.columns}`, `site-film-count-${film.count}`, ...(film.spill === true ? ['site-film-spill'] : [])].join(' ');
+
+function Picture({ picture, film, ctx, attrs }: { picture: SitePicture; film?: SiteFilm | undefined; ctx: Ctx; attrs: ReturnType<typeof nodeProps> }) {
   const decorative = 'decorative' in picture;
   const alt = decorative ? '' : ctx.text(picture.alt);
   const drawn = ctx.props.slots?.picture?.(picture, { alt, decorative });
   // The host has no picture to show here: a visitor sees nothing, the canvas the description.
   if (drawn === null && !ctx.canvas) return null;
   return (
-    <figure {...attrs}>
+    <figure {...attrs} className={film === undefined ? attrs.className : `${attrs.className} ${filmClasses(film)}`}>
       <div className="site-picture-frame">{drawn ?? <span className="site-picture-empty">{alt}</span>}</div>
       {picture.credit !== undefined ? (
         <figcaption className="site-credit">
@@ -280,7 +283,7 @@ export function Element({ node, ctx }: { node: SiteElement; ctx: Ctx }): ReactNo
       );
     }
     case 'picture':
-      return <Picture picture={node.picture} ctx={ctx} attrs={nodeProps(node, ctx, 'site-picture')} />;
+      return <Picture picture={node.picture} film={node.film} ctx={ctx} attrs={nodeProps(node, ctx, 'site-picture')} />;
     case 'button':
     case 'link': {
       const base = node.kind === 'button' ? `site-button site-button-${node.look ?? 'primary'}` : 'site-link';

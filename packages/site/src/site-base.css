@@ -164,6 +164,23 @@
   object-position: var(--site-focus, 50% 50%);
 }
 .site-root[dir='rtl'] .site-picture-frame img { transform: scaleX(var(--site-turn, 1)); }
+/* A film: the sheet as large as all its frames together, moved so that one of them is in view. `--site-film` says how far it has run, 0 to 1. */
+@property --site-film { syntax: '<number>'; inherits: true; initial-value: 0; }
+.site-film > .site-picture-frame { background: none; }
+.site-film > .site-picture-frame > img {
+  --film-rows: round(up, var(--film-count) / var(--film-columns), 1);
+  --film-now: round(var(--site-film) * (var(--film-count) - 1), 1);
+  --film-row: round(down, var(--film-now) / var(--film-columns), 1);
+  inline-size: calc(100% * var(--film-columns));
+  block-size: calc(100% * var(--film-rows));
+  max-inline-size: none;
+  object-fit: fill;
+  transform: translate(calc((var(--film-now) - var(--film-row) * var(--film-columns)) / var(--film-columns) * -100%), calc(var(--film-row) / var(--film-rows) * -100%));
+}
+.site-root[dir='rtl'] .site-film > .site-picture-frame { direction: ltr; }
+/* Twice as wide as its place, over its neighbours, and never in their pointer's way. */
+.site-film-spill { aspect-ratio: calc(var(--site-shape, 1) / 2) !important; }
+.site-film-spill > .site-picture-frame { inset-inline: -50%; pointer-events: none; overflow: clip; }
 /* A cut-out stands on nothing. */
 .site-picture.s-layer-front > .site-picture-frame,
 .site-picture.s-background-none > .site-picture-frame { background: none; }
@@ -328,6 +345,8 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 .site-root .m-hover-zoom .site-picture-frame img { transition: scale 0.9s var(--site-out); }
 .site-root .m-hover-zoom:hover .site-picture-frame img { scale: 1.07; }
 /* With a picture behind, that one comes up out of it, as a record out of its sleeve; it looks out a little at rest. */
+.site-root .m-hover-play { position: relative; transition: --site-film 0.75s cubic-bezier(0.3, 0.05, 0.2, 1); }
+.site-root .m-hover-play:is(:hover, :focus-within) { --site-film: 1; z-index: 3; }
 .site-root .m-hover-pull { overflow: visible; }
 .site-root .m-hover-pull > * { transition: translate 0.6s var(--site-out), rotate 0.9s var(--site-out); }
 .site-root .m-hover-pull:not(:has(> .s-layer-behind)):is(:hover, :focus-within) > * { translate: 0 -6%; }
@@ -360,23 +379,72 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 .site-root .m-pointer-near { transform: translate3d(calc(var(--site-pointer-x, 0) * -34px), calc(var(--site-pointer-y, 0) * -24px), 0); }
 .site-root .m-pointer-tilt { transform: perspective(60rem) rotateX(calc(var(--site-pointer-y, 0) * -7deg)) rotateY(calc(var(--site-pointer-x, 0) * 9deg)); }
 /* A ground that moves reaches past its section, so no edge shows. */
+/* With the pointer from side to side: the middle of the window is the middle of the film. */
+.site-root .m-pointer-play { --site-film: calc((var(--site-pointer-x, 0) + 1) / 2); }
 .site-picture.s-layer-behind.m-pointer-far > .site-picture-frame { inset: -12px; }
 .site-picture.s-layer-behind.m-pointer-near > .site-picture-frame { inset: -34px; }
 
+/* Round and round. */
+.site-mode-visitor .m-idle-play { animation: site-play 9s linear infinite; }
 /* What turns or moves aside makes no page wider. */
-.site-section:has(.m-idle-spin, .m-idle-sway, .m-scroll-turn, .m-scroll-aside, .m-pointer-near) { overflow-x: clip; }
+.site-section:has(.m-idle-spin, .m-idle-sway, .m-scroll-turn, .m-scroll-aside, .m-pointer-near, .site-film-spill) { overflow-x: clip; }
 
 /* With the scroll, where the browser can; elsewhere the page stands as it is. */
 @keyframes site-drift { from { translate: 0 -7%; } to { translate: 0 7%; } }
 @keyframes site-widen { from { clip-path: inset(9% 11% round 1.75rem); } to { clip-path: inset(0 0 round 0); } }
 @keyframes site-turn { from { rotate: -70deg; } to { rotate: 70deg; } }
+@keyframes site-play { from { --site-film: 0; } to { --site-film: 1; } }
+@keyframes site-step { from { opacity: 0; visibility: hidden; translate: 0 1.5rem; } 14%, 86% { opacity: 1; visibility: visible; translate: 0 0; } to { opacity: 0; visibility: hidden; translate: 0 -1.5rem; } }
+@keyframes site-step-first { from, 86% { opacity: 1; visibility: visible; translate: 0 0; } to { opacity: 0; visibility: hidden; translate: 0 -1.5rem; } }
+@keyframes site-step-last { from { opacity: 0; visibility: hidden; translate: 0 1.5rem; } 14%, to { opacity: 1; translate: 0 0; } }
+@keyframes site-step-over { from { opacity: 0; } 32%, to { opacity: 1; } }
 @keyframes site-aside { from { translate: 12% 0; } to { translate: -12% 0; } }
 @supports (animation-timeline: view()) {
   .site-mode-visitor .m-scroll-drift .site-picture-frame img,
   .site-mode-visitor .m-scroll-drift.site-picture > .site-picture-frame > img { scale: 1.16; animation: site-drift linear both; animation-timeline: view(); }
   .site-mode-visitor .m-scroll-grow { animation: site-widen linear both; animation-timeline: view(); animation-range: entry 0% cover 48%; }
   .site-mode-visitor :is(.m-scroll-turn:not(.site-picture), .site-picture.m-scroll-turn > .site-picture-frame) { animation: site-turn linear both; animation-timeline: view(); }
+  .site-mode-visitor .m-scroll-play { animation: site-play linear both; animation-timeline: view(); animation-range: entry 25% exit 25%; }
+  /* Without a pointer, what plays with it plays with the page. */
+  @media (hover: none) {
+    .site-mode-visitor .m-pointer-play { animation: site-play linear both; animation-timeline: view(); }
+  }
   .site-mode-visitor .m-scroll-aside { animation: site-aside linear both; animation-timeline: view(); }
+
+  /* A section that stays while three windows' height goes by; what is in it runs meanwhile. */
+  @media (prefers-reduced-motion: no-preference) {
+    .site-mode-visitor .site-section.m-scroll-hold { display: block; view-timeline: --site-hold block; min-block-size: 340svh; padding-block: 0; overflow: visible; overflow: clip visible; }
+    .site-mode-visitor .m-scroll-hold > .site-section-inner { position: sticky; inset-block-start: 0; block-size: 100svh; min-block-size: 0; overflow: hidden; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-play { animation-timeline: --site-hold; animation-range: contain 3% contain 94%; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps { display: grid; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > * {
+      --site-from: calc(100% * (var(--site-step, 1) - 1) / var(--site-of, 1));
+      grid-area: 1 / 1; animation: site-step linear both; animation-timeline: --site-hold;
+      animation-range: contain calc(var(--site-from)) contain calc(var(--site-from) + 100% / var(--site-of, 1));
+    }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > :first-child { animation-name: site-step-first; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > :last-child { animation-name: site-step-last; }
+    /* Pictures lie over the ones before, the first simply there; the words on a picture come and go on their own. */
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > .site-picture { animation-name: site-step-over; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > :has(> .s-layer-behind) { animation: none; pointer-events: none; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > * > :is(.s-layer-behind, .s-layer-behind ~ *) {
+      animation: site-step linear both; animation-timeline: --site-hold; pointer-events: auto;
+      animation-range: contain calc(var(--site-from)) contain calc(var(--site-from) + 100% / var(--site-of, 1));
+    }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > :first-child > .s-layer-behind ~ * { animation-name: site-step-first; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > :last-child > .s-layer-behind ~ * { animation-name: site-step-last; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > * > .s-layer-behind { animation-name: site-step-over; pointer-events: none; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > :first-child:is(.site-picture),
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps > :first-child > .s-layer-behind { animation-name: none; }
+    .m-scroll-steps > :nth-child(2) { --site-step: 2; }
+    .m-scroll-steps > :nth-child(3) { --site-step: 3; }
+    .m-scroll-steps > :nth-child(4) { --site-step: 4; }
+    .m-scroll-steps > :nth-child(5) { --site-step: 5; }
+    .m-scroll-steps:has(> :nth-child(2)) { --site-of: 2; }
+    .m-scroll-steps:has(> :nth-child(3)) { --site-of: 3; }
+    .m-scroll-steps:has(> :nth-child(4)) { --site-of: 4; }
+    .m-scroll-steps:has(> :nth-child(5)) { --site-of: 5; }
+  }
 }
 
 /* A line that runs past: two runs, the second on the first's heels; it waits under the pointer. */

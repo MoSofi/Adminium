@@ -16815,6 +16815,10 @@
     "status": "mt",
     "srcHash": "3f608b4935ea"
   },
+  "designer.canvas.style.hold": {
+    "status": "mt",
+    "srcHash": "ebd2ff483b62"
+  },
   "designer.canvas.style.hover": {
     "status": "mt",
     "srcHash": "270d13d82ffe"
@@ -17098,6 +17102,10 @@
   "designer.canvas.style.start": {
     "status": "mt",
     "srcHash": "952f375412e8"
+  },
+  "designer.canvas.style.steps": {
+    "status": "mt",
+    "srcHash": "706e72768ed1"
   },
   "designer.canvas.style.stick": {
     "status": "mt",

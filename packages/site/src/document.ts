@@ -199,6 +199,24 @@ export type SiteLinkKind = SiteLink['kind'];
  * decoration. `src` is what the profile names: a picture spot of the site, a
  * Landing file id, an address on the serving site, or a package file.
  */
+/**
+ * A picture that holds a film: its frames on one sheet, row by row, one of
+ * them in view (something turning round, a box folding). `motion` says what
+ * plays it (`play`); without one the first frame stands still. `spill` draws
+ * it twice as wide as its place, over its neighbours, for a thing that shows
+ * its narrow side at rest.
+ */
+export interface SiteFilm {
+  /** Frames side by side on the sheet. */
+  columns: number;
+  /** Frames in all. */
+  count: number;
+  spill?: true;
+}
+/** Bounds of a film: a sheet stays a size a phone can hold. */
+export const SITE_FILM_COLUMNS_MAX = 12;
+export const SITE_FILM_COUNT_MAX = 72;
+
 export type SitePicture = { src: string; alt: WordKey; credit?: WordKey } | { src: string; decorative: true; credit?: WordKey };
 
 // ── look ─────────────────────────────────────────────────────────────────────
@@ -286,14 +304,18 @@ export type SiteStyleKey = keyof SiteStyle;
 /** How a node comes in: `words` is a heading's or a paragraph's, word by word; `unveil` uncovers from below. */
 export const SITE_APPEARS = ['fade', 'slide-up', 'scale-in', 'words', 'unveil'] as const;
 export type SiteAppear = (typeof SITE_APPEARS)[number];
-/** Under the pointer: `zoom` is the pictures inside, `pull` takes a thing up out of its row. */
-export const SITE_HOVERS = ['lift', 'tint', 'grow', 'zoom', 'pull'] as const;
+/** Under the pointer: `zoom` is the pictures inside, `pull` takes a thing up out of its row, `play` runs the films inside. */
+export const SITE_HOVERS = ['lift', 'tint', 'grow', 'zoom', 'pull', 'play'] as const;
 /** Slow movement at rest. */
-export const SITE_IDLES = ['float', 'breathe', 'sway', 'spin'] as const;
+export const SITE_IDLES = ['float', 'breathe', 'sway', 'spin', 'play'] as const;
 /** With the pointer, a little: a thing far away, one near, or one that turns towards it. */
-export const SITE_POINTERS = ['far', 'near', 'tilt'] as const;
-/** With the page's scroll: a picture drifts in its frame, grows to its full size, turns, or a line moves aside. */
-export const SITE_SCROLLS = ['drift', 'grow', 'turn', 'aside'] as const;
+export const SITE_POINTERS = ['far', 'near', 'tilt', 'play'] as const;
+/**
+ * With the page's scroll: a picture drifts in its frame, grows to its full size, turns, plays its film, or a line moves
+ * aside. `hold` keeps a section in the window for a while, the films in it playing meanwhile; `steps` shows a held
+ * stack's children one after another in the same place.
+ */
+export const SITE_SCROLLS = ['drift', 'grow', 'turn', 'aside', 'play', 'hold', 'steps'] as const;
 export interface SiteMotion {
   appear?: SiteAppear;
   /** Children appear one after another (a row of cards). */
@@ -359,6 +381,7 @@ export interface SiteLogo {
 export interface PictureElement extends SiteNodeBase {
   kind: 'picture';
   picture: SitePicture;
+  film?: SiteFilm;
 }
 export interface ButtonElement extends SiteNodeBase {
   kind: 'button';
