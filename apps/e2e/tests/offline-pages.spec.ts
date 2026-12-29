@@ -41,9 +41,14 @@ interface OnPhone {
   waiting: number;
   workers: string[];
 }
-/** Everything the browser holds for this origin, read from inside a page of it. */
-async function onPhone(page: Page): Promise<OnPhone> {
-  return page.evaluate(async () => {
+/**
+ * Everything the browser holds for this origin, read from inside a page of it.
+ * The caches by name, and what is in them only where a test asks: to look into
+ * one is to open it, and one thrown away in that moment would be made anew,
+ * empty, by the looking.
+ */
+async function onPhone(page: Page, into = false): Promise<OnPhone> {
+  return page.evaluate(async (inside) => {
     const read = async (base: string, store: string): Promise<Record<string, unknown>[]> => {
       if (!(await indexedDB.databases()).some((one) => one.name === base)) return [];
       return new Promise((done, fail) => {
@@ -66,7 +71,7 @@ async function onPhone(page: Page): Promise<OnPhone> {
     };
     const names = (await caches.keys()).filter((name) => name.startsWith('adminium-offline'));
     const files: string[] = [];
-    for (const name of names) for (const request of await (await caches.open(name)).keys()) files.push(new URL(request.url).pathname);
+    if (inside) for (const name of names) for (const request of await (await caches.open(name)).keys()) files.push(new URL(request.url).pathname);
     const rows = await read('adminium-kept', 'rows');
     const frames = await read('adminium-kept', 'frames');
     let waiting = 0;
@@ -80,7 +85,7 @@ async function onPhone(page: Page): Promise<OnPhone> {
       waiting,
       workers: (await navigator.serviceWorker.getRegistrations()).map((one) => new URL(one.scope).pathname),
     };
-  });
+  }, into);
 }
 /** Opens a page with a signal and waits until the phone holds all of it. */
 async function openAndKeep(page: Page, address: string, rowText: string): Promise<OnPhone> {
@@ -88,16 +93,17 @@ async function openAndKeep(page: Page, address: string, rowText: string): Promis
   await expect(page.getByText(rowText).first()).toBeVisible();
   await expect
     .poll(async () => {
-      const held = await onPhone(page);
+      const held = await onPhone(page, true);
       return held.caches.length >= 2 && held.rows.some((one) => one.text.includes(rowText)) && held.frames.length > 0 && held.files.includes('/adminium-offline-list');
     })
     .toBe(true);
-  return onPhone(page);
+  return onPhone(page, true);
 }
 /** In the dashboard's own shell, and never on a kept page. */
 const accountMenu = (page: Page) => page.getByRole('banner').getByRole('button', { name: /Ava Reyes|Dana Whitlock|account/i });
 const stops = (page: Page) => page.getByTestId('stop');
 const signalBack = (page: Page) => page.evaluate(() => void window.dispatchEvent(new Event('online')));
+/** Without a cache there is no file either. */
 const EMPTY = { caches: [], people: [], rows: [], frames: [], workers: [] };
 /** The kept page does not open: neither its frame nor a row of it. In a tab of its own: a browser may leave the last page standing where a load failed. */
 async function opensNothing(page: Page, address: string): Promise<void> {
@@ -145,7 +151,7 @@ test('a page that does not say offline is served as before: no worker, nothing k
   await signIn(context, 'owner');
   await page.goto(`${SERVER}${OFFICE_PAGE}`);
   await expect(page.getByTestId('office')).toHaveText('Office: 3 stops');
-  expect(await onPhone(page)).toMatchObject({ ...EMPTY, files: [], waiting: 0 });
+  expect(await onPhone(page)).toMatchObject({ ...EMPTY, waiting: 0 });
   expect(world.asked().filter((one) => /sw\.js|\/offline/.test(one))).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem('adminium-offline'))).toBeNull();
   await world.cut();
@@ -267,7 +273,7 @@ test('signed out: rows, frame, files and worker go, and without a signal nothing
   await accountMenu(page).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).or(page.getByRole('button', { name: 'Sign out' })).first().click();
   await expect(page).toHaveURL(/\/login/);
-  await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [], waiting: 0 });
+  await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, waiting: 0 });
   await world.cut();
   await opensNothing(page, STOPS_PAGE);
 });
@@ -325,7 +331,7 @@ test('a role taken away: rows, files and worker go at the next contact', async (
   await world.join();
   await signalBack(page);
   await expect(page.getByText('Harbour Cafe')).toHaveCount(0);
-  await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [] });
+  await expect.poll(() => onPhone(page)).toMatchObject(EMPTY);
   await world.cut();
   await opensNothing(page, STOPS_PAGE);
 });
@@ -346,7 +352,7 @@ test('the add-on removed: the next look finds nothing to keep, and the worker le
   await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
   await world.removeAddOn();
   await page.goto(`${SERVER}/`);
-  await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [] });
+  await expect.poll(() => onPhone(page)).toMatchObject(EMPTY);
   await world.cut();
   await opensNothing(page, STOPS_PAGE);
 });
@@ -384,7 +390,7 @@ test('the switch off: the worker on the phone is replaced by one that empties it
   await expect(page.getByText('Nothing is kept on this phone now', { exact: false })).toBeVisible();
   // The rows go at once. The files are the worker's, and Chromium puts a new worker in the old one's place only once that has gone quiet: up to half a minute.
   await expect.poll(async () => (await onPhone(page)).rows).toEqual([]);
-  await expect.poll(() => onPhone(page), { timeout: 45_000 }).toMatchObject({ ...EMPTY, files: [] });
+  await expect.poll(() => onPhone(page), { timeout: 45_000 }).toMatchObject(EMPTY);
   await world.cut();
   await opensNothing(page, STOPS_PAGE);
   // On again, the same phone keeps the page again.
@@ -433,7 +439,7 @@ test('"Keep me signed in" left out: a phone that is not theirs keeps nothing', a
   await page.goto(`${SERVER}${STOPS_PAGE}`);
   await expect(stops(page)).toHaveCount(3);
   await expect(page.getByText('Nothing is kept on this phone now', { exact: false })).toBeVisible();
-  expect(await onPhone(page)).toMatchObject({ ...EMPTY, files: [] });
+  expect(await onPhone(page)).toMatchObject(EMPTY);
 });
 
 test('an app\'s staff side: its named route opens without a signal, its other pages say they need one', async ({ page, context }) => {
@@ -459,7 +465,7 @@ test('an app\'s staff side: its named route opens without a signal, its other pa
   await world.join();
   await page.goto(`${SERVER}${STAFF}today`).catch(() => undefined);
   await expect(page.getByText('Priya Nair')).toHaveCount(0);
-  await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [] });
+  await expect.poll(() => onPhone(page)).toMatchObject(EMPTY);
 });
 
 /** An app's own sign-out: the call every app makes, and no page after it. */
@@ -482,7 +488,7 @@ test('signed out by a button that knows nothing of kept pages: nothing opens any
   await page.goto(`${SERVER}${STAFF}today`);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
-  await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [] });
+  await expect.poll(() => onPhone(page)).toMatchObject(EMPTY);
   expect(await withoutSignal(context, STOPS_PAGE)).not.toContain('Harbour Cafe');
 });
 
@@ -605,7 +611,7 @@ test('the sign-in page in a second tab: a bookmark takes nothing from who is sig
 
   expect(await signOutByTheApp(context, second)).toBeLessThan(300);
   await second.goto(`${SERVER}/login`);
-  await expect.poll(() => onPhone(second)).toMatchObject({ ...EMPTY, files: [] });
+  await expect.poll(() => onPhone(second)).toMatchObject(EMPTY);
   await signIn(context, 'ava');
   await second.close();
   await lookedAtAgain(page);
