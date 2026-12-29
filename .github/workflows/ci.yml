@@ -507,10 +507,12 @@ jobs:
     # box's three-engine tests, and 110 held it until the server leg was split
     # into five shards, each with its own limit:
     #
-    #   server shards  40  a seventh of the test time, plus install and the
-    #                      dependency builds every shard repeats.
-    #                  60  with MySQL on (the nightly, or a dispatch with
-    #                      `mysql`). A balanced shard was ~25 minutes on
+    #   server shards  60  a seventh of the test time, plus install and the
+    #                      dependency builds every shard repeats: about 25
+    #                      minutes. Without MySQL it was 40 until a slow
+    #                      machine was cut off there on 2026-12-29 with every
+    #                      test passing. With MySQL on (the nightly, or a
+    #                      dispatch with `mysql`) a balanced shard was ~25 minutes on
     #                      2026-11-20; by 2026-12-02 a shard's tests took 34-38
     #                      minutes, and three nightlies and both attempts of
     #                      dispatch 46858520202 lost one shard at 40 (that last
@@ -530,7 +532,7 @@ jobs:
     # If a server shard nears its limit, first refresh the timings it is dealt
     # by (scripts/shard-timings.mjs), then add a shard (a matrix entry, `shards`
     # on every server entry, and SHARDS in `suite (server)`), not more minutes.
-    timeout-minutes: ${{ matrix.shard && (github.event_name == 'schedule' || inputs.mysql) && 60 || matrix.timeout }}
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       # One red suite must not hide the state of the other legs.
       fail-fast: false
@@ -547,43 +549,43 @@ jobs:
             s3: true
             shard: 1
             shards: 7
-            timeout: 40
+            timeout: 60
           - package: server
             workspace: '@adminium/server'
             s3: true
             shard: 2
             shards: 7
-            timeout: 40
+            timeout: 60
           - package: server
             workspace: '@adminium/server'
             s3: true
             shard: 3
             shards: 7
-            timeout: 40
+            timeout: 60
           - package: server
             workspace: '@adminium/server'
             s3: true
             shard: 4
             shards: 7
-            timeout: 40
+            timeout: 60
           - package: server
             workspace: '@adminium/server'
             s3: true
             shard: 5
             shards: 7
-            timeout: 40
+            timeout: 60
           - package: server
             workspace: '@adminium/server'
             s3: true
             shard: 6
             shards: 7
-            timeout: 40
+            timeout: 60
           - package: server
             workspace: '@adminium/server'
             s3: true
             shard: 7
             shards: 7
-            timeout: 40
+            timeout: 60
           - package: dashboard
             workspace: '@adminium/dashboard'
             s3: false
