@@ -352,6 +352,35 @@ describe.each(LEGS)('a document of a row that changed hands, on %s', (dialect, r
       expect([other.number, again.number]).toEqual([expect.any(String), other.number]);
       expect(await finds('ann', again, 250, RECEIPTS)).toEqual(SHOWN);
     });
+
+    it.skipIf(!reachable)('a change of many rows hides a receipt only where it may have moved what the entry asks about', async () => {
+      const many = async (action: string, after: Values) =>
+        await auditRepo(h.meta).append({ actorKind: 'user', actorLabel: 'desk', category: 'data', action, connectionId: h.connectionId, changes: { after: { table: h.realId('invoices')!, ...after } } } as never);
+      const receipt = async (id: number) => {
+        await put(id);
+        await h.sql(`insert into ${t('payments')} (id, invoice_id, client_id, amount, paid_on) values (${String(id)}0, ${String(id)}, 1, '10.00', '2026-02-01')`);
+        const document = await older(await draw(id * 10, 'receipt'));
+        // Drawn now, after every entry the tests before this one wrote.
+        await h.meta.db.updateTable('adminium_documents').set({ createdAt: Date.now() + 1 }).where('id', '=', document.id).execute();
+        await h.meta.db.updateTable('adminium_audit_log').set({ createdAt: Date.now() + 1 }).where('entityId', '=', `${String(id)}0`).execute();
+        await new Promise((done) => setTimeout(done, 10));
+        return async () => await finds('ann', document, id * 10, RECEIPTS);
+      };
+      const first = await receipt(26);
+      await many('record.bulk-update', { succeeded: 3, columns: ['balance', 'total'] });
+      await many('record.undo', { restored: 3, columns: ['total'] });
+      await many('record.import', { inserted: 3, updated: 3, columns: ['total'] });
+      // One that only added rows moved none, also as an entry said it before the columns were named.
+      await many('record.import', { inserted: 5, updated: 0 });
+      expect(await first()).toEqual(SHOWN);
+      await many('record.bulk-update', { succeeded: 3, columns: ['client_id'] });
+      expect(await first()).toEqual(HIDDEN);
+      const second = await receipt(27);
+      expect(await second()).toEqual(SHOWN);
+      // What the entry's own filter asks about.
+      await many('record.import', { inserted: 0, updated: 2, columns: ['status'] });
+      expect(await second()).toEqual(HIDDEN);
+    });
   });
 });
 

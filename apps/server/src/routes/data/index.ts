@@ -108,7 +108,7 @@ import {
 } from '../../crud/after-record-write.js';
 import { ruledBlocksOf } from '../../files/column-blocks.js';
 import type { FileReconciler } from '../../files/reconcile.js';
-import { dayText, normalizeWriteValue, sameInColumn, sameValue } from '../../crud/write-values.js';
+import { columnsMoved, dayText, normalizeWriteValue, sameInColumn, sameValue } from '../../crud/write-values.js';
 import { bookingDays, bookingSlots, kindMinutes } from '../../crud/booking-guard.js';
 import { capacityCounts } from '../../crud/capacity/counts.js';
 import { quoteNights, storedNights } from '../../crud/per-night.js';
@@ -2312,7 +2312,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           action: 'record.undo',
           connectionId: entry.connectionId,
           // Rows a create's undo took away, of a table that asks why a row goes: no reason.
-          changes: { after: { table: entry.tableId, action: entry.action, restored: restoredIds.length }, ...(entry.action === 'create' ? reasonEntry(table, null) : {}) },
+          changes: { after: { table: entry.tableId, action: entry.action, restored: restoredIds.length, ...(entry.action === 'update' ? columnsMoved(changed.map((row) => ({ before: row.before, after: row.now }))) : {}) }, ...(entry.action === 'create' ? reasonEntry(table, null) : {}) },
         });
         // Screens watching the table (a board, a kitchen) look again: the rows are back as they were.
         if (app.hasDecorator('realtime')) publishWidgetDataStream(app.realtime, { connectionId: entry.connectionId, table, type: 'record.undo', pk: null, row: null });
@@ -2373,7 +2373,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         category: 'data',
         action: 'record.undo',
         connectionId: entry.connectionId,
-        changes: { after: { table: entry.tableId, action: entry.action, restored: outcome.count, moveBack: back } },
+        changes: { after: { table: entry.tableId, action: entry.action, restored: outcome.count, moveBack: back, ...columnsMoved([{ before: outcome.before ?? null, after: outcome.after }]) } },
       });
       if (app.hasDecorator('realtime')) publishWidgetDataStream(app.realtime, { connectionId: entry.connectionId, table: ctx.table, type: 'record.undo', pk: null, row: null });
       return { restoredIds: outcome.count > 0 ? [pkLabel(ctx.table, pk)] : [] };
@@ -2910,6 +2910,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         const results: { id: unknown; ok: boolean; error?: string }[] = [];
         const beforeImages: Row[] = [];
+        /** A changed row could not be read again: what the change moved is not known then. */
+        let unread = false;
         /*
          * O7 — a bulk write fires record triggers, per row, bounded by this
          * route's own 1,000-id cap. Collected inside the transaction and
@@ -2959,6 +2961,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 await updateRows(tdb, ctx.dialect, ctx.table, turn.values, pk);
                 const after = await fetchByPk(tdb, ctx.table, pk);
                 if (agrees !== null && after !== undefined) await agrees(tdb, after);
+                if (after === undefined) unread = true;
                 beforeImages.push(before);
                 events.push({ pk, before, after: after ?? before });
                 effected.push(...(guardOf(turn.values)?.effected ?? []));
@@ -3014,7 +3017,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           action: `record.bulk-${action}`,
           connectionId: ctx.connectionId,
           changes: {
-            after: { table: ctx.table.id, requested: request.body.ids.length, succeeded: okCount },
+            after: { table: ctx.table.id, requested: request.body.ids.length, succeeded: okCount, ...(action === 'delete' || unread ? {} : columnsMoved(events)) },
             ...(action === 'delete' ? reasonEntry(ctx.table, reason) : {}),
           },
         });

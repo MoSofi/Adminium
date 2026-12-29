@@ -37,6 +37,7 @@ import { z } from 'zod';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import { tableRulesFor } from '../crud/column-rules.js';
 import type { Row } from '../crud/mask.js';
+import { columnsMoved } from '../crud/write-values.js';
 import { pkLabel } from '../crud/records.js';
 import { rowRefinement } from '../crud/row-limit.js';
 import {
@@ -197,6 +198,8 @@ async function runImport(
   let total = 0;
   let inserted = 0;
   let updated = 0;
+  /** The columns its changes of rows that were here moved. */
+  const moved = new Set<string>();
   let skipped = 0;
   /** Lines of a `skip` import whose row was already here: left alone, counted in `skipped`, and no error. */
   let alreadyHere = 0;
@@ -319,6 +322,8 @@ async function runImport(
           written: (record) => [{ action: 'update', rows: [{ record: record ?? { ...existing, ...values, ...match }, before: existing, ...(record === undefined ? {} : { left: (row: Row) => void (left = row) }) }] }],
         });
         updated += 1;
+        const { columns } = columnsMoved([{ before: existing, after: left ?? stored ?? { ...existing, ...values } }]);
+        for (const column of columns ?? []) moved.add(column);
         if (stored !== undefined) await writes.afterEach('update', writeTarget, context, [{ record: left ?? stored, before: existing }], { settled: true });
         return;
       }
@@ -465,7 +470,7 @@ async function runImport(
       category: 'data',
       action: 'record.import',
       connectionId: row.connectionId,
-      changes: { after: { importId: row.id, table: table.id, ...stats } },
+      changes: { after: { importId: row.id, table: table.id, ...stats, columns: [...moved].sort() } },
     },
     at,
   );

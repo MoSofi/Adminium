@@ -199,6 +199,20 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return String(a) === String(b);
 }
 
+/**
+ * The columns a change of many rows moved, worked-out ones too, for a log entry
+ * that names none of the rows. Nothing at all where one of them could not be
+ * read again: then nobody can say.
+ */
+export function columnsMoved(rows: Iterable<{ before: Readonly<Record<string, unknown>> | null; after: Readonly<Record<string, unknown>> | null | undefined }>): { columns: string[] } | Record<string, never> {
+  const columns = new Set<string>();
+  for (const { before, after } of rows) {
+    if (before === null || after === null || after === undefined) return {};
+    for (const column of new Set([...Object.keys(before), ...Object.keys(after)])) if (!sameValue(before[column], after[column])) columns.add(column);
+  }
+  return { columns: [...columns].sort() };
+}
+
 /** A number as a writer, a driver or a form spells one: a point and an exponent, never a comma. It can match in one way only. */
 const SPELLED_NUMBER = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d{1,5}))?$/i;
 

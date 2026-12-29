@@ -123,7 +123,7 @@ const folded = (value: string): string => value.normalize('NFKD').replace(/\p{M}
 /** How soon after a drawing began a change may have been made before its row was read: which came first, nobody can say. */
 const READ_MS = 2_000;
 
-/** The changes of many rows the log tells of in one entry, naming none of them. */
+/** The changes of many rows the log tells of in one entry, naming none of them: their table, and since a later version the columns. */
 const MANY_ROWS = ['record.bulk-update', 'record.import', 'record.undo'];
 /** How late an entry may be written after the moment it carries. */
 const LATE_MS = 60_000;
@@ -431,19 +431,32 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
    * of which table (null: it does not say). Kept, as the log only grows, and
    * read on from a minute before the last look, for one written late.
    */
-  const many = new Map<string, { upTo: number; entries: Map<string, { at: number; table: string | null }> }>();
+  interface ManyRows {
+    at: number;
+    table: string | null;
+    /** The columns it moved; null: it does not say. */
+    columns: readonly string[] | null;
+  }
+  const many = new Map<string, { upTo: number; entries: Map<string, ManyRows> }>();
 
-  /** Whether many rows of a table at once were changed since: the log says how many, never which. */
-  async function manyChanged(connectionId: string, tables: ReadonlySet<string>, since: number): Promise<boolean> {
-    const seen = many.get(connectionId) ?? { upTo: 0, entries: new Map<string, { at: number; table: string | null }>() };
+  /** Whether many rows of a table at once were changed since, in a column that is asked about: the log says how many, never which. */
+  async function manyChanged(connectionId: string, asks: ReadonlyMap<string, ReadonlySet<string>>, since: number): Promise<boolean> {
+    const seen = many.get(connectionId) ?? { upTo: 0, entries: new Map<string, ManyRows>() };
     const asked = Date.now();
     for (const entry of await auditRepo(deps.meta).entriesNamed(connectionId, 'data', MANY_ROWS, seen.upTo - LATE_MS)) {
-      const table = entry.after?.['table'];
-      seen.entries.set(entry.id, { at: entry.at, table: typeof table === 'string' ? table : null });
+      const { table, columns, updated } = entry.after ?? {};
+      // An import that only added rows changed none that a document was drawn of.
+      if (updated === 0) continue;
+      seen.entries.set(entry.id, { at: entry.at, table: typeof table === 'string' ? table : null, columns: Array.isArray(columns) ? columns.map(String) : null });
     }
     seen.upTo = asked;
     many.set(connectionId, seen);
-    return [...seen.entries.values()].some((entry) => entry.at >= since && (entry.table === null || tables.has(entry.table)));
+    return [...seen.entries.values()].some((entry) => {
+      if (entry.at < since) return false;
+      if (entry.table === null) return true;
+      const asked = asks.get(entry.table);
+      return asked !== undefined && (entry.columns === null || entry.columns.some((column) => asked.has(column)));
+    });
   }
 
   /** A column as it stood at the first of these changes: what the first one that moved it says it was, else as it is. */
@@ -496,9 +509,17 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
     if (first === undefined) return false;
     const changesHere = await changesOf(profile.connectionId, base, first, since);
     // The log reaches back to this drawing, no change in it is too long to be kept whole, and none is of many rows at once.
+    /** What the reading asks of a row of one of its tables: its conditions, its link up, or whose it is. */
+    const asksOf = (rung: Rung): string[] => [...conditionsOf(rung.where), ...(rung.up === null ? endColumns(reading, named) : [rung.up.local])];
+    const asks = new Map<string, Set<string>>();
+    for (const [at, rung] of reading.rungs.entries()) {
+      // The key a child finds its parent by, too: another row may have taken it.
+      const foreign = at === 0 ? [] : [reading.rungs[at - 1]!.up!.foreign];
+      asks.set(rung.table.id, new Set([...(asks.get(rung.table.id) ?? []), ...asksOf(rung), ...foreign, ...rung.table.primaryKey]));
+    }
     let known =
       changesHere.some(({ after }) => after?.['documentId'] === document.id) &&
-      !(await manyChanged(profile.connectionId, new Set(reading.rungs.map((rung) => rung.table.id)), since));
+      !(await manyChanged(profile.connectionId, asks, since));
 
     // A state the log does not tell of: how the row stood then, nobody can say.
     if (reading.inState && !conditionsOf(reading.rungs[0]!.where).every((column) => toldByLog(source.view, base, column))) return false;
@@ -507,7 +528,7 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
     for (const [at, rung] of reading.rungs.entries()) {
       if (changes.some(({ before, after }) => before === null && after === null)) known = false;
       // Changed while the document was being drawn: before or after it was read, nobody can say.
-      const watched = [...conditionsOf(rung.where), ...(rung.up === null ? endColumns(reading, named) : [rung.up.local])];
+      const watched = asksOf(rung);
       if (changes.some((change) => change.at <= since + READ_MS && watched.some((column) => stood([change], row, column).moved))) return false;
       // Was the row one this reading showed? Only where something it asks about has moved since.
       const filter = mandatoryAt(rung.where, rung.table, reading.timezone, new Date(since));

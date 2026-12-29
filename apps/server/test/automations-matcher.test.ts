@@ -298,7 +298,7 @@ describe('42 — the event seam and the matcher', () => {
     const entries = await auditRepo(t.meta).list({ limit: 100 });
     const bulkRows = entries.filter((e) => e.action === 'record.bulk-update');
     expect(bulkRows).toHaveLength(1);
-    expect(bulkRows[0]?.changes).toMatchObject({ after: { requested: 3, succeeded: 3 } });
+    expect(bulkRows[0]?.changes).toMatchObject({ after: { requested: 3, succeeded: 3, columns: ['status', 'updated_at'] } });
   });
 
   it('a rule never re-enters on its own write, and a chain stops at three hops', async () => {
