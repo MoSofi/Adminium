@@ -89,10 +89,11 @@ import type { ChatForget } from '../chat/transcripts.js';
 import { addressIs, exported, NO_SECRETS, PRESENT, rowsByKey, sameRow, tableOf, type PhoneTarget, type RowTarget } from './reading.js';
 import { inScope, type AppScope } from './scope.js';
 import { findRowsByPhone } from '../sms/consent/find-rows.js';
+import { papersOf } from './papers.js';
 import { personAt, type Person } from './whose.js';
 import { stillRunning, type StillRunning } from './still-running.js';
 import type { FoundSource } from './types.js';
-import { isAddress, plainRow } from './values.js';
+import { isAddress, plainRow, sameName } from './values.js';
 
 export { addressIs, NO_SECRETS, PRESENT, ROW_SUBJECT, rowsByKey, rowSubject, tableOf, type RowTarget } from './reading.js';
 export { SOURCE_KINDS, type FoundSource, type SourceGroup, type SourceKind } from './types.js';
@@ -362,6 +363,8 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
   /** …and those a law keeps, that somebody else is on too. */
   const keptRows: CopyRowFiles[] = [];
   const peopleRows: { connectionId: string; table: string; key: string }[] = [];
+  /** What their own rows say, as names are compared: a document made out to their company is not made out to somebody else. */
+  const ownWords = new Set<string>();
   let person: PersonFound['person'] = null;
 
   const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status) && inScope(apps, entry.row.id));
@@ -429,6 +432,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
       for (const row of rows) {
         addFound(found, rowKeyOf(table, row), () => exported(table, row), most);
         peopleRows.push({ connectionId, table: table.id, key: rowKeyOf(table, row) });
+        for (const value of Object.values(row)) if (typeof value === 'string' && value.trim() !== '') ownWords.add(sameName(value));
       }
       // Their own row is theirs, whoever it links to.
       for (const row of rows) appRows.push({ connectionId, table: table.id, tableName: table.name, label: table.table.label ?? table.name, key: rowKeyOf(table, row), own: true });
@@ -436,6 +440,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
       if (table.primaryKey.length === 1) keysOf.set(table.id, [...(keysOf.get(table.id) ?? []), ...rows.map((row) => row[table.primaryKey[0]!])]);
       rowsOf.set(table.id, [...(rowsOf.get(table.id) ?? []), ...rows]);
       if (person === null && entry.kind === 'people') person = await personOf(db, view, declared, entry, table, rows[0]!);
+      if (person?.company) ownWords.add(sameName(person.company));
       sources.push(found);
     }
 
@@ -656,7 +661,8 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
   if (whole && deps.secret !== undefined) sources.push(...(await surfaceInviteSources(meta, deps.secret, address)));
 
   // ── what Adminium keeps itself ────────────────────────────────────────────
-  const kept = await findInMeta(meta, address, appRows, { byAddress: whole, copyFiles: await copyFileIds(meta, [...copyRows, ...keptRows]), parcelRows, others, name: person?.name ?? null, known });
+  const papers = peopleRows.length === 0 ? undefined : await papersOf({ meta, manager: deps.manager, viewOf: async (connectionId) => await loadSnapshotView(meta, connectionId, { forPrivacy: true }).catch(() => null) }, peopleRows);
+  const kept = await findInMeta(meta, address, appRows, { papers, byAddress: whole, copyFiles: await copyFileIds(meta, [...copyRows, ...keptRows]), parcelRows, others, name: person?.name ?? null, also: ownWords, known });
   sources.push(...kept.filter((one) => one.unsure !== true));
 
   return { address, person, sources, unsure: kept.filter((one) => one.unsure === true), lawLinked, classLinked, running, loggedRows, parcelRows };

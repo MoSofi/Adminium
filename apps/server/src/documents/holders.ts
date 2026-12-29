@@ -64,7 +64,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import type { Dialect } from '@adminium/engine';
-import { auditEntityKeyOf, auditRepo, publicKeysRepo, type DocumentHolders, type DocumentProfile, type DocumentRow, type MetaDb } from '@adminium/meta';
+import { auditEntityKeyOf, auditRepo, publicKeysRepo, type DocumentClaim, type DocumentHolders, type DocumentProfile, type DocumentRow, type MetaDb } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
@@ -255,7 +255,29 @@ export function readingOf(scope: CompiledScope, resource: CompiledResource, view
   return { key: createHash('sha256').update(asked).digest('hex').slice(0, 24), rungs, timezone: scope.timezone, inState: when !== null, end };
 }
 
-export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionManager; resolver?: PublicKeyResolver | undefined; views?: { viewFor(connectionId: string): Promise<SnapshotView | null> } | undefined }) {
+/** Whether a link points at the key a row is known by. */
+const isByKey = (view: SnapshotView, to: { tableId: string; columns: readonly string[] }): boolean => {
+  const { primaryKey } = view.table(to.tableId);
+  return primaryKey.length === 1 && primaryKey[0] === to.columns[0];
+};
+
+/** The links that lead from a table's rows to the rows of one of these tables, by their keys: each its columns, one table after the other, and only the shortest ways. */
+export function waysTo(view: SnapshotView, tableId: string, targets: ReadonlySet<string>): { table: string; column: string; to: string; key: string }[][] {
+  let ways: { table: string; column: string; to: string; key: string }[][] = [[]];
+  for (let step = 0; step < VISIBLE_WITH_MAX_STEPS; step += 1) {
+    ways = ways.flatMap((way) => {
+      const at = way.at(-1)?.to ?? tableId;
+      return view.model.relations
+        .filter((relation) => relation.through === null && relation.from.tableId === at && relation.from.columns.length === 1 && relation.to.columns.length === 1 && !way.some((one) => one.table === relation.to.tableId) && relation.to.tableId !== at && (!targets.has(relation.to.tableId) || isByKey(view, relation.to)))
+        .map((relation) => [...way, { table: at, column: relation.from.columns[0]!, to: relation.to.tableId, key: relation.to.columns[0]! }]);
+    });
+    const there = ways.filter((way) => targets.has(way.at(-1)!.to));
+    if (there.length > 0) return there;
+  }
+  return [];
+}
+
+export function createDocumentHolders(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; resolver?: PublicKeyResolver | undefined; views?: { viewFor(connectionId: string): Promise<SnapshotView | null> } | undefined }) {
   const views = deps.views ?? createPublicViews(deps.meta);
   const resolver = deps.resolver ?? createPublicResolver(deps.meta, views);
 
@@ -660,7 +682,93 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
     return !somebodys;
   }
 
-  return { holding, stamp, forTheSame, drawnFor, mayBeSentTo };
+  /**
+   * Whether a document was drawn for a person known by rows of theirs, whoever
+   * its row belongs to now: by what it keeps, else by the log of its row and
+   * of the parents that lead to them. `unknown`: neither says, or the row was
+   * theirs and somebody else's. `readings`, kept over many documents: those of
+   * each entry. `log`: whether the log may be asked, which costs a few reads.
+   * `another`: the document prints a name they don't have, so the log is
+   * believed only where it shows that their details were changed since.
+   */
+  async function drawnForPerson(
+    profile: DocumentProfile | null,
+    document: { id: string; connectionId: string; entity: { table: string; pk: Readonly<Row> }; claim: DocumentClaim | null; createdAt: number },
+    person: readonly { table: string; key: string }[],
+    { readings, log, another }: { readings: Map<string, Promise<readonly Reading[]>>; log: boolean; another: boolean },
+  ): Promise<'theirs' | 'others' | 'unknown'> {
+    const source = await sourceOf(document.connectionId);
+    if (source === null) return 'unknown';
+    const kept = document.claim?.holders;
+    if (kept !== undefined && profile !== null) {
+      let anothers = false;
+      const known = readings.get(profile.id) ?? readingsOn(profile, source.view).then((all) => all.readings);
+      readings.set(profile.id, known);
+      for (const reading of await known) {
+        if (!('person' in reading.end) || reading.end.person === null) continue;
+        const { person: column, people } = reading.end;
+        const last = reading.rungs.at(-1)!.table.id;
+        // Only a way that ends at the key of their row: another may end at an address.
+        const isKey = source.view.model.relations.some((relation) => relation.through === null && relation.from.tableId === last && relation.from.columns.length === 1 && relation.from.columns[0] === column && relation.to.tableId === people && isByKey(source.view, relation.to));
+        const then = kept.by[reading.key] ?? [];
+        const keys = person.filter((one) => one.table === people);
+        if (!isKey || then.length === 0 || keys.length === 0) continue;
+        if (keys.some((one) => then.includes(hashed(kept.salt, one.key)))) return 'theirs';
+        anothers = true;
+      }
+      if (anothers) return 'others';
+    }
+
+    if (!log) return 'unknown';
+    const since = document.createdAt;
+    let base: ResolvedTable;
+    try {
+      base = source.view.table(document.entity.table);
+    } catch {
+      return 'unknown';
+    }
+    const ways = waysTo(source.view, base.id, new Set(person.map((one) => one.table)));
+    if (ways.length === 0) return 'unknown';
+    const [first] = await rowsBy(source, base, base.primaryKey.map((column) => [column, document.entity.pk[column]] as const), base.columns.keys(), null);
+    if (first === undefined) return 'unknown';
+    const changesHere = await changesOf(document.connectionId, base, first, since);
+    const asks = new Map<string, Set<string>>();
+    for (const step of ways.flat()) {
+      asks.set(step.table, new Set([...(asks.get(step.table) ?? []), step.column]));
+      asks.set(step.to, new Set([...(asks.get(step.to) ?? []), step.key]));
+    }
+    if (!changesHere.some(({ after }) => after?.['documentId'] === document.id) || (await manyChanged(document.connectionId, asks, since))) return 'unknown';
+    const said = new Set<'theirs' | 'others'>();
+    for (const way of ways) {
+      let [row, changes]: [Row | undefined, Change[]] = [first, changesHere];
+      for (const [at, step] of way.entries()) {
+        if (row === undefined || changes.some(({ before, after }) => before === null && after === null)) return 'unknown';
+        const now = row;
+        if (changes.some((change) => change.at <= since + READ_MS && stood([change], now, step.column).moved)) return 'unknown';
+        const { value } = stood(changes, now, step.column);
+        if (text(value) === '') break;
+        if (at === way.length - 1) {
+          said.add(person.some((one) => one.table === step.to && one.key === text(value)) ? 'theirs' : 'others');
+          break;
+        }
+        const parent = source.view.table(step.to);
+        const above: Row[] = await rowsBy(source, parent, [[step.key, value]], parent.columns.keys(), null);
+        row = above.length === 1 ? above[0] : undefined;
+        changes = row === undefined ? [] : await changesOf(document.connectionId, parent, row, since);
+      }
+    }
+    const [one] = said;
+    if (one === undefined || said.size > 1) return 'unknown';
+    if (one === 'others' || !another) return one;
+    for (const theirs of person) {
+      const table = source.view.table(theirs.table);
+      if (table.primaryKey.length !== 1) continue;
+      if ((await changesOf(document.connectionId, table, { [table.primaryKey[0]!]: theirs.key }, since)).some(({ before, after }) => before !== null && after !== null)) return 'theirs';
+    }
+    return 'unknown';
+  }
+
+  return { holding, stamp, forTheSame, drawnFor, drawnForPerson, mayBeSentTo };
 }
 
 export type DocumentHoldersAsk = ReturnType<typeof createDocumentHolders>;

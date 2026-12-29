@@ -31,7 +31,9 @@
  * Marta signs), and a text may only mention the address. What such a row has
  * in these stores is theirs where it says so itself: a document made out to
  * them, a payment they were asked for, a notice that names them and nobody
- * else. A document's file goes with the document. Where nothing tells, it is
+ * else. A document is asked whom its row belonged to when it was drawn
+ * (`papers.ts`): the row may have gone to somebody else since. A document's
+ * file goes with the document. Where nothing tells, it is
  * counted apart (`unsure`), by its number or its record alone, for somebody
  * to look at: no download holds it.
  *
@@ -45,10 +47,11 @@
  * workspace.
  */
 import { sql, type RawBuilder } from 'kysely';
-import { SHIPPING_LABEL_FILE_KIND, escapeLikeBang, readJson, type MetaDb } from '@adminium/meta';
+import { SHIPPING_LABEL_FILE_KIND, escapeLikeBang, readJson, type DocumentClaim, type MetaDb } from '@adminium/meta';
 
 import { normaliseAddress } from '../public-api/claim-code.js';
 import type { Others } from './others.js';
+import type { Papers } from './papers.js';
 import type { FoundSource } from './types.js';
 import { holdsAddress, isAddress, jsonHoldsAddress, plainRow, plainValue, sameName } from './values.js';
 
@@ -170,6 +173,8 @@ const NAMES_MAX = 20;
 export interface Named {
   address: string;
   name: string | null;
+  /** What else their own rows say of them (their company), which a document may be made out to. */
+  also?: ReadonlySet<string>;
 }
 
 /** An address, wherever one stands in a text. */
@@ -223,6 +228,29 @@ export function documentIsTheirs(subject: unknown, person: Named, on: 'alone' | 
   return on === 'none' || (isToAnother && nameOf.length > 0) ? false : null;
 }
 
+/** Whether what a document says of its customer is their name, or somebody else's: `also`, one their own rows say, which others may have too. */
+function namedOn(subject: unknown, person: Named): 'theirs' | 'also' | 'others' | 'nobody' {
+  const fields = (subject as { fields?: unknown } | null)?.fields;
+  const names = Object.entries(fields !== null && typeof fields === 'object' ? fields : {}).flatMap(([field, value]) => (PARTY_FIELD.test(field) && PARTY_NAME_FIELD.test(field) && typeof value === 'string' && sameName(value) !== '' ? [sameName(value)] : []));
+  if (sameName(person.name) !== '' && names.includes(sameName(person.name))) return 'theirs';
+  if (names.length === 0) return 'nobody';
+  return names.every((name) => person.also?.has(name) === true) ? 'also' : 'others';
+}
+
+/**
+ * The same for a document whose row was asked whom it belonged to when it was
+ * drawn (`papers.ts`), of a row that is theirs alone now, or not theirs at all.
+ * A different name alone decides nothing: people are renamed.
+ */
+export function drawnForThem(subject: unknown, person: Named, on: 'alone' | 'none', was: 'theirs' | 'others' | 'unknown', byPrint: boolean | null): boolean | null {
+  if (was === 'theirs') return true;
+  const named = namedOn(subject, person);
+  if (on === 'none') return byPrint === false && was === 'unknown' && named === 'theirs' ? null : byPrint;
+  if (was === 'unknown') return byPrint === true && named === 'others' && documentIsTheirs(subject, person, 'none') !== true ? null : byPrint;
+  // Somebody else's then: theirs only where it is made out to their own address.
+  return documentIsTheirs(subject, person, 'none') === true ? true : named === 'theirs' ? null : false;
+}
+
 /** Whether a row's image is this person's, as far as it says: a field of it is their address, and it holds no other. */
 function isRowOf(image: unknown, person: Named): boolean {
   if (image === null || typeof image !== 'object') return false;
@@ -242,7 +270,7 @@ async function* batches<T extends { id: string }>(read: (after: string | null) =
 }
 
 /** The meta store's sources for one person (see the header), and after them those that may be somebody else's (`unsure`). Only sources with something in them are answered. */
-export async function findInMeta(meta: MetaDb, address: string, rows: readonly FoundRow[], options: { byAddress?: boolean; copyFiles?: readonly string[]; parcelRows?: readonly FoundRow[]; others?: Others; name?: string | null; known?: string | undefined } = {}): Promise<FoundSource[]> {
+export async function findInMeta(meta: MetaDb, address: string, rows: readonly FoundRow[], options: { byAddress?: boolean; copyFiles?: readonly string[]; parcelRows?: readonly FoundRow[]; others?: Others; name?: string | null; known?: string | undefined; also?: ReadonlySet<string>; papers?: Papers | undefined } = {}): Promise<FoundSource[]> {
   const { db } = meta;
   const byAddress = options.byAddress !== false;
   // Matched by the address alone: only for the whole workspace.
@@ -250,7 +278,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   const addressOf = (matches: boolean, connectionId?: unknown, table?: unknown, key?: unknown): boolean => byAddress && matches && options.others?.has(connectionId, table, key) !== true;
   const index = standings(rows);
   // With no address to search by, the one they are known by still says which document is theirs.
-  const person: Named = { address: address === '' ? (options.known ?? '') : address, name: options.name ?? null };
+  const person: Named = { address: address === '' ? (options.known ?? '') : address, name: options.name ?? null, ...(options.also === undefined ? {} : { also: options.also }) };
   const isElses = (connectionId: unknown, table: unknown, key: unknown): boolean => options.others?.has(connectionId, table, key) === true;
   /** Whether a row is somebody else's too. */
   const isShared = (row: Standing, connectionId: unknown, table: unknown, key: unknown): boolean => !row.own && (row.shared || isElses(connectionId, table, key));
@@ -330,21 +358,34 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   const doubtfulIds: string[] = [];
   /** What was decided of the document each file is of. */
   const fileOf = new Map<string, boolean | null>();
-  if (byAddress || tables.length > 0) for await (const batch of batches((after) => {
+  const { papers } = options;
+  // …and of the rows that lead to them, or did when a document of one was drawn.
+  const paperTables = [...new Set([...tables, ...(papers?.tables ?? [])])];
+  if (byAddress || paperTables.length > 0) for await (const batch of batches((after) => {
     let query = db
       .selectFrom('adminium_documents')
-      .select(['id', 'addOnKey', 'kind', 'connectionId', 'entity', 'entityTable', 'entityId', 'subject', 'number', 'fileId', 'htmlFileId', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt'])
-      .where((eb) => eb.or([...(byAddress ? [holdsAny(meta, 'subject', [address])] : []), ...(tables.length === 0 ? [] : [eb('entityTable', 'in', tables)])]));
+      .select(['id', 'profileId', 'claim', 'addOnKey', 'kind', 'connectionId', 'entity', 'entityTable', 'entityId', 'subject', 'number', 'fileId', 'htmlFileId', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt'])
+      .where((eb) => eb.or([...(byAddress ? [holdsAny(meta, 'subject', [address])] : []), ...(paperTables.length === 0 ? [] : [eb('entityTable', 'in', paperTables)])]));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
   })) {
     for (const row of batch) {
       const subject = readJson<unknown>(row.subject);
       // A document names its row by its whole key (`id=3`), where a person's rows are known by the value alone.
-      const key = refKey(readJson<{ pk?: unknown } | null>(row.entity)?.pk);
+      const entity = readJson<{ table: string; pk: Record<string, unknown> } | null>(row.entity);
+      const key = refKey(entity?.pk);
       const on = standingOf(index, row.connectionId, row.entityTable, key);
-      if (on === undefined && !addressOf(jsonHoldsAddress(subject, address), row.connectionId, row.entityTable, key)) continue;
-      const theirs = documentIsTheirs(subject, person, on === undefined ? 'none' : isShared(on, row.connectionId, row.entityTable, key) ? 'shared' : 'alone', isElses(row.connectionId, row.entityTable, key), on === undefined ? [] : [...on.elses]);
+      const isMentioned = addressOf(jsonHoldsAddress(subject, address), row.connectionId, row.entityTable, key);
+      const claim = readJson<DocumentClaim | null>(row.claim);
+      // Of a row somebody else is on too, what it says decides as it does for the row.
+      const named = namedOn(subject, person);
+      // One that prints somebody else's name is not looked up in the log unless its row is theirs.
+      const isNamed = named !== 'others';
+      const isAsked = papers !== undefined && (on === undefined ? claim?.holders !== undefined || isNamed : !isShared(on, row.connectionId, row.entityTable, key));
+      const was = isAsked ? await papers.whose({ id: row.id, profileId: row.profileId, connectionId: row.connectionId, entity, claim, createdAt: Number(row.createdAt) }, { log: on !== undefined || isNamed, another: named === 'others' && documentIsTheirs(subject, person, 'none') !== true }) : null;
+      if (on === undefined && !isMentioned && (was === null || was === 'others' || (was === 'unknown' && named !== 'theirs'))) continue;
+      const byPrint = documentIsTheirs(subject, person, on === undefined ? 'none' : isShared(on, row.connectionId, row.entityTable, key) ? 'shared' : 'alone', isElses(row.connectionId, row.entityTable, key), on === undefined ? [] : [...on.elses]);
+      const theirs = was === null ? byPrint : drawnForThem(subject, person, on === undefined ? 'none' : 'alone', was, byPrint);
       on?.documents.push(theirs);
       for (const file of [row.fileId, row.htmlFileId]) if (file !== null) fileOf.set(file, theirs);
       if (theirs === null) {
@@ -353,7 +394,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       }
       if (theirs !== true) continue;
       documentIds.push(row.id);
-      const { subject: _subject, entity: _entity, fileId: _file, htmlFileId: _html, ...kept } = row;
+      const { subject: _subject, entity: _entity, claim: _claim, profileId: _profile, fileId: _file, htmlFileId: _html, ...kept } = row;
       add(documents, row.id, plainRow({ ...kept, fields: (subject as { fields?: unknown } | null)?.fields ?? null }));
     }
   }
@@ -509,8 +550,8 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       }
     }
   }
-  // A file a copy of theirs names that no row of theirs holds (an upload no record claimed yet).
-  const rest = [...ofCopies].filter((id) => !seen.has(id)).sort();
+  // A file a copy of theirs names that no row of theirs holds (an upload no record claimed yet), and that of a document of theirs whose row is not.
+  const rest = [...new Set([...ofCopies, ...[...fileOf].flatMap(([id, theirs]) => (theirs === true ? [id] : []))])].filter((id) => !seen.has(id)).sort();
   for (let at = 0; at < rest.length; at += BATCH) {
     const batch = await db
       .selectFrom('adminium_files')
