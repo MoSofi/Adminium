@@ -111,7 +111,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/analytics/*` | 21 | What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came from, about how many different visitors each day had and the months kept forever; what is counted about them (read by that grant, changed under the privacy grant with a typed sentence per lowering); deleting one place’s history; and what one signed-in customer looked at, under the privacy people grant |
 | `/api/v1/api-docs` | 1 | The public API catalogue behind /api-docs — what live keys can call; 404 while the page is off |
 | `/api/v1/api-keys/*` | 3 | Issue, list and revoke API keys |
-| `/api/v1/apps/*` | 90 | Micro-SaaS apps installed into this instance — upload a built bundle or download one from the opt-in online catalog, browse what is staged or offered, plan its tables against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), rename an older install’s tables to the app’s prefix, change one app’s settings, switch it off and on, set its domains and instances, add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest, and make an own copy of an app or of its customer screens, with the build that serves them |
+| `/api/v1/apps/*` | 91 | Micro-SaaS apps installed into this instance — upload a built bundle or download one from the opt-in online catalog, browse what is staged or offered, plan its tables against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), rename an older install’s tables to the app’s prefix, change one app’s settings, switch it off and on, set its domains and instances, add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest, and make an own copy of an app or of its customer screens, with the build that serves them |
 | `/api/v1/assistant/*` | 13 | The page assistant — open a session on a page, ask it something, read what the turn came back with, and act on the draft it proposed. Every route needs the assistant permission; saving what it drafts additionally needs the same permission the page’s own save needs. The assistant reads; nothing it does writes a record on its own. |
 | `/api/v1/audit/*` | 2 | The audit log — list and read single entries |
 | `/api/v1/auth/*` | 13 | Login, logout, session listing, 2FA enrolment, password change and reset |
@@ -350,6 +350,7 @@ GET /api/v1/apps/{key}/people/import/{id}/preview
 POST /api/v1/apps/{key}/people/import/{id}/run
 POST /api/v1/apps/{key}/look-up
 POST /api/v1/apps/{key}/documents/render
+POST /api/v1/apps/{key}/documents/check
 GET /api/v1/apps/{key}/records-statement
 POST /api/v1/apps/upload-workspace
 GET /api/v1/apps/workspace-files

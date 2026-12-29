@@ -43,6 +43,9 @@ mysqldump adminium_meta > meta-backup.sql
 sqlite3 "$ADMINIUM_DATA_DIR/meta.db" ".backup 'meta-backup.db'"
 ```
 
+Before you put a backup back, read
+[Invoices sent after the backup was made](/self-hosting/archive/#invoices-sent-after-the-backup-was-made).
+
 And back up `ADMINIUM_SECRET`, if it is not already somewhere safe. A meta-store
 backup without the secret is a file full of ciphertext.
 

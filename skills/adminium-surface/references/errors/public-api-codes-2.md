@@ -23,6 +23,7 @@
 | `PUBLIC_LIMIT_REACHED` | 409 | As many as may be made online have been made. See [below](https://docs.adminium.dev/reference/errors/#limits-reached). | none |
 | `PUBLIC_CLAIM_NO_MATCH` | 403 | A lookup that matched no row. | none |
 | `PUBLIC_CLAIM_UNAVAILABLE` | 403 | The key has no claim or identity for this, or the identity declares no "delete my details". | none |
+| `PUBLIC_DOCUMENT_BEING_MADE` | 409 | The record's document is being made. Ask again in a few seconds. | none |
 | `PUBLIC_CLAIM_LEVEL` | 403 | The session found the person but has not confirmed the emailed code, on an entry that needs it. | none |
 | `PUBLIC_CLAIM_NO_EMAIL` | 409 | The person has no address a code could go to. | none |
 | `PUBLIC_CLAIM_LOCKED` | 403 | Too many wrong codes for this person today. | none |

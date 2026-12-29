@@ -2,6 +2,15 @@
 
 # Manifest spec: Documents
 
+```json
+"statement": {
+  "documents": { "table": "invoices", "via": "client_id", "date": "issued_on", "amount": "total",
+                 "number": "number", "where": { "column": "status", "in": ["sent", "void"] } },
+  "payments":  { "table": "payments", "via": "client_id", "date": "paid_on", "amount": "amount",
+                 "unless": "voided" }
+}
+```
+
 Each source is `{ "table", "via", "date", "amount", "number"?, "where"?, "unless"? }`: a table whose
 foreign key `via` points at the document's table, its date and amount columns, and optionally its
 number. `where` is `{ "column", "in": [1–16 values] }`, only rows whose column holds one of them

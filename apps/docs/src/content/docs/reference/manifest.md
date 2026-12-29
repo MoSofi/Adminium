@@ -498,7 +498,10 @@ above stale, or a cover of two years). A value refused by `notAfter` or `notBefo
 `VALIDATION_FAILED`, the field's code `out-of-range`, on the column and, when the other column is of
 the same row, on that one too, so a form shows the pair. A bound is judged when the column is
 written, and when the other column, its `via` link or a column its conditions read changes (warm
-changed alone is judged against the stale the row holds). `required` and
+changed alone is judged against the stale the row holds). A bound on another record's number (`via`:
+a refund never above what its payment has left) is looked at before the save, so it doesn't hold for
+two saves at the same moment, which both see the number as it was: where that must never happen, use a
+`unique` column or a [state](#states). `required` and
 `requiredWhen` hold on an import and on sample data too; a value they refuse answers `422`
 `VALIDATION_FAILED`, the field's code `required`. On every table, with a rule or without one, text
 holding the character U+0000 (anywhere in a JSON value too) is refused the same way, the field's
@@ -4719,6 +4722,7 @@ invoice, receipt or statement, drawn by an add-on that renders documents. Up to 
 | `options` | no | How it is drawn: `{ "locale"?, "paper"?, "formats"?, "prefix"?, "literals"? }`: its language tag, paper size, `html` and/or `pdf`, what a document number starts with (`INV-`, up to 20 characters) and up to 32 fixed texts by slot. The operator's to change afterwards. Needs Adminium 0.3.49. |
 | `trigger` | no | `{ "event", "when"? }`: drawn by itself on `record.created` or `record.updated`, and with `when: { "column", "value"? }` (updates only) when that column changes, or changes to that value. Needs Adminium 0.3.49. |
 | `deliver` | no | `{ "store"?, "emailSlot"? }`: a drawn document is kept, and emailed to the address a slot holds. The slot arrives empty, for the owner to choose. Needs Adminium 0.3.49. |
+| `issuedTo` | when the table's rows are issued | `{ "via"?, "column" }`: the column that says whom an issued row is for, a person of the app or an address. Its [original](#the-one-original-of-an-issued-row) is handed to nobody else. Needs Adminium 0.4.28. |
 
 The slots are the add-on's words (`number`, `issuedAt`, `items`): a shape's own profiles, in the
 add-on's manifest, show the ones it draws. Each slot reads one of:
@@ -4801,6 +4805,105 @@ already drawn is handed back while the row is unchanged, with `contentUrl` for i
 document reads, a statement's sources included. An app, kind, row or table they cannot reach is
 the one `404`; an add-on that is detached, or a feature switched off, is `409` `FEATURE_OFF`; a
 document that cannot be drawn (a required slot left empty) is `422` `DOCUMENT_NOT_DRAWN`.
+
+### The one original of an issued row
+
+A document is drawn from its row each time the row has changed. For an issued invoice an add-on can
+say otherwise (the provider's `originals()`, `document-render@1`): when the row is issued, its document
+is made once as **the original**, and that file is handed out from then on, also after a payment, a new
+address or in another language.
+
+- It says what the records said at that moment. Whichever way the row was issued (a screen, an app's own
+  page, the data API, a rule, an import), Adminium keeps what the document is made of in the same save
+  and makes it right after; no trigger is needed. A customer renamed a minute later keeps the old name
+  on it.
+- Whether a row has an original is decided then, once, by the add-on's settings as they stand at that
+  moment. Switching originals on or off, or changing the day they start from, changes nothing for a row
+  that was issued before: it opens and prints as it did, and never gets an original afterwards. That goes
+  for rows issued before an update of Adminium or of the add-on, while the add-on was off, and for rows
+  written by SQL of your own. For an invoice that needs one after all, cancel it and issue another.
+- While it is being made, asking for it answers `409` `DOCUMENT_BEING_MADE`, and on the public door
+  `PUBLIC_DOCUMENT_BEING_MADE`: ask again in a few seconds. An email about the row waits for it up to
+  five minutes, then goes and says that the document will follow behind the link.
+
+- Which rows: those of a table [built on a shape](#tables-built-on-an-add-ons-shape) with `books`, in
+  the state the shape calls sent (or void, for a cancellation) and with a number. A document that reads
+  a table with a [`withhold`](#withheld-columns) rule has no original, and neither has one drawn with `values`.
+- It is drawn whole and in the language the app's outbox writes to the customer in. The office
+  may open it as any document.
+- On a customer's page, by a guest's link and in an app's email it is handed to nobody but the one the row
+  was **issued to**, and your app says who that is: `issuedTo` on one of the table's documents names the
+  column that holds the customer, or their address.
+
+  ```json
+  { "kind": "invoice", "issuedTo": { "column": "client_id" }, … }
+  { "kind": "invoice", "issuedTo": { "via": "order_id", "column": "email" }, … }
+  ```
+
+  The column is a foreign key to one of your app's [`people`](#people), or a text column with
+  `"semantic": "email"`; with `via` it stands on the row a foreign key of the document's row points at.
+  All documents of a table name the same one. Without `issuedTo` it is the `claimedBy` column of the
+  public entries that hand out the table's documents, when each of them has the same one: an app whose
+  customers sign in and see their own invoices needs nothing more. An app that names nobody, on a table
+  whose rows are issued and have a document, is refused at its install and its update.
+- Nothing else on the row counts: not another address (a gift, a colleague), not a name, not who else is
+  linked. What the column held when the row was issued is compared with what it holds when somebody asks:
+
+  | `issuedTo` names | an account opens it | a link opens it | an email carries it |
+  |---|---|---|---|
+  | a person | that person's own | when it goes to that person's address | to that person, or to their address |
+  | an address | when it has proved that address, by the emailed code or sign-in link | when it goes to that address | to that address |
+
+  A link that is kept without an address opens it as long as it has the code the row was issued with. An
+  address typed in by the office on an account proves nothing, and an app whose customers sign in without
+  a code or a link cannot prove one.
+- Where the entry opens the kind [only in some states](#a-document-only-in-some-states) of the row, both
+  must hold: it was issued to them, and the row stands so or once did. An email carries it in any state.
+- They keep it after a payment, after a change of the person's own details, and after an update of the app
+  that changes the entry's filters, as long as the page shows them the row. **When the column was empty, or
+  holds anything else by now, the original stays with the office**: asking answers `404` as for any document
+  that is not theirs, no copy is drawn either, as one number would then name two people, an email that was
+  to carry it fails and says why, and the owners get a notice. If the row went to somebody else, cancel the
+  invoice and issue another. If it is the same person and only the address was corrected, open the original
+  yourself, on the record in Adminium, and send that file to the customer.
+  The owners get the same notice when somebody asks by the row's own link and that link goes to another
+  address, or to none.
+- A person's [data](/guides/email/privacy/) holds the originals issued to them, whoever else is on the
+  row and whoever it names by now.
+- The cancellation names the person the invoice was issued to, whoever the row names by then, and is
+  theirs; so does a copy the office draws. When the invoice itself was never made, because a detail was
+  missing, the cancellation waits until the row is given back to them.
+- Its number belongs to its row for good, also once the row was deleted: another row of the table that
+  comes with the same number is refused with the words `DOCUMENT_NOT_DRAWN` carries. An add-on may say
+  which number it prints (`number` in its answer); the document then has that one everywhere. Taking
+  out the app's sample data frees the numbers of the sample's documents.
+- `"copy": true` on the render call draws the row as it stands today beside the original, for the office
+  and for the person the original belongs to. Without an original it changes nothing.
+- An answer carries `original` (`{ "format", "profile", "madeAt" }`, or `null`) and `copy`.
+- When the add-on holds it back (the customer has no address, say), nothing is handed out: the call
+  answers `422` `DOCUMENT_NOT_DRAWN` in the caller's language with the `reasons`, the email that was to
+  carry it fails with the same words, and the owners get a notice when nobody of the staff was asking.
+  `POST /api/v1/apps/<key>/documents/check` with `{ "kind", "ref", "pk" }` asks for those `reasons`
+  beforehand, also on a draft, and draws nothing. The row stays issued. Once the missing detail is filled
+  in, the original is made within the hour, or as soon as somebody asks: only what was empty when the
+  row was issued is taken from the records as they are then. What was filled stays as it was; if that
+  was wrong, cancel the invoice and issue another. An add-on can say what belongs together (`together` in
+  `originals()`: street, postcode and town): when the customer has moved since, the town of the new address
+  is not added to the old street, and the invoice stays held back. An address that was only taken apart, from
+  one field into street, postcode and town, is still the same one.
+- There is one per row and number, whatever else of the row changes, its day too.
+- When [an older backup of Adminium's own database was put back](/self-hosting/archive/#invoices-sent-after-the-backup-was-made),
+  a row issued since has no original any more. It is drawn as an ordinary document. The add-on is asked
+  whether there should be one (`original.missing` on `check()`), with `notBefore`, the latest day before
+  which the row was not issued: taken from a `created_at` column and from a `stamp` of `now` on the move
+  to the sent state. If there should be, the document carries `originalMissing`, the add-on's words in
+  every language, and the owners get a notice, at most one a day for each app. A table with neither
+  column is asked nothing.
+- It is kept until the end of the eighth year after the year it was made. Deleting the row, erasing the
+  customer, uninstalling the app and `retention.documentsDays` leave it until then.
+
+To cancel an issued invoice, move its row to the void state; declare the cancellation as an entry of its
+own with a `where` on that state. The original of the invoice stays what it was.
 
 ### A picture in a document
 
@@ -7022,6 +7125,9 @@ named. A kind is listed once.
   person's is then drawn when they ask for it, under the same number.
 - One drawn while the row stood right stays theirs, whatever becomes of the row: an order refunded or
   cancelled since keeps its invoice open.
+- [The original of an issued row](#the-one-original-of-an-issued-row) is made once, so none is drawn
+  anew. The person it was issued to opens it once the row has stood right (when it was issued, or
+  later), and it stays theirs from then on.
 - An email the app or the office sends carries the document itself, not a link to it, also in a state
   `when` does not name.
 

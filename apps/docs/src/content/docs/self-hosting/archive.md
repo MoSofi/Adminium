@@ -93,6 +93,40 @@ After the restore:
 - A line to a bookkeeping service sends nothing until someone with the permission
   for the books looks at it and lets it go on.
 
+### Invoices sent after the backup was made
+
+A backup knows nothing of what happened after it. Look through your sent mail from that moment on before
+you send the next invoice. This goes for an archive as for a backup made with your database's own tools.
+
+- **If your app's data was put back too, an invoice number can be given again.** The invoices sent since
+  the backup are gone from the app, and the next one you send gets the number of the first of them. Two
+  different invoices then carry one number, maybe with two customers. Adminium cannot see this: nothing in the data
+  says that there was another invoice. Find the last number you sent in your sent mail and, in the
+  settings of Invoices & Receipts, set the first invoice number to the one after it before you send a new
+  invoice. The invoices from your sent mail stay the real ones: keep them for your books.
+- **If only Adminium's own database was put back** (your app's data is in another one), the invoices are
+  still there, but the [original](/reference/manifest/#the-one-original-of-an-issued-row) of each one sent
+  since is not. Such an invoice is drawn anew when it is opened, and may look different from the one you
+  sent. If your customer already received an invoice, that one counts: take it from your sent mail.
+
+When an e-invoice is missing like that, the record's documents say so once it is opened, and the owners get
+a notice, at most one a day for each app. Your customers do not see it. Adminium goes by the time: a running server
+notes every minute that it runs, from its first e-invoice on, and an invoice sent while its database knows of no running server is one
+the backup did not have. Ordinary invoices sent while it ran never get the notice. In these cases nothing is said:
+
+- your app's data was put back too, as above;
+- the backup is older than your first e-invoice. If e-invoices were switched on after it was made, the setting went
+  with it, so switch them on again;
+- the invoice was issued on the very day e-invoices were switched on;
+- it was sent within the first minutes after the backup was made, or the last before it was put back;
+- your app keeps no moment at which an invoice was sent, only the one at which it was written, and that was before the backup.
+
+The other way round, the notice can come for an ordinary invoice sent between the backup and the day it was put
+back: when e-invoices were on at the time of the backup and were then off, or your app could not make them, for a while.
+
+If you run two servers on one database, keep their clocks right. When they are more than ten minutes apart, Adminium
+can take the time between them for one without a server.
+
 ### A copy that is only for trying things out
 
 Restoring an archive holds what would go out to your books. So does restoring a

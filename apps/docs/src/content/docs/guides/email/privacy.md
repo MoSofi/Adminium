@@ -151,8 +151,9 @@ reason the screen words in your language:
 | --- | --- | --- |
 | Rows of a table the app marks `keep: { law }` (theirs, a copy of them, or one that points at them) | tax, health, contract, safety or working time | as long as the app keeps them |
 | Rows that only point at them, on a table a record class with a `law` names, and that the erasure empties nowhere else | the class's `law` | as long as the class keeps them |
-| Rendered documents | an issued document is kept as it was sent | `retention.documentsDays`, or for good while it is empty |
+| Rendered documents | an issued document is kept as it was sent | `retention.documentsDays`, or for good while it is empty. Then its file and every text it printed are deleted; its number, kind, day, currency and amounts stay |
 | Invoices you wrote | tax | for good |
+| The [original](/reference/manifest/#the-one-original-of-an-issued-row) of an issued invoice, listed with the invoices | tax | until the end of the eighth year after the year it was made, whatever `retention.documentsDays` says; for good while that is empty |
 | Payments | payment records | for good |
 | A payment service's messages | payment records | `retention.paymentEventsDays` |
 | Rule runs, staff notifications | kept a while | their own retention settings |

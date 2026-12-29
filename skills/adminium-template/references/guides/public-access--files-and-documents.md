@@ -25,4 +25,6 @@ file to the rows a person reaches.
   confirms the emailed code first (`403` `PUBLIC_CLAIM_LEVEL` on a draw; such a document is not
   listed to them until then). It opens only to the person it was drawn for: one drawn while the
   row was a draft the entry does not show, or while the row belonged to somebody else, is neither
-  listed nor opened, and a new one is drawn when the page asks for it. The office sees them all.
+  listed nor opened, and a new one is drawn when the page asks for it. The office sees them all. The
+  [original of an issued row](https://docs.adminium.dev/reference/manifest/#the-one-original-of-an-issued-row) is handed
+  only to whom the row was issued to, by the one column the app names for it.

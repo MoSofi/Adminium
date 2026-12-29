@@ -7,7 +7,7 @@
 | `references/errors/overview.md` | Error codes | 455 |
 | `references/errors/the-two-envelopes.md` | The two envelopes | 2266 |
 | `references/errors/public-api-codes.md` | Public API codes | 7543 |
-| `references/errors/public-api-codes-2.md` | Public API codes (part 2) | 4629 |
+| `references/errors/public-api-codes-2.md` | Public API codes (part 2) | 4742 |
 | `references/errors/public-api-codes--a-lost-race.md` | Public API codes — A lost race | 1507 |
 | `references/errors/public-api-codes--full-sold-out-no-room.md` | Public API codes — Full, sold out, no room | 1963 |
 | `references/errors/public-api-codes--too-early-and-too-late.md` | Public API codes — Too early and too late | 1481 |
@@ -20,7 +20,7 @@
 | `references/errors/public-api-codes--a-typed-code.md` | Public API codes — A typed code | 512 |
 | `references/errors/public-api-codes--out-of-stock-and-a-refused-card.md` | Public API codes — Out of stock, and a refused card | 2584 |
 | `references/errors/how-a-desk-refusal-reaches-a-guest.md` | How a desk refusal reaches a guest | 2508 |
-| `references/errors/staff-and-api-key-write-codes.md` | Staff and API-key write codes | 7590 |
+| `references/errors/staff-and-api-key-write-codes.md` | Staff and API-key write codes | 7761 |
 | `references/errors/staff-and-api-key-write-codes-2.md` | Staff and API-key write codes (part 2) | 1076 |
 | `references/errors/staff-and-api-key-write-codes--a-refused-price.md` | Staff and API-key write codes — A refused price | 1581 |
 | `references/errors/staff-and-api-key-write-codes--a-refused-design.md` | Staff and API-key write codes — A refused design | 1691 |
