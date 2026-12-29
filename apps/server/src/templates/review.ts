@@ -338,6 +338,10 @@ function secretIn(text: string): string | null {
 // Zero-width characters, bidi marks and overrides, line and paragraph separators, the soft hyphen (as skins).
 const MARKS_RE = /[\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/u;
 
+// Where a long word of a site may break (`Oversigts\u00addage`): a soft hyphen inside a word shows as a hyphen or as nothing, so it hides
+// and reorders nothing. It is taken out before a word is judged, so it can split no name and no address; anywhere else it stays a mark.
+const WORD_BREAK_RE = /(?<=\p{L}{2})\u00ad(?=\p{L}{2})/gu;
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
@@ -662,7 +666,7 @@ function reviewSite(pkg: TemplateFiles, app: Record<string, unknown> | null, unf
 
   // Its words, for the reviewer, and what they hold.
   for (const [language, set] of Object.entries(document.words)) {
-    for (const [key, word] of Object.entries(set)) strings.push({ where: at(SITE_DOCUMENT, 'words', language, key), language, text: plainText(word) });
+    for (const [key, word] of Object.entries(set)) strings.push({ where: at(SITE_DOCUMENT, 'words', language, key), language, text: plainText(word).replace(WORD_BREAK_RE, '') });
   }
   wordValues(SITE_DOCUMENT, raw, add, flag);
   return { document, languages, incomplete };

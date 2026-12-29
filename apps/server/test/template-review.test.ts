@@ -454,6 +454,13 @@ describe('the site', () => {
     expect(codes(result.findings, 'should-fix')).toContain('language-incomplete @ site/site.json › words › de');
   });
 
+  it('takes a soft hyphen inside a long word of the site, and judges the word without it', async () => {
+    const titled = (title: string) => reviewTemplate(blank((files) => edit(files, 'site/site.json', (site) => (site['words'].en['hero.title'] = title))), { profile: 'catalog' });
+    expect(codes((await titled('Oversigts\u00addage')).findings, 'must-fix').filter((code) => code.startsWith('text-'))).toEqual([]);
+    expect(codes((await titled('Admi\u00adnium Pizza')).findings, 'must-fix')).toContain('text-adminium @ site/site.json › words › en › hero.title');
+    for (const title of ['A\u00ad pizza', '\u00adPizza', 'Pi\u00ad\u00adzza', 'Pi\u200bzza']) expect(codes((await titled(title)).findings, 'must-fix'), JSON.stringify(title)).toContain('text-marks @ site/site.json › words › en › hero.title');
+  });
+
   it('never speaks as Adminium, nor hides words behind invisible marks', async () => {
     const pkg = blank((files, manifest) => {
       edit(files, 'site/site.json', (site) => (site['words'].en['hero.title'] = 'Adm1nium Pizza'));
