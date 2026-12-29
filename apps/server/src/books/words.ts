@@ -81,6 +81,14 @@ export function booksWords(i18n: I18nInstance) {
     return new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(minor / 10 ** decimals);
   }
 
+  /** What changed of a day that was left out, with what it came to before and comes to now. The entry itself is only the difference. */
+  function changed(send: Partial<Pick<OutsideSend, 'total' | 'tax' | 'currency'>>, was: { total: number; tax: number } | null): string {
+    const [total, tax, currency] = [send.total ?? 0, send.tax ?? 0, send.currency];
+    if (was === null || currency === undefined) return say('leftOut', 'changed');
+    const sums = { before: money(was.total, currency), after: money(was.total + total, currency), taxBefore: money(was.tax, currency), taxAfter: money(was.tax + tax, currency) };
+    return say('leftOut', total === 0 && tax === 0 ? 'changedSplit' : 'changedSums', sums);
+  }
+
   return {
     line,
     stuck,
@@ -103,8 +111,8 @@ export function booksWords(i18n: I18nInstance) {
     /** Gift cards sold on an add-on's own page that nobody sends. */
     cardsNotSent: (of: Pick<CardsNotSent, 'app' | 'from' | 'count' | 'sums'>): string => say('proof', 'cardsNotSent', { app: of.app, count: of.count, month: month(of.from.slice(0, 7)), sum: list(of.sums.map((one) => money(one.total, one.currency))) }),
 
-    /** Why an entry is not in the books, as it was written down. Null: it is there. */
-    entry(send: Pick<OutsideSend, 'state' | 'code' | 'part' | 'ref' | 'number' | 'reason'> & Partial<Pick<OutsideSend, 'blamed' | 'kind' | 'source'>>): string | null {
+    /** Why an entry is not in the books, as it was written down. Null: it is there. `was`: what a day that was left out came to, where this is what changed of it. */
+    entry(send: Pick<OutsideSend, 'state' | 'code' | 'part' | 'ref' | 'number' | 'reason'> & Partial<Pick<OutsideSend, 'blamed' | 'kind' | 'source' | 'total' | 'tax' | 'currency'>>, was?: { total: number; tax: number } | null): string | null {
       switch (send.state) {
         case 'sent':
           return null;
@@ -113,7 +121,7 @@ export function booksWords(i18n: I18nInstance) {
         case 'closed-month':
           return say('why', 'closedMonth');
         case 'prepared':
-          return send.kind !== undefined && send.source !== undefined && isAsked({ kind: send.kind, source: send.source }) ? say('leftOut', 'changed') : say('why', 'needsYes');
+          return send.kind !== undefined && send.source !== undefined && isAsked({ kind: send.kind, source: send.source }) ? changed(send, was ?? null) : say('why', 'needsYes');
         case 'left-out': {
           const key = LEFT_OUT[send.code ?? ''] ?? camel(send.code ?? '');
           if (send.reason === null && send.code === 'test-payment') return say('why', 'testPayment');

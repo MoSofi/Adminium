@@ -208,7 +208,9 @@
       "nothing": "Everything in it comes to nothing. There is nothing to send.",
       "less": "This was given back before your first day. It is only kept here and is never sent.",
       "nothingOpen": "Nothing was open on the evening before your first day. There is nothing to do.",
-      "changed": "You left this day out, and its figures were changed here since. Compare before and after. Then send the difference, or leave it out if the books are right already."
+      "changed": "You left this day out, and its figures were changed here since. Send the difference, or leave it out if the books are right already.",
+      "changedSums": "You left this day out, and its figures were changed here since. It came to {before}, {taxBefore} of it tax, and now comes to {after}, {taxAfter} of it tax. Send the difference, or leave it out if the books are right already.",
+      "changedSplit": "You left this day out, and its figures were changed here since. It still comes to {after}, {taxAfter} of it tax, but what was sold or how it was paid is divided differently. Send the difference, or leave it out if the books are right already."
     },
     "line": {
       "atRate": "{line} at {rate}",

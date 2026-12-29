@@ -218,7 +218,9 @@ export default {
       "nothing": "Alles darin ergibt null. Es gibt nichts zu senden.",
       "less": "Das wurde vor Ihrem ersten Tag zurückgegeben. Es wird hier nur festgehalten und nie gesendet.",
       "nothingOpen": "Am Abend vor Ihrem ersten Tag war nichts offen. Es ist nichts zu tun.",
-      "changed": "Sie haben diesen Tag ausgelassen, und seine Zahlen wurden hier seitdem geändert. Vergleichen Sie vorher und nachher. Senden Sie dann den Unterschied, oder lassen Sie ihn aus, wenn die Buchhaltung schon stimmt."
+      "changed": "Sie haben diesen Tag ausgelassen, und seine Zahlen wurden hier seitdem geändert. Senden Sie den Unterschied, oder lassen Sie ihn aus, wenn die Buchhaltung schon stimmt.",
+      "changedSums": "Sie haben diesen Tag ausgelassen, und seine Zahlen wurden hier seitdem geändert. Er ergab {before}, davon {taxBefore} Steuer, und ergibt jetzt {after}, davon {taxAfter} Steuer. Senden Sie den Unterschied, oder lassen Sie ihn aus, wenn die Buchhaltung schon stimmt.",
+      "changedSplit": "Sie haben diesen Tag ausgelassen, und seine Zahlen wurden hier seitdem geändert. Er ergibt weiterhin {after}, davon {taxAfter} Steuer, aber Verkäufe oder Zahlungsarten sind anders aufgeteilt. Senden Sie den Unterschied, oder lassen Sie ihn aus, wenn die Buchhaltung schon stimmt."
     },
     "line": {
       "atRate": "{line} zu {rate}",

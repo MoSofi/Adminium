@@ -157,7 +157,7 @@ const outOf = (send: OutsideSend, words: BooksWords, more?: EntryMore, customer:
   drift: send.drift,
   reason: send.reason,
   updatedAt: send.updatedAt,
-  say: words.entry(send),
+  say: words.entry(send, more?.was),
   app: more?.app ?? null,
   decimals: currencyScale(send.currency),
   customer,

@@ -208,7 +208,9 @@
       "nothing": "Le total est nul. Il n’y a rien à envoyer.",
       "less": "Cela a été rendu avant votre premier jour. C’est seulement conservé ici et jamais envoyé.",
       "nothingOpen": "Rien n’était ouvert la veille au soir de votre premier jour. Il n’y a rien à faire.",
-      "changed": "Vous avez écarté cette journée, et ses chiffres ont été modifiés ici depuis. Comparez avant et après. Envoyez ensuite la différence, ou écartez-la si la comptabilité est déjà juste."
+      "changed": "Vous avez écarté cette journée, et ses chiffres ont été modifiés ici depuis. Envoyez la différence, ou écartez-la si la comptabilité est déjà juste.",
+      "changedSums": "Vous avez écarté cette journée, et ses chiffres ont été modifiés ici depuis. Son total était de {before}, dont {taxBefore} de taxe, et il est maintenant de {after}, dont {taxAfter} de taxe. Envoyez la différence, ou écartez-la si la comptabilité est déjà juste.",
+      "changedSplit": "Vous avez écarté cette journée, et ses chiffres ont été modifiés ici depuis. Son total reste de {after}, dont {taxAfter} de taxe, mais les ventes ou les paiements sont répartis autrement. Envoyez la différence, ou écartez-la si la comptabilité est déjà juste."
     },
     "line": {
       "atRate": "{line} à {rate}",

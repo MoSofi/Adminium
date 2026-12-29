@@ -208,7 +208,9 @@
       "nothing": "Všechno vychází na nulu. Není co poslat.",
       "less": "Tohle se vrátilo před vaším prvním dnem. Je to tu jen uložené a nikdy se to neposílá.",
       "nothingOpen": "Večer před vaším prvním dnem nebylo nic otevřené. Není co dělat.",
-      "changed": "Tento den jste vynechali a jeho čísla se tu od té doby změnila. Porovnejte stav před a po. Pak rozdíl odešlete, nebo ho vynechte, pokud je účetnictví už správně."
+      "changed": "Tento den jste vynechali a jeho čísla se tu od té doby změnila. Rozdíl odešlete, nebo ho vynechte, pokud je účetnictví už správně.",
+      "changedSums": "Tento den jste vynechali a jeho čísla se tu od té doby změnila. Vycházel na {before}, z toho daň {taxBefore}, a teď vychází na {after}, z toho daň {taxAfter}. Rozdíl odešlete, nebo ho vynechte, pokud je účetnictví už správně.",
+      "changedSplit": "Tento den jste vynechali a jeho čísla se tu od té doby změnila. Stále vychází na {after}, z toho daň {taxAfter}, ale prodeje nebo platby jsou rozdělené jinak. Rozdíl odešlete, nebo ho vynechte, pokud je účetnictví už správně."
     },
     "line": {
       "atRate": "{line} se sazbou {rate}",

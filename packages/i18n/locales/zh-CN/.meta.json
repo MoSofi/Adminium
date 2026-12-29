@@ -189,7 +189,15 @@
   },
   "addOns.books.leftOut.changed": {
     "status": "mt",
-    "srcHash": "3fd96408e1f1"
+    "srcHash": "e0e73527ad80"
+  },
+  "addOns.books.leftOut.changedSplit": {
+    "status": "mt",
+    "srcHash": "2a0441809cd1"
+  },
+  "addOns.books.leftOut.changedSums": {
+    "status": "mt",
+    "srcHash": "8654ff4ddd3b"
   },
   "addOns.books.leftOut.gone": {
     "status": "mt",

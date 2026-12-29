@@ -218,7 +218,9 @@ export default {
       "nothing": "Det hele ender på nul. Der er intet at sende.",
       "less": "Det blev givet tilbage før din første dag. Det gemmes kun her og sendes aldrig.",
       "nothingOpen": "Intet var åbent aftenen før din første dag. Der er ikke noget at gøre.",
-      "changed": "Du udelod denne dag, og dens tal er ændret her siden. Sammenlign før og efter. Send så forskellen, eller udelad den, hvis regnskabet allerede er rigtigt."
+      "changed": "Du udelod denne dag, og dens tal er ændret her siden. Send forskellen, eller udelad den, hvis regnskabet allerede er rigtigt.",
+      "changedSums": "Du udelod denne dag, og dens tal er ændret her siden. Den gav {before}, heraf {taxBefore} i moms, og giver nu {after}, heraf {taxAfter} i moms. Send forskellen, eller udelad den, hvis regnskabet allerede er rigtigt.",
+      "changedSplit": "Du udelod denne dag, og dens tal er ændret her siden. Den giver stadig {after}, heraf {taxAfter} i moms, men salget eller betalingerne er fordelt anderledes. Send forskellen, eller udelad den, hvis regnskabet allerede er rigtigt."
     },
     "line": {
       "atRate": "{line} med {rate}",

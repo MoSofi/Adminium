@@ -76,6 +76,11 @@ describe.each(LOCALES)('the words of the books in %s', async (locale) => {
     const waits = (source: string) => words.entry({ ...send, state: 'prepared', kind: 'takings', source })!;
     good(waits('pos~2026-03-02~EUR#2?'));
     expect(waits('pos~2026-03-02~EUR#2?')).not.toBe(waits('pos~2026-03-02~EUR#2'));
+    // With both sums where they are known, or that only the split is another.
+    const was = (total: number, tax: number) => words.entry({ ...send, state: 'prepared', kind: 'takings', source: 'pos~2026-03-02~EUR#2?', currency: 'EUR', total, tax }, { total: 41_200, tax: 6578 })!;
+    const [other, split] = [was(-1350, -216), was(0, 0)];
+    [other, split].forEach(good);
+    expect(new Set([other, split, waits('pos~2026-03-02~EUR#2?')]).size).toBe(3);
   });
 
   it('has a sentence for every reason why nothing goes, and names the orders a list blames', () => {

@@ -59,6 +59,12 @@ for (const [dialect, available] of LEGS) {
       expect(res.statusCode, res.body).toBe(200);
       return res.json() as Entry;
     };
+    /** What the list of what waits says of this entry. */
+    const inList = async (id: string): Promise<string | null | undefined> => {
+      const res = await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/entries?list=waiting`);
+      expect(res.statusCode, res.body).toBe(200);
+      return (res.json() as { entries: Entry['entry'][] }).entries.find((one) => one.id === id)?.say;
+    };
     const yes = async (id: string) => post(`/entries/${id}/send`, { seen: (await entry(id)).now!.seen });
     const proof = async (): Promise<Record<'differ' | 'waiting' | 'apart' | 'seen', ProvedRow[]>> => {
       const res = await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/proof?from=2026-03-01&to=2026-03-31`);
@@ -126,7 +132,11 @@ for (const [dialect, available] of LEGS) {
       const [left, waiting] = (await entries(3)) as [OutsideSend, OutsideSend];
       expect([waiting.total, waiting.tax]).toEqual([0, 173]);
       const { entry: said, changed } = await entry(waiting.id);
-      expect(said.say).toMatch(/^You left this day out, and its figures were changed here since\./);
+      // Both sums stand in the sentence itself, in the list too: a page of an older add-on shows no more than that.
+      expect(said.say).toBe('You left this day out, and its figures were changed here since. It came to €33.30, €1.57 of it tax, and now comes to €33.30, €3.30 of it tax. Send the difference, or leave it out if the books are right already.');
+      expect(await inList(waiting.id)).toBe(said.say);
+      // The 5th agreed with itself, and only its split changed.
+      expect(await inList((await change(5)).id)).toBe('You left this day out, and its figures were changed here since. It still comes to €33.30, €3.30 of it tax, but what was sold or how it was paid is divided differently. Send the difference, or leave it out if the books are right already.');
       expect(changed!.entry).toEqual({ id: left.id, number: left.number, reason: 'Entered by hand' });
       expect([changed!.before, changed!.after].map(({ net, tax, total, lines, money }) => ({ net, tax, total, lines: lines.map((one) => [one.line, one.net, one.tax]), money: money.map((one) => [one.line, one.amount]) }))).toEqual([
         { net: 3173, tax: 157, total: 3330, lines: [['open', 173, 0], ['seller:sales.1900', 3000, 157]], money: [['cash', 3330]] },

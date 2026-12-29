@@ -99,6 +99,8 @@ export interface EntryMore {
   /** When the books are asked again whether it is still as it was sent. */
   nextLookAt: number | null;
   customer: NamedCustomer | null;
+  /** What changed of a day that was left out, while it waits for a yes: what the day came to before this. */
+  was: { total: number; tax: number } | null;
 }
 
 /** Both sides of an entry by the owner's matching. `now`: as it would go. `written`: as it was written down, or went. */
@@ -137,6 +139,8 @@ function summed(sides: Pick<AppSides, 'lines' | 'money'>, of: Parameters<typeof 
   const [net, tax] = [sides.lines.reduce((sum, one) => sum + one.net, 0), sides.lines.reduce((sum, one) => sum + one.tax, 0)];
   return { net, tax, total: net + tax, ...withAccounts(sides, of) };
 }
+
+const wasOf = (sides: Pick<AppSides, 'lines'> | undefined): EntryMore['was'] => (sides === undefined ? null : sides.lines.reduce((sum, one) => ({ total: sum.total + one.net + one.tax, tax: sum.tax + one.tax }), { total: 0, tax: 0 }));
 
 function withAccounts(sides: Pick<AppSides, 'lines' | 'money'>, of: (line: string) => { account: string; taxCode: string | null } | undefined): Pick<EntrySides, 'lines' | 'money'> {
   return {
@@ -749,11 +753,12 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       if (channel === null) return new Map();
       const gone = (one: OutsideSend): boolean => one.state === 'sent' || one.state === 'left-out';
       const waiting = some.filter((one) => one.needsId !== null && !gone(one));
-      const [apps, customers, needed] = await Promise.all([
+      const [apps, customers, needed, were] = await Promise.all([
         sources.apps?.(some),
         // An app that cannot be read names nobody, and the list stands all the same.
         sources.customers?.(some).catch(() => undefined),
         repo.byIds([...new Set(waiting.map((one) => one.needsId!))]),
+        Promise.all(some.map(async (one) => [one.id, one.state !== 'prepared' || sources.asks?.(one) !== true ? null : await sources.before?.(channel, one).catch(() => null)] as const)).then((all) => new Map(all)),
       ]);
       const bases = new Map(needed.map((one) => [one.id, one]));
       const runs = channel.state === 'open' && !isFileLine(channel);
@@ -770,6 +775,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
               nextAt: runs && channel.hold === null && ['approved', 'unsure'].includes(one.state) && (base === undefined || base.state === 'sent') ? Math.max(nextRun, one.nextAt) : null,
               nextLookAt: runs && one.state === 'sent' && one.sentAt !== null && lookAt < one.sentAt + OUTSIDE_TIMES.lookBackMs ? Math.max(lookAt, now()) : null,
               customer: customers?.get(one.id) ?? null,
+              was: wasOf(were.get(one.id)?.sides),
             },
           ] as const;
         }),
