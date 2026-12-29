@@ -67,6 +67,19 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.27',
+    date: '2026-12-30',
+    title: 'A product that turns round',
+    summary:
+      'A picture on a site can be a short film: a box that folds itself as the page is scrolled, a bottle that turns with the pointer.',
+    changes: [
+      { tag: 'New', text: 'Sites: a picture can be a film, its frames in one sheet or several. It runs under the pointer, with the pointer from side to side, with the scroll or by itself, and it glides from frame to frame.' },
+      { tag: 'New', text: 'Sites: a section can wait in the window while the page scrolls. A film in it runs over that time, and its parts can show one after another in the same place.' },
+      { tag: 'Improved', text: 'Sites: an amount in a list stays on one line on narrow screens. A long word may say where it breaks.' },
+      { tag: 'Fixed', text: 'Sites: a line that runs past no longer cuts the tails of its letters.' },
+    ],
+  },
+  {
     version: '0.4.26',
     date: '2026-12-29',
     title: 'Sites that move',

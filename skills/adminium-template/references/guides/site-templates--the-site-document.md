@@ -12,6 +12,8 @@ description and its sections), its theme, and its words.
   and a `part` (opening hours, a price list, where we are, a booking request).
 - **Every text is a word key**, its words under `words.<language>`. A language counts only when it
   has every word; one that misses words is not offered.
+- A long word in a large heading may say where it breaks: put a soft hyphen (`\u00ad`) inside it, at least
+  two letters from each end. It shows as a hyphen when the line needs it, and as nothing otherwise.
 - **Every link is typed**, and every picture is a picture spot's id, never an address.
 - **A link can be a logo.** `logo: { src, dark }` on a `link` draws a picture spot in place of its
   words, and `dark` (optional) where the page is dark. It stands two lines of the link's text size
