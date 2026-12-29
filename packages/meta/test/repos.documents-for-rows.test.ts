@@ -65,6 +65,27 @@ for (const dialect of TEST_DIALECTS) {
       expect(three.map((d) => d.id)).toEqual([ids[1]]);
     });
 
+    it('one drawn later for somebody else neither appears nor hides the one before it', async () => {
+      const { a, invoice, register, draw } = await world();
+      const first = await draw(invoice.id, 'invoice', a, 1, T0 + 1000);
+      const other = await draw(invoice.id, 'invoice', a, 1, T0 + 2000);
+      const second = await draw(invoice.id, 'invoice', a, 2, T0 + 1500);
+      const read = (shows?: (id: string) => boolean) =>
+        register.listForRows({ connectionId: a, entityTable: TABLE, entityIds: [1, 2].map((id) => entityKeyOf({ id })), profileIds: [invoice.id], limit: 10, ...(shows === undefined ? {} : { shows: (row) => Promise.resolve(shows(row.id)) }) });
+      expect((await read()).map((d) => d.id)).toEqual([other, second]);
+      expect((await read((id) => id !== other)).map((d) => d.id)).toEqual([second, first]);
+      expect(await read(() => false)).toEqual([]);
+    });
+
+    it('finds the one document shown behind more than a page of others', async () => {
+      const { a, invoice, register, draw } = await world();
+      const mine = await draw(invoice.id, 'invoice', a, 1, T0);
+      // All made at one moment: the next page goes on by the id.
+      for (let i = 0; i < 101; i += 1) await draw(invoice.id, 'invoice', a, 1, T0 + 1000);
+      const found = await register.listForRows({ connectionId: a, entityTable: TABLE, entityIds: [entityKeyOf({ id: 1 })], profileIds: [invoice.id], limit: 10, shows: (row) => Promise.resolve(row.id === mine) });
+      expect(found.map((d) => d.id)).toEqual([mine]);
+    });
+
     it('reads only the rows, profiles, kinds and connection it is given', async () => {
       const { a, b, invoice, receipt, register, draw } = await world();
       const mine = await draw(invoice.id, 'invoice', a, 1, T0 + 1000);

@@ -248,6 +248,17 @@ for (const dialect of TEST_DIALECTS) {
       expect(await state(written)).toBe('left-out');
     });
 
+    it('knows which sources a person left out while they were stuck with a code', async () => {
+      const day = (source: string, change: Partial<PrepareInput> = {}) => made(source, { kind: 'takings', as: 'prepared', ...change });
+      await repo.leaveOut(await day('till~1'), 'Counted by hand', 'usr', T0, 'wrong-sum');
+      await repo.leaveOut(await day('till~2'), 'Counted by hand', 'usr', T0, 'opening');
+      await repo.leaveOut(await day('shop~1'), 'Counted by hand', 'usr', T0, 'wrong-sum');
+      await repo.leaveOut(await day('till~3', { kind: 'invoice' }), 'Counted by hand', 'usr', T0, 'wrong-sum');
+      await day('till~4', { as: 'left-out', code: 'wrong-sum' });
+      await day('till~5');
+      expect(await repo.leftOutWith(channel.id, 'takings', 'till~', 'wrong-sum')).toEqual(['till~1']);
+    });
+
     it('one left out with a document outside comes back as what is still to be settled', async () => {
       const id = await made('1');
       const held = await claimed();

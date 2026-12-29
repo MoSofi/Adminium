@@ -18,6 +18,20 @@ for (const dialect of TEST_DIALECTS) {
     const meta = useMetaDb(dialect, migrateOnly);
 
 
+    it('finds the entries of some actions on one connection since a moment', async () => {
+      const audit = auditRepo(meta());
+      const write = (action: string, connectionId: string, at: number, after: Record<string, unknown> | null) =>
+        audit.append({ actorKind: 'user', actorId: 'usr_x', actorLabel: 'Ava', category: 'data', action, connectionId, ...(after === null ? {} : { changes: { before: null, after } }) }, at);
+      await write('record.bulk', 'conn_x', T0 - 1, { rows: 1 });
+      const bulk = await write('record.bulk', 'conn_x', T0, { rows: 2 });
+      const bare = await write('record.import', 'conn_x', T0 + 1, null);
+      await write('record.update', 'conn_x', T0 + 2, { rows: 3 });
+      await write('record.bulk', 'conn_y', T0 + 3, { rows: 4 });
+      const found = await audit.entriesNamed('conn_x', 'data', ['record.bulk', 'record.import'], T0);
+      expect(found.sort((one, two) => one.at - two.at)).toEqual([{ id: bulk.id, at: T0, after: { rows: 2 } }, { id: bare.id, at: T0 + 1, after: null }]);
+      expect(await audit.entriesNamed('conn_x', 'auth', ['record.bulk'], T0)).toEqual([]);
+    });
+
     it('appends audit entries with the shape', async () => {
       const audit = auditRepo(meta());
       const entry = await audit.append(
