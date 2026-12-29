@@ -7,7 +7,9 @@
  * one read tells the kit's hooks where those tables are, what the signed-in
  * reader may do to each, which columns their role does not read, which moves
  * of a row's state they may make and which of its actions they are offered,
- * and which tables of the owner's database hand rows to the add-on.
+ * and which tables of the owner's database hand rows to the add-on, each with
+ * the name of the installed app that made it. The name is for a reader who can
+ * open something of the add-on: a table of its they read, or a page of its.
  *
  * A forms add-on is also told which tables its forms may become a row of
  * (`via: 'forms'`): every table an app on the add-on's database opens to
@@ -40,7 +42,7 @@ import { z } from 'zod';
 
 import { hostTablesOf } from '../../add-ons/host-tables.js';
 import { addOnPagePermission, mayOpenAddOnPage } from '../../add-ons/page-gate.js';
-import { storedTableRef, type TableRefIndex } from '../../apps/table-ref.js';
+import { resolveTableRef, storedTableRef, type TableRefIndex } from '../../apps/table-ref.js';
 import { tableOfReal } from '../../installs/table-id.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
 import { readViewFor } from '../../crud/read-view.js';
@@ -115,7 +117,7 @@ export const addOnKitReply = z.object({
       label: z.string(),
       /** Posts into a ledger, carries a price rule, links its rows to the add-on's own (`link`), is opened to its forms, or holds companies a lead source finds. */
       via: z.enum(['posting', 'adjust', 'link', 'forms', 'companies']),
-      /** A table opened to forms: the name of the app that opens it. */
+      /** The name of the installed app that made the table, for a reader who can open something of the add-on; of a table opened to forms, of the app that opens it. */
       app: z.string().optional(),
       /** A table opened to forms: the columns an answer may fill. */
       columns: z.array(formsColumn).optional(),
@@ -189,6 +191,17 @@ async function companiesHosts(
       lead: one.lead ?? {},
       ...(page === null ? {} : { page }),
     });
+  }
+  return out;
+}
+
+/** What the apps installed on this database are called, by their key. */
+async function appNames(meta: MetaDb, connectionId: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const entry of await manifestsRepo(meta, NO_SECRETS).list('app')) {
+    if (entry.row.connectionId !== connectionId || entry.row.status !== 'installed') continue;
+    const name = (entry.document as { name?: unknown } | null)?.name;
+    if (typeof name === 'string' && name !== '') out.set(entry.row.manifestKey, name);
   }
   return out;
 }
@@ -322,9 +335,16 @@ export function addOnKitRoutes(deps: AddOnKitDeps): FastifyPluginAsyncZod {
 
         // A table of the add-on's own that posts into its ledger is its table, listed above — not a host.
         const own = new Set(Object.values(tables).map((table) => table.id));
-        const hosts: z.infer<typeof addOnKitReply>['hosts'] = hostTablesOf(view, key, manifest).filter((host) => !own.has(host.id)).map((host) => {
+        const has: Record<string, boolean> = { [SCHEMA_REMAP]: await can(SCHEMA_REMAP) };
+        for (const page of manifest.addOn.pages ?? []) has[addOnPagePermission(page.ref)] = await mayOpenAddOnPage(can, manifest, page.ref);
+        const handing = hostTablesOf(view, key, manifest).filter((host) => !own.has(host.id));
+        // Who can open nothing of the add-on is not told which apps this database has.
+        const opens = Object.values(tables).some((table) => table.can.read) || (manifest.addOn.pages ?? []).some((page) => has[addOnPagePermission(page.ref)] === true);
+        const names = handing.length === 0 || !opens ? new Map<string, string>() : await appNames(deps.meta, connectionId);
+        const hosts: z.infer<typeof addOnKitReply>['hosts'] = handing.map((host) => {
           const table = view.table(host.id);
-          return { tableRef: storedTableRef(index, host.id), id: host.id, label: table.table?.label ?? table.name, via: host.via };
+          const app = names.get(resolveTableRef(index, storedTableRef(index, host.id))?.maker ?? '');
+          return { tableRef: storedTableRef(index, host.id), id: host.id, label: table.table?.label ?? table.name, via: host.via, ...(app === undefined ? {} : { app }) };
         });
 
         // A forms add-on: the tables its forms may become a row of (see the header).
@@ -332,10 +352,8 @@ export function addOnKitRoutes(deps: AddOnKitDeps): FastifyPluginAsyncZod {
         // A lead source add-on: the tables that hold companies, and where a company's details go (see the header).
         if (speaksForSources(manifest)) hosts.push(...(await companiesHosts(deps.meta, connectionId, view, index, can)));
 
-        const has: Record<string, boolean> = { [SCHEMA_REMAP]: await can(SCHEMA_REMAP) };
         // A forms add-on's "Send by e-mail" starts a campaign, which needs the e-mail screens' grant: the page says who may.
         if (formsOf(manifest) !== null) has[SETTINGS_MANAGE] = await can(SETTINGS_MANAGE);
-        for (const page of manifest.addOn.pages ?? []) has[addOnPagePermission(page.ref)] = await mayOpenAddOnPage(can, manifest, page.ref);
         const business = await connectionTenantConfig(deps.meta, connectionId);
         const timeZone = business?.timezone ?? null;
         return {

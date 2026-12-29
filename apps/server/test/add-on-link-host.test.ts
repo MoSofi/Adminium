@@ -9,7 +9,7 @@
  * shows on its records. A table of the app with no such link is not one, and
  * a link into some other add-on does not count for this one.
  */
-import { rolesRepo, usersRepo } from '@adminium/meta';
+import { permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import type { AddOnManifest } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -120,6 +120,35 @@ describe.each(LEGS)("an app's link into an add-on's table makes its table one of
     expect(res.statusCode, res.body).toBe(200);
     const hosts = (res.json() as { hosts: Doc[] }).hosts;
     expect(hosts.map((host) => ({ id: host['id'], via: host['via'] }))).toEqual([{ id: await idOf('shop_lines'), via: 'link' }]);
+  });
+
+  it.skipIf(!available)('says what the app is called to whoever can open something of the add-on, and while the app is installed', async () => {
+    const roles = rolesRepo(h.meta);
+    const signIn = async (name: string, reads: string | null, at: string) => {
+      const user = await usersRepo(h.meta).create({ email: `${name}@link.dev`, name, passwordHash: await adminPasswordHash() });
+      const role = await roles.create({ slug: `${name}-role`, name } as never);
+      if (reads !== null) await permissionsRepo(h.meta).grant(role.id, 'table', `${h.connectionId}/${await idOf(reads)}`, { read: true, create: false, update: false, delete: false, export: false, import: false } as never);
+      await roles.assignToUser(user.id, role.id);
+      const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: at, payload: { email: `${name}@link.dev`, password: ADMIN_PASSWORD } });
+      return sessionCookie(login.headers['set-cookie']);
+    };
+    const named = async (as: string) => {
+      const res = await served.composed.app.inject({ method: 'GET', url: '/api/v1/add-ons/kit/kit', headers: { cookie: as } });
+      expect(res.statusCode, res.body).toBe(200);
+      return (res.json() as { hosts: Doc[] }).hosts.map((host) => [host['tableRef'], host['app']]);
+    };
+    expect(await named(cookie)).toEqual([['shop:lines', 'Shop']]);
+    expect(await named(await signIn('reader', 'kit_designs', '10.3.0.2'))).toEqual([['shop:lines', 'Shop']]);
+    // Nothing of the add-on's: a table of the app does not open it, and nor does no grant at all.
+    expect(await named(await signIn('clerk', 'shop_lines', '10.3.0.3'))).toEqual([['shop:lines', undefined]]);
+    expect(await named(await signIn('nobody', null, '10.3.0.4'))).toEqual([['shop:lines', undefined]]);
+    // An app switched off has no name to give; its tables are still there.
+    await h.meta.db.updateTable('adminium_manifests').set({ status: 'disabled' }).where('manifestKey', '=', 'shop').execute();
+    try {
+      expect(await named(cookie)).toEqual([['shop:lines', undefined]]);
+    } finally {
+      await h.meta.db.updateTable('adminium_manifests').set({ status: 'installed' }).where('manifestKey', '=', 'shop').execute();
+    }
   });
 
   it.skipIf(!available)("the add-on's tab shows on the linking table's records, and on no other of the app's", async () => {

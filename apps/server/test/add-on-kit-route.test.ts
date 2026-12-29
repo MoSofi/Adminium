@@ -9,7 +9,7 @@
  * actions they are offered. And the tables of the owner's own database that
  * hand rows to the add-on.
  */
-import { overridesRepo, permissionsRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
+import { appTablesRepo, manifestsRepo, overridesRepo, permissionsRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DESK } from '../../../packages/manifest/test/desk-fixture.js';
@@ -228,5 +228,16 @@ describe('the tables that hand an add-on rows', () => {
     expect(answer.hosts.map((host) => host['id'])).not.toContain(w.target('plain').table.id);
     expect(w.target('strays').table.table?.postings?.[0]?.into.addOn).toBe('elsewhere');
     expect(answer.hosts.map((host) => host['id'])).not.toContain(w.target('strays').table.id);
+  });
+
+  it('names the installed app a posting comes from, and no app that is not installed here', async () => {
+    const asks = w.target('asks').table;
+    const { connectionId, meta } = w.h;
+    const hosts = async () => ((await served.composed.app.inject({ method: 'GET', url: '/api/v1/add-ons/ledger-kit/kit', headers: { cookie: cookies.get('boss')! } })).json() as Kit).hosts.map((host) => [host['tableRef'], host['via'], host['app']]);
+    await appTablesRepo(meta).record({ appKey: 'pos', manifestId: null, connectionId, ref: 'tickets', tableName: asks.name, owned: true, state: 'created' });
+    expect(await hosts()).toEqual([['pos:tickets', 'posting', undefined]]);
+    const manifests = manifestsRepo(meta, { encrypt: (value) => value, decrypt: (value) => value });
+    await manifests.install({ manifestKey: 'pos', version: '1.0.0', kind: 'app', source: 'file', document: { name: 'Point of Sale' }, connectionId, status: 'installed' });
+    expect(await hosts()).toEqual([['pos:tickets', 'posting', 'Point of Sale']]);
   });
 });
