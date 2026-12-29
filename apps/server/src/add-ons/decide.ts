@@ -101,6 +101,11 @@ export class DeciderFailed extends Error {
   }
 }
 
+/** A deciding file that was not loaded in its time, as on a computer too busy: it may load a moment later (`load-again.ts`). */
+export class DeciderLate extends Error {
+  override readonly name = 'DeciderLate';
+}
+
 /** An add-on's deciding code, compiled and ready to run. */
 export interface InstalledDecider {
   key: string;
@@ -261,6 +266,7 @@ export function loadDecider(input: { key: string; version: string; path: string;
     const named = JSON.parse(withinItsTime((deadline) => String(KINDS.runInContext(prepared(decider, deadline), { timeout: msLeft(deadline) })))) as string[];
     kinds = DECIDER_KINDS.filter((kind) => named.includes(kind));
   } catch (error) {
+    if (timedOut(error)) throw new DeciderLate(`"${input.key}" ships a deciding file that does not load in its time; the computer may be too busy: ${wordsOf(error)}`);
     throw new Error(`"${input.key}" ships a deciding file that does not load: ${wordsOf(error)}`);
   }
   if (kinds.length === 0) throw new Error(`"${input.key}" ships a deciding file that exports none of "rows", "adjust" and "check".`);

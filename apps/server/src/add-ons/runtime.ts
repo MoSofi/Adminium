@@ -47,7 +47,7 @@
 import { CONTRACT_IDS, SLOT_REGISTRY, hasContractVersion } from '@adminium/add-on-contracts';
 import type { AddOnManifest } from '@adminium/manifest';
 
-import { DECIDER_CONTRACTS, deciderTrusted, loadDecider, type DeciderKind, type InstalledDecider, type TrustSources } from './decide.js';
+import { DECIDER_CONTRACTS, DeciderLate, deciderTrusted, loadDecider, type DeciderKind, type InstalledDecider, type TrustSources } from './decide.js';
 import type { AddOnHttpClient } from './egress.js';
 import type { AddOnStore } from './store.js';
 
@@ -97,6 +97,8 @@ export interface LoadProblem {
   reason: LoadRefusal;
   message: string;
   contract?: string;
+  /** It ran out of time: loaded again a little later, by itself (`load-again.ts`). */
+  late?: true;
 }
 
 /** One contract implementation, resolved to a live module. */
@@ -282,6 +284,7 @@ export async function buildAddOnRuntime(opts: BuildRuntimeOptions): Promise<AddO
               reason === 'TREE_MODIFIED'
                 ? `"${manifest.key}" was modified on disk after it was installed, so its deciding code was not loaded.`
                 : `"${manifest.key}" failed to load: ${error instanceof Error ? error.message : String(error)}`,
+            ...(error instanceof DeciderLate ? { late: true as const } : {}),
           });
           opts.log?.('add-on deciding code failed to load', { key: manifest.key, reason });
         }

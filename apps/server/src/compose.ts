@@ -126,6 +126,7 @@ import { CATALOG_ENABLED_SETTING, createCatalogClient } from './add-ons/catalog.
 import { addOnCredentialCryptoFromSecret } from './add-ons/credential-crypto.js';
 import { addOnVisibleCredential } from './add-ons/oauth.js';
 import { addOnHttpClientFor } from './add-ons/egress.js';
+import { createLoadAgain } from './add-ons/load-again.js';
 import {
   buildAddOnRuntime,
   deciderFor,
@@ -6718,6 +6719,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   installRejectionGuard((message, data) => app.log.error(data, message));
 
+  // An add-on whose code ran out of time as it was loaded, on a computer too busy: loaded again until it is there.
+  const loadAgain = createLoadAgain({ rebuild: () => rebuildAddOnRuntime(), log: app.log });
+  app.addHook('onClose', async () => loadAgain.stop());
+
   rebuildAddOnRuntime = async () => {
     // An add-on was installed, updated, switched or removed here: what is installed is read again at the next write.
     addOnInstalls.changed();
@@ -6731,6 +6736,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // last add-on must clear the provider map, and leaving the old state
       // here would keep a removed provider reachable.
       addOnRuntime = null;
+      loadAgain.heard([]);
       return;
     }
 
@@ -6757,6 +6763,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     for (const problem of runtime.problems) {
       app.log.error({ key: problem.addOnKey, reason: problem.reason }, problem.message);
     }
+    loadAgain.heard(runtime.problems.flatMap((problem) => (problem.late === true ? [problem.addOnKey] : [])));
     for (const conflict of runtime.conflicts) {
       // Never silent: an operator looking at a slot filled by an add-on they
       // did not expect has to be able to find out why.
