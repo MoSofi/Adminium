@@ -38,7 +38,7 @@ import { useT } from '@adminium/i18n/react';
 import { RotateCcw, SearchX, TriangleAlert } from 'lucide-react';
 import { pageHead, pickLanguage, type SiteDocument } from '@adminium/site';
 import type { SiteRow } from '@adminium/site/render';
-import { followPointer, pageToDraw, SiteView } from '@adminium/site/render';
+import { followPointer, pageToDraw, playFilms, SiteView } from '@adminium/site/render';
 import '@adminium/site/site.css';
 
 import type { XBusiness } from '../api.js';
@@ -152,8 +152,12 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
     return () => window.removeEventListener('pageshow', again);
   }, [shownPage]);
 
-  // What moves with the pointer, while a page is shown.
-  useEffect(() => (shownPage === undefined ? undefined : followPointer(document.body)), [shownPage]);
+  // What moves with the pointer and the films, while a page is shown.
+  useEffect(() => {
+    if (shownPage === undefined) return;
+    const stops = [followPointer(document.body), playFilms(document.body)];
+    return () => stops.forEach((stop) => stop());
+  }, [shownPage]);
 
   if (live !== null && site !== null && place !== null && shown !== null) {
     const settings = live.settings ?? {};

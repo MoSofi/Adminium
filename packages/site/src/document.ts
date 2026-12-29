@@ -209,13 +209,22 @@ export type SiteLinkKind = SiteLink['kind'];
 export interface SiteFilm {
   /** Frames side by side on the sheet. */
   columns: number;
-  /** Frames in all. */
+  /** Frames in all, on every sheet together. */
   count: number;
+  /**
+   * The sheets after the first (`picture.src`), in order, for a long film: every sheet holds the same number of
+   * frames in a sheet of the same size, the last one what is left. Only a visitor's page plays it; elsewhere its first frame stands.
+   */
+  sheets?: string[];
   spill?: true;
 }
-/** Bounds of a film: a sheet stays a size a phone can hold. */
+/** Bounds of a film: a sheet stays a size a phone can hold, a film one a page can. */
 export const SITE_FILM_COLUMNS_MAX = 12;
 export const SITE_FILM_COUNT_MAX = 72;
+export const SITE_FILM_SHEETS_MAX = 12;
+export const SITE_FILM_LONG_MAX = 144;
+/** The frames on each sheet of a film but its last. */
+export const filmPerSheet = (film: SiteFilm): number => Math.ceil(film.count / (1 + (film.sheets?.length ?? 0)));
 
 export type SitePicture = { src: string; alt: WordKey; credit?: WordKey } | { src: string; decorative: true; credit?: WordKey };
 

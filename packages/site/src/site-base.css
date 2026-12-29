@@ -177,6 +177,11 @@
   object-fit: fill;
   transform: translate(calc((var(--film-now) - var(--film-row) * var(--film-columns)) / var(--film-columns) * -100%), calc(var(--film-row) / var(--film-rows) * -100%));
 }
+/* On several sheets it is played by the page (`render/films.ts`); until then its first frame stands. */
+.site-film-long > .site-picture-frame > img { --film-now: 0; }
+.site-film-sheets[hidden] { display: none; }
+.site-film-screen { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+.site-film-playing > img { visibility: hidden; }
 .site-root[dir='rtl'] .site-film > .site-picture-frame { direction: ltr; }
 /* Twice as wide as its place, over its neighbours, and never in their pointer's way. */
 .site-film-spill { aspect-ratio: calc(var(--site-shape, 1) / 2) !important; }

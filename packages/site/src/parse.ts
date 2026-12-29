@@ -34,6 +34,8 @@ import {
   SITE_APPEARS,
   SITE_FILM_COLUMNS_MAX,
   SITE_FILM_COUNT_MAX,
+  SITE_FILM_LONG_MAX,
+  SITE_FILM_SHEETS_MAX,
   SITE_HOVERS,
   SITE_IDLES,
   SITE_POINTERS,
@@ -224,14 +226,19 @@ function picture(w: Walk, path: Path, value: unknown): void {
 
 /** The frames of a picture's sheet. */
 function film(w: Walk, path: Path, value: unknown): void {
-  if (!isRecord(value)) return problem(w, path, 'film', 'a film is { columns, count, spill? }');
-  keys(w, path, value, ['columns', 'count', 'spill']);
+  if (!isRecord(value)) return problem(w, path, 'film', 'a film is { columns, count, sheets?, spill? }');
+  keys(w, path, value, ['columns', 'count', 'sheets', 'spill']);
   const whole = (key: string, from: number, to: number) => {
     const n = value[key];
     if (typeof n !== 'number' || !Number.isInteger(n) || n < from || n > to) problem(w, [...path, key], 'film', `${key} is a whole number from ${from} to ${to}`);
   };
+  const sheets = value['sheets'];
   whole('columns', 1, SITE_FILM_COLUMNS_MAX);
-  whole('count', 2, SITE_FILM_COUNT_MAX);
+  whole('count', 2, sheets === undefined ? SITE_FILM_COUNT_MAX : SITE_FILM_LONG_MAX);
+  if (sheets !== undefined) {
+    if (!Array.isArray(sheets) || sheets.length === 0 || sheets.length > SITE_FILM_SHEETS_MAX - 1) problem(w, [...path, 'sheets'], 'film', `sheets are 1 to ${SITE_FILM_SHEETS_MAX - 1} more pictures`);
+    else sheets.forEach((one, i) => pictureSrc(w, [...path, 'sheets', i], one));
+  }
   if (value['spill'] !== undefined && value['spill'] !== true) problem(w, [...path, 'spill'], 'value', 'spill is true or left out');
 }
 

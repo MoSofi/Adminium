@@ -10,9 +10,9 @@
  * assistant's mark is on it); the canvas draws selection and chips around
  * them by itself.
  */
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
-import type { FormElement, SiteFilm, SiteElement, SiteElementOf, SiteNode, SitePicture, SiteSection } from '../document.js';
+import { filmPerSheet, type FormElement, type SiteFilm, type SiteElement, type SiteElementOf, type SiteNode, type SitePicture, type SiteSection } from '../document.js';
 import { isClickName } from '../links.js';
 import { styleClasses } from '../resolve.js';
 import { rowText } from '../words.js';
@@ -28,8 +28,8 @@ export function nodeProps(node: SiteNode, ctx: Ctx, base: string): { className: 
   return { className, 'data-node-id': node.id, ...(node.ai === true ? { 'data-ai': 'true' } : {}), ...(node.origin === 'template' ? { 'data-template': 'true' } : {}) };
 }
 
-/** A film's sheet, as classes: how many frames stand side by side, and how many there are. */
-const filmClasses = (film: SiteFilm): string => ['site-film', `site-film-columns-${film.columns}`, `site-film-count-${film.count}`, ...(film.spill === true ? ['site-film-spill'] : [])].join(' ');
+/** A film's sheet, as classes: how many frames stand side by side, and how many lie on it. */
+const filmClasses = (film: SiteFilm): string => ['site-film', `site-film-columns-${film.columns}`, `site-film-count-${filmPerSheet(film)}`, ...(film.sheets === undefined ? [] : ['site-film-long']), ...(film.spill === true ? ['site-film-spill'] : [])].join(' ');
 
 function Picture({ picture, film, ctx, attrs }: { picture: SitePicture; film?: SiteFilm | undefined; ctx: Ctx; attrs: ReturnType<typeof nodeProps> }) {
   const decorative = 'decorative' in picture;
@@ -39,7 +39,16 @@ function Picture({ picture, film, ctx, attrs }: { picture: SitePicture; film?: S
   if (drawn === null && !ctx.canvas) return null;
   return (
     <figure {...attrs} className={film === undefined ? attrs.className : `${attrs.className} ${filmClasses(film)}`}>
-      <div className="site-picture-frame">{drawn ?? <span className="site-picture-empty">{alt}</span>}</div>
+      <div className="site-picture-frame" {...(film === undefined ? {} : { 'data-film': `${film.count} ${film.columns} ${filmPerSheet(film)}` })}>
+        {drawn ?? <span className="site-picture-empty">{alt}</span>}
+        {film?.sheets === undefined || ctx.canvas ? null : (
+          <span className="site-film-sheets" hidden>
+            {film.sheets.map((src) => (
+              <Fragment key={src}>{ctx.props.slots?.picture?.({ src, decorative: true }, { alt: '', decorative: true })}</Fragment>
+            ))}
+          </span>
+        )}
+      </div>
       {picture.credit !== undefined ? (
         <figcaption className="site-credit">
           <Words id={picture.credit} ctx={ctx} />

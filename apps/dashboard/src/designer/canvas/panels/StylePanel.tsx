@@ -499,7 +499,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
               { value: 'grow', text: t('designer:canvas.style.grow', 'Grow') },
               { value: 'zoom', text: t('designer:canvas.style.zoom', 'Zoom the picture') },
               { value: 'pull', text: t('designer:canvas.style.pull', 'Pull out') },
-              { value: 'play', text: t('designer:canvas.style.play', 'Run its film') },
+              { value: 'play', text: t('designer:canvas.style.film', 'Run its film') },
             ]}
           />
         </Prop>
@@ -515,7 +515,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
               { value: 'breathe', text: t('designer:canvas.style.breathe', 'Breathe') },
               { value: 'sway', text: t('designer:canvas.style.sway', 'Sway') },
               { value: 'spin', text: t('designer:canvas.style.spin', 'Turn slowly') },
-              { value: 'play', text: t('designer:canvas.style.play', 'Run its film') },
+              { value: 'play', text: t('designer:canvas.style.film', 'Run its film') },
             ]}
           />
         </Prop>
@@ -530,7 +530,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
               { value: 'far', text: t('designer:canvas.style.far', 'A little, as if far away') },
               { value: 'near', text: t('designer:canvas.style.near', 'More, as if near') },
               { value: 'tilt', text: t('designer:canvas.style.tilt', 'Lean towards it') },
-              { value: 'play', text: t('designer:canvas.style.play', 'Run its film') },
+              { value: 'play', text: t('designer:canvas.style.film', 'Run its film') },
             ]}
           />
         </Prop>
@@ -546,7 +546,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
               { value: 'grow', text: t('designer:canvas.style.widen', 'Grow to full size') },
               { value: 'turn', text: t('designer:canvas.style.turn', 'Turn') },
               { value: 'aside', text: t('designer:canvas.style.aside', 'Move aside') },
-              { value: 'play', text: t('designer:canvas.style.play', 'Run its film') },
+              { value: 'play', text: t('designer:canvas.style.film', 'Run its film') },
               { value: 'hold', text: t('designer:canvas.style.hold', 'Hold the section still for a while') },
               { value: 'steps', text: t('designer:canvas.style.steps', 'Show its parts one after another') },
             ]}

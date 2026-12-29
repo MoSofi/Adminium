@@ -9,5 +9,6 @@ export { formAnchor } from './context.js';
 export { hrefOf } from './href.js';
 export { bookingForm } from '../parts.js';
 export { mapLinkOf } from './parts.js';
+export { playFilms } from './films.js';
 export { followPointer } from './pointer.js';
 export { SiteView, pageToDraw, themeCss } from './view.js';

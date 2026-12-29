@@ -91,6 +91,10 @@ description and its sections), its theme, and its words.
   (`hover`), with the pointer from side to side (`pointer`), with the page (`scroll`) or by itself
   (`idle`). With `spill: true` each frame is twice as wide as the picture's place and lies over its
   neighbours, for a thing that is narrow from the side and wide from the front.
+  A longer or larger film lies on several pictures: `sheets: ["turn-2", "turn-3"]` names the ones after
+  the first (11 at most, 144 frames in all). Every sheet is the same size and holds the same number of
+  frames; the last may hold fewer. The page glides from frame to frame, so 24 to 36 frames are enough
+  for a small turn and about 60 for one that fills the window.
 - **A section can wait.** `scroll: hold` keeps a section in the window while about two and a half
   windows' height goes by. A film in it with `scroll: play` runs over that time, and a stack in it with
   `scroll: steps` shows its children, five at most, one after another in the same place. Where the
