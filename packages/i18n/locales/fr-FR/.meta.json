@@ -32143,6 +32143,10 @@
     "status": "mt",
     "srcHash": "01b29cbf1bb4"
   },
+  "payments.notice.look.readerUnanswered": {
+    "status": "mt",
+    "srcHash": "e4c5f6fca319"
+  },
   "payments.notice.look.refundLimit": {
     "status": "mt",
     "srcHash": "a67dc499e282"
@@ -48819,6 +48823,10 @@
     "status": "mt",
     "srcHash": "dc02f00c972e"
   },
+  "studio.payments.activity.flag.readerUnanswered": {
+    "status": "mt",
+    "srcHash": "91886bae1e51"
+  },
   "studio.payments.activity.flag.recordChanged": {
     "status": "mt",
     "srcHash": "c4aa73a74d72"
@@ -49047,6 +49055,10 @@
     "status": "mt",
     "srcHash": "faa9e7e7ef5a"
   },
+  "studio.payments.activity.state.unanswered": {
+    "status": "mt",
+    "srcHash": "a9c16dd084ce"
+  },
   "studio.payments.activity.state.waiting": {
     "status": "mt",
     "srcHash": "cdc6d77b3306"
@@ -49087,6 +49099,10 @@
     "status": "mt",
     "srcHash": "8a11d6fb61a9"
   },
+  "studio.payments.activity.story.mayBeCharged": {
+    "status": "mt",
+    "srcHash": "fd1e4a04f69f"
+  },
   "studio.payments.activity.story.notRecorded": {
     "status": "mt",
     "srcHash": "99c7138f648f"
@@ -49106,6 +49122,10 @@
   "studio.payments.activity.story.paidAmount": {
     "status": "mt",
     "srcHash": "27ef9ff383c5"
+  },
+  "studio.payments.activity.story.readerUnanswered": {
+    "status": "mt",
+    "srcHash": "3ef116cf127f"
   },
   "studio.payments.activity.story.recorded": {
     "status": "mt",

@@ -5402,7 +5402,8 @@
         "expired": "Abgelaufen",
         "refunded": "Erstattet",
         "refundFailed": "Erstattung fehlgeschlagen",
-        "disputed": "Rückbuchung"
+        "disputed": "Rückbuchung",
+        "unanswered": "Keine Antwort"
       },
       "service": {
         "demo": "Demo-Dienst"
@@ -5434,6 +5435,7 @@
         "waitingLongWay": "Wartet seit {days} Tagen auf die Bank: {record} · {amount} ({way}).",
         "statusRefused": "Bezahlt und erfasst, aber {record} wurde nicht auf bezahlt gesetzt: {reason} Setzen Sie den Status in der App oder erstatten Sie die Zahlung.",
         "recordChanged": "Eine erfasste Zahlung hat sich geändert: {record} · {amount} ist nicht mehr so erfasst wie zuvor.",
+        "readerUnanswered": "Keine Antwort: {amount} für {record} wurden an ein Kartenlesegerät geschickt, und {service} hat nie geantwortet. Die Karte kann belastet worden sein. Sehen Sie zuerst dort nach. Wurde die Karte belastet, erfassen Sie die Zahlung von Hand. Markieren Sie dies danach als geprüft.",
         "disputed": "Rückbuchung: {record} · {amount}. Beantworten Sie sie im Dashboard von {service}.",
         "disputeLost": "Rückbuchung verloren: {amount} ging bei {record} an die Kundschaft zurück. Als Erstattung erfasst.",
         "refundOwed": "Erstattung offen: {record} · {amount} wurde storniert, und die Erstattung startete nicht von selbst. Erstatten Sie den Betrag oder markieren Sie ihn als geprüft.",
@@ -5469,6 +5471,8 @@
         "onPayPage": "Wartet darauf, dass die Kundin oder der Kunde auf der Seite von {service} abschließt",
         "waiting": "{service} meldet: wartet auf die Bank",
         "failed": "{service} meldet: nicht durchgegangen",
+        "readerUnanswered": "{service} hat nie geantwortet",
+        "mayBeCharged": "Die Karte kann belastet worden sein",
         "nothingTaken": "Es wurde nichts eingezogen",
         "expired": "Der Checkout bei {service} ist abgelaufen, bevor bezahlt wurde",
         "left": "Die Kundin oder der Kunde hat die Seite von {service} verlassen",

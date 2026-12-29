@@ -267,6 +267,8 @@ export function flagSentence(row: ActivityRow, services: readonly ServiceView[],
       const online = hand !== null && row.flag.owed === undefined && row.flag.waits !== true ? null : owedOnline(row, record, amount, service, locale);
       return [online, hand].filter((one) => one !== null).join(' ');
     }
+    case 'reader-unanswered':
+      return t('studio:payments.activity.flag.readerUnanswered', 'No answer: {amount} for {record} was sent to a card reader, and {service} never answered. The card may have been charged. Look there first. If it was charged, record the payment by hand. Then mark this as checked.', { amount, record, service });
     case 'record-changed':
       return t('studio:payments.activity.flag.recordChanged', 'A recorded payment changed: {record} · {amount} is no longer written down as it was.', { record, amount });
     case 'disputed':
@@ -307,6 +309,7 @@ function flagLook(row: ActivityRow): { icon: LucideIcon; tone: Tone } {
       return { icon: ShieldAlert, tone: 'warn' };
     case 'paid-twice':
       return { icon: Layers, tone: 'warn' };
+    case 'reader-unanswered':
     case 'status-refused':
       return { icon: CircleAlert, tone: 'warn' };
     case 'refund-owed':
@@ -372,6 +375,11 @@ export function storyOf(row: ActivityRow, services: readonly ServiceView[], loca
       steps.push({ text: t('studio:payments.activity.story.waiting', '{service} says it is waiting for the bank', { service }), at: row.times.settled ?? row.times.updated, tone: 'info' });
       break;
     case 'failed':
+      if (row.flag?.code === 'reader-unanswered') {
+        steps.push({ text: t('studio:payments.activity.story.readerUnanswered', '{service} never answered', { service }), at: row.times.updated, tone: 'warn' });
+        steps.push({ text: t('studio:payments.activity.story.mayBeCharged', 'The card may have been charged'), at: null, tone: 'warn' });
+        break;
+      }
       steps.push({ text: t('studio:payments.activity.story.failed', '{service} says it did not go through', { service }), at: row.times.updated, tone: 'danger' });
       steps.push({ text: t('studio:payments.activity.story.nothingTaken', 'Nothing was taken'), at: null, tone: 'neutral' });
       break;
@@ -732,7 +740,12 @@ function ErrorBlock({ onRetry }: { onRetry: () => void }): ReactNode {
 
 // ─── All activity ───────────────────────────────────────────────────────────
 
-function StatePill({ group }: { group: StateGroup }): ReactNode {
+/** Where a row stands. One nobody ever answered did not simply fail: the card may have been charged. */
+function StatePill({ row }: { row: ActivityRow }): ReactNode {
+  const { group } = row;
+  if (row.flag?.code === 'reader-unanswered') {
+    return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11.5px] font-bold ${TONE.warn}`}>{t('studio:payments.activity.state.unanswered', 'No answer')}</span>;
+  }
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11.5px] font-bold ${TONE[stateTone(group)]}`}>{stateWord(group)}</span>;
 }
 
@@ -783,7 +796,7 @@ function PaymentDrawer({ row, services, locale, onClose }: { row: ActivityRow | 
           <bdi dir="ltr" className="font-mono text-[24px] font-bold tracking-[-0.02em]">
             {money(row.amount, row.currency, locale)}
           </bdi>
-          <StatePill group={row.group} />
+          <StatePill row={row} />
           <ModeBadge mode={row.mode} />
         </div>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-[18px] gap-y-2 text-[13px]">
@@ -997,7 +1010,7 @@ function AllActivityCard({ services, locale }: { services: readonly ServiceView[
                     </td>
                     <td className="px-3 py-2.5">
                       <span className="inline-flex items-center gap-1.5">
-                        <StatePill group={row.group} />
+                        <StatePill row={row} />
                         {row.flag !== null && row.check === null ? (
                           <span title={t('studio:payments.activity.needsLook', 'Needs a look')} className="inline-flex text-warn">
                             <Flag className="size-[13px]" aria-hidden="true" />
@@ -1031,7 +1044,7 @@ function AllActivityCard({ services, locale }: { services: readonly ServiceView[
                     </bdi>
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <StatePill group={row.group} />
+                    <StatePill row={row} />
                     <ModeBadge mode={row.mode} />
                     {row.flag !== null && row.check === null ? (
                       <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-warn">

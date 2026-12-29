@@ -5412,7 +5412,8 @@ export default {
         "expired": "انتهت صلاحيتها",
         "refunded": "تم ردّها",
         "refundFailed": "تعذّر الرد",
-        "disputed": "نزاع"
+        "disputed": "نزاع",
+        "unanswered": "لا يوجد رد"
       },
       "service": {
         "demo": "خدمة تجريبية"
@@ -5444,6 +5445,7 @@ export default {
         "waitingLongWay": "بانتظار البنك منذ {days} يومًا: {record} · {amount} ({way}).",
         "statusRefused": "تم الدفع والتسجيل، لكن {record} لم ينتقل إلى حالة الدفع: {reason} انقله داخل التطبيق، أو ارجع المبلغ.",
         "recordChanged": "تغيّرت دفعة مسجّلة: لم تعد {record} · {amount} مسجّلة كما كانت.",
+        "readerUnanswered": "لا يوجد رد: أُرسل مبلغ {amount} عن {record} إلى قارئ بطاقات، ولم يصل أي ردّ من {service}. ربما تم الخصم من البطاقة بالفعل. تحقّق هناك أولًا. إذا تم الخصم، فسجّل الدفعة يدويًا. ثم ضع علامة هنا بأنه تمت المراجعة.",
         "disputed": "نزاع: {record} · {amount}. رُدّ عليه في لوحة تحكم {service}.",
         "disputeLost": "خُسر النزاع: عاد مبلغ {amount} إلى العميل على {record}. سُجّل استردادًا.",
         "refundOwed": "استرداد مستحق: تم إلغاء {record} · {amount} ولم يبدأ استرداده تلقائيًا. رُدّ المبلغ، أو ضع علامة بأنه تمت مراجعته.",
@@ -5479,6 +5481,8 @@ export default {
         "onPayPage": "بانتظار أن يُنهي العميل الدفع على صفحة {service}",
         "waiting": "تقول {service}: بانتظار البنك",
         "failed": "تقول {service}: لم تتم",
+        "readerUnanswered": "لم يصل أي ردّ من {service}",
+        "mayBeCharged": "ربما تم الخصم من البطاقة بالفعل",
         "nothingTaken": "لم يُؤخذ أي مبلغ",
         "expired": "انتهت صلاحية الدفع عبر {service} قبل إتمامه",
         "left": "غادر العميل صفحة {service}",

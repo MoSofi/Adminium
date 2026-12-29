@@ -22,7 +22,7 @@ import { installTestI18n } from '../../i18n/testing.js';
 import { AppToastProvider } from '../../pages/toasts.js';
 import { jsonResponse } from '../../test/fixtures.js';
 
-import { ActivityTab } from './ActivityTab.js';
+import { ActivityTab, storyOf } from './ActivityTab.js';
 import type { ActivityRow } from './activityApi.js';
 import type { ModeView, ServiceView } from './paymentsApi.js';
 
@@ -149,6 +149,23 @@ describe('ActivityTab', () => {
     const card = await screen.findByTestId('activity-needs-look');
     await waitFor(() => expect(textOf(card)).toContain('Refund owed? €40.00 for INV-0042 was asked of Stripe, and no answer came. It may have been made. Look there first: if the customer has the money, mark it as checked. If not, refund it.'));
     expect(within(card).getAllByRole('button', { name: /^Refund/ })).toHaveLength(1);
+  });
+
+  it('never says that nothing was taken where a card reader charge got no answer, and asks what was found', async () => {
+    const flag = { code: 'reader-unanswered' as const, reason: 'READER_NO_ANSWER', message: 'x' };
+    const left = row({ id: 'pat_68', state: 'failed', group: 'failed', flag, refund: null });
+    const calls = stub({ open: [left], list: [left], mayRefund: true });
+    const user = show();
+    const card = await screen.findByTestId('activity-needs-look');
+    await waitFor(() => expect(textOf(card)).toContain('No answer: €120.00 for INV-0042 was sent to a card reader, and Stripe never answered. The card may have been charged. Look there first. If it was charged, record the payment by hand. Then mark this as checked.'));
+    expect(within(card).queryByRole('button', { name: /^Refund/ })).toBeNull();
+    expect(storyOf(left, [], 'en-US').map((step) => step.text)).toEqual(['Started', 'Stripe never answered', 'The card may have been charged']);
+    expect(screen.queryByText('Did not go through', { selector: 'span' })).toBeNull();
+    // Whoever looked says what they found.
+    await user.click(within(card).getByRole('button', { name: /Mark as checked/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /Mark as checked/ }));
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
   });
 
   it('says that nothing was sent yet where the payment service could not be asked, with the same press', async () => {

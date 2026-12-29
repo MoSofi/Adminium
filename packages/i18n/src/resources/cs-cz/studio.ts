@@ -5412,7 +5412,8 @@ export default {
         "expired": "Vypršelo",
         "refunded": "Vráceno",
         "refundFailed": "Vrácení selhalo",
-        "disputed": "Spor"
+        "disputed": "Spor",
+        "unanswered": "Bez odpovědi"
       },
       "service": {
         "demo": "Ukázková služba"
@@ -5444,6 +5445,7 @@ export default {
         "waitingLongWay": "Čeká na banku už {days} dní: {record} · {amount} ({way}).",
         "statusRefused": "Zaplaceno a zaznamenáno, ale {record} se nepřesunulo do stavu zaplaceno: {reason} Přesuňte ho v aplikaci, nebo platbu vraťte.",
         "recordChanged": "Zaznamenaná platba se změnila: {record} · {amount} už není zaznamenána jako předtím.",
+        "readerUnanswered": "Bez odpovědi: částka {amount} za {record} byla odeslána na čtečku karet a služba {service} neodpověděla. Karta už mohla být zatížena. Nejdřív se podívejte tam. Pokud karta zatížena byla, zaznamenejte platbu ručně. Potom to označte jako zkontrolované.",
         "disputed": "Spor: {record} · {amount}. Odpovězte v ovládacím panelu {service}.",
         "disputeLost": "Spor prohrán: {amount} se vrátilo zákazníkovi u {record}. Zaznamenáno jako vrácení peněz.",
         "refundOwed": "Dlužná refundace: {record} · {amount} bylo zrušeno a refundace se nespustila sama. Vraťte peníze, nebo to označte jako zkontrolované.",
@@ -5479,6 +5481,8 @@ export default {
         "onPayPage": "Čeká se, až zákazník dokončí platbu na stránce {service}",
         "waiting": "Služba {service} hlásí: čeká na banku",
         "failed": "Služba {service} hlásí: neprošlo",
+        "readerUnanswered": "Služba {service} neodpověděla",
+        "mayBeCharged": "Karta už mohla být zatížena",
         "nothingTaken": "Nic nebylo strženo",
         "expired": "Platba u služby {service} vypršela dřív, než byla zaplacena",
         "left": "Zákazník opustil stránku {service}",

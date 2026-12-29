@@ -5402,7 +5402,8 @@
         "expired": "已过期",
         "refunded": "已退款",
         "refundFailed": "退款失败",
-        "disputed": "有争议"
+        "disputed": "有争议",
+        "unanswered": "没有答复"
       },
       "service": {
         "demo": "演示服务"
@@ -5434,6 +5435,7 @@
         "waitingLongWay": "已等待银行确认 {days} 天：{record} · {amount}（{way}）。",
         "statusRefused": "已付款并记录，但 {record} 未变为已付款状态：{reason} 请在其应用中更改，或退款。",
         "recordChanged": "一笔已记录的付款发生了变化：{record} · {amount} 的记录已与之前不同。",
+        "readerUnanswered": "没有答复：已将 {record} 的 {amount} 发送到读卡器，但 {service} 一直没有答复。卡可能已被扣款。请先在那里查看。如果已扣款，请手动记录这笔付款，然后将此项标记为已检查。",
         "disputed": "有争议：{record} · {amount}。请在 {service} 控制台中答复。",
         "disputeLost": "争议败诉：{record} 的 {amount} 已退回客户。已记为退款。",
         "refundOwed": "待退款：{record} · {amount} 已取消，但退款没有自动开始。请退还，或标记为已检查。",
@@ -5469,6 +5471,8 @@
         "onPayPage": "等待客户在 {service} 页面上完成付款",
         "waiting": "{service} 显示：等待银行确认",
         "failed": "{service} 显示：未成功",
+        "readerUnanswered": "{service} 一直没有答复",
+        "mayBeCharged": "卡可能已被扣款",
         "nothingTaken": "未扣取任何款项",
         "expired": "{service} 付款在完成前已过期",
         "left": "客户离开了 {service} 页面",

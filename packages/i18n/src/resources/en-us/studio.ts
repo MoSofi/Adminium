@@ -5412,7 +5412,8 @@ export default {
         "expired": "Expired",
         "refunded": "Refunded",
         "refundFailed": "Refund failed",
-        "disputed": "Disputed"
+        "disputed": "Disputed",
+        "unanswered": "No answer"
       },
       "service": {
         "demo": "Demo service"
@@ -5444,6 +5445,7 @@ export default {
         "waitingLongWay": "Waiting for the bank for {days} days: {record} · {amount} ({way}).",
         "statusRefused": "Paid and recorded, but {record} did not move to its paid state: {reason} Move it in its app, or refund the payment.",
         "recordChanged": "A recorded payment changed: {record} · {amount} is no longer written down as it was.",
+        "readerUnanswered": "No answer: {amount} for {record} was sent to a card reader, and {service} never answered. The card may have been charged. Look there first. If it was charged, record the payment by hand. Then mark this as checked.",
         "disputed": "Disputed: {record} · {amount}. Answer it in the {service} dashboard.",
         "disputeLost": "Dispute lost: {amount} went back to the customer on {record}. Recorded as a refund.",
         "refundOwed": "Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked.",
@@ -5479,6 +5481,8 @@ export default {
         "onPayPage": "Waiting for the customer to finish on the {service} page",
         "waiting": "{service} says it is waiting for the bank",
         "failed": "{service} says it did not go through",
+        "readerUnanswered": "{service} never answered",
+        "mayBeCharged": "The card may have been charged",
         "nothingTaken": "Nothing was taken",
         "expired": "The {service} checkout expired before it was paid",
         "left": "The customer left the {service} page",

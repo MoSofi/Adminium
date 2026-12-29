@@ -5412,7 +5412,8 @@ export default {
         "expired": "Expiré",
         "refunded": "Remboursé",
         "refundFailed": "Remboursement échoué",
-        "disputed": "Litige"
+        "disputed": "Litige",
+        "unanswered": "Sans réponse"
       },
       "service": {
         "demo": "Service de démonstration"
@@ -5444,6 +5445,7 @@ export default {
         "waitingLongWay": "En attente de la banque depuis {days} jours : {record} · {amount} ({way}).",
         "statusRefused": "Payé et enregistré, mais {record} n'est pas passé à l'état payé : {reason} Changez-le dans l'app, ou remboursez le paiement.",
         "recordChanged": "Un paiement enregistré a changé : {record} · {amount} n'est plus enregistré comme avant.",
+        "readerUnanswered": "Sans réponse : {amount} pour {record} ont été envoyés à un terminal de paiement, et {service} n’a jamais répondu. La carte a peut-être été débitée. Regardez d’abord là-bas. Si elle a été débitée, enregistrez le paiement à la main. Marquez ensuite ceci comme vérifié.",
         "disputed": "Litige : {record} · {amount}. Répondez-y dans le tableau de bord {service}.",
         "disputeLost": "Litige perdu : {amount} est revenu au client sur {record}. Enregistré comme remboursement.",
         "refundOwed": "Remboursement dû : {record} · {amount} a été annulé, et son remboursement n’a pas démarré tout seul. Remboursez-le, ou marquez-le comme vérifié.",
@@ -5479,6 +5481,8 @@ export default {
         "onPayPage": "En attente que le client termine sur la page {service}",
         "waiting": "{service} indique : en attente de la banque",
         "failed": "{service} indique : n'a pas abouti",
+        "readerUnanswered": "{service} n’a jamais répondu",
+        "mayBeCharged": "La carte a peut-être été débitée",
         "nothingTaken": "Rien n'a été prélevé",
         "expired": "Le paiement {service} a expiré avant d'être réglé",
         "left": "Le client a quitté la page {service}",

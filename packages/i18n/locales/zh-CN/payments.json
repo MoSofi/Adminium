@@ -145,6 +145,7 @@
       "refundLook": "{label} 已取消，之后又被更改或已删除。其中 {amount} 为在线支付，尚未退还。请查看是否仍需退款：请退款，或将该付款标记为已检查。",
       "refundUnanswered": "已向 {provider} 请求为 {label} 退款 {amount}，但没有收到答复。退款可能已经完成。请先在那里查看：如果客户已收到款项，请将该付款标记为已检查；如果没有，请退款。",
       "refundUnsent": "为 {label} 退款 {amount} 尚未发送：无法联系 {provider}。请先在那里确认没有人手动退款，然后再退款。如果客户已收到款项，请将该付款标记为已检查。",
+      "readerUnanswered": "已将 {label} 的 {amount} 发送到读卡器，但 {provider} 一直没有答复。卡可能已被扣款。再次收款之前，请先在那里查看。如果已扣款，请手动记录这笔付款，然后将其标记为已检查。",
       "refundOwedBy": "{label} 有 {amount} 须在 {date} 前退还，且不会自动退款。请退款，或通过其他方式支付。",
       "owedDisputed": "{label} 有 {amount} 待退还。该付款存在争议：请勿以其他方式支付。请答复争议：如果胜诉，Adminium 会自动退款。或者在 {provider} 接受争议：银行将退还款项，您无需再退。",
       "owedDisputedBy": "{label} 有 {amount} 须在 {date} 前退还。该付款存在争议：请勿以其他方式支付。请答复争议：如果胜诉，Adminium 会自动退款。或者在 {provider} 接受争议：银行将退还款项，您无需再退。",

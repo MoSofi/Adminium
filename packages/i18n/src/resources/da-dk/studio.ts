@@ -5412,7 +5412,8 @@ export default {
         "expired": "Udløbet",
         "refunded": "Refunderet",
         "refundFailed": "Refundering mislykkedes",
-        "disputed": "Indsigelse"
+        "disputed": "Indsigelse",
+        "unanswered": "Intet svar"
       },
       "service": {
         "demo": "Demotjeneste"
@@ -5444,6 +5445,7 @@ export default {
         "waitingLongWay": "Har ventet på banken i {days} dage: {record} · {amount} ({way}).",
         "statusRefused": "Betalt og registreret, men {record} blev ikke sat til betalt: {reason} Flyt den i appen, eller refundér betalingen.",
         "recordChanged": "En registreret betaling er ændret: {record} · {amount} står ikke længere som før.",
+        "readerUnanswered": "Intet svar: {amount} for {record} blev sendt til en kortlæser, og {service} svarede aldrig. Kortet kan være blevet trukket. Se efter dér først. Er kortet blevet trukket, så registrér betalingen i hånden. Markér derefter dette som tjekket.",
         "disputed": "Indsigelse: {record} · {amount}. Besvar den i {service}-dashboardet.",
         "disputeLost": "Indsigelse tabt: {amount} gik tilbage til kunden på {record}. Registreret som en refusion.",
         "refundOwed": "Refundering skyldes: {record} · {amount} blev annulleret, og refunderingen startede ikke af sig selv. Giv pengene tilbage, eller markér den som tjekket.",
@@ -5479,6 +5481,8 @@ export default {
         "onPayPage": "Venter på, at kunden bliver færdig på siden hos {service}",
         "waiting": "{service} melder: venter på banken",
         "failed": "{service} melder: gik ikke igennem",
+        "readerUnanswered": "{service} svarede aldrig",
+        "mayBeCharged": "Kortet kan være blevet trukket",
         "nothingTaken": "Der blev ikke trukket noget",
         "expired": "Betalingen hos {service} udløb, før den blev betalt",
         "left": "Kunden forlod siden hos {service}",

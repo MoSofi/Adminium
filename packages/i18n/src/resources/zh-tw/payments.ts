@@ -155,6 +155,7 @@ export default {
       "refundLook": "{label} 已取消，之後又被更改或已刪除。其中 {amount} 為線上付款，尚未退還。請查看是否仍需退款：請退款，或將該付款標記為已檢查。",
       "refundUnanswered": "已向 {provider} 請求為 {label} 退款 {amount}，但沒有收到回覆。退款可能已經完成。請先在那裡查看：如果客戶已收到款項，請將該付款標記為已檢查；如果沒有，請退款。",
       "refundUnsent": "為 {label} 退款 {amount} 尚未傳送：無法聯絡 {provider}。請先在那裡確認沒有人手動退款，然後再退款。如果客戶已收到款項，請將該付款標記為已檢查。",
+      "readerUnanswered": "已將 {label} 的 {amount} 傳送到讀卡機，但 {provider} 一直沒有回覆。卡片可能已被扣款。再次收款之前，請先在那裡查看。如果已扣款，請手動記錄這筆付款，然後將其標記為已檢查。",
       "refundOwedBy": "{label} 有 {amount} 須在 {date} 前退還，且不會自動退款。請退款，或以其他方式支付。",
       "owedDisputed": "{label} 有 {amount} 待退還。該付款有爭議：請勿以其他方式支付。請回覆爭議：如果勝訴，Adminium 會自動退款。或者在 {provider} 接受爭議：銀行將退還款項，您無需再退。",
       "owedDisputedBy": "{label} 有 {amount} 須在 {date} 前退還。該付款有爭議：請勿以其他方式支付。請回覆爭議：如果勝訴，Adminium 會自動退款。或者在 {provider} 接受爭議：銀行將退還款項，您無需再退。",
