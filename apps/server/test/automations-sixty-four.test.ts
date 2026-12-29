@@ -64,7 +64,7 @@ function yard(version = '0.1.0', suffix = ''): Record<string, unknown> {
         version: 1,
         nodes: [
           { id: 't', kind: 'trigger', title: key },
-          { id: 'a', kind: 'action', title: key, action: { kind: 'record.create', table: 'marks', values: { rule: key, boat_id: '{{record.id}}', size: key === FAILS ? 11 : 1 } } },
+          { id: 'a', kind: 'action', title: key, action: { kind: 'record.create', table: 'marks', values: { rule: key, boat_id: '{{record.id}}', size: key === FAILS ? '11' : '1' } } },
         ],
       },
     })),
