@@ -394,12 +394,45 @@ export function withZone(sentence: string, trigger: RuleView['trigger']): string
   return zone === undefined || zone === '' ? sentence : `${sentence} (${zone})`;
 }
 
+/** One app's rules (one install of it), cut into its parts. */
+export interface RulesOfOwner {
+  id: string;
+  name: string;
+  /** Those of no part: listed first. */
+  whole: RuleView[];
+  /** In the order the app gives its parts; empty for an app without parts, whose rules are listed as they come. */
+  parts: { id: string; name: string; order: number; on: boolean; rules: RuleView[] }[];
+}
+
+/** Shipped rules by the app that brought them, and each app's by its parts. */
+export function rulesByPart(rules: readonly RuleView[]): RulesOfOwner[] {
+  const owners = new Map<string, RulesOfOwner>();
+  for (const rule of rules) {
+    if (rule.managed === null || rule.managed === undefined) continue;
+    const { key, name, part } = rule.managed;
+    // Two installs of one app are two owners: each has its own switches.
+    const id = `${key}:${rule.connectionId ?? ''}`;
+    const owner = owners.get(id) ?? { id, name, whole: [], parts: [] };
+    owners.set(id, owner);
+    if (part === null || part === undefined) {
+      owner.whole.push(rule);
+      continue;
+    }
+    const held = owner.parts.find((one) => one.id === part.id);
+    if (held === undefined) owner.parts.push({ ...part, rules: [rule] });
+    else held.rules.push(rule);
+  }
+  for (const owner of owners.values()) owner.parts.sort((a, b) => a.order - b.order);
+  return [...owners.values()];
+}
+
 /**
  * The rules an app or an add-on brought with it, apart from the owner's own:
  * one group per kind of owner, each rule with its owner's name, its schedule
  * with the zone it runs in, the same switch every rule has, and "Changed by
- * you" once it was. They are not in the main list, and nothing here deletes
- * one.
+ * you" once it was. An app cut into parts has its rules under each part's
+ * name, and a part that is off says so. They are not in the main list, and
+ * nothing here deletes one.
  */
 export function ShippedRuleGroups({
   rules,
@@ -423,27 +456,51 @@ export function ShippedRuleGroups({
     { kind: 'add-on' as const, title: t('automations:shipped.addOns', 'From your add-ons') },
     { kind: 'app' as const, title: t('automations:shipped.apps', 'From your apps') },
   ];
+  const card = (rule: RuleView): ReactNode => (
+    <RuleCard
+      key={rule.id}
+      rule={rule}
+      selected={rule.id === selectedId}
+      triggerLine={withZone(triggerLine(rule), rule.trigger)}
+      now={now}
+      owner={{ name: rule.managed?.name ?? '', edited: rule.managed?.edited === true }}
+      workspaces={workspacesOf?.(rule)}
+      onSelect={() => onSelect(rule)}
+      onToggle={() => onToggle(rule)}
+    />
+  );
   return (
     <>
       {groups.map((group) => {
         const mine = rules.filter((rule) => rule.managed?.kind === group.kind);
         if (mine.length === 0) return null;
+        const owners = rulesByPart(mine);
+        // No app here is cut into parts: one list, in the order the rules come.
+        const flat = owners.every((owner) => owner.parts.length === 0);
         return (
           <section key={group.kind} aria-label={group.title} data-part={`rules-shipped-${group.kind}`} className="flex min-w-0 flex-col gap-3">
             <h3 className="mt-2 text-[11px] font-extrabold uppercase tracking-[0.06em] text-fg-subtle">{group.title}</h3>
-            {mine.map((rule) => (
-              <RuleCard
-                key={rule.id}
-                rule={rule}
-                selected={rule.id === selectedId}
-                triggerLine={withZone(triggerLine(rule), rule.trigger)}
-                now={now}
-                owner={{ name: rule.managed?.name ?? '', edited: rule.managed?.edited === true }}
-                workspaces={workspacesOf?.(rule)}
-                onSelect={() => onSelect(rule)}
-                onToggle={() => onToggle(rule)}
-              />
-            ))}
+            {flat
+              ? mine.map(card)
+              : owners.map((owner) => (
+                  <div key={owner.id} role="group" aria-label={owner.name} data-part="rules-of-app" className="flex min-w-0 flex-col gap-3">
+                    <h4 className="mt-1 text-[13px] font-extrabold tracking-[-0.01em] text-fg">{owner.name}</h4>
+                    {owner.whole.map(card)}
+                    {owner.parts.map((part) => (
+                      <div key={part.id} role="group" aria-label={part.name} data-part="rules-of-part" className="flex min-w-0 flex-col gap-3">
+                        <div className="mt-1">
+                          <h5 className="text-[12px] font-bold text-fg-muted">{part.name}</h5>
+                          {part.on ? null : (
+                            <p data-part="rules-part-off" className="mt-0.5 text-[11.5px] text-warn">
+                              {t('automations:shipped.partOff', 'This part is switched off, so its rules do not run.')}
+                            </p>
+                          )}
+                        </div>
+                        {part.rules.map(card)}
+                      </div>
+                    ))}
+                  </div>
+                ))}
           </section>
         );
       })}

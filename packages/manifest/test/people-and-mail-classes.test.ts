@@ -434,13 +434,15 @@ describe('room for thirty-two rules', () => {
     return doc;
   };
 
-  it('thirty-two at the floor are taken; below it the floor is asked for; thirty-three are refused', () => {
+  it('thirty-two at the floor are taken; below it the floor is asked for; the next ones ask for a later one', () => {
     expect(issuesOf(rules(classed(), 32))).toBe('');
     expect(words(rules(classed(), 25))).toContain('automations.more');
     expect(words(rules(classed(), 24))).not.toContain('automations.more');
     expect(issuesOf(rules(crm('0.3.36'), 24))).toBe('');
     expect(issuesOf(rules(crm('0.3.36'), 25))).toContain('automations: "automations.more" is read by Adminium 0.3.38 and later, and compatibility.minAdminiumVersion is 0.3.36: set it to 0.3.38 or later');
-    expect(issuesOf(rules(classed(), 33))).not.toBe('');
+    expect(issuesOf(rules(classed(), 33))).toContain('automations: "automations.upTo64" is read by Adminium 0.4.26 and later');
+    expect(issuesOf(rules(crm('0.4.26'), 64))).toBe('');
+    expect(issuesOf(rules(crm('0.4.26'), 65))).not.toBe('');
   });
 });
 

@@ -400,8 +400,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.keep',
   // A stranger's consent tick: stored with the entry's manifest; the consent log row it writes comes with the log.
   'publicAccess.consent',
-  // Up to thirty-two rules in one manifest: each is installed as the first twenty-four are.
+  // Up to sixty-four rules in one manifest: each is installed as the first twenty-four are.
   'automations.more',
+  'automations.upTo64',
   // Up to sixteen suggested add-ons: each is resolved, offered and installed as the first eight are.
   'addOns.manySuggested',
   // An add-on's forms block, stored with its manifest and read by the forms door; a table an app opens to forms, which the

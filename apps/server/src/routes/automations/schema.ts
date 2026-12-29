@@ -68,6 +68,8 @@ export const ruleViewSchema = z.object({
       kind: z.enum(['app', 'add-on']),
       templateKey: z.string(),
       edited: z.boolean(),
+      /** The part of the app the rule belongs to: its name in the reader's language, its place among the app's parts, and whether it is on. Null for a rule of no part. */
+      part: z.object({ id: z.string(), name: z.string(), order: z.number().int(), on: z.boolean() }).nullable(),
     })
     .nullable(),
   /**

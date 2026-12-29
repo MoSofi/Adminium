@@ -275,7 +275,9 @@ as written.
 ## Rules from your add-ons
 
 An app or an add-on may bring rules with it. They are listed below your own, under **From your
-add-ons** and **From your apps**, each with the name of what brought it.
+add-ons** and **From your apps**, each with the name of what brought it. The rules of an app that is
+cut into parts are listed under each part's name; a part that is switched off says so, and none of
+its rules run until it is on again.
 
 - **The switch is yours.** A rule arrives on or off as its maker chose; after that your switch
   stands, through every update.

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { ADD_ON_INSTALL_FLOOR, installFloorWords, manifestAutomationsSchema, templatePlaceholdersOf, validateManifest } from '../src/index.js';
+import { ADD_ON_INSTALL_FLOOR, installFloorWords, manifestAutomationsSchema, RULES_ROOM_FLOOR, templatePlaceholdersOf, validateManifest, WORD_FLOORS } from '../src/index.js';
 import { LEDGER_KIT } from './ledger-kit-fixture.js';
 
 type Doc = Record<string, unknown>;
@@ -57,14 +57,17 @@ describe('the vocabulary', () => {
     expect(installFloorWords(kit([LOW])).map((found) => found.word)).toContain('automations');
   });
 
-  it('takes at most thirty-two rules, each with its own key of at most 80 characters, and says when it ships more than twelve, and more than twenty-four', () => {
+  it('takes at most sixty-four rules, each with its own key of at most 80 characters, and says when it ships more than twelve, twenty-four and thirty-two', () => {
     const many = (count: number) => Array.from({ length: count }, (_, i) => ({ ...LOW, key: `low-${String(i)}` }));
-    expect(manifestAutomationsSchema.safeParse(many(33)).success).toBe(false);
-    expect(manifestAutomationsSchema.safeParse(many(32)).success).toBe(true);
+    expect(manifestAutomationsSchema.safeParse(many(65)).success).toBe(false);
+    expect(manifestAutomationsSchema.safeParse(many(64)).success).toBe(true);
     expect(installFloorWords(kit(many(12))).map((found) => found.word)).not.toContain('automations.many');
     expect(installFloorWords(kit(many(13))).map((found) => found.word)).toContain('automations.many');
     expect(installFloorWords(kit(many(24))).map((found) => found.word)).not.toContain('automations.more');
     expect(installFloorWords(kit(many(25))).map((found) => found.word)).toContain('automations.more');
+    expect(installFloorWords(kit(many(32))).map((found) => found.word)).not.toContain('automations.upTo64');
+    expect(installFloorWords(kit(many(33))).map((found) => found.word)).toContain('automations.upTo64');
+    expect(WORD_FLOORS['automations.upTo64']).toBe(RULES_ROOM_FLOOR);
     expect(manifestAutomationsSchema.safeParse([LOW, LOW]).success).toBe(false);
     expect(manifestAutomationsSchema.safeParse([{ ...LOW, key: `r${'x'.repeat(80)}` }]).success).toBe(false);
   });

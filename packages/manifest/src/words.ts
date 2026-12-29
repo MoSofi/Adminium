@@ -298,6 +298,8 @@ export const BOOKS_RATES_FLOOR = '0.4.25';
 export const REFUSED_RANGE_FLOOR = '0.4.25';
 /** The first Adminium that takes up to ten reads an action of an add-on's ledger, and a chain of four. The release round sets the real version here, in this one edit. */
 export const LEDGER_READS_FLOOR = '0.4.25';
+/** The first Adminium that takes up to sixty-four rules of one app (`automations`). The release round sets the real version here, in this one edit. */
+export const RULES_ROOM_FLOOR = '0.4.26';
 
 /** How many reads deep an action's longest chain is: a read is one deeper than the deepest read it takes a key from (raw). */
 function readsDeep(reads: readonly unknown[]): number {
@@ -715,6 +717,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.consent',
   // More rules than a manifest could ship before (twenty-four).
   'automations.more',
+  // More than thirty-two (RULES_ROOM_FLOOR).
+  'automations.upTo64',
   // More suggested add-ons than an app could name before (eight).
   'addOns.manySuggested',
   // An add-on's forms: the tables that hold its forms, answers, invitations and files.
@@ -1445,6 +1449,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.consent': '0.3.38',
   // More rules than a manifest could ship before (twenty-four, now thirty-two).
   'automations.more': '0.3.38',
+  'automations.upTo64': RULES_ROOM_FLOOR,
   // A release before refuses the manifest: eight was the most.
   'addOns.manySuggested': MANY_SUGGESTED_FLOOR,
   // An add-on's forms, which the engine draws and takes answers for, and a table an app opens to them.
@@ -2539,6 +2544,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   // More rules than a manifest could ship before.
   if (list(document['automations']).length > 12) out.push({ word: 'automations.many', path: 'automations' });
   if (list(document['automations']).length > 24) out.push({ word: 'automations.more', path: 'automations' });
+  if (list(document['automations']).length > 32) out.push({ word: 'automations.upTo64', path: 'automations' });
   if (isDoc(document['addOns']) && list(document['addOns']['suggests']).length > SUGGESTS_EARLIER_MAX) out.push({ word: 'addOns.manySuggested', path: 'addOns.suggests' });
   // A rule that uses a step an add-on gives.
   list(document['automations']).forEach((rule, r) => {

@@ -71,7 +71,9 @@ import { isAddressColumn, relatedTargets } from '../../automations/related.js';
 import { readViewForUser } from '../../crud/read-view.js';
 import { liveTemplateKeySet, templateFamilies } from '../../automations/templates.js';
 import { findStep, linkTargetOf, stepLookupOf, stepsOn } from '../../automations/add-on-steps.js';
-import { labelEdits, packageScope, withEdit } from '../../i18n/label-for.js';
+import { labelEdits, labelIn, packageScope, withEdit } from '../../i18n/label-for.js';
+import { grantKeyOf } from '../../installs/resolve.js';
+import { loadAppParts, partIsOn } from '../../rbac/app-parts.js';
 import { firstIncompleteNode, holdsAddOnStep, isOwnTable, requiredGrants, resolveRule, ruleWarnings, type RuleSteps } from '../../automations/validate.js';
 import { historyToldBy } from '../../automations/told-changes.js';
 import { historyPermission, requestReadsHistory } from '../../rbac/row-history.js';
@@ -215,29 +217,73 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
     }
   }
 
-  /** What shipped a rule: its manifest's key, name and kind — its key alone once that manifest is gone. */
-  async function ownerOf(key: string): Promise<{ name: string; kind: 'app' | 'add-on' }> {
-    // key-wide: the owner's name and kind are its manifest's, the same on every copy.
-    const row = await meta.db.selectFrom('adminium_manifests').select(['manifest', 'kind']).where('manifestKey', '=', key).executeTakeFirst();
-    if (row === undefined) return { name: key, kind: 'add-on' };
-    let name: unknown;
-    try {
-      name = ((typeof row.manifest === 'string' ? JSON.parse(row.manifest) : row.manifest) as { name?: unknown } | null)?.name;
-    } catch {
-      name = undefined;
-    }
-    return { name: typeof name === 'string' && name !== '' ? name : key, kind: row.kind === 'app' ? 'app' : 'add-on' };
+  type RulePart = NonNullable<NonNullable<RuleView['managed']>['part']>;
+  interface RuleOwner {
+    name: string;
+    kind: 'app' | 'add-on';
+    /** The app's parts by id, in its manifest's order; empty for an app without parts, and for an add-on. */
+    parts: ReadonlyMap<string, RulePart>;
   }
+
+  /**
+   * What shipped a rule: its manifest's key, name and kind — its key alone
+   * once that manifest is gone — and the parts of the app's install on the
+   * rule's database, named for `locale`.
+   */
+  async function ownerOf(key: string, connectionId: string | null, locale: string): Promise<RuleOwner> {
+    // key-wide: the owner's name and kind are its manifest's, the same on every copy; its parts are read from the copy on the rule's database.
+    const rows = await meta.db.selectFrom('adminium_manifests').select(['id', 'manifest', 'kind', 'connectionId', 'manifestKey', 'instanceSlug']).where('manifestKey', '=', key).execute();
+    const row = rows.find((one) => one.connectionId === connectionId) ?? rows.find((one) => one.connectionId === null) ?? rows[0];
+    if (row === undefined) return { name: key, kind: 'add-on', parts: new Map() };
+    let manifest: { name?: unknown; modules?: unknown } | null = null;
+    try {
+      manifest = (typeof row.manifest === 'string' ? JSON.parse(row.manifest) : row.manifest) as typeof manifest;
+    } catch {
+      manifest = null;
+    }
+    const name = typeof manifest?.name === 'string' && manifest.name !== '' ? manifest.name : key;
+    const kind = row.kind === 'app' ? 'app' : 'add-on';
+    const parts = new Map<string, RulePart>();
+    const declared = kind === 'app' && Array.isArray(manifest?.modules) ? (manifest.modules as { id: string; label: Record<string, string> }[]) : [];
+    if (declared.length > 0) {
+      const state = (await loadAppParts(meta, [key])).get(row.id);
+      const edits = await labelEdits(meta, packageScope('app', key), grantKeyOf(row), locale);
+      for (const [order, part] of declared.entries()) {
+        parts.set(part.id, { id: part.id, name: labelIn(edits, part.label, locale, `part:${part.id}`) ?? part.id, order, on: partIsOn(state, part.id) });
+      }
+    }
+    return { name, kind, parts };
+  }
+
+  /** {@link ownerOf} for one request: each app's manifest is read once, however many of its rules are listed. */
+  function ownersFor(request: FastifyRequest): (key: string, connectionId: string | null) => Promise<RuleOwner> {
+    const held = new Map<string, Promise<RuleOwner>>();
+    let locale: Promise<string> | undefined;
+    return (key, connectionId) => {
+      const id = JSON.stringify([key, connectionId]);
+      let owner = held.get(id);
+      if (owner === undefined) {
+        locale ??= readerOf(request);
+        owner = locale.then((reader) => ownerOf(key, connectionId, reader));
+        held.set(id, owner);
+      }
+      return owner;
+    };
+  }
+
+  const readerOf = async (request: FastifyRequest): Promise<string> =>
+    request.user === null || request.user === undefined ? 'en-US' : (await userPrefsRepo(meta).resolve(request.user.id)).locale;
 
   const readFirstStarts = () => settingsRepo(meta).get('automations.firstStarts');
 
   async function toView(
     rule: Automation,
     stats: Map<string, { runs: number; succeeded: number; failed: number }>,
+    owners: ReturnType<typeof ownersFor>,
     views: ReturnType<typeof quietViews> = quietViews(),
     firstStarts: ReturnType<typeof readFirstStarts> = readFirstStarts(),
   ): Promise<RuleView> {
-    const owner = rule.managedBy === null || rule.templateKey === null ? null : await ownerOf(rule.managedBy);
+    const owner = rule.managedBy === null || rule.templateKey === null ? null : await owners(rule.managedBy, rule.connectionId);
     const incomplete = firstIncompleteNode(rule.graph, await stepsFor(rule.connectionId));
     const period = stats.get(rule.id) ?? { runs: 0, succeeded: 0, failed: 0 };
     const finished = period.succeeded + period.failed;
@@ -263,7 +309,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
       managed:
         owner === null
           ? null
-          : { key: rule.managedBy, name: owner.name, kind: owner.kind, templateKey: rule.templateKey, edited: rule.contentHash === null || automationHashOf(rule) !== rule.contentHash },
+          : { key: rule.managedBy, name: owner.name, kind: owner.kind, templateKey: rule.templateKey, edited: rule.contentHash === null || automationHashOf(rule) !== rule.contentHash, part: rule.module === null ? null : (owner.parts.get(rule.module) ?? null) },
       heldBack: heldBackOf(await firstStarts, rule),
       createdAt: rule.createdAt,
       updatedAt: rule.updatedAt,
@@ -426,7 +472,8 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
         const stats = await runs.perRule(now() - THIRTY_DAYS);
         const views = quietViews();
         const firstStarts = readFirstStarts();
-        return { rules: await Promise.all(rows.map((row) => toView(row, stats, views, firstStarts))) };
+        const owners = ownersFor(request);
+        return { rules: await Promise.all(rows.map((row) => toView(row, stats, owners, views, firstStarts))) };
       },
     );
 
@@ -442,7 +489,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
       async (request) => {
         // Asked first: a workspace this person cannot see is not found, before any work.
         const inWorkspace = await shownInFilter(meta, request, 'email-template', request.query.workspaceId);
-        const reader = request.user === null || request.user === undefined ? 'en-US' : (await userPrefsRepo(meta).resolve(request.user.id)).locale;
+        const reader = await readerOf(request);
         const connections = await manager.connections.list();
         const out: (typeof automationSourcesReply)['_output']['connections'] = [];
         for (const connection of connections) {
@@ -613,7 +660,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
       async (request) => {
         const rule = await rules.findById(request.params.id);
         if (rule === null) throw new NotFoundError('No such rule.', { id: request.params.id });
-        return toView(rule, await runs.perRule(now() - THIRTY_DAYS));
+        return toView(rule, await runs.perRule(now() - THIRTY_DAYS), ownersFor(request));
       },
     );
 
@@ -654,7 +701,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
           changes: { after: { id: rule.id, name: rule.name, enabled: rule.enabled } },
         });
         await changed();
-        return reply.status(201).send(await toView(rule, new Map()));
+        return reply.status(201).send(await toView(rule, new Map(), ownersFor(request)));
       },
     );
 
@@ -737,7 +784,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
           changes: { before: { enabled: rule.enabled }, after: { id: updated.id, enabled: updated.enabled } },
         });
         await changed();
-        return toView(updated, await runs.perRule(now() - THIRTY_DAYS));
+        return toView(updated, await runs.perRule(now() - THIRTY_DAYS), ownersFor(request));
       },
     );
 
@@ -753,7 +800,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
         if (rule === null) throw new NotFoundError('No such rule.', { id: request.params.id });
         // A rule an app or an add-on shipped is switched off, or copied — never deleted: its next update would bring it back.
         if (rule.managedBy !== null) {
-          const owner = await ownerOf(rule.managedBy);
+          const owner = await ownersFor(request)(rule.managedBy, rule.connectionId);
           throw new AppError(409, 'AUTOMATION_MANAGED', `This rule came with ${owner.name}. Switch it off, or edit a copy.`, { owner: owner.name });
         }
         // The FK cascades the runs; the history goes with the rule, which the
@@ -807,7 +854,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
           changes: { after: { id: copy.id, from: rule.id } },
         });
         await changed();
-        return reply.status(201).send(await toView(copy, new Map()));
+        return reply.status(201).send(await toView(copy, new Map(), ownersFor(request)));
       },
     );
 

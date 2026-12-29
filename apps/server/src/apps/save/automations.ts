@@ -17,7 +17,7 @@
  * default (on) is not the file's (off).
  */
 import { slugify } from '@adminium/engine';
-import { manifestAutomationSchema } from '@adminium/manifest';
+import { MANIFEST_AUTOMATIONS_MAX, manifestAutomationSchema } from '@adminium/manifest';
 import {
   automationsRepo,
   documentProfilesRepo,
@@ -35,8 +35,6 @@ import type { ConvertContext, ConvertPart, ManifestPart } from './types.js';
 type Doc = Record<string, unknown>;
 type StoredNode = Doc & { id: string; kind: string; title?: string; sub?: string | null };
 
-/** The most rules one file carries (`MANIFEST_AUTOMATIONS_MAX`). */
-const RULES_MAX = 32;
 const RULE_KEY = /^[a-z][a-z0-9-]{0,79}$/;
 const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,120}$/;
 
@@ -98,8 +96,8 @@ export const convertAutomations: ConvertPart = async (ctx) => {
       check.add({ group: 'info', code: 'RULE_UNFINISHED', kind: 'automation', item: rule.name, message: 'This rule is not finished, so it is left out.' });
       continue;
     }
-    if (out.length >= RULES_MAX) {
-      check.add({ group: 'info', code: 'RULES_TOO_MANY', kind: 'automation', item: rule.name, message: `An app carries at most ${String(RULES_MAX)} rules, so this one is left out.` });
+    if (out.length >= MANIFEST_AUTOMATIONS_MAX) {
+      check.add({ group: 'info', code: 'RULES_TOO_MANY', kind: 'automation', item: rule.name, message: `An app carries at most ${String(MANIFEST_AUTOMATIONS_MAX)} rules, so this one is left out.` });
       continue;
     }
     written['key'] = keyFor(rule);

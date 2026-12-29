@@ -152,3 +152,30 @@ describe('a shipped rule, opened', () => {
     expect(screen.getAllByRole('button').length).toBeGreaterThan(2);
   });
 });
+
+describe('the rules of an app cut into parts', () => {
+  const PARTS = { stay: { id: 'stay', name: 'Stays', order: 0, on: true }, tours: { id: 'tours', name: 'Tours', order: 1, on: false } };
+  const of = (id: string, part: keyof typeof PARTS | null, over: Partial<RuleView> = {}) =>
+    rule({ id, name: id, managed: { key: 'hotel', name: 'Hotel', kind: 'app', templateKey: id, edited: false, part: part === null ? null : PARTS[part] }, ...over });
+  const cards = (region: HTMLElement) => Array.from(region.querySelectorAll('[data-testid^="rule-card-"]')).map((card) => card.getAttribute('data-testid')!.slice('rule-card-'.length));
+
+  it('stand under each part’s name in the app’s own order, those of no part first; a part that is off says so', () => {
+    mount([of('t1', 'tours'), of('s1', 'stay'), of('all', null), of('t2', 'tours')]);
+    const app = screen.getByRole('group', { name: 'Hotel' });
+    expect(cards(app)).toEqual(['all', 's1', 't1', 't2']);
+    expect(Array.from(app.querySelectorAll('h5')).map((title) => title.textContent)).toEqual(['Stays', 'Tours']);
+    expect(cards(screen.getByRole('group', { name: 'Tours' }))).toEqual(['t1', 't2']);
+    expect(Array.from(app.querySelectorAll('[data-part="rules-part-off"]')).map((note) => note.closest('[role="group"]')!.getAttribute('aria-label'))).toEqual(['Tours']);
+  });
+
+  it('an app without parts beside it keeps its rules together; two installs of one app are not mixed', () => {
+    mount([of('a', 'stay'), of('b', 'stay', { connectionId: 'cnx_2' }), RULES[2]!]);
+    expect(screen.getAllByRole('group', { name: 'Hotel' }).map(cards)).toEqual([['a'], ['b']]);
+    expect(cards(screen.getByRole('group', { name: 'Hotel reservations' }))).toEqual(['c']);
+  });
+
+  it('where no app has parts, and from an older server, there is one list as before', () => {
+    mount();
+    expect(screen.queryAllByRole('group')).toEqual([]);
+  });
+});
