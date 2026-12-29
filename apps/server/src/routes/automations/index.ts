@@ -235,9 +235,10 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
     const rows = await meta.db.selectFrom('adminium_manifests').select(['id', 'manifest', 'kind', 'connectionId', 'manifestKey', 'instanceSlug']).where('manifestKey', '=', key).execute();
     const row = rows.find((one) => one.connectionId === connectionId) ?? rows.find((one) => one.connectionId === null) ?? rows[0];
     if (row === undefined) return { name: key, kind: 'add-on', parts: new Map() };
-    let manifest: { name?: unknown; modules?: unknown } | null = null;
+    interface Declared { name?: unknown; modules?: unknown }
+    let manifest: Declared | null = null;
     try {
-      manifest = (typeof row.manifest === 'string' ? JSON.parse(row.manifest) : row.manifest) as typeof manifest;
+      manifest = (typeof row.manifest === 'string' ? JSON.parse(row.manifest) : row.manifest) as Declared | null;
     } catch {
       manifest = null;
     }
