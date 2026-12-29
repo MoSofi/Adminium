@@ -96,7 +96,8 @@ export interface DuesDeps {
   now?: (() => number) | undefined;
 }
 
-const jobFor = (ids: readonly string[]): EnqueueJobInput => ({ kind: ORIGINALS_JOB_KIND, payload: { ids: [...ids] }, dedupeKey: `${ORIGINALS_JOB_KIND}:${ids[0]!}`, maxAttempts: 3 });
+/** Before mail: a mail about the row waits for its original, and only for minutes. */
+const jobFor = (ids: readonly string[]): EnqueueJobInput => ({ kind: ORIGINALS_JOB_KIND, payload: { ids: [...ids] }, dedupeKey: `${ORIGINALS_JOB_KIND}:${ids[0]!}`, maxAttempts: 3, priority: 1 });
 
 const chunks = (ids: readonly string[]): string[][] => Array.from({ length: Math.ceil(ids.length / PER_JOB) }, (_, n) => ids.slice(n * PER_JOB, (n + 1) * PER_JOB));
 
