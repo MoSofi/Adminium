@@ -56,7 +56,7 @@ const VIEWS = [
 
 interface Browserish {
   newContext(options: { viewport: { width: number; height: number }; colorScheme: 'light' | 'dark'; deviceScaleFactor?: number; bypassCSP?: boolean }): Promise<{
-    newPage(): Promise<ReviewPage & { goto(url: string, o?: { waitUntil?: string; timeout?: number }): Promise<unknown>; waitForSelector(s: string, o?: { timeout?: number }): Promise<unknown>; waitForLoadState(state: 'networkidle', o?: { timeout?: number }): Promise<unknown>; screenshot(o: { fullPage?: boolean }): Promise<Buffer> }>;
+    newPage(): Promise<ReviewPage & { goto(url: string, o?: { waitUntil?: string; timeout?: number }): Promise<unknown>; waitForSelector(s: string, o?: { timeout?: number }): Promise<unknown>; waitForLoadState(state: 'networkidle', o?: { timeout?: number }): Promise<unknown>; screenshot(o: { fullPage?: boolean }): Promise<Buffer>; evaluate(script: string): Promise<unknown> }>;
     close(): Promise<void>;
   }>;
   close(): Promise<void>;
@@ -91,6 +91,16 @@ async function openQuietly(page: { goto(url: string, o?: { waitUntil?: string; t
   await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => undefined);
 }
 
+/** Down the page and back up: a picture further down loads only once it comes near, and is an empty frame in a shot until then. */
+const WALK_DOWN = `(async () => {
+  for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) {
+    scrollTo({ top: y, behavior: 'instant' });
+    await new Promise((done) => setTimeout(done, 120));
+  }
+  scrollTo({ top: 0, behavior: 'instant' });
+  await Promise.race([Promise.all([...document.images].map((img) => img.decode().catch(() => undefined))), new Promise((done) => setTimeout(done, 5000))]);
+})()`;
+
 /** Open each page wearing the skin, review it and shoot it. */
 export async function runSkinPages(opts: SkinPagesOptions): Promise<SkinPagesResult> {
   // No address but the loopback is reached: a skin's CSS can't call out, and neither can the review.
@@ -116,7 +126,10 @@ export async function runSkinPages(opts: SkinPagesOptions): Promise<SkinPagesRes
               const reviewed = await reviewRendered(page, { profile: 'catalog', axe: scheme === 'light', ...(opts.standIns === undefined ? {} : { standIns: opts.standIns }) });
               for (const f of reviewed.findings) findings.push({ ...f, where: `${scheme} › ${f.where}` });
             }
-            if (opts.shots !== null) shots.push({ name: `${slug(path)}-${view.name}-${scheme}.png`, png: await page.screenshot({ fullPage: true }) });
+            if (opts.shots !== null) {
+              await page.evaluate(WALK_DOWN);
+              shots.push({ name: `${slug(path)}-${view.name}-${scheme}.png`, png: await page.screenshot({ fullPage: true }) });
+            }
           }
         } finally {
           await context.close();
