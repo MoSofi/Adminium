@@ -188,7 +188,7 @@ describe.each(LEGS)('a document that opens only in some states, on %s', (dialect
   it.skipIf(!reachable)('an email carries it to the person it is for in any state: the office sends what it chose to', async () => {
     await put(15, 'draft');
     const offices = await draw(15);
-    const mayGoTo = async (client: number) => await h.pipeline.holders!.mayBeSentTo(profileOf('invoice'), offices, { table: h.realId('clients')!, value: client });
+    const mayGoTo = async (client: number) => await h.pipeline.holders!.mayBeSentTo(profileOf('invoice'), offices, { table: h.realId('clients')!, value: client }, '');
     expect([await mayGoTo(1), await mayGoTo(2)]).toEqual([true, false]);
   });
 
