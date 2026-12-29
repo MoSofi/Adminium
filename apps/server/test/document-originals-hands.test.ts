@@ -9,7 +9,7 @@
  * they are drawn nothing in its place: one number never names two people.
  */
 import { ISSUED_TO_FLOOR } from '@adminium/manifest';
-import { documentProfilesRepo, documentsRepo, manifestsRepo, originalDuesRepo, rolesRepo, settingsRepo, usersRepo, type DocumentProfile, type DocumentRow, type EnqueueJobInput } from '@adminium/meta';
+import { auditRepo, documentProfilesRepo, documentsRepo, manifestsRepo, originalDuesRepo, rolesRepo, settingsRepo, usersRepo, type DocumentProfile, type DocumentRow, type EnqueueJobInput } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { encryptSecret } from '../src/config/secrets.js';
@@ -85,10 +85,12 @@ function manifest(guests: boolean, parent = false, issuedTo?: Values, foundBy = 
   return made;
 }
 
-async function studio(dialect: (typeof LEGS)[number][0], guests: boolean, parent = false, issuedTo?: Values, foundBy?: string) {
+async function studio(dialect: (typeof LEGS)[number][0], guests: boolean, parent = false, issuedTo?: Values, foundBy?: string, change?: (made: Values) => void) {
   const store: MetaHandle = await META_ENGINES.find((one) => one.name === dialect)!.make();
   const addOn = drawingAddOn();
-  const h = await installStudio(dialect, manifest(guests, parent, issuedTo, foundBy), async (meta) => {
+  const made = manifest(guests, parent, issuedTo, foundBy);
+  change?.(made);
+  const h = await installStudio(dialect, made, async (meta) => {
     await manifestsRepo(meta, { encrypt: (v) => v, decrypt: (v) => v }).install({ manifestKey: 'invoices', version: '1.0.0', kind: 'add-on', source: 'file', document: addOnManifest('invoices', { compatibility: { minAdminiumVersion: '0.4.22', requires: [] }, addOn: { attaches: [{ app: 'studio' }], slots: [], shapes: [booksShape()] } }) });
   }, undefined, store.meta, { 'seeds/studio.sample.json': JSON.stringify(SAMPLE) });
   let clock = NOON;
@@ -811,4 +813,122 @@ describe.each(LEGS)('whose personal data an original is in where somebody else i
       await s.store.destroy();
     }
   }, 240_000);
+});
+
+/*
+ * An app may also say in which states of the row its customers open a kind
+ * (`documents: [{ kind, when }]`). Both hold then: it is theirs it was issued
+ * to, and the row stands so or once did.
+ */
+describe.each(LEGS)('an original that opens only in some states, on %s', (dialect, reachable) => {
+  let s: Awaited<ReturnType<typeof studio>>;
+  let accounts: Served;
+  let links: Served;
+  const LATER = 60_000;
+
+  beforeAll(async () => {
+    if (!reachable) return;
+    s = await studio(dialect, false, false, undefined, undefined, (made) => {
+      const invoices = (made['requiredSchema'] as { tables: { ref: string; columns: Values[] }[] }).tables.find((table) => table.ref === 'invoices')!;
+      invoices.columns.push({ ref: 'payment', type: 'enum', enum: ['open', 'paid', 'refunded'], default: 'open' });
+      const entries = made['publicAccess'] as Values[];
+      // Signed in, an invoice is theirs once it is sent and its cancellation once it is void; by the row's own link, once it is paid.
+      entries[1] = { ...entries[1], documents: [{ kind: 'invoice', when: { status: ['sent'] } }, { kind: 'credit-note', when: { status: ['void'] } }] };
+      const link = entries.findIndex((entry) => entry['key'] === 'link');
+      entries[link] = { ...entries[link], documents: [{ kind: 'invoice', when: { payment: ['paid'] } }] };
+    });
+    accounts = await s.h.serve();
+    links = await s.h.serve('link');
+  }, 180_000);
+
+  afterAll(async () => {
+    if (!reachable) return;
+    await accounts.close();
+    await links.close();
+    await s.h.close();
+    await s.store.destroy();
+  });
+
+  const papers = async (id: number) => (await s.h.meta.db.selectFrom('adminium_documents').select('id').where('entityId', '=', `id=${String(id)}`).execute()).length;
+  /** An invoice with a link of its own, and that link opened. */
+  const linked = async (values: Values = {}) => {
+    const token = `AAAABBBBCCCCDD${String((codes += 1))}`;
+    const id = await s.put({ link_token: token, link_email: 'ann@north-studio.dev', ...values });
+    const made = await s.originalOf(id);
+    const res = await links.call('POST', '/claim/token', { payload: { token }, ip: s.ip() });
+    expect(res.statusCode, res.body).toBe(200);
+    const session = (res.json() as { data: { session: string } }).data.session;
+    const config = await links.call('GET', '/config', { session, ip: s.ip() });
+    const ref = Object.keys((config.json() as { data: { refs: Values } }).data.refs).find((name) => name.startsWith('studio_invoices'))!;
+    return { id, made, finds: async () => await s.finds(links, session, made, id, ref), ask: async () => await s.ask(links, session, id, ref) };
+  };
+  let codes = 10;
+  /** What the log of changes says of a payment that moved. */
+  const logged = async (id: number, from: string, to: string, at: number) =>
+    await auditRepo(s.h.meta).append(
+      { actorKind: 'user', actorLabel: 'desk', category: 'data', action: 'record.update', connectionId: s.h.connectionId, entity: { connectionId: s.h.connectionId, table: s.invoice.table, pk: { id }, label: `#${String(id)}` }, changes: { before: { payment: from }, after: { payment: to } } } as never,
+      at,
+    );
+
+  it.skipIf(!reachable)('a voided one stays theirs, and its cancellation is theirs too; nothing is drawn anew, and nobody else has either', async () => {
+    const [ann, ben] = [await accounts.claim('ann@north-studio.dev', s.ip()), await accounts.claim('ben@north-studio.dev', s.ip())];
+    const id = await s.put();
+    const made = await s.originalOf(id);
+    expect(await s.finds(accounts, ann, made, id)).toEqual(SHOWN);
+    // Not void: there is no cancellation to ask for.
+    expect((await s.ask(accounts, ann, id, OWN, { kind: 'credit-note' })).status).toBe(404);
+
+    await s.save(id, { status: 'void' });
+    expect(await s.finds(accounts, ann, made, id)).toEqual(SHOWN);
+    const cancelled = await s.originalOf(id, 'credit-note');
+    const before = await papers(id);
+    // Asked for anew the row no longer stands right, for a copy neither.
+    for (const more of [{}, { copy: true }]) expect((await s.ask(accounts, ann, id, OWN, more)).status).toBe(404);
+    expect(await s.ask(accounts, ann, id, OWN, { kind: 'credit-note' })).toMatchObject({ status: 200, document: { id: cancelled.id } });
+    expect(await papers(id)).toBe(before);
+    expect(await s.finds(accounts, ann, cancelled, id)).toEqual(SHOWN);
+    for (const one of [made, cancelled]) expect(await s.finds(accounts, ben, one, id)).toEqual(HIDDEN);
+
+    // Voided before anybody made it: it says how the row stood when it was issued.
+    const late = await s.put();
+    await s.save(late, { status: 'void' });
+    expect(await s.finds(accounts, ann, await s.originalOf(late), late)).toEqual(SHOWN);
+  });
+
+  it.skipIf(!reachable)('one issued before it is paid opens once it is paid, the same one, and stays open when the money goes back', async () => {
+    const one = await linked();
+    expect(await one.finds()).toEqual(HIDDEN);
+    expect((await one.ask()).status).toBe(404);
+    expect(await papers(one.id)).toBe(1);
+    // The office has it, and may send it.
+    expect((await s.drawn(one.id)).id).toBe(one.made.id);
+    expect(await s.pipeline.holders!.mayBeSentTo(s.invoice, one.made, { table: s.writer.targetOf('clients').table.id, value: ANN }, 'ann@north-studio.dev')).toBe(true);
+
+    await s.save(one.id, { payment: 'paid' });
+    expect(await one.finds()).toEqual(SHOWN);
+    expect(await one.ask()).toMatchObject({ status: 200, document: { id: one.made.id } });
+    await s.save(one.id, { payment: 'refunded' });
+    // That it was paid in between, only the log can say.
+    expect(await one.finds()).toEqual(HIDDEN);
+    await logged(one.id, 'open', 'paid', one.made.createdAt + LATER);
+    await logged(one.id, 'paid', 'refunded', one.made.createdAt + 2 * LATER);
+    expect(await one.finds()).toEqual(SHOWN);
+    expect((await one.ask()).status).toBe(404);
+    expect(await papers(one.id)).toBe(1);
+
+    const never = await linked();
+    await s.save(never.id, { payment: 'refunded' });
+    await logged(never.id, 'open', 'refunded', never.made.createdAt + LATER);
+    expect(await never.finds()).toEqual(HIDDEN);
+  });
+
+  it.skipIf(!reachable)('one paid when it was issued needs no log to stay open, and is nobody’s the row went to since', async () => {
+    const one = await linked({ payment: 'paid' });
+    expect(await one.finds()).toEqual(SHOWN);
+    await s.save(one.id, { payment: 'refunded' });
+    expect(await one.finds()).toEqual(SHOWN);
+    await s.save(one.id, { payment: 'paid', client_id: BEN });
+    expect(await one.finds()).toEqual(HIDDEN);
+    expect((await one.ask()).status).toBe(404);
+  });
 });
