@@ -126,6 +126,7 @@ import { CATALOG_ENABLED_SETTING, createCatalogClient } from './add-ons/catalog.
 import { addOnCredentialCryptoFromSecret } from './add-ons/credential-crypto.js';
 import { addOnVisibleCredential } from './add-ons/oauth.js';
 import { addOnHttpClientFor } from './add-ons/egress.js';
+import { createAddOnBuilds } from './add-ons/builds.js';
 import { createLoadAgain } from './add-ons/load-again.js';
 import {
   buildAddOnRuntime,
@@ -135,6 +136,7 @@ import {
   packageVouched,
   providersFor,
   type AddOnRuntimeState,
+  type InstalledAddOn,
 } from './add-ons/runtime.js';
 import { createInboundWiring, inboundFilesOn } from './inbound/index.js';
 import { createMailErasure, createMailFiles, createMailInboundChannel, createMailReader, mailInboundRoutes, mailScrubScope, MAIL_INBOUND_CHANNEL } from './email/inbound/index.js';
@@ -6720,50 +6722,54 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   installRejectionGuard((message, data) => app.log.error(data, message));
 
   // An add-on whose code ran out of time as it was loaded, on a computer too busy: loaded again until it is there.
-  const loadAgain = createLoadAgain({ rebuild: () => rebuildAddOnRuntime(), log: app.log });
+  const loadAgain = createLoadAgain({ load: (late) => addOnBuilds.again(late), log: app.log });
   app.addHook('onClose', async () => loadAgain.stop());
+
+  const addOnBuilds = createAddOnBuilds({
+    installed: async (first) => {
+      const repo = manifestsRepo(meta, addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET));
+      // Only an add-on whose install finished is loaded: one still `installing`, or being changed, answers nothing.
+      const parsed = (await repo.list('add-on')).filter((entry) => isLoadable(entry.row.status)).flatMap((entry) => {
+        const result = validateManifest(entry.document);
+        if (!result.ok || !isAddOnManifest(result.manifest)) {
+          if (first) app.log.warn({ key: entry.row.manifestKey }, 'installed add-on manifest no longer validates');
+          return [];
+        }
+        return [{ manifest: result.manifest, version: entry.row.version }];
+      });
+      // Once per key: every install of an add-on runs the same code (one version per server).
+      return parsed.filter((p, at) => parsed.findIndex((other) => other.manifest.key === p.manifest.key) === at);
+    },
+    build: async (installed, loaded) =>
+      buildAddOnRuntime({
+        store: addOnStore,
+        installed,
+        loaded,
+        // Read at every build: a download a moment ago is trusted by the time its add-on is installed.
+        trust: await trustSources(meta),
+        log: (message, data) => app.log.warn(data, message),
+      }),
+    state: () => addOnRuntime,
+    // Published where the document pipeline and `GET /documents/kinds` read it.
+    put: (state) => void (addOnRuntime = state),
+    heard: (late) => loadAgain.heard(late),
+    built: (runtime, installed) => addOnsBuilt(runtime, installed),
+  });
 
   rebuildAddOnRuntime = async () => {
     // An add-on was installed, updated, switched or removed here: what is installed is read again at the next write.
     addOnInstalls.changed();
     // …and what still names tables dropped while it was away is looked for once more.
     oldReceipts.again();
+    await addOnBuilds.all();
+  };
+
+  /** What a build of all of them found is logged, and their event code is loaded. */
+  const addOnsBuilt = async (runtime: AddOnRuntimeState, once: readonly InstalledAddOn[]): Promise<void> => {
     const repo = manifestsRepo(meta, addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET));
-    // Only an add-on whose install finished is loaded: one still `installing`, or being changed, answers nothing.
-    const installedAddOns = (await repo.list('add-on')).filter((entry) => isLoadable(entry.row.status));
-    if (installedAddOns.length === 0) {
-      // An empty runtime is a REBUILD RESULT, not an absence: uninstalling the
-      // last add-on must clear the provider map, and leaving the old state
-      // here would keep a removed provider reachable.
-      addOnRuntime = null;
-      loadAgain.heard([]);
-      return;
-    }
-
-    const parsed = installedAddOns.flatMap((entry) => {
-      const result = validateManifest(entry.document);
-      if (!result.ok || !isAddOnManifest(result.manifest)) {
-        app.log.warn({ key: entry.row.manifestKey }, 'installed add-on manifest no longer validates');
-        return [];
-      }
-      return [{ row: entry.row, manifest: result.manifest }];
-    });
-
-    const trust = await trustSources(meta);
-    const runtime = await buildAddOnRuntime({
-      store: addOnStore,
-      // Once per key: every install of an add-on runs the same code (one version per server).
-      installed: parsed.filter((p, at) => parsed.findIndex((other) => other.manifest.key === p.manifest.key) === at).map((p) => ({ manifest: p.manifest, version: p.row.version })),
-      // Read at every build: a download a moment ago is trusted by the time its add-on is installed.
-      trust,
-      log: (message, data) => app.log.warn(data, message),
-    });
-    // Published where the document pipeline and `GET /documents/kinds` read it.
-    addOnRuntime = runtime;
     for (const problem of runtime.problems) {
       app.log.error({ key: problem.addOnKey, reason: problem.reason }, problem.message);
     }
-    loadAgain.heard(runtime.problems.flatMap((problem) => (problem.late === true ? [problem.addOnKey] : [])));
     for (const conflict of runtime.conflicts) {
       // Never silent: an operator looking at a slot filled by an add-on they
       // did not expect has to be able to find out why.
@@ -6775,9 +6781,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // One kind per key and event: the code is loaded once per key (one version per server), and each run
     // names its install, whose credential it then uses.
     // Only from a package Adminium vouches for, as a contract's provider is.
-    const once = parsed.filter((p, at) => parsed.findIndex((other) => other.manifest.key === p.manifest.key) === at);
+    const trust = await trustSources(meta);
     const halves = await importVouchedEventHalves({
-      packages: once.map(({ row, manifest }) => ({ key: manifest.key, version: row.version, events: manifest.addOn.events ?? [] })),
+      packages: once.map(({ version, manifest }) => ({ key: manifest.key, version, events: manifest.addOn.events ?? [] })),
       vouched: (key, version) => packageVouched(addOnStore, trust, key, version),
       importHalf: (key, version, server) => importServerHalf(addOnStore, key, version, server),
       log: (message, data) => app.log.error(data, message),

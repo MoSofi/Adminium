@@ -5,7 +5,7 @@
  * Deciding code is held to a short time (`decide.ts`). A server that starts
  * on a computer busy with something else may give it none, and the add-on
  * would be missing until something else rebuilt the runtime, or until the next
- * start. So the runtime is built again a little later, and again with longer
+ * start. So it is loaded again a little later, it alone, and again with longer
  * waits, until every add-on that was late is there. Code that never ends is
  * tried once an hour at last, and stops the process no longer than one call
  * of it may.
@@ -15,13 +15,14 @@
 export const LOAD_AGAIN_MS: readonly number[] = [2_000, 5_000, 15_000, 60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
 
 export interface LoadAgain {
-  /** Told after every build: the add-ons that ran out of time in it. */
+  /** Told after every build and every new try: the add-ons that ran out of time. */
   heard: (late: readonly string[]) => void;
   stop: () => void;
 }
 
 export function createLoadAgain(deps: {
-  rebuild: () => Promise<void>;
+  /** Loads these again, and tells `heard` which of them were late once more. */
+  load: (late: readonly string[]) => Promise<void>;
   log: { info: (fields: Record<string, unknown>, message: string) => void; warn: (fields: Record<string, unknown>, message: string) => void };
   waits?: readonly number[];
 }): LoadAgain {
@@ -46,9 +47,9 @@ export function createLoadAgain(deps: {
     deps.log.warn({ addOns: waiting, tries, againInMs: wait }, 'add-ons ran out of time as they were loaded; they are loaded again');
     timer = setTimeout(() => {
       timer = null;
-      deps.rebuild().catch((error: unknown) => {
+      deps.load(waiting).catch((error: unknown) => {
         deps.log.warn({ err: error, addOns: waiting }, 'add-ons that ran out of time could not be loaded again yet');
-        // A build that failed told nothing: the next try is still to come.
+        // A try that failed told nothing: the next try is still to come.
         if (timer === null) heard(waiting);
       });
     }, wait);

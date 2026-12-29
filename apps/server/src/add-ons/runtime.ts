@@ -179,6 +179,8 @@ export interface BuildRuntimeOptions {
    * every deciding add-on is unavailable, by name.
    */
   trust?: TrustSources | undefined;
+  /** The deciding code that is loaded now: kept where its version and its file are the same. Its package is checked as any other. */
+  loaded?: ReadonlyMap<string, readonly InstalledDecider[]> | undefined;
   log?: ((message: string, data?: Record<string, unknown>) => void) | undefined;
 }
 
@@ -271,7 +273,8 @@ export async function buildAddOnRuntime(opts: BuildRuntimeOptions): Promise<AddO
           }
           const mine = deciders.get(manifest.key) ?? [];
           // One file may answer both questions: it is compiled once.
-          const decider = mine.find((loaded) => loaded.sha256 === sha256) ?? loadDecider({ key: manifest.key, version, path: provided.server, bytes });
+          const same = (one: InstalledDecider): boolean => one.version === version && one.sha256 === sha256;
+          const decider = mine.find(same) ?? opts.loaded?.get(manifest.key)?.find(same) ?? loadDecider({ key: manifest.key, version, path: provided.server, bytes });
           if (!decider.kinds.includes(decides)) throw new Error(`"${manifest.key}" provides ${contract}, and ${provided.server} exports no "${decides}".`);
           if (!mine.includes(decider)) deciders.set(manifest.key, [...mine, decider]);
         } catch (error) {

@@ -248,9 +248,12 @@ describe('the add-on routes call the hooks at all', () => {
     // A rebuild that returned early on an empty list would leave the removed
     // provider reachable — the one branch where "no add-ons" and "not built
     // yet" must not mean the same thing.
+    // The build itself is asked in `add-on-load-again.test.ts`; here, that the
+    // server puts what it answers, null too, where everything reads it.
     const { readFile } = await import('node:fs/promises');
     const compose = await readFile(new URL('../src/compose.ts', import.meta.url), 'utf8');
     const rebuild = compose.slice(compose.indexOf('rebuildAddOnRuntime = async () =>'));
-    expect(rebuild.slice(0, 900)).toContain('addOnRuntime = null;');
+    expect(rebuild.slice(0, 900)).toContain('await addOnBuilds.all();');
+    expect(compose).toContain('put: (state) => void (addOnRuntime = state)');
   });
 });
