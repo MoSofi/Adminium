@@ -22,17 +22,28 @@ type Handler = (event: Record<string, unknown>) => void;
 function phone() {
   const stores = new Map<string, Map<string, Response>>();
   const at = (request: string | { url: string }): string => new URL(typeof request === 'string' ? request : request.url, ORIGIN).href;
+  // As a browser does it: opening makes a cache that is not there, and one thrown away stays with whoever has it open, unseen by the next.
   const cacheOf = (name: string) => {
     if (!stores.has(name)) stores.set(name, new Map());
-    const held = (): Map<string, Response> => stores.get(name) ?? new Map<string, Response>();
+    const held = stores.get(name)!;
     return {
-      match: async (request: string | { url: string }) => held().get(at(request))?.clone(),
-      put: async (request: string | { url: string }, response: Response) => void held().set(at(request), response),
-      keys: async () => [...held().keys()].map((url) => ({ url })),
-      delete: async (request: string | { url: string }) => held().delete(at(request)),
+      match: async (request: string | { url: string }) => held.get(at(request))?.clone(),
+      put: async (request: string | { url: string }, response: Response) => void held.set(at(request), response),
+      keys: async () => [...held.keys()].map((url) => ({ url })),
+      delete: async (request: string | { url: string }) => held.delete(at(request)),
     };
   };
-  const caches = { open: async (name: string) => cacheOf(name), keys: async () => [...stores.keys()], delete: async (name: string) => stores.delete(name) };
+  const caches = {
+    open: async (name: string) => cacheOf(name),
+    has: async (name: string) => stores.has(name),
+    keys: async () => [...stores.keys()],
+    delete: async (name: string) => stores.delete(name),
+    match: async (request: string | { url: string }, more: { cacheName: string }) => stores.get(more.cacheName)?.get(at(request))?.clone(),
+  };
+  /** The sign-out of a page in any tab: it throws the caches away itself, and the worker is not told. */
+  const signOut = (): void => {
+    for (const name of [...stores.keys()]) if (name.startsWith('adminium-offline:')) stores.delete(name);
+  };
 
   /** The server: files by address, and the list it gives. */
   const server = {
@@ -100,7 +111,7 @@ function phone() {
     return { self, unregister, waited, tell, ask, renew: (held = false) => tell({ act: 'renew', held }), open: (path = PAGE) => ask(path, { mode: 'navigate' }) };
   };
   const files = (): string[] => [...stores].flatMap(([name, held]) => (name.endsWith('|now') ? [] : [...held.keys()].map((url) => new URL(url).pathname))).sort();
-  return { stores, server, start, files, caches };
+  return { stores, server, start, files, caches, signOut, fetch };
 }
 
 let on: ReturnType<typeof phone>;
@@ -321,6 +332,64 @@ describe('when it lets go', () => {
     expect(await worker.renew()).toEqual({ state: 'left', why: 'off' });
     expect(worker.unregister).toHaveBeenCalled();
     expect([...on.stores.keys()]).toEqual(['adminium-offline:1:/apps/tours/staff/|now', 'somebody-elses']);
+  });
+
+  it('somebody signed out from a page: neither a woken worker nor a request without a signal makes a cache anew', async () => {
+    const worker = on.start();
+    await worker.renew();
+    on.signOut();
+    on.server.line = 'gone';
+    await expect(worker.open()).rejects.toThrow('Failed to fetch');
+    await expect(worker.ask('/assets/a.js')).rejects.toThrow('Failed to fetch');
+    expect([...on.stores.keys()]).toEqual([]);
+    const woken = on.start();
+    await expect(woken.open()).rejects.toThrow('Failed to fetch');
+    expect(await woken.renew()).toEqual({ state: 'unheard' });
+    expect([...on.stores.keys()]).toEqual([]);
+  });
+
+  it.each([
+    ['the list was asked for', '/api/v1/offline/files', false],
+    ['the files were fetched, the first time', '/assets/a.js', false],
+    ['the files of a new version were fetched', '/assets/a.js', true],
+  ])('somebody signed out while %s: nothing is written back, and nothing opens', async (_when, path, again) => {
+    const worker = on.start();
+    if (again) {
+      await worker.renew();
+      on.server.files.set('/assets/a.js', 'a2');
+    }
+    const answer = on.fetch.getMockImplementation()!;
+    on.fetch.mockImplementation(async (request, init) => {
+      const given = await answer(request, init);
+      if (new URL(typeof request === 'string' ? request : request.url, ORIGIN).pathname === path) on.signOut();
+      return given;
+    });
+    expect(await worker.renew()).toEqual({ state: 'unheard', why: 'emptied' });
+    expect([...on.stores.keys()]).toEqual([]);
+    on.fetch.mockImplementation(answer);
+    on.server.line = 'gone';
+    expect(await worker.open()).toBeNull();
+    // Signed in again: kept anew, by the same worker.
+    on.server.line = 'there';
+    expect(await worker.renew()).toMatchObject({ state: 'kept', changed: true });
+    expect(on.files()).toEqual([CODE, '/assets/a.js', '/index.html']);
+  });
+
+  it('signed out and in again under one worker: what it remembers without its files counts for nothing', async () => {
+    const worker = on.start();
+    await worker.renew();
+    on.signOut();
+    on.server.files.set('/assets/a.js', 'a2');
+    expect(await worker.renew(true)).toMatchObject({ state: 'kept', changed: true });
+    expect(on.files()).toEqual([CODE, '/assets/a.js', '/index.html']);
+  });
+
+  it('told to leave while it fetches: nothing is written back', async () => {
+    const worker = on.start();
+    const looking = worker.renew();
+    expect(await worker.tell({ act: 'leave' })).toEqual({ state: 'left', why: 'asked' });
+    await looking;
+    expect([...on.stores.keys()]).toEqual([]);
   });
 
   it('a newer script throws an older layout away, and the leaving one everything', async () => {

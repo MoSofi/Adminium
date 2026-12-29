@@ -27,6 +27,12 @@
  * one and takes its place once it is whole. While the page still has saves to
  * send (`held`), the old set stays, because the page that made them does.
  *
+ * ── A SIGN-OUT MEANWHILE ───────────────────────────────────────────────────
+ * A sign-out throws the caches away from the page, whatever the worker is
+ * doing. So nothing is read by opening a cache, which would make it anew, and
+ * the list is written only into the cache that was there when the server was
+ * asked: once that one is gone, so is what was fetched for it.
+ *
  * ── LEAVING ────────────────────────────────────────────────────────────────
  * {@link OFFLINE_WORKER_LEAVING} is the script for an address with nothing to
  * keep: the switch is off, the app is gone, it has no such page any more. It
@@ -121,7 +127,7 @@ var stoodFor = null;
 var reading = readList();
 async function readList() {
   try {
-    var held = await (await caches.open(NOW)).match(LIST);
+    var held = await caches.match(LIST, { cacheName: NOW });
     list = held ? await held.json() : null;
   } catch (error) { list = null; }
   return list;
@@ -168,7 +174,7 @@ async function keep(cache, before, file, shell) {
   var held = await cache.match(file.url, { ignoreVary: true });
   if (held && (await hashOf(await held.clone().arrayBuffer())) === file.sha256) return;
   if (before) {
-    held = await before.match(file.url, { ignoreVary: true });
+    held = await caches.match(file.url, { cacheName: before, ignoreVary: true });
     if (held) {
       var bytes = await held.clone().arrayBuffer();
       if ((await hashOf(bytes)) === file.sha256) { await cache.put(file.url, copyOf(held, bytes)); return; }
@@ -187,6 +193,21 @@ function renew(held) {
 }
 async function renewNow(held) {
   await reading;
+  /* Opened before the server is asked: gone at the end, somebody signed out in between. */
+  var mark = null;
+  try {
+    mark = await caches.open(NOW);
+    var known = await mark.match(LIST);
+    list = known ? list || await known.json() : null;
+  } catch (error) { /* A browser that opens no cache now: the server's no is heard all the same. */ }
+  try {
+    return await look(held, mark);
+  } finally {
+    /* Nothing is kept: no empty cache stays behind either. */
+    if (!list) await empty().catch(function () {});
+  }
+}
+async function look(held, mark) {
   var data;
   try {
     var reply = await within(ASK, fetch('/api/v1/offline/files?for=' + encodeURIComponent(SCOPE), { credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers: { accept: 'application/json' } }));
@@ -214,8 +235,9 @@ async function renewNow(held) {
   var answer = { person: data.person, version: data.version, newest: data.version, left: data.left, rights: data.rights };
   var changed = !list || list.version !== data.version;
   if (changed && list && held) return Object.assign(answer, { state: 'held', version: list.version });
+  if (!mark) return { state: 'failed', why: 'no cache' };
   var cache = await caches.open(setOf(data.version));
-  var before = changed && list ? await caches.open(setOf(list.version)) : null;
+  var before = changed && list ? setOf(list.version) : null;
   try {
     var todo = data.files.slice();
     var hands = [];
@@ -239,7 +261,11 @@ async function renewNow(held) {
   var listed = new Set(data.files.map(function (file) { return new URL(file.url, self.location.origin).href; }));
   await Promise.all((await cache.keys()).filter(function (request) { return !listed.has(request.url); }).map(function (request) { return cache.delete(request); }));
   var next = { version: data.version, opens: data.opens, shell: data.shell, files: data.files.map(function (file) { return file.url; }), words: data.words || null };
-  await (await caches.open(NOW)).put(LIST, new Response(JSON.stringify(next), { headers: { 'content-type': 'application/json' } }));
+  await mark.put(LIST, new Response(JSON.stringify(next), { headers: { 'content-type': 'application/json' } }));
+  if (!(await caches.has(NOW))) {
+    list = null;
+    return { state: 'unheard', why: 'emptied' };
+  }
   list = next;
   await empty([NOW, setOf(next.version)]);
   return Object.assign(answer, { state: 'kept', changed: changed });
@@ -249,7 +275,7 @@ self.addEventListener('message', function (event) {
   if (!event.data || event.data.type !== 'adminium-offline') return;
   var port = event.ports[0];
   var work = event.data.act === 'leave'
-    ? leave().then(function () { list = null; return { state: 'left', why: 'asked' }; })
+    ? reading.then(function () { list = null; return leave(); }).then(function () { return { state: 'left', why: 'asked' }; })
     : renew(event.data.held === true);
   event.waitUntil(work.then(function (answer) { if (port) port.postMessage(answer); }, function (error) { if (port) port.postMessage({ state: 'failed', why: String(error && error.message) }); }));
 });
@@ -276,8 +302,8 @@ function needs(known) {
     + '<main><h1>' + escaped(words.title) + '</h1><p>' + escaped(words.body) + '</p><a href="' + escaped(known.opens[0]) + '">' + escaped(words.open) + '</a></main></html>';
   return new Response(body, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'" } });
 }
-async function kept(known, address) {
-  return (await caches.open(setOf(known.version))).match(address, { ignoreVary: true });
+function kept(known, address) {
+  return caches.match(address, { cacheName: setOf(known.version), ignoreVary: true });
 }
 /* The server's no to a page of its own, or its way to the sign-in: no code of the page runs to hear it, so the list is asked here. */
 function toldNo(heard) { return heard.type === 'opaqueredirect' || heard.status === 401 || heard.status === 403 || heard.status === 404; }
