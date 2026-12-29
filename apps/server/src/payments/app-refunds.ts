@@ -87,8 +87,37 @@ export async function refundTableOf(
  * the audit row, the app's rules and its mail (a "Refund sent" mail on the
  * stamp turning `done`), each once — the outbox's own log keeps a mail to one
  * however often the stamp is written again.
+ *
+ * The refund may move while the stamp is written (the service says "done"
+ * before the job that asked has stamped "pending"): how it stands is read
+ * again inside the write, and an older stamp never goes over a newer one.
+ * `null`: nothing was asked of the service at all.
  */
-async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRow, refund: RefundRow | null, state: AppRefundStamp): Promise<void> {
+async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRow, refund: RefundRow | null): Promise<void> {
+  let stands = refund;
+  for (let tries = 1; ; tries += 1) {
+    try {
+      return await stampAs(deps, rows, row, stands);
+    } catch (error) {
+      if (!(error instanceof RefundMovedOn) || tries === STAMP_TRIES) throw error;
+      stands = error.now;
+    }
+  }
+}
+
+/** The refund moved while its stamp was being written from how it stood before. */
+class RefundMovedOn extends Error {
+  override readonly name = 'RefundMovedOn';
+  constructor(readonly now: RefundRow) {
+    super('The refund moved while its row was stamped.');
+  }
+}
+
+/** A refund moves a few times in its life: asked, on its way, done, failed after all. */
+const STAMP_TRIES = 10;
+
+async function stampAs(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRow, refund: RefundRow | null): Promise<void> {
+  const state = refund === null ? 'not-sent' : stampOf(refund);
   const providerRef = refund?.providerRefundId ?? null;
   const found = await deps.sources.table(row.connectionId, row.table);
   if (found === null) return;
@@ -104,6 +133,8 @@ async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRo
     values: { [rows.providerRef]: providerRef, [rows.state]: state },
     // An app may count a refund row only from here on: one that takes its limit below what it allows is a person's to look at, said before the stamp is kept.
     inside: async () => {
+      const now = refund === null ? null : await refundsRepo(deps.meta).byId(refund.id);
+      if (now !== null && (stampOf(now) !== state || now.providerRefundId !== providerRef)) throw new RefundMovedOn(now);
       if (refund !== null && wentPast(passed)) await flagPast(deps.meta, refund.id, (deps.now ?? Date.now)());
     },
     // Where a refund stands is what happened to it: no lock or limit of the app keeps it from being said.
@@ -150,7 +181,7 @@ export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requeste
   // Asked before (this job again, the sweep, a second worker): the row says where it stands.
   const known = await refunds.forAppRow(row);
   if (known !== null) {
-    await stamp(deps, rows, row, known, stampOf(known));
+    await stamp(deps, rows, row, known);
     return 'stamped';
   }
   const refund = await deps.sources.readRow(row.connectionId, row.table, row.rowKey);
@@ -169,7 +200,7 @@ export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requeste
     payment === null || paymentsTable === null ? null : await onlineAttemptOf(deps.meta, { connectionId: row.connectionId, table: payments.table, payable, rowKey: rowKeyOf(paymentsTable.table, payment), reference });
   const refuse = async (message: string): Promise<AppRefundOutcome> => {
     await keepRefused(deps, row, attempt, refund[rows.amount], message, requestedBy, source);
-    await stamp(deps, rows, row, null, 'not-sent');
+    await stamp(deps, rows, row, null);
     return 'not-sent';
   };
   if (attempt === null || attempt.paymentRef === null) return refuse('The payment this refund names was not taken online, so nothing can be sent back online.');
@@ -183,7 +214,7 @@ export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requeste
 
   const answer = await requestRefund(deps, { attemptId: attempt.id, amount, reason: 'requested_by_customer', note: null, key, requestedBy, source, appRow: row, still });
   if (!answer.ok) return refuse(answer.refusal.message);
-  await stamp(deps, rows, row, answer.refund, stampOf(answer.refund));
+  await stamp(deps, rows, row, answer.refund);
   return 'asked';
 }
 

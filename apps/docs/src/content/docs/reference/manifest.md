@@ -2457,6 +2457,9 @@ approved, and in the same save the shifts change their people (Adminium 0.4.17).
   all rows of the effect together, so two people who swap the same day are not in each other's way,
   while one who works that day elsewhere refuses it (`409` `BOOKING_TAKEN`). Where the rows' table
   keeps either, many requests cannot be approved in one bulk edit.
+- **Nothing is handed back by itself.** Where the state is the one Adminium writes on a refund row
+  (`payments`, `refunds.state`), a value handed over on `done` stays where it is when the refund
+  fails afterwards. An effect with `set` on `not-sent` is what moves the other row then.
 - **Who may ask, agree and approve** is not said here. Say it with the column's own
   [`changes`](#who-may-change-a-column): an approval not by one of the two, an agreement only
   by the other person.

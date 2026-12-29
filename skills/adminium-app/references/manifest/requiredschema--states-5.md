@@ -2,6 +2,20 @@
 
 # Manifest spec: requiredSchema — States
 
+```json
+"states": {
+  "column": "state", "initial": "open",
+  "moves": {
+    "open": ["installed"],
+    "installed": [{ "to": "signed-off",
+                    "requires": { "children": { "sign_offs": 1 }, "where": [{ "column": "blocking_snags", "eq": 0 }] } }]
+  },
+  "children": {
+    "sign_offs": { "via": "job_id", "createIn": ["open", "installed", "signed-off"], "moveOnCreate": "signed-off" }
+  }
+}
+```
+
 When a `sign_offs` row is created, its job moves to `signed-off` by the job's own listed move,
 once the new row is in: that move's conditions are judged on the job as held, with the new row
 already counted (`children: { "sign_offs": 1 }` passes on the first sign-off), and its stamps,
@@ -107,14 +121,3 @@ stamps written when the row entered the state it returns to keep what they had; 
 moves is never written by a door that names no state it saw: a timed move, an effect, an email's
 `onSent`, or a value a guest may write. An outbox producer with [`holdSeconds`](https://docs.adminium.dev/reference/manifest/#outbox) waits long
 enough for an undo to drop its message.
-
-An undo may empty further columns that the move it takes back filled, with `clears`: a hand-over
-taken back is unpaid again.
-
-```json
-"moves": {
-  "ready": [{ "to": "picked_up", "requires": { "where": [{ "column": "paid_method", "isNull": false }] } }],
-  "picked_up": [{ "to": "ready", "roles": ["manager"], "undo": true, "clears": ["paid_method"] }]
-},
-"lock": { "when": ["picked_up"], "except": ["link_stopped"] }
-```

@@ -89,6 +89,9 @@ approved, and in the same save the shifts change their people (Adminium 0.4.17).
   all rows of the effect together, so two people who swap the same day are not in each other's way,
   while one who works that day elsewhere refuses it (`409` `BOOKING_TAKEN`). Where the rows' table
   keeps either, many requests cannot be approved in one bulk edit.
+- **Nothing is handed back by itself.** Where the state is the one Adminium writes on a refund row
+  (`payments`, `refunds.state`), a value handed over on `done` stays where it is when the refund
+  fails afterwards. An effect with `set` on `not-sent` is what moves the other row then.
 - **Who may ask, agree and approve** is not said here. Say it with the column's own
   [`changes`](https://docs.adminium.dev/reference/manifest/#who-may-change-a-column): an approval not by one of the two, an agreement only
   by the other person.
@@ -104,17 +107,3 @@ A child row may move the row it belongs to, in the same write: the crew's sign-o
 phone by somebody who reads no job, signs the job off, and the office's counts and the rules that
 run on a job signed off follow. Say it on the child, under the parent's `children`, with
 `moveOnCreate` (Adminium 0.3.30):
-
-```json
-"states": {
-  "column": "state", "initial": "open",
-  "moves": {
-    "open": ["installed"],
-    "installed": [{ "to": "signed-off",
-                    "requires": { "children": { "sign_offs": 1 }, "where": [{ "column": "blocking_snags", "eq": 0 }] } }]
-  },
-  "children": {
-    "sign_offs": { "via": "job_id", "createIn": ["open", "installed", "signed-off"], "moveOnCreate": "signed-off" }
-  }
-}
-```

@@ -2,6 +2,17 @@
 
 # Manifest spec: requiredSchema — States
 
+An undo may empty further columns that the move it takes back filled, with `clears`: a hand-over
+taken back is unpaid again.
+
+```json
+"moves": {
+  "ready": [{ "to": "picked_up", "requires": { "where": [{ "column": "paid_method", "isNull": false }] } }],
+  "picked_up": [{ "to": "ready", "roles": ["manager"], "undo": true, "clears": ["paid_method"] }]
+},
+"lock": { "when": ["picked_up"], "except": ["link_stopped"] }
+```
+
 - The move empties each column it `clears`, whether or not the writer sends it. A writer may leave
   it out or send it as `null`; a value is refused `409` `STATE_MOVE_REFUSED`, with
   `details.clears` naming the column, and nothing is written.

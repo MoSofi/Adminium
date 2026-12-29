@@ -109,11 +109,11 @@ export interface RefundedWrite {
 
 /**
  * Writes what stands refunded: `total`, or `elsewhere` for an app that keeps
- * its refunds as rows. `onPast` runs before the write is kept, where it takes
- * the app's limit below what it allows: a server that stops right after has
- * said so already.
+ * its refunds as rows. `inside` runs before the write is kept, told whether it
+ * takes the app's limit below what it allows: a server that stops right after
+ * has said so already, and one that throws there keeps nothing of the write.
  */
-export async function writeRefunded(deps: RefundWriteDeps, attempt: PaymentAttempt, key: string, total: string, elsewhere: string, onPast: () => Promise<void>): Promise<RefundedWrite> {
+export async function writeRefunded(deps: RefundWriteDeps, attempt: PaymentAttempt, key: string, total: string, elsewhere: string, inside: (past: boolean) => Promise<void>): Promise<RefundedWrite> {
   const at = await refundedAt(deps, attempt, key);
   if (typeof at === 'string') return { outcome: at, over: null, alone: false };
   const alone = at.whole && !at.dated;
@@ -121,7 +121,7 @@ export async function writeRefunded(deps: RefundWriteDeps, attempt: PaymentAttem
   if (value === null) return { outcome: 'gone', over: null, alone };
   const passed: BalancePassed[] = [];
   const left = new Set<string>();
-  const count = await put(deps, at, value, passed, async () => (wentPast(passed) ? onPast() : undefined), left);
+  const count = await put(deps, at, value, passed, () => inside(wentPast(passed)), left);
   tellLeft(deps.log, attempt.id, left);
   if (count > 0) return { outcome: 'written', over: wentPast(passed) ? true : passed.length > 0 ? null : false, alone };
   // Nothing changed: the same total again (MySQL counts only changed rows), or the row deleted.

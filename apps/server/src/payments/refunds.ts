@@ -588,7 +588,7 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
     if (attempt !== null) await moneyMoved(deps, attempt);
   }
   // An app's own refund row says where its refund stands: stamped again, by a job tried until it lands.
-  if (now.appRow !== null) await enqueueAppRefund(deps, now.appRow).catch(() => undefined);
+  if (now.appRow !== null) await enqueueAppRefund(deps, now.appRow, now.state).catch(() => undefined);
   return (await refunds.byId(refund.id)) ?? now;
 }
 
@@ -693,6 +693,14 @@ export async function followRefundsOnRecord(deps: FollowDeps, attemptId: string)
 
 export type RecordFollow = 'written' | 'kept-only' | 'not-recorded' | 'gone';
 
+/** Another refund of the payment was done, or failed, while its record was being written from how they stood before. */
+class RefundsMovedOn extends Error {
+  override readonly name = 'RefundsMovedOn';
+}
+
+/** How often a record is written anew because the payment's refunds moved meanwhile. */
+const FOLLOW_TRIES = 20;
+
 /**
  * Writes what stands refunded on an attempt's payment to where it was
  * recorded, then marks each refund done as applied (and each failed one that
@@ -701,8 +709,23 @@ export type RecordFollow = 'written' | 'kept-only' | 'not-recorded' | 'gone';
  * was paid write what was paid, and the refund past it is flagged. The money
  * has moved, so no limit or lock of the app keeps it from being written; one
  * that leaves the app's own limit behind is flagged too.
+ *
+ * Two refunds of one payment may settle at once, on two servers: a total read
+ * before the other was done is never kept over the newer one. How the refunds
+ * stand is read again inside the write and after it; where they moved, the
+ * record is written anew.
  */
 export async function followRecord(deps: FollowDeps, attemptId: string): Promise<RecordFollow> {
+  for (let tries = 1; ; tries += 1) {
+    try {
+      return await followOnce(deps, attemptId);
+    } catch (error) {
+      if (!(error instanceof RefundsMovedOn) || tries === FOLLOW_TRIES) throw error;
+    }
+  }
+}
+
+async function followOnce(deps: FollowDeps, attemptId: string): Promise<RecordFollow> {
   const at = nowOf(deps);
   const attempts = paymentAttemptsRepo(deps.meta);
   const refunds = refundsRepo(deps.meta);
@@ -711,7 +734,12 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   const currency = attempt.takenCurrency ?? attempt.currency;
   const scale = currencyScale(currency);
   const rows = await refunds.forAttempt(attempt.id);
-  const done = rows.filter((row) => row.state === 'succeeded' && row.currency === currency);
+  const doneOf = (all: RefundRow[]): RefundRow[] => all.filter((row) => row.state === 'succeeded' && row.currency === currency);
+  const done = doneOf(rows);
+  const stillSo = async (): Promise<void> => {
+    const ids = (all: RefundRow[]): string => all.map((row) => row.id).sort().join();
+    if (ids(doneOf(await refunds.forAttempt(attempt.id))) !== ids(done)) throw new RefundsMovedOn('The refunds of this payment moved while its record was written.');
+  };
   const sum = sumAmounts(done.map((row) => row.amount));
   let total = exactAmount(sum, scale) ?? sum;
   let past: RefundRow | null = null;
@@ -746,7 +774,10 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
     outcome = written ? 'written' : 'gone';
   } else if (!writesShop(attempt)) outcome = 'kept-only';
   else {
-    const wrote = await writeRefunded(deps, attempt, key, total, elsewhere, onPast);
+    const wrote = await writeRefunded(deps, attempt, key, total, elsewhere, async (wentPast) => {
+      await stillSo();
+      if (wentPast) await onPast();
+    });
     outcome = wrote.outcome;
     over = wrote.over;
     alone = wrote.alone;
@@ -765,10 +796,13 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
     await followDocumentStatus({ meta: deps.meta, sources: deps.sources, ...(deps.now === undefined ? {} : { now: deps.now }) }, attempt.payable);
   }
   if (outcome === 'written' && writesShop(attempt)) {
-    await setRefundedStatus(deps, attempt, total).catch((error: unknown) => {
+    await setRefundedStatus(deps, attempt, total, stillSo).catch((error: unknown) => {
+      if (error instanceof RefundsMovedOn) throw error;
       deps.log?.warn({ attempt: attempt.id, err: error }, 'refund recorded; the record’s status rule did not apply');
     });
   }
+  // One that moved since writes its own total and status after this; where it read the status before this wrote it, this puts it right.
+  if (outcome === 'written') await stillSo();
   // The payment row it refunds is no longer there: a person looks; it is not tried again.
   if (outcome === 'gone') for (const row of rows) if (recordBehind(row)) await refunds.setProblem(row.id, 'RECORD_GONE', at);
   // Each refund and dispute as a dated row the app's ledger hears (LA21), once each.
@@ -784,7 +818,7 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
  * reads "refunded" and no longer is (a refund failed afterwards) goes back to
  * its "paid" status. A part refund changes no status.
  */
-async function setRefundedStatus(deps: FollowDeps, attempt: PaymentAttempt, total: string): Promise<void> {
+async function setRefundedStatus(deps: FollowDeps, attempt: PaymentAttempt, total: string, stillSo: () => Promise<void>): Promise<void> {
   if (attempt.takenAmount === null) return;
   const full = sameAmount(total, attempt.takenAmount);
   const ref = attempt.payable;
@@ -808,6 +842,7 @@ async function setRefundedStatus(deps: FollowDeps, attempt: PaymentAttempt, tota
     // The app's own move, made by Adminium, whatever roles it names.
     context: { origin: 'payment', hops: 0, actor: { kind: 'system', id: null, label: 'Refund' }, request: null, ...(from === null ? {} : { declared: { from, to: want } }) },
     skipIfNone: true,
+    inside: () => stillSo(),
     announce: async () => {},
   });
 }

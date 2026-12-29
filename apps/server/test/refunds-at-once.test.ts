@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: MIT
+/**
+ * TWO THINGS HAPPEN TO ONE PAYMENT'S REFUNDS AT ONCE, on two servers: one
+ * reads how they stand, the other writes the newer figure, and only then does
+ * the first write. What it read is old by then, and must not stand: not the
+ * refunded total, not the order's status, not the stamp on the app's own
+ * refund row. The first server's write is held back here at the very moment.
+ */
+import { paymentAttemptsRepo, refundsRepo, type PaymentAttempt } from '@adminium/meta';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { createWriteService, type RecordWriteService, type WriteContext } from '../src/crud/write-service.js';
+import { writeStores } from '../src/crud/write-stores.js';
+import { askAppRefund } from '../src/payments/app-refunds.js';
+import { createPayableSources } from '../src/payments/payables.js';
+import { pickUpRefunds, refundEvent, type RefundDeps } from '../src/payments/refunds.js';
+import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
+
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.25' }));
+
+type Doc = Record<string, unknown>;
+const id = { ref: 'id', type: 'int', role: 'pk' };
+const money = (ref: string) => ({ ref, type: 'decimal', scale: 2, default: 0 });
+
+/** `column`: the payment takes the whole refunded total. `rows`: the app keeps a row for each refund. */
+function shop(kind: 'column' | 'rows'): Doc {
+  const m = invoicingManifest([
+    { ref: 'orders', columns: [id, { ref: 'number', type: 'text', maxLength: 40, nullable: true }, money('total'), money('balance'), { ref: 'status', type: 'enum', enum: ['open', 'placed', 'refunded'], default: 'open' }] },
+    { ref: 'order_payments', columns: [id, { ref: 'order_id', type: 'fk', references: 'orders' }, money('amount'), { ref: 'method', type: 'enum', enum: ['cash', 'online'], default: 'cash' }, { ref: 'payment_ref', type: 'text', maxLength: 64, nullable: true, unique: true }, { ref: 'paid_on', type: 'date', nullable: true }, money('refunded')] },
+    ...(kind === 'rows' ? [{ ref: 'order_refunds', columns: [id, { ref: 'payment_id', type: 'fk', references: 'order_payments' }, money('amount'), { ref: 'method', type: 'enum', enum: ['cash', 'online'], default: 'cash' }, { ref: 'provider_ref', type: 'text', maxLength: 255, nullable: true }, { ref: 'refund_state', type: 'text', maxLength: 16, nullable: true }] }] : []),
+  ]);
+  m['key'] = 'shop';
+  m['compatibility'] = { minAdminiumVersion: '0.4.17' };
+  (m['pages'] as { bindings: Record<string, string> }[])[0]!.bindings = { rows: 'orders' };
+  m['payments'] = {
+    payables: [
+      {
+        table: 'orders',
+        label: 'number',
+        amount: { column: 'total' },
+        currency: { fixed: 'EUR' },
+        due: { column: 'balance' },
+        status: { column: 'status', paid: 'placed', from: ['open'], refunded: 'refunded' },
+        payments: { kind: 'table', table: 'order_payments', link: 'order_id', amount: 'amount', date: 'paid_on', method: { column: 'method', values: { '*': 'online' } }, reference: 'payment_ref', ...(kind === 'rows' ? { refundedElsewhere: 'refunded' } : { refunded: 'refunded' }) },
+        refunds: kind === 'rows' ? { model: 'rows', table: 'order_refunds', payment: 'payment_id', amount: 'amount', when: [{ column: 'method', eq: 'online' }], providerRef: 'provider_ref', state: 'refund_state' } : { model: 'column' },
+      },
+    ],
+  };
+  return m;
+}
+
+const CASES = LEGS.flatMap(([dialect, available]) => (['column', 'rows'] as const).map((kind) => [dialect, kind, available] as const));
+
+describe.each(CASES)('refunds of one payment at once — %s, %s', (dialect, kind, available) => {
+  let h: InvoicingHarness;
+  let w: Awaited<ReturnType<typeof writerFor>>;
+  let deps: RefundDeps;
+  let answer: 'succeeded' | 'pending' = 'succeeded';
+  let n = 0;
+  const at: Record<string, { status: string; amount: string; paymentRef: string }> = {};
+  const queued: { kind: string; dedupeKey?: string | null }[] = [];
+
+  beforeAll(async () => {
+    if (!available) return;
+    h = await installInvoicing(dialect, shop(kind));
+    w = await writerFor(h);
+    const provider = {
+      refund: async (input: { paymentRef: string; amount: string; currency: string }) => {
+        const ref = `re_${String(Object.keys(at).length)}`;
+        at[ref] = { status: answer, amount: input.amount, paymentRef: input.paymentRef };
+        return { ok: true as const, ref, paymentRef: input.paymentRef, status: answer, amount: input.amount, currency: input.currency, failureMessage: null };
+      },
+      refundStatus: async (ref: string) => ({ ok: true as const, ref, ...at[ref]!, currency: 'EUR', failureMessage: null }),
+    };
+    deps = {
+      meta: h.meta,
+      sources: createPayableSources({ meta: h.meta, manager: h.manager }),
+      providerFor: async () => ({ ok: true, provider }) as never,
+      enqueue: async (input) => void queued.push(input),
+      log: { warn: () => undefined } as never,
+    };
+  }, 180_000);
+  afterAll(async () => {
+    if (available) await h.close();
+  });
+
+  const engine: WriteContext = { origin: 'payment', hops: 0, actor: { kind: 'system', id: null, label: 'Online payment' }, request: null };
+  async function paid(): Promise<{ order: number; attempt: PaymentAttempt }> {
+    n += 1;
+    queued.length = 0;
+    answer = 'succeeded';
+    const order = 100 + n;
+    const attempts = paymentAttemptsRepo(h.meta);
+    const made = (await attempts.create({ provider: 'fakepay', mode: 'live', accountId: 'acct', payable: { kind: 'profile', connectionId: h.connectionId, tableName: w.targetOf('orders').table.id, rowKey: String(order) }, payableLabel: `C-${String(order)}`, amount: '50.00', currency: 'EUR', linkId: null, nonce: `once-${dialect}-${kind}-${String(n)}`.padEnd(22, 'x'), createdBy: null }))!;
+    await attempts.move(made.id, 'open', { providerRef: `cs_${String(n)}` });
+    await attempts.move(made.id, 'succeeded', { takenAmount: '50.00', takenCurrency: 'EUR', paymentRef: `pi_${String(n)}`, paidWith: { method: 'card', label: 'Visa', delayed: false } });
+    await attempts.move(made.id, 'recording', {});
+    await attempts.move(made.id, 'recorded', { recordedKey: `row:${w.targetOf('order_payments').table.id}:${String(order)}`, recordedAt: Date.now() });
+    await w.create('orders', { id: order, number: `C-${String(order)}`, total: '50.00', status: 'placed' });
+    await w.create('order_payments', { id: order, order_id: order, amount: '50.00', method: 'online', payment_ref: made.id }, engine);
+    return { order, attempt: (await attempts.byId(made.id))! };
+  }
+  const stands = async (order: number) => {
+    const [row] = await h.rows(`select o.status as status, p.refunded as gone from ${h.real('orders')} o join ${h.real('order_payments')} p on p.order_id = o.id where o.id = ${String(order)}`);
+    return [String(row!['status']), Number(row!['gone'])];
+  };
+  /** A refund made at the payment service, heard by its event; `ref` again is the same one heard again. */
+  const heard = (attempt: PaymentAttempt, amount: string, over: Partial<RefundDeps> = {}, ref = `re_there_${String(Object.keys(at).length)}`) => {
+    at[ref] ??= { status: 'succeeded', amount, paymentRef: attempt.paymentRef! };
+    return { ref, done: refundEvent({ ...deps, ...over }, { provider: 'fakepay', mode: 'live', refundRef: ref }) };
+  };
+  /** A server whose next write into `column` waits at the door until it is let go, and what each such write of its left. */
+  function slow(column: string) {
+    const real = createWriteService(writeStores(h.meta));
+    let reached!: () => void;
+    let go!: () => void;
+    const there = new Promise<void>((done) => (reached = done));
+    const open = new Promise<void>((done) => (go = done));
+    const kept: unknown[] = [];
+    const writes: RecordWriteService = {
+      ...real,
+      update: async (input) => {
+        if (!(column in input.values)) return real.update(input);
+        reached();
+        await open;
+        const out = await real.update(input);
+        kept.push(input.values[column]);
+        return out;
+      },
+    };
+    return { over: { writes }, there, go, kept };
+  }
+
+  it.skipIf(!available || kind !== 'column')('a total read before another refund was done never stands over the newer one', async () => {
+    const { order, attempt } = await paid();
+    const first = slow('refunded');
+    const one = heard(attempt, '20.00', first.over);
+    await first.there;
+    await heard(attempt, '30.00').done;
+    expect(await stands(order)).toEqual(['refunded', 50]);
+    first.go();
+    await one.done;
+    // Nothing of the old total was kept, not even for a moment.
+    expect(first.kept).toEqual(['50.00']);
+    expect(await stands(order)).toEqual(['refunded', 50]);
+    expect((await refundsRepo(h.meta).forAttempt(attempt.id)).map((row) => [Number(row.amount), row.state, row.appliedAt !== null, row.problemCode]).sort()).toEqual([[20, 'succeeded', true, null], [30, 'succeeded', true, null]]);
+    expect(await pickUpRefunds(deps)).toBe(0);
+  });
+
+  it.skipIf(!available || kind !== 'column')('nor does one read before a refund failed after all', async () => {
+    const { order, attempt } = await paid();
+    const twenty = heard(attempt, '20.00');
+    await twenty.done;
+    const first = slow('refunded');
+    const one = heard(attempt, '30.00', first.over);
+    await first.there;
+    at[twenty.ref]!.status = 'failed';
+    await heard(attempt, '20.00', {}, twenty.ref).done;
+    expect(await stands(order)).toEqual(['placed', 30]);
+    first.go();
+    await one.done;
+    expect(first.kept).toEqual(['30.00']);
+    expect(await stands(order)).toEqual(['placed', 30]);
+    expect(await pickUpRefunds(deps)).toBe(0);
+  });
+
+  it.skipIf(!available || kind !== 'column')('the order’s status is no older than its refunds', async () => {
+    const { order, attempt } = await paid();
+    const first = slow('status');
+    const all = heard(attempt, '50.00', first.over);
+    await first.there;
+    // It fails while the first server is about to say "refunded".
+    at[all.ref]!.status = 'failed';
+    await heard(attempt, '50.00', {}, all.ref).done;
+    expect(await stands(order)).toEqual(['placed', 0]);
+    first.go();
+    await all.done;
+    expect(first.kept).toEqual([]);
+    expect(await stands(order)).toEqual(['placed', 0]);
+    expect(await pickUpRefunds(deps)).toBe(0);
+  });
+
+  it.skipIf(!available || kind !== 'rows')('a stamp of how a refund stood before never goes over the newer one', async () => {
+    for (const after of ['succeeded', 'failed'] as const) {
+      const { order, attempt } = await paid();
+      answer = 'pending';
+      await w.create('order_refunds', { id: order, payment_id: order, amount: '50.00', method: 'online' }, engine);
+      const row = { connectionId: h.connectionId, table: w.targetOf('order_refunds').table.id, rowKey: String(order) };
+      const first = slow('refund_state');
+      const asking = askAppRefund({ ...deps, ...first.over }, row);
+      await first.there;
+      const [refund] = await refundsRepo(h.meta).forAttempt(attempt.id);
+      at[refund!.providerRefundId!]!.status = after;
+      queued.length = 0;
+      await heard(attempt, '50.00', {}, refund!.providerRefundId!).done;
+      // The job of the newer state is one of its own: the one that asked may be running still.
+      const jobs = queued.filter((job) => job.kind === 'payments.app-refund');
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0]!.dedupeKey).toMatch(new RegExp(`:${after}$`));
+      await askAppRefund(deps, row);
+      first.go();
+      await asking;
+      const said = after === 'succeeded' ? 'done' : 'not-sent';
+      expect(first.kept).toEqual([said]);
+      expect((await h.rows(`select refund_state from ${h.real('order_refunds')} where id = ${String(order)}`))[0]!['refund_state']).toBe(said);
+    }
+  });
+});
