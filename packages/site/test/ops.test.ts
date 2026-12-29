@@ -180,8 +180,8 @@ describe('the save', () => {
       'pages.0.sections.0.children.0.style.tablet: "tablet" is no style key: a tablet\'s own values go beside "style", as the element\'s "tablet": { … }, with the same keys',
     ]);
     expect(named([{ op: 'set', target: { node: 'hero-h' }, key: 'motion', value: { sparkle: 'yes', hover: 'spin' } }])).toEqual([
-      'pages.0.sections.0.children.0.motion.sparkle: "sparkle" is no motion; the motions are appear, stagger, hover, press, transition',
-      'pages.0.sections.0.children.0.motion.hover: hover is one of lift, tint, grow, not "spin"',
+      'pages.0.sections.0.children.0.motion.sparkle: "sparkle" is no motion; the motions are appear, stagger, hover, press, transition, idle, pointer, scroll, ticker',
+      'pages.0.sections.0.children.0.motion.hover: hover is one of lift, tint, grow, zoom, pull, not "spin"',
     ]);
     expect(save(doc, [{ op: 'insert', into: { node: 'faq' }, index: 0, item: para('hero-h') }])).toMatchObject({ ok: false, code: 'problems' });
     // What a newer engine wrote is kept, moved and saved; it just can't grow.

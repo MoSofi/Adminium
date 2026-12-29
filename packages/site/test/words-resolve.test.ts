@@ -93,6 +93,9 @@ describe('resolve', () => {
     // A value a newer engine wrote draws nothing.
     expect(styleClasses({ style: { textSize: '9xl' as 'xl' } })).toEqual([]);
     expect(motionClasses({ hover: 'lift', press: 'shrink', transition: 'colour' })).toEqual(['m-hover-lift', 'm-press-shrink', 'm-transition-colour']);
+    expect(motionClasses({ idle: 'spin', pointer: 'near', scroll: 'drift', ticker: true })).toEqual(['m-idle-spin', 'm-pointer-near', 'm-scroll-drift', 'm-ticker']);
+    // A phone that turns the motion off stops a headline's words too, which move one by one.
+    expect(utilityCss()).toContain('.site-root .sp-appear-none{animation:none;--site-word:none}');
   });
 
   it('lays a photograph behind words, darkened, and shapes a page of photographs', () => {

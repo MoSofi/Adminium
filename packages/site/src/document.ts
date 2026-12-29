@@ -268,8 +268,8 @@ export interface SiteStyle {
   fit?: 'cover' | 'contain';
   /** The part of a picture that stays in view when its box cuts it. */
   focus?: (typeof SITE_FOCUSES)[number];
-  /** A picture behind the rest of its section or stack, filling it. */
-  layer?: 'flow' | 'behind';
+  /** A picture behind or before the rest of its section or stack, filling it (one before it is a cut-out: clicks pass through). */
+  layer?: 'flow' | 'behind' | 'front';
   /** A section or stack over a picture: how the picture is darkened. Its words are then light. */
   shade?: (typeof SITE_SHADES)[number];
   /** The node's `appear` motion on this frame (`none` turns it off there). */
@@ -277,17 +277,34 @@ export interface SiteStyle {
 }
 export type SiteStyleKey = keyof SiteStyle;
 
-/** Motion, a proof of concept: drawn as classes, none under "reduce motion". */
-export const SITE_APPEARS = ['fade', 'slide-up', 'scale-in'] as const;
+/**
+ * MOTION, from closed lists: drawn as classes, all of it by the stylesheet but
+ * the pointer's place (`render/pointer.ts`), and none under "reduce motion".
+ */
+/** How a node comes in: `words` is a heading's or a paragraph's, word by word; `unveil` uncovers from below. */
+export const SITE_APPEARS = ['fade', 'slide-up', 'scale-in', 'words', 'unveil'] as const;
 export type SiteAppear = (typeof SITE_APPEARS)[number];
+/** Under the pointer: `zoom` is the pictures inside, `pull` takes a thing up out of its row. */
+export const SITE_HOVERS = ['lift', 'tint', 'grow', 'zoom', 'pull'] as const;
+/** Slow movement at rest. */
+export const SITE_IDLES = ['float', 'breathe', 'sway', 'spin'] as const;
+/** With the pointer, a little: a thing far away, one near, or one that turns towards it. */
+export const SITE_POINTERS = ['far', 'near', 'tilt'] as const;
+/** With the page's scroll: a picture drifts in its frame, grows to its full size, turns, or a line moves aside. */
+export const SITE_SCROLLS = ['drift', 'grow', 'turn', 'aside'] as const;
 export interface SiteMotion {
   appear?: SiteAppear;
   /** Children appear one after another (a row of cards). */
   stagger?: true;
-  hover?: 'lift' | 'tint' | 'grow';
+  hover?: (typeof SITE_HOVERS)[number];
   press?: 'shrink';
   /** A smooth change of colour or size. */
   transition?: 'colour' | 'size';
+  idle?: (typeof SITE_IDLES)[number];
+  pointer?: (typeof SITE_POINTERS)[number];
+  scroll?: (typeof SITE_SCROLLS)[number];
+  /** A stack whose children run past in one line, without end. */
+  ticker?: true;
 }
 
 // ── nodes ────────────────────────────────────────────────────────────────────

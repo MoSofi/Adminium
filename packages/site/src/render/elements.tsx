@@ -19,7 +19,7 @@ import { rowText } from '../words.js';
 import { formAnchor, type Ctx, type SiteRow } from './context.js';
 import { hostLink, hrefOf, isExternal } from './href.js';
 import { Part } from './parts.js';
-import { Paragraphs, Words } from './text.js';
+import { ByWord, Paragraphs, Words } from './text.js';
 
 /** The attributes every drawn node carries: its classes, and on the canvas its id and marks. */
 export function nodeProps(node: SiteNode, ctx: Ctx, base: string): { className: string; 'data-node-id'?: string; 'data-ai'?: string; 'data-template'?: string } {
@@ -59,6 +59,22 @@ function Children({ nodes, ctx }: { nodes: readonly SiteElement[]; ctx: Ctx }) {
       {nodes.map((node) => (
         <Element key={node.id} node={node} ctx={ctx} />
       ))}
+    </>
+  );
+}
+
+/** What runs past in one line: drawn twice, so the line has no end; the second is for the eye alone. */
+function Ticker({ nodes, ctx }: { nodes: readonly SiteElement[]; ctx: Ctx }) {
+  return (
+    <>
+      <div className="site-run">
+        <Children nodes={nodes} ctx={ctx} />
+      </div>
+      {ctx.canvas ? null : (
+        <div className="site-run" aria-hidden="true" inert>
+          <Children nodes={nodes} ctx={ctx} />
+        </div>
+      )}
     </>
   );
 }
@@ -222,7 +238,7 @@ export function Element({ node, ctx }: { node: SiteElement; ctx: Ctx }): ReactNo
     case 'stack':
       return (
         <div {...nodeProps(node, ctx, 'site-stack')}>
-          <Children nodes={node.children} ctx={ctx} />
+          {node.motion?.ticker === true ? <Ticker nodes={node.children} ctx={ctx} /> : <Children nodes={node.children} ctx={ctx} />}
         </div>
       );
     case 'grid':
@@ -247,7 +263,7 @@ export function Element({ node, ctx }: { node: SiteElement; ctx: Ctx }): ReactNo
         const Tag = `h${String(node.level)}` as 'h1';
         return (
           <Tag {...nodeProps(node, ctx, `site-heading site-h${String(node.level)}`)}>
-            <Words id={node.text} ctx={ctx} />
+            {node.motion?.appear === 'words' ? <ByWord id={node.text} ctx={ctx} /> : <Words id={node.text} ctx={ctx} />}
           </Tag>
         );
       }

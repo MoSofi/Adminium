@@ -52,6 +52,10 @@ export function motionClasses(motion: SiteMotion | undefined): string[] {
   if (motion.hover !== undefined) out.push(`m-hover-${motion.hover}`);
   if (motion.press !== undefined) out.push(`m-press-${motion.press}`);
   if (motion.transition !== undefined) out.push(`m-transition-${motion.transition}`);
+  if (motion.idle !== undefined) out.push(`m-idle-${motion.idle}`);
+  if (motion.pointer !== undefined) out.push(`m-pointer-${motion.pointer}`);
+  if (motion.scroll !== undefined) out.push(`m-scroll-${motion.scroll}`);
+  if (motion.ticker === true) out.push('m-ticker');
   return out;
 }
 
@@ -151,11 +155,13 @@ function declarations(key: SiteStyleKey, value: string | number | boolean): stri
     case 'focus':
       return `--site-focus:${FOCUS[v] ?? `var(--site-at-${v}) 50%`}`;
     case 'layer':
+      if (v === 'front') return 'position:absolute;inset:0;width:100%;height:100%;z-index:2;max-width:none;border-radius:0;pointer-events:none;--site-frame:absolute';
       return v === 'behind' ? 'position:absolute;inset:0;width:100%;height:100%;z-index:0;max-width:none;border-radius:0;--site-frame:absolute' : 'position:relative;inset:auto;width:auto;height:auto;--site-frame:relative';
     case 'shade':
       return v === 'none' ? '--site-shade:none;--site-fg:inherit;--site-fg-muted:inherit;--site-border:inherit;color:inherit' : `--site-shade:${SHADE[v]!};--site-fg:#ffffff;--site-fg-muted:#e8e8e8;--site-border:rgb(255 255 255 / 0.45);color:#ffffff`;
     case 'appear':
-      return v === 'none' ? 'animation:none' : `animation-name:site-${v}`;
+      // A headline's words come in one by one, each on its own: the node itself does not move.
+      return v === 'none' ? 'animation:none;--site-word:none' : v === 'words' ? 'animation:none' : `animation-name:site-${v}`;
     default:
       return '';
   }

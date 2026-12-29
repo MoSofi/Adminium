@@ -46,6 +46,25 @@ function Lines({ text }: { text: string }) {
   );
 }
 
+/** A text whose words come in one by one: each in a box of its own, the spaces between them left as text. */
+export function ByWord({ id, ctx }: { id: string; ctx: Ctx }) {
+  const found = resolveWord(ctx.doc, id, ctx.language);
+  if (found === null || typeof found.word !== 'string' || ctx.canvas) return <Words id={id} ctx={ctx} />;
+  return (
+    <>
+      {found.word.split(/(\s+)/).map((part, i) =>
+        part === '' ? null : /^\s+$/.test(part) ? (
+          <Fragment key={i}>{part.includes('\n') ? <br /> : ' '}</Fragment>
+        ) : (
+          <span key={i} className="site-word">
+            {part}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
 /** A word, drawn in the tree's language (marked on the canvas when it fell back). */
 export function Words({ id, ctx }: { id: string | undefined; ctx: Ctx }) {
   if (id === undefined) return null;

@@ -12,7 +12,7 @@ import { SITE_APPEARS, SITE_COLOR_TOKENS, SITE_FOCUSES, SITE_RADII, SITE_RATIOS,
 /** Every value a key takes (a number range for `columns`, booleans for the switches). */
 export const STYLE_VALUES: Readonly<Record<SiteStyleKey, readonly (string | boolean | number)[]>> = {
   // Written first in the stylesheet, so an element's own shape, ground and colour win over them.
-  layer: ['flow', 'behind'],
+  layer: ['flow', 'behind', 'front'],
   shade: SITE_SHADES,
   direction: ['row', 'column'],
   wrap: [true, false],

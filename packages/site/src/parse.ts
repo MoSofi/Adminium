@@ -31,6 +31,11 @@ import {
   SITE_VOCABULARY_VERSION,
   type SiteDocument,
   type SiteTextUse,
+  SITE_APPEARS,
+  SITE_HOVERS,
+  SITE_IDLES,
+  SITE_POINTERS,
+  SITE_SCROLLS,
 } from './document.js';
 import {
   ADD_ON_RE,
@@ -133,11 +138,15 @@ const KIND_KEYS: Record<string, readonly string[]> = {
   part: ['part', 'settings'],
 };
 const MOTION_VALUES: Record<string, readonly unknown[]> = {
-  appear: ['fade', 'slide-up', 'scale-in'],
+  appear: SITE_APPEARS,
   stagger: [true],
-  hover: ['lift', 'tint', 'grow'],
+  hover: SITE_HOVERS,
   press: ['shrink'],
   transition: ['colour', 'size'],
+  idle: SITE_IDLES,
+  pointer: SITE_POINTERS,
+  scroll: SITE_SCROLLS,
+  ticker: [true],
 };
 const NAME_MAX = 60;
 
@@ -294,7 +303,7 @@ function link(w: Walk, path: Path, value: unknown, inData: boolean): void {
 
 function motion(w: Walk, path: Path, value: unknown): void {
   if (!isRecord(value)) {
-    problem(w, path, 'motion', 'a motion is { appear?, stagger?, hover?, press?, transition? }');
+    problem(w, path, 'motion', `a motion is { ${Object.keys(MOTION_VALUES).join('?, ')}? }`);
     return;
   }
   for (const [key, v] of Object.entries(value)) {
