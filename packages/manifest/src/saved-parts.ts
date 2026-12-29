@@ -542,7 +542,7 @@ export function recordByWarnings(m: { payments?: SavedPayments | undefined; role
  */
 export function refundedTwiceWarnings(m: { payments?: SavedPayments | undefined }): ReferenceIssue[] {
   return (m.payments?.payables ?? []).flatMap((entry, p) =>
-    entry.refunds?.model === 'rows' && entry.payments.kind === 'table' && entry.payments.refunded !== undefined
+    !('shape' in entry) && entry.refunds?.model === 'rows' && entry.payments.kind === 'table' && entry.payments.refunded !== undefined
       ? [
           {
             path: ['payments', 'payables', p, 'payments', 'refunded'],
