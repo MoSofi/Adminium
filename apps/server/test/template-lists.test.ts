@@ -84,6 +84,15 @@ for (const [dialect, available] of LEGS) {
       expect(await sizes(madeId(await w.make('owner', 'trips', { name: 'By hand' })))).toEqual([0, 0, 0]);
     });
 
+    it('rows the save brings itself stay, and the plan’s come after them', async () => {
+      const { model } = (await w.get('owner', `/api/v1/connections/${w.connectionId}/schema`)).json() as { model: { relations: { id: string; through: unknown; from: { tableId: string }; to: { tableId: string } }[] } };
+      const own = (ref: string) => model.relations.find((one) => one.through === null && one.from.tableId === w.t(ref) && one.to.tableId === w.t('trips'))!.id;
+      const reply = await w.send('owner', 'POST', `/api/v1/data/${w.connectionId}/${w.t('trips')}`, { values: { name: 'With its own', plan_id: 1, rooms_plan_id: 1 }, children: { [own('trip_days')]: [{ values: { day: 9 } }], [own('trip_rooms')]: [{ values: { title: 'Tent' } }] } });
+      expect(reply.statusCode, reply.body).toBe(201);
+      const trip = madeId(reply);
+      expect([(await of('trip_days', trip)).map((row) => num(row['day'])), (await of('trip_parts', trip)).length, (await of('trip_rooms', trip)).map((row) => row['title'])]).toEqual([[9, 1, 2, 3], 2, ['Tent', 'Double']]);
+    });
+
     it('writes nothing at all when a row of one list is refused, or a list, or all together, is too long', async () => {
       const before = await whole();
       expect(said(await w.make('owner', 'trips', { name: 'Refused', plan_id: 2, rooms_plan_id: 2 }))).toBe('422 VALIDATION_FAILED');
