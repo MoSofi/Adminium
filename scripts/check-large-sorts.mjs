@@ -45,6 +45,7 @@ const SMALL = {
   adminium_membership_settings: ['mapping'],
   adminium_notification_prefs: ['channels'],
   adminium_notifications: ['entity'],
+  adminium_original_dues: ['entity'],
   adminium_outside_parts: ['figures'],
   adminium_payable_profiles: ['mapping'],
   adminium_payment_attempts: ['paidWith', 'problem'],
