@@ -182,8 +182,8 @@ export type Drafted =
       shown?: unknown;
     }
   | { ok: false; why: 'stuck'; code: AppStuck; part?: string | null; ref?: string | null; about: SendAbout; parts: readonly OutsidePart[]; rows?: readonly NamedRow[]; shown?: unknown }
-  /** Its rows are not there any more, or no longer something to send. */
-  | { ok: false; why: 'gone' }
+  /** Its rows are not there any more, or no longer something to send. `elsewhere`: what it held stands in another send, so that a yes to it is nobody's to look at again. */
+  | { ok: false; why: 'gone'; elsewhere?: true }
   /** The owner's switch for it is off: it waits, and a new one is not written down. */
   | { ok: false; why: 'off' }
   /** The app's database did not answer. */
@@ -613,7 +613,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     const { kind, channel, token } = run;
     const settle = (move: OutsideMove) => repo.settle(send.id, token, 'looking', move, now());
     if (!drafted.ok) {
-      if (drafted.why === 'gone') await settle(send.approvedBy === null ? { to: 'left-out', code: 'gone' } : { to: 'needs-you', code: 'changed-since' });
+      if (drafted.why === 'gone') await settle(send.approvedBy === null || drafted.elsewhere === true ? { to: 'left-out', code: 'gone' } : { to: 'needs-you', code: 'changed-since' });
       else if (drafted.why === 'stuck') await settle({ to: 'needs-you', ...stuckOf(drafted) });
       else if (drafted.why === 'off') await settle({ to: 'prepared' });
       else {

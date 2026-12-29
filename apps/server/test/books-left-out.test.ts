@@ -180,6 +180,13 @@ for (const [dialect, available] of LEGS) {
       const [whole] = (await entries(6)) as [OutsideSend];
       expect([whole.state, await shop.booked(whole)]).toEqual(['sent', { 'sales.1900': [2000, 380], 'sales.700': [2000, 140], 'm.cash': 3330, 'm.card': 1190 }]);
       expect([(await change(6)).state, (await change(6)).code]).toEqual(['left-out', 'gone']);
+      // The yes to the change came in the same moment: it is told of nothing, for nothing of it is missing.
+      const { id } = await change(6);
+      await shop.s.meta.db.updateTable('adminium_outside_sends').set({ state: 'approved', code: null, approvedBy: shop.s.ids['owner']!, approvedAt: Date.now(), nextAt: 0 }).where('id', '=', id).execute();
+      await night(16);
+      expect([(await change(6)).state, (await change(6)).code]).toEqual(['left-out', 'gone']);
+      expect((await entries(6)).map((one) => one.state)).toEqual(['sent', 'left-out']);
+      expect((await proof()).differ.filter((one) => one.label.startsWith('T6'))).toEqual([]);
     });
 
     it('leaves a change of the split alone to the person who entered an order by hand', async () => {

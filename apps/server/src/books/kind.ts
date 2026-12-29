@@ -232,7 +232,10 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       const rule = rules.get(deps.sources.ruleOf(what));
       if (rule === undefined || rule.gear === 'off') return { ok: false, why: 'off' };
       const answer = await deps.sources.document(channel, { kind: what.kind, source: what.source, asDay: what.asDay, id: what.id }, answers);
-      if (!answer.ok && answer.why !== 'failed') return answer;
+      if (!answer.ok && answer.why !== 'failed') {
+        // The change of a day that was left out: the day itself was put back and has it, or the rows are as they were.
+        return answer.why === 'gone' && deps.sources.asks?.(what) === true ? { ok: false, why: 'gone', elsewhere: true } : answer;
+      }
       const { document } = answer;
       const { number, day, due, currency, decimals, party, net, tax, total, parts } = document;
       const about = { number, day, currency, total, tax: what.kind === 'payment' || what.kind === 'refund' ? null : tax };
