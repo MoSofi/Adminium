@@ -3,7 +3,7 @@
  * The data kit's form parts that are new: a field for a decimal quantity or
  * a price, a single on/off chip, and the labelled field under the kit's name.
  */
-import { useId, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useId, type ReactElement, type ReactNode } from 'react';
 import { FormField, Input as UiInput, cn } from '@adminium/ui';
 
 export interface FieldProps {
@@ -72,6 +72,16 @@ export interface NumberInputProps {
   onBlur?: () => void;
 }
 
+/** A field with its unit beside it. What the form field gives its child (the id its label names, its caption, its error) is the field's, not the box's around both. */
+function WithUnit({ unit, children, ...given }: { unit: ReactNode; children: ReactElement<Record<string, unknown>> }): ReactNode {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {cloneElement(children, { ...given, ...children.props })}
+      <span className="shrink-0 text-body-sm text-fg-muted">{unit}</span>
+    </span>
+  );
+}
+
 /** A decimal figure, end-aligned in the mono face, with its unit beside it. */
 export function NumberInput({ value, onChange, decimals, whole, negative, unit, label, hint, error, required, disabled, placeholder, id, onBlur, ...aria }: NumberInputProps): ReactNode {
   const generated = useId();
@@ -102,19 +112,11 @@ export function NumberInput({ value, onChange, decimals, whole, negative, unit, 
       {...aria}
     />
   );
-  const withUnit =
-    unit === undefined ? (
-      control
-    ) : (
-      <span className="flex min-w-0 items-center gap-2">
-        {control}
-        <span className="shrink-0 text-body-sm text-fg-muted">{unit}</span>
-      </span>
-    );
+  const withUnit = unit === undefined ? control : <WithUnit unit={unit}>{control}</WithUnit>;
   if (label === undefined) return withUnit;
   return (
     <FormField label={label} helper={hint} error={error} controlId={controlId} {...(required === undefined ? {} : { required })}>
-      {unit === undefined ? control : <span className="flex min-w-0 items-center gap-2">{control}<span className="shrink-0 text-body-sm text-fg-muted">{unit}</span></span>}
+      {withUnit}
     </FormField>
   );
 }

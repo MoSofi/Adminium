@@ -105,4 +105,22 @@ describe('the number field', () => {
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('Too much')).toBeTruthy();
   });
+
+  it('is named by its label, described and marked wrong with a unit beside it too', async () => {
+    const user = userEvent.setup();
+    const { container, rerender } = render(<Held seen={[]} decimals={3} unit="kg" label="Quantity" hint="As weighed" required />);
+    const field = screen.getByLabelText(/Quantity/);
+    expect(field.tagName).toBe('INPUT');
+    expect(container.querySelectorAll(`[id="${field.id}"]`)).toHaveLength(1);
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)!.textContent).toBe('As weighed');
+    expect(field.getAttribute('aria-required')).toBe('true');
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+    await user.click(screen.getByText(/Quantity/));
+    expect(document.activeElement).toBe(field);
+    rerender(<Held seen={[]} decimals={3} unit="kg" label="Quantity" error="Too much" />);
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)!.textContent).toBe('Too much');
+    expect(container.querySelectorAll('[aria-invalid], [aria-describedby]')).toHaveLength(1);
+    expect(screen.getByText('kg')).toBeTruthy();
+  });
 });
