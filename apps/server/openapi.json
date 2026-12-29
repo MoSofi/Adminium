@@ -172194,6 +172194,9 @@
                                       "look": {
                                         "type": "boolean"
                                       },
+                                      "unanswered": {
+                                        "type": "boolean"
+                                      },
                                       "byHand": {
                                         "type": "string"
                                       },
