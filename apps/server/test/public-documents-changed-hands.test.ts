@@ -390,6 +390,8 @@ describe.each(LEGS)("a guest's document once the office corrected their address,
   beforeAll(async () => {
     if (!reachable) return;
     const made = manifest();
+    const invoiced = (made['requiredSchema'] as { tables: { ref: string; columns: Values[] }[] }).tables.find((table) => table.ref === 'invoices')!;
+    invoiced.columns = invoiced.columns.map((column) => (column['ref'] === 'client_id' ? { ...column, nullable: true } : column));
     // The bill names whoever ordered by what they typed.
     (made['documents'] as { kind: string; mapping: Values }[]).find((one) => one.kind === 'invoice')!.mapping['clientName'] = { column: 'link_email' };
     h = await installStudio(dialect, made);
