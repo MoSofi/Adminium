@@ -473,7 +473,8 @@ describe.each(LEGS)('refunds — %s', (dialect, available) => {
   it.runIf(available)('keeps a refund the provider made when writing it to the record fails, and writes it once the database is back', async () => {
     const invoice = await sentInvoice('90.00');
     const attemptId = await paid(invoiceRef(invoice), 'INV', '90.00');
-    const times = { left: 1 };
+    // Away for the look at the app's own limit, which then stops nothing, and for the record.
+    const times = { left: 2 };
     const queued: Record<string, unknown>[] = [];
     const away: RefundDeps = { ...deps, writes: failingWrites(times), enqueue: async (job) => void queued.push(job.payload) };
     const asked = await requestRefund(away, { attemptId, amount: '30.00', reason: 'other', note: null, key: key(), requestedBy: null });
