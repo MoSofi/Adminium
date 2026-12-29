@@ -16,7 +16,9 @@
 import { auditRepo, documentProfilesRepo, documentsRepo, type DocumentProfile, type DocumentRow } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createDocumentHolders } from '../src/documents/holders.js';
 import { renderDocument } from '../src/documents/render.js';
+import { compileScope } from '../src/public-api/scope.js';
 import { installStudio, studioManifest, type StudioHarness } from './app-documents.helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 
@@ -201,8 +203,42 @@ describe.each(LEGS)('a document of a row that changed hands, on %s', (dialect, r
     const his = await draw(15, 'invoice', true);
     expect(his.id).not.toBe(hers.id);
     expect(await finds('link-ben', his, 15)).toEqual(SHOWN);
+    // A new link for another address is another reader's, though the row still names Ben.
+    await set('invoices', 15, { link_token: 'AAAABBBBCCCCDDD3', link_email: 'cat@x.test' });
+    await openLink('link-cat', 'AAAABBBBCCCCDDD3', '198.51.100.22');
+    expect(await finds('link-cat', his, 15)).toEqual(HIDDEN);
+    // The same link with its address corrected, and a new code for the same address, are his still.
+    await set('invoices', 15, { link_token: 'AAAABBBBCCCCDDD2', link_email: 'ben@y.test' });
+    expect(await finds('link-ben', his, 15)).toEqual(SHOWN);
+    await set('invoices', 15, { link_token: 'AAAABBBBCCCCDDD4', link_email: 'ben@x.test' });
+    await openLink('link-ben', 'AAAABBBBCCCCDDD4', '198.51.100.23');
+    expect(await finds('link-ben', his, 15)).toEqual(SHOWN);
     // Neither the address nor the code is kept as it is.
     expect(JSON.stringify((await documentsRepo(h.meta).findById(his.id))!.claim)).not.toMatch(/ben@x\.test|AAAABBBBCCCCDDD2/);
+  });
+
+  it.skipIf(!reachable)('of a row that names its person by an address: theirs however the row writes it, where the database finds it for them', async () => {
+    const scope = compileScope({
+      version: 1,
+      side: 'customer',
+      timezone: 'UTC',
+      claim: { strategy: 'lookup', ref: 'clients', match: ['email'] },
+      resources: [
+        { ref: 'clients', table: h.realId('clients')!, actions: ['read'], expose: ['id'], claim: { column: 'email' } },
+        { ref: 'invoices', table: h.realId('invoices')!, actions: ['read'], expose: ['id'], claim: { column: 'link_email', ref: 'clients' } },
+      ],
+    } as never);
+    const holders = createDocumentHolders({ meta: h.meta, manager: h.manager, resolver: { resolveId: async () => ({ connectionId: h.connectionId, scope }) } as never });
+    await put(17, { link_email: 'Ann@X.test' });
+    const profile = profiles.find((p) => p.kind === 'invoice')!;
+    const outcome = await renderDocument({ ...h.pipeline, holders }, { profileId: profile.id, pk: { id: 17 }, actorKind: 'user' });
+    if (outcome.status !== 'rendered') throw new Error('not drawn');
+    const shownTo = async (holder: string) => await holders.drawnFor({ scope, resource: scope.byRef.get('invoices')!, holder, profile, document: outcome.document });
+    const found = await h.rows(`select id from ${t('invoices')} where id = 17 and link_email = 'ann@x.test'`);
+    expect(found).toHaveLength(dialect === 'mysql' ? 1 : 0);
+    expect([await shownTo('Ann@X.test'), await shownTo('ann@x.test'), await shownTo('ben@x.test')]).toEqual([true, dialect === 'mysql', false]);
+    // The address is that person's key here, and no more readable for it.
+    expect(JSON.stringify(outcome.document.claim)).not.toMatch(/ann@x\.test/i);
   });
 
   it.skipIf(!reachable)('one read while the row changed hands is nobody’s', async () => {

@@ -29,9 +29,12 @@
  * ─── A ROW'S OWN LINK ──────────────────────────────────────────────────────
  *
  * Opened by a code in the row, it names no person. Whose the row was is then
- * what the row says beside it: the addresses the link may be emailed to, and
- * the person another reading finds on the same row. An address and a code are
- * kept only as a hash, salted for each document.
+ * what the row says beside it: the person another reading finds on the same
+ * row, and the addresses the link may be emailed to. A new code for another
+ * address is another reader's link, whoever the row names.
+ *
+ * Every person, address and code is kept only as a hash, salted for each
+ * document: a person's own column may well be their address.
  *
  * ─── DOCUMENTS FROM BEFORE THIS WAS WRITTEN DOWN ───────────────────────────
  *
@@ -101,6 +104,9 @@ type Said = { person: string } | { code: string; addresses: Readonly<Record<stri
 
 const text = (value: unknown): string => (value === null || value === undefined ? '' : value instanceof Uint8Array ? Buffer.from(value).toString('hex') : value instanceof Date ? value.toISOString() : String(value));
 const plain = (value: unknown): string => (Array.isArray(value) ? value.map(text).join(' ') : text(value)).replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** A text as MySQL's usual collations compare it. */
+const folded = (value: string): string => value.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().trimEnd();
 
 /** How soon after a drawing began a change may have been made before its row was read: which came first, nobody can say. */
 const READ_MS = 2_000;
@@ -312,26 +318,36 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
     return rows.map((row) => saidBy(reading, row, people)).filter((said): said is Said => said !== null);
   }
 
+  /**
+   * Whether a row's person is the one asked about, as its database compares
+   * them: MySQL finds a row by its text whatever its case and accents.
+   */
+  const isPerson = (dialect: Dialect, value: string, holder: string): boolean => value === holder || (dialect === 'mysql' && folded(value) === folded(holder));
+
   const hashed = (salt: string, value: string): string => createHash('sha256').update(`${salt}\u0000${value}`).digest('hex').slice(0, 32);
 
-  /** One saying as a document keeps it: a person's key as it is, everything beside a link's code as a hash. */
+  /** One saying as a document keeps it: nothing of it but as a hash. */
   function kept(said: Said, salt: string): string {
-    if ('person' in said) return said.person;
-    const named = (values: Readonly<Record<string, string>>, seal: boolean): Record<string, string> =>
-      Object.fromEntries(Object.keys(values).sort().map((column) => [column, values[column] === '' ? '' : seal ? hashed(salt, values[column]!) : values[column]!]));
-    return JSON.stringify({ code: hashed(salt, said.code), addresses: named(said.addresses, true), people: named(said.people, false) });
+    if ('person' in said) return hashed(salt, said.person);
+    const named = (values: Readonly<Record<string, string>>): Record<string, string> =>
+      Object.fromEntries(Object.keys(values).sort().map((column) => [column, values[column] === '' ? '' : hashed(salt, values[column]!)]));
+    return JSON.stringify({ code: hashed(salt, said.code), addresses: named(said.addresses), people: named(said.people) });
   }
 
   /**
    * Whether what a document keeps of its row's own link still holds: the
    * people named beside the code are the row's now; with none named, its
-   * addresses are; with neither, the code itself is the same.
+   * addresses are; with neither, the code itself is the same. Another code
+   * for another address was given to somebody else, whoever the row names.
    */
   function sameLink(then: string, now: string): boolean {
     const [was, is] = [JSON.parse(then), JSON.parse(now)] as [Extract<Said, { code: string }>, Extract<Said, { code: string }>];
+    const same = (part: 'people' | 'addresses', values: readonly [string, string][]): boolean => values.every(([column, value]) => (is[part][column] ?? '') === value);
+    const filled = (part: 'people' | 'addresses') => Object.entries(was[part]).filter(([, value]) => value !== '');
+    if (was.code !== is.code && !same('addresses', Object.entries(was.addresses))) return false;
     for (const part of ['people', 'addresses'] as const) {
-      const named = Object.entries(was[part]).filter(([, value]) => value !== '');
-      if (named.length > 0) return named.every(([column, value]) => (is[part][column] ?? '') === value);
+      const named = filled(part);
+      if (named.length > 0) return same(part, named);
     }
     return was.code === is.code;
   }
@@ -402,7 +418,7 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
   }
 
   /** What a document prints of the person it is for, against what they are called now. */
-  async function printed(source: Source, profile: DocumentProfile, document: DocumentRow, reading: Reading, row: Row): Promise<{ says: 'same' | 'other' | 'nothing'; from: { table: ResolvedTable; row: Row }[] }> {
+  async function printed(source: Source, profile: DocumentProfile, document: DocumentRow, reading: Reading, row: Row): Promise<{ says: 'same' | 'other' | 'nothing'; readdressed: boolean; from: { table: ResolvedTable; row: Row }[] }> {
     const base = reading.rungs[0]!.table;
     const last = reading.rungs.at(-1)!.table;
     const people = 'person' in reading.end ? reading.end.people : null;
@@ -422,13 +438,14 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
       for (const { slot, column } of slots) if (now !== undefined && plain(fields[slot]) === plain(now[column])) same += 1; else other += 1;
     };
     if (here.length > 0) compare(base, row, here);
+    const readdressed = here.some(({ slot, column }) => own.has(column) && plain(fields[slot]) !== plain(row[column]));
     for (const [ref, slots] of linked) {
       const target = source.view.model.relations.find((relation) => relation.through === null && relation.from.tableId === base.id && relation.from.columns.length === 1 && relation.from.columns[0] === ref && relation.to.columns.length === 1)?.to;
       if (target === undefined || target.tableId !== people || row[ref] === null || row[ref] === undefined) continue;
       const table = source.view.table(target.tableId);
       compare(table, (await rowsBy(source, table, [[target.columns[0]!, row[ref]]], slots.map((slot) => slot.column), null))[0], slots);
     }
-    return { says: other > 0 ? 'other' : same > 0 ? 'same' : 'nothing', from };
+    return { says: other > 0 ? 'other' : same > 0 ? 'same' : 'nothing', readdressed, from };
   }
 
   /** The question, answered for a document that keeps no word of whom it was for, on this reading of a row it shows now. */
@@ -473,8 +490,8 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
     if ('person' in end) {
       // Anyone's; or a person's own row, which is theirs for as long as there is one.
       if (end.person === null || (reading.rungs.length === 1 && last.primaryKey.includes(end.person))) return true;
-      if (holder === null || text(row[end.person]) !== holder) return false;
-      if (text(stood(changes, row, end.person).value) !== holder) return false;
+      if (holder === null || !isPerson(source.dialect, text(row[end.person]), holder)) return false;
+      if (!isPerson(source.dialect, text(stood(changes, row, end.person).value), holder)) return false;
       if (last.columns.get(end.person)?.masked === true) known = false;
     } else {
       const people = [...(named.get(last.id) ?? [])];
@@ -490,6 +507,8 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
     if (print.says === 'same') return true;
     if (!known) return false;
     if (print.says === 'nothing') return true;
+    // The address its own link goes to is another now; whether its code is too, the log does not say.
+    if (print.readdressed) return false;
     // It prints them otherwise than they are called now: theirs still, if their details were changed since — and the log says so.
     for (const { table, row: person } of print.from) {
       const theirs = person === first ? changesHere : await changesOf(profile.connectionId, table, person, since);
@@ -512,7 +531,19 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
     return true;
   }
 
-  const keeps = (then: readonly string[], said: Said, salt: string): boolean => ('person' in said ? then.includes(said.person) : then.some((one) => sameLink(one, kept(said, salt))));
+  const keeps = (then: readonly string[], said: Said, salt: string): boolean => ('person' in said ? then.includes(kept(said, salt)) : then.some((one) => sameLink(one, kept(said, salt))));
+
+  /**
+   * Whether this person is among those a document was drawn for. The row may
+   * write them otherwise than they are asked about, where its database takes
+   * the two for one: then the row's own writing is what the document kept.
+   */
+  async function isAmong(then: readonly string[], salt: string, holder: string, connectionId: string, whose: (source: Source) => Promise<readonly Said[]>): Promise<boolean> {
+    if (then.includes(hashed(salt, holder))) return true;
+    const source = then.length === 0 ? null : await sourceOf(connectionId);
+    if (source?.dialect !== 'mysql') return false;
+    return (await whose(source)).some((said) => 'person' in said && isPerson(source.dialect, said.person, holder) && then.includes(hashed(salt, said.person)));
+  }
 
   /**
    * THE QUESTION, for a row this resource shows this session now: was the
@@ -529,7 +560,7 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
     if ('person' in reading.end) {
       const holder = reading.end.person === null ? ANYONE : text(input.holder);
       if (holder === '') return false;
-      if (then !== undefined) return then.includes(holder);
+      if (then !== undefined) return await isAmong(then, holders!.salt, holder, profile.connectionId, async (source) => await sayings(source, reading, document.entity!.pk, new Map(), new Date()));
       return await drawnForThen(profile, document, reading, document.entity.pk, holder, new Map());
     }
     const { people } = await readingsOn(profile, view!);
@@ -556,7 +587,7 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
       if (whose.length === 0) continue;
       somebodys = true;
       const then = document.claim?.holders?.by[reading.key];
-      if (then !== undefined ? then.includes(holder) : await drawnForThen(profile, document, reading, document.entity.pk, holder, people)) return true;
+      if (then !== undefined ? await isAmong(then, document.claim!.holders!.salt, holder, profile.connectionId, async () => whose) : await drawnForThen(profile, document, reading, document.entity.pk, holder, people)) return true;
     }
     return !somebodys;
   }

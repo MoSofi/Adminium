@@ -102,9 +102,9 @@ export interface DocumentClaim {
 
 /**
  * Whom a document's row belonged to when it was drawn, under each reading of
- * it (`documents/holders.ts` in the server names them): the keys of the people
- * it was theirs, and none where that reading did not show the row — a draft.
- * What stands beside a link's code is kept as a hash with `salt`.
+ * it (`documents/holders.ts` in the server names them): the people it was
+ * theirs, each as a hash with `salt`, and none where that reading did not show
+ * the row — a draft.
  */
 export interface DocumentHolders {
   salt: string;
