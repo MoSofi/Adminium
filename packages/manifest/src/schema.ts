@@ -95,7 +95,7 @@ import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsen
 import { shippingIssues, shippingSchema } from './shipping.js';
 import { pointsIssues, pointsSchema } from './points.js';
 import { LEGAL_EDIT_GRANT, LEGAL_VERSION_ID_LENGTH, LEGAL_VERSION_WRITTEN_ALONE, legalIssues, legalSchema, legalVersionColumns, legalVersionEntryIssues, legalVersionRuleSchema } from './legal.js';
-import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
+import { fromTemplateIssues, fromTemplateWordSchema, type FromTemplateWord } from './from-template.js';
 import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
 import { recordClassIssues, recordClassesSchema, type RecordClassDocument } from './record-classes.js';
 import { issueIssues, issuesSchema, type Issue } from './issues.js';
@@ -1494,7 +1494,7 @@ export const requiredTableSchema = z
     /** What the law protects most: one narrow, logged read, in nothing that is made from rows, and deleted for good (see `special.ts`). */
     special: specialSchema.optional(),
     /** A row made with a template gets the template's tasks as its own rows, in the same write (see `from-template.ts`). */
-    fromTemplate: fromTemplateSchema.optional(),
+    fromTemplate: fromTemplateWordSchema.optional(),
     /** Each morning its holders are told how many rows run out within `days`, and the first date: a read-logged table only (see `expiry-notice.ts`). */
     expiryNotice: expiryNoticeSchema.optional(),
     /** An add-on's table: the most an app's role may be given of it (see `app-grants.ts`). */
@@ -4472,7 +4472,7 @@ export interface RequiredTableShape {
   history?: 'named' | undefined;
   readLog?: { subject: string } | undefined;
   special?: Special | undefined;
-  fromTemplate?: FromTemplate | undefined;
+  fromTemplate?: FromTemplateWord | undefined;
   expiryNotice?: ExpiryNotice | undefined;
   module?: string | undefined;
   /** Sets of columns unique together. */

@@ -554,6 +554,11 @@ export interface TableFromTemplateRule {
   copy: string[];
 }
 
+/** `table.fromTemplate` with several lists: each as the one is, given in this order. */
+export interface TableFromTemplateLists {
+  lists: TableFromTemplateRule[];
+}
+
 /**
  * `table.expiryNotice`: each morning the holders of this read-logged table are
  * told how many rows' `column` falls within `days` of today, and the first date.
@@ -959,7 +964,7 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   /** A forms add-on's forms or answers table (`table.formsPart`): a quiz among them is reached through an app's rows. */
   formsPart?: TableFormsPartRule;
   /** A row made from a template gets the template's tasks as its own rows (`table.fromTemplate`). */
-  fromTemplate?: TableFromTemplateRule;
+  fromTemplate?: TableFromTemplateRule | TableFromTemplateLists;
   /** Its holders are told each morning how many rows run out soon (`table.expiryNotice`). */
   expiryNotice?: TableExpiryNoticeRule;
   /**
@@ -1934,7 +1939,7 @@ export function applyOverrides(
         break;
       }
       case 'table.fromTemplate': {
-        if (table !== undefined) table.fromTemplate = value as unknown as TableFromTemplateRule;
+        if (table !== undefined) table.fromTemplate = value as unknown as TableFromTemplateRule | TableFromTemplateLists;
         break;
       }
       case 'table.states': {

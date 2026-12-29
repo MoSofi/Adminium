@@ -11,6 +11,7 @@
  * with the document; a rule that tells people by name waits for an answer.
  * On every engine the machine runs.
  */
+import { MANIFEST_AUTOMATIONS_MAX } from '@adminium/manifest';
 import { automationsRepo, documentProfilesRepo, emailTemplatesRepo, permissionsRepo, rolesRepo, usersRepo, type AutomationGraph, type AutomationTrigger } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -152,6 +153,17 @@ for (const [dialect, available] of ENGINES) {
         ['webhook', 'ping-the-shop', 'w.headerValue'],
         ['webhook', 'ping-the-shop', 'w.url'],
       ]);
+    });
+
+    it('carries as many rules as an app may bring, and says which it left out', async () => {
+      source = await sourceDatabase(dialect);
+      const at = { connectionId: source.h.connectionId, table: source.tableId('orders') };
+      for (let n = 1; n <= MANIFEST_AUTOMATIONS_MAX + 2; n += 1) {
+        await automationsRepo(source.h.meta).create({ connectionId: at.connectionId, name: `Rule ${String(n)}`, enabled: true, trigger: { kind: 'record', event: 'created', watch: false, ...at } as AutomationTrigger, graph: { version: 1, nodes: [trigger, node('u', 'action', { action: { kind: 'record.update', values: { status: 'late' } } })] } as unknown as AutomationGraph });
+      }
+      const { manifest, check } = await save(source);
+      expect((manifest as unknown as Doc)['automations']).toHaveLength(MANIFEST_AUTOMATIONS_MAX);
+      expect(check.filter((item) => item.code === 'RULES_TOO_MANY')).toHaveLength(2);
     });
 
     it('leaves out a rule on a table that does not travel, and one an installed app shipped', async () => {

@@ -1111,6 +1111,9 @@ export const storedAdjust = z
 export type StoredAdjust = z.infer<typeof storedAdjust>;
 export type StoredCheck = z.infer<typeof storedCheck>;
 
+/** One list of a row made from a template, as it is stored: its two tables by their ids. */
+const storedTemplateList = z.object({ column: z.string().min(1).max(128), tasks: z.string().min(1).max(300), children: z.string().min(1).max(300), copy: z.array(z.string().min(1).max(128)).min(1).max(16) }).strict();
+
 /**
  * One way a person belongs to a row, as it is stored: the manifest's shape
  * (`@adminium/manifest` `belongsWaySchema`) with every table a real table's
@@ -2211,10 +2214,10 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       })
       .strict(),
   }),
-  /* A row made with `column` filled gets one `children` row per `tasks` row of that template, with the `copy` columns: tables by their ids. */
+  /* A row made with `column` filled gets one `children` row per `tasks` row of that template, with the `copy` columns: tables by their ids. Several lists are `{lists}`; one stays the object it always was. */
   z.object({
     op: z.literal('table.fromTemplate'),
-    value: z.object({ column: z.string().min(1).max(128), tasks: z.string().min(1).max(300), children: z.string().min(1).max(300), copy: z.array(z.string().min(1).max(128)).min(1).max(16) }).strict(),
+    value: z.union([storedTemplateList, z.object({ lists: z.array(storedTemplateList).min(2).max(4) }).strict()]),
   }),
   /* Each morning the holders of a read-logged table are told how many rows' `column` falls within `days`, and the first date. */
   z.object({ op: z.literal('table.expiryNotice'), value: z.object({ column: z.string().min(1).max(128), days: z.number().int().min(1).max(366) }).strict() }),

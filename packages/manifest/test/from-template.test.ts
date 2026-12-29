@@ -6,14 +6,14 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { FROM_TEMPLATE_MAX, LEAVE_MIN, WORD_FLOORS, fromTemplateIssues, installFloorWords, validateManifest } from '../src/index.js';
+import { FROM_TEMPLATE_MAX, FROM_TEMPLATE_TOTAL_MAX, LEAVE_MIN, TEMPLATE_LISTS_FLOOR, WORD_FLOORS, fromTemplateIssues, installFloorWords, validateManifest } from '../src/index.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
 type Doc = Record<string, unknown>;
 
 const RULE = { column: 'template_id', tasks: 'template_tasks', children: 'tasks', copy: ['title', 'offset'] };
 
-function manifest(rule: Doc | null = RULE, options: { floor?: string; tables?: (tables: Doc[]) => Doc[] } = {}): Doc {
+function manifest(rule: Doc | Doc[] | null = RULE, options: { floor?: string; tables?: (tables: Doc[]) => Doc[] } = {}): Doc {
   const tables: Doc[] = [
     { ref: 'templates', columns: [id, { ref: 'name', type: 'text', maxLength: 80 }] },
     { ref: 'template_tasks', columns: [id, { ref: 'template_id', type: 'fk', references: 'templates' }, { ref: 'title', type: 'text', maxLength: 80 }, { ref: 'offset', type: 'int', default: 0 }] },
@@ -87,5 +87,46 @@ describe('a row made from a template', () => {
 
   it('takes no word it does not know', () => {
     expect(issues(manifest({ ...RULE, max: 5 })).length).toBeGreaterThan(0);
+  });
+});
+
+describe('a row made with several lists', () => {
+  const PICTURE = { ref: 'picture', type: 'text', maxLength: 40, nullable: true, rules: { file: { accept: ['png'], maxBytes: 100_000 } } };
+  const more = (tables: Doc[]): Doc[] => [
+    ...tables,
+    { ref: 'template_rooms', columns: [id, { ref: 'template_id', type: 'fk', references: 'templates' }, { ref: 'title', type: 'text', maxLength: 80 }, PICTURE] },
+    { ref: 'rooms', columns: [id, { ref: 'list_id', type: 'fk', references: 'lists' }, { ref: 'title', type: 'text', maxLength: 80 }, PICTURE] },
+  ];
+  const ROOMS = { column: 'template_id', tasks: 'template_rooms', children: 'rooms', copy: ['title'] };
+  const lists = (word: Doc[], floor = TEMPLATE_LISTS_FLOOR) => manifest(word, { floor, tables: more });
+
+  it('takes two to four, each as the one is, from the version that reads them', () => {
+    expect(issues(lists([RULE, ROOMS]))).toEqual([]);
+    expect(installFloorWords(lists([RULE, ROOMS])).map((one) => one.word)).toContain('table.fromTemplate.lists');
+    expect(installFloorWords(manifest()).map((one) => one.word)).not.toContain('table.fromTemplate.lists');
+    expect(WORD_FLOORS['table.fromTemplate.lists']).toBe(TEMPLATE_LISTS_FLOOR);
+    expect(issues(lists([RULE, ROOMS], '0.4.25')).join('\n')).toContain('"table.fromTemplate.lists" is read by Adminium');
+    expect(FROM_TEMPLATE_TOTAL_MAX).toBe(200);
+    // One list has one way to be written, and a fifth no room.
+    for (const wrong of [[], [RULE], [RULE, ROOMS, RULE, ROOMS, RULE]]) expect(issues(lists(wrong)).join('\n')).toContain(at(''));
+  });
+
+  it('may read one table of the template twice, and fills each table of the row once', () => {
+    expect(issues(lists([RULE, { ...ROOMS, tasks: 'template_tasks' }]))).toEqual([]);
+    expect(issues(lists([RULE, ROOMS, { ...RULE, tasks: 'template_rooms', copy: ['title'] }]))).toEqual([expect.stringContaining(`${at('.2.children')}: "tasks" is filled by another list already`)]);
+  });
+
+  it('names the list a fault is in', () => {
+    expect(issues(lists([RULE, { ...ROOMS, copy: ['title', 'name'] }])).join('\n')).toContain(`${at('.1.copy.1')}: "name" is not a column of "template_rooms"`);
+    expect(issues(lists([{ ...RULE, column: 'name' }, ROOMS]))).toEqual([expect.stringContaining(at('.0.column'))]);
+  });
+
+  it('copies no file: it belongs to the template’s row', () => {
+    expect(issues(lists([RULE, { ...ROOMS, copy: ['title', 'picture'] }])).join('\n')).toContain(`${at('.1.copy.1')}: "picture" holds a file`);
+  });
+
+  it('is an app’s word, refused once on an add-on’s table', () => {
+    const tables = (lists([RULE, ROOMS])['requiredSchema'] as { tables: Parameters<typeof fromTemplateIssues>[2] }).tables;
+    expect(fromTemplateIssues(tables[2]!, [RULE, ROOMS], tables, 'add-on', (...rest) => ['requiredSchema', 'tables', 2, ...rest])).toEqual([{ path: ['requiredSchema', 'tables', 2, 'fromTemplate'], message: '"fromTemplate" is not read on an add-on\'s table' }]);
   });
 });

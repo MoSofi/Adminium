@@ -11,14 +11,19 @@
  * of such a row becomes that tree, and a tree's own rows are given theirs, so
  * every door that creates the row gives the same rows.
  *
+ * A rule of several lists gives each in turn, by its own link to a template;
+ * one more row than a list, or all of them together, may give refuses the
+ * whole create before anything is written.
+ *
  * A table without the rule is untouched: nothing here is read for it.
  */
-import { FROM_TEMPLATE_MAX } from '@adminium/manifest';
+import { FROM_TEMPLATE_MAX, FROM_TEMPLATE_TOTAL_MAX } from '@adminium/manifest';
 
-import type { EffectiveModel, TableFromTemplateRule } from '../connections/effective-schema.js';
+import type { EffectiveModel, TableFromTemplateLists, TableFromTemplateRule } from '../connections/effective-schema.js';
 import { ValidationFailedError } from '../errors.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
+import { readDay } from './moments.js';
 import type { WriteTarget } from './write-context.js';
 import type { TreeNode } from './write-tree.js';
 
@@ -38,11 +43,22 @@ function linkOf(target: WriteTarget, from: string, to: string): { column: string
   return found.length === 1 ? { column: found[0]!.from.columns[0]!, key: found[0]!.to.columns[0]! } : null;
 }
 
-/** The table's rule, when it has one. */
-export const fromTemplateOf = (table: ResolvedTable): TableFromTemplateRule | undefined => (table.table as { fromTemplate?: TableFromTemplateRule } | undefined)?.fromTemplate;
+/** The lists a row of this table may be given, in their order; none for a table without the rule. */
+export function fromTemplateOf(table: ResolvedTable): readonly TableFromTemplateRule[] {
+  const rule = (table.table as { fromTemplate?: TableFromTemplateRule | TableFromTemplateLists } | undefined)?.fromTemplate;
+  if (rule === undefined) return [];
+  return 'lists' in rule ? rule.lists : [rule];
+}
 
 /** What is wrong with a stored rule against the live model, or null: the tables it names, and the one link between each pair. */
 export function fromTemplateRuleIssue(value: Record<string, unknown>, table: { id: string; name: string; columns: readonly { name: string }[] }, model: { tables: readonly { id: string }[]; relations: readonly Pick<EffectiveModel['relations'][number], 'through' | 'from' | 'to'>[] }): string | null {
+  if (Array.isArray(value['lists'])) {
+    for (const list of value['lists'] as Record<string, unknown>[]) {
+      const issue = fromTemplateRuleIssue(list, table, model);
+      if (issue !== null) return issue;
+    }
+    return null;
+  }
   const { column, tasks, children } = value as { column: string; tasks: string; children: string };
   if (!table.columns.some((one) => one.name === column)) return `"${table.name}" has no column "${column}".`;
   for (const id of [tasks, children]) if (!model.tables.some((one) => one.id === id)) return `"${id}" is not a table here.`;
@@ -56,17 +72,34 @@ export function fromTemplateRuleIssue(value: Record<string, unknown>, table: { i
 
 /** Whether a row with these values is made from a template. */
 export function namesTemplate(table: ResolvedTable, values: Row): boolean {
-  const rule = fromTemplateOf(table);
-  return rule !== undefined && !blank(values[rule.column]);
+  return fromTemplateOf(table).some((rule) => !blank(values[rule.column]));
+}
+
+/** A value as its driver read it, as a save of the copy sends it: a day as that day (a driver hands one over as this server's midnight), a moment as its instant. */
+function carried(tasks: ResolvedTable, column: string, value: unknown): unknown {
+  if (!(value instanceof Date)) return value;
+  return tasks.columns.get(column)?.logicalType === 'date' ? readDay(value) : value.toISOString();
 }
 
 /**
- * The rows the template named in `values` gives, read on `target.db`; null
- * when the table has no rule or the row names no template.
+ * The rows the templates named in `values` give, list by list, read on
+ * `target.db`; none when the table has no rule or the row names no template.
  */
-export async function templateRowsOf(target: WriteTarget, values: Row): Promise<TemplateRows | null> {
-  const rule = fromTemplateOf(target.table);
-  if (rule === undefined || blank(values[rule.column])) return null;
+export async function templateRowsOf(target: WriteTarget, values: Row): Promise<TemplateRows[]> {
+  const out: TemplateRows[] = [];
+  let total = 0;
+  for (const rule of fromTemplateOf(target.table)) {
+    if (blank(values[rule.column])) continue;
+    const made = await listRowsOf(target, rule, values);
+    total += made.rows.length;
+    if (total > FROM_TEMPLATE_TOTAL_MAX) throw new ValidationFailedError(`Templates give one row ${String(FROM_TEMPLATE_TOTAL_MAX)} rows at most, all lists together.`, { fields: { [rule.column]: { code: 'too-many' } } });
+    out.push(made);
+  }
+  return out;
+}
+
+/** The rows of one list. */
+async function listRowsOf(target: WriteTarget, rule: TableFromTemplateRule, values: Row): Promise<TemplateRows> {
   const broken = (): never => {
     throw new ValidationFailedError('This table\'s template rule names a link that is not here.', { table: target.table.id, reason: 'from-template' });
   };
@@ -91,7 +124,7 @@ export async function templateRowsOf(target: WriteTarget, values: Row): Promise<
     .limit(FROM_TEMPLATE_MAX + 1)
     .execute()) as Row[];
   if (read.length > FROM_TEMPLATE_MAX) throw new ValidationFailedError(`A template gives a row ${String(FROM_TEMPLATE_MAX)} rows at most.`, { fields: { [rule.column]: { code: 'too-many' } } });
-  const rows = read.map((task) => Object.fromEntries(rule.copy.filter((column) => children.columns.has(column)).map((column) => [column, task[column] instanceof Date ? (task[column] as Date).toISOString() : task[column]])));
+  const rows = read.map((task) => Object.fromEntries(rule.copy.filter((column) => children.columns.has(column)).map((column) => [column, carried(tasks, column, task[column])])));
   return { children, via: { column: childLink.column, parentKey: childLink.key }, rows };
 }
 
@@ -115,10 +148,9 @@ export async function withTemplateRows(root: TreeNode): Promise<{ root: TreeNode
     if (!namesTemplate(node.target.table, node.values)) return children === node.children ? node : { ...node, children };
     if (depth >= 2) throw new ValidationFailedError('A row two levels down is made from no template: make it on its own.', { table: node.target.table.id, reason: 'from-template-depth' });
     const made = await templateRowsOf(node.target, node.values);
-    if (made === null) return { ...node, children };
-    const extra = templateNodes({ ...node, children }, made);
-    added += extra.length;
-    return { ...node, children: [...children, ...extra] };
+    for (const list of made) children.push(...templateNodes({ ...node, children }, list));
+    added += made.reduce((sum, list) => sum + list.rows.length, 0);
+    return { ...node, children };
   };
   return { root: await expand(root, 0), added };
 }

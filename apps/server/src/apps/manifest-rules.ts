@@ -76,7 +76,7 @@ import { installedShapes } from '../documents/app-profiles.js';
 import { ownsBlocks } from './owns-blocks.js';
 import { asDeclared } from './never-empty.js';
 import { canonicalJson } from './sample-ledger.js';
-import { FROM_TEMPLATE_TABLE_KEYS, deskValue, leaveValue, mapTableRefs } from './real-refs.js';
+import { deskValue, fromTemplateValue, leaveValue, mapTableRefs } from './real-refs.js';
 import { fromTemplateRuleIssue } from '../crud/from-template.js';
 import { expiryNoticeRuleIssue } from '../privacy/records-expiring.js';
 import { adjustRuleIssue, answersRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, timetableRuleIssue, quizRuleIssue, formsPartRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue, bookRuleIssue } from '../connections/column-rules-validation.js';
@@ -457,7 +457,8 @@ export function tableOpsFor(table: {
     ['table.readLog', table.special !== undefined ? { subject: table.special.subject } : table.readLog === undefined ? undefined : { subject: table.readLog.subject }],
     ['table.special', table.special === undefined ? undefined : specialValue(table.special, table.columns ?? [])],
     // A row made from a template: its two tables are named under `tasks` and `children`, made real with the rest.
-    ['table.fromTemplate', table.fromTemplate],
+    // Several lists are stored as `{lists}`; one stays the object a released app has always written.
+    ['table.fromTemplate', Array.isArray(table.fromTemplate) ? { lists: (table.fromTemplate as readonly object[]).map((list) => ({ ...list })) } : table.fromTemplate],
     // A count of the table told to its holders each morning: names a column of its own table only.
     ['table.expiryNotice', table.expiryNotice === undefined ? undefined : { column: table.expiryNotice.column, days: table.expiryNotice.days }],
     // What a removal takes and keeps: names no table, so nothing to make real.
@@ -526,7 +527,6 @@ export function bookingValue(booking: BookingRule, realId: (ref: string) => stri
 
 /** The properties that hold a table ref in one op's value, beside `table` and a `children` object. */
 function refKeysOf(op: RuleOp): readonly string[] {
-  if (op === 'table.fromTemplate') return FROM_TEMPLATE_TABLE_KEYS;
   return op === 'column.rollup' ? ['from'] : [];
 }
 
@@ -548,6 +548,7 @@ export function realRuleRefs(
   if (NAMING_OPS.has(op) || op === 'column.enumLabels') return { value, missing: [] };
   if (op === 'table.leave') return leaveValue(value, realId);
   if (op === 'table.desk') return deskValue(value, realId);
+  if (op === 'table.fromTemplate') return fromTemplateValue(value, realId);
   // What a button sets is columns and their values, never a table: it is kept out of the mapping (a column may be called "table").
   const written = op === 'table.states' && Array.isArray(value['actions']) ? (value['actions'] as Record<string, unknown>[]).map((action) => action['set']) : [];
   const bare = written.length === 0 ? value : { ...value, actions: (value['actions'] as Record<string, unknown>[]).map(({ set: _set, ...rest }) => rest) };

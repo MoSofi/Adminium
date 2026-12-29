@@ -90,6 +90,14 @@ export function mapTableRefs<T>(value: T, map: Map, opts: { refKeys?: readonly s
 /** The keys of a `fromTemplate` rule that name a table: the template's rows, and the new row's. */
 export const FROM_TEMPLATE_TABLE_KEYS: readonly string[] = ['tasks', 'children'];
 
+/** A `fromTemplate` rule as it is stored, with each list's two tables replaced: one list, or `{lists}`. */
+export function fromTemplateValue(value: Record<string, unknown>, map: (ref: string) => string | undefined): { value: Record<string, unknown>; missing: string[] } {
+  const one = (list: Record<string, unknown>) => mapTableRefs(list, map, { refKeys: FROM_TEMPLATE_TABLE_KEYS });
+  if (!Array.isArray(value['lists'])) return one(value);
+  const lists = (value['lists'] as Record<string, unknown>[]).map(one);
+  return { value: { lists: lists.map((list) => list.value) }, missing: [...new Set(lists.flatMap((list) => list.missing))] };
+}
+
 /**
  * A leave word as it is stored: each of its tables replaced by the real
  * table's id. Its `tables` block is keyed by what each table is for, so it is

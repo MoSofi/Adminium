@@ -17,6 +17,21 @@
  * row of `children` is, by the same write. Each link is the one link that
  * table has to the other, so neither is named.
  *
+ * A row with several lists of its own (a trip: its days, its parts, its
+ * rooms) gives two to four of them, each written as the one is:
+ *
+ * ```json
+ * "fromTemplate": [
+ *   { "column": "plan_id", "tasks": "plan_days",  "children": "trip_days",  "copy": ["day", "title"] },
+ *   { "column": "plan_id", "tasks": "plan_rooms", "children": "trip_rooms", "copy": ["kind", "price"] }
+ * ]
+ * ```
+ *
+ * Each list goes by its own `column`: a list whose link is empty gives
+ * nothing. They are written in the order given, all of them or none. A copy
+ * of one list never links to a copy of another: two that belong together both
+ * copy the number that says so (`day`).
+ *
  * Opt-in: a table without the word is written exactly as before. An app's
  * word only, never an add-on's.
  */
@@ -24,8 +39,12 @@ import { z } from 'zod';
 
 import { refSchema, type ReferenceIssue } from './refs.js';
 
-/** The most rows one template hands over: a longer one refuses the write. */
+/** The most rows one list of a template hands over: a longer one refuses the write. */
 export const FROM_TEMPLATE_MAX = 100;
+/** The most rows all the lists of one new row hand over together. */
+export const FROM_TEMPLATE_TOTAL_MAX = 200;
+/** The most lists one row is given. */
+export const FROM_TEMPLATE_LISTS_MAX = 4;
 
 export const fromTemplateSchema = z
   .object({
@@ -36,18 +55,22 @@ export const fromTemplateSchema = z
   })
   .strict();
 export type FromTemplate = z.infer<typeof fromTemplateSchema>;
+/** The word as a table says it: one list, or two to four of them. */
+export const fromTemplateWordSchema = z.union([fromTemplateSchema, z.array(fromTemplateSchema).min(2).max(FROM_TEMPLATE_LISTS_MAX)]);
+export type FromTemplateWord = z.infer<typeof fromTemplateWordSchema>;
 
 interface TemplateColumn {
   ref: string;
   type?: string | undefined;
   role?: string | undefined;
   references?: string | undefined;
+  rules?: { file?: unknown } | undefined;
 }
 
 interface TemplateTable {
   ref: string;
   columns: readonly TemplateColumn[];
-  fromTemplate?: FromTemplate | undefined;
+  fromTemplate?: FromTemplateWord | undefined;
   leave?: unknown;
 }
 
@@ -58,7 +81,27 @@ export function onlyLink(table: TemplateTable, to: string): string | { count: nu
 }
 
 /** Everything wrong with a table's `fromTemplate`, as the manifest can see it. */
-export function fromTemplateIssues(table: TemplateTable, rule: FromTemplate, tables: readonly TemplateTable[], kind: string, at: (...rest: (string | number)[]) => (string | number)[]): ReferenceIssue[] {
+export function fromTemplateIssues(table: TemplateTable, word: FromTemplateWord, tables: readonly TemplateTable[], kind: string, at: (...rest: (string | number)[]) => (string | number)[]): ReferenceIssue[] {
+  if (!Array.isArray(word)) return listIssues(table, word, tables, kind, at);
+  // Of the whole table, whatever its lists say: told once.
+  if (kind === 'add-on' || table.leave !== undefined) return listIssues(table, word[0]!, tables, kind, at).slice(0, 1);
+  const out: ReferenceIssue[] = [];
+  const given = new Set<string>();
+  word.forEach((rule, n) => {
+    const here = (_word: string | number, ...rest: (string | number)[]) => at('fromTemplate', n, ...rest);
+    out.push(...listIssues(table, rule, tables, kind, here));
+    if (given.has(rule.children)) out.push({ path: here('', 'children'), message: `"${rule.children}" is filled by another list already: each list has a table of its own` });
+    given.add(rule.children);
+    rule.copy.forEach((ref, c) => {
+      const holdsFile = [rule.tasks, rule.children].some((name) => tables.find((one) => one.ref === name)?.columns.find((column) => column.ref === ref)?.rules?.file !== undefined);
+      if (holdsFile) out.push({ path: here('', 'copy', c), message: `"${ref}" holds a file, and a file belongs to one row: read the template's own through the link` });
+    });
+  });
+  return out;
+}
+
+/** Everything wrong with one list of it. */
+function listIssues(table: TemplateTable, rule: FromTemplate, tables: readonly TemplateTable[], kind: string, at: (...rest: (string | number)[]) => (string | number)[]): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
   const here = (...rest: (string | number)[]) => at('fromTemplate', ...rest);
   if (kind === 'add-on') return [{ path: here(), message: '"fromTemplate" is not read on an add-on\'s table' }];

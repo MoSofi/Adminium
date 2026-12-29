@@ -147,6 +147,26 @@ for (const [dialect, available] of ENGINES) {
       expect(valid.ok, JSON.stringify(valid.ok ? [] : valid.issues)).toBe(true);
     });
 
+    it('writes the lists a row takes from a template as the file spells them: one, or several', async () => {
+      const h = await harness(dialect);
+      const linked = (table: string, column: string, to: string) => `CREATE TABLE ${table} (id integer PRIMARY KEY, ${column} integer NOT NULL, title varchar(80), FOREIGN KEY (${column}) REFERENCES ${to} (id))`;
+      await made(h, [
+        'CREATE TABLE plans (id integer PRIMARY KEY, title varchar(80))',
+        linked('plan_days', 'plan_id', 'plans'),
+        linked('plan_rooms', 'plan_id', 'plans'),
+        linked('trips', 'plan_id', 'plans'),
+        linked('trip_days', 'trip_id', 'trips'),
+        linked('trip_rooms', 'trip_id', 'trips'),
+      ]);
+      const list = (tasks: string, children: string) => ({ column: 'plan_id', tasks, children, copy: ['title'] });
+      const stored = async (tasks: string, children: string) => list(await tableId(h, tasks), await tableId(h, children));
+      const saved = async () => (tablesOf(asFile(await convertToApp({ ...(await sourceOf(h, dialect)), adminiumVersion: '0.4.26' }, choicesFor())).manifest).find((table) => table.ref === 'trips') as Doc)['fromTemplate'];
+      await override(h, 'trips', 'table.fromTemplate', { lists: [await stored('plan_days', 'trip_days'), await stored('plan_rooms', 'trip_rooms')] });
+      expect(await saved()).toEqual([list('plan_days', 'trip_days'), list('plan_rooms', 'trip_rooms')]);
+      await override(h, 'trips', 'table.fromTemplate', await stored('plan_days', 'trip_days'));
+      expect(await saved()).toEqual(list('plan_days', 'trip_days'));
+    });
+
     it('plans no change at all installed back onto the database it was saved from, using its tables', async () => {
       const h = await harness(dialect);
       await made(h, shopTables(dialect));

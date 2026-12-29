@@ -38,7 +38,7 @@ import {
 } from '@adminium/manifest';
 import { optionListsRepo, overridesRepo, rolesRepo, type SchemaOverride } from '@adminium/meta';
 
-import { FROM_TEMPLATE_TABLE_KEYS, deskValue, leaveValue, mapTableRefs } from '../real-refs.js';
+import { deskValue, fromTemplateValue, leaveValue, mapTableRefs } from '../real-refs.js';
 import type { SavedTable } from './refs.js';
 import type { ConvertContext, ConvertPart, ManifestPart } from './types.js';
 
@@ -871,7 +871,9 @@ function tableRules(c: Context, saved: SavedTable, out: Writable<RequiredTable>,
         ? leaveValue(raw as Row, (id) => c.ctx.refs.table(id) ?? undefined)
         : op === 'table.desk'
           ? deskValue(raw as Row, (id) => c.ctx.refs.table(id) ?? undefined)
-          : refsBack(c, raw, op === 'table.fromTemplate' ? FROM_TEMPLATE_TABLE_KEYS : []);
+          : op === 'table.fromTemplate'
+            ? fromTemplateBack(raw as Row, (id) => c.ctx.refs.table(id) ?? undefined)
+            : refsBack(c, raw);
     if (mapped.missing.length > 0) {
       drop('it names a table that is not in the app');
       continue;
@@ -883,6 +885,12 @@ function tableRules(c: Context, saved: SavedTable, out: Writable<RequiredTable>,
     }
     (out as Row)[key] = parsed.data;
   }
+}
+
+/** A stored `fromTemplate` as the manifest spells it: one list, or several in a row. */
+function fromTemplateBack(value: Row, map: (id: string) => string | undefined): { value: unknown; missing: string[] } {
+  const back = fromTemplateValue(value, map);
+  return { value: back.value['lists'] ?? back.value, missing: back.missing };
 }
 
 /** Stored ways with a stand-in's roles back from slugs to keys; a role that does not travel puts nobody there, and a rule left with none goes. */

@@ -300,6 +300,8 @@ export const REFUSED_RANGE_FLOOR = '0.4.25';
 export const LEDGER_READS_FLOOR = '0.4.25';
 /** The first Adminium that takes up to sixty-four rules of one app (`automations`). The release round sets the real version here, in this one edit. */
 export const RULES_ROOM_FLOOR = '0.4.26';
+/** The first Adminium that gives a row made from a template several lists at once (`table.fromTemplate` as a list). The release round sets the real version here, in this one edit. */
+export const TEMPLATE_LISTS_FLOOR = '0.4.26';
 
 /** How many reads deep an action's longest chain is: a read is one deeper than the deepest read it takes a key from (raw). */
 function readsDeep(reads: readonly unknown[]): number {
@@ -611,6 +613,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'roles.history',
   'table.readLog',
   'table.fromTemplate',
+  // Several lists from one template (TEMPLATE_LISTS_FLOOR).
+  'table.fromTemplate.lists',
   'table.expiryNotice',
   'belongs.throughPrivate',
   // A listing counted around the day of a moment it holds.
@@ -1689,6 +1693,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'stamp.follows': LEAVE_MIN,
   // A row made from a template gets the template's tasks, in the same write (a joiner's checklist).
   'table.fromTemplate': LEAVE_MIN,
+  'table.fromTemplate.lists': TEMPLATE_LISTS_FLOOR,
   // A read-logged table's holders told each morning how many rows run out soon, and the first date (a confidential document's expiry).
   'table.expiryNotice': LEAVE_MIN,
   'addOn.reviews': '0.3.68',
@@ -2188,6 +2193,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['history'] !== undefined) out.push({ word: 'table.history', path: `${at}.history` });
     if (table['readLog'] !== undefined) out.push({ word: 'table.readLog', path: `${at}.readLog` });
     if (table['fromTemplate'] !== undefined) out.push({ word: 'table.fromTemplate', path: `${at}.fromTemplate` });
+    if (Array.isArray(table['fromTemplate'])) out.push({ word: 'table.fromTemplate.lists', path: `${at}.fromTemplate` });
     if (table['expiryNotice'] !== undefined) out.push({ word: 'table.expiryNotice', path: `${at}.expiryNotice` });
     list(table['belongs']).forEach((way, w) => {
       if (!isDoc(way) || typeof way['column'] !== 'string' || way['person'] === undefined) return;

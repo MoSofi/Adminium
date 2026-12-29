@@ -183,7 +183,7 @@ export { HEALTH_ALONE_MAX, HEALTH_DAYS_MAX, HEALTH_MONTHS_MAX, healthIssues, hea
 export { TIMETABLE_WEEKS_MAX, timetableDecidedColumns, timetableIssues, timetableSchema, type Timetable, type TimetableColumnRule, type TimetableLevel } from './timetable.js';
 export { occupiedColumns, occupiesSchema, type OccupiesRule } from './occupies.js';
 export * from './leave-shape.js';
-export { FROM_TEMPLATE_MAX, fromTemplateIssues, fromTemplateSchema, onlyLink, type FromTemplate } from './from-template.js';
+export { FROM_TEMPLATE_LISTS_MAX, FROM_TEMPLATE_MAX, FROM_TEMPLATE_TOTAL_MAX, fromTemplateIssues, fromTemplateSchema, fromTemplateWordSchema, onlyLink, type FromTemplate, type FromTemplateWord } from './from-template.js';
 export { EXPIRY_NOTICE_DAYS_MAX, RECORDS_EXPIRING_KIND, expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
 /** The pure leave core, kept under one name so its small words (`addDays`, `countDays`) never meet another export. */
 export * as leaveCore from './leave/index.js';
@@ -874,7 +874,7 @@ export {
   type BooksTakings,
   type ShapeBooks,
 } from './books.js';
-export { BOOKS_CARDS_FLOOR, BOOKS_EARLY_FLOOR, BOOKS_FLOOR, BOOKS_RATES_FLOOR, REFUSED_RANGE_FLOOR, RULES_ROOM_FLOOR, LEDGER_READS_FLOOR, PIN_DOORS_FLOOR, ADD_ON_ROWS_FLOOR, STATUS_PAGES_FLOOR, ADD_ON_INSTALL_BLOCKS, ANSWERS_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, EXCHANGE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, HELD_ROWS_FLOOR, POSTING_PEOPLE_FLOOR, MEDIA_LARGE_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, NAMES_SHOWN_FLOOR, OFFLINE_FLOOR, namesOnlyShown, PEOPLE_DATA_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REFUND_PART_FLOOR, REMINDER_MADE_AT_FLOOR, REVIEW_MODERATION_FLOOR, MANY_SUGGESTED_FLOOR, ROW_HISTORY_FLOOR, SAMPLE_AHEAD_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { BOOKS_CARDS_FLOOR, BOOKS_EARLY_FLOOR, BOOKS_FLOOR, BOOKS_RATES_FLOOR, REFUSED_RANGE_FLOOR, RULES_ROOM_FLOOR, TEMPLATE_LISTS_FLOOR, LEDGER_READS_FLOOR, PIN_DOORS_FLOOR, ADD_ON_ROWS_FLOOR, STATUS_PAGES_FLOOR, ADD_ON_INSTALL_BLOCKS, ANSWERS_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, EXCHANGE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, HELD_ROWS_FLOOR, POSTING_PEOPLE_FLOOR, MEDIA_LARGE_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, NAMES_SHOWN_FLOOR, OFFLINE_FLOOR, namesOnlyShown, PEOPLE_DATA_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REFUND_PART_FLOOR, REMINDER_MADE_AT_FLOOR, REVIEW_MODERATION_FLOOR, MANY_SUGGESTED_FLOOR, ROW_HISTORY_FLOOR, SAMPLE_AHEAD_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export { HOLDS_PEOPLE_DELETE, HOLDS_PEOPLE_TABLES_MAX, holdsPeopleIssues, holdsPeopleSchema, isPostedCopy, postedCopyIssues, postedCopyMisfits, postedCopySchema, postedCopyTables, type HoldsPeople, type PostedCopy } from './posted-people.js';
 export { HEARS_MAX, TELLS_MAX, heardColumns, hearingIssues, hearsSchema, tellsSchema, type AnswerSide, type Hears, type Tells } from './answers.js';
 export {

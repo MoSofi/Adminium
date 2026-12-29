@@ -217,7 +217,7 @@ async function runImport(
     const chunk = asked.filter((item) => !unnamed.has(item));
 
     // A row made from a template takes the template's rows in its own write: such a table's lines are written one at a time.
-    if (!judge.fast || fromTemplateOf(table) !== undefined || heard) {
+    if (!judge.fast || fromTemplateOf(table).length > 0 || heard) {
       for (const item of chunk) await writeOne(item);
     } else {
       // THE FAST PATH: no hook wants this write and nothing limits its requester, so the chunk is checked together and goes into one INSERT.
