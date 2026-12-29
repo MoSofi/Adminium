@@ -2071,7 +2071,8 @@ export default {
       "aside": "Seitlich wandern",
       "ticker": "Endlos in einer Zeile vorbeilaufen",
       "layerFront": "Vor dem Rest",
-      "overFirst": "Über dem ersten Abschnitt liegen"
+      "overFirst": "Über dem ersten Abschnitt liegen",
+      "mirror": "In Sprachen von rechts nach links spiegeln"
     },
     "theme": {
       "system": "Die der Besucher",

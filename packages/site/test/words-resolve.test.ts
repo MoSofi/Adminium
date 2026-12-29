@@ -115,6 +115,9 @@ describe('resolve', () => {
     expect(css.indexOf('.sp-columns-1')).toBeGreaterThan(css.indexOf('.s-split-2-3'));
     // A side of the page turns round in a language written from the right.
     expect(css).toContain('var(--site-to-end, 90deg)');
+    // A picture turned over there keeps the part it shows; a frame may turn it back.
+    expect(css).toContain('.site-root .s-mirror-on{--site-turn:-1;--site-at-start:0%;--site-at-end:100%}');
+    expect(css).toContain('.site-root .sp-mirror-off{--site-turn:1;');
     // Words on the darkened picture are light, and a phone takes it all back.
     expect(css).toMatch(/\.s-shade-start\{[^}]*--site-fg:#ffffff[^}]*\}/);
     expect(css).toMatch(/\.sp-shade-none\{--site-shade:none;--site-fg:inherit[^}]*\}/);

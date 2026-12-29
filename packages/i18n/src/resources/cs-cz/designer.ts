@@ -2071,7 +2071,8 @@ export default {
       "aside": "Posouvat se do strany",
       "ticker": "Běžet bez konce v jednom řádku",
       "layerFront": "Před ostatním",
-      "overFirst": "Ležet přes první sekci"
+      "overFirst": "Ležet přes první sekci",
+      "mirror": "Zrcadlit v jazycích psaných zprava"
     },
     "theme": {
       "system": "Písmo návštěvníka",

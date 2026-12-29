@@ -88,6 +88,9 @@ description and its sections), its theme, and its words.
 - **Something can stand before the words.** A picture with `layer: front` lies over its section or
   stack, and clicks go through it. A header section with `layer: front` lies over the first section
   of a page.
+- **A photograph can turn over for Arabic.** Where the words of a section stand on the empty side of
+  its photograph, give the picture `mirror: true`: in a language written from the right it is drawn
+  the other way round, and the words stay readable. Leave it out for a picture with letters in it.
 - **The theme is tokens**: colours as `#rrggbb`, corners, shadows, density and text scale from
   closed lists, and faces from its own list. No value of it is CSS.
 

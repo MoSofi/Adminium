@@ -2071,7 +2071,8 @@ export default {
       "aside": "横向移动",
       "ticker": "排成一行循环滚动",
       "layerFront": "在其余内容之前",
-      "overFirst": "覆盖在第一个区块上"
+      "overFirst": "覆盖在第一个区块上",
+      "mirror": "在从右向左书写的语言中左右翻转"
     },
     "theme": {
       "system": "访客自己的字体",

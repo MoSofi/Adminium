@@ -237,6 +237,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
                 ]}
               />
             </Prop>
+            <Switch label={t('designer:canvas.style.mirror', 'Turn over in languages written from the right')} disabled={dis} on={valueOn(node, frame, 'mirror') === true} onChange={(on) => set('mirror', frame === 'desktop' && !on ? undefined : on)} over={over('mirror')} onReset={reset('mirror')} />
           </>
         ) : null}
       </>

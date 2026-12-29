@@ -143,6 +143,11 @@ describe('Style', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Shape' }), 'Portrait (4:5)');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Keep in view' }), 'Top');
     expect(node('hero-photo').style).toMatchObject({ layer: 'behind', ratio: 'portrait', focus: 'top' });
+    const turned = screen.getByRole('switch', { name: 'Turn over in languages written from the right' });
+    await user.click(turned);
+    expect(node('hero-photo').style).toMatchObject({ mirror: true });
+    await user.click(turned);
+    expect(node('hero-photo').style?.mirror).toBeUndefined();
 
     act(() => latest!.view.select('hero'));
     await user.click(within(screen.getByRole('radiogroup', { name: 'Content' })).getByRole('radio', { name: 'Edge to edge' }));

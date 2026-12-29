@@ -2071,7 +2071,8 @@ export default {
       "aside": "Gå til siden",
       "ticker": "Løb forbi på én linje uden ende",
       "layerFront": "Foran resten",
-      "overFirst": "Lig over den første sektion"
+      "overFirst": "Lig over den første sektion",
+      "mirror": "Spejlvend på sprog, der skrives fra højre"
     },
     "theme": {
       "system": "Den besøgendes egen",

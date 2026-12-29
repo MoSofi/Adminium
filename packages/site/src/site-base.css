@@ -163,6 +163,7 @@
   object-fit: var(--site-fit, cover);
   object-position: var(--site-focus, 50% 50%);
 }
+.site-root[dir='rtl'] .site-picture-frame img { transform: scaleX(var(--site-turn, 1)); }
 /* A cut-out stands on nothing. */
 .site-picture.s-layer-front > .site-picture-frame,
 .site-picture.s-background-none > .site-picture-frame { background: none; }

@@ -154,6 +154,9 @@ function declarations(key: SiteStyleKey, value: string | number | boolean): stri
       return `--site-fit:${v}`;
     case 'focus':
       return `--site-focus:${FOCUS[v] ?? `var(--site-at-${v}) 50%`}`;
+    case 'mirror':
+      // A picture turned over keeps the part it shows: its start is where it is from the left.
+      return value === true ? '--site-turn:-1;--site-at-start:0%;--site-at-end:100%' : '--site-turn:1;--site-at-start:inherit;--site-at-end:inherit';
     case 'layer':
       if (v === 'front') return 'position:absolute;inset:0;width:100%;height:100%;z-index:2;max-width:none;border-radius:0;pointer-events:none;--site-frame:absolute';
       return v === 'behind' ? 'position:absolute;inset:0;width:100%;height:100%;z-index:0;max-width:none;border-radius:0;--site-frame:absolute' : 'position:relative;inset:auto;width:auto;height:auto;--site-frame:relative';

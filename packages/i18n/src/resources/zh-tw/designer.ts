@@ -2071,7 +2071,8 @@ export default {
       "aside": "橫向移動",
       "ticker": "排成一行循環捲動",
       "layerFront": "在其餘內容之前",
-      "overFirst": "覆蓋在第一個區塊上"
+      "overFirst": "覆蓋在第一個區塊上",
+      "mirror": "在由右至左書寫的語言中左右翻轉"
     },
     "theme": {
       "system": "訪客自己的字型",

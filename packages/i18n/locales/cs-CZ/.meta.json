@@ -16883,6 +16883,10 @@
     "status": "mt",
     "srcHash": "d404968ea90b"
   },
+  "designer.canvas.style.mirror": {
+    "status": "mt",
+    "srcHash": "cc1ee1f8c123"
+  },
   "designer.canvas.style.motion": {
     "status": "mt",
     "srcHash": "e040db2b7f13"

@@ -2071,7 +2071,8 @@ export default {
       "aside": "Glisser de côté",
       "ticker": "Défiler sans fin sur une ligne",
       "layerFront": "Devant le reste",
-      "overFirst": "Se poser sur la première section"
+      "overFirst": "Se poser sur la première section",
+      "mirror": "Retourner dans les langues écrites de droite à gauche"
     },
     "theme": {
       "system": "Celle du visiteur",

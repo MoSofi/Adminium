@@ -268,6 +268,8 @@ export interface SiteStyle {
   fit?: 'cover' | 'contain';
   /** The part of a picture that stays in view when its box cuts it. */
   focus?: (typeof SITE_FOCUSES)[number];
+  /** A picture turned over in a language written from the right, so its empty side stays under the words. */
+  mirror?: boolean;
   /** A picture behind or before the rest of its section or stack, filling it (one before it is a cut-out: clicks pass through). */
   layer?: 'flow' | 'behind' | 'front';
   /** A section or stack over a picture: how the picture is darkened. Its words are then light. */

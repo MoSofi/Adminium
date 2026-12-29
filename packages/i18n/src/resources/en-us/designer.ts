@@ -2071,7 +2071,8 @@ export default {
       "aside": "Move aside",
       "ticker": "Run past in one line, without end",
       "layerFront": "Before the rest",
-      "overFirst": "Lie over the first section"
+      "overFirst": "Lie over the first section",
+      "mirror": "Turn over in languages written from the right"
     },
     "theme": {
       "system": "The visitor’s own",

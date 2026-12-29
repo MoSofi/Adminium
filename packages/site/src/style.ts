@@ -42,6 +42,7 @@ export const STYLE_VALUES: Readonly<Record<SiteStyleKey, readonly (string | bool
   ratio: SITE_RATIOS,
   fit: ['cover', 'contain'],
   focus: SITE_FOCUSES,
+  mirror: [true, false],
   appear: [...SITE_APPEARS, 'none'],
 };
 export const STYLE_KEYS = Object.keys(STYLE_VALUES) as SiteStyleKey[];
