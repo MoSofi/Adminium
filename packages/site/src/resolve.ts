@@ -15,7 +15,7 @@
  *
  * Pure.
  */
-import { SITE_FILM_COLUMNS_MAX, SITE_FILM_COUNT_MAX } from './document.js';
+import { SITE_FILM_COLUMNS_MAX, SITE_FILM_COUNT_MAX, SITE_FILM_SPILL_MAX, SITE_FILM_SPILL_MIN } from './document.js';
 import type { SiteMotion, SiteStyle, SiteStyleKey } from './document.js';
 import { STYLE_VALUES, styleOn } from './style.js';
 
@@ -182,10 +182,10 @@ function inColumns(): string {
   return `@container site (min-width: ${String(FRAME_BREAKS.phone + 1)}px) and (max-width: 1279px) {\n${rules}\n}`;
 }
 
-/** A film's sheet: how many frames stand side by side, and how many there are. */
+/** A film's sheet: how many frames stand side by side, and how many there are; and how tall one stands that spills over its neighbours. */
 function films(): string {
   const upTo = (key: string, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `.site-film-${key}-${String(from + i)}{--film-${key}:${String(from + i)}}`).join('\n');
-  return `${upTo('columns', 1, SITE_FILM_COLUMNS_MAX)}\n${upTo('count', 2, SITE_FILM_COUNT_MAX)}`;
+  return `${upTo('columns', 1, SITE_FILM_COLUMNS_MAX)}\n${upTo('count', 2, SITE_FILM_COUNT_MAX)}\n${upTo('spill', SITE_FILM_SPILL_MIN, SITE_FILM_SPILL_MAX)}`;
 }
 
 /** The utility rules `site.css` carries: every key's every value, for Desktop, then Tablet, then Phone. */

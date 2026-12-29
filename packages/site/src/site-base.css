@@ -183,9 +183,13 @@
 .site-film-screen { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
 .site-film-playing > img { visibility: hidden; }
 .site-root[dir='rtl'] .site-film > .site-picture-frame { direction: ltr; }
-/* Twice as wide as its place, over its neighbours, and never in their pointer's way. */
-.site-film-spill { aspect-ratio: calc(var(--site-shape, 1) / 2) !important; }
-.site-film-spill > .site-picture-frame { inset-inline: -50%; pointer-events: none; overflow: clip; }
+/* As tall as a part of the page's width, and of the window at most; as wide as that asks for, over its neighbours, and never in their pointer's way.
+ * On a phone a row of them breaks in two: there it is twice that part. */
+.site-film-spill { --film-tall: min(calc(var(--film-spill) * 1cqi), 64svh); aspect-ratio: auto !important; block-size: var(--film-tall); }
+.site-film-spill > .site-picture-frame { inset-inline: calc(50% - var(--film-tall) * var(--site-shape, 1) / 2); pointer-events: none; overflow: clip; }
+@container site (max-width: 599px) {
+  .site-film-spill { --film-tall: min(calc(var(--film-spill) * 2cqi), 64svh); }
+}
 /* A cut-out stands on nothing. */
 .site-picture.s-layer-front > .site-picture-frame,
 .site-picture.s-background-none > .site-picture-frame { background: none; }

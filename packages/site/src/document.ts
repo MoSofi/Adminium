@@ -202,9 +202,9 @@ export type SiteLinkKind = SiteLink['kind'];
 /**
  * A picture that holds a film: its frames on one sheet, row by row, one of
  * them in view (something turning round, a box folding). `motion` says what
- * plays it (`play`); without one the first frame stands still. `spill` draws
- * it twice as wide as its place, over its neighbours, for a thing that shows
- * its narrow side at rest.
+ * plays it (`play`); without one the first frame stands still. `spill` lets
+ * it stand tall and reach over its neighbours, for a thing that shows its
+ * narrow side at rest.
  */
 export interface SiteFilm {
   /** Frames side by side on the sheet. */
@@ -216,13 +216,22 @@ export interface SiteFilm {
    * frames in a sheet of the same size, the last one what is left. Only a visitor's page plays it; elsewhere its first frame stands.
    */
   sheets?: string[];
-  spill?: true;
+  /**
+   * How the things in the film travel from each frame to the next, so the page can draw what lies between two frames
+   * and the film turns without a step: a picture for every sheet, in order (`render/film-between.ts` says how it is
+   * laid out), and the furthest any point goes, in widths of a frame.
+   */
+  moves?: { pictures: string[]; reach: number };
+  /** How tall it stands: hundredths of the page's width. */
+  spill?: number;
 }
 /** Bounds of a film: a sheet stays a size a phone can hold, a film one a page can. */
 export const SITE_FILM_COLUMNS_MAX = 12;
 export const SITE_FILM_COUNT_MAX = 72;
 export const SITE_FILM_SHEETS_MAX = 12;
 export const SITE_FILM_LONG_MAX = 144;
+export const SITE_FILM_SPILL_MIN = 10;
+export const SITE_FILM_SPILL_MAX = 60;
 /** The frames on each sheet of a film but its last. */
 export const filmPerSheet = (film: SiteFilm): number => Math.ceil(film.count / (1 + (film.sheets?.length ?? 0)));
 

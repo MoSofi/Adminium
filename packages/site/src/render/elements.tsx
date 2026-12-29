@@ -29,7 +29,7 @@ export function nodeProps(node: SiteNode, ctx: Ctx, base: string): { className: 
 }
 
 /** A film's sheet, as classes: how many frames stand side by side, and how many lie on it. */
-const filmClasses = (film: SiteFilm): string => ['site-film', `site-film-columns-${film.columns}`, `site-film-count-${filmPerSheet(film)}`, ...(film.sheets === undefined ? [] : ['site-film-long']), ...(film.spill === true ? ['site-film-spill'] : [])].join(' ');
+const filmClasses = (film: SiteFilm): string => ['site-film', `site-film-columns-${film.columns}`, `site-film-count-${filmPerSheet(film)}`, ...(film.sheets === undefined ? [] : ['site-film-long']), ...(film.spill === undefined ? [] : ['site-film-spill', `site-film-spill-${film.spill}`])].join(' ');
 
 function Picture({ picture, film, ctx, attrs }: { picture: SitePicture; film?: SiteFilm | undefined; ctx: Ctx; attrs: ReturnType<typeof nodeProps> }) {
   const decorative = 'decorative' in picture;
@@ -39,11 +39,11 @@ function Picture({ picture, film, ctx, attrs }: { picture: SitePicture; film?: S
   if (drawn === null && !ctx.canvas) return null;
   return (
     <figure {...attrs} className={film === undefined ? attrs.className : `${attrs.className} ${filmClasses(film)}`}>
-      <div className="site-picture-frame" {...(film === undefined ? {} : { 'data-film': `${film.count} ${film.columns} ${filmPerSheet(film)}` })}>
+      <div className="site-picture-frame" {...(film === undefined ? {} : { 'data-film': `${film.count} ${film.columns} ${filmPerSheet(film)}${film.moves === undefined ? '' : ` ${film.moves.reach}`}` })}>
         {drawn ?? <span className="site-picture-empty">{alt}</span>}
-        {film?.sheets === undefined || ctx.canvas ? null : (
+        {(film?.sheets === undefined && film?.moves === undefined) || ctx.canvas ? null : (
           <span className="site-film-sheets" hidden>
-            {film.sheets.map((src) => (
+            {[...(film.sheets ?? []), ...(film.moves?.pictures ?? [])].map((src) => (
               <Fragment key={src}>{ctx.props.slots?.picture?.({ src, decorative: true }, { alt: '', decorative: true })}</Fragment>
             ))}
           </span>

@@ -3,8 +3,10 @@
  * THE FILMS, PLAYED. How far a film has run is the stylesheet's
  * (`--site-film`, 0 to 1: the scroll, the pointer, a hover). Moved by the
  * stylesheet alone, a film jumps from frame to frame. Here it glides: what
- * is shown runs after that number, two neighbouring frames are laid over
- * each other in between, and at rest one whole frame stands.
+ * is shown runs after that number. A film that knows its travels
+ * (`film.moves`) is drawn anew for every place between two frames
+ * (`film-between.ts`) and may stop at any; in one that doesn't, the two frames
+ * are laid over each other, and at rest one whole frame stands.
  *
  * A long film lies on several sheets (`film.sheets`). They are fetched when
  * the film comes near the window; at most three are held unpacked.
@@ -13,15 +15,21 @@
  * motion) nothing is touched and the picture stands as the stylesheet has it.
  * Called by the page that shows the site, never by the renderer.
  */
-/** How long what is shown runs after the number: the milliseconds to go about two thirds of the way. */
-const AFTER = 110;
+import { openBetween, type Between, type Piece } from './film-between.js';
+
+/** How long what is shown runs after the number: twice over, so it sets off and arrives without a jerk. */
+const AFTER = 65;
 /** Frames of the window without a move after which the film settles on a whole frame. */
 const STILL = 5;
 
 interface Reel {
   figure: HTMLElement;
   canvas: HTMLCanvasElement;
+  /** The film's sheets, then the pictures of its travels, one for each. */
   sources: string[];
+  length: number;
+  /** The furthest a point goes from one frame to the next, in widths of a frame; 0 where that is not known. */
+  reach: number;
   count: number;
   columns: number;
   perSheet: number;
@@ -30,6 +38,7 @@ interface Reel {
   near: boolean;
   goal: number;
   still: number;
+  led: number;
   shown: number;
   drawn: string;
 }
@@ -50,7 +59,7 @@ export function sheetsAt(at: number, perSheet: number, sheets: number): number[]
 }
 
 function reelOf(frame: HTMLElement): Reel | null {
-  const [count = 0, columns = 0, perSheet = 0] = (frame.dataset['film'] ?? '').split(' ').map(Number);
+  const [count = 0, columns = 0, perSheet = 0, reach = 0] = (frame.dataset['film'] ?? '').split(' ').map(Number);
   const first = frame.querySelector<HTMLImageElement>(':scope > img');
   const figure = frame.closest<HTMLElement>('.site-film');
   if (first === null || figure === null || count < 2 || columns < 1 || perSheet < 1) return null;
@@ -58,7 +67,11 @@ function reelOf(frame: HTMLElement): Reel | null {
   const canvas = document.createElement('canvas');
   canvas.className = 'site-film-screen';
   canvas.setAttribute('aria-hidden', 'true');
-  return { figure, canvas, sources: [first.src, ...more], count, columns, perSheet, files: new Map(), sheets: new Map(), near: false, goal: 0, still: 0, shown: -1, drawn: '' };
+  const sources = [first.src, ...more];
+  const length = Math.ceil(count / perSheet);
+  // Travels for every sheet, or none.
+  const known = reach > 0 && sources.length === length * 2;
+  return { figure, canvas, sources: known ? sources : sources.slice(0, length), length, reach: known ? reach : 0, count, columns, perSheet, files: new Map(), sheets: new Map(), near: false, goal: 0, still: 0, led: 0, shown: -1, drawn: '' };
 }
 
 /** A sheet's file, fetched once. */
@@ -88,33 +101,49 @@ function hold(reel: Reel, wanted: readonly number[]): void {
   }
 }
 
-function draw(reel: Reel): void {
+/** Where a frame lies on its sheet; `rows` in all, `band` of `bands` pictures one under another. */
+function pieceOf(reel: Reel, source: number, sheet: ImageBitmap, frame: number, band = 0, bands = 1): Piece {
+  const at = frame % reel.perSheet;
+  const rows = Math.ceil(reel.perSheet / reel.columns);
+  const width = Math.round(sheet.width / reel.columns);
+  const height = Math.round(sheet.height / rows / bands);
+  return { name: `${reel.sources[source]} ${at} ${band}`, sheet, x: (at % reel.columns) * width, y: (Math.floor(at / reel.columns) + band * rows) * height, width, height };
+}
+
+function draw(reel: Reel, between: () => Between | null): void {
   const { from, to, share } = framesAt(reel.shown, reel.count);
-  const name = `${from} ${share.toFixed(2)}`;
+  const name = `${from} ${share.toFixed(3)}`;
   if (name === reel.drawn) return;
-  const a = reel.sheets.get(Math.floor(from / reel.perSheet));
-  const b = reel.sheets.get(Math.floor(to / reel.perSheet));
+  const [own, next] = [Math.floor(from / reel.perSheet), Math.floor(to / reel.perSheet)];
+  const a = reel.sheets.get(own);
+  const b = reel.sheets.get(next);
   const pen = reel.canvas.getContext('2d');
   if (a === null || a === undefined || pen === null) return;
-  const rows = Math.ceil(reel.perSheet / reel.columns);
-  const width = Math.round(a.width / reel.columns);
-  const height = Math.round(a.height / rows);
+  const first = pieceOf(reel, own, a, from);
+  const { width, height } = first;
   if (reel.canvas.width !== width || reel.canvas.height !== height) {
     reel.canvas.width = width;
     reel.canvas.height = height;
   }
-  const lay = (sheet: ImageBitmap, frame: number, seen: number) => {
-    const at = frame % reel.perSheet;
+  const lay = (piece: Piece, seen: number) => {
     pen.globalAlpha = seen;
-    pen.drawImage(sheet, (at % reel.columns) * width, Math.floor(at / reel.columns) * height, width, height, 0, 0, width, height);
+    pen.drawImage(piece.sheet, piece.x, piece.y, width, height, 0, 0, width, height);
   };
   pen.globalCompositeOperation = 'copy';
-  const both = share > 0 && b !== null && b !== undefined;
-  lay(a, from, both ? 1 - share : 1);
-  if (both) {
-    // Added, not laid over: what is half seen through stays so.
-    pen.globalCompositeOperation = 'lighter';
-    lay(b, to, share);
+  const second = share > 0 && b !== null && b !== undefined ? pieceOf(reel, next, b, to) : null;
+  const ways = reel.reach > 0 && second !== null ? reel.sheets.get(reel.length + own) : null;
+  const way = (band: number) => pieceOf(reel, reel.length + own, ways!, from, band, 3);
+  const screen = second === null || ways === null || ways === undefined ? null : (between()?.draw(first, second, [way(0), way(1), way(2)], reel.reach, share) ?? null);
+  if (screen !== null) {
+    pen.globalAlpha = 1;
+    pen.drawImage(screen, 0, screen.height - height, width, height, 0, 0, width, height);
+  } else {
+    lay(first, second === null ? 1 : 1 - share);
+    if (second !== null) {
+      // Added, not laid over: what is half seen through stays so.
+      pen.globalCompositeOperation = 'lighter';
+      lay(second, share);
+    }
   }
   if (reel.drawn === '') reel.canvas.parentElement?.classList.add('site-film-playing');
   reel.drawn = name;
@@ -127,6 +156,9 @@ export function playFilms(root: HTMLElement): () => void {
   const reels = new Map<Element, Reel>();
   let frame = 0;
   let last = 0;
+  // The card's screen is opened by the first film that needs it.
+  let screen: Between | null | undefined;
+  const between = () => (screen === undefined ? (screen = openBetween()) : screen);
   const step = (now: number) => {
     const passed = Math.min(64, now - last);
     last = now;
@@ -138,11 +170,14 @@ export function playFilms(root: HTMLElement): () => void {
       const goal = said * (reel.count - 1);
       reel.still = Math.abs(goal - reel.goal) < 0.001 ? reel.still + 1 : 0;
       reel.goal = goal;
-      const place = reel.still > STILL ? Math.round(goal) : goal;
-      reel.shown = reel.shown < 0 ? place : reel.shown + (place - reel.shown) * (1 - Math.exp(-passed / AFTER));
-      if (Math.abs(place - reel.shown) < 0.01) reel.shown = place;
-      hold(reel, sheetsAt(reel.shown, reel.perSheet, reel.sources.length));
-      draw(reel);
+      const place = reel.still > STILL && reel.reach === 0 ? Math.round(goal) : goal;
+      const part = 1 - Math.exp(-passed / AFTER);
+      reel.led = reel.shown < 0 ? place : reel.led + (place - reel.led) * part;
+      reel.shown = reel.shown < 0 ? place : reel.shown + (reel.led - reel.shown) * part;
+      if (Math.abs(place - reel.shown) < 0.005 && Math.abs(place - reel.led) < 0.005) reel.shown = place;
+      const wanted = sheetsAt(reel.shown, reel.perSheet, reel.length);
+      hold(reel, reel.reach > 0 ? [...wanted, ...wanted.map((n) => reel.length + n)] : wanted);
+      draw(reel, between);
     }
     frame = any ? requestAnimationFrame(step) : 0;
   };
@@ -173,6 +208,7 @@ export function playFilms(root: HTMLElement): () => void {
   return () => {
     watch.disconnect();
     cancelAnimationFrame(frame);
+    screen?.close();
     for (const reel of reels.values()) {
       reel.near = false;
       hold(reel, []);

@@ -80,7 +80,7 @@ export function picturesOf(document: SiteDocument): SitePicture[] {
   for (const { node } of nodesOf(document)) {
     if (node.kind === 'picture') {
       add(node.picture);
-      for (const src of node.film?.sheets ?? []) add({ src, decorative: true });
+      for (const src of [...(node.film?.sheets ?? []), ...(node.film?.moves?.pictures ?? [])]) add({ src, decorative: true });
     }
     if (node.kind === 'link' && node.logo !== undefined) for (const src of [node.logo.src, node.logo.dark]) if (src !== undefined) add({ src, alt: node.label });
   }

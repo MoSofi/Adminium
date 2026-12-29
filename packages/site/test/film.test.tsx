@@ -21,7 +21,7 @@ const codes = (film: unknown) => siteProblems(page(film), { profile: 'site' }).m
 describe('a picture that is a film', () => {
   it('says how many frames it has and how they lie', () => {
     expect(codes({ columns: 6, count: 30 })).toEqual([]);
-    expect(codes({ columns: 4, count: 16, spill: true })).toEqual([]);
+    expect(codes({ columns: 4, count: 16, spill: 44 })).toEqual([]);
     expect(codes({ columns: 12, count: 72 })).toEqual([]);
   });
   it('is refused with too many frames, with none, or with anything else said about it', () => {
@@ -29,17 +29,18 @@ describe('a picture that is a film', () => {
     expect(codes({ columns: 6, count: 73 })).toEqual(['count film']);
     expect(codes({ columns: 6, count: 1 })).toEqual(['count film']);
     expect(codes({ columns: 6.5, count: 12 })).toEqual(['columns film']);
-    expect(codes({ columns: 6, count: 12, spill: false })).toEqual(['spill value']);
+    expect(codes({ columns: 6, count: 12, spill: true })).toEqual(['spill film']);
+    expect(codes({ columns: 6, count: 12, spill: 61 })).toEqual(['spill film']);
     expect(codes('fast')).toEqual(['film film']);
     expect(codes({ columns: 6, count: 12, speed: 2 })).toHaveLength(1);
   });
   it('is drawn as one sheet, its frames named by class, and the stylesheet has a class for each number', () => {
-    const doc = page({ columns: 6, count: 30, spill: true });
+    const doc = page({ columns: 6, count: 30, spill: 44 });
     const html = renderToStaticMarkup(<SiteView document={doc} page="home" language="en" mode="visitor" />);
-    expect(html).toMatch(/class="[^"]*\bsite-film site-film-columns-6 site-film-count-30 site-film-spill\b[^"]*"/);
+    expect(html).toMatch(/class="[^"]*\bsite-film site-film-columns-6 site-film-count-30 site-film-spill site-film-spill-44\b[^"]*"/);
     expect(html).toContain('m-scroll-play');
     const css = utilityCss();
-    for (const name of ['site-film-columns-1', 'site-film-columns-12', 'site-film-count-2', 'site-film-count-72']) expect(css).toContain(name);
+    for (const name of ['site-film-columns-1', 'site-film-columns-12', 'site-film-count-2', 'site-film-count-72', 'site-film-spill-10', 'site-film-spill-60']) expect(css).toContain(name);
   });
   it('may lie on several sheets, each a picture of the site, its first frame alone on the canvas', () => {
     const long = { columns: 4, count: 64, sheets: ['turn-2', 'turn-3'] };
@@ -56,6 +57,22 @@ describe('a picture that is a film', () => {
     expect(html).toMatch(/site-film-count-22 site-film-long/);
     expect(html).toMatch(/<span class="site-film-sheets" hidden="">.*turn-2.*turn-3.*<\/span>/);
     expect(renderToStaticMarkup(<SiteView document={doc} page="home" language="en" mode="canvas" slots={{ picture }} />)).not.toContain('turn-2');
+  });
+  it('may say how its things travel, with a picture for every sheet', () => {
+    const film = { columns: 4, count: 8, sheets: ['turn-2'], moves: { pictures: ['turn-m', 'turn-2-m'], reach: 0.08 } };
+    expect(codes(film)).toEqual([]);
+    expect(codes({ columns: 4, count: 8, moves: { pictures: ['turn-m'], reach: 0.08 } })).toEqual([]);
+    expect(codes({ ...film, moves: { pictures: ['turn-m'], reach: 0.08 } })).toEqual(['moves film']);
+    expect(codes({ ...film, moves: 'far' })).toEqual(['moves film']);
+    expect(codes({ ...film, moves: { ...film.moves, reach: 0 } })).toEqual(['reach film']);
+    expect(codes({ ...film, moves: { ...film.moves, reach: 1.1 } })).toEqual(['reach film']);
+    expect(codes({ ...film, moves: { ...film.moves, pictures: ['turn-m', '../m'] } })).toHaveLength(1);
+    const doc = page(film);
+    expect(picturesOf(doc).map((one) => one.src)).toEqual(expect.arrayContaining(['turn-2', 'turn-m', 'turn-2-m']));
+    const picture = (one: { src: string }) => <img src={`/${one.src}`} alt="" />;
+    const html = renderToStaticMarkup(<SiteView document={doc} page="home" language="en" mode="visitor" slots={{ picture }} />);
+    expect(html).toContain('data-film="8 4 4 0.08"');
+    expect(html).toMatch(/<span class="site-film-sheets" hidden="">.*turn-2.*turn-m.*turn-2-m.*<\/span>/);
   });
   it('glides between two frames and stands on one', () => {
     expect(framesAt(3, 30)).toEqual({ from: 3, to: 3, share: 0 });

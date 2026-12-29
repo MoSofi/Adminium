@@ -36,6 +36,8 @@ import {
   SITE_FILM_COUNT_MAX,
   SITE_FILM_LONG_MAX,
   SITE_FILM_SHEETS_MAX,
+  SITE_FILM_SPILL_MAX,
+  SITE_FILM_SPILL_MIN,
   SITE_HOVERS,
   SITE_IDLES,
   SITE_POINTERS,
@@ -226,8 +228,8 @@ function picture(w: Walk, path: Path, value: unknown): void {
 
 /** The frames of a picture's sheet. */
 function film(w: Walk, path: Path, value: unknown): void {
-  if (!isRecord(value)) return problem(w, path, 'film', 'a film is { columns, count, sheets?, spill? }');
-  keys(w, path, value, ['columns', 'count', 'sheets', 'spill']);
+  if (!isRecord(value)) return problem(w, path, 'film', 'a film is { columns, count, sheets?, moves?, spill? }');
+  keys(w, path, value, ['columns', 'count', 'sheets', 'moves', 'spill']);
   const whole = (key: string, from: number, to: number) => {
     const n = value[key];
     if (typeof n !== 'number' || !Number.isInteger(n) || n < from || n > to) problem(w, [...path, key], 'film', `${key} is a whole number from ${from} to ${to}`);
@@ -239,7 +241,18 @@ function film(w: Walk, path: Path, value: unknown): void {
     if (!Array.isArray(sheets) || sheets.length === 0 || sheets.length > SITE_FILM_SHEETS_MAX - 1) problem(w, [...path, 'sheets'], 'film', `sheets are 1 to ${SITE_FILM_SHEETS_MAX - 1} more pictures`);
     else sheets.forEach((one, i) => pictureSrc(w, [...path, 'sheets', i], one));
   }
-  if (value['spill'] !== undefined && value['spill'] !== true) problem(w, [...path, 'spill'], 'value', 'spill is true or left out');
+  const moves = value['moves'];
+  if (moves !== undefined) {
+    const lie = 1 + (Array.isArray(sheets) ? sheets.length : 0);
+    if (!isRecord(moves) || !Array.isArray(moves['pictures']) || moves['pictures'].length !== lie) problem(w, [...path, 'moves'], 'film', `moves are { pictures, reach }, with a picture for each sheet (${lie})`);
+    else {
+      keys(w, [...path, 'moves'], moves, ['pictures', 'reach']);
+      moves['pictures'].forEach((one, i) => pictureSrc(w, [...path, 'moves', 'pictures', i], one));
+      const reach = moves['reach'];
+      if (typeof reach !== 'number' || !(reach > 0) || reach > 1) problem(w, [...path, 'moves', 'reach'], 'film', 'reach is a part of the width of a frame, over 0 and at most 1');
+    }
+  }
+  if (value['spill'] !== undefined) whole('spill', SITE_FILM_SPILL_MIN, SITE_FILM_SPILL_MAX);
 }
 
 function pictureSrc(w: Walk, at: Path, src: unknown): void {

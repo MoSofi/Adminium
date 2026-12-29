@@ -10,7 +10,7 @@ const settle = async () => {
 };
 
 /** A page with one film on it, its frames run by hand and its files answered from here. */
-function stage({ film = '8 2 4', sources = ['/a.webp', '/b.webp'], calm = false, missing = [] as string[] } = {}) {
+function stage({ film = '8 2 4', sources = ['/a.webp', '/b.webp'], calm = false, missing = [] as string[], card = undefined as undefined | (() => unknown) } = {}) {
   let said = 0;
   let clock = 0;
   let frame: ((now: number) => void) | null = null;
@@ -33,7 +33,7 @@ function stage({ film = '8 2 4', sources = ['/a.webp', '/b.webp'], calm = false,
     append: () => (canvas.parentElement = { classList: { add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name) } }),
   };
   vi.stubGlobal('window', { matchMedia: () => ({ matches: calm }) });
-  vi.stubGlobal('document', { createElement: () => canvas });
+  vi.stubGlobal('document', { createElement: () => (canvas.parentElement === null ? canvas : (card?.() ?? canvas)) });
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => String(said) }));
   vi.stubGlobal('requestAnimationFrame', (run: (now: number) => void) => ((frame = run), 1));
   vi.stubGlobal('cancelAnimationFrame', () => (frame = null));
@@ -142,5 +142,72 @@ describe('a film that is played', () => {
       playFilms(none.root)();
       expect(none.canvas.parentElement).toBeNull();
     }
+  });
+});
+
+/** A graphics card that only says what it was asked. */
+function cardOf({ links = true, there = true } = {}) {
+  const asked: { share: number[]; put: number; gone: number; lost: boolean; closed: boolean } = { share: [], put: 0, gone: 0, lost: false, closed: false };
+  const said: Record<string, (...args: never[]) => unknown> = {
+    getProgramParameter: () => links,
+    getUniformLocation: (_: never, name: never) => name,
+    getAttribLocation: () => 0,
+    uniform1f: (name: string, to: number) => void (name === 'share' && asked.share.push(to)),
+    texImage2D: () => void (asked.put += 1),
+    deleteTexture: () => void (asked.gone += 1),
+    isContextLost: () => asked.lost,
+    getExtension: () => ({ loseContext: () => (asked.closed = true) }),
+  } as never;
+  const gl = new Proxy({}, { get: (_, name: string) => (/^[A-Z_0-9]+$/.test(name) ? (name === 'TEXTURE0' ? 0 : name) : (said[name] ?? (() => ({})))) });
+  const screen = () => ({ width: 1, height: 1, card: true, getContext: (kind: string) => (kind === 'webgl' ? (there ? gl : null) : { drawImage: () => undefined }) });
+  return { asked, screen };
+}
+
+describe('a film that knows its travels', () => {
+  const film = { film: '8 2 4 0.1', sources: ['/a.webp', '/b.webp', '/a-m.webp', '/b-m.webp'] };
+  it('is drawn anew between two frames, and may stop there', async () => {
+    const { asked, screen } = cardOf();
+    const page = stage({ ...film, card: screen });
+    const stop = playFilms(page.root);
+    page.near(true);
+    await page.run(4);
+    // On a whole frame the card has nothing to do.
+    expect(asked.share).toEqual([]);
+    page.say(0.36);
+    await page.run(200);
+    expect(asked.share.at(-1)).toBeCloseTo(0.52, 3);
+    expect(page.drawn.at(-1)).toMatchObject({ alpha: 1 });
+    // Every frame and every travel goes to the card once: frames 0 to 3, and three pictures for each way between them.
+    expect(asked.put).toBe(4 + 3 * 3);
+    page.say(1);
+    await page.run(200);
+    expect(asked.gone).toBeGreaterThan(0);
+    expect(page.drawn.at(-1)).toEqual({ alpha: 1, x: 100, y: 50 });
+    stop();
+    expect(asked.closed).toBe(true);
+  });
+  it('lays the frames over each other where there is no card, or it is lost', async () => {
+    for (const how of [{ there: false }, { links: false }, {}]) {
+      const { asked, screen } = cardOf(how);
+      asked.lost = true;
+      const page = stage({ ...film, card: screen });
+      playFilms(page.root);
+      page.near(true);
+      await page.run(2);
+      page.say(0.36);
+      await page.run(200);
+      const [first, second] = page.drawn.slice(-2);
+      expect(first!.alpha + second!.alpha).toBeCloseTo(1, 5);
+      expect(asked.share).toEqual([]);
+    }
+  });
+  it('is played like any other when a picture of its travels is missing', async () => {
+    const page = stage({ ...film, sources: film.sources.slice(0, 3) });
+    playFilms(page.root);
+    page.near(true);
+    page.say(0.36);
+    await page.run(200);
+    expect(page.asked.sort()).toEqual(['/a.webp', '/b.webp']);
+    expect(page.drawn.at(-1)).toEqual({ alpha: 1, x: 100, y: 50 });
   });
 });
