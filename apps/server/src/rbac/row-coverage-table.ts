@@ -1259,6 +1259,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'payments.reader-poll': rows('system', 'Asks, as the system, a card reader where a charge stands, and moves its attempt kept in meta.'),
   'payments.app-refund': rows('system', "Reads, as the system, an app's refund row and the payment it names, asks the money back, and stamps the row."),
   'payments.auto-refund': rows('system', "Writes, as the system, an app's refund row for a free cancellation (or Adminium's own refund), and asks the money back."),
+  'payments.recorded-late': rows('system', 'Reads, as the system, a record that was cancelled while its payment was being written down, and asks for the refund of that payment, or marks it as owed.'),
   'payments.receipt': rows('system', 'Looks, as the system, whether the app mailed its own receipt for a payment, and sends the receipt of that one payment to the address its record gives if it did not.'),
   'payments.withdraw-finish': rows('system', "Finishes, as the system, a withdrawal its buyer made and the server did not end: reads the purchase and its withdrawal, moves the purchase and starts the refund."),
   'payments.withdraw-refund': rows('system', "Writes, as the system, an app's refund row for a buyer's withdrawal (or Adminium's own refund), and asks back the amount the app gives back."),

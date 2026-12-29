@@ -6,10 +6,10 @@ export type Doc = Record<string, unknown>;
 const id = { ref: 'id', type: 'int', role: 'pk' };
 const money = (ref: string, rules?: Doc) => ({ ref, type: 'decimal', scale: 2, default: 0, ...(rules === undefined ? {} : { rules }) });
 
-/** Trips: cancelled, a trip gives back what was paid less its fee, and never less than nothing. `whole`: all of it goes back, and no column says a sum. `fees`: its fee is the total of rows of its own. */
-export function trips(model: 'rows' | 'column', whole = false, fees = false): Doc {
+/** Trips: cancelled, a trip gives back what was paid less its fee, and never less than nothing. `whole`: all of it goes back, and no column says a sum. `fees`: its fee is the total of rows of its own. `counted`: what was paid is the total of its payments. */
+export function trips(model: 'rows' | 'column', whole = false, fees = false, counted = false): Doc {
   const m = invoicingManifest([
-    { ref: 'trips', columns: [id, { ref: 'number', type: 'text', maxLength: 40, nullable: true }, money('total'), money('balance'), money('paid'), money('fee', fees ? { rollup: { from: 'trip_fees', via: 'trip_id', sum: 'amount' } } : undefined), { ref: 'status', type: 'enum', enum: ['held', 'booked', 'cancelled'], default: 'booked' }, money('to_return', { formula: { if: [{ eq: ['status', 'cancelled'] }, { max: [0, { sub: ['paid', 'fee'] }] }, 0] } })] },
+    { ref: 'trips', columns: [id, { ref: 'number', type: 'text', maxLength: 40, nullable: true }, money('total'), money('balance'), money('paid', counted ? { rollup: { from: 'trip_payments', via: 'trip_id', sum: 'amount' } } : undefined), money('fee', fees ? { rollup: { from: 'trip_fees', via: 'trip_id', sum: 'amount' } } : undefined), { ref: 'status', type: 'enum', enum: ['held', 'booked', 'cancelled'], default: 'booked' }, money('to_return', { formula: { if: [{ eq: ['status', 'cancelled'] }, { max: [0, { sub: ['paid', 'fee'] }] }, 0] } })] },
     {
       ref: 'trip_payments',
       columns: [id, { ref: 'trip_id', type: 'fk', references: 'trips' }, money('amount'), { ref: 'method', type: 'enum', enum: ['transfer', 'online'], default: 'transfer' }, { ref: 'payment_ref', type: 'text', maxLength: 64, nullable: true, unique: true }, { ref: 'paid_on', type: 'date', nullable: true }, { ref: 'voided', type: 'bool', default: false }, money('refunded')],

@@ -40,6 +40,9 @@ import { judge, mayOwe, moverOf, sumToGive, type Mover, type RefundVerdict } fro
 /** A payment taken and still being written down: it may owe in a moment. */
 export const onItsWay = (attempt: PaymentAttempt): boolean => attempt.state === 'succeeded' || attempt.state === 'recording';
 
+/** What goes back is worked out only once more is written down. */
+export const laterSum = (note: Pick<RefundNote, 'verdict'>): boolean => note.verdict === 'later' || note.verdict === 'refund-later';
+
 /** What the save of a move read and wrote down, for the look after it. */
 export interface MoveRead {
   /** The state it was in, as the save held it. */
@@ -188,7 +191,7 @@ async function writeDown(meta: MetaDb, made: MoveMade, db: Parameters<NonNullabl
   };
   const verdict = await judge({ setting }, of.connectionId, on, move, mover, after);
   if (verdict === 'none') await notes.takeUnmade(of, from);
-  const note = verdict === 'none' ? null : await notes.put({ ...of, fromState: from, toState: to, verdict: later ? 'later' : verdict, amount: later || sum === undefined || sum === null ? null : String(sum), movedAt: at });
+  const note = verdict === 'none' ? null : await notes.put({ ...of, fromState: from, toState: to, verdict: later ? (verdict === 'refund' && online.some(onItsWay) ? 'refund-later' : 'later') : verdict, amount: later || sum === undefined || sum === null ? null : String(sum), movedAt: at });
   keep(meta, name, { from, to, online, note, judged: { mover, verdict }, at });
 }
 

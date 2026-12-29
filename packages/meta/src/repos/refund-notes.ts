@@ -23,8 +23,11 @@ export interface RefundNoteOf {
 export interface RefundNoteInput extends RefundNoteOf {
   fromState: string;
   toState: string;
-  /** `later`: what goes back is worked out only once the save's further rows are in, and read nothing yet. */
-  verdict: 'refund' | 'owed' | 'later';
+  /**
+   * `later`: what goes back is worked out only once the save's further rows are in, and read nothing yet.
+   * `refund-later`: the same, given back by itself once a payment that is just being written down is.
+   */
+  verdict: 'refund' | 'owed' | 'later' | 'refund-later';
   /** What the app worked out goes back, as its column says it; null where everything does, or where that is not known yet. */
   amount: string | null;
   movedAt: number;
@@ -37,8 +40,9 @@ export interface RefundNote extends RefundNoteInput {
 }
 
 const idOf = (of: RefundNoteOf): string => createHash('sha256').update(JSON.stringify([of.connectionId, of.tableName, of.rowKey])).digest('hex');
+const VERDICTS: readonly string[] = ['refund', 'later', 'refund-later'];
 /** Anything else is a person's. */
-const decode = (row: Selectable<AdminiumRefundNotesTable>): RefundNote => ({ ...row, verdict: row.verdict === 'refund' || row.verdict === 'later' ? row.verdict : 'owed', waitsFor: readJsonOrNull<string[]>(row.waitsFor), movedAt: Number(row.movedAt) });
+const decode = (row: Selectable<AdminiumRefundNotesTable>): RefundNote => ({ ...row, verdict: VERDICTS.includes(row.verdict) ? (row.verdict as RefundNote['verdict']) : 'owed', waitsFor: readJsonOrNull<string[]>(row.waitsFor), movedAt: Number(row.movedAt) });
 
 export function refundNotesRepo(meta: MetaDb) {
   const { db } = meta;

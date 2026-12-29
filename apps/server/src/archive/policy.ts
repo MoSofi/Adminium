@@ -319,7 +319,7 @@ export function sanitizeDump(tables: Map<string, MetaTableDump>, opts: SanitizeO
    * been settled by hand since. It comes back as a person's to look at.
    */
   const refundNotes = tables.get('adminium_refund_notes');
-  if (refundNotes !== undefined) commitRows(refundNotes, rowsOf(refundNotes).map((row) => ({ ...row, verdict: row['verdict'] === 'later' ? 'later' : 'owed' })));
+  if (refundNotes !== undefined) commitRows(refundNotes, rowsOf(refundNotes).map((row) => ({ ...row, verdict: row['verdict'] === 'later' || row['verdict'] === 'refund-later' ? 'later' : 'owed' })));
 
   /*
    * A LABEL BEING BOUGHT AS THE BACKUP WAS MADE may or may not have been paid

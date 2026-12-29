@@ -631,8 +631,8 @@ import { createCheckoutService } from './payments/checkout.js';
 import { paymentProviderFor } from './payments/providers.js';
 import { createPayLinkFor, createPayLinkWithExpiryFor, type PayLinkWithExpiry } from './payments/pay-link-for.js';
 import { createAppRefundWatch, pickUpAppRefunds, registerAppRefundHandler } from './payments/app-refunds.js';
-import { createRefundMoveWatch, membershipRefund, refundHeld, registerAutoRefundHandler } from './payments/refund-moves.js';
-import { eachOnItsOwn, pickUpRefundNotes } from './payments/refund-notes-sweep.js';
+import { askOnceRecorded, createRefundMoveWatch, membershipRefund, refundHeld, registerAutoRefundHandler } from './payments/refund-moves.js';
+import { eachOnItsOwn, pickUpRefundNotes, registerRecordedLateHandler } from './payments/refund-notes-sweep.js';
 import { disputeMoved } from './payments/owed.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from './payments/withdrawals.js';
 import type { HeldSale } from './book/held-sale.js';
@@ -3234,6 +3234,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // The receipt names the install's business as its pay page does: its own settings read live.
     // A membership's period, paid: by link, the member moves; by its service, the app's row reads paid (`memberships/link.ts`). Then the receipt.
     onRecorded: async (attempt) => {
+      // Its record was cancelled while it was being written down: given back now.
+      await askOnceRecorded({ meta, enqueue: (input) => jobs.enqueue(input) }, attempt).catch((err: unknown) => app.log.warn({ err, attempt: attempt.id }, 'payments: a refund that waited for this payment is looked for by the watch'));
       if (attempt.payable.kind === 'profile') await jobs.enqueue(periodPaidJob(attempt)).catch(() => undefined);
       await receiptSender.recorded(attempt);
     },
@@ -3482,6 +3484,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   app.decorate('appRefundRows', createAppRefundWatch({ meta, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
   // Refunds that start by themselves after a move (`refundOn`): judged at the move, given by a job, or flagged "Refund owed".
   registerAutoRefundHandler(jobs.registry, paymentRefundDeps);
+  registerRecordedLateHandler(jobs.registry, paymentRefundDeps);
   app.decorate(
     'refundMoves',
     createRefundMoveWatch({
