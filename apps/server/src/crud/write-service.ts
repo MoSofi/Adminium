@@ -1281,17 +1281,26 @@ const lifted = (value: unknown): boolean => value === true || value === 1 || val
 const passedBy = (context: WriteContext | undefined): ((balance: BalancePassed) => void) | undefined =>
   context?.origin === 'payment' && context.moneyMoved !== undefined ? (balance) => void context.moneyMoved!.passed.push(balance) : undefined;
 
+/** A try that is run again tells afresh what it passed and what it left. */
+const startAgain = ({ moneyMoved }: WriteContext): void => {
+  if (moneyMoved === undefined) return;
+  moneyMoved.passed.length = 0;
+  moneyMoved.left?.clear();
+};
+
 /** The same write as it reaches another row through a move it sets off: that row is a move like any, judged by every lock and limit of its own. */
 const ofAnotherRow = (context: WriteContext): WriteContext => (context.moneyMoved === undefined ? context : { ...context, moneyMoved: undefined });
 
 /** A rule's or a lock's own refusal, not a write that is to be made again and not the database's. */
 const isRefusal = (error: unknown): boolean => error instanceof AppError && error.statusCode < 500 && (error.details as { retry?: unknown } | null | undefined)?.retry !== true;
-/** `none` in place of what a rule refused; anything else stays an error. */
+/** `none` in place of what a rule refused, which the write is told of (`moneyMoved.left`); anything else stays an error. */
 const notMade =
-  <T>(none: T) =>
+  <T>(context: WriteContext, none: T) =>
   (error: unknown): T => {
-    if (isRefusal(error)) return none;
-    throw error;
+    if (!isRefusal(error)) throw error;
+    const { code, message } = error as AppError;
+    context.moneyMoved?.left?.add(`${code}: ${message}`);
+    return none;
   };
 
 /**
@@ -1744,14 +1753,14 @@ async function orApart(db: Db, dialect: Dialect, together: () => Promise<void>, 
 }
 
 /** Work inside a write's transaction that may be refused and then never was: whatever it wrote before the refusal is taken back, and the write goes on. */
-async function orNotMade<T>(db: Db, work: () => Promise<T>): Promise<T | null> {
+async function orNotMade<T>(db: Db, context: WriteContext, work: () => Promise<T>): Promise<T | null> {
   const name = sql.raw(`adminium_apart_${String((savepoints = (savepoints + 1) % 1_000_000))}`);
   await sql`savepoint ${name}`.execute(db);
   let made: T | null = null;
   try {
     made = await work();
   } catch (error) {
-    if (!isRefusal(error)) throw error;
+    made = notMade(context, null)(error);
     await sql`rollback to savepoint ${name}`.execute(db);
   }
   await sql`release savepoint ${name}`.execute(db);
@@ -4013,7 +4022,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const [db, from, context, ...rest] = of;
     if (passedBy(context) === undefined) return prepareMoved(...of);
     // The record of money already moved is written; a move of another row it would set off, and which that row's own rules refuse, is not made.
-    return prepareMoved(db, from, ofAnotherRow(context), ...rest).catch(notMade(null));
+    return prepareMoved(db, from, ofAnotherRow(context), ...rest).catch(notMade(context, null));
   }
 
   async function prepareMoved(
@@ -4162,7 +4171,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const next = { ...stored, ...values };
       for (const effect of givesFor(target.table, next, to)) {
         const given = givenRows(db, target, ofAnotherRow(context), clock, effect, next, async (link, key) => (await fetchByPk(db, target.view.table(link.table), { [link.key]: key })) ?? null);
-        out.push(...(await (passedBy(context) === undefined ? given : given.catch(notMade<PreparedEffect[]>([])))));
+        out.push(...(await (passedBy(context) === undefined ? given : given.catch(notMade<PreparedEffect[]>(context, [])))));
       }
     }
     return out;
@@ -4284,7 +4293,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const prepared = await prepareEffect(db, target, context, clock, link, key, column, state, stored);
       if (prepared === null) return null;
       const make = async (): Promise<EffectWritten | null> => (await writeEffects(db, [prepared], guard, ofAnotherRow(context), clock))[0] ?? null;
-      return passedBy(context) === undefined ? make() : orNotMade(db, make);
+      return passedBy(context) === undefined ? make() : orNotMade(db, context, make);
     };
   }
 
@@ -4295,7 +4304,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       for (const effect of givesFor(target.table, row, to)) {
         const make = async (): Promise<EffectWritten[]> =>
           writeEffects(db, await givenRows(db, target, ofAnotherRow(context), clock, effect, row, (link, key) => out.filter((e) => e.table === link.table && sameValue(e.pk[link.key], key)).at(-1)?.after ?? rowOf(link, key)), guard, ofAnotherRow(context), clock);
-        out.push(...((passedBy(context) === undefined ? await make() : await orNotMade(db, make)) ?? []));
+        out.push(...((passedBy(context) === undefined ? await make() : await orNotMade(db, context, make)) ?? []));
       }
       return out;
     };
@@ -6198,7 +6207,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const writeRow = async (db: Db) => {
         // A try that is run again starts from nothing: what an undone try posted was undone with it.
         posted = [];
-        if (context.moneyMoved !== undefined) context.moneyMoved.passed.length = 0;
+        startAgain(context);
         const peeked = posting;
         const within = { ...target, db, timezone: zone, origin: context.origin };
         // The limits this row takes from, judged under their locks (the write's clock is read first, inside).
@@ -7139,7 +7148,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const writeRow = async (db: Db) => {
         // A try that is run again starts from nothing: what an undone try posted was undone with it.
         posted = [];
-        if (context.moneyMoved !== undefined) context.moneyMoved.passed.length = 0;
+        startAgain(context);
         heldAs = null;
         leftAs = null;
         leaveAfter = null;

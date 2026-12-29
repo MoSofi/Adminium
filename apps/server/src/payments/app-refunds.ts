@@ -43,7 +43,7 @@ import { rehashSampleRow } from '../apps/sample-ledger.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { conditionHolds, exactAmount, fromMinorUnits, pkOfRowKey, rowKeyOf } from './payables.js';
 import { PAYMENTS_APP_REFUND_JOB, enqueueAppRefund } from './app-refund-queue.js';
-import { flagPast, wentPast } from './refund-limit.js';
+import { flagPast, tellLeft, wentPast } from './refund-limit.js';
 import { requestRefund, type RefundDeps, type StillToGive } from './refunds.js';
 import { onlineAttemptOf } from './taken-online.js';
 
@@ -97,6 +97,7 @@ async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRo
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   const actor = { kind: 'system' as const, id: null, label: 'Refund' };
   const passed: BalancePassed[] = [];
+  const left = new Set<string>();
   await writes.update({
     target: found.target,
     pk,
@@ -106,9 +107,10 @@ async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRo
       if (refund !== null && wentPast(passed)) await flagPast(deps.meta, refund.id, (deps.now ?? Date.now)());
     },
     // Where a refund stands is what happened to it: no lock or limit of the app keeps it from being said.
-    context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed } },
+    context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed, left } },
     skipIfNone: true,
     announce: async (outcome) => {
+      tellLeft(deps.log, refund?.attemptId ?? null, left);
       if (outcome.count === 0 || outcome.after === null || outcome.after === undefined) return;
       // A sample row Adminium stamped is still the sample's own to take away.
       await rehashSampleRow(deps.meta, found.target, pk, { before: outcome.before ?? null, after: outcome.after, set: new Set([rows.providerRef, rows.state]) }).catch(() => undefined);

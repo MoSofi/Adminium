@@ -1223,21 +1223,23 @@ export async function guardedUpdate(
         if (changed.length === 0) continue;
         // A row's own link made again by a server action, and nothing else: no lock keeps that code.
         const renewal = guard?.renewing !== undefined && changed.every((column) => guard.renewing!.includes(column));
-        // What a refund already gave back is written down whatever state the row is in.
-        if (renewal || guard?.moneyMoved === true) continue;
-        if (tied) refuseUnresolvedLink(table, values, changed);
-        if (tied && states !== undefined) await judgeOwnUpdate(tx, hold, table, states, stored, values, changed, guard, judging);
-        if (tied && guard.booked !== true) refuseBookedChange(table, stored, { ...stored, ...values }, changed);
-        if (tied) await judgeParents(tx, hold, table, { now: { ...stored, ...values }, was: stored }, guard, changed);
-        const lockedColumn = linked ? await linkLockedColumn(tx, hold, table, stored, changed) : null;
-        if (lockedColumn !== null) {
-          throw new RecordLocked(`This ${table.name} row is linked from ${lockedColumn.by}: ${lockedColumn.column} can no longer change.`, { column: lockedColumn.column, linkedFrom: lockedColumn.by });
-        }
-        // A guest's change inside the window its entry opens, judged on the row as held — before the change: a date moved
-        // later never re-opens a window its own stamps would move with it — and the clock under the locks.
-        for (const window of windows) {
-          const moments = momentsOver(tx, table, stored, guard ?? { history: false, roles: new Set(), decided: [] }, judging);
-          await judgeWindow(window, { moments: { ...moments, zone: window.zone ?? moments.zone }, now: guard === undefined ? new Date() : nowOf(tx, guard) });
+        if (renewal) continue;
+        // What a refund already gave back is written down whatever state the row is in. What the change sets off is set off as ever.
+        if (guard?.moneyMoved !== true) {
+          if (tied) refuseUnresolvedLink(table, values, changed);
+          if (tied && states !== undefined) await judgeOwnUpdate(tx, hold, table, states, stored, values, changed, guard, judging);
+          if (tied && guard.booked !== true) refuseBookedChange(table, stored, { ...stored, ...values }, changed);
+          if (tied) await judgeParents(tx, hold, table, { now: { ...stored, ...values }, was: stored }, guard, changed);
+          const lockedColumn = linked ? await linkLockedColumn(tx, hold, table, stored, changed) : null;
+          if (lockedColumn !== null) {
+            throw new RecordLocked(`This ${table.name} row is linked from ${lockedColumn.by}: ${lockedColumn.column} can no longer change.`, { column: lockedColumn.column, linkedFrom: lockedColumn.by });
+          }
+          // A guest's change inside the window its entry opens, judged on the row as held — before the change: a date moved
+          // later never re-opens a window its own stamps would move with it — and the clock under the locks.
+          for (const window of windows) {
+            const moments = momentsOver(tx, table, stored, guard ?? { history: false, roles: new Set(), decided: [] }, judging);
+            await judgeWindow(window, { moments: { ...moments, zone: window.zone ?? moments.zone }, now: guard === undefined ? new Date() : nowOf(tx, guard) });
+          }
         }
         if (tied && states !== undefined && changed.includes(states.column) && !guard.history) {
           moved.push({ stored, to: text(values[states.column])! });

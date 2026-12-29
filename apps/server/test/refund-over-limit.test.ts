@@ -447,7 +447,9 @@ describe.each(CASES)('a refund and the app’s own rules — %s, %s', (dialect, 
     // Settled has no way to `back`: the row is written, the payment stays where it is.
     const second = await paid();
     await w.update('order_payments', second.order, { stage: 'settled' }, engine);
-    await atService(second.order, second.attempt, '20.00');
+    const warn = vi.fn();
+    await atService(second.order, second.attempt, '20.00', { log: { warn } as never });
+    expect(warn.mock.calls.map(([about]) => (about as { refused: string[] }).refused)).toEqual([[expect.stringMatching(/^STATE_MOVE_REFUSED: /)]]);
     expect([await stage(second.order), await events(second.order), await refunded(second.order)]).toEqual(['settled', [['refund', 20]], 20]);
     expect(await refunds(second.attempt)).toEqual([{ state: 'succeeded', amount: 20, problem: null, applied: true, flag: null }]);
   });

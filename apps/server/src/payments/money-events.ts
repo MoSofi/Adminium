@@ -45,7 +45,7 @@ import type { BalancePassed } from '../crud/write-context.js';
 import { tellPostings } from '../ledgers/announce.js';
 import { isOfDispute } from './dispute-rows.js';
 import { pkOfRowKey, resolvePayable, rowKeyOf } from './payables.js';
-import { flagPast, OnlyAsked, wentPast } from './refund-limit.js';
+import { flagPast, OnlyAsked, tellLeft, wentPast } from './refund-limit.js';
 import { enterOf } from './sample-money.js';
 import type { RecordDeps } from './record-deps.js';
 import { takenOnline } from './taken-online.js';
@@ -165,12 +165,13 @@ export async function writeMoneyEvents(deps: MoneyEventDeps, attempt: PaymentAtt
       if (resolved !== undefined) prepared[column] = normalizeWriteValue(resolved, value);
     }
     const passed: BalancePassed[] = [];
+    const left = new Set<string>();
     try {
       await writes.create({
         target: found.target,
         values: prepared,
         // The money moved already: written down whatever the payment, or what it was paid for, has become.
-        context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed } },
+        context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed, left } },
         announce: async (created, _values, postings) => {
           if (deps.app === undefined) return;
           const pk = Object.fromEntries(found.table.primaryKey.map((column) => [column, created[column]]));
@@ -191,6 +192,7 @@ export async function writeMoneyEvents(deps: MoneyEventDeps, attempt: PaymentAtt
         },
       });
       written += 1;
+      tellLeft(deps.log, attempt.id, left);
       // A limit of the app that counts these rows: what it did not allow is a person's to look at.
       if (event.refund !== undefined && wentPast(passed)) await flagPast(deps.meta, event.refund, Date.now());
     } catch (error) {

@@ -18,7 +18,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.17' }));
 
 import { moverMayChange } from '../src/crud/mover.js';
-import type { WriteTarget } from '../src/crud/write-context.js';
+import type { WriteContext, WriteTarget } from '../src/crud/write-context.js';
+import { createWriteService } from '../src/crud/write-service.js';
+import { writeStores } from '../src/crud/write-stores.js';
+import { createPayableSources } from '../src/payments/payables.js';
 import { runTimedMoves } from '../src/states/timed-moves.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
@@ -59,7 +62,9 @@ function rota(limit = false): Doc {
             { ref: 'name', type: 'text', maxLength: 40 },
             user('user_id'),
             { ref: 'most', type: 'int', default: 9 },
-            { ref: 'hours', type: 'int', default: 0, rules: { rollup: { from: 'shifts', via: 'member_id', sum: 'hours' } } },
+            { ref: 'most_hours', type: 'int', default: 999 },
+            { ref: 'hours', type: 'int', default: 0, rules: { rollup: { from: 'shifts', via: 'member_id', sum: 'hours', balance: { column: 'hours_left', of: 'most_hours' }, cap: true } } },
+            { ref: 'hours_left', type: 'int', nullable: true },
           ],
         },
         {
@@ -314,6 +319,33 @@ describe.each(LEGS)('a value handed over in the save that approves it [%s]', (di
       expect(await stateOf(request)).toBe('asked');
       await run('2026-03-20T15:00:00Z');
       expect([await at(a), await at(b), await stateOf(request)]).toEqual(['Mia assigned', 'Jon assigned', 'approved']);
+    });
+
+    it('set off by a record of money already moved, is judged as ever: made, or left out whole while the record stands', async () => {
+      const { target } = (await createPayableSources({ meta: s.meta, manager: s.manager }).table(s.connectionId, s.t('requests')))!;
+      const moved = async (request: number) => {
+        const left = new Set<string>();
+        const context: WriteContext = { origin: 'payment', hops: 0, actor: { kind: 'system', id: null, label: 'Refund' }, request: null, moneyMoved: { passed: [], left } };
+        await createWriteService(writeStores(s.meta)).update({ target, pk: { id: request }, values: { state: 'approved' }, context, announce: async () => undefined });
+        return [...left].map((one) => one.split(':')[0]);
+      };
+      const [a, b] = [await shift(JON, '2027-03-26', { hours: 9 }), await shift(MIA, '2027-03-27', { hours: 2 })];
+      const good = await swap(a, b);
+      expect(await moved(good)).toEqual([]);
+      expect([await at(a), await at(b), await stateOf(good)]).toEqual(['Mia assigned', 'Jon assigned', 'approved']);
+      // Refused before anything of it is written: the shift is another person's by now.
+      const stale = await swap(a, b);
+      expect(await moved(stale)).toEqual(['EXCHANGE_STALE']);
+      expect([await at(a), await at(b), await stateOf(stale)]).toEqual(['Mia assigned', 'Jon assigned', 'approved']);
+      // Refused once both shifts are written, by a total they climb into: neither stays changed, nor a total.
+      const [c, d] = [await shift(JON, '2027-03-28', { hours: 9 }), await shift(TOM, '2027-03-29', { hours: 2 })];
+      await s.rows(`UPDATE ${real('members')} SET most_hours = 3 WHERE id = ${String(TOM)}`);
+      const before = [await hours(JON), await hours(TOM)];
+      const over = await swap(c, d, JON, TOM);
+      expect(await moved(over)).toEqual(['BALANCE_EXCEEDED']);
+      expect([await at(c), await at(d), await stateOf(over)]).toEqual(['Jon assigned', 'Tom assigned', 'approved']);
+      expect([await hours(JON), await hours(TOM)]).toEqual(before);
+      await s.rows(`UPDATE ${real('members')} SET most_hours = 999 WHERE id = ${String(TOM)}`);
     });
 
     it('asks a visitor and a key, and nobody for what Adminium moves itself', async () => {

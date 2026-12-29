@@ -67,16 +67,21 @@ export async function flagPast(meta: MetaDb, refundId: string, at: number): Prom
   if (said === null || said === 'NOT_WRITTEN') await refunds.setProblem(refundId, 'OVER_LIMIT', at);
 }
 
+/** Money already moved is written down, but a move of another row it would have set off was refused by that row's own rules: said in the log. */
+export function tellLeft(log: RecordDeps['log'], attemptId: string | null, left: ReadonlySet<string>): void {
+  if (left.size > 0) log?.warn({ attempt: attemptId, refused: [...left] }, 'money that moved was written down; a move of another row it sets off was refused, and is not made');
+}
+
 const valueOf = (at: RefundedAt, total: string): string | number | null => (at.minor ? decimalToMinor(total, at.scale) : total);
 
 /** The write that says what went back: money already moved, so no lock and no limit refuses it. */
-async function put(deps: RefundWriteDeps, at: RefundedAt, value: string | number, passed: BalancePassed[], inside?: () => Promise<void>): Promise<number> {
+async function put(deps: RefundWriteDeps, at: RefundedAt, value: string | number, passed: BalancePassed[], inside?: () => Promise<void>, left?: Set<string>): Promise<number> {
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   const written = await writes.update({
     target: at.target.target,
     pk: at.pk,
     values: { [at.column]: value },
-    context: { origin: 'payment', hops: 0, actor: { kind: 'system', id: null, label: 'Refund' }, request: null, moneyMoved: { passed } },
+    context: { origin: 'payment', hops: 0, actor: { kind: 'system', id: null, label: 'Refund' }, request: null, moneyMoved: { passed, ...(left === undefined ? {} : { left }) } },
     skipIfNone: true,
     ...(inside === undefined ? {} : { inside: () => inside() }),
     announce: async () => {},
@@ -115,7 +120,9 @@ export async function writeRefunded(deps: RefundWriteDeps, attempt: PaymentAttem
   const value = valueOf(at, at.whole ? total : elsewhere);
   if (value === null) return { outcome: 'gone', over: null, alone };
   const passed: BalancePassed[] = [];
-  const count = await put(deps, at, value, passed, async () => (wentPast(passed) ? onPast() : undefined));
+  const left = new Set<string>();
+  const count = await put(deps, at, value, passed, async () => (wentPast(passed) ? onPast() : undefined), left);
+  tellLeft(deps.log, attempt.id, left);
   if (count > 0) return { outcome: 'written', over: wentPast(passed) ? true : passed.length > 0 ? null : false, alone };
   // Nothing changed: the same total again (MySQL counts only changed rows), or the row deleted.
   return { outcome: (await rowAt(at)) === undefined ? 'gone' : 'written', over: null, alone };

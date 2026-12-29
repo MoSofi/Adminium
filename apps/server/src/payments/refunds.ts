@@ -736,7 +736,8 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   let alone = false;
   // Written past the app's own limit (a part went back by hand): the refund just written down is a person's to look at. One past what was paid says that instead.
   const onPast = async (): Promise<void> => {
-    const last = done.filter((row) => row.appliedAt === null).at(-1) ?? done.at(-1);
+    // (None is new where one failed after all, and the payment counts again beside one made since: nothing went back too much.)
+    const last = done.filter((row) => row.appliedAt === null).at(-1);
     if (past === null && last !== undefined) await refunds.setProblem(last.id, 'OVER_LIMIT', at);
   };
   if (attempt.state !== 'recorded' || key === null) outcome = 'not-recorded';
