@@ -23,7 +23,7 @@
 
 import { hostname } from 'node:os';
 
-import { jobWorkerName, jobsRepo, JOB_BACKOFF_BASE_MS, JOB_LOCK_REFRESH_MS, type Job, type JobsRepo, type MetaDb, withPlainReads } from '@adminium/meta';
+import { jobWorkerName, jobsRepo, JOB_BACKOFF_BASE_MS, JOB_LOCK_REFRESH_MS, JOB_STALE_LOCK_MS, JOBS_BEFORE_A_TURN, type Job, type JobsRepo, type MetaDb, withPlainReads } from '@adminium/meta';
 
 import { VisitorMap } from '../demo/per-visitor.js';
 import type { RealtimeHub } from '../realtime/hub.js';
@@ -105,6 +105,8 @@ export class JobWorker {
   // A visitor's own in a public demo, whose copies may hold jobs of one id.
   private readonly running = new VisitorMap<string, RunningJob>();
   private readonly progressByJob = new VisitorMap<string, JobProgress>();
+  /** The jobs taken one after the other ahead of what waits below them, and the lowest priority among them. */
+  private ahead = { jobs: 0, lowest: 0 };
   private stopped = true;
   private pollTimer: NodeJS.Timeout | null = null;
 
@@ -191,7 +193,7 @@ export class JobWorker {
   async runOnce(): Promise<number> {
     const batch: Promise<void>[] = [];
     while (this.running.size < this.concurrency) {
-      const job = await this.jobs.claim(this.workerId, this.now());
+      const job = await this.next();
       if (job === null) break;
       if (this.alreadyRunning(job)) continue;
       batch.push(this.launch(job));
@@ -207,6 +209,19 @@ export class JobWorker {
   }
 
   // --- internals -----------------------------------------------------------------
+
+  /**
+   * The next job: the highest priority first, and after several of those in a
+   * row one of a lower, so that a steady stream of refunds and imports never
+   * keeps the mail from going out.
+   */
+  private async next(): Promise<Job | null> {
+    const { jobs, lowest } = this.ahead;
+    const turn = jobs >= JOBS_BEFORE_A_TURN;
+    const job = await this.jobs.claim(this.workerId, this.now(), JOB_STALE_LOCK_MS, turn ? lowest : null);
+    this.ahead = job === null || job.priority <= 0 || turn ? { jobs: 0, lowest: 0 } : { jobs: jobs + 1, lowest: jobs === 0 ? job.priority : Math.min(lowest, job.priority) };
+    return job;
+  }
 
   private schedulePoll(delayMs: number): void {
     if (this.stopped) return;
@@ -227,7 +242,7 @@ export class JobWorker {
     if (this.stopped) return;
     try {
       while (!this.stopped && this.running.size < this.concurrency) {
-        const job = await this.jobs.claim(this.workerId, this.now());
+        const job = await this.next();
         if (job === null) break;
         if (this.alreadyRunning(job)) continue;
         void this.launch(job);

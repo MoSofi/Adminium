@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: MIT
+/**
+ * Money first, then what a person waits for on the screen, then the rest,
+ * with some hundred mails waiting; and the mails still go out while the
+ * others never stop coming.
+ */
+import { jobPriorityOf, jobsRepo, MONEY_JOB_KINDS, SCREEN_JOB_KINDS } from '@adminium/meta';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { SAMPLE_ADD_KIND, SAMPLE_REMOVE_KIND } from '../src/apps/sample-data.js';
+import { INTROSPECT_JOB_KIND } from '../src/connections/introspect.js';
+import { EMAIL_SEND_JOB_KIND } from '../src/email/send.js';
+import { ADD_ON_DOWNLOAD_KIND } from '../src/jobs/add-on-acquire.js';
+import { APP_DOWNLOAD_KIND } from '../src/jobs/app-acquire.js';
+import { ASSISTANT_TURN_KIND } from '../src/jobs/assistant-turn.js';
+import { DOCUMENT_RENDER_KIND } from '../src/jobs/document-render.js';
+import { EXPORT_RUN_KIND } from '../src/jobs/export-run.js';
+import { IMPORT_RUN_KIND } from '../src/jobs/import-run.js';
+import { LEAVE_REPORT_RUN_KIND } from '../src/jobs/leave-report-run.js';
+import { LLM_RUN_KIND } from '../src/jobs/llm-run.js';
+import { createJobRegistry } from '../src/jobs/registry.js';
+import { JobWorker } from '../src/jobs/worker.js';
+import { MEMBERSHIPS_PAUSE_FEE_JOB } from '../src/memberships/give-back.js';
+import { MEMBERSHIPS_PERIOD_PAID_JOB, MEMBERSHIPS_SETTLE_JOB } from '../src/memberships/settle-job.js';
+import { MEMBERSHIPS_STRAY_JOB } from '../src/memberships/stray.js';
+import { PAYMENTS_APP_REFUND_JOB } from '../src/payments/app-refund-queue.js';
+import { PAYMENTS_SETTLE_JOB } from '../src/payments/events.js';
+import { PAYMENTS_READER_POLL_JOB } from '../src/payments/reader-charges.js';
+import { PAYMENTS_RECORD_JOB } from '../src/payments/record.js';
+import { PAYMENTS_AUTO_REFUND_JOB, PAYMENTS_RECORDED_LATE_JOB } from '../src/payments/refund-moves.js';
+import { PAYMENTS_REFUND_JOB } from '../src/payments/refunds.js';
+import { PAYMENTS_ROW_LEFT_JOB } from '../src/payments/row-left.js';
+import { PAYMENTS_OWED_AGAIN_JOB } from '../src/payments/still-owed.js';
+import { PAYMENTS_SWEEP_JOB } from '../src/payments/sweep.js';
+import { PAYMENTS_WITHDRAW_FAILED_JOB, PAYMENTS_WITHDRAW_FINISH_JOB, PAYMENTS_WITHDRAW_REFUND_JOB } from '../src/payments/withdrawals.js';
+import { PEOPLE_IMPORT_RUN_JOB } from '../src/people-accounts/import-run.js';
+import { PRIVACY_EXPORT_KIND } from '../src/privacy/export.js';
+import { RealtimeHub } from '../src/realtime/hub.js';
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
+
+const T0 = 1_750_000_000_000;
+const BACKGROUND = 'translations.fill';
+
+it('the kinds that go first are kinds there are', () => {
+  expect([...MONEY_JOB_KINDS].sort()).toEqual([
+    PAYMENTS_REFUND_JOB, PAYMENTS_APP_REFUND_JOB, PAYMENTS_AUTO_REFUND_JOB, PAYMENTS_WITHDRAW_REFUND_JOB, PAYMENTS_WITHDRAW_FINISH_JOB, PAYMENTS_WITHDRAW_FAILED_JOB,
+    PAYMENTS_OWED_AGAIN_JOB, PAYMENTS_RECORD_JOB, PAYMENTS_RECORDED_LATE_JOB, PAYMENTS_SETTLE_JOB, PAYMENTS_READER_POLL_JOB, PAYMENTS_ROW_LEFT_JOB, PAYMENTS_SWEEP_JOB,
+    MEMBERSHIPS_SETTLE_JOB, MEMBERSHIPS_STRAY_JOB, MEMBERSHIPS_PERIOD_PAID_JOB, MEMBERSHIPS_PAUSE_FEE_JOB,
+  ].sort());
+  expect([...SCREEN_JOB_KINDS].sort()).toEqual([
+    IMPORT_RUN_KIND, PEOPLE_IMPORT_RUN_JOB, EXPORT_RUN_KIND, LEAVE_REPORT_RUN_KIND, PRIVACY_EXPORT_KIND, DOCUMENT_RENDER_KIND, INTROSPECT_JOB_KIND,
+    APP_DOWNLOAD_KIND, ADD_ON_DOWNLOAD_KIND, SAMPLE_ADD_KIND, SAMPLE_REMOVE_KIND, ASSISTANT_TURN_KIND, LLM_RUN_KIND,
+  ].sort());
+  expect([PAYMENTS_REFUND_JOB, IMPORT_RUN_KIND, EMAIL_SEND_JOB_KIND].map(jobPriorityOf)).toEqual([3, 2, 0]);
+});
+
+for (const engine of META_ENGINES) {
+  describe.skipIf(!engine.available)(`the order of the queue on ${engine.name}`, () => {
+    let handle: MetaHandle;
+    beforeEach(async () => {
+      handle = await engine.make();
+    });
+    afterEach(async () => {
+      await handle.destroy();
+    });
+
+    /** A server of its own on the store: what it ran, in order. */
+    function server(meta = handle.meta, opts: { name?: string; concurrency?: number; clock?: () => number; run?: (kind: string) => void | Promise<void> } = {}) {
+      const ran: { kind: string; n: number }[] = [];
+      const registry = createJobRegistry();
+      for (const kind of [PAYMENTS_REFUND_JOB, IMPORT_RUN_KIND, EMAIL_SEND_JOB_KIND, BACKGROUND]) {
+        registry.registerJobHandler(kind, z.object({ n: z.number() }), async ({ n }) => {
+          ran.push({ kind, n });
+          await opts.run?.(kind);
+        });
+      }
+      const worker = new JobWorker({ meta, registry, hub: new RealtimeHub(), now: opts.clock ?? (() => T0 + 1_000_000), workerId: opts.name ?? 'one:1', concurrency: opts.concurrency ?? 1 });
+      return { ran, worker };
+    }
+    const queue = (kind: string, n: number, at: number, priority?: number) => jobsRepo(handle.meta).enqueue({ kind, payload: { n }, ...(priority === undefined ? {} : { priority }) }, at);
+    const mails = async (count: number) => {
+      for (let n = 0; n < count; n += 1) await queue(EMAIL_SEND_JOB_KIND, n, T0 + n);
+    };
+
+    it('a refund and an import asked for behind 300 mails go before them', async () => {
+      await mails(300);
+      await queue(IMPORT_RUN_KIND, 1, T0 + 5_000);
+      await queue(PAYMENTS_REFUND_JOB, 2, T0 + 5_001);
+      const { ran, worker } = server();
+      for (let i = 0; i < 4; i += 1) await worker.runOnce();
+      expect(ran).toEqual([{ kind: PAYMENTS_REFUND_JOB, n: 2 }, { kind: IMPORT_RUN_KIND, n: 1 }, { kind: EMAIL_SEND_JOB_KIND, n: 0 }, { kind: EMAIL_SEND_JOB_KIND, n: 1 }]);
+    }, 60_000);
+
+    it('the mails go out, the oldest first, while refunds and imports never stop coming', async () => {
+      await mails(300);
+      await queue(BACKGROUND, 0, T0 - 1, -10);
+      const { ran, worker } = server();
+      let at = T0 + 5_000;
+      for (let i = 0; i < 40; i += 1) {
+        await queue(PAYMENTS_REFUND_JOB, i, (at += 1));
+        await queue(IMPORT_RUN_KIND, i, (at += 1));
+        await worker.runOnce();
+      }
+      const of = (kind: string) => ran.filter((one) => one.kind === kind).map((one) => one.n);
+      // Every fourth. What may wait for everything gets no turn, however long it has waited.
+      expect(of(EMAIL_SEND_JOB_KIND)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      expect(ran.findIndex((one) => one.kind === EMAIL_SEND_JOB_KIND)).toBe(3);
+      expect(of(PAYMENTS_REFUND_JOB)).toEqual(Array.from({ length: 30 }, (_, n) => n));
+      expect(of(BACKGROUND)).toEqual([]);
+    }, 60_000);
+
+    it('an import waits for its turn as a mail does, where the refunds never stop', async () => {
+      await queue(IMPORT_RUN_KIND, 0, T0 + 10);
+      await mails(5);
+      const { ran, worker } = server();
+      for (let i = 0; i < 28; i += 1) {
+        await queue(PAYMENTS_REFUND_JOB, i, T0 + 5_000 + i);
+        await worker.runOnce();
+      }
+      expect(ran.filter((one) => one.kind !== PAYMENTS_REFUND_JOB).map((one) => one.kind)).toEqual([...Array.from({ length: 5 }, () => EMAIL_SEND_JOB_KIND), IMPORT_RUN_KIND]);
+    }, 60_000);
+
+    it('two servers on one queue run each job once, the refunds first', async () => {
+      await mails(200);
+      for (let n = 0; n < 6; n += 1) await queue(PAYMENTS_REFUND_JOB, n, T0 + 5_000 + n);
+      const other = await handle.again();
+      try {
+        const first = server(handle.meta, { concurrency: 2 });
+        const second = server(other.meta, { name: 'two:2', concurrency: 2 });
+        const early: string[] = [];
+        for (let i = 0; i < 80; i += 1) {
+          await Promise.all([first.worker.runOnce(), second.worker.runOnce()]);
+          if (i === 3) early.push(...[...first.ran, ...second.ran].map((one) => one.kind));
+          if (first.ran.length + second.ran.length === 206) break;
+        }
+        const all = [...first.ran, ...second.ran].map((one) => `${one.kind}:${String(one.n)}`);
+        expect(all).toHaveLength(206);
+        expect(new Set(all).size).toBe(206);
+        expect(early.filter((kind) => kind === PAYMENTS_REFUND_JOB)).toHaveLength(6);
+        const rows = await handle.meta.db.selectFrom('adminium_jobs').select(['status', 'attempts']).execute();
+        expect(rows.every((row) => row.status === 'succeeded' && Number(row.attempts) === 1)).toBe(true);
+      } finally {
+        await other.close();
+      }
+    }, 90_000);
+
+    it('a refund that fails is tried as often as before and as late, and keeps its place', async () => {
+      await mails(20);
+      await queue(PAYMENTS_REFUND_JOB, 0, T0 + 5_000);
+      let clock = T0 + 10_000;
+      const { ran, worker } = server(handle.meta, {
+        clock: () => clock,
+        run: (kind) => {
+          if (kind === PAYMENTS_REFUND_JOB) throw new Error('the service is away');
+        },
+      });
+      await worker.runOnce();
+      await worker.runOnce();
+      const refund = async () => (await handle.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', PAYMENTS_REFUND_JOB).executeTakeFirstOrThrow());
+      expect(ran.map((one) => one.kind)).toEqual([PAYMENTS_REFUND_JOB, EMAIL_SEND_JOB_KIND]);
+      expect(await refund()).toMatchObject({ status: 'pending', attempts: 1, maxAttempts: 3, priority: 3 });
+      expect(Number((await refund()).runAt)).toBe(clock + 30_000);
+      for (const wait of [30_000, 60_000]) {
+        clock += wait;
+        await worker.runOnce();
+        expect(ran.at(-1)?.kind).toBe(PAYMENTS_REFUND_JOB);
+      }
+      expect(await refund()).toMatchObject({ status: 'failed', attempts: 3 });
+    }, 60_000);
+  });
+}

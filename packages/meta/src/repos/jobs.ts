@@ -10,10 +10,11 @@
 
 import { createHash } from 'node:crypto';
 
-import type { Selectable } from 'kysely';
+import { sql, type Selectable } from 'kysely';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
+import { jobPriorityOf } from '../job-order.js';
 import { jobPayloadSchema, jobStatusSchema, type JobStatus } from '../schema/json-payloads.js';
 import type { AdminiumJobsTable } from '../schema/tables.js';
 import { DAY_MS, packJson, readJson, rowsInOrder } from './util.js';
@@ -74,6 +75,7 @@ export interface EnqueueJobInput {
   kind: string;
   payload: Record<string, unknown>;
   runAt?: number;
+  /** Its kind's own when left out (`job-order.ts`). */
   priority?: number;
   maxAttempts?: number;
   /**
@@ -144,7 +146,7 @@ export function jobsRepo(meta: MetaDb) {
         kind: input.kind,
         payload: packJson(payload),
         status: 'pending',
-        priority: input.priority ?? 0,
+        priority: input.priority ?? jobPriorityOf(input.kind),
         runAt: input.runAt ?? at,
         attempts: 0,
         maxAttempts: input.maxAttempts ?? 3,
@@ -205,12 +207,20 @@ export function jobsRepo(meta: MetaDb) {
      * Considers pending jobs due at `at` (priority desc, run_at asc, id asc)
      * and stale running jobs (lock older than `staleLockMs`). Returns null
      * when nothing is claimable.
+     *
+     * With `turnBelow`, the jobs of a priority from 0 up to below it come
+     * first this once, the longest waiting of them before the others: their
+     * turn after several jobs that went ahead (`job-order.ts`). Where none of
+     * them is due, the order is the usual one.
      */
     async claim(
       workerId: string,
       at: number = Date.now(),
       staleLockMs: number = JOB_STALE_LOCK_MS,
+      turnBelow: number | null = null,
     ): Promise<Job | null> {
+      const priority = sql.ref('priority');
+      const theirTurn = sql`${priority} >= 0 and ${priority} < ${sql.lit(turnBelow ?? 0)}`;
       // What the guard needs, never the payload: a sort carrying one past MySQL's sort buffer would stop every job.
       const candidates = await db
         .selectFrom('adminium_jobs')
@@ -221,7 +231,8 @@ export function jobsRepo(meta: MetaDb) {
             eb.and([eb('status', '=', 'running'), eb('lockedAt', '<', at - staleLockMs)]),
           ]),
         )
-        .orderBy('priority', 'desc')
+        .$if(turnBelow !== null, (query) => query.orderBy(sql`case when ${theirTurn} then 0 else 1 end`))
+        .orderBy(turnBelow === null ? sql`${priority}` : sql`case when ${theirTurn} then 0 else ${priority} end`, 'desc')
         .orderBy('runAt', 'asc')
         .orderBy('id', 'asc')
         .limit(5)
