@@ -375,6 +375,29 @@ describe('when it lets go', () => {
     expect(on.files()).toEqual([CODE, '/assets/a.js', '/index.html']);
   });
 
+  it.each(['/api/v1/offline/files', '/assets/a.js', '/index.html'])('somebody signed out at %s while a new version came of which one file is not served: nothing stays, and nothing opens', async (path) => {
+    const worker = on.start();
+    await worker.renew();
+    on.server.files.set('/assets/a.js', 'a2');
+    on.server.files.set('/index.html', '<html>v2');
+    const answer = on.fetch.getMockImplementation()!;
+    let out = false;
+    on.fetch.mockImplementation(async (request, init) => {
+      const where = new URL(typeof request === 'string' ? request : request.url, ORIGIN).pathname;
+      const given = await answer(request, init);
+      if (where === path && !out) {
+        out = true;
+        on.signOut();
+      }
+      return where === '/assets/a.js' && out ? new Response('no', { status: 500 }) : given;
+    });
+    await worker.renew();
+    expect([...on.stores.keys()]).toEqual([]);
+    on.fetch.mockImplementation(answer);
+    on.server.line = 'gone';
+    expect(await worker.open().catch(() => null)).toBeNull();
+  });
+
   it('signed out and in again under one worker: what it remembers without its files counts for nothing', async () => {
     const worker = on.start();
     await worker.renew();
