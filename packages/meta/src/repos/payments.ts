@@ -1739,19 +1739,19 @@ export function refundsRepo(meta: MetaDb) {
       return sumAmounts(rows.filter((row) => row.state !== 'failed' && row.state !== 'cancelled').map((row) => row.amount));
     },
 
-    /** Moves a refund as one compare-and-set; false when it was not in an allowed state. */
+    /**
+     * Moves a refund as one compare-and-set; false when it was not in an allowed state. One that is closed as never sent
+     * must still be that: false where another server sent it meanwhile.
+     */
     async move(id: string, to: RefundRowState, patch: RefundPatch = {}, at: number = Date.now()): Promise<boolean> {
       const from = REFUND_MOVES[to];
       if (from.length === 0) throw new RangeError(`A refund never moves to "${to}".`);
       const set: Record<string, unknown> = { state: to, updatedAt: at };
       for (const [key, value] of Object.entries(patch)) if (value !== undefined) set[key] = value;
       if (to === 'succeeded' && patch.settledAt === undefined) set['settledAt'] = at;
-      const res = await db
-        .updateTable('adminium_refunds')
-        .set(set)
-        .where('id', '=', id)
-        .where('state', 'in', [...from])
-        .executeTakeFirst();
+      let query = db.updateTable('adminium_refunds').set(set).where('id', '=', id).where('state', 'in', [...from]);
+      if (patch.failedAs === REFUND_NOT_SENT) query = query.where('unsent', '=', writeBool(meta, true));
+      const res = await query.executeTakeFirst();
       return affected(res.numUpdatedRows) === 1;
     },
 
@@ -1787,9 +1787,20 @@ export function refundsRepo(meta: MetaDb) {
       return affected(res.numUpdatedRows) === 1;
     },
 
-    /** Writes down that a refund nobody sent so far is sent now: before it is, so a server that stops there never leaves one that went out as unsent. */
-    async sending(id: string): Promise<void> {
-      await db.updateTable('adminium_refunds').set({ unsent: null }).where('id', '=', id).execute();
+    /**
+     * Writes down that a refund nobody sent so far is sent now: before it is, so a server that stops there never leaves
+     * one that went out as unsent. False where it does not wait any more (another server left it to a person): then it is
+     * not to be sent.
+     */
+    async sending(id: string, at: number = Date.now()): Promise<boolean> {
+      const res = await db
+        .updateTable('adminium_refunds')
+        .set({ unsent: null, updatedAt: at })
+        .where('id', '=', id)
+        .where('state', '=', 'requested')
+        .where('providerRefundId', 'is', null)
+        .executeTakeFirst();
+      return affected(res.numUpdatedRows) === 1;
     },
 
     /**

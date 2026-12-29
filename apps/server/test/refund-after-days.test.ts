@@ -359,6 +359,58 @@ describe.each(LEGS)('a refund whose answer was lost, looked at again later — %
       expect(flag).not.toHaveProperty('unsent');
     });
 
+    it.runIf(available)('two servers that cross at the limit: it goes out and is not called unsent, or it is and does not go out', async () => {
+      // How far the second server's clock is ahead, and which of the two writes first.
+      for (const [between, first] of [[2 * MINUTE, 'left'], [62 * MINUTE, 'left'], [2 * MINUTE, 'sent'], [62 * MINUTE, 'sent']] as const) {
+        const one = await unsent(0);
+        one.install();
+        one.fake.then('loses');
+        const [row] = await one.rows();
+        forgetClockReadings();
+        const start = one.world.now;
+        const gate = () => {
+          let open: () => void = () => undefined;
+          const opened = new Promise<void>((resolve) => (open = resolve));
+          return { open, opened };
+        };
+        // The first server, a minute before the limit: it has read the refund, and waits for the service's clock.
+        const [reads, goesOn] = [gate(), gate()];
+        const slow = { ...one.fake.provider, checkCredentials: async () => { reads.open(); await goesOn.opened; return { ok: true }; } } as unknown as PaymentProvider;
+        const a: RefundDeps = { ...one.deps, now: () => start + 20 * HOUR - MINUTE, providerFor: async () => ({ ok: true, key: PROVIDER, mode: 'live', provider: slow, redirectHosts: [] }) as never };
+        // The second one, past the limit, its add-on not loaded: it has read the refund, and is about to leave it to a person.
+        const [looks, leaves] = [gate(), gate()];
+        const b: RefundDeps = { ...one.deps, now: () => start + 20 * HOUR - MINUTE + between, providerFor: async () => { looks.open(); await leaves.opened; return { ok: false, code: 'NOT_LOADED', message: 'x' } as never; } };
+        vi.resetModules();
+        const other = await import('../src/payments/refunds.js');
+        const [sends, hands] = [settleRefund(a, row!.id), other.settleRefund(b, row!.id)];
+        await Promise.all([reads.opened, looks.opened]);
+        if (first === 'left') {
+          leaves.open();
+          await hands;
+          goesOn.open();
+        } else {
+          goesOn.open();
+          await sends;
+          leaves.open();
+        }
+        await Promise.all([sends, hands]);
+        one.world.now = start + 20 * HOUR + 5 * MINUTE;
+        const flag = await one.flag();
+        if (first === 'left') {
+          expect([one.fake.keys, await one.stand()]).toEqual([[], ['staff 40.00 failed']]);
+          expect(flag).toMatchObject({ ...OWED, unsent: true });
+        } else {
+          expect([one.fake.sent(), await one.stand(), flag]).toEqual([['40.00'], ['staff 40.00 requested'], null]);
+          expect((await one.rows())[0]!.unsent).toBe(false);
+          // Its answer was lost: a person's an hour later, as one that may have been sent.
+          one.world.now = start + 22 * HOUR;
+          await one.watch();
+          expect([one.fake.sent(), await one.stand()]).toEqual([['40.00'], ['staff 40.00 failed']]);
+          expect(await one.flag()).not.toHaveProperty('unsent');
+        }
+      }
+    });
+
     it.runIf(available)('after 21 hours a service that can say what it gave back is asked first', async () => {
       for (const byHand of [true, false]) {
         const one = await unsent(30 * HOUR, true);

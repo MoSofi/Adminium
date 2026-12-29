@@ -749,8 +749,14 @@ for (const dialect of TEST_DIALECTS) {
         const refunds = refundsRepo(meta());
         const { refund } = await refunds.create({ ...base, idempotencyKey: 'rk-unsent', sentAt: T0, unsent: true }, T0);
         expect([refund.unsent, (await refunds.byId(refund.id))!.unsent]).toEqual([true, true]);
-        await refunds.sending(refund.id);
+        expect(await refunds.sending(refund.id, T0)).toBe(true);
         expect(await refunds.byId(refund.id)).toMatchObject({ unsent: false, sentAt: T0, state: 'requested' });
+        // Sent by now: not closed as never sent. And one that is closed is not sent.
+        expect(await refunds.move(refund.id, 'failed', { failedAs: 'not-sent' }, T0)).toBe(false);
+        const { refund: left } = await refunds.create({ ...base, idempotencyKey: 'rk-unsent-left', sentAt: T0, unsent: true }, T0);
+        expect(await refunds.move(left.id, 'failed', { failedAs: 'not-sent' }, T0)).toBe(true);
+        expect(await refunds.sending(left.id, T0)).toBe(false);
+        expect(await refunds.byId(left.id)).toMatchObject({ state: 'failed', unsent: true });
         const { refund: again } = await refunds.create({ ...base, idempotencyKey: 'rk-unsent-key', sentAt: T0, unsent: true }, T0);
         expect(await refunds.sendAs(again, 'new', T0 + 5)).toBe(true);
         expect((await refunds.byId(again.id))!.unsent).toBe(false);
@@ -760,7 +766,7 @@ for (const dialect of TEST_DIALECTS) {
       it('keeps why a refund is closed as a word of its own, one from a later version as it is', async () => {
         const refunds = refundsRepo(meta());
         for (const [n, word] of [REFUND_NO_ANSWER, REFUND_NOT_SENT, 'a-later-word', undefined].entries()) {
-          const { refund } = await refunds.create({ ...base, idempotencyKey: `rk-word-${String(n)}` }, T0);
+          const { refund } = await refunds.create({ ...base, idempotencyKey: `rk-word-${String(n)}`, unsent: word === REFUND_NOT_SENT }, T0);
           expect(refund.failedAs).toBeNull();
           expect(await refunds.move(refund.id, 'failed', word === undefined ? { failureMessage: 'The card was closed.' } : { failedAs: word }, T0 + 1)).toBe(true);
           expect(await refunds.byId(refund.id)).toMatchObject({ state: 'failed', failedAs: word ?? null, failureMessage: word === undefined ? 'The card was closed.' : null });

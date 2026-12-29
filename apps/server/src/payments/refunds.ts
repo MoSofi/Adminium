@@ -579,7 +579,8 @@ async function askOnce(deps: RefundDeps, asked: RefundRow, first?: 'first'): Pro
     if (!again.send) return again.refund;
     refund = again.refund;
   }
-  if (refund.unsent) await refundsRepo(deps.meta).sending(refund.id);
+  // Another server may have left it to a person since it was read: then nothing goes out.
+  if (refund.unsent && !(await goesOut(deps, refund))) return (await refundsRepo(deps.meta).byId(refund.id)) ?? refund;
   const answer = await lookup.refunder.refund({
     paymentRef: refund.paymentRef,
     amount: refund.amount,
@@ -599,6 +600,13 @@ async function askOnce(deps: RefundDeps, asked: RefundRow, first?: 'first'): Pro
     return moveTo(deps, refund, 'failed', { failureMessage: answer.providerMessage.slice(0, 2000) || 'The payment service refused the refund.' });
   }
   return follow(deps, refund, answer);
+}
+
+/** Writes down that a refund nobody sent so far is sent now, where it still waits. False: it does not, and is not sent. */
+async function goesOut(deps: RefundDeps, refund: RefundRow): Promise<boolean> {
+  const at = nowOf(deps);
+  if (refund.attemptId === null) return refundsRepo(deps.meta).sending(refund.id, at);
+  return (await asAttemptWriter(deps.meta, refund.attemptId, (held) => refundsRepo(held).sending(refund.id, at))) === true;
 }
 
 /** How long after the service said what it gave back that may be acted on. A server that stood still meanwhile asks anew. */
@@ -664,7 +672,10 @@ async function waitedFor(deps: RefundDeps, refund: RefundRow): Promise<RefundRow
 
 /** Nothing says whether an old request became a refund, or it never went out: a person looks, and it is not asked again by itself. */
 async function giveUp(deps: RefundDeps, refund: RefundRow): Promise<RefundRow> {
-  const { unsent } = (await refundsRepo(deps.meta).byId(refund.id)) ?? refund;
+  const now = (await refundsRepo(deps.meta).byId(refund.id)) ?? refund;
+  const { unsent } = now;
+  // Another server sent it a moment ago, and its answer is on the way: it has the time of one that went out.
+  if (refund.unsent && !unsent) return now;
   deps.log?.warn({ refund: refund.id, provider: refund.provider, mode: refund.mode }, unsent ? 'refund asked for long ago and never sent: the payment service could not be asked, so a person looks' : 'refund asked long ago and never answered: it may have been made, so a person looks');
   return moveTo(deps, refund, 'failed', { failedAs: unsent ? REFUND_NOT_SENT : REFUND_NO_ANSWER });
 }
@@ -732,7 +743,7 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
 function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'failed' | 'cancelled', patch: { providerRefundId?: string; failureMessage?: string | null; failedAs?: string }, at: number): Promise<{ moved: boolean; looked: boolean; more: RefundRow | null } | null> {
   return asAttemptWriter(deps.meta, attemptId, async (held, attempt) => {
     const unanswered = patch.failedAs !== undefined;
-    // Given up only where nobody heard of it meanwhile.
+    // Given up only where nobody heard of it meanwhile; as never sent only where that still holds (`move`).
     const now = unanswered ? await refundsRepo(held).byId(refund.id) : null;
     if (unanswered && (now?.state !== 'requested' || now.providerRefundId !== null)) return { moved: false, looked: false, more: null };
     if (!(await refundsRepo(held).move(refund.id, to, patch, at))) return { moved: false, looked: false, more: null };
