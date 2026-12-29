@@ -67,6 +67,32 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.25',
+    date: '2026-12-29',
+    title: 'Refunds that failed later count right, and documents open only to their person',
+    summary:
+      'A refund that really happened is always written on its payment, and one that failed later no longer leaves the payment as refunded. A customer opens only the documents that were drawn for them.',
+    notice: {
+      title: 'If you typed in a payment to make up for a failed refund',
+      items: [
+        'If you typed in a payment by hand to make up for a refund that failed, void it, or the money counts twice: payments that wrongly went on saying “refunded” are put right by themselves after this update.',
+        'Open Payments, look for failed refunds, and check the invoice, appointment, order or stay each one belongs to. We found this in Client Portal, Clinic Desk, Hotel Reservations, Online Shop, Online Ordering and Bookings.',
+        'A customer may have to ask for an older receipt again, for example after many rows were changed at once. It comes under the same number, and you still see every document.',
+      ],
+    },
+    changes: [
+      { tag: 'Security', text: 'A document drawn while an invoice was still a draft, or before it was moved to another customer, could be opened by the customer it belongs to now. A customer gets only documents that were drawn for them. Asked for again, it is drawn anew under the same number.' },
+      { tag: 'Fixed', text: 'A refund that really happened is always written on its payment, also past an app’s own limit or a closed ticket. Refunds that still say “not written yet” are written by themselves.' },
+      { tag: 'Fixed', text: 'A refund that failed after it was done: the payment counts as paid again. In an app that keeps its own list of refunds, an old row may still say “pending”; Payments shows how it really stands.' },
+      { tag: 'Improved', text: 'Before a refund is sent, the app’s limit is asked. Where nothing is left, nothing is sent, and you see what was paid, what went back and what still can.' },
+      { tag: 'New', text: 'Accounting: an order can have more than one tax rate, once its app says so.' },
+      { tag: 'Fixed', text: 'Accounting: a tax rate of 0 % by law is booked as a sale at 0 %, not as an exempt one.' },
+      { tag: 'Improved', text: 'Accounting: a day that did not add up and was left out stays out. A later change of it waits until you say yes.' },
+      { tag: 'Fixed', text: 'A column an app marks as hidden stays off lists, related rows, a record’s page and forms nobody designed.' },
+      { tag: 'Fixed', text: 'A sign-out leaves nothing of a page kept for use without a signal on the phone.' },
+    ],
+  },
+  {
     version: '0.4.24',
     date: '2026-12-29',
     title: 'What belongs to a person, and richer pages for your site',
