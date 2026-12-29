@@ -11,7 +11,7 @@
  */
 import { compareAmounts, decimalToMinor, DEMO_PAYMENT_KEY, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { sumAmounts, type PaymentAttempt } from '@adminium/meta';
+import { refundsRepo, sumAmounts, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 
 import { ConflictError } from '../errors.js';
 import type { Row } from '../crud/mask.js';
@@ -30,6 +30,8 @@ interface RefundedAt {
   column: string;
   /** The column holds the whole that went back; false: only what no refund row of the app says. */
   whole: boolean;
+  /** The app is told of each refund by a dated row too, which a limit of its own may count. */
+  dated: boolean;
   minor: boolean;
   scale: number;
 }
@@ -52,7 +54,17 @@ async function refundedAt(deps: RefundWriteDeps, attempt: PaymentAttempt, key: s
   if (found === null || !found.table.columns.has(column)) return 'gone';
   const pk = pkOfRowKey(found.table, rest.slice(rest.indexOf(':') + 1));
   if (pk === null) return 'gone';
-  return { target: found, pk, column, whole: into.refunded !== null, minor: into.amountUnit === 'minor', scale: currencyScale(attempt.takenCurrency ?? attempt.currency) };
+  return { target: found, pk, column, whole: into.refunded !== null, dated: into.events != null, minor: into.amountUnit === 'minor', scale: currencyScale(attempt.takenCurrency ?? attempt.currency) };
+}
+
+/** Whether a write of money already moved took a balance of the app below its limit, or further below: one that was below already and is no lower is none of its doing. */
+export const wentPast = (passed: readonly BalancePassed[]): boolean => passed.some((one) => one.refuses);
+
+/** Puts a refund before a person as one the app's limit did not allow. What it says already stands, but that it is tried again. */
+export async function flagPast(meta: MetaDb, refundId: string, at: number): Promise<void> {
+  const refunds = refundsRepo(meta);
+  const said = (await refunds.byId(refundId))?.problemCode;
+  if (said === null || said === 'NOT_WRITTEN') await refunds.setProblem(refundId, 'OVER_LIMIT', at);
 }
 
 const valueOf = (at: RefundedAt, total: string): string | number | null => (at.minor ? decimalToMinor(total, at.scale) : total);
@@ -84,21 +96,29 @@ async function rowAt(at: RefundedAt): Promise<Row | undefined> {
 
 export interface RefundedWrite {
   outcome: 'written' | 'kept-only' | 'gone';
-  /** Whether the app's limit now shows more given back than it allows; null where this write did not find out. */
+  /** Whether this write took the app's limit below what it allows; null where it did not, and the limit is below it still or was not asked. */
   over: boolean | null;
+  /** Whether this column is all the app's limits can see of a refund: not where refund rows or dated rows tell of it too. */
+  alone: boolean;
 }
 
-/** Writes what stands refunded: `total`, or `elsewhere` for an app that keeps its refunds as rows. */
-export async function writeRefunded(deps: RefundWriteDeps, attempt: PaymentAttempt, key: string, total: string, elsewhere: string): Promise<RefundedWrite> {
+/**
+ * Writes what stands refunded: `total`, or `elsewhere` for an app that keeps
+ * its refunds as rows. `onPast` runs before the write is kept, where it takes
+ * the app's limit below what it allows: a server that stops right after has
+ * said so already.
+ */
+export async function writeRefunded(deps: RefundWriteDeps, attempt: PaymentAttempt, key: string, total: string, elsewhere: string, onPast: () => Promise<void>): Promise<RefundedWrite> {
   const at = await refundedAt(deps, attempt, key);
-  if (typeof at === 'string') return { outcome: at, over: null };
+  if (typeof at === 'string') return { outcome: at, over: null, alone: false };
+  const alone = at.whole && !at.dated;
   const value = valueOf(at, at.whole ? total : elsewhere);
-  if (value === null) return { outcome: 'gone', over: null };
+  if (value === null) return { outcome: 'gone', over: null, alone };
   const passed: BalancePassed[] = [];
-  const count = await put(deps, at, value, passed);
-  if (count > 0) return { outcome: 'written', over: passed.length > 0 };
+  const count = await put(deps, at, value, passed, async () => (wentPast(passed) ? onPast() : undefined));
+  if (count > 0) return { outcome: 'written', over: wentPast(passed) ? true : passed.length > 0 ? null : false, alone };
   // Nothing changed: the same total again (MySQL counts only changed rows), or the row deleted.
-  return { outcome: (await rowAt(at)) === undefined ? 'gone' : 'written', over: null };
+  return { outcome: (await rowAt(at)) === undefined ? 'gone' : 'written', over: null, alone };
 }
 
 /** The app's own limit on a payment, in the payment's currency and decimals. */
@@ -182,10 +202,9 @@ export async function refundOverLimit(deps: RefundWriteDeps, attempt: PaymentAtt
       if (Number(after?.[at.column] ?? 0) === Number(before[at.column] ?? 0)) break;
       if (tries === ASK_TRIES) return null;
     }
-    const refused = passed.filter((one) => one.refuses);
+    // A balance that does not move by what goes back is a rule of another kind, which says nothing of what fits: the money's own limits are gone by.
+    const refused = passed.filter((one) => one.refuses && one.was !== null && Math.abs(one.was - one.now - more) <= SAME_SUM);
     if (refused.length === 0) return null;
-    // A balance that does not move by what goes back is a rule of another kind: what fits is not known.
-    if (refused.some((one) => one.was === null || Math.abs(one.was - one.now - more) > SAME_SUM)) return null;
     const past = Math.max(...refused.map((one) => -one.now));
     const pastBy = exactAmount((at.minor ? fromMinorUnits(Math.round(past), at.scale) : past.toFixed(at.scale)) ?? '0', at.scale) ?? '0';
     return limitOf(taken, less(amount, pastBy, at.scale), at.scale);

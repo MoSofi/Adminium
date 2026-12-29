@@ -1281,6 +1281,19 @@ const lifted = (value: unknown): boolean => value === true || value === 1 || val
 const passedBy = (context: WriteContext | undefined): ((balance: BalancePassed) => void) | undefined =>
   context?.origin === 'payment' && context.moneyMoved !== undefined ? (balance) => void context.moneyMoved!.passed.push(balance) : undefined;
 
+/** The same write as it reaches another row through a move it sets off: that row is a move like any, judged by every lock and limit of its own. */
+const ofAnotherRow = (context: WriteContext): WriteContext => (context.moneyMoved === undefined ? context : { ...context, moneyMoved: undefined });
+
+/** A rule's or a lock's own refusal, not a write that is to be made again and not the database's. */
+const isRefusal = (error: unknown): boolean => error instanceof AppError && error.statusCode < 500 && (error.details as { retry?: unknown } | null | undefined)?.retry !== true;
+/** `none` in place of what a rule refused; anything else stays an error. */
+const notMade =
+  <T>(none: T) =>
+  (error: unknown): T => {
+    if (isRefusal(error)) return none;
+    throw error;
+  };
+
 /**
  * The refusal a capped balance gives, or null. A balance whose rule names a
  * yes/no column that lifts the cap is not judged for a row where it is on. A write may not take a
@@ -1728,6 +1741,21 @@ async function orApart(db: Db, dialect: Dialect, together: () => Promise<void>, 
     await apart();
   }
   if (name !== null) await sql`release savepoint ${name}`.execute(db);
+}
+
+/** Work inside a write's transaction that may be refused and then never was: whatever it wrote before the refusal is taken back, and the write goes on. */
+async function orNotMade<T>(db: Db, work: () => Promise<T>): Promise<T | null> {
+  const name = sql.raw(`adminium_apart_${String((savepoints = (savepoints + 1) % 1_000_000))}`);
+  await sql`savepoint ${name}`.execute(db);
+  let made: T | null = null;
+  try {
+    made = await work();
+  } catch (error) {
+    if (!isRefusal(error)) throw error;
+    await sql`rollback to savepoint ${name}`.execute(db);
+  }
+  await sql`release savepoint ${name}`.execute(db);
+  return made;
 }
 
 /** A total, by the table and the column that hold it. */
@@ -3981,7 +4009,14 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * reason). Nor is one a hook watches: its hooks cannot run inside another
    * row's write.
    */
-  async function prepareEffect(
+  async function prepareEffect(...of: Parameters<typeof prepareMoved>): Promise<PreparedEffect | null> {
+    const [db, from, context, ...rest] = of;
+    if (passedBy(context) === undefined) return prepareMoved(...of);
+    // The record of money already moved is written; a move of another row it would set off, and which that row's own rules refuse, is not made.
+    return prepareMoved(db, from, ofAnotherRow(context), ...rest).catch(notMade(null));
+  }
+
+  async function prepareMoved(
     db: Db,
     from: WriteTarget,
     context: WriteContext,
@@ -4125,7 +4160,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     // The rows it hands a value over to, as they would stand.
     if (!sameValue(to, stored[states.column])) {
       const next = { ...stored, ...values };
-      for (const effect of givesFor(target.table, next, to)) out.push(...(await givenRows(db, target, context, clock, effect, next, async (link, key) => (await fetchByPk(db, target.view.table(link.table), { [link.key]: key })) ?? null)));
+      for (const effect of givesFor(target.table, next, to)) {
+        const given = givenRows(db, target, ofAnotherRow(context), clock, effect, next, async (link, key) => (await fetchByPk(db, target.view.table(link.table), { [link.key]: key })) ?? null);
+        out.push(...(await (passedBy(context) === undefined ? given : given.catch(notMade<PreparedEffect[]>([])))));
+      }
     }
     return out;
   }
@@ -4245,7 +4283,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     return async (db, link, key, column, state, guard, stored) => {
       const prepared = await prepareEffect(db, target, context, clock, link, key, column, state, stored);
       if (prepared === null) return null;
-      return (await writeEffects(db, [prepared], guard, context, clock))[0] ?? null;
+      const make = async (): Promise<EffectWritten | null> => (await writeEffects(db, [prepared], guard, ofAnotherRow(context), clock))[0] ?? null;
+      return passedBy(context) === undefined ? make() : orNotMade(db, make);
     };
   }
 
@@ -4254,7 +4293,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     return async (db, row, to, rowOf, guard) => {
       const out: EffectWritten[] = [];
       for (const effect of givesFor(target.table, row, to)) {
-        out.push(...(await writeEffects(db, await givenRows(db, target, context, clock, effect, row, (link, key) => out.filter((e) => e.table === link.table && sameValue(e.pk[link.key], key)).at(-1)?.after ?? rowOf(link, key)), guard, context, clock)));
+        const make = async (): Promise<EffectWritten[]> =>
+          writeEffects(db, await givenRows(db, target, ofAnotherRow(context), clock, effect, row, (link, key) => out.filter((e) => e.table === link.table && sameValue(e.pk[link.key], key)).at(-1)?.after ?? rowOf(link, key)), guard, ofAnotherRow(context), clock);
+        out.push(...((passedBy(context) === undefined ? await make() : await orNotMade(db, make)) ?? []));
       }
       return out;
     };
@@ -6157,6 +6198,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const writeRow = async (db: Db) => {
         // A try that is run again starts from nothing: what an undone try posted was undone with it.
         posted = [];
+        if (context.moneyMoved !== undefined) context.moneyMoved.passed.length = 0;
         const peeked = posting;
         const within = { ...target, db, timezone: zone, origin: context.origin };
         // The limits this row takes from, judged under their locks (the write's clock is read first, inside).

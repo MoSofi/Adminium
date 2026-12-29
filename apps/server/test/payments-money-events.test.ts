@@ -277,7 +277,7 @@ describe('the events a payment has had', () => {
 
   it('counts only refunds done in the payment currency, dated by the service first', () => {
     expect(moneyEventsOf(attempt, [refund({ occurredAt: 500 }), refund({ id: 'rfd_2', settledAt: null, state: 'pending' }), refund({ id: 'rfd_3', currency: 'USD' })])).toEqual([
-      { ref: 'refund:rfd_1', kind: 'refund', amount: '5.00', currency: 'EUR', at: 500, source: 'staff' },
+      { ref: 'refund:rfd_1', kind: 'refund', amount: '5.00', currency: 'EUR', at: 500, source: 'staff', refund: 'rfd_1' },
     ]);
   });
 

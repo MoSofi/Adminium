@@ -1526,6 +1526,8 @@ export type RefundSource = (typeof REFUND_SOURCES)[number];
 
 export const REFUND_PROBLEM_CODES = ['NOT_WRITTEN', 'RECORD_GONE', 'MORE_THAN_PAID', 'CURRENCY_DIFFERS', 'OVER_LIMIT'] as const;
 export type RefundProblemCode = (typeof REFUND_PROBLEM_CODES)[number];
+/** The problems whose refund the record still follows: those only say what a person is to look at, or that it is tried again. */
+export const FOLLOWED_REFUND_PROBLEMS: readonly RefundProblemCode[] = ['NOT_WRITTEN', 'OVER_LIMIT', 'MORE_THAN_PAID'];
 
 export interface CreateRefundInput {
   attemptId: string | null;
@@ -1774,7 +1776,7 @@ export function refundsRepo(meta: MetaDb) {
         .where('a.state', '=', 'recorded')
         .where((eb) =>
           eb.and([
-            eb.or([eb('r.problemCode', 'is', null), eb('r.problemCode', '=', 'NOT_WRITTEN')]),
+            eb.or([eb('r.problemCode', 'is', null), eb('r.problemCode', 'in', [...FOLLOWED_REFUND_PROBLEMS])]),
             eb.or([
               eb.and([eb('r.state', '=', 'succeeded'), eb('r.appliedAt', 'is', null)]),
               eb.and([eb('r.state', '=', 'failed'), eb('r.appliedAt', 'is not', null), eb('r.undoneAt', 'is', null)]),

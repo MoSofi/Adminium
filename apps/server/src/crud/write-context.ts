@@ -139,7 +139,8 @@ export interface WriteContext {
   /**
    * This write records money the payment service has moved already (`payments/refunds.ts`), and nothing else. What was
    * done is not refused: no lock (the row's, its parent's, a linking row's) and no rule of the app on a value keeps its
-   * columns, and a capped balance it leaves below zero is told in `passed`, for the caller to put before a person. Only a `payment` write is heard. Never set from anything a writer sent.
+   * columns, and a capped balance it leaves below zero is told in `passed`, for the caller to put before a person. It reaches no other row: a move this
+   * write sets off is judged as any move is, and is not made where it is refused. Only a `payment` write is heard. Never set from anything a writer sent.
    */
   moneyMoved?: { passed: BalancePassed[] } | undefined;
   /** The leave door's act (`origin: 'leave'`). */

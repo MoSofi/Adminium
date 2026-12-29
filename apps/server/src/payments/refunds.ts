@@ -120,6 +120,7 @@ import {
 } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
 import {
+  FOLLOWED_REFUND_PROBLEMS,
   isDuplicateKeyError,
   keptPaymentsRepo,
   payableProfilesRepo,
@@ -656,14 +657,20 @@ async function followOrRetry(deps: FollowDeps & Pick<RefundDeps, 'enqueue'>, ref
     await followRecord(deps, attemptId);
   } catch (error) {
     deps.log?.warn({ refund: refundId, attempt: attemptId, err: error }, 'refund made; writing it to the record failed, tried again');
-    await refundsRepo(deps.meta).setProblem(refundId, 'NOT_WRITTEN', nowOf(deps)).catch(() => false);
+    await notWritten(deps, refundId).catch(() => undefined);
     if (deps.enqueue !== undefined) await enqueueRefund(deps.enqueue, { refundId }).catch(() => false);
   }
 }
 
+/** Says that the record is tried again; one a person is to look at anyway keeps saying why. */
+async function notWritten(deps: FollowDeps, refundId: string): Promise<void> {
+  const said = (await refundsRepo(deps.meta).byId(refundId))?.problemCode;
+  if (said !== 'OVER_LIMIT' && said !== 'MORE_THAN_PAID') await refundsRepo(deps.meta).setProblem(refundId, 'NOT_WRITTEN', nowOf(deps));
+}
+
 /** Whether the record has yet to follow this refund (done and not applied, or failed after it was). */
 export function recordBehind(refund: RefundRow): boolean {
-  if (refund.attemptId === null || (refund.problemCode !== null && refund.problemCode !== 'NOT_WRITTEN')) return false;
+  if (refund.attemptId === null || (refund.problemCode !== null && !FOLLOWED_REFUND_PROBLEMS.includes(refund.problemCode))) return false;
   return (refund.state === 'succeeded' && refund.appliedAt === null) || (refund.state === 'failed' && refund.appliedAt !== null && refund.undoneAt === null);
 }
 
@@ -678,7 +685,7 @@ export async function followRefundsOnRecord(deps: FollowDeps, attemptId: string)
     await followRecord(deps, attemptId);
   } catch (error) {
     deps.log?.warn({ attempt: attemptId, err: error }, 'payment recorded; writing its refunds to the record failed, tried again');
-    for (const row of rows) if (recordBehind(row)) await refundsRepo(deps.meta).setProblem(row.id, 'NOT_WRITTEN', nowOf(deps)).catch(() => false);
+    for (const row of rows) if (recordBehind(row)) await notWritten(deps, row.id).catch(() => undefined);
   }
 }
 
@@ -726,27 +733,31 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   const key = attempt.recordedKey;
   let outcome: RecordFollow;
   let over: boolean | null = null;
+  let alone = false;
+  // Written past the app's own limit (a part went back by hand): the refund just written down is a person's to look at. One past what was paid says that instead.
+  const onPast = async (): Promise<void> => {
+    const last = done.filter((row) => row.appliedAt === null).at(-1) ?? done.at(-1);
+    if (past === null && last !== undefined) await refunds.setProblem(last.id, 'OVER_LIMIT', at);
+  };
   if (attempt.state !== 'recorded' || key === null) outcome = 'not-recorded';
   else if (key.startsWith('kept:')) {
     const written = await keptPaymentsRepo(deps.meta).setRefunded(key.slice('kept:'.length), total);
     outcome = written ? 'written' : 'gone';
   } else if (!writesShop(attempt)) outcome = 'kept-only';
   else {
-    const done = await writeRefunded(deps, attempt, key, total, elsewhere);
-    outcome = done.outcome;
-    over = done.over;
+    const wrote = await writeRefunded(deps, attempt, key, total, elsewhere, onPast);
+    outcome = wrote.outcome;
+    over = wrote.over;
+    alone = wrote.alone;
   }
   if (outcome === 'written' || outcome === 'kept-only') {
     for (const row of done) if (row.appliedAt === null) await refunds.markApplied(row.id, at);
     for (const row of rows) if (row.state === 'failed' && row.appliedAt !== null && row.undoneAt === null) await refunds.markUndone(row.id, at);
     for (const row of rows) if (row.problemCode === 'NOT_WRITTEN') await refunds.setProblem(row.id, null, at, 'NOT_WRITTEN');
     if (past !== null) await refunds.setProblem(past.id, 'MORE_THAN_PAID', at);
-    // Written past the app's own limit (a part went back by hand): the refund just written down is a person's to look at.
-    else if (over === true) {
-      const last = done.filter((row) => row.appliedAt === null).at(-1) ?? done.at(-1);
-      if (last !== undefined) await refunds.setProblem(last.id, 'OVER_LIMIT', at);
-    }
-    if (over === false) for (const row of rows) if (row.problemCode === 'OVER_LIMIT') await refunds.setProblem(row.id, null, at, 'OVER_LIMIT');
+    else for (const row of rows) if (row.problemCode === 'MORE_THAN_PAID') await refunds.setProblem(row.id, null, at, 'MORE_THAN_PAID');
+    // Back within the limit: nothing to look at. Where another row of the app may have passed one, only a refund that failed after all is let go.
+    if (over !== true) for (const row of rows) if (row.problemCode === 'OVER_LIMIT' && (row.state === 'failed' || (over === false && alone))) await refunds.setProblem(row.id, null, at, 'OVER_LIMIT');
   }
   // A designer invoice's Paid follows its balance, which a refund may have opened again.
   if (outcome === 'written' && attempt.mode === 'live' && attempt.payable.kind === 'document') {

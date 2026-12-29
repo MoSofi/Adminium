@@ -41,10 +41,11 @@ import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
 import type { Row } from '../crud/mask.js';
+import type { BalancePassed } from '../crud/write-context.js';
 import { tellPostings } from '../ledgers/announce.js';
 import { isOfDispute } from './dispute-rows.js';
 import { pkOfRowKey, resolvePayable, rowKeyOf } from './payables.js';
-import { OnlyAsked } from './refund-limit.js';
+import { flagPast, OnlyAsked, wentPast } from './refund-limit.js';
 import { enterOf } from './sample-money.js';
 import type { RecordDeps } from './record-deps.js';
 import { takenOnline } from './taken-online.js';
@@ -59,6 +60,8 @@ export interface MoneyEvent {
   /** When the money moved (epoch ms). */
   at: number;
   source: string | null;
+  /** The refund it tells of; none for a dispute that has no row of its own. */
+  refund?: string | undefined;
 }
 
 export type MoneyEventDeps = Pick<RecordDeps, 'meta'> & { sources?: RecordDeps['sources'] | undefined; writes?: RecordDeps['writes'] | undefined; app?: RecordDeps['app'] | undefined; log?: RecordDeps['log'] | undefined };
@@ -77,7 +80,7 @@ export function moneyEventsOf(attempt: PaymentAttempt, refunds: readonly RefundR
     if (refund.source === 'dispute' || refund.currency !== currency) continue;
     // Done: it reached `succeeded` once (settled), whatever it is now.
     if (refund.settledAt === null) continue;
-    out.push({ ref: `refund:${refund.id}`, kind: 'refund', amount: refund.amount, currency, at: refund.occurredAt ?? refund.settledAt, source: refund.source });
+    out.push({ ref: `refund:${refund.id}`, kind: 'refund', amount: refund.amount, currency, at: refund.occurredAt ?? refund.settledAt, source: refund.source, refund: refund.id });
     if (refund.state === 'failed') out.push({ ref: `refund-undone:${refund.id}`, kind: 'refund_undone', amount: refund.amount, currency, at: refund.undoneAt ?? refund.updatedAt, source: refund.source });
   }
   const dispute = attempt.dispute;
@@ -96,8 +99,8 @@ export function moneyEventsOf(attempt: PaymentAttempt, refunds: readonly RefundR
     if (dispute.state === 'closed' && dispute.outcome !== null) {
       const closedAt = dispute.closedAt ?? dispute.at;
       if (dispute.outcome === 'won') out.push({ ref: `dispute-won:${base}`, kind: 'dispute_won', amount, currency, at: closedAt, source: null });
-      else if (took !== null && compareAmounts(took, '0') === 1) out.push({ ref: `dispute-lost:${base}`, kind: 'dispute_lost', amount: took, currency, at: closedAt, source: null });
-      if (dispute.outcome === 'lost') for (const row of more) out.push({ ref: `dispute-lost:${row.id}`, kind: 'dispute_lost', amount: row.amount, currency, at: row.occurredAt ?? closedAt, source: null });
+      else if (took !== null && compareAmounts(took, '0') === 1) out.push({ ref: `dispute-lost:${base}`, kind: 'dispute_lost', amount: took, currency, at: closedAt, source: null, refund: lostRow?.id });
+      if (dispute.outcome === 'lost') for (const row of more) out.push({ ref: `dispute-lost:${row.id}`, kind: 'dispute_lost', amount: row.amount, currency, at: row.occurredAt ?? closedAt, source: null, refund: row.id });
     }
   }
   return out;
@@ -161,12 +164,13 @@ export async function writeMoneyEvents(deps: MoneyEventDeps, attempt: PaymentAtt
       const resolved = found.table.columns.get(column);
       if (resolved !== undefined) prepared[column] = normalizeWriteValue(resolved, value);
     }
+    const passed: BalancePassed[] = [];
     try {
       await writes.create({
         target: found.target,
         values: prepared,
         // The money moved already: written down whatever the payment, or what it was paid for, has become.
-        context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed: [] } },
+        context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed } },
         announce: async (created, _values, postings) => {
           if (deps.app === undefined) return;
           const pk = Object.fromEntries(found.table.primaryKey.map((column) => [column, created[column]]));
@@ -187,6 +191,8 @@ export async function writeMoneyEvents(deps: MoneyEventDeps, attempt: PaymentAtt
         },
       });
       written += 1;
+      // A limit of the app that counts these rows: what it did not allow is a person's to look at.
+      if (event.refund !== undefined && wentPast(passed)) await flagPast(deps.meta, event.refund, Date.now());
     } catch (error) {
       // Written a moment ago by another follower (its unique key): that one stands.
       const again = await db.selectFrom(found.table.id).select(db.dynamic.ref(events.ref)).where(db.dynamic.ref(events.ref), '=', event.ref as never).executeTakeFirst();

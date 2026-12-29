@@ -36,12 +36,14 @@ import { z } from 'zod';
 
 import { afterRecordWrite, type RecordWriteEvent } from '../crud/after-record-write.js';
 import { pkLabel } from '../crud/records.js';
+import type { BalancePassed } from '../crud/write-context.js';
 import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { rehashSampleRow } from '../apps/sample-ledger.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { conditionHolds, exactAmount, fromMinorUnits, pkOfRowKey, rowKeyOf } from './payables.js';
 import { PAYMENTS_APP_REFUND_JOB, enqueueAppRefund } from './app-refund-queue.js';
+import { flagPast, wentPast } from './refund-limit.js';
 import { requestRefund, type RefundDeps, type StillToGive } from './refunds.js';
 import { onlineAttemptOf } from './taken-online.js';
 
@@ -86,19 +88,25 @@ export async function refundTableOf(
  * stamp turning `done`), each once — the outbox's own log keeps a mail to one
  * however often the stamp is written again.
  */
-async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRow, providerRef: string | null, state: AppRefundStamp): Promise<void> {
+async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRow, refund: RefundRow | null, state: AppRefundStamp): Promise<void> {
+  const providerRef = refund?.providerRefundId ?? null;
   const found = await deps.sources.table(row.connectionId, row.table);
   if (found === null) return;
   const pk = pkOfRowKey(found.table, row.rowKey);
   if (pk === null) return;
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   const actor = { kind: 'system' as const, id: null, label: 'Refund' };
+  const passed: BalancePassed[] = [];
   await writes.update({
     target: found.target,
     pk,
     values: { [rows.providerRef]: providerRef, [rows.state]: state },
+    // An app may count a refund row only from here on: one that takes its limit below what it allows is a person's to look at, said before the stamp is kept.
+    inside: async () => {
+      if (refund !== null && wentPast(passed)) await flagPast(deps.meta, refund.id, (deps.now ?? Date.now)());
+    },
     // Where a refund stands is what happened to it: no lock or limit of the app keeps it from being said.
-    context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed: [] } },
+    context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed } },
     skipIfNone: true,
     announce: async (outcome) => {
       if (outcome.count === 0 || outcome.after === null || outcome.after === undefined) return;
@@ -140,7 +148,7 @@ export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requeste
   // Asked before (this job again, the sweep, a second worker): the row says where it stands.
   const known = await refunds.forAppRow(row);
   if (known !== null) {
-    await stamp(deps, rows, row, known.providerRefundId, stampOf(known));
+    await stamp(deps, rows, row, known, stampOf(known));
     return 'stamped';
   }
   const refund = await deps.sources.readRow(row.connectionId, row.table, row.rowKey);
@@ -173,7 +181,7 @@ export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requeste
 
   const answer = await requestRefund(deps, { attemptId: attempt.id, amount, reason: 'requested_by_customer', note: null, key, requestedBy, source, appRow: row, still });
   if (!answer.ok) return refuse(answer.refusal.message);
-  await stamp(deps, rows, row, answer.refund.providerRefundId, stampOf(answer.refund));
+  await stamp(deps, rows, row, answer.refund, stampOf(answer.refund));
   return 'asked';
 }
 

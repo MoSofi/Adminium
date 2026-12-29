@@ -20,7 +20,7 @@ import { askAppRefund } from '../src/payments/app-refunds.js';
 import { markOwed } from '../src/payments/owed.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { giveAutoRefund } from '../src/payments/refund-moves.js';
-import { disputeEvent, pickUpRefunds, refundEvent, registerPaymentsRefundHandler, requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
+import { disputeEvent, followRecord, pickUpRefunds, refundEvent, registerPaymentsRefundHandler, requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
 import { owedLeft, refundableOf } from '../src/payments/still-owed.js';
 import { attemptFlag, refundFlag } from '../src/routes/payments/activity.js';
 import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
@@ -37,26 +37,42 @@ const money = (ref: string, rules?: Doc) => ({ ref, type: 'decimal', scale: 2, .
  * counts the app's refund rows. `free`: an app that has no limit at all.
  * `ruled`: no limit, but a rule on who may change the refunded column, and
  * when. `ticket`: a till, whose payments change only while their ticket is
- * open.
+ * open. `two`: as `total`, with a second limit that counts points. `due`: the
+ * limit is on what is due, which an order paid too much is below already.
+ * `dated`: the limit counts Adminium's dated rows about the payment, each of
+ * which moves the payment on. `stamped`: it counts the app's refund rows once
+ * Adminium says they are done.
  */
-type Kind = 'total' | 'row' | 'free' | 'ruled' | 'ticket';
-const ROWS: ReadonlySet<Kind> = new Set(['row', 'ticket']);
+type Kind = 'total' | 'row' | 'free' | 'ruled' | 'ticket' | 'two' | 'due' | 'dated' | 'stamped';
+const ROWS: ReadonlySet<Kind> = new Set(['row', 'ticket', 'stamped']);
+const TOTAL: ReadonlySet<Kind> = new Set(['total', 'two']);
 
 function shop(kind: Kind): Doc {
   const status = { ref: 'status', type: 'enum', enum: ['open', 'placed'], default: 'open' };
   const orders: Doc[] = [id, { ref: 'number', type: 'text', maxLength: 40, nullable: true }, money('total'), money('balance'), status, money('taken_left', { rollup: { from: 'order_payments', via: 'order_id', sum: 'kept', where: { column: 'kind', eq: 'taken' } } })];
   const pays: Doc[] = [id, { ref: 'order_id', type: 'fk', references: 'orders' }, { ref: 'kind', type: 'enum', enum: ['taken', 'given_back'], default: 'taken' }, money('amount'), { ref: 'method', type: 'enum', enum: ['cash', 'online'], default: 'cash' }, { ref: 'payment_ref', type: 'text', maxLength: 64, nullable: true, unique: true }, { ref: 'paid_on', type: 'date', nullable: true }];
   if (ROWS.has(kind)) {
+    if (kind === 'stamped') pays.push(money('by_hand'), { ref: 'may_return', type: 'decimal', scale: 2, nullable: true }, money('sent_back', { rollup: { from: 'order_refunds', via: 'payment_id', sum: 'amount', where: { column: 'refund_state', eq: 'done' }, balance: { column: 'may_return', of: 'amount', minus: ['by_hand'] }, cap: true } }));
     const capped = kind === 'row' ? { balance: { column: 'may_return', of: 'amount', minus: ['refunded_elsewhere'] }, cap: true } : {};
-    pays.push(money('refunded_elsewhere'), money('returned', { rollup: { from: 'order_refunds', via: 'payment_id', sum: 'amount', ...capped } }), { ref: 'may_return', type: 'decimal', scale: 2, nullable: true }, money('kept', { formula: { sub: ['amount', { add: [{ coalesce: ['refunded_elsewhere', 0] }, { coalesce: ['returned', 0] }] }] } }));
+    pays.push(money('refunded_elsewhere'), money('returned', { rollup: { from: 'order_refunds', via: 'payment_id', sum: 'amount', ...capped } }), money('kept', { formula: { sub: ['amount', { add: [{ coalesce: ['refunded_elsewhere', 0] }, { coalesce: ['returned', 0] }] }] } }));
+    if (kind !== 'stamped') pays.push({ ref: 'may_return', type: 'decimal', scale: 2, nullable: true });
   } else {
-    if (kind === 'total') orders.push(money('given_back', { rollup: { from: 'order_payments', via: 'order_id', sum: 'amount', where: { column: 'kind', eq: 'given_back' }, balance: { column: 'may_give', of: 'taken_left' }, cap: true } }), { ref: 'may_give', type: 'decimal', scale: 2, nullable: true });
+    if (kind === 'two') {
+      orders.push(money('points'), money('points_back', { rollup: { from: 'order_payments', via: 'order_id', sum: 'worth', balance: { column: 'points_left', of: 'points' }, cap: true } }), { ref: 'points_left', type: 'decimal', scale: 2, nullable: true });
+      pays.push(money('worth', { formula: { mul: ['refunded', 10] } }));
+    }
+    if (kind === 'due') orders.push(money('paid', { rollup: { from: 'order_payments', via: 'order_id', sum: 'kept', balance: { column: 'due', of: 'total' }, cap: true } }), { ref: 'due', type: 'decimal', scale: 2, nullable: true });
+    if (kind === 'dated') pays.push(money('by_hand'), { ref: 'stage', type: 'enum', enum: ['taken', 'settled', 'back'], default: 'taken' }, money('went_back', { rollup: { from: 'money_events', via: 'payment_id', sum: 'amount', where: { column: 'kind', eq: 'refund' }, balance: { column: 'may_return', of: 'amount', minus: ['by_hand'] }, cap: true } }), { ref: 'may_return', type: 'decimal', scale: 2, nullable: true });
+    if (TOTAL.has(kind)) orders.push(money('given_back', { rollup: { from: 'order_payments', via: 'order_id', sum: 'amount', where: { column: 'kind', eq: 'given_back' }, balance: { column: 'may_give', of: 'taken_left' }, cap: true } }), { ref: 'may_give', type: 'decimal', scale: 2, nullable: true });
     pays.push(kind === 'ruled' ? { ref: 'refunded', type: 'decimal', scale: 2, nullable: true, rules: { changes: [{ while: { column: 'method', in: ['cash'] } }] } } : money('refunded'), money('kept', { formula: { sub: ['amount', { coalesce: ['refunded', 0] }] } }));
   }
   const order: Doc = { ref: 'orders', columns: orders };
   if (kind === 'ticket') order['states'] = { column: 'status', initial: 'open', moves: { open: ['placed'] }, lock: { when: ['placed'], except: [] }, children: { order_payments: { via: 'order_id', parentIn: ['open'] } } };
-  const tables: Doc[] = [order, { ref: 'order_payments', columns: pays }];
-  if (ROWS.has(kind)) tables.push({ ref: 'order_refunds', columns: [id, { ref: 'payment_id', type: 'fk', references: 'order_payments' }, money('amount'), { ref: 'method', type: 'enum', enum: ['cash', 'online'], default: 'cash' }, { ref: 'provider_ref', type: 'text', maxLength: 255, nullable: true }, { ref: 'refund_state', type: 'text', maxLength: 16, nullable: true }] });
+  const payments: Doc = { ref: 'order_payments', columns: pays };
+  if (kind === 'dated') payments['states'] = { column: 'stage', initial: 'taken', moves: { taken: ['settled', 'back'] }, children: { money_events: { via: 'payment_id', moveOnCreate: 'back' } } };
+  const tables: Doc[] = [order, payments];
+  if (kind === 'dated') tables.push({ ref: 'money_events', columns: [id, { ref: 'payment_id', type: 'fk', references: 'order_payments' }, { ref: 'ref', type: 'text', maxLength: 120, unique: true }, { ref: 'kind', type: 'enum', enum: ['refund', 'refund_undone', 'dispute_opened', 'dispute_won', 'dispute_lost'] }, money('amount'), { ref: 'at', type: 'timestamptz' }] });
+  if (ROWS.has(kind)) tables.push({ ref: 'order_refunds', columns: [id, { ref: 'payment_id', type: 'fk', references: 'order_payments' }, money('amount'), { ref: 'method', type: 'enum', enum: ['cash', 'online'], default: 'cash' }, { ref: 'provider_ref', type: 'text', maxLength: 255, nullable: true }, { ref: 'refund_state', type: 'text', maxLength: 16, ...(kind === 'stamped' ? { default: 'none' } : { nullable: true }) }] });
   const m = invoicingManifest(tables);
   m['key'] = 'shop';
   m['compatibility'] = { minAdminiumVersion: '0.4.17' };
@@ -69,7 +85,7 @@ function shop(kind: Kind): Doc {
         amount: { column: 'total' },
         currency: { fixed: 'EUR' },
         due: { column: 'balance' },
-        payments: { kind: 'table', table: 'order_payments', link: 'order_id', amount: 'amount', date: 'paid_on', method: { column: 'method', values: { '*': 'online' } }, reference: 'payment_ref', ...(ROWS.has(kind) ? { refundedElsewhere: 'refunded_elsewhere' } : { refunded: 'refunded' }) },
+        payments: { kind: 'table', table: 'order_payments', link: 'order_id', amount: 'amount', date: 'paid_on', method: { column: 'method', values: { '*': 'online' } }, reference: 'payment_ref', ...(ROWS.has(kind) ? { refundedElsewhere: 'refunded_elsewhere' } : { refunded: 'refunded' }), ...(kind === 'dated' ? { events: { table: 'money_events', payment: 'payment_id', ref: 'ref', kind: 'kind', amount: 'amount', at: 'at' } } : {}) },
         refunds: ROWS.has(kind)
           ? { model: 'rows', table: 'order_refunds', payment: 'payment_id', amount: 'amount', when: [{ column: 'method', eq: 'online' }], providerRef: 'provider_ref', state: 'refund_state', auto: { values: { method: 'online' } } }
           : { model: 'column' },
@@ -79,7 +95,7 @@ function shop(kind: Kind): Doc {
   return m;
 }
 
-const CASES = LEGS.flatMap(([dialect, available]) => (['total', 'row', 'free', 'ruled', 'ticket'] as const).map((kind) => [dialect, kind, available] as const));
+const CASES = LEGS.flatMap(([dialect, available]) => (['total', 'row', 'free', 'ruled', 'ticket', 'two', 'due', 'dated', 'stamped'] as const).map((kind) => [dialect, kind, available] as const));
 
 describe.each(CASES)('a refund and the app’s own rules — %s, %s', (dialect, kind, available) => {
   let h: InvoicingHarness;
@@ -149,6 +165,7 @@ describe.each(CASES)('a refund and the app’s own rules — %s, %s', (dialect, 
   };
   const refunds = async (attempt: PaymentAttempt) => (await refundsRepo(h.meta).forAttempt(attempt.id)).map((one) => ({ state: one.state, amount: Number(one.amount), problem: one.problemCode, applied: one.appliedAt !== null, flag: refundFlag(one)?.reason ?? null }));
   /** A refund somebody makes in the payment service's own dashboard, heard by its event. */
+  const said = async (attempt: PaymentAttempt) => (await refunds(attempt)).map((one) => [one.state, one.problem]);
   const atService = async (order: number, attempt: PaymentAttempt, amount: string, over: Partial<RefundDeps> = {}) => {
     const ref = `re_there_${String(order)}_${String(Object.keys(at).length)}`;
     at[ref] = { status: 'succeeded', amount, paymentRef: attempt.paymentRef! };
@@ -355,6 +372,100 @@ describe.each(CASES)('a refund and the app’s own rules — %s, %s', (dialect, 
     expect((await h.rows(`select refund_state, amount from ${h.real('order_refunds')} where payment_id = ${String(order)}`)).map((row) => [row['refund_state'], Number(row['amount'])])).toEqual([['done', 50]]);
     expect(await refunded(order)).toBe(0);
     expect(asked).toHaveLength(1);
+  });
+
+  only('total', 'row')('that fails after it was flagged, on a server that stops before it says so, is taken off the record by the sweep', async () => {
+    const { order, attempt } = await paid();
+    await byHand(order, '50.00');
+    await atService(order, attempt, '50.00');
+    const refund = (await refundsRepo(h.meta).forAttempt(attempt.id))[0]!;
+    expect(refund.problemCode).toBe('OVER_LIMIT');
+    // As the service's word is kept, and nothing after it.
+    await refundsRepo(h.meta).move(refund.id, 'failed', { failureMessage: null });
+    queued.length = 0;
+    expect(await pickUpRefunds(deps)).toBe(1);
+    await job(queued[0] as never);
+    expect([await refunded(order), await may(order)]).toEqual([0, 0]);
+    expect(await said(attempt)).toEqual([['failed', null]]);
+    expect(await pickUpRefunds(deps)).toBe(0);
+  });
+
+  only('total')('a server that stops between the record and its mark has said already that a person is to look', async () => {
+    const { order, attempt } = await paid();
+    await byHand(order, '50.00');
+    const real = createWriteService(writeStores(h.meta));
+    const stops = {
+      ...real,
+      update: async (input: Parameters<typeof real.update>[0]) => {
+        await real.update(input);
+        throw new Error('the server stopped');
+      },
+    } as NonNullable<RefundDeps['writes']>;
+    await atService(order, attempt, '50.00', { writes: stops });
+    expect(await refunded(order)).toBe(50);
+    expect(await refunds(attempt)).toEqual([{ state: 'succeeded', amount: 50, problem: 'OVER_LIMIT', applied: false, flag: 'OVER_LIMIT' }]);
+    queued.length = 0;
+    expect(await pickUpRefunds(deps)).toBe(1);
+    await job(queued[0] as never);
+    expect(await refunds(attempt)).toEqual([{ state: 'succeeded', amount: 50, problem: 'OVER_LIMIT', applied: true, flag: 'OVER_LIMIT' }]);
+    expect(await pickUpRefunds(deps)).toBe(0);
+  });
+
+  only('two')('is not sent where no money is left, whatever a limit that counts something else says', async () => {
+    const { order, attempt } = await paid();
+    await w.update('orders', order, { points: '100.00' });
+    await byHand(order, '50.00');
+    expect(await ask(attempt, '50.00', 'all')).toMatchObject({ ok: false, refusal: { code: 'OVER_LIMIT', limit: { paid: '50.00', gone: '50.00', fits: '0.00' } } });
+    expect(asked).toEqual([]);
+  });
+
+  only('two')('past only a limit that counts something else, is sent and written as ever, and shown', async () => {
+    const { order, attempt } = await paid();
+    await w.update('orders', order, { points: '100.00' });
+    expect(await ask(attempt, '50.00', 'all')).toMatchObject({ ok: true });
+    expect(asked).toHaveLength(1);
+    expect(await refunded(order)).toBe(50);
+    expect(await said(attempt)).toEqual([['succeeded', 'OVER_LIMIT']]);
+  });
+
+  only('due')('that brings an order paid too much nearer to what is due is no fault', async () => {
+    const { order, attempt } = await paid();
+    // The order was made smaller since: 30.00 too much is paid.
+    await h.rows(`update ${h.real('orders')} set total = 20, due = -30 where id = ${String(order)}`);
+    await atService(order, attempt, '10.00');
+    expect(await refunded(order)).toBe(10);
+    expect(Number((await h.rows(`select due from ${h.real('orders')} where id = ${String(order)}`))[0]!['due'])).toBe(-20);
+    expect(await said(attempt)).toEqual([['succeeded', null]]);
+  });
+
+  only('dated')('told by a dated row, moves the payment on only as the app allows, and is told all the same', async () => {
+    const events = async (order: number) => (await h.rows(`select kind, amount from ${h.real('money_events')} where payment_id = ${String(order)} order by id`)).map((row) => [row['kind'], Number(row['amount'])]);
+    const stage = async (order: number) => (await h.rows(`select stage from ${h.real('order_payments')} where id = ${String(order)}`))[0]!['stage'];
+    const first = await paid();
+    await atService(first.order, first.attempt, '20.00');
+    expect([await stage(first.order), await events(first.order)]).toEqual(['back', [['refund', 20]]]);
+    // Settled has no way to `back`: the row is written, the payment stays where it is.
+    const second = await paid();
+    await w.update('order_payments', second.order, { stage: 'settled' }, engine);
+    await atService(second.order, second.attempt, '20.00');
+    expect([await stage(second.order), await events(second.order), await refunded(second.order)]).toEqual(['settled', [['refund', 20]], 20]);
+    expect(await refunds(second.attempt)).toEqual([{ state: 'succeeded', amount: 20, problem: null, applied: true, flag: null }]);
+  });
+
+  only('dated', 'stamped')('past a limit that hears of it only afterwards, is sent and written as ever, and shown to a person', async () => {
+    const { order, attempt } = await paid();
+    await w.update('order_payments', order, { by_hand: '20.00' }, engine);
+    if (kind === 'dated') await atService(order, attempt, '50.00');
+    else expect(await giveAutoRefund(deps, attempt.id)).toBe('refunded');
+    expect(Number((await h.rows(`select may_return from ${h.real('order_payments')} where id = ${String(order)}`))[0]!['may_return'])).toBe(-20);
+    expect(await said(attempt)).toEqual([['succeeded', 'OVER_LIMIT']]);
+    // Followed again, it still says so.
+    await followRecord(deps, attempt.id);
+    expect(await said(attempt)).toEqual([['succeeded', 'OVER_LIMIT']]);
+    const refund = (await refundsRepo(h.meta).forAttempt(attempt.id))[0]!;
+    at[refund.providerRefundId!]!.status = 'failed';
+    await settleRefund(deps, refund.id);
+    expect(await said(attempt)).toEqual([['failed', null]]);
   });
 
   only('ruled')('is written past a rule on who may change it; a person is held to the rule', async () => {
