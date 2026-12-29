@@ -27,6 +27,8 @@ export function refusalWords(code: string, provider: string | null, fallback: st
       return t('payments:refund.refusal.inApp', 'Refund this payment in its app, where its refunds are kept.');
     case 'OWED_GIVEN':
       return t('payments:refund.refusal.owedGiven', 'This refund was given already, or is on its way. Nothing more is owed.');
+    case 'SERVICE_AWAY':
+      return t('payments:refund.refusal.serviceAway', 'The payment service cannot be asked now: its add-on is switched off or not loaded yet. Nothing was sent. Try again once it is there.');
     case 'CHANGED':
       return t('payments:refund.refusal.changed', 'Another refund of this payment was made meanwhile. Look at what is left before you give more.');
     case 'PROCESSING':

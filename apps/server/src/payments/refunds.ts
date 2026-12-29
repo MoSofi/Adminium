@@ -212,8 +212,15 @@ async function refunderFor(deps: Pick<RefundDeps, 'meta' | 'providerFor' | 'term
   return lookup.ok ? { ok: true, refunder: lookup.provider } : { ok: false };
 }
 
+/** What a person is told who refunds a payment while its service is not there. */
+export const SERVICE_AWAY: RefundRefusal = { code: 'SERVICE_AWAY', message: 'The payment service cannot be asked now: its add-on is switched off or not loaded yet. Nothing was sent. Try again once it is there.' };
+
+/** Whether the service that would give a payment back is there now. */
+export const serviceThere = async (deps: Pick<RefundDeps, 'meta' | 'providerFor' | 'terminalFor' | 'subscriptionFor'>, attempt: Pick<PaymentAttempt, 'id' | 'provider' | 'mode'>): Promise<boolean> =>
+  (await refunderFor(deps, { provider: attempt.provider, mode: attempt.mode, attemptId: attempt.id })).ok;
+
 /** Why a refund cannot be asked now. */
-export const REFUND_REFUSALS = ['NOT_TAKEN', 'PROCESSING', 'DISPUTED', 'FULLY_REFUNDED', 'MORE_THAN_REFUNDABLE', 'AMOUNT', 'KEY_REUSED', 'BUSY', 'CHANGED', 'OWED_GIVEN', 'NOT_ONLINE', 'IN_APP', 'OVER_LIMIT'] as const;
+export const REFUND_REFUSALS = ['NOT_TAKEN', 'PROCESSING', 'DISPUTED', 'FULLY_REFUNDED', 'MORE_THAN_REFUNDABLE', 'AMOUNT', 'KEY_REUSED', 'BUSY', 'CHANGED', 'OWED_GIVEN', 'NOT_ONLINE', 'IN_APP', 'OVER_LIMIT', 'SERVICE_AWAY'] as const;
 export type RefundRefusalCode = (typeof REFUND_REFUSALS)[number];
 
 export interface RefundRefusal {
@@ -363,6 +370,8 @@ export interface RefundRequest {
    * still the one to give. False refuses it, and whoever asked works it out again.
    */
   still?: StillToGive | undefined;
+  /** A person pressed Refund and waits for the answer: refused while the service is not there, and not kept for later. */
+  pressed?: boolean | undefined;
   /** What the person who asks was looking at (the refund dialog). */
   seen?: RefundSeen | undefined;
 }
@@ -473,7 +482,8 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest, trie
   const limit = await refundOverLimit(deps, attempt, amount, asked);
   if (limit !== null) return { ok: false, refusal: overLimit(limit, currency) };
   // Its add-on may not be loaded yet after a restart, or be switched off: then nothing is sent now, and the row says so.
-  const unsent = !(await refunderFor(deps, { provider: attempt.provider, mode: attempt.mode, attemptId: attempt.id })).ok;
+  const unsent = !(await serviceThere(deps, attempt));
+  if (unsent && input.pressed === true) return { ok: false, refusal: SERVICE_AWAY };
   // Held and written down in one step, as the attempt's one writer: whoever reads the charge meanwhile, in this process or another, sees both or neither.
   let made: { refund: RefundRow; fresh: boolean } | 'changed' | 'again' | RefundRefusal | null;
   try {
@@ -561,8 +571,9 @@ async function askOnce(deps: RefundDeps, asked: RefundRow, first?: 'first'): Pro
   let refund = (await refundsRepo(deps.meta).byId(asked.id)) ?? asked;
   if (refund.state !== 'requested' || refund.providerRefundId !== null) return refund;
   const lookup = await refunderFor(deps, refund);
-  // The service cannot be asked now (switched off, keys being replaced): asked again later.
-  if (!lookup.ok) return first === undefined ? waitedFor(deps, refund) : refund;
+  // The service is not there now (its add-on switched off or not loaded yet, keys being replaced): asked again later, as
+  // long as it may go out by itself. After that a person is told, whether it is there or not.
+  if (!lookup.ok) return first === undefined && byItsAge(refund, serviceTime(refund.provider, nowOf(deps))) === 'ask-first' ? giveUp(deps, refund) : refund;
   if (first === undefined) {
     const again = await beforeAgain(deps, refund, lookup.refunder);
     if (!again.send) return again.refund;
@@ -646,7 +657,7 @@ async function beforeAgain(deps: RefundDeps, refund: RefundRow, refunder: Refund
   return { send: true, refund: went };
 }
 
-/** The service cannot be asked now: the refund waits, for some days at most. */
+/** The service does not answer now: the refund waits, for some days at most. */
 async function waitedFor(deps: RefundDeps, refund: RefundRow): Promise<RefundRow> {
   return nowOf(deps) - firstAsked(refund) > WAITED_FOR_MS ? giveUp(deps, refund) : refund;
 }

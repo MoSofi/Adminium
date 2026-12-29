@@ -297,6 +297,7 @@
     "refusal": {
       "inApp": "Refundér denne betaling i dens app, hvor dens refunderinger føres.",
       "owedGiven": "Denne refundering er allerede givet eller er på vej. Der skyldes ikke mere.",
+      "serviceAway": "Betalingstjenesten kan ikke kontaktes nu: dens tilføjelse er slået fra eller ikke indlæst endnu. Der blev ikke sendt noget. Prøv igen, når den er klar.",
       "overLimit": "{paid} blev betalt online, og {gone} af det er allerede givet tilbage, i hånden eller på en anden måde. Højst {fits} kan stadig gives tilbage. Intet blev sendt.",
       "overLimitNone": "{paid} blev betalt online, og {gone} af det er allerede givet tilbage, i hånden eller på en anden måde. Mere kan ikke gives tilbage. Intet blev sendt.",
       "changed": "Der er i mellemtiden lavet en anden refundering af denne betaling. Se, hvad der er tilbage, før du refunderer mere."

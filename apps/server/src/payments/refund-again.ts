@@ -41,17 +41,20 @@ export const SAME_KEY_MS = 20 * HOUR_MS;
 export const NO_ANSWER_COMES_MS = 21 * HOUR_MS;
 /** A request this far ahead of the clock is one of two clocks that differ a little; further, the time says nothing. */
 const AHEAD_MS = HOUR_MS;
-/** How long a service that cannot be reached is waited for, before a person is told. */
+/** How long a service that is there and does not answer is waited for, before a person is told. */
 export const WAITED_FOR_MS = 72 * HOUR_MS;
 
 /** When a refund was first asked under the key it is asked with now. */
 export const firstAsked = (refund: Pick<RefundRow, 'sentAt' | 'createdAt'>): number => refund.sentAt ?? refund.createdAt;
 
-/** What may be done with a request whose answer was lost, by its age: the same key again, nothing yet, or the service is asked first. */
-export function byItsAge(refund: Pick<RefundRow, 'sentAt' | 'createdAt'>, at: number): 'same-key' | 'wait' | 'ask-first' {
+/**
+ * What may be done with a request whose answer was lost, by its age: the same key again, nothing yet, or the service is
+ * asked first. One that never went out has no answer to wait for.
+ */
+export function byItsAge(refund: Pick<RefundRow, 'sentAt' | 'createdAt' | 'unsent'>, at: number): 'same-key' | 'wait' | 'ask-first' {
   const age = at - firstAsked(refund);
   if (age < -AHEAD_MS) return 'ask-first';
-  return age <= SAME_KEY_MS ? 'same-key' : age <= NO_ANSWER_COMES_MS ? 'wait' : 'ask-first';
+  return age <= SAME_KEY_MS ? 'same-key' : age <= NO_ANSWER_COMES_MS && !refund.unsent ? 'wait' : 'ask-first';
 }
 
 /**

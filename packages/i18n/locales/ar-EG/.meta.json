@@ -32951,6 +32951,10 @@
     "status": "mt",
     "srcHash": "b6f9286057b9"
   },
+  "payments.refund.refusal.serviceAway": {
+    "status": "mt",
+    "srcHash": "88260f6b40b7"
+  },
   "payments.refund.step1": {
     "status": "mt",
     "srcHash": "0b5d80841666"

@@ -297,6 +297,7 @@
     "refusal": {
       "inApp": "Remboursez ce paiement dans son application, où ses remboursements sont tenus.",
       "owedGiven": "Ce remboursement a déjà été fait ou est en cours. Plus rien n’est dû.",
+      "serviceAway": "Le service de paiement est injoignable pour le moment : son module est désactivé ou pas encore chargé. Rien n’a été envoyé. Réessayez dès qu’il sera là.",
       "overLimit": "{paid} ont été payés en ligne, et {gone} ont déjà été rendus, à la main ou autrement. Au plus {fits} peuvent encore être rendus. Rien n’a été envoyé.",
       "overLimitNone": "{paid} ont été payés en ligne, et {gone} ont déjà été rendus, à la main ou autrement. Rien de plus ne peut être rendu. Rien n’a été envoyé.",
       "changed": "Un autre remboursement de ce paiement a été fait entre-temps. Vérifiez ce qui reste avant de rembourser davantage."

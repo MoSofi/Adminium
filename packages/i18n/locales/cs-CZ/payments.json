@@ -297,6 +297,7 @@
     "refusal": {
       "inApp": "Tuto platbu vraťte v její aplikaci, kde se vedou její refundace.",
       "owedGiven": "Tato částka už byla vrácena, nebo je na cestě. Nic dalšího se nedluží.",
+      "serviceAway": "Platební službu teď nelze kontaktovat: její doplněk je vypnutý nebo ještě není načtený. Nic nebylo odesláno. Zkuste to znovu, až bude k dispozici.",
       "overLimit": "Online bylo zaplaceno {paid} a {gone} z toho se už vrátilo, ručně nebo jinak. Vrátit lze ještě nejvýše {fits}. Nic nebylo odesláno.",
       "overLimitNone": "Online bylo zaplaceno {paid} a {gone} z toho se už vrátilo, ručně nebo jinak. Víc už vrátit nelze. Nic nebylo odesláno.",
       "changed": "Mezitím byla z této platby vrácena jiná částka. Než vrátíte víc, podívejte se, kolik zbývá."

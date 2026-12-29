@@ -244,18 +244,28 @@ describe.each(LEGS)('a refund whose answer was lost, looked at again later — %
       expect(one.fake.sent()).toEqual(['40.00']);
     });
 
-    it.runIf(available)('waits some days for a service that cannot be asked, then a person is told', async () => {
-      const [off, gone] = [await lost(true, 'loses', 2 * DAY), await lost(true, 'loses', 2 * DAY)];
-      off.fake.off(true);
-      gone.uninstall();
-      for (const one of [off, gone]) {
-        await one.watch();
-        expect(await one.stand()).toEqual(['staff 40.00 requested']);
-        one.world.now += 2 * DAY;
-        await one.watch();
-        expect([one.fake.sent(), await one.stand()]).toEqual([['40.00'], ['staff 40.00 failed']]);
-        expect(await one.flag()).toMatchObject(OWED);
-      }
+    it.runIf(available)('waits some days for a service that is there and does not answer, then a person is told', async () => {
+      const one = await lost(true, 'loses', 2 * DAY);
+      one.fake.off(true);
+      await one.watch();
+      expect(await one.stand()).toEqual(['staff 40.00 requested']);
+      one.world.now += 2 * DAY;
+      await one.watch();
+      expect([one.fake.sent(), await one.stand()]).toEqual([['40.00'], ['staff 40.00 failed']]);
+      expect(await one.flag()).toMatchObject(OWED);
+    });
+
+    it.runIf(available)('is a person’s after a day also while the add-on is away: it may have been made', async () => {
+      const one = await lost(false, 'loses', 20 * HOUR);
+      one.uninstall();
+      await one.watch();
+      expect([await one.stand(), await one.flag()]).toEqual([['staff 40.00 requested'], null]);
+      one.world.now += HOUR + MINUTE;
+      await one.watch();
+      expect([one.fake.sent(), await one.stand()]).toEqual([['40.00'], ['staff 40.00 failed']]);
+      const flag = await one.flag();
+      expect(flag).toMatchObject(OWED);
+      expect(flag).not.toHaveProperty('unsent');
     });
   });
 
@@ -283,7 +293,7 @@ describe.each(LEGS)('a refund whose answer was lost, looked at again later — %
     });
 
     it.runIf(available)('is a person’s after 21 hours or ten days, though the add-on is there: nothing was sent, and they send it', async () => {
-      for (const later of [21 * HOUR + MINUTE, 10 * DAY]) {
+      for (const later of [21 * HOUR, 10 * DAY]) {
         const one = await unsent(later);
         one.install();
         await one.watch();
@@ -296,6 +306,28 @@ describe.each(LEGS)('a refund whose answer was lost, looked at again later — %
         expect(await one.ask('by-a-person')).toMatchObject({ ok: true, refund: { state: 'succeeded' } });
         expect([one.fake.sent(), await one.flag()]).toEqual([['40.00'], null]);
       }
+    });
+
+    it.runIf(available)('is told to a person after 21 hours while the add-on is still away, and Refund says so until it is back', async () => {
+      const one = await unsent(20 * HOUR);
+      await one.watch();
+      expect([await one.stand(), await one.flag()]).toEqual([['staff 40.00 requested'], null]);
+      one.world.now += HOUR;
+      await one.watch();
+      expect([one.fake.keys, await one.stand()]).toEqual([[], ['staff 40.00 failed']]);
+      expect(await one.flag()).toMatchObject({ ...OWED, unsent: true });
+      expect(owedWords(await one.now(), '40.00', 'en-US').body.key).toBe('look.refundUnsent');
+      // Pressed before it is back: refused in so many words, nothing is kept for later, and it is still owed.
+      const press = (key: string) => requestRefund(one.deps, { attemptId: one.attempt.id, amount: '40.00', reason: 'requested_by_customer', note: null, key: `days-${dialect}-${one.label}-${key}`, requestedBy: null, pressed: true });
+      one.world.now += MINUTE;
+      expect(await press('early')).toMatchObject({ ok: false, refusal: { code: 'SERVICE_AWAY' } });
+      expect([(await one.rows()).length, await one.flag()]).toMatchObject([1, { ...OWED, unsent: true }]);
+      expect((await one.now()).refundCommitted).toMatch(/^0/);
+      one.install();
+      await one.watch();
+      expect(one.fake.keys).toEqual([]);
+      expect(await press('back')).toMatchObject({ ok: true, refund: { state: 'succeeded' } });
+      expect([one.fake.sent(), await one.flag(), await one.kept()]).toEqual([['40.00'], null, '40']);
     });
 
     it.runIf(available)('the time runs from the asking, however late it went out: an answer lost then is a person’s as one that may have been sent', async () => {

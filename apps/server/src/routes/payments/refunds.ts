@@ -27,7 +27,7 @@ import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { mayRefundPayment, refundsKeptInApp } from '../../payments/app-refund-queue.js';
 import { pkOfRowKey } from '../../payments/payables.js';
-import { OWED_GIVEN, owedLeft, refundableOf, refundRefusalOf, requestRefund, type RefundDeps } from '../../payments/refunds.js';
+import { OWED_GIVEN, owedLeft, refundableOf, refundRefusalOf, requestRefund, SERVICE_AWAY, serviceThere, type RefundDeps } from '../../payments/refunds.js';
 import { neverAnswered, neverSent } from '../../payments/still-owed.js';
 import { createPublicViews } from '../../public-api/runtime.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
@@ -209,7 +209,8 @@ export function paymentRefundRoutes(deps: RefundDeps): FastifyPluginAsyncZod {
             ...(await (async () => {
               const inApp = await refundsKeptInApp(deps.meta, attempt.payable);
               // Its refunds are the app's own rows: made in the app, never here.
-              return { refusal: refundRefusalOf(attempt) ?? (inApp === null ? (request.query.owed === '1' && owed === null ? OWED_GIVEN : null) : { code: 'IN_APP', message: 'Refund this payment in its app, where its refunds are kept.' }), inApp };
+              const here = request.query.owed === '1' && owed === null ? OWED_GIVEN : (await serviceThere(deps, attempt)) ? null : SERVICE_AWAY;
+              return { refusal: refundRefusalOf(attempt) ?? (inApp === null ? here : { code: 'IN_APP', message: 'Refund this payment in its app, where its refunds are kept.' }), inApp };
             })()),
             seen: refundableOf(attempt),
             owed,
@@ -226,9 +227,9 @@ export function paymentRefundRoutes(deps: RefundDeps): FastifyPluginAsyncZod {
         const by = personOf(request);
         const body = request.body;
         await mayRefundOrRefuse(request, await reachable(request, body.attemptId));
-        const answer = await requestRefund(deps, { attemptId: body.attemptId, amount: body.amount, reason: body.reason, note: body.note === '' ? null : body.note, key: body.key, requestedBy: by, seen: { left: body.seen, owed: body.owed } });
+        const answer = await requestRefund(deps, { attemptId: body.attemptId, amount: body.amount, reason: body.reason, note: body.note === '' ? null : body.note, key: body.key, requestedBy: by, pressed: true, seen: { left: body.seen, owed: body.owed } });
         if (!answer.ok) {
-          if (['KEY_REUSED', 'BUSY', 'CHANGED', 'OWED_GIVEN'].includes(answer.refusal.code)) throw new ConflictError(answer.refusal.message, 'CONFLICT', { reason: answer.refusal.code });
+          if (['KEY_REUSED', 'BUSY', 'CHANGED', 'OWED_GIVEN', 'SERVICE_AWAY'].includes(answer.refusal.code)) throw new ConflictError(answer.refusal.message, 'CONFLICT', { reason: answer.refusal.code });
           throw new ValidationFailedError(answer.refusal.message, { reason: answer.refusal.code, ...(['MORE_THAN_REFUNDABLE', 'AMOUNT', 'OVER_LIMIT'].includes(answer.refusal.code) ? { field: 'amount' } : {}), ...(answer.refusal.limit === undefined ? {} : { limit: answer.refusal.limit }) });
         }
         if (answer.fresh) {

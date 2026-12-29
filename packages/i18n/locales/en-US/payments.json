@@ -297,6 +297,7 @@
     "refusal": {
       "inApp": "Refund this payment in its app, where its refunds are kept.",
       "owedGiven": "This refund was given already, or is on its way. Nothing more is owed.",
+      "serviceAway": "The payment service cannot be asked now: its add-on is switched off or not loaded yet. Nothing was sent. Try again once it is there.",
       "overLimit": "{paid} was paid online, and {gone} of it went back already, by hand or another way. At most {fits} can still go back. Nothing was sent.",
       "overLimitNone": "{paid} was paid online, and {gone} of it went back already, by hand or another way. Nothing more can go back. Nothing was sent.",
       "changed": "Another refund of this payment was made meanwhile. Look at what is left before you give more."

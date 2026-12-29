@@ -1024,6 +1024,16 @@ describe.each(LEGS)('refunds — %s', (dialect, available) => {
       // Opened as any refund, it may still be given for another reason.
       expect((await preview(refunder)).json().data).toMatchObject({ seen: '20.00', refusal: null, given: { amount: '10.00' } });
       expect((await refund(refunder, { amount: '1.00', seen: '20.00' })).statusCode).toBe(200);
+      // The payment service's add-on is away: said on the page and to who presses all the same, and nothing is kept for later.
+      const there = deps.providerFor;
+      deps.providerFor = async () => ({ ok: false, code: 'SWITCHED_OFF', message: 'x' });
+      const before = (await refundsRepo(h.meta).forAttempt(attemptId)).length;
+      expect((await preview(refunder)).json().data).toMatchObject({ seen: '19.00', refusal: { code: 'SERVICE_AWAY' } });
+      const away = await refund(refunder, { amount: '1.00', seen: '19.00' });
+      expect([away.statusCode, away.json().error.details.reason]).toEqual([409, 'SERVICE_AWAY']);
+      expect(await refundsRepo(h.meta).forAttempt(attemptId)).toHaveLength(before);
+      deps.providerFor = there;
+      expect((await refund(refunder, { amount: '1.00', seen: '19.00' })).json().data).toMatchObject({ fresh: true, refund: { state: 'succeeded' } });
       // Nobody signed in: refused before anything is read.
       expect((await app.inject({ method: 'GET', url: `/api/v1/payments/attempts/${attemptId}/refund` })).statusCode).toBe(401);
     } finally {

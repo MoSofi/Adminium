@@ -80,7 +80,9 @@ function Refund({ props }: { props: RefundProps }): ReactNode {
             ? t('payments:panel.why.pending', 'This payment is still waiting for the bank.')
             : preview.refusal.code === 'NOT_TAKEN'
               ? t('payments:panel.why.notTaken', 'No money was taken for this payment.')
-              : preview.refusal.message;
+              : preview.refusal.code === 'SERVICE_AWAY'
+                ? t('payments:refund.refusal.serviceAway', 'The payment service cannot be asked now: its add-on is switched off or not loaded yet. Nothing was sent. Try again once it is there.')
+                : preview.refusal.message;
     return <p role="note" data-testid="kit-refund-refused">{words}</p>;
   }
   const amount = part ? typed.trim().replace(',', '.') : preview.refundable;

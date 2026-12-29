@@ -254,6 +254,17 @@ describe('ActivityTab', () => {
     expect(calls.find((call) => call.url === '/api/v1/payments/refunds')?.body).toMatchObject({ attemptId: 'pat_51', amount: '80.00', reason: 'requested_by_customer' });
   });
 
+  it('says plainly that the payment service is not there, and has nothing to press then', async () => {
+    const owes = row({ id: 'pat_67', lookAt: NOW, flag: { code: 'refund-owed', reason: null, message: 'Owed.', owed: '20.00', unanswered: true, unsent: true }, refund: { refundable: '120.00', refusal: null } });
+    const preview = { label: 'INV-0042', provider: 'payments-stripe', test: false, taken: '120.00', currency: 'EUR', refundable: '120.00', paidWith: 'Visa ••4242', refusal: { code: 'SERVICE_AWAY', message: 'x' }, seen: '120.00', owed: '20.00', given: null };
+    stub({ open: [owes], list: [], mayRefund: true, more: { '/api/v1/payments/attempts/pat_67/refund?owed=1': { data: preview } } as never });
+    const user = show();
+    await user.click(await screen.findByRole('button', { name: /^Refund/ }));
+    const dialog = await screen.findByRole('dialog', { name: /Refund a payment/ });
+    expect(await within(dialog).findByText('The payment service cannot be asked now: its add-on is switched off or not loaded yet. Nothing was sent. Try again once it is there.')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Continue' })).toBeNull();
+  });
+
   it('starts a refund that is owed with the sum owed, and says when somebody gave it already', async () => {
     const owes = row({ id: 'pat_52', lookAt: NOW, flag: { code: 'refund-owed', reason: null, message: 'Owed.', owed: '20.00' }, refund: { refundable: '120.00', refusal: null } });
     const preview = { label: 'INV-0042', provider: 'payments-stripe', test: false, taken: '120.00', currency: 'EUR', refundable: '120.00', paidWith: 'Visa ••4242', refusal: null, seen: '120.00', owed: '20.00', given: null };

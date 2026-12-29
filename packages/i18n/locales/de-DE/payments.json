@@ -297,6 +297,7 @@
     "refusal": {
       "inApp": "Erstatten Sie diese Zahlung in ihrer App, wo ihre Erstattungen geführt werden.",
       "owedGiven": "Diese Erstattung wurde schon gegeben oder ist unterwegs. Es ist nichts mehr offen.",
+      "serviceAway": "Der Zahlungsdienst ist gerade nicht erreichbar: Sein Add-on ist ausgeschaltet oder noch nicht geladen. Es wurde nichts gesendet. Versuchen Sie es noch einmal, sobald es da ist.",
       "overLimit": "{paid} wurden online bezahlt, und {gone} davon gingen schon zurück, von Hand oder auf anderem Weg. Höchstens {fits} können noch zurückgehen. Es wurde nichts gesendet.",
       "overLimitNone": "{paid} wurden online bezahlt, und {gone} davon gingen schon zurück, von Hand oder auf anderem Weg. Mehr kann nicht zurückgehen. Es wurde nichts gesendet.",
       "changed": "Inzwischen wurde schon etwas von dieser Zahlung erstattet. Prüfen Sie, was übrig ist, bevor Sie mehr erstatten."
