@@ -35,8 +35,9 @@ function manifest(): Record<string, unknown> {
   tables.find((table) => table.ref === 'invoices')!.columns.push(
     { ref: 'link_token', type: 'text', maxLength: 16, nullable: true, rules: { code: { length: 16 } } },
     { ref: 'link_email', type: 'text', maxLength: 254, nullable: true, semantic: 'email' },
+    { ref: 'share_token', type: 'text', maxLength: 16, nullable: true, rules: { code: { length: 16 } } },
   );
-  made['publicKeys'] = { link: {} };
+  made['publicKeys'] = { link: {}, share: {} };
   const entries = made['publicAccess'] as Values[];
   const filters = [
     { column: 'status', op: 'in', value: ['sent', 'void'] },
@@ -52,6 +53,8 @@ function manifest(): Record<string, unknown> {
     select: ['id', 'number', 'status'],
     documents: ['invoice'],
   });
+  // Shared with whoever the client passes the code to.
+  entries.push({ table: 'invoices', key: 'share', methods: ['GET'], claim: { by: 'token', column: 'share_token' }, select: ['id', 'number', 'status'], documents: ['invoice'] });
   return made;
 }
 
@@ -218,6 +221,33 @@ describe.each(LEGS)('a document of a row that changed hands, on %s', (dialect, r
     expect(JSON.stringify((await documentsRepo(h.meta).findById(his.id))!.claim)).not.toMatch(/ben@x\.test|AAAABBBBCCCCDDD2/);
   });
 
+  it.skipIf(!reachable)('by a link a client shared: closed once the row is another client’s, though the code is the same', async () => {
+    const shared = await h.serve('share');
+    try {
+      const open = async (token: string, ip: string) => {
+        const res = await shared.call('POST', '/claim/token', { payload: { token }, ip });
+        expect(res.statusCode, res.body).toBe(200);
+        return (res.json() as { data: { session: string } }).data.session;
+      };
+      const opens = async (code: string, ip: string, id: string) => {
+        const as = { session: await open(code, ip) };
+        const list = (await shared.call('GET', '/documents', as)).json() as { data: { id: string }[] };
+        return [list.data.some((one) => one.id === id), (await shared.call('GET', `/documents/${id}/content`, as)).statusCode];
+      };
+      await put(18, { share_token: 'AAAABBBBCCCCDDE1' });
+      const hers = await draw(18);
+      expect(await opens('AAAABBBBCCCCDDE1', '198.51.100.30', hers.id)).toEqual([true, 200]);
+      await set('invoices', 18, { client_id: 2 });
+      expect(await opens('AAAABBBBCCCCDDE1', '198.51.100.31', hers.id)).toEqual([false, 404]);
+      const his = await draw(18, 'invoice', true);
+      expect(await opens('AAAABBBBCCCCDDE1', '198.51.100.32', his.id)).toEqual([true, 200]);
+      await set('invoices', 18, { share_token: 'AAAABBBBCCCCDDE2' });
+      expect(await opens('AAAABBBBCCCCDDE2', '198.51.100.33', his.id)).toEqual([true, 200]);
+    } finally {
+      await shared.close();
+    }
+  });
+
   it.skipIf(!reachable)('of a row that names its person by an address: theirs however the row writes it, where the database finds it for them', async () => {
     const scope = compileScope({
       version: 1,
@@ -319,7 +349,81 @@ describe.each(LEGS)('a document of a row that changed hands, on %s', (dialect, r
       // Asked for again, the receipt is drawn anew, and is hers.
       const again = await draw(250, 'receipt', true);
       expect(again.id).not.toBe(other.id);
+      expect([other.number, again.number]).toEqual([expect.any(String), other.number]);
       expect(await finds('ann', again, 250, RECEIPTS)).toEqual(SHOWN);
     });
+  });
+});
+
+/*
+ * An order nobody signed in for: no person stands on it, and its own link is
+ * the one way to it. The address was typed wrong and the office corrects it.
+ * The document that names the wrong one is nobody's then, and whoever opens
+ * the link and asks has a new one at once, under the same number.
+ */
+describe.each(LEGS)("a guest's document once the office corrected their address, on %s", (dialect, reachable) => {
+  let h: StudioHarness;
+  let door: Served;
+  let profile: DocumentProfile;
+  let visitors = 0;
+  const invoices = () => h.real('invoices');
+
+  const open = async (token: string): Promise<string> => {
+    visitors += 1;
+    const res = await door.call('POST', '/claim/token', { payload: { token }, ip: `198.51.100.${String(100 + visitors)}` });
+    expect(res.statusCode, res.body).toBe(200);
+    return (res.json() as { data: { session: string } }).data.session;
+  };
+  const opens = async (session: string, id: string) => (await door.call('GET', `/documents/${id}/content`, { session })).statusCode;
+  const ask = async (session: string, id: number) => {
+    const config = await door.call('GET', '/config', { session });
+    const ref = Object.keys((config.json() as { data: { refs: Record<string, unknown> } }).data.refs).find((name) => name.startsWith('studio_invoices'))!;
+    const res = await door.call('POST', '/documents/render', { session, payload: { ref, id, kind: 'invoice' } });
+    return { status: res.statusCode, document: (res.json() as { data: { id: string; number: string | null } }).data };
+  };
+  const draw = async (id: number, reuse = false): Promise<DocumentRow> => {
+    const outcome = await renderDocument(h.pipeline, { profileId: profile.id, pk: { id }, actorKind: 'user', reuse });
+    if (outcome.status !== 'rendered') throw new Error(`not drawn: ${JSON.stringify(outcome)}`);
+    return outcome.document;
+  };
+
+  beforeAll(async () => {
+    if (!reachable) return;
+    const made = manifest();
+    // The bill names whoever ordered by what they typed.
+    (made['documents'] as { kind: string; mapping: Values }[]).find((one) => one.kind === 'invoice')!.mapping['clientName'] = { column: 'link_email' };
+    h = await installStudio(dialect, made);
+    profile = (await documentProfilesRepo(h.meta).listOwnedBy(h.connectionId, 'studio')).find((one) => one.kind === 'invoice')!;
+    door = await h.serve('link');
+  }, 180_000);
+
+  afterAll(async () => {
+    if (!reachable) return;
+    await door.close();
+    await h.close();
+  });
+
+  it.skipIf(!reachable).each([
+    ['by the same link', 31, 'AAAABBBBCCCCDDA1', 'AAAABBBBCCCCDDA1', false],
+    ['by a new link', 32, 'AAAABBBBCCCCDDA2', 'AAAABBBBCCCCDDB2', false],
+    ['by the same link, for a document from before whom it was for was kept', 33, 'AAAABBBBCCCCDDA3', 'AAAABBBBCCCCDDA3', true],
+    ['by a new link, for a document from before whom it was for was kept', 34, 'AAAABBBBCCCCDDA4', 'AAAABBBBCCCCDDB4', true],
+  ] as const)('they have one for the asking: %s', async (_how, id, code, codeNow, before) => {
+    await h.sql(`insert into ${invoices()} (id, number, status, issued_on, total, currency, link_token, link_email) values (${String(id)}, 'INV-${String(id)}', 'sent', '2026-01-15', '100.00', 'EUR', '${code}', 'gina@x.tset')`);
+    const first = await draw(id);
+    expect(await opens(await open(code), first.id)).toBe(200);
+    if (before) await h.meta.db.updateTable('adminium_documents').set({ claim: null }).where('id', '=', first.id).execute();
+
+    await h.sql(`update ${invoices()} set link_email = 'gina@x.test', link_token = '${codeNow}' where id = ${String(id)}`);
+    const session = await open(codeNow);
+    expect(await opens(session, first.id)).toBe(404);
+    const asked = await ask(session, id);
+    expect([asked.status, asked.document.id === first.id, asked.document.number]).toEqual([201, false, first.number]);
+    expect(await opens(session, asked.document.id)).toBe(200);
+    // Asked again, the same one; and what the office draws opens as well.
+    expect((await ask(session, id)).document.id).toBe(asked.document.id);
+    const sentAgain = await draw(id);
+    expect(sentAgain.number).toBe(first.number);
+    expect(await opens(session, sentAgain.id)).toBe(200);
   });
 });

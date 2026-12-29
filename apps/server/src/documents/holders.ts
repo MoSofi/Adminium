@@ -336,9 +336,11 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
 
   /**
    * Whether what a document keeps of its row's own link still holds: the
-   * people named beside the code are the row's now; with none named, its
-   * addresses are; with neither, the code itself is the same. Another code
-   * for another address was given to somebody else, whoever the row names.
+   * people named beside the code are the row's now; with none named (a
+   * guest), its addresses are, so that a corrected one closes the document
+   * until it is asked for again; with neither, the code itself is the same.
+   * Another code for another address was given to somebody else, whoever the
+   * row names.
    */
   function sameLink(then: string, now: string): boolean {
     const [was, is] = [JSON.parse(then), JSON.parse(now)] as [Extract<Said, { code: string }>, Extract<Said, { code: string }>];
