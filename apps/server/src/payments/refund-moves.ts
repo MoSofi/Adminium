@@ -266,8 +266,9 @@ async function actOnPart(deps: RefundDeps, move: MoveToAct & { profile: PayableP
   // Money went back on it already, as the service told. Whether the app takes that off nobody can tell from here, so a person looks; it is named as if it did.
   const back = late ? (await Promise.all(paid.map((one) => refundsRepo(meta).forAttempt(one.id)))).flat().filter((one) => stands(one) && one.createdAt >= at) : [];
   const onBooks = back.filter((one) => one.appliedAt !== null || one.appRow !== null).map((one) => one.amount);
-  const now = late && (move.look === true || back.length > 0) ? sumOf(move.says) : null;
-  const all = sumAmounts([now ?? asked, ...onBooks]);
+  // 0 is an answer: nothing more is due. A column that is gone or empty says nothing, and what it said before is named.
+  const says = move.says === undefined || move.says === null || move.says === '' ? null : (sumOf(move.says) ?? '0');
+  const all = sumAmounts([(late && (move.look === true || back.length > 0) ? says : null) ?? asked, ...onBooks]);
   const amount = exactAmount(all, currencyScale(currency)) ?? all;
   const grown = await grownBy(deps, move, kept, amount, currencyScale(currency));
   const [asks, look] = grown === null && back.length === 0 ? [move.asks, move.look] : [false, true as const];

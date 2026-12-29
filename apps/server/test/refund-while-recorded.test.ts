@@ -338,6 +338,14 @@ describe.each(CASES)('cancelled while its payment is written down — %s, the %s
     expect(await noteOf(key)).toBeNull();
   });
 
+  it.runIf(available && less)('all that is due given back at the payment service in the same seconds, and heard of: the app says 0 is due now, and nothing is marked', async () => {
+    const { key, id, ref } = await trip(FEE);
+    await record(id, { afterClaim: () => cancel(key) });
+    await refundEvent(deps, { provider: 'fakepay', mode: 'live', refundRef: giveThere(ref, back, 'owner')!, occurredAt: Date.now() });
+    await jobs(true);
+    expect([given(ref), await flagged(id), await noteOf(key)]).toEqual([Number(back), null, null]);
+  });
+
   it.skipIf(!available)('one payment is on record, a second still being written down: each goes back, or a person is told of it', async () => {
     const { key, id, ref } = await trip(FEE, '100.00');
     await record(id);
