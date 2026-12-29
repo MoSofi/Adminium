@@ -186,7 +186,7 @@ describe('a film that knows its travels', () => {
     stop();
     expect(asked.closed).toBe(true);
   });
-  it('lays the frames over each other where there is no card, or it is lost', async () => {
+  it('shows the nearer frame, whole, where there is no card, or it is lost', async () => {
     for (const how of [{ there: false }, { links: false }, {}]) {
       const { asked, screen } = cardOf(how);
       asked.lost = true;
@@ -196,8 +196,8 @@ describe('a film that knows its travels', () => {
       await page.run(2);
       page.say(0.36);
       await page.run(200);
-      const [first, second] = page.drawn.slice(-2);
-      expect(first!.alpha + second!.alpha).toBeCloseTo(1, 5);
+      expect(page.drawn.every((one) => one.alpha === 1)).toBe(true);
+      expect(page.drawn.at(-1)).toEqual({ alpha: 1, x: 100, y: 50 });
       expect(asked.share).toEqual([]);
     }
   });

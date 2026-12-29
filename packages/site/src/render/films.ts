@@ -5,7 +5,8 @@
  * stylesheet alone, a film jumps from frame to frame. Here it glides: what
  * is shown runs after that number. A film that knows its travels
  * (`film.moves`) is drawn anew for every place between two frames
- * (`film-between.ts`) and may stop at any; in one that doesn't, the two frames
+ * (`film-between.ts`) and may stop at any, and never shows two frames at once;
+ * in one that doesn't, the two frames
  * are laid over each other, and at rest one whole frame stands.
  *
  * A long film lies on several sheets (`film.sheets`). They are fetched when
@@ -137,6 +138,9 @@ function draw(reel: Reel, between: () => Between | null): void {
   if (screen !== null) {
     pen.globalAlpha = 1;
     pen.drawImage(screen, 0, screen.height - height, width, height, 0, 0, width, height);
+  } else if (reel.reach > 0) {
+    // Its travels aren't there yet, or there is no card: the nearer frame, whole. Two at once would show every edge twice.
+    lay(share > 0.5 && second !== null ? second : first, 1);
   } else {
     lay(first, second === null ? 1 : 1 - share);
     if (second !== null) {
