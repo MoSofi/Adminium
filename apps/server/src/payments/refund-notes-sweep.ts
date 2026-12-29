@@ -20,8 +20,11 @@
  *
  * One case is the save's own: a payment was still being written down as its
  * record was cancelled. Once it is, a job looks (`giveOnceRecorded`), and it
- * is given back as the save would have: without asking the service, for as
- * long as any refund of a move is. The look leaves it to that job at first.
+ * is given back as the save would have: without asking the service, within a
+ * minute of the cancellation (`RECORDED_AT_ONCE_MS`). Later, somebody may have
+ * given it back at the service, and what kept the payment from being written
+ * down keeps the news of that away too: a person looks, as for any other note.
+ * The look leaves it to that job at first.
  * Run at the start of a server and every few minutes, on any number of servers
  * at once: a move is seen to once.
  */
@@ -34,7 +37,7 @@ import type { JobRegistry } from '../jobs/registry.js';
 import { tellOwed } from './owed.js';
 import { pkOfRowKey } from './payables.js';
 import { sumToGive } from './refund-judge.js';
-import { actOnMove, NOTE_BY_ITSELF_MS, PAYMENTS_RECORDED_LATE_JOB } from './refund-moves.js';
+import { actOnMove, NOTE_BY_ITSELF_MS, PAYMENTS_RECORDED_LATE_JOB, RECORDED_AT_ONCE_MS } from './refund-moves.js';
 import { laterSum, onItsWay, refOf } from './refund-notes.js';
 import type { RefundDeps } from './refunds.js';
 import { profileOf } from './row-left.js';
@@ -122,7 +125,8 @@ async function seeTo(deps: RefundDeps, note: RefundNote, how: 'young' | { record
     return null;
   };
   const ref = refOf(profile, connectionId, tableName, rowKey);
-  const recorded = how !== null && how !== 'young' ? how.recorded : undefined;
+  // Only right after the move: later it is a note like any other. A clock that ran ahead or behind says nothing of it.
+  const recorded = how !== null && how !== 'young' && Math.abs(age) <= RECORDED_AT_ONCE_MS ? how.recorded : undefined;
   // Read before the record: one still being written down may be what its sum waits for.
   const online = await paymentAttemptsRepo(meta).forPayable(ref, 50);
   if (how === 'young' && online.some((one) => note.waitsFor?.includes(one.id) === true && one.recordedAt !== null && now - one.recordedAt < NOTE_LEFT_MS)) return 'waits';
@@ -141,8 +145,10 @@ async function seeTo(deps: RefundDeps, note: RefundNote, how: 'young' | { record
   const still = mapping?.refundOn?.moves.some((one) => one.to === note.toState && (one.from === undefined || one.from.includes(note.fromState))) === true;
   const byItself = note.verdict === 'refund' || (note.verdict === 'refund-later' && recorded !== undefined);
   const asks = !look && byItself && still && age < NOTE_BY_ITSELF_MS && age > -AHEAD_MS;
+  // What the app says now, of a record that stands as the move left it: it counts a payment that was only written down since.
+  const says = stood && column !== undefined ? row![column] : undefined;
   const { keyColumn, key } = (await keyOf(deps, note).catch(unread)) ?? { keyColumn: '', key: {} };
-  const done = await actOnMove(deps, { connectionId, tableId: tableName, profile, ref, online, to: note.toState, asks, late: true, recorded, at: Math.min(note.movedAt, now), ...(sum === null ? {} : { sum }), keyColumn, row: { ...key, ...(row ?? {}) }, note, ...(look ? { look: true as const } : {}) });
+  const done = await actOnMove(deps, { connectionId, tableId: tableName, profile, ref, online, to: note.toState, asks, late: true, recorded, at: Math.min(note.movedAt, now), ...(sum === null ? {} : { sum }), keyColumn, row: { ...key, ...(row ?? {}) }, note, ...(look ? { look: true as const } : {}), ...(says == null ? {} : { says }) });
   if (done === 'waits') return 'waits';
   if (asks) return 'asked';
   // Told at once: the watch that tells of marks may be days behind on a server that stood still.

@@ -5,7 +5,8 @@
  * in between, or is given back at the payment service in the same seconds.
  * The payment service cannot say what it gave back, as none of ours can, and
  * gives no more than it took. Under both refund models, everything given back
- * and a sum the app works out from what is paid, on three databases.
+ * and a sum the app works out from what is paid, with and without what went
+ * back taken off it, on three databases.
  */
 import type { RefundState } from '@adminium/add-on-contracts';
 import { jobsRepo, notificationsRepo, payableProfilesRepo, paymentAttemptsRepo, refundNotesRepo, refundsRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
@@ -18,7 +19,7 @@ import { createPayableSources } from '../src/payments/payables.js';
 import { recordAttempt } from '../src/payments/record.js';
 import type { RecordDeps } from '../src/payments/record-deps.js';
 import { askOnceRecorded, createRefundMoveWatch, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
-import { pickUpRefundNotes, registerRecordedLateHandler } from '../src/payments/refund-notes-sweep.js';
+import { giveOnceRecorded, pickUpRefundNotes, registerRecordedLateHandler } from '../src/payments/refund-notes-sweep.js';
 import { refundEvent, type RefundDeps } from '../src/payments/refunds.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
 import { attemptFlag } from '../src/routes/payments/activity.js';
@@ -30,7 +31,15 @@ import { wholeServer, type WholeServer } from './whole-server.helpers.js';
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.26' }));
 
 const CASES = LEGS.flatMap(([dialect, available]) =>
-  (['rows', 'column'] as const).flatMap((model) => ([true, false] as const).map((whole) => [dialect, model, whole ? 'everything' : 'a sum', whole, available] as const)),
+  (
+    [
+      ['rows', 'everything'],
+      ['rows', 'a sum'],
+      ['column', 'everything'],
+      ['column', 'a sum'],
+      ['column', 'a sum less what went back'],
+    ] as const
+  ).map(([model, what]) => [dialect, model, what, available] as const),
 );
 const base = Object.getPrototypeOf(DefaultQueryExecutor.prototype) as { executeQuery: (...args: unknown[]) => unknown };
 
@@ -39,7 +48,9 @@ const switchOn = async (meta: MetaDb): Promise<void> => {
   for (const profile of await payableProfilesRepo(meta).list()) await payableProfilesRepo(meta).update(profile.id, { enabled: true });
 };
 
-describe.each(CASES)('cancelled while its payment is written down — %s, the %s model, %s goes back', (dialect, model, _what, whole, available) => {
+describe.each(CASES)('cancelled while its payment is written down — %s, the %s model, %s goes back', (dialect, model, what, available) => {
+  const whole = what === 'everything';
+  const less = what === 'a sum less what went back';
   let h: InvoicingHarness;
   let w: Awaited<ReturnType<typeof writerFor>>;
   let deps: RefundDeps;
@@ -63,7 +74,7 @@ describe.each(CASES)('cancelled while its payment is written down — %s, the %s
   beforeAll(async () => {
     if (!available) return;
     own = await META_ENGINES.find((one) => one.name === (model === 'column' ? dialect : 'sqlite'))!.make();
-    h = await installInvoicing(dialect, trips(model, whole, false, true), undefined, {}, { meta: own.meta });
+    h = await installInvoicing(dialect, trips(model, whole, false, less ? 'less' : true), undefined, {}, { meta: own.meta });
     w = await writerFor(h);
     await switchOn(h.meta);
     const person = await usersRepo(h.meta).create({ email: 'mara@adminium.test', name: 'Mara', status: 'active' });
@@ -107,11 +118,11 @@ describe.each(CASES)('cancelled while its payment is written down — %s, the %s
     return { id: made.id, ref };
   };
   /** A booked trip and its payment. */
-  const trip = async (fee: string, total = '80.00'): Promise<{ key: number; id: string; ref: string }> => {
+  const trip = async (fee: string, total = '80.00', first = '80.00'): Promise<{ key: number; id: string; ref: string }> => {
     n += 1;
     const key = 900 + n;
     await h.rows(`insert into ${h.real('trips')} (id, number, total, balance, paid, fee, status, to_return) values (${String(key)}, 'T-${String(key)}', ${total}, ${total}, 0, ${fee}, 'booked', 0)`);
-    return { key, ...(await pay(key, '80.00')) };
+    return { key, ...(await pay(key, first)) };
   };
   /** The trip is cancelled by its customer, by a real save. */
   const cancel = async (key: number): Promise<void> => {
@@ -260,14 +271,42 @@ describe.each(CASES)('cancelled while its payment is written down — %s, the %s
     expect([given(ref), (await refunds(id)).length, await flagged(id)]).toEqual([Number(back), 1, null]);
   });
 
-  it.skipIf(!available)('written down more than ten minutes after the cancellation: a person gives it', async () => {
-    const { key, id, ref } = await trip(FEE);
+  it.skipIf(!available)('written down within a minute of the cancellation it goes back by itself; later a person gives it', async () => {
+    for (const [seconds, sent, code] of [[40, Number(back), null], [70, 0, 'refund-owed'], [8 * 60, 0, 'refund-owed'], [11 * 60, 0, 'refund-owed']] as const) {
+      const { key, id, ref } = await trip(FEE);
+      await attempts().move(id, 'recording', {});
+      await cancel(key);
+      clock = Date.now() + seconds * 1_000;
+      await record(id);
+      await jobs();
+      expect([seconds, given(ref), (await flagged(id))?.code ?? null, await noteOf(key)]).toEqual([seconds, sent, code, null]);
+      clock = null;
+    }
+  });
+
+  it.skipIf(!available)('written down in time, and its look or its refund run by a server that stood still for two minutes: a person gives it', async () => {
+    for (const looked of [false, true]) {
+      const { key, id, ref } = await trip(FEE);
+      await record(id, { afterClaim: () => cancel(key) });
+      if (looked) await giveOnceRecorded(deps, id);
+      clock = Date.now() + 2 * 60_000;
+      await jobs();
+      expect([looked, given(ref), (await flagged(id))?.code]).toEqual([looked, 0, 'refund-owed']);
+      clock = null;
+    }
+  });
+
+  it.skipIf(!available)('given back by the owner at the service before it was written down, and nobody here heard: not a second time', async () => {
+    const { key, id, ref } = await trip(whole ? '0.00' : '50.00');
     await attempts().move(id, 'recording', {});
     await cancel(key);
-    clock = Date.now() + 11 * 60_000;
+    giveThere(ref, '30.00', 'owner');
+    clock = Date.now() + 8 * 60_000;
     await record(id);
     await jobs();
-    expect([given(ref), (await flagged(id))?.code]).toEqual([0, 'refund-owed']);
+    await sweep();
+    await jobs();
+    expect([given(ref), given(ref, 'owner'), (await flagged(id))?.code]).toEqual([30, 30, 'refund-owed']);
   });
 
   it.skipIf(!available)('given back whole at the payment service in the same seconds: never more than was paid, and the books say so', async () => {
@@ -288,13 +327,15 @@ describe.each(CASES)('cancelled while its payment is written down — %s, the %s
     }
   });
 
-  it.skipIf(!available)('a part given back at the payment service in the same seconds, and heard of: only the rest is sent', async () => {
+  it.skipIf(!available)('a part given back at the payment service in the same seconds, and heard of: only the rest is sent, or a person looks where the app works out the sum', async () => {
     const { key, id, ref } = await trip(FEE);
     await record(id, { afterClaim: () => cancel(key) });
     const theirs = giveThere(ref, '30.00', 'owner')!;
     await refundEvent(deps, { provider: 'fakepay', mode: 'live', refundRef: theirs, occurredAt: Date.now() });
     await jobs(true);
-    expect([given(ref), await flagged(id)]).toEqual([Number(back), null]);
+    // Whether the sum the app says now has the 30.00 taken off already is the app's own business.
+    expect([given(ref), await flagged(id)]).toEqual(whole ? [80, null] : [30, expect.objectContaining({ code: 'refund-owed', owed: less ? '35.00' : '50.00', look: true })]);
+    expect(await noteOf(key)).toBeNull();
   });
 
   it.skipIf(!available)('one payment is on record, a second still being written down: each goes back, or a person is told of it', async () => {
@@ -325,6 +366,43 @@ describe.each(CASES)('cancelled while its payment is written down — %s, the %s
     await jobs();
     expect([given(ref), given(second.ref), await flagged(second.id)]).toEqual([65, 0, expect.objectContaining({ code: 'refund-owed', owed: '20.00' })]);
     expect((await flagged(id))?.code ?? null).toBeNull();
+  });
+
+  it.runIf(available && !whole)('two payments of the same sum, the second written down after the first went back: a person is told of it', async () => {
+    for (const stops of [false, true]) {
+      const { key, id, ref } = await trip('0.00', '100.00', '50.00');
+      await record(id);
+      const second = await pay(key, '50.00');
+      await attempts().move(second.id, 'recording', {});
+      await cancel(key);
+      await jobs();
+      expect([given(ref), await flagged(id)]).toEqual([50, null]);
+      await record(second.id, {}, stops);
+      if (stops) {
+        clock = Date.now() + 2 * 60_000;
+        await pickUpRefundNotes(deps);
+      }
+      await jobs(true);
+      expect([stops, given(ref), given(second.ref), await flagged(id), await noteOf(key)]).toEqual([stops, 50, 0, null, null]);
+      expect(await flagged(second.id)).toMatchObject({ code: 'refund-owed', owed: '50.00' });
+      clock = null;
+    }
+  });
+
+  it.runIf(available && !whole)('paid in part by hand, and online the rest, which was still being written down: a person is told both parts', async () => {
+    const { key, id, ref } = await trip('15.00', '80.00', '30.00');
+    n += 1;
+    await w.create('trip_payments', { id: 5000 + n, trip_id: key, amount: '50.00', method: 'transfer' });
+    await attempts().move(id, 'recording', {});
+    await cancel(key);
+    await jobs();
+    expect((await noteOf(key))?.amount).toMatch(/^35(\.0+)?$/);
+    await record(id);
+    await jobs(true);
+    await sweep();
+    await jobs();
+    expect([given(ref), await noteOf(key)]).toEqual([0, null]);
+    expect(await flagged(id)).toMatchObject({ code: 'refund-owed', owed: '30.00', byHand: '35.00' });
   });
 });
 
