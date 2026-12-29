@@ -41,6 +41,7 @@ import { columnHistorySchema, removalIssues, removalSchema } from './removal.js'
 import { rowHistoryIssues } from './row-history.js';
 import { capacityIssues, capacitySchema, isLegacyCapacity, kindOf, rulesOf, viaIndexIssues, type Capacity } from './capacity.js';
 import { appDocumentIssues, appDocumentSchema, mappingIssues, type AppDocument } from './documents.js';
+import { issuedToIssues } from './issued-to.js';
 import { formulaColumns, formulaExprSchema, tableFormulaIssues } from './formula.js';
 import { lookUpIssues, lookUpSchema, type LookUp, type LookUpTable } from './look-up.js';
 import { pageBoardIssues } from './page-board.js';
@@ -3835,6 +3836,10 @@ export function appReferenceIssues(
             ),
           ),
         unlisted: (table, column) => unlistedColumn(m, table, column),
+      }),
+      ...issuedToIssues(m.documents, {
+        index,
+        people: new Set([...((m as { people?: readonly { table: string }[] }).people ?? []).map((one) => one.table), ...(m.publicAccess ?? []).flatMap((entry) => (entry.claimedBy === undefined ? [] : [entry.claimedBy.table]))]),
       }),
     );
   }

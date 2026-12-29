@@ -304,6 +304,8 @@ export const RULES_ROOM_FLOOR = '0.4.28';
 export const TEMPLATE_LISTS_FLOOR = '0.4.28';
 /** The first Adminium that opens a document to a customer only while its row stands right (`publicAccess[].documents[].when`). The release round sets the real version here, in this one edit. */
 export const DOCUMENTS_WHEN_FLOOR = '0.4.28';
+/** The first Adminium that is told whom an issued row is for (`documents[].issuedTo`). The release round sets the real version here, in this one edit. */
+export const ISSUED_TO_FLOOR = '0.4.28';
 
 /** How many reads deep an action's longest chain is: a read is one deeper than the deepest read it takes a key from (raw). */
 function readsDeep(reads: readonly unknown[]): number {
@@ -872,6 +874,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'documents.options',
   'documents.trigger',
   'documents.deliver',
+  // Whom an issued row is for (ISSUED_TO_FLOOR).
+  'documents.issuedTo',
   // What only a file made on an Adminium carries: its report documents, invoice layouts, scheduled reports and payments.
   'reports',
   'invoiceLayouts',
@@ -1577,6 +1581,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'documents.options': '0.3.49',
   'documents.trigger': '0.3.49',
   'documents.deliver': '0.3.49',
+  'documents.issuedTo': ISSUED_TO_FLOOR,
   // A file's reports, invoice layouts, scheduled reports and payments: a release before refuses the blocks.
   'reports': '0.3.49',
   'invoiceLayouts': '0.3.49',
@@ -2624,7 +2629,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (names.some((name) => name.endsWith('.name') && name.split('.').length >= 3 && staffRefs.has(name.split('.').at(-2) ?? ''))) out.push({ word: 'outbox.staffName', path: `emailTemplates.${String(t)}` });
   });
   list(document['documents']).forEach((entry, d) => {
-    for (const key of ['options', 'trigger', 'deliver'] as const) {
+    for (const key of ['options', 'trigger', 'deliver', 'issuedTo'] as const) {
       if (isDoc(entry) && entry[key] !== undefined) out.push({ word: `documents.${key}`, path: `documents.${String(d)}.${key}` });
     }
     for (const [slot, source] of Object.entries(isDoc(entry) && isDoc(entry['mapping']) ? entry['mapping'] : {})) {

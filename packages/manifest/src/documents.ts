@@ -33,6 +33,7 @@
  */
 import { z } from 'zod';
 
+import { issuedToSchema } from './issued-to.js';
 import { refSchema, textOrLabels, type ReferenceIssue, type TableIndex } from './refs.js';
 
 const slotId = z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/, 'a slot id');
@@ -177,6 +178,8 @@ export const appDocumentSchema = z
      * not listed here is refused.
      */
     requestValues: z.array(slotId).min(1).max(8).optional(),
+    /** The column that says whom an issued row is for: its original is handed to nobody else (see `issued-to.ts`). */
+    issuedTo: issuedToSchema.optional(),
     /** Only rows whose column holds one of the values have this document (a receipt for money taken, not given back). */
     where: whereSchema.optional(),
     /** How it is drawn: its language, paper, formats, number prefix and fixed texts. The operator's to change afterwards. */
