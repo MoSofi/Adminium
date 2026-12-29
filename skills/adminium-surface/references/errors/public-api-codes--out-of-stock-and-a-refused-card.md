@@ -19,7 +19,7 @@ and a sentence that says so, the same whatever was typed; a change to an order t
 them already hears `add-on-keeps`.
 
 One more is said in words a page may show as they are: an order that would hand an add-on more than
-one save from outside may (640 KB, far above any order a person fills in) is `400`
+one save from outside may (800 KB, far above any order a person fills in) is `400`
 `PUBLIC_WRITE_REFUSED` with `reason: "too-much"` and the message "This is more than can be taken in
 one go. Make it smaller, or send it in two parts." (Adminium 0.4.17). A save that waits for rows
 before it (`rows-waiting`) is `PUBLIC_SLOT_BUSY`: the same save a moment later goes through.

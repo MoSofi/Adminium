@@ -172,4 +172,13 @@ describe.each(LEGS)('orders of any size, by every way in — %s', (dialect, avai
     }
     expect(out.every((one) => one.includes('in stock: saved planned'))).toBe(true);
   }, 240_000);
+
+  // Last, for the names stay: what the owner writes may not bring an order to the limit either. A name stands in most rows that are read.
+  it.skipIf(!run)('a menu order whose ingredients have the longest names there can be is answered', async () => {
+    for (const [k, id] of food.entries()) await w.update('items', id, { name: `Food ${String(k)} `.padEnd(160, 'n') });
+    const id = await order('shop', Array.from({ length: 20 }, (_, k) => `dish${String(k)}`), Array.from({ length: 20 }, (_, k) => `extra${String(k)}`));
+    handed.length = 0;
+    expect(await said(w.update('shop_orders', id, { status: 'paying' }, BUYER))).toBe('saved planned,planned');
+    expect(handed.reduce((sum, one) => sum + one, 0)).toBeGreaterThan(600 * 1024);
+  }, 300_000);
 });

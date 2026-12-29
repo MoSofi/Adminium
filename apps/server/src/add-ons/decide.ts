@@ -60,11 +60,13 @@ export const DECIDER_REST_MS = 10_000;
  * has a giving back: it hands over what was taken as well, and what was taken
  * can always be given back.
  *
- * The largest order a released add-on was seen to answer is a menu's: twenty
- * dishes of twenty ingredients and what is added to them, from five deliveries.
- * It hands over about 410 KB; most orders stay under 50.
+ * The largest order an add-on was seen to answer is a menu's: twenty dishes of
+ * twenty ingredients and what is added to them, from five deliveries. It hands
+ * over about 550 KB, and about 730 KB where every ingredient has the longest
+ * name there can be; most orders stay under 60. How many rows are read is held
+ * to by {@link LEDGER_READ_ROWS}, and how long the code takes goes by the rows.
  */
-export const DECIDER_OUTSIDE_MAX = 640 * 1024;
+export const DECIDER_OUTSIDE_MAX = 800 * 1024;
 /** The largest file that is run, and the largest answer that is read. */
 export const DECIDER_FILE_MAX = 512 * 1024;
 export const DECIDER_OUTPUT_MAX = 2 * 1024 * 1024;

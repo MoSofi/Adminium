@@ -327,7 +327,7 @@ and a sentence that says so, the same whatever was typed; a change to an order t
 them already hears `add-on-keeps`.
 
 One more is said in words a page may show as they are: an order that would hand an add-on more than
-one save from outside may (640 KB, far above any order a person fills in) is `400`
+one save from outside may (800 KB, far above any order a person fills in) is `400`
 `PUBLIC_WRITE_REFUSED` with `reason: "too-much"` and the message "This is more than can be taken in
 one go. Make it smaller, or send it in two parts." (Adminium 0.4.17). A save that waits for rows
 before it (`rows-waiting`) is `PUBLIC_SLOT_BUSY`: the same save a moment later goes through.
@@ -570,7 +570,7 @@ or Adminium on its behalf, said no. Nothing was saved. `details.reason` says why
 | `add-on-holds` | the add-on cannot be asked now and has something of its own on this row, which the change would have to move ([more](/guides/apps/postings/#a-row-changed-meanwhile), Adminium 0.4.17) | `ledger`, `posting`, `addOn`, `name`: the add-on's name, `cause`: `off`, `away` or `unread` |
 | `card-pays-card` | a line of the same order forbids it | `posting` |
 | `rows-waiting` | a save that needs everything before it worked out first (a stock count, [`settledFirst`](/reference/manifest/#ledgers)) came while rows saved without the add-on's answer still wait. Try again in a moment; **Studio → Add-ons** shows what waits (Adminium 0.4.17) | `ledger`, `posting`, `waiting`: how many |
-| `too-much` | a save by a guest, a customer or a public key would hand an add-on's code more than 640 KB: refused before the code runs (Adminium 0.4.17) | `ledger`?, `posting`? |
+| `too-much` | a save by a guest, a customer or a public key would hand an add-on's code more than 800 KB (640 before Adminium 0.4.26): refused before the code runs (Adminium 0.4.17) | `ledger`?, `posting`? |
 | `planner-failed`, `too-large`, `hooked`, `guarded` | a fault of the add-on's code or of the setup | `table`? — the cause is in the audit row `ledger.refused`, never in the reply |
 
 `line` is the line's place among the lines handed over, and `path` its place in a create with
