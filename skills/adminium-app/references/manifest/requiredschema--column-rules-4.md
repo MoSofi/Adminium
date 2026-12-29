@@ -45,7 +45,10 @@ above stale, or a cover of two years). A value refused by `notAfter` or `notBefo
 `VALIDATION_FAILED`, the field's code `out-of-range`, on the column and, when the other column is of
 the same row, on that one too, so a form shows the pair. A bound is judged when the column is
 written, and when the other column, its `via` link or a column its conditions read changes (warm
-changed alone is judged against the stale the row holds). `required` and
+changed alone is judged against the stale the row holds). A bound on another record's number (`via`:
+a refund never above what its payment has left) is looked at before the save, so it doesn't hold for
+two saves at the same moment, which both see the number as it was: where that must never happen, use a
+`unique` column or a [state](https://docs.adminium.dev/reference/manifest/#states). `required` and
 `requiredWhen` hold on an import and on sample data too; a value they refuse answers `422`
 `VALIDATION_FAILED`, the field's code `required`. On every table, with a rule or without one, text
 holding the character U+0000 (anywhere in a JSON value too) is refused the same way, the field's

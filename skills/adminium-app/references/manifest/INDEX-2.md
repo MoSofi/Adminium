@@ -4,6 +4,9 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/documents--the-one-original-of-an-issued-row-2.md` | Documents — The one original of an issued row (part 2) | 4919 |
+| `references/manifest/documents--a-picture-in-a-document.md` | Documents — A picture in a document | 2690 |
+| `references/manifest/documents--a-kind-the-add-on-does-not-draw-yet.md` | Documents — A kind the add-on does not draw yet | 1187 |
 | `references/manifest/documents--a-list-of-an-add-on-s-rows.md` | Documents — A list of an add-on's rows | 1524 |
 | `references/manifest/documents--documents-that-print-a-money-code.md` | Documents — Documents that print a money code | 987 |
 | `references/manifest/emails.md` | Emails | 850 |
@@ -51,7 +54,7 @@
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
 | `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 6622 |
 | `references/manifest/public-access--a-person-s-own-rows-2.md` | Public access — A person's own rows (part 2) | 1576 |
-| `references/manifest/public-access--a-document-only-in-some-states.md` | Public access — A document only in some states | 1798 |
+| `references/manifest/public-access--a-document-only-in-some-states.md` | Public access — A document only in some states | 2086 |
 | `references/manifest/public-access--rows-visible-with-their-parent.md` | Public access — Rows visible with their parent | 5980 |
 | `references/manifest/public-access--a-create-with-its-child-rows.md` | Public access — A create with its child rows | 5159 |
 | `references/manifest/public-access--dry-runs-price-checks-and-retries.md` | Public access — Dry runs, price checks and retries | 1764 |
@@ -78,8 +81,5 @@
 | `references/manifest/public-access--publickeys.md` | Public access — publicKeys | 3463 |
 | `references/manifest/automations.md` | Automations | 7692 |
 | `references/manifest/automations-2.md` | Automations (part 2) | 1062 |
-| `references/manifest/automations--a-notice-in-the-reader-s-language.md` | Automations — A notice in the reader's language | 1558 |
-| `references/manifest/automations--the-lead-of-the-person-on-the-row.md` | Automations — The lead of the person on the row | 1413 |
-| `references/manifest/automations--the-people-listed-on-the-row.md` | Automations — The people listed on the row | 1966 |
 
 More: `references/manifest/INDEX-3.md`

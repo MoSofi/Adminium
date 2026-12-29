@@ -19,7 +19,7 @@
 | `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7837 |
 | `references/manifest/requiredschema--column-rules-2.md` | requiredSchema — Column rules (part 2) | 6534 |
 | `references/manifest/requiredschema--column-rules-3.md` | requiredSchema — Column rules (part 3) | 7247 |
-| `references/manifest/requiredschema--column-rules-4.md` | requiredSchema — Column rules (part 4) | 7294 |
+| `references/manifest/requiredschema--column-rules-4.md` | requiredSchema — Column rules (part 4) | 7625 |
 | `references/manifest/requiredschema--column-rules-5.md` | requiredSchema — Column rules (part 5) | 7817 |
 | `references/manifest/requiredschema--column-rules-6.md` | requiredSchema — Column rules (part 6) | 7824 |
 | `references/manifest/requiredschema--column-rules-7.md` | requiredSchema — Column rules (part 7) | 7486 |
@@ -85,8 +85,5 @@
 | `references/manifest/documents.md` | Documents | 7635 |
 | `references/manifest/documents-2.md` | Documents (part 2) | 3530 |
 | `references/manifest/documents--the-one-original-of-an-issued-row.md` | Documents — The one original of an issued row | 3876 |
-| `references/manifest/documents--the-one-original-of-an-issued-row-2.md` | Documents — The one original of an issued row (part 2) | 4664 |
-| `references/manifest/documents--a-picture-in-a-document.md` | Documents — A picture in a document | 2690 |
-| `references/manifest/documents--a-kind-the-add-on-does-not-draw-yet.md` | Documents — A kind the add-on does not draw yet | 1187 |
 
 More: `references/manifest/INDEX-2.md`

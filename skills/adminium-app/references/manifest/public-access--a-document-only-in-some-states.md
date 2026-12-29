@@ -24,6 +24,9 @@ named. A kind is listed once.
   person's is then drawn when they ask for it, under the same number.
 - One drawn while the row stood right stays theirs, whatever becomes of the row: an order refunded or
   cancelled since keeps its invoice open.
+- [The original of an issued row](https://docs.adminium.dev/reference/manifest/#the-one-original-of-an-issued-row) is made once, so none is drawn
+  anew. The person it was issued to opens it once the row has stood right (when it was issued, or
+  later), and it stays theirs from then on.
 - An email the app or the office sends carries the document itself, not a link to it, also in a state
   `when` does not name.
 

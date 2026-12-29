@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 5005 entries. */
+/** `namespace:key` — 5011 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:kept.elsewhere.title',
@@ -1160,16 +1160,21 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.style.gap',
   'designer:canvas.style.height',
   'designer:canvas.style.hover',
+  'designer:canvas.style.idle',
   'designer:canvas.style.layer',
   'designer:canvas.style.level',
   'designer:canvas.style.link',
   'designer:canvas.style.logo',
+  'designer:canvas.style.mirror',
   'designer:canvas.style.name',
   'designer:canvas.style.order',
+  'designer:canvas.style.overFirst',
   'designer:canvas.style.padding',
+  'designer:canvas.style.pointer',
   'designer:canvas.style.press',
   'designer:canvas.style.ratio',
   'designer:canvas.style.resetOne',
+  'designer:canvas.style.scroll',
   'designer:canvas.style.shade',
   'designer:canvas.style.shadow',
   'designer:canvas.style.shownOn',
@@ -1179,6 +1184,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.style.stick',
   'designer:canvas.style.textAlign',
   'designer:canvas.style.textStyle',
+  'designer:canvas.style.ticker',
   'designer:canvas.style.visibility',
   'designer:canvas.style.width',
   'designer:canvas.template.saved',

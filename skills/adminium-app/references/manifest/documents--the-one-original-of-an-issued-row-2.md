@@ -5,6 +5,8 @@
 A link that is kept without an address opens it as long as it has the code the row was issued with. An
   address typed in by the office on an account proves nothing, and an app whose customers sign in without
   a code or a link cannot prove one.
+- Where the entry opens the kind [only in some states](https://docs.adminium.dev/reference/manifest/#a-document-only-in-some-states) of the row, both
+  must hold: it was issued to them, and the row stands so or once did. An email carries it in any state.
 - They keep it after a payment, after a change of the person's own details, and after an update of the app
   that changes the entry's filters, as long as the page shows them the row. **When the column was empty, or
   holds anything else by now, the original stays with the office**: asking answers `404` as for any document
