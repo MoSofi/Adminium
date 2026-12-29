@@ -129,6 +129,7 @@ import {
   payableProfilesRepo,
   paymentAttemptsRepo,
   paymentEventsRepo,
+  REFUND_NO_ANSWER,
   refundsRepo,
   sumAmounts,
   type AppRefundRow,
@@ -158,7 +159,7 @@ import { byItsAge, firstAsked, howItWent, WAITED_FOR_MS } from './refund-again.j
 import { refundOverLimit, writeRefunded, writesShop, type RefundLimit } from './refund-limit.js';
 import type { RecordDeps } from './record-deps.js';
 import { saidForLog } from './said.js';
-import { clearOwed, givenOtherwise, heardOf, lookAgain, markUnanswered, namedLess, neverAnswered, othersLookedAt, owedLeft, REFUND_OWED, refundableOf, saidAt, stands, UNANSWERED, type RefundsSaid } from './still-owed.js';
+import { clearOwed, givenOtherwise, heardOf, lookAgain, markUnanswered, namedLess, neverAnswered, othersLookedAt, owedLeft, REFUND_OWED, refundableOf, saidAt, stands, type RefundsSaid } from './still-owed.js';
 import { noteKeyRefused } from './services.js';
 import { VisitorMap } from '../demo/per-visitor.js';
 
@@ -648,7 +649,7 @@ async function waitedFor(deps: RefundDeps, refund: RefundRow): Promise<RefundRow
 /** Nothing says whether an old request became a refund: a person looks, and it is not asked again by itself. */
 async function giveUp(deps: RefundDeps, refund: RefundRow): Promise<RefundRow> {
   deps.log?.warn({ refund: refund.id, provider: refund.provider, mode: refund.mode }, 'refund asked long ago and never answered: it may have been made, so a person looks');
-  return moveTo(deps, refund, 'failed', { failureMessage: UNANSWERED });
+  return moveTo(deps, refund, 'failed', { failedAs: REFUND_NO_ANSWER });
 }
 
 /** What a provider's refund status moves a row to. */
@@ -670,7 +671,7 @@ async function follow(deps: RefundDeps, refund: RefundRow, state: RefundState): 
   return moveTo(deps, refund, to, patch);
 }
 
-async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, patch: { providerRefundId?: string; failureMessage?: string | null }): Promise<RefundRow> {
+async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, patch: { providerRefundId?: string; failureMessage?: string | null; failedAs?: string }): Promise<RefundRow> {
   const at = nowOf(deps);
   const refunds = refundsRepo(deps.meta);
   if (to === 'requested') return refund;
@@ -711,9 +712,9 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
  * it or all. A refund that had been done comes back out of the record after
  * this. Null when its payment is gone.
  */
-function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'failed' | 'cancelled', patch: { providerRefundId?: string; failureMessage?: string | null }, at: number): Promise<{ moved: boolean; looked: boolean; more: RefundRow | null } | null> {
+function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'failed' | 'cancelled', patch: { providerRefundId?: string; failureMessage?: string | null; failedAs?: string }, at: number): Promise<{ moved: boolean; looked: boolean; more: RefundRow | null } | null> {
   return asAttemptWriter(deps.meta, attemptId, async (held, attempt) => {
-    const unanswered = patch.failureMessage === UNANSWERED;
+    const unanswered = patch.failedAs === REFUND_NO_ANSWER;
     // Given up only where nobody heard of it meanwhile.
     const now = unanswered ? await refundsRepo(held).byId(refund.id) : null;
     if (unanswered && (now?.state !== 'requested' || now.providerRefundId !== null)) return { moved: false, looked: false, more: null };
@@ -723,7 +724,7 @@ function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'fai
     // Marked in the same step, whoever asked for it: a server that stops here leaves it to nobody otherwise.
     const freed = unanswered ? await paymentAttemptsRepo(held).byId(attemptId) : null;
     if (freed !== null) await markUnanswered(held, freed, refund, at);
-    const looked = await deps.onMoneyMoved?.(attempt, { held, refund: { ...refund, state: to, updatedAt: at, failureMessage: patch.failureMessage ?? null } });
+    const looked = await deps.onMoneyMoved?.(attempt, { held, refund: { ...refund, state: to, updatedAt: at, failureMessage: patch.failureMessage ?? null, failedAs: patch.failedAs ?? null } });
     return { moved: true, looked: looked === true, more };
   });
 }

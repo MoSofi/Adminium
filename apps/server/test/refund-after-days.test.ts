@@ -16,6 +16,7 @@ import { membershipRefund } from '../src/payments/refund-moves.js';
 import { pickUpRefunds, refundEvent, registerPaymentsRefundHandler, requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
 import { attemptFlag } from '../src/routes/payments/activity.js';
+import { refundViewOf } from '../src/routes/payments/refunds.js';
 import { installInvoicing, invoicingManifest, invoicingTables, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 
 const MINUTE = 60_000;
@@ -194,6 +195,10 @@ describe.each(LEGS)('a refund whose answer was lost, looked at again later — %
       await one.watch();
       expect([one.fake.sent(), await one.stand()]).toEqual([['40.00'], ['staff 40.00 failed']]);
       expect(await one.flag()).toMatchObject(OWED);
+      // Kept as a word for the program, and no sentence that a screen would print.
+      const [row] = await one.rows();
+      expect(row).toMatchObject({ failedAs: 'no-answer', failureMessage: null });
+      expect(refundViewOf(row!)).toMatchObject({ state: 'failed', unanswered: true, failureMessage: null });
       // What it held is free again: a person who found nothing at the service gives it.
       expect((await one.now()).refundCommitted).toMatch(/^0/);
       one.world.now += MINUTE;
@@ -390,6 +395,27 @@ describe.each(LEGS)('a refund whose answer was lost, looked at again later — %
     expect(told.map((notice) => String(notice.body))).toEqual([expect.stringMatching(/^The refund of €40\.00 for .* and no answer came\. It may have been made\. Look there first/)]);
     expect(await membershipRefund(one.deps, { attemptId: one.attempt.id, amount: '40.00', key: `mbw:${one.attempt.id}`, note: 'Withdrawn.', requestedBy: null, byMember: true })).toBe(false);
     expect(one.fake.sent()).toEqual(['40.00']);
+  });
+
+  it.runIf(available)('is known by its word, by the sentence kept before there was one, and by a word from a later version', async () => {
+    const refused = 'The card was closed.';
+    for (const [kept, unanswered] of [
+      [{ failedAs: 'no-answer', failureMessage: null }, true],
+      [{ failedAs: null, failureMessage: 'The payment service never answered, so this refund may have been made. Look there first.' }, true],
+      [{ failedAs: 'a-later-word', failureMessage: null }, true],
+      [{ failedAs: null, failureMessage: refused }, false],
+    ] as const) {
+      const one = await paid(false);
+      one.fake.then('away');
+      await one.ask();
+      await h.meta.db.updateTable('adminium_refunds').set({ state: 'failed', ...kept } as never).where('attemptId', '=', one.attempt.id).execute();
+      const [row] = await one.rows();
+      const view = refundViewOf(row!);
+      expect([view.unanswered === true, view.failureMessage]).toEqual([unanswered, unanswered ? null : refused]);
+      // Left to a person: nothing more of the payment is sent by itself. One the service refused leaves the way free.
+      const sent = await membershipRefund(one.deps, { attemptId: one.attempt.id, amount: '40.00', key: `mbw:${one.attempt.id}`, note: 'Withdrawn.', requestedBy: null, byMember: true });
+      expect([sent, one.fake.sent()]).toEqual(unanswered ? [false, []] : [true, ['40.00']]);
+    }
   });
 
   it.runIf(available)('the demo service forgets a payment after seven days', async () => {

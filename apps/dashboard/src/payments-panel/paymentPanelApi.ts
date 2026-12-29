@@ -68,6 +68,8 @@ export interface PanelRefund {
   source: 'staff' | 'provider' | 'dispute' | 'app' | 'auto' | 'member';
   /** The service's own words, when it failed. */
   failureMessage: string | null;
+  /** Failed because the service never answered: it may have been made. */
+  unanswered?: boolean;
   createdAt: number;
   settledAt: number | null;
   /**

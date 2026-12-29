@@ -70,6 +70,8 @@
       "waitingCustomer": "Venter på kunden",
       "failed": "Mislykkedes",
       "failedNext": "Kontakt kunden, og registrér det, I aftaler.",
+      "unanswered": "Intet svar",
+      "unansweredNext": "Betalingstjenesten svarede aldrig, så refusionen kan være gennemført. Se efter dér først.",
       "cancelled": "Annulleret: intet blev refunderet",
       "requested": "Anmodet",
       "written": "Refundering af {amount}",

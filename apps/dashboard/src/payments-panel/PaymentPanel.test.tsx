@@ -318,7 +318,7 @@ describe('refunds and disputes on the Payment panel', () => {
             ...ONLINE,
             refunded: '60.00',
             refundable: '20.00',
-            refunds: [refund({ id: 'a' }), refund({ id: 'b', amount: '10.00', state: 'pending', settledAt: null }), refund({ id: 'c', amount: '30.00', state: 'failed', failureMessage: 'The card was closed.' }), refund({ id: 'd', amount: '20.00', source: 'provider' })],
+            refunds: [refund({ id: 'a' }), refund({ id: 'b', amount: '10.00', state: 'pending', settledAt: null }), refund({ id: 'c', amount: '30.00', state: 'failed', failureMessage: 'The card was closed.' }), refund({ id: 'd', amount: '20.00', source: 'provider' }), refund({ id: 'e', amount: '5.00', state: 'failed', unanswered: true })],
           }),
         ],
       }),
@@ -330,9 +330,10 @@ describe('refunds and disputes on the Payment panel', () => {
       expect.stringMatching(new RegExp(`^Refund of €10\\.00 made in Adminium·${day}·Requested$`)),
       expect.stringMatching(new RegExp(`^Refund of €30\\.00 made in Adminium·${day}·FailedThe card was closed\\. Contact the customer and record what you agree\\.$`)),
       expect.stringMatching(new RegExp(`^Refund of €20\\.00 made in the Stripe dashboard·${day}·DoneNeeds a look$`)),
+      expect.stringMatching(new RegExp(`^Refund of €5\\.00 made in Adminium·${day}·No answerThe payment service never answered, so it may have been made\\. Look there first\\.$`)),
     ]);
     // Never a grey clause: warn while on its way or done, danger when it failed.
-    expect(lines.map((line) => line.getAttribute('data-tone'))).toEqual(['warn', 'warn', 'danger', 'warn']);
+    expect(lines.map((line) => line.getAttribute('data-tone'))).toEqual(['warn', 'warn', 'danger', 'warn', 'danger']);
     expect(screen.queryByText(/^refunded €/)).toBeNull();
     expect(screen.getByText('Partly refunded')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Needs a look' }).getAttribute('href')).toBe('/studio/payments?tab=activity');

@@ -80,6 +80,8 @@ export default {
       "waitingCustomer": "Wartet auf den Kunden",
       "failed": "Fehlgeschlagen",
       "failedNext": "Wenden Sie sich an den Kunden und erfassen Sie, was Sie vereinbaren.",
+      "unanswered": "Keine Antwort",
+      "unansweredNext": "Der Zahlungsdienst hat nie geantwortet, die Erstattung kann also ausgeführt worden sein. Sehen Sie zuerst dort nach.",
       "cancelled": "Abgebrochen: Es wurde nichts erstattet",
       "requested": "Angefordert",
       "written": "Erstattung von {amount}",

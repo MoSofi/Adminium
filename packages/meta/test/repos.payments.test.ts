@@ -23,6 +23,7 @@ import {
   paymentMethodsRepo,
   paymentReadersRepo,
   paymentSettingsRepo,
+  REFUND_NO_ANSWER,
   refundsRepo,
   sumAmounts,
   NO_RULES,
@@ -741,6 +742,16 @@ for (const dialect of TEST_DIALECTS) {
         expect(await refunds.adoptDone(refund.id, 're_again')).toBe(true);
         expect(await refunds.adoptDone(refund.id, 're_other')).toBe(false);
         expect(await refunds.byId(refund.id)).toMatchObject({ state: 'succeeded', providerRefundId: 're_again', sentAt: T0 + 7, sentAs: 'three' });
+      });
+
+      it('keeps why a refund is closed as a word of its own, one from a later version as it is', async () => {
+        const refunds = refundsRepo(meta());
+        for (const [n, word] of [REFUND_NO_ANSWER, 'a-later-word', undefined].entries()) {
+          const { refund } = await refunds.create({ ...base, idempotencyKey: `rk-word-${String(n)}` }, T0);
+          expect(refund.failedAs).toBeNull();
+          expect(await refunds.move(refund.id, 'failed', word === undefined ? { failureMessage: 'The card was closed.' } : { failedAs: word }, T0 + 1)).toBe(true);
+          expect(await refunds.byId(refund.id)).toMatchObject({ state: 'failed', failedAs: word ?? null, failureMessage: word === undefined ? 'The card was closed.' : null });
+        }
       });
 
       it('records a refund made at the provider as already settled', async () => {

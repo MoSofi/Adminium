@@ -56,7 +56,7 @@ export const isMarked = (attempt: PaymentAttempt): boolean => attempt.problem?.c
 export const saidReason = (reason: string | null) => (reason === null ? {} : { reason });
 
 /** What the payment service said as it refused a refund. Adminium's own sentences are not its words: a dispute's row, or a sum that changed. */
-export const serviceSaid = (refund: Pick<RefundRow, 'source' | 'state' | 'failureMessage'> | null): string | null =>
+export const serviceSaid = (refund: Pick<RefundRow, 'source' | 'state' | 'failureMessage' | 'failedAs'> | null): string | null =>
   refund === null || refund.source === 'dispute' || refund.failureMessage === SUM_CHANGED || neverAnswered(refund) ? null : refund.failureMessage;
 
 /** A sum in the places its currency is written in. */

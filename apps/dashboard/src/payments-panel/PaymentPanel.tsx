@@ -34,7 +34,7 @@ import { decimalsOf, formatMoney, moreThan, shortDay, sumAmounts } from './payme
 import { readerLocale, usePaymentsMessages } from './paymentsMessages.js';
 import { RecordPaymentDialog } from './RecordPaymentDialog.js';
 import RefundDialog from './RefundDialog.js';
-import { refusalWords } from './refundWords.js';
+import { refusalWords, whyRefundFailed } from './refundWords.js';
 import { serviceName } from './serviceName.js';
 
 const WAY_ICONS: Record<string, LucideIcon> = {
@@ -189,6 +189,7 @@ function refundLineOf(refund: PanelRefund, provider: string | null, money: (amou
     case 'requires_action':
       return { tone: 'warn', what, date, state: t('payments:panel.refund.waitingCustomer', 'Waiting for the customer'), detail: null, look };
     case 'failed': {
+      if (refund.unanswered === true) return { tone: 'danger', what, date, state: t('payments:panel.refund.unanswered', 'No answer'), detail: whyRefundFailed(refund), look: false };
       const reason = refund.failureMessage?.trim() ?? '';
       const next = t('payments:panel.refund.failedNext', 'Contact the customer and record what you agree.');
       return { tone: 'danger', what, date, state: t('payments:panel.refund.failed', 'Failed'), detail: reason === '' ? next : `${reason.replace(/[.。]+$/u, '')}. ${next}`, look: false };
@@ -593,7 +594,7 @@ export default function PaymentPanel({ record, view, onChanged }: PaymentPanelPr
           onRequested={(refund) => {
             const amount = formatMoney(refund.amount, refund.currency, locale);
             if (refund.state === 'failed') {
-              toasts.push({ variant: 'error', title: t('payments:panel.toast.refundFailed', 'The refund of {amount} failed: {reason}', { amount, reason: refund.failureMessage ?? '' }) });
+              toasts.push({ variant: 'error', title: t('payments:panel.toast.refundFailed', 'The refund of {amount} failed: {reason}', { amount, reason: whyRefundFailed(refund) }) });
             } else toasts.push({ variant: 'success', title: t('payments:panel.toast.refundRequested', 'Refund of {amount} requested.', { amount }) });
             void queryClient.invalidateQueries({ queryKey: paymentPanelKey });
             onChanged?.();

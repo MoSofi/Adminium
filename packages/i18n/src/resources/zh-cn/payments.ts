@@ -80,6 +80,8 @@ export default {
       "waitingCustomer": "等待客户操作",
       "failed": "失败",
       "failedNext": "请联系客户，并记录你们商定的结果。",
+      "unanswered": "没有答复",
+      "unansweredNext": "支付服务一直没有答复，因此退款可能已经完成。请先在那里查看。",
       "cancelled": "已取消：未退还任何款项",
       "requested": "已申请",
       "written": "退款 {amount}",

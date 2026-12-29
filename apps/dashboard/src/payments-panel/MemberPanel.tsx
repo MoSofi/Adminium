@@ -86,6 +86,7 @@ import MemberTestPanel from './MemberTestPanel.js';
 import { decimalsOf, formatMoney, moreThan, newPaymentKey, typedAmount } from './paymentText.js';
 import { readerLocale, usePaymentsMessages } from './paymentsMessages.js';
 import RefundDialog from './RefundDialog.js';
+import { whyRefundFailed } from './refundWords.js';
 import { serviceName } from './serviceName.js';
 
 // ─── Words ──────────────────────────────────────────────────────────────────
@@ -1206,7 +1207,7 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
           notice={<RefundEndsNote />}
           onRequested={(refund) => {
             const amount = formatMoney(refund.amount, refund.currency, locale);
-            if (refund.state === 'failed') toasts.push({ variant: 'error', title: t('payments:panel.toast.refundFailed', 'The refund of {amount} failed: {reason}', { amount, reason: refund.failureMessage ?? '' }) });
+            if (refund.state === 'failed') toasts.push({ variant: 'error', title: t('payments:panel.toast.refundFailed', 'The refund of {amount} failed: {reason}', { amount, reason: whyRefundFailed(refund) }) });
             else toasts.push({ variant: 'success', title: t('payments:panel.toast.refundRequested', 'Refund of {amount} requested.', { amount }) });
             void refresh();
           }}

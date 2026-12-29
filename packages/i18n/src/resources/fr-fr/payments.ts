@@ -80,6 +80,8 @@ export default {
       "waitingCustomer": "En attente du client",
       "failed": "Échoué",
       "failedNext": "Contactez le client et enregistrez ce que vous convenez.",
+      "unanswered": "Sans réponse",
+      "unansweredNext": "Le service de paiement n’a jamais répondu : le remboursement a peut-être été effectué. Regardez d’abord là-bas.",
       "cancelled": "Annulé : rien n’a été remboursé",
       "requested": "Demandé",
       "written": "Remboursement de {amount}",

@@ -1454,9 +1454,11 @@ for (const engine of META_ENGINES) {
     });
 
     it('never names Adminium’s own reason as the payment service’s', async () => {
-      const row = { source: 'member' as const, failureMessage: 'Not possible for this payment.' };
+      const row = { source: 'member' as const, state: 'failed' as const, failedAs: null, failureMessage: 'Not possible for this payment.' };
       expect(serviceSaid(row)).toBe('Not possible for this payment.');
       expect(serviceSaid({ ...row, failureMessage: SUM_CHANGED })).toBeNull();
+      // Released versions keep it with a refund, and it is known by this very wording: a new one needs this one read too.
+      expect(SUM_CHANGED).toBe('Another refund of this payment came first, so another amount is to be given back now.');
       expect(serviceSaid({ ...row, source: 'dispute' })).toBeNull();
     });
   });

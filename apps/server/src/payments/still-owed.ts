@@ -34,11 +34,14 @@ export const REFUND_OWED = 'REFUND_OWED';
 /** A refund that was made or is on its way. */
 export const stands = (one: Pick<RefundRow, 'state'>): boolean => one.state !== 'failed' && one.state !== 'cancelled';
 
-/** Kept with a refund the payment service was asked for and never answered, once it is left to a person. */
-export const UNANSWERED = 'The payment service never answered, so this refund may have been made. Look there first.';
+/** What was kept with such a refund before it had a word of its own (`failedAs`). Only read, never written: a row may still say it. */
+const NO_ANSWER_BEFORE = 'The payment service never answered, so this refund may have been made. Look there first.';
 
-/** A refund left to a person because nothing says whether it was made. */
-export const neverAnswered = (one: Pick<RefundRow, 'state' | 'failureMessage'>): boolean => one.state === 'failed' && one.failureMessage === UNANSWERED;
+/**
+ * A refund left to a person because nothing says whether it was made. Known by its word (`failedAs`), never by what a
+ * screen says; one with a word this version does not know is left to a person too.
+ */
+export const neverAnswered = (one: Pick<RefundRow, 'state' | 'failedAs' | 'failureMessage'>): boolean => one.state === 'failed' && (one.failedAs !== null || one.failureMessage === NO_ANSWER_BEFORE);
 
 /** Whether a payment has such a refund: nothing more of it is sent by itself, for some of it may have gone back. */
 export const hasUnanswered = async (meta: MetaDb, attemptId: string): Promise<boolean> => (await refundsRepo(meta).forAttempt(attemptId)).some(neverAnswered);

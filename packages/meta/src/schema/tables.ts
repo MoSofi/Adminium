@@ -2592,6 +2592,8 @@ export interface AdminiumRefundsTable {
   sentAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** The key it is asked with, where that is not its own any more (0295). */
   sentAs: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Why it is closed, as a fixed word, where the service did not refuse it (0295). */
+  failedAs: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** A pay link: its token hashed and sealed, one current per payable (0062). */

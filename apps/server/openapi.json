@@ -168275,6 +168275,9 @@
                                     "null"
                                   ]
                                 },
+                                "unanswered": {
+                                  "type": "boolean"
+                                },
                                 "createdAt": {
                                   "type": "number"
                                 },
@@ -168478,6 +168481,9 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "unanswered": {
+                              "type": "boolean"
                             },
                             "createdAt": {
                               "type": "number"
@@ -173273,6 +173279,9 @@
                                             "string",
                                             "null"
                                           ]
+                                        },
+                                        "unanswered": {
+                                          "type": "boolean"
                                         },
                                         "createdAt": {
                                           "type": "number"

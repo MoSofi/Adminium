@@ -1503,7 +1503,16 @@ export interface RefundRow {
   sentAt: number | null;
   /** The key it is asked with, where the service said that a request under its own never became a refund. */
   sentAs: string | null;
+  /**
+   * Why it is closed, where that is not the service's refusal: {@link REFUND_NO_ANSWER}. A word for the program, never
+   * shown. One this version does not know (a later version's) is given as it is kept: whoever reads it leaves the
+   * refund to a person.
+   */
+  failedAs: string | null;
 }
+
+/** Kept with a refund the payment service was asked for and never answered, once it is left to a person: it may have been made. */
+export const REFUND_NO_ANSWER = 'no-answer';
 
 /** An app's refund row, by its database, table and key. */
 export interface AppRefundRow {
@@ -1564,6 +1573,8 @@ export interface CreateRefundInput {
 export interface RefundPatch {
   providerRefundId?: string | null;
   failureMessage?: string | null;
+  /** See {@link RefundRow.failedAs}. */
+  failedAs?: string | null;
   settledAt?: number | null;
 }
 
@@ -1596,6 +1607,7 @@ function decodeRefund(row: Selectable<AdminiumRefundsTable>): RefundRow {
     occurredAt: row.occurredAt == null ? null : Number(row.occurredAt),
     sentAt: row.sentAt == null ? null : Number(row.sentAt),
     sentAs: row.sentAs ?? null,
+    failedAs: row.failedAs ?? null,
   };
 }
 
@@ -1668,6 +1680,7 @@ export function refundsRepo(meta: MetaDb) {
         occurredAt: input.occurredAt ?? null,
         sentAt: input.sentAt ?? null,
         sentAs: null,
+        failedAs: null,
       };
       try {
         await db.insertInto('adminium_refunds').values(row).execute();

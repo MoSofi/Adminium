@@ -5,6 +5,7 @@
  * by itself — a payment recorded by hand goes back by hand.
  */
 import { t } from '../i18n/t.js';
+import type { PanelRefund } from './paymentPanelApi.js';
 import { serviceName } from './serviceName.js';
 
 /** The figures of a refund the app's own limit kept from being sent, written as money; null for another refusal. */
@@ -39,4 +40,10 @@ export function refusalWords(code: string, provider: string | null, fallback: st
     default:
       return fallback;
   }
+}
+
+/** Why a refund failed: the payment service's own words, or that it never answered. */
+export function whyRefundFailed(refund: Pick<PanelRefund, 'failureMessage' | 'unanswered'>): string {
+  if (refund.unanswered !== true) return refund.failureMessage ?? '';
+  return t('payments:panel.refund.unansweredNext', 'The payment service never answered, so it may have been made. Look there first.');
 }

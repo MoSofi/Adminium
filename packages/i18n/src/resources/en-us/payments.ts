@@ -80,6 +80,8 @@ export default {
       "waitingCustomer": "Waiting for the customer",
       "failed": "Failed",
       "failedNext": "Contact the customer and record what you agree.",
+      "unanswered": "No answer",
+      "unansweredNext": "The payment service never answered, so it may have been made. Look there first.",
       "cancelled": "Cancelled: nothing was refunded",
       "requested": "Requested",
       "written": "Refund of {amount}",

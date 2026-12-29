@@ -80,6 +80,8 @@ export default {
       "waitingCustomer": "Čeká na zákazníka",
       "failed": "Nezdařilo se",
       "failedNext": "Spojte se se zákazníkem a zaznamenejte, na čem se dohodnete.",
+      "unanswered": "Bez odpovědi",
+      "unansweredNext": "Platební služba neodpověděla, takže peníze už mohly být vráceny. Nejdřív se podívejte tam.",
       "cancelled": "Zrušeno: nic nebylo vráceno",
       "requested": "Vyžádáno",
       "written": "Vrácení {amount}",

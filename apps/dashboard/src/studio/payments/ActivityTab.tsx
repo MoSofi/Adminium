@@ -45,6 +45,7 @@ import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import type { PanelRefund } from '../../payments-panel/paymentPanelApi.js';
+import { whyRefundFailed } from '../../payments-panel/refundWords.js';
 import {
   ACTIVITY_COUNT_QUERY_KEY,
   ACTIVITY_QUERY_KEY,
@@ -690,7 +691,7 @@ function NeedsLookCard({ services, locale, canManage, canRefund, onOpenSetup }: 
               const amount = money(refund.amount, refund.currency, locale);
               toasts.push(
                 refund.state === 'failed'
-                  ? { variant: 'error', title: t('studio:payments.activity.toast.refundFailed', 'The refund of {amount} failed: {reason}', { amount, reason: refund.failureMessage ?? '' }) }
+                  ? { variant: 'error', title: t('studio:payments.activity.toast.refundFailed', 'The refund of {amount} failed: {reason}', { amount, reason: whyRefundFailed(refund) }) }
                   : { variant: 'success', title: t('studio:payments.activity.toast.refundRequested', 'Refund of {amount} requested.', { amount }) },
               );
               void client.invalidateQueries({ queryKey: ACTIVITY_QUERY_KEY });

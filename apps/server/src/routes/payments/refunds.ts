@@ -28,6 +28,7 @@ import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, Valida
 import { mayRefundPayment, refundsKeptInApp } from '../../payments/app-refund-queue.js';
 import { pkOfRowKey } from '../../payments/payables.js';
 import { OWED_GIVEN, owedLeft, refundableOf, refundRefusalOf, requestRefund, type RefundDeps } from '../../payments/refunds.js';
+import { neverAnswered } from '../../payments/still-owed.js';
 import { createPublicViews } from '../../public-api/runtime.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
@@ -57,7 +58,10 @@ export const refundView = z.object({
   state: z.enum(['requested', 'pending', 'requires_action', 'succeeded', 'failed', 'cancelled']),
   /** `staff`: asked in Adminium; `provider`: made in the provider's own dashboard; `dispute`: a lost dispute gave it back. */
   source: z.enum(REFUND_SOURCES),
+  /** What the payment service said, when it failed. Null for one it never answered. */
   failureMessage: z.string().nullable(),
+  /** Failed because the payment service never answered: it may have been made. */
+  unanswered: z.boolean().optional(),
   createdAt: z.number(),
   settledAt: z.number().nullable(),
   /**
@@ -119,7 +123,7 @@ export function refundViewOf(refund: RefundRow): z.infer<typeof refundView> {
     currency: refund.currency,
     state: refund.state,
     source: refund.source,
-    failureMessage: refund.failureMessage,
+    ...(neverAnswered(refund) ? { failureMessage: null, unanswered: true } : { failureMessage: refund.failureMessage }),
     createdAt: refund.createdAt,
     settledAt: refund.settledAt,
   };
