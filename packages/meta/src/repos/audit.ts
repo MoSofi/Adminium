@@ -167,6 +167,12 @@ export function auditRepo(meta: MetaDb) {
       return out;
     },
 
+    /** The entries of some actions on one connection since a moment, in no order: when each was made, and what it says after. */
+    async entriesNamed(connectionId: string, category: AuditCategory, actions: readonly string[], since: number): Promise<{ id: string; at: number; after: Record<string, unknown> | null }[]> {
+      const rows = await db.selectFrom('adminium_audit_log').select(['id', 'createdAt', 'changes']).where('category', '=', category).where('createdAt', '>=', since).where('connectionId', '=', connectionId).where('action', 'in', [...actions]).execute();
+      return rows.map((row) => ({ id: row.id, at: Number(row.createdAt), after: readJsonOrNull<AuditChanges>(row.changes)?.after ?? null }));
+    },
+
     /** Every entry of some actions, oldest first, read a page at a time: `categories` are the ones they are logged under. */
     async *actsNamed(actions: readonly string[], categories: readonly AuditCategory[], page = 500): AsyncGenerator<AuditEntry> {
       let last: { createdAt: number; id: string } | null = null;

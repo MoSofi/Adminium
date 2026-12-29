@@ -1,0 +1,567 @@
+// SPDX-License-Identifier: MIT
+/**
+ * WHOM A DOCUMENT WAS DRAWN FOR.
+ *
+ * A document prints its row as it stood when it was drawn: the client it was
+ * for, their address, what they were to pay. The row moves on. An invoice is
+ * drafted for one client and sent to another; an order is moved to the person
+ * who really placed it. Whoever reaches the row NOW is then not the person on
+ * the document, and a public door that asks only about the row hands one
+ * person another's paper.
+ *
+ * So a document says, from the moment it is drawn, whose it was: for every way
+ * a customer's key reads its row (a READING), the person the row belonged to
+ * then — or nobody, where that reading did not show the row at all (a draft,
+ * which the entry's own filter keeps from customers). The public doors, and an
+ * email that carries the document, ask the same question of it:
+ *
+ *   drawn while this reading showed the row to THIS person?
+ *
+ * The office is not asked: it sees every document of a row it may read.
+ *
+ * ─── A READING IS NAMED BY WHAT IT ASKS ────────────────────────────────────
+ *
+ * Its table, its conditions, the column that says whose a row is, and the same
+ * of each parent it is seen under, hashed. Not the key's id or the entry's
+ * name: a key made again asks the same thing, and an entry whose filter an
+ * update changed asks another.
+ *
+ * ─── A ROW'S OWN LINK ──────────────────────────────────────────────────────
+ *
+ * Opened by a code in the row, it names no person. Whose the row was is then
+ * what the row says beside it: the addresses the link may be emailed to, and
+ * the person another reading finds on the same row. An address and a code are
+ * kept only as a hash, salted for each document.
+ *
+ * ─── DOCUMENTS FROM BEFORE THIS WAS WRITTEN DOWN ───────────────────────────
+ *
+ * They carry no such word, and must neither open to a stranger nor vanish from
+ * the person they were always for. What is known is asked, in this order:
+ *
+ *  1. The audit log: every change of the row, and of the parents it is seen
+ *     under, since the document was drawn. It says who held the row then and
+ *     whether the reading showed it — as long as it reaches back to the
+ *     drawing of this document (its own entry is there) and no change of many
+ *     rows at once, which names none of them, was made on the table since.
+ *  2. What the document prints of the person: the same as they are called now,
+ *     or not. Something else, which no change in the log explains, is a row
+ *     moved past Adminium.
+ *
+ * Known to be another's, or a draft: not shown. Known to be theirs: shown.
+ * Neither known: not shown; asked for again, it is drawn anew.
+ */
+import { createHash, randomBytes } from 'node:crypto';
+
+import type { Dialect } from '@adminium/engine';
+import { auditEntityKeyOf, auditRepo, publicKeysRepo, type DocumentHolders, type DocumentProfile, type DocumentRow, type MetaDb } from '@adminium/meta';
+import type { Kysely } from 'kysely';
+
+import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
+import { compileFilter, type RecordFilter } from '../crud/filters.js';
+import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
+import { sameValue } from '../crud/write-values.js';
+import { keyIsLive } from '../public-api/keys.js';
+import { mandatoryAt, type ScopeWhere } from '../public-api/relative-filters.js';
+import type { PublicKeyResolver, ResolvedKey } from '../public-api/resolve.js';
+import { createPublicResolver, createPublicViews } from '../public-api/runtime.js';
+import { readByAnyone } from '../public-api/visible-with.js';
+import { VISIBLE_WITH_MAX_STEPS, type CompiledResource, type CompiledScope } from '../public-api/scope.js';
+import { dayOf } from './statement.js';
+import type { ProfileMapping } from './subject.js';
+
+type Row = Record<string, unknown>;
+
+/** One table a reading passes: its rows, narrowed by `where`, and how the next one up is found from them. */
+interface Rung {
+  table: ResolvedTable;
+  where: ScopeWhere;
+  up: { local: string; foreign: string } | null;
+}
+
+/** One way a customer's key reads a row, down to the column that says whose it is. */
+export interface Reading {
+  /** What it asks, hashed: the name a document keeps its answer under. */
+  key: string;
+  /** The document's own table first, then each parent. */
+  rungs: readonly Rung[];
+  timezone: string;
+  /**
+   * The last table's column holding the person, and the table of the people
+   * (no column: a list anyone reads, whose children are anyone's) — or, for a
+   * row's own link, its code and what beside it says whose the row is.
+   */
+  end: { person: string | null; people: string | null } | { code: string; addresses: readonly string[] };
+}
+
+/** Whom a row of a list anyone reads belongs to. */
+const ANYONE = '*';
+
+/** What a row says of whom it belongs to, through one reading, unhashed. No entry at all: the reading does not show it. */
+type Said = { person: string } | { code: string; addresses: Readonly<Record<string, string>>; people: Readonly<Record<string, string>> };
+
+const text = (value: unknown): string => (value === null || value === undefined ? '' : value instanceof Uint8Array ? Buffer.from(value).toString('hex') : value instanceof Date ? value.toISOString() : String(value));
+const plain = (value: unknown): string => (Array.isArray(value) ? value.map(text).join(' ') : text(value)).replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** How soon after a drawing began a change may have been made before its row was read: which came first, nobody can say. */
+const READ_MS = 2_000;
+
+/** The changes of many rows the log tells of in one entry, naming none of them. */
+const MANY_ROWS = ['record.bulk-update', 'record.import', 'record.undo'];
+/** How late an entry may be written after the moment it carries. */
+const LATE_MS = 60_000;
+
+/** The columns a reading's own conditions ask about. */
+function conditionsOf(where: ScopeWhere): string[] {
+  const out = where.relative.map((condition) => condition.column);
+  const walk = (filter: RecordFilter): void => {
+    if ('and' in filter) filter.and.forEach(walk);
+    else if ('or' in filter) filter.or.forEach(walk);
+    else out.push(filter.column);
+  };
+  if (where.fixed !== null) walk(where.fixed);
+  return out;
+}
+
+/** A value as one of its column is put in order: a day as its text, a moment and a number as numbers. */
+function ordered(value: unknown, type: string | undefined): number | string | null {
+  if (value === null || value === undefined) return null;
+  if (type === 'date') return value instanceof Date || (typeof value === 'string' && value.length > 10) ? dayOf(new Date(value)) : String(value);
+  if (type === 'timestamp' || type === 'timestamptz') return new Date(value as string).getTime();
+  const number = Number(value);
+  return typeof value === 'boolean' || Number.isNaN(number) ? String(value) : number;
+}
+
+/** Whether a row as it once stood passes a filter: what the database would have said, for the plain comparisons; anything else is no. */
+function meets(filter: RecordFilter, row: Row, table: ResolvedTable): boolean {
+  if ('and' in filter) return filter.and.every((one) => meets(one, row, table));
+  if ('or' in filter) return filter.or.some((one) => meets(one, row, table));
+  const value = row[filter.column];
+  const empty = value === null || value === undefined;
+  if (filter.op === 'is_null') return empty;
+  if (filter.op === 'not_null') return !empty;
+  if (empty) return false;
+  const type = table.columns.get(filter.column)?.logicalType;
+  const against = (other: unknown): number => {
+    const [a, b] = [ordered(value, type), ordered(other, type)];
+    return a === null || b === null || typeof a !== typeof b ? Number.NaN : a < b ? -1 : a > b ? 1 : 0;
+  };
+  const same = (other: unknown): boolean => sameValue(value, other) || against(other) === 0;
+  switch (filter.op) {
+    case 'eq':
+      return same(filter.value);
+    case 'neq':
+      return !same(filter.value);
+    case 'gt':
+      return against(filter.value) > 0;
+    case 'gte':
+      return against(filter.value) >= 0;
+    case 'lt':
+      return against(filter.value) < 0;
+    case 'lte':
+      return against(filter.value) <= 0;
+    case 'in':
+      return Array.isArray(filter.value) && filter.value.some(same) !== (filter.negate === true);
+    default:
+      return false;
+  }
+}
+
+/** The reading a resource of a key's scope makes of its rows, or null for one that is nobody's own. */
+export function readingOf(scope: CompiledScope, resource: CompiledResource, view: SnapshotView): Reading | null {
+  const rungs: Rung[] = [];
+  let at = resource;
+  const seen = new Set<string>();
+  const claim = scope.claim ?? null;
+  const own = claim !== null && claim.strategy === 'token';
+  let column: string | null = null;
+  for (;;) {
+    if (seen.has(at.ref) || rungs.length > VISIBLE_WITH_MAX_STEPS) return null;
+    seen.add(at.ref);
+    let table: ResolvedTable;
+    try {
+      table = view.table(at.table);
+    } catch {
+      return null;
+    }
+    column = at.claim?.column ?? at.claim?.via?.localColumn ?? null;
+    const link = at.visibleWith ?? null;
+    let up: Rung['up'] = column === null && link !== null ? { local: link.localColumn, foreign: link.foreignColumn } : null;
+    let next = up === null ? undefined : scope.byRef.get(link!.ref);
+    // A child of the link's own row, claimed by its key: whose it is stands on that row.
+    if (own && column !== null && at.ref !== claim.ref) {
+      next = scope.byRef.get(claim.ref);
+      const foreign = at.claim?.via?.foreignColumn ?? next?.claim?.column;
+      if (next === undefined || foreign === undefined) return null;
+      up = { local: column, foreign };
+    }
+    rungs.push({ table, where: at.where, up });
+    if (up === null) break;
+    if (next === undefined) return null;
+    at = next;
+  }
+  // Nobody's column: a list anyone reads. Its children are anyone's; its own rows' documents are nobody's to open.
+  if (column === null && (own || rungs.length === 1 || !readByAnyone(at))) return null;
+  let people: string | null = null;
+  const identity = at.claim?.ref ?? claim?.ref;
+  if (!own && column !== null && identity !== undefined) {
+    try {
+      people = view.table(scope.byRef.get(identity)?.table ?? '').id;
+    } catch {
+      people = null;
+    }
+  }
+  const code = own ? claim.match[0] : undefined;
+  if (own && code === undefined) return null;
+  const end: Reading['end'] = code !== undefined ? { code, addresses: claim?.address ?? [] } : { person: column, people };
+  const timed = rungs.some((rung) => rung.where.relative.length > 0);
+  const asked = JSON.stringify([rungs.map((rung) => [rung.table.id, rung.where.fixed, rung.where.relative, rung.up?.local ?? null, rung.up?.foreign ?? null]), timed ? scope.timezone : null, end]);
+  return { key: createHash('sha256').update(asked).digest('hex').slice(0, 24), rungs, timezone: scope.timezone, end };
+}
+
+export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionManager; resolver?: PublicKeyResolver | undefined; views?: { viewFor(connectionId: string): Promise<SnapshotView | null> } | undefined }) {
+  const views = deps.views ?? createPublicViews(deps.meta);
+  const resolver = deps.resolver ?? createPublicResolver(deps.meta, views);
+
+  /** The live customer keys of a document's owner (an app, or null for an operator's own) on its connection. */
+  async function keysOf(connectionId: string, owner: string | null): Promise<ResolvedKey[]> {
+    const out: ResolvedKey[] = [];
+    for (const row of await publicKeysRepo(deps.meta).list()) {
+      if ((row.managedBy ?? null) !== owner || row.side === 'staff' || !keyIsLive(row, Date.now())) continue;
+      const key = await resolver.resolveId!(row.id);
+      if (key !== null && key.connectionId === connectionId) out.push(key);
+    }
+    return out;
+  }
+
+  /** Every reading of a table's rows by its document's owner's keys, and the columns that name a person on each last table. */
+  async function readingsOn(profile: Pick<DocumentProfile, 'connectionId' | 'ownerApp' | 'table'>, view: SnapshotView): Promise<{ readings: Reading[]; people: ReadonlyMap<string, ReadonlySet<string>> }> {
+    const readings = new Map<string, Reading>();
+    const people = new Map<string, Set<string>>();
+    for (const key of await keysOf(profile.connectionId, profile.ownerApp)) {
+      for (const resource of key.scope.byRef.values()) {
+        if (resource.kind !== 'records' || resource.ofStaff === true || !resource.actions.has('read')) continue;
+        const reading = readingOf(key.scope, resource, view);
+        if (reading === null) continue;
+        const last = reading.rungs.at(-1)!;
+        if ('person' in reading.end && reading.end.person !== null && !last.table.primaryKey.includes(reading.end.person)) {
+          people.set(last.table.id, (people.get(last.table.id) ?? new Set()).add(reading.end.person));
+        }
+        if (reading.rungs[0]!.table.id === profile.table) readings.set(reading.key, reading);
+      }
+    }
+    return { readings: [...readings.values()], people };
+  }
+
+  interface Source {
+    db: Kysely<SourceDatabase>;
+    dialect: Dialect;
+    view: SnapshotView;
+  }
+
+  async function sourceOf(connectionId: string): Promise<Source | null> {
+    const view = await views.viewFor(connectionId);
+    if (view === null) return null;
+    const { db, dialect } = await deps.manager.data(connectionId);
+    return { db: db as Kysely<SourceDatabase>, dialect, view };
+  }
+
+  /** Rows of one table by equality on some columns, narrowed by a filter. */
+  async function rowsBy(source: Source, table: ResolvedTable, match: readonly (readonly [string, unknown])[], columns: Iterable<string>, filter: RecordFilter | null): Promise<Row[]> {
+    const wanted = [...new Set([...columns, ...table.primaryKey])].filter((column) => table.columns.has(column));
+    let query = source.db.selectFrom(table.id as never).select(wanted.map((column) => source.db.dynamic.ref(column)) as never);
+    for (const [column, value] of match) query = query.where(source.db.dynamic.ref(column) as never, '=', value as never);
+    if (filter !== null) {
+      const ctx = { view: source.view, table, canReadPii: true, dynamic: source.db.dynamic, dialect: source.dialect };
+      query = query.where((eb) => compileFilter(eb as never, ctx, filter));
+    }
+    return (await query.limit(100).execute()) as Row[];
+  }
+
+  /** What the last row of a reading says of whom it belongs to. */
+  function saidBy(reading: Reading, row: Row, people: ReadonlyMap<string, ReadonlySet<string>>): Said | null {
+    const end = reading.end;
+    if ('person' in end) {
+      const person = end.person === null ? ANYONE : text(row[end.person]);
+      return person === '' ? null : { person };
+    }
+    const named = people.get(reading.rungs.at(-1)!.table.id) ?? new Set<string>();
+    return {
+      code: text(row[end.code]),
+      addresses: Object.fromEntries(end.addresses.map((column) => [column, plain(row[column])])),
+      people: Object.fromEntries([...named].map((column) => [column, text(row[column])])),
+    };
+  }
+
+  const endColumns = (reading: Reading, people: ReadonlyMap<string, ReadonlySet<string>>): string[] =>
+    'person' in reading.end ? (reading.end.person === null ? [] : [reading.end.person]) : [reading.end.code, ...reading.end.addresses, ...(people.get(reading.rungs.at(-1)!.table.id) ?? [])];
+
+  /** Whom the row belongs to now, through each reading: nobody where the reading does not show it. */
+  async function sayings(source: Source, reading: Reading, pk: Readonly<Row>, people: ReadonlyMap<string, ReadonlySet<string>>, now: Date, whole = false): Promise<Said[]> {
+    let matches: (readonly (readonly [string, unknown])[])[] = [reading.rungs[0]!.table.primaryKey.map((column) => [column, pk[column]] as const)];
+    let rows: Row[] = [];
+    for (const rung of reading.rungs) {
+      rows = [];
+      const wanted = rung.up === null ? endColumns(reading, people) : [rung.up.local];
+      for (const match of matches) rows.push(...(await rowsBy(source, rung.table, match, wanted, whole ? null : mandatoryAt(rung.where, rung.table, reading.timezone, now))));
+      const up = rung.up;
+      if (up !== null) {
+        const next = new Map(rows.filter((row) => row[up.local] !== null && row[up.local] !== undefined).map((row) => [text(row[up.local]), row[up.local]]));
+        matches = [...next.values()].map((value) => [[up.foreign, value] as const]);
+      }
+    }
+    return rows.map((row) => saidBy(reading, row, people)).filter((said): said is Said => said !== null);
+  }
+
+  const hashed = (salt: string, value: string): string => createHash('sha256').update(`${salt}\u0000${value}`).digest('hex').slice(0, 32);
+
+  /** One saying as a document keeps it: a person's key as it is, everything beside a link's code as a hash. */
+  function kept(said: Said, salt: string): string {
+    if ('person' in said) return said.person;
+    const named = (values: Readonly<Record<string, string>>, seal: boolean): Record<string, string> =>
+      Object.fromEntries(Object.keys(values).sort().map((column) => [column, values[column] === '' ? '' : seal ? hashed(salt, values[column]!) : values[column]!]));
+    return JSON.stringify({ code: hashed(salt, said.code), addresses: named(said.addresses, true), people: named(said.people, false) });
+  }
+
+  /**
+   * Whether what a document keeps of its row's own link still holds: the
+   * people named beside the code are the row's now; with none named, its
+   * addresses are; with neither, the code itself is the same.
+   */
+  function sameLink(then: string, now: string): boolean {
+    const [was, is] = [JSON.parse(then), JSON.parse(now)] as [Extract<Said, { code: string }>, Extract<Said, { code: string }>];
+    for (const part of ['people', 'addresses'] as const) {
+      const named = Object.entries(was[part]).filter(([, value]) => value !== '');
+      if (named.length > 0) return named.every(([column, value]) => (is[part][column] ?? '') === value);
+    }
+    return was.code === is.code;
+  }
+
+  /** What a document drawn of this row now would keep: whom it is for, by each reading of its owner's keys. */
+  async function holding(profile: DocumentProfile, pk: Readonly<Row>): Promise<{ by: ReadonlyMap<string, readonly Said[]>; readings: readonly Reading[]; people: ReadonlyMap<string, ReadonlySet<string>> } | null> {
+    const source = await sourceOf(profile.connectionId);
+    if (source === null) return null;
+    const { readings, people } = await readingsOn(profile, source.view);
+    const by = new Map<string, readonly Said[]>();
+    const now = new Date();
+    for (const reading of readings) by.set(reading.key, await sayings(source, reading, pk, people, now));
+    return { by, readings, people };
+  }
+  type Holding = NonNullable<Awaited<ReturnType<typeof holding>>>;
+
+  /**
+   * What is written on a document read between `before` and `after`: a reading
+   * whose answer moved meanwhile is kept as nobody's, since what was read may
+   * be the one's or the other's.
+   */
+  function stamp(before: Holding, after: Holding): DocumentHolders {
+    const salt = randomBytes(12).toString('hex');
+    const by: Record<string, string[]> = {};
+    for (const [key, said] of after.by) {
+      const was = before.by.get(key);
+      by[key] = was !== undefined && JSON.stringify(was) === JSON.stringify(said) ? [...new Set(said.map((one) => kept(one, salt)))] : [];
+    }
+    return { salt, by };
+  }
+
+  // ─── documents that keep no word of it ─────────────────────────────────────
+
+  type Change = { at: number; before: Row | null; after: Row | null };
+
+  async function changesOf(connectionId: string, table: ResolvedTable, row: Row, since: number): Promise<Change[]> {
+    const key = auditEntityKeyOf({ table: table.id, pk: Object.fromEntries(table.primaryKey.map((column) => [column, row[column]])) as never });
+    return await auditRepo(deps.meta).changesSince(connectionId, key.entityTable, [key.entityId], since);
+  }
+
+  /**
+   * The changes of many rows at once the log holds, by connection: when, and
+   * of which table (null: it does not say). Kept, as the log only grows, and
+   * read on from a minute before the last look, for one written late.
+   */
+  const many = new Map<string, { upTo: number; entries: Map<string, { at: number; table: string | null }> }>();
+
+  /** Whether many rows of a table at once were changed since: the log says how many, never which. */
+  async function manyChanged(connectionId: string, tables: ReadonlySet<string>, since: number): Promise<boolean> {
+    const seen = many.get(connectionId) ?? { upTo: 0, entries: new Map<string, { at: number; table: string | null }>() };
+    const asked = Date.now();
+    for (const entry of await auditRepo(deps.meta).entriesNamed(connectionId, 'data', MANY_ROWS, seen.upTo - LATE_MS)) {
+      const table = entry.after?.['table'];
+      seen.entries.set(entry.id, { at: entry.at, table: typeof table === 'string' ? table : null });
+    }
+    seen.upTo = asked;
+    many.set(connectionId, seen);
+    return [...seen.entries.values()].some((entry) => entry.at >= since && (entry.table === null || tables.has(entry.table)));
+  }
+
+  /** A column as it stood at the first of these changes: what the first one that moved it says it was, else as it is. */
+  function stood(changes: readonly Change[], row: Row, column: string): { value: unknown; moved: boolean } {
+    for (const { before, after } of changes) {
+      if (before === null || after === null || !(column in before) || !(column in after) || sameValue(before[column], after[column])) continue;
+      return { value: before[column], moved: true };
+    }
+    return { value: row[column], moved: false };
+  }
+
+  /** What a document prints of the person it is for, against what they are called now. */
+  async function printed(source: Source, profile: DocumentProfile, document: DocumentRow, reading: Reading, row: Row): Promise<{ says: 'same' | 'other' | 'nothing'; from: { table: ResolvedTable; row: Row }[] }> {
+    const base = reading.rungs[0]!.table;
+    const last = reading.rungs.at(-1)!.table;
+    const people = 'person' in reading.end ? reading.end.people : null;
+    const own = new Set('code' in reading.end && last.id === base.id ? reading.end.addresses : []);
+    const fields = (document.subject?.['fields'] ?? {}) as Row;
+    const linked = new Map<string, { slot: string; column: string }[]>();
+    const here: { slot: string; column: string }[] = [];
+    for (const [slot, mapped] of Object.entries(profile.mapping as ProfileMapping)) {
+      if (!('column' in mapped) || plain(fields[slot]) === '') continue;
+      if ('ref' in mapped) linked.set(mapped.ref, [...(linked.get(mapped.ref) ?? []), { slot, column: mapped.column }]);
+      else if (own.has(mapped.column) || base.columns.get(mapped.column)?.masked === true) here.push({ slot, column: mapped.column });
+    }
+    let [same, other] = [0, 0];
+    const from: { table: ResolvedTable; row: Row }[] = [];
+    const compare = (table: ResolvedTable, now: Row | undefined, slots: readonly { slot: string; column: string }[]): void => {
+      if (now !== undefined) from.push({ table, row: now });
+      for (const { slot, column } of slots) if (now !== undefined && plain(fields[slot]) === plain(now[column])) same += 1; else other += 1;
+    };
+    if (here.length > 0) compare(base, row, here);
+    for (const [ref, slots] of linked) {
+      const target = source.view.model.relations.find((relation) => relation.through === null && relation.from.tableId === base.id && relation.from.columns.length === 1 && relation.from.columns[0] === ref && relation.to.columns.length === 1)?.to;
+      if (target === undefined || target.tableId !== people || row[ref] === null || row[ref] === undefined) continue;
+      const table = source.view.table(target.tableId);
+      compare(table, (await rowsBy(source, table, [[target.columns[0]!, row[ref]]], slots.map((slot) => slot.column), null))[0], slots);
+    }
+    return { says: other > 0 ? 'other' : same > 0 ? 'same' : 'nothing', from };
+  }
+
+  /** The question, answered for a document that keeps no word of whom it was for, on this reading of a row it shows now. */
+  async function drawnForThen(profile: DocumentProfile, document: DocumentRow, reading: Reading, pk: Readonly<Row>, holder: string | null, named: ReadonlyMap<string, ReadonlySet<string>>): Promise<boolean> {
+    const source = await sourceOf(profile.connectionId);
+    if (source === null || document.subject === null) return false;
+    const since = document.createdAt;
+    const base = reading.rungs[0]!.table;
+    const [first] = await rowsBy(source, base, base.primaryKey.map((column) => [column, pk[column]] as const), base.columns.keys(), null);
+    if (first === undefined) return false;
+    const changesHere = await changesOf(profile.connectionId, base, first, since);
+    // The log reaches back to this drawing, no change in it is too long to be kept whole, and none is of many rows at once.
+    let known =
+      changesHere.some(({ after }) => after?.['documentId'] === document.id) &&
+      !(await manyChanged(profile.connectionId, new Set(reading.rungs.map((rung) => rung.table.id)), since));
+
+    let [row, changes] = [first, changesHere];
+    for (const [at, rung] of reading.rungs.entries()) {
+      if (changes.some(({ before, after }) => before === null && after === null)) known = false;
+      // Changed while the document was being drawn: before or after it was read, nobody can say.
+      const watched = [...conditionsOf(rung.where), ...(rung.up === null ? endColumns(reading, named) : [rung.up.local])];
+      if (changes.some((change) => change.at <= since + READ_MS && watched.some((column) => stood([change], row, column).moved))) return false;
+      // Was the row one this reading showed? Only where something it asks about has moved since.
+      const filter = mandatoryAt(rung.where, rung.table, reading.timezone, new Date(since));
+      if (rung.where.relative.length > 0 || conditionsOf(rung.where).some((column) => stood(changes, row, column).moved)) {
+        const then = Object.fromEntries([...rung.table.columns.keys()].map((column) => [column, stood(changes, row, column).value]));
+        if (filter !== null && !meets(filter, then, rung.table)) return false;
+      }
+      const parent = reading.rungs[at + 1]?.table;
+      if (rung.up === null || parent === undefined) break;
+      // Under another parent then: that one's person, whoever they were.
+      if (stood(changes, row, rung.up.local).moved) return false;
+      const above = await rowsBy(source, parent, [[rung.up.foreign, row[rung.up.local]]], parent.columns.keys(), null);
+      if (above.length !== 1) return false;
+      row = above[0]!;
+      changes = await changesOf(profile.connectionId, parent, row, since);
+    }
+
+    // Whose was it? Moved from one person to another since: not this one's.
+    const end = reading.end;
+    const last = reading.rungs.at(-1)!.table;
+    if ('person' in end) {
+      // Anyone's; or a person's own row, which is theirs for as long as there is one.
+      if (end.person === null || (reading.rungs.length === 1 && last.primaryKey.includes(end.person))) return true;
+      if (holder === null || text(row[end.person]) !== holder) return false;
+      if (text(stood(changes, row, end.person).value) !== holder) return false;
+      if (last.columns.get(end.person)?.masked === true) known = false;
+    } else {
+      const people = [...(named.get(last.id) ?? [])];
+      for (const column of people) {
+        const was = text(stood(changes, row, column).value);
+        if (was !== '' && was !== text(row[column])) return false;
+      }
+      // The log keeps no address and no code: with no person beside them, only what the document prints can say.
+      if (!people.some((column) => text(row[column]) !== '' && text(stood(changes, row, column).value) !== '' && last.columns.get(column)?.masked !== true)) known = false;
+    }
+
+    const print = await printed(source, profile, document, reading, first);
+    if (print.says === 'same') return true;
+    if (!known) return false;
+    if (print.says === 'nothing') return true;
+    // It prints them otherwise than they are called now: theirs still, if their details were changed since — and the log says so.
+    for (const { table, row: person } of print.from) {
+      const theirs = person === first ? changesHere : await changesOf(profile.connectionId, table, person, since);
+      if (theirs.some(({ before, after }) => before !== null && after !== null)) return true;
+    }
+    return false;
+  }
+
+  /** Whether a document drawn before is one the row's holders of now may be handed again. */
+  async function forTheSame(profile: DocumentProfile, document: DocumentRow, pk: Readonly<Row>, now: Holding): Promise<boolean> {
+    const holders = document.claim?.holders;
+    for (const reading of now.readings) {
+      const said = now.by.get(reading.key) ?? [];
+      if (said.length === 0) continue;
+      const then = holders?.by[reading.key];
+      for (const one of said) {
+        if (then !== undefined ? !keeps(then, one, holders!.salt) : !(await drawnForThen(profile, document, reading, pk, 'person' in one ? one.person : null, now.people))) return false;
+      }
+    }
+    return true;
+  }
+
+  const keeps = (then: readonly string[], said: Said, salt: string): boolean => ('person' in said ? then.includes(said.person) : then.some((one) => sameLink(one, kept(said, salt))));
+
+  /**
+   * THE QUESTION, for a row this resource shows this session now: was the
+   * document drawn while it showed the row to this same person?
+   */
+  async function drawnFor(input: { scope: CompiledScope; resource: CompiledResource; holder: unknown; profile: DocumentProfile; document: DocumentRow }): Promise<boolean> {
+    const { scope, resource, profile, document } = input;
+    if (document.entity === null) return false;
+    const view = await views.viewFor(profile.connectionId);
+    const reading = view === null ? null : readingOf(scope, resource, view);
+    if (reading === null) return false;
+    const holders = document.claim?.holders;
+    const then = holders?.by[reading.key];
+    if ('person' in reading.end) {
+      const holder = reading.end.person === null ? ANYONE : text(input.holder);
+      if (holder === '') return false;
+      if (then !== undefined) return then.includes(holder);
+      return await drawnForThen(profile, document, reading, document.entity.pk, holder, new Map());
+    }
+    const { people } = await readingsOn(profile, view!);
+    if (then === undefined) return await drawnForThen(profile, document, reading, document.entity.pk, null, people);
+    const source = await sourceOf(profile.connectionId);
+    if (source === null) return false;
+    return (await sayings(source, reading, document.entity.pk, people, new Date())).some((said) => keeps(then, said, holders!.salt));
+  }
+
+  /**
+   * The same question, for a document an email carries to a person: is it
+   * theirs, by any way the app's customers read its row? Yes too where none
+   * finds people in that table, or the row is nobody's.
+   */
+  async function mayBeSentTo(profile: DocumentProfile, document: DocumentRow, reader: { table: string; value: unknown }): Promise<boolean> {
+    const source = await sourceOf(profile.connectionId);
+    if (source === null || document.entity === null) return false;
+    const { readings, people } = await readingsOn(profile, source.view);
+    const holder = text(reader.value);
+    let somebodys = false;
+    for (const reading of readings) {
+      if (!('person' in reading.end) || reading.end.person === null || reading.end.people !== reader.table) continue;
+      const whose = await sayings(source, reading, document.entity.pk, people, new Date(), true);
+      if (whose.length === 0) continue;
+      somebodys = true;
+      const then = document.claim?.holders?.by[reading.key];
+      if (then !== undefined ? then.includes(holder) : await drawnForThen(profile, document, reading, document.entity.pk, holder, people)) return true;
+    }
+    return !somebodys;
+  }
+
+  return { holding, stamp, forTheSame, drawnFor, mayBeSentTo };
+}
+
+export type DocumentHoldersAsk = ReturnType<typeof createDocumentHolders>;

@@ -2692,6 +2692,11 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       return { error: `The ${wanted.kind} is not available: its add-on draws nothing`, ...((await detached(profile.addOnKey)) ? { absent: true as const } : {}) };
     }
     if (outcome.status === 'failed') return { error: `The ${wanted.kind} could not be drawn: ${outcome.error}` };
+    // A document the app's customers may open is theirs in an email as it is on their page: never another person's, nor a draft's.
+    const theirs = (facts.manifest.publicAccess ?? []).some((entry) => entry.table === ref && entry.documents?.includes(wanted.kind) === true);
+    if (theirs && withhold.reader !== null && pipeline.holders !== undefined && !(await pipeline.holders.mayBeSentTo(profile, outcome.document, withhold.reader))) {
+      return { error: `The ${wanted.kind} is not this person's: its row belongs to somebody else now, or is not shown to customers yet` };
+    }
     const fileId = outcome.document.fileId ?? outcome.document.htmlFileId;
     const file = fileId === null ? null : await filesRepo(deps.meta).findById(fileId);
     if (file === null || file.deletedAt !== null) return { error: `The ${wanted.kind} was drawn, but its file is gone` };

@@ -20,7 +20,10 @@
  *    documents flag on;
  *  - the row itself is one that resource's record list shows this session:
  *    inside its mandatory filter and this session's claim, and for a child,
- *    under a parent the session reaches (the same EXISTS a record read asks).
+ *    under a parent the session reaches (the same EXISTS a record read asks);
+ *  - it was drawn while that resource showed the row to this same person
+ *    (`documents/holders.ts`): not from a draft, and not for whoever the row
+ *    belonged to before.
  *
  * A document drawn from values (an intent) carries the claim and the key that
  * asked for it, and only that key's sessions with that claim see it.
@@ -58,6 +61,7 @@ import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { LIST_LIMIT_MAX, runList } from '../../crud/list.js';
 import type { RecordFilter } from '../../crud/filters.js';
 import type { AddOnRuntimeState } from '../../add-ons/runtime.js';
+import { createDocumentHolders } from '../../documents/holders.js';
 import { appDocumentOff } from '../../documents/app-documents.js';
 import { outboundKey, type ReadFilter } from '../../documents/compose.js';
 import { compileFilter } from '../../crud/filters.js';
@@ -242,6 +246,7 @@ export function createDocumentAccess(deps: {
   unmasks?: ((key: ResolvedKey, resource: CompiledResource, session: PublicSessionContext) => boolean | Promise<boolean>) | undefined;
 }) {
   const ttl = deps.ttlMs ?? 10_000;
+  const holders = createDocumentHolders({ meta: deps.meta, manager: deps.manager, views: { viewFor: deps.viewFor } });
   const declaredCache = new Map<string, { at: number; value: ReadonlyMap<string, ReadonlySet<string>> }>();
 
   /**
@@ -574,6 +579,11 @@ export function createDocumentAccess(deps: {
     return drawnFor !== undefined && (drawnFor === mark || (drawnFor === '' && nobodysDocumentShownOn(rules, tables, ok.key.purpose)));
   }
 
+  /** Whether a drawn document is of this row as it stood for this same person, on a resource that shows them the row now (`documents/holders.ts`). */
+  async function drawnForThem(ok: PublicAccess & { session: PublicSessionContext }, resource: CompiledResource, profile: DocumentProfile, row: DocumentRow): Promise<boolean> {
+    return await holders.drawnFor({ scope: ok.key.scope, resource, holder: ok.session.grant.value, profile, document: row });
+  }
+
   /** The register row, if this session may see it. Null is the 404 — for another's and for none alike. */
   async function visibleDocument(ok: PublicAccess, id: string): Promise<DocumentRow | null> {
     const session = ok.session;
@@ -601,7 +611,7 @@ export function createDocumentAccess(deps: {
       if (kinds === undefined || (kinds !== null && !kinds.has(row.kind))) continue;
       if (!personal(resource, session)) continue;
       if (!(await clearFor(ok.key, resource, session, profile))) continue;
-      if (await reaches(withSession, resource, row.entity.pk)) return row;
+      if ((await reaches(withSession, resource, row.entity.pk)) && (await drawnForThem(withSession, resource, profile, row))) return row;
     }
     return null;
   }
@@ -674,11 +684,12 @@ export function createDocumentAccess(deps: {
           kinds,
           after: query.after,
           limit: want,
+          shows: async (row) => {
+            const profile = candidates.find((candidate) => candidate.id === row.profileId);
+            return profile !== undefined && (await drawnForSession(withSession, profile, row)) && (await drawnForThem(withSession, resource, profile, row));
+          },
         });
-        for (const row of rows) {
-          const profile = candidates.find((candidate) => candidate.id === row.profileId);
-          if (profile !== undefined && (await drawnForSession(withSession, profile, row))) found.set(row.id, row);
-        }
+        for (const row of rows) found.set(row.id, row);
       }
     }
 

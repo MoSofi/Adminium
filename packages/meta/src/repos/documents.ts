@@ -96,7 +96,26 @@ export interface DocumentClaim {
   ref?: string | undefined;
   /** Who a document of rows a `withhold` covers was drawn for: `''` nobody, else the reader's table and key. */
   withheldFor?: string | undefined;
+  /** Whom a document of a row was drawn for, by each way the row's customers read it; absent on one from before it was kept. */
+  holders?: DocumentHolders | undefined;
 }
+
+/**
+ * Whom a document's row belonged to when it was drawn, under each reading of
+ * it (`documents/holders.ts` in the server names them): the keys of the people
+ * it was theirs, and none where that reading did not show the row — a draft.
+ * What stands beside a link's code is kept as a hash with `salt`.
+ */
+export interface DocumentHolders {
+  salt: string;
+  by: Record<string, string[]>;
+}
+
+/** The claim column of a document that carries only {@link DocumentHolders}: never a column name, so never a claim a session makes. */
+export const HOLDERS_KEPT = '$holders';
+
+/** Documents of reached rows read a time: each carries its whole subject. */
+const ROWS_PAGE = 100;
 
 /** Where a page of a claim's documents ends: the last row's time and id. */
 export interface DocumentCursor {
@@ -549,8 +568,15 @@ export function documentsRepo(meta: MetaDb) {
    * key's own; this narrows the register to exactly those, rendered ones
    * only, newest first, and keeps the LATEST document per profile and row: a
    * row drawn again after it changed is one document to its reader, not two
-   * with the same number. Keyset-paged on (createdAt, id), so a page never
-   * shifts under a reader while new documents are drawn.
+   * with the same number.
+   *
+   * `shows` is what else the reader's door asks of a document (whom it was
+   * drawn for). The latest is then the latest of those it shows: one drawn
+   * later for somebody else neither appears nor hides an earlier one.
+   *
+   * Keyset-paged on (createdAt, id), so a page never shifts under a reader
+   * while new documents are drawn. Every page is counted from the newest: only
+   * from there is it known which document of a row is its latest.
    */
   async function listForRows(filter: {
     connectionId: string;
@@ -560,56 +586,43 @@ export function documentsRepo(meta: MetaDb) {
     kinds?: readonly string[] | undefined;
     after?: DocumentCursor | undefined;
     limit: number;
+    shows?: ((row: DocumentRow) => Promise<boolean>) | undefined;
   }): Promise<DocumentRow[]> {
-    if (filter.entityIds.length === 0 || filter.profileIds.length === 0) return [];
-    let query = db
-      .selectFrom('adminium_documents as d')
-      .select('d.id as id')
-      .where('d.connectionId', '=', filter.connectionId)
-      .where('d.entityTable', '=', clampKey(filter.entityTable))
-      .where('d.entityId', 'in', filter.entityIds.map(clampKey))
-      .where('d.profileId', 'in', [...filter.profileIds])
-      .where('d.status', '=', 'rendered')
-      .where(({ not, exists, selectFrom, eb }) =>
-        not(
-          exists(
-            selectFrom('adminium_documents as n')
-              .select('n.id')
-              .whereRef('n.connectionId', '=', 'd.connectionId')
-              .whereRef('n.profileId', '=', 'd.profileId')
-              .whereRef('n.entityTable', '=', 'd.entityTable')
-              .whereRef('n.entityId', '=', 'd.entityId')
-              .where('n.status', '=', 'rendered')
-              .where((inner) =>
-                inner.or([
-                  inner('n.createdAt', '>', eb.ref('d.createdAt')),
-                  inner.and([inner('n.createdAt', '=', eb.ref('d.createdAt')), inner('n.id', '>', eb.ref('d.id'))]),
-                ]),
-              ),
-          ),
-        ),
-      );
-    if (filter.kinds !== undefined) {
-      if (filter.kinds.length === 0) return [];
-      query = query.where('d.kind', 'in', [...filter.kinds]);
+    if (filter.entityIds.length === 0 || filter.profileIds.length === 0 || filter.kinds?.length === 0) return [];
+    const limit = Math.min(Math.max(filter.limit, 1), 500);
+    const out: DocumentRow[] = [];
+    const settled = new Set<string>();
+    const keyOf = (row: { profileId: string | null; entityId: string | null }): string => `${row.profileId ?? ''}\u0000${row.entityId ?? ''}`;
+    let last: DocumentCursor | undefined;
+    for (;;) {
+      let query = db
+        .selectFrom('adminium_documents')
+        .select(['id', 'profileId', 'entityId', 'createdAt'])
+        .where('connectionId', '=', filter.connectionId)
+        .where('entityTable', '=', clampKey(filter.entityTable))
+        .where('entityId', 'in', filter.entityIds.map(clampKey))
+        .where('profileId', 'in', [...filter.profileIds])
+        .where('status', '=', 'rendered');
+      if (filter.kinds !== undefined) query = query.where('kind', 'in', [...filter.kinds]);
+      const from = last;
+      if (from !== undefined) {
+        query = query.where((eb) => eb.or([eb('createdAt', '<', from.createdAt), eb.and([eb('createdAt', '=', from.createdAt), eb('id', '<', from.id)])]));
+      }
+      const found = await query.orderBy('createdAt', 'desc').orderBy('id', 'desc').limit(ROWS_PAGE).execute();
+      const open = found.filter((row) => !settled.has(keyOf(row)));
+      for (const raw of await byIds(open)) {
+        const row = hydrate(raw, false);
+        if (settled.has(keyOf(row)) || (filter.shows !== undefined && !(await filter.shows(row)))) continue;
+        settled.add(keyOf(row));
+        const after = filter.after;
+        if (after !== undefined && (row.createdAt > after.createdAt || (row.createdAt === after.createdAt && row.id >= after.id))) continue;
+        out.push(row);
+        if (out.length === limit) return out;
+      }
+      if (found.length < ROWS_PAGE) return out;
+      const end = found[found.length - 1]!;
+      last = { createdAt: Number(end.createdAt), id: end.id };
     }
-    const after = filter.after;
-    if (after !== undefined) {
-      query = query.where((eb) =>
-        eb.or([
-          eb('d.createdAt', '<', after.createdAt),
-          eb.and([eb('d.createdAt', '=', after.createdAt), eb('d.id', '<', after.id)]),
-        ]),
-      );
-    }
-    const rows = await byIds(
-      await query
-        .orderBy('d.createdAt', 'desc')
-        .orderBy('d.id', 'desc')
-        .limit(Math.min(Math.max(filter.limit, 1), 500))
-        .execute(),
-    );
-    return rows.map((row) => hydrate(row, false));
   }
 
   /**

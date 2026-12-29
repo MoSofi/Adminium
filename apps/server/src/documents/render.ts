@@ -76,6 +76,7 @@ import { DOCUMENT_LOCALE_IDS } from '@adminium/add-on-contracts';
 import {
   ASKED_KEY_MARK,
   CUSTOMER_KEY_PURPOSE,
+  HOLDERS_KEPT,
   auditRepo,
   documentSequencesRepo,
   documentsRepo,
@@ -97,6 +98,7 @@ import type { EmailLogger } from '../email/send.js';
 import { AppError } from '../errors.js';
 import { withholdRulesOf, type TableWithholds, type WithholdReader } from '../public-api/withhold.js';
 import { withholdsOn } from '../public-api/withholds-on.js';
+import type { DocumentHoldersAsk } from './holders.js';
 import { ownedDocumentOff } from './app-documents.js';
 import { drawnWith, NO_CURRENCY, refusedWithout } from './currency.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
@@ -196,6 +198,8 @@ export interface RenderDeps {
     paymentInstructions?: string;
     footer?: string;
   }>;
+  /** Whom a row's documents are drawn for (`holders.ts`). Absent: nothing is kept of it, and a customer is shown one only as the log proves it theirs. */
+  holders?: DocumentHoldersAsk | undefined;
   now?: () => number;
   /**
    * The connection's own currency and timezone, for a render that does NOT
@@ -622,6 +626,9 @@ async function renderCore(
   const drawnFor = request.withhold ?? (mailsOut ? { rules: await withholdsOn(deps.meta, profile.connectionId), reader: null } : undefined);
   request = drawnFor === undefined ? request : { ...request, withhold: drawnFor };
   let source: SourceRead | null;
+  // Whose the row is, asked before it is read and after: a document read across a change of hands is nobody's.
+  const whose = async () => (request.ephemeral === true || deps.holders === undefined ? null : await deps.holders.holding(profile, request.pk));
+  const before = await whose();
   try {
     source = await deps.readSource({
       profile,
@@ -657,6 +664,7 @@ async function renderCore(
     );
     return { status: 'skipped', reason: 'row-gone' };
   }
+  const holding = before === null ? null : await whose();
   // A document for some rows only (a receipt for money taken): any other row has none, through every door.
   const forRows = (profile.options as { where?: { column: string; in: unknown[] } }).where;
   if (forRows !== undefined && !forRows.in.some((value) => sameValue(value, source!.row[forRows.column]))) {
@@ -735,7 +743,8 @@ async function renderCore(
   });
   if (request.reuse === true) {
     const stored = await documents.findReusable(profile.connectionId, reuseKey);
-    if (stored !== null) return { status: 'rendered', document: stored, reused: true };
+    // Never one drawn for whoever the row belonged to before, or from its draft: it may print all the same and not be theirs to open.
+    if (stored !== null && (holding === null || (await deps.holders!.forTheSame(profile, stored, source.entity.pk, holding)))) return { status: 'rendered', document: stored, reused: true };
   }
 
   /*
@@ -822,6 +831,7 @@ async function renderCore(
       actorKind: request.actorKind ?? 'system',
       jobId: request.jobId ?? null,
       reuseKey,
+      ...(before === null || holding === null ? {} : { claim: { column: HOLDERS_KEPT, value: '', holders: deps.holders!.stamp(before, holding) } }),
     },
     at,
   );

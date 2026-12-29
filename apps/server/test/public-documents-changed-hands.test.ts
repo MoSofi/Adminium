@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A document is opened by the person it was drawn for, on every engine.
+ *
+ * Its row may have changed hands since: an invoice drafted for Ann and sent
+ * to Ben, a sent one moved to him, a payment whose invoice is his now. The
+ * document drawn before still prints Ann. Ben reaches the row, and never that
+ * document: not in his list, not by its id, not its file, and not by asking
+ * for the row's document again. Nor does anybody open a document drawn while
+ * the row was a draft their entry does not show. The office keeps them all.
+ *
+ * And a document drawn before whom it was for was written down opens to the
+ * person it was always for — as the log of changes, or what it prints, says —
+ * and to nobody when neither can say.
+ */
+import { auditRepo, documentProfilesRepo, documentsRepo, type DocumentProfile, type DocumentRow } from '@adminium/meta';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { renderDocument } from '../src/documents/render.js';
+import { installStudio, studioManifest, type StudioHarness } from './app-documents.helpers.js';
+import { LEGS } from './invoicing-install.helpers.js';
+
+type Served = Awaited<ReturnType<StudioHarness['serve']>>;
+type Values = Record<string, unknown>;
+
+const OWN = 'studio_invoices_claimed';
+const RECEIPTS = 'studio_payments_claimed';
+
+/** The studio whose clients see sent invoices alone, their payments with them, and an invoice by its own link too. */
+function manifest(): Record<string, unknown> {
+  const made = studioManifest();
+  const tables = (made['requiredSchema'] as { tables: { ref: string; columns: Values[] }[] }).tables;
+  tables.find((table) => table.ref === 'invoices')!.columns.push(
+    { ref: 'link_token', type: 'text', maxLength: 16, nullable: true, rules: { code: { length: 16 } } },
+    { ref: 'link_email', type: 'text', maxLength: 254, nullable: true, semantic: 'email' },
+  );
+  made['publicKeys'] = { link: {} };
+  const entries = made['publicAccess'] as Values[];
+  const filters = [
+    { column: 'status', op: 'in', value: ['sent', 'void'] },
+    { column: 'issued_on', op: 'gte', value: '1970-01-01' },
+  ];
+  entries[1] = { ...entries[1], filters };
+  entries[2] = { table: 'payments', methods: ['GET'], select: ['id', 'amount'], visibleWith: { table: 'invoices', via: 'invoice_id' }, documents: ['receipt'] };
+  entries.push({
+    table: 'invoices',
+    key: 'link',
+    methods: ['GET'],
+    claim: { by: 'token', column: 'link_token', own: true, address: 'link_email' },
+    select: ['id', 'number', 'status'],
+    documents: ['invoice'],
+  });
+  return made;
+}
+
+describe.each(LEGS)('a document of a row that changed hands, on %s', (dialect, reachable) => {
+  let h: StudioHarness;
+  let served: Served;
+  let byLink: Served;
+  let profiles: DocumentProfile[];
+  const session: Record<string, string> = {};
+  const t = (ref: string) => h.real(ref);
+  const quoted = (value: unknown) => (value === null ? 'null' : typeof value === 'number' ? String(value) : `'${String(value)}'`);
+
+  const put = async (id: number, values: Values = {}) => {
+    const row: Values = { id, client_id: 1, number: `INV-${String(id)}`, status: 'sent', issued_on: '2026-01-15', total: '100.00', currency: 'EUR', ...values };
+    await h.sql(`insert into ${t('invoices')} (${Object.keys(row).join(', ')}) values (${Object.values(row).map(quoted).join(', ')})`);
+  };
+  const set = async (ref: string, id: number, values: Values) =>
+    await h.sql(`update ${t(ref)} set ${Object.entries(values).map(([column, value]) => `${column} = ${quoted(value)}`).join(', ')} where id = ${String(id)}`);
+  /** The office draws the row's document. */
+  const draw = async (id: number, kind = 'invoice', reuse = false): Promise<DocumentRow> => {
+    const outcome = await renderDocument(h.pipeline, { profileId: profiles.find((p) => p.kind === kind)!.id, pk: { id }, actorKind: 'user', reuse });
+    if (outcome.status !== 'rendered') throw new Error(`not drawn: ${JSON.stringify(outcome)}`);
+    return outcome.document;
+  };
+  /** What somebody finds of one document: in the list, by its id, its file. */
+  const finds = async (who: string, document: { id: string }, id: number, ref = OWN) => {
+    const door = who.startsWith('link') ? byLink : served;
+    const own = who.startsWith('link') ? '' : `?ref=${ref}&id=${String(id)}`;
+    const list = await door.call('GET', `/documents${own}`, { session: session[who] });
+    expect(list.statusCode, list.body).toBe(200);
+    const one = await door.call('GET', `/documents/${document.id}`, { session: session[who] });
+    const file = await door.call('GET', `/documents/${document.id}/content`, { session: session[who] });
+    return [(list.json() as { data: { id: string }[] }).data.some((found) => found.id === document.id), one.statusCode, file.statusCode];
+  };
+  const SHOWN = [true, 200, 200];
+  const HIDDEN = [false, 404, 404];
+  const ask = async (who: string, id: number) => {
+    const res = await served.call('POST', '/documents/render', { session: session[who], payload: { ref: OWN, id, kind: 'invoice' } });
+    return { status: res.statusCode, document: (res.json() as { data: { id: string; number: string | null } }).data };
+  };
+  const openLink = async (who: string, token: string, ip: string) => {
+    const res = await byLink.call('POST', '/claim/token', { payload: { token }, ip });
+    expect(res.statusCode, res.body).toBe(200);
+    session[who] = (res.json() as { data: { session: string } }).data.session;
+  };
+
+  /** As a document drawn before whom it was for was kept. */
+  const older = async (document: DocumentRow): Promise<DocumentRow> => {
+    await h.meta.db.updateTable('adminium_documents').set({ claim: null }).where('id', '=', document.id).execute();
+    return document;
+  };
+  const logged = async (ref: string, id: number, before: Values, after: Values, at: number) =>
+    await auditRepo(h.meta).append(
+      { actorKind: 'user', actorLabel: 'desk', category: 'data', action: 'record.update', connectionId: h.connectionId, entity: { table: h.realId(ref)!, pk: { id } }, changes: { before, after } } as never,
+      at,
+    );
+  const LATER = 60_000;
+
+  beforeAll(async () => {
+    if (!reachable) return;
+    h = await installStudio(dialect, manifest());
+    await h.sql(
+      `insert into ${t('clients')} (id, email, name, company) values (1, 'ann@x.test', 'Ann', 'Ann Ltd'), (2, 'ben@x.test', 'Ben', 'Ben Co'), (3, 'cat@x.test', 'Cat', 'Ann Ltd')`,
+    );
+    profiles = await documentProfilesRepo(h.meta).listOwnedBy(h.connectionId, 'studio');
+    served = await h.serve();
+    byLink = await h.serve('link');
+    for (const [at, who] of ['ann', 'ben', 'cat'].entries()) session[who] = await served.claim(`${who}@x.test`, `198.51.100.${String(at + 1)}`);
+  }, 180_000);
+
+  afterAll(async () => {
+    if (!reachable) return;
+    await served.close();
+    await byLink.close();
+    await h.close();
+  });
+
+  it.skipIf(!reachable)('drafted for one client and sent to another: neither opens it, and each asks for their own', async () => {
+    await put(10, { status: 'draft', issued_on: null });
+    const draft = await draw(10);
+    expect(await finds('ann', draft, 10)).toEqual(HIDDEN);
+    await set('invoices', 10, { client_id: 2, status: 'sent', issued_on: '2026-01-20' });
+    expect(await finds('ben', draft, 10)).toEqual(HIDDEN);
+    expect(await finds('ann', draft, 10)).toEqual(HIDDEN);
+    const his = await ask('ben', 10);
+    expect([his.status, his.document.id === draft.id, his.document.number]).toEqual([201, false, 'INV-10']);
+    expect(await finds('ben', his.document, 10)).toEqual(SHOWN);
+    expect(await finds('ben', draft, 10)).toEqual(HIDDEN);
+    // The office has both.
+    expect((await documentsRepo(h.meta).listForEntity({ table: h.realId('invoices')!, pk: { id: 10 } })).map((d) => d.id).sort()).toEqual([draft.id, his.document.id].sort());
+  });
+
+  it.skipIf(!reachable)('a draft sent to the same client is a draft still: asked for, the sent one is drawn under the same number', async () => {
+    await put(11, { status: 'draft', issued_on: '2026-01-20' });
+    const draft = await draw(11);
+    await set('invoices', 11, { status: 'sent' });
+    expect(await finds('ann', draft, 11)).toEqual(HIDDEN);
+    const hers = await ask('ann', 11);
+    expect([hers.status, hers.document.id === draft.id, hers.document.number]).toEqual([201, false, draft.number]);
+    expect(await finds('ann', hers.document, 11)).toEqual(SHOWN);
+    expect((await ask('ann', 11)).document.id).toBe(hers.document.id);
+  });
+
+  it.skipIf(!reachable)('a sent one moved to another client is not theirs, though it would print the same', async () => {
+    await put(12);
+    const hers = await draw(12, 'invoice', true);
+    expect(await finds('ann', hers, 12)).toEqual(SHOWN);
+    // Cat's company is called what Ann's is: the same document to print, another person's to open.
+    await set('invoices', 12, { client_id: 3 });
+    expect(await finds('cat', hers, 12)).toEqual(HIDDEN);
+    expect(await finds('ann', hers, 12)).toEqual(HIDDEN);
+    const cats = await ask('cat', 12);
+    expect([cats.status, cats.document.id === hers.id]).toEqual([201, false]);
+    expect(await finds('cat', cats.document, 12)).toEqual(SHOWN);
+    // Back with Ann, hers opens to her again, and Cat's to nobody: the later one does not hide it.
+    await set('invoices', 12, { client_id: 1 });
+    expect(await finds('ann', hers, 12)).toEqual(SHOWN);
+    expect(await finds('ann', cats.document, 12)).toEqual(HIDDEN);
+  });
+
+  it.skipIf(!reachable)('one that never changed hands stays, however the row and the person change', async () => {
+    await put(13);
+    const hers = await draw(13);
+    await set('invoices', 13, { total: '55.00', status: 'void' });
+    await set('clients', 1, { company: 'Ann & Daughters' });
+    expect(await finds('ann', hers, 13)).toEqual(SHOWN);
+    await set('clients', 1, { company: 'Ann Ltd' });
+  });
+
+  it.skipIf(!reachable)("a receipt goes with its payment's invoice", async () => {
+    await put(14);
+    await h.sql(`insert into ${t('payments')} (id, invoice_id, client_id, amount, paid_on) values (140, 14, 1, '10.00', '2026-02-01')`);
+    const receipt = await draw(140, 'receipt');
+    expect(await finds('ann', receipt, 140, RECEIPTS)).toEqual(SHOWN);
+    await set('invoices', 14, { client_id: 2 });
+    expect(await finds('ben', receipt, 140, RECEIPTS)).toEqual(HIDDEN);
+    expect(await finds('ann', receipt, 140, RECEIPTS)).toEqual(HIDDEN);
+  });
+
+  it.skipIf(!reachable)("by the row's own link: whoever it was drawn for, by the person on the row or the address beside the code", async () => {
+    await put(15, { link_token: 'AAAABBBBCCCCDDD1', link_email: 'ann@x.test' });
+    const hers = await draw(15);
+    await openLink('link-ann', 'AAAABBBBCCCCDDD1', '198.51.100.20');
+    expect(await finds('link-ann', hers, 15)).toEqual(SHOWN);
+    // Moved to Ben, with a link of his.
+    await set('invoices', 15, { client_id: 2, link_token: 'AAAABBBBCCCCDDD2', link_email: 'ben@x.test' });
+    await openLink('link-ben', 'AAAABBBBCCCCDDD2', '198.51.100.21');
+    expect(await finds('link-ben', hers, 15)).toEqual(HIDDEN);
+    const his = await draw(15, 'invoice', true);
+    expect(his.id).not.toBe(hers.id);
+    expect(await finds('link-ben', his, 15)).toEqual(SHOWN);
+    // Neither the address nor the code is kept as it is.
+    expect(JSON.stringify((await documentsRepo(h.meta).findById(his.id))!.claim)).not.toMatch(/ben@x\.test|AAAABBBBCCCCDDD2/);
+  });
+
+  it.skipIf(!reachable)('one read while the row changed hands is nobody’s', async () => {
+    await put(16);
+    const pipeline = {
+      ...h.pipeline,
+      readSource: async (...args: Parameters<typeof h.pipeline.readSource>) => {
+        const read = await h.pipeline.readSource(...args);
+        await set('invoices', 16, { client_id: 2 });
+        return read;
+      },
+    };
+    const outcome = await renderDocument(pipeline, { profileId: profiles.find((p) => p.kind === 'invoice')!.id, pk: { id: 16 }, actorKind: 'user' });
+    if (outcome.status !== 'rendered') throw new Error('not drawn');
+    expect(await finds('ben', outcome.document, 16)).toEqual(HIDDEN);
+    expect(await finds('ann', outcome.document, 16)).toEqual(HIDDEN);
+  });
+
+  describe('drawn before whom it was for was kept', () => {
+    it.skipIf(!reachable)('stays with the person it was always for: unchanged, paid, voided, and after they were renamed', async () => {
+      await put(20);
+      const hers = await older(await draw(20));
+      expect(await finds('ann', hers, 20)).toEqual(SHOWN);
+      await set('invoices', 20, { status: 'void', total: '1.00' });
+      await logged('invoices', 20, { status: 'sent', total: '100.00' }, { status: 'void', total: '1.00' }, hers.createdAt + LATER);
+      expect(await finds('ann', hers, 20)).toEqual(SHOWN);
+      await set('clients', 1, { company: 'Ann & Daughters' });
+      await logged('clients', 1, { company: 'Ann Ltd' }, { company: 'Ann & Daughters' }, hers.createdAt + 2 * LATER);
+      expect(await finds('ann', hers, 20)).toEqual(SHOWN);
+      await set('clients', 1, { company: 'Ann Ltd' });
+      await logged('clients', 1, { company: 'Ann & Daughters' }, { company: 'Ann Ltd' }, hers.createdAt + 3 * LATER);
+    });
+
+    it.skipIf(!reachable)('does not open once the log says the row was another’s, or a draft', async () => {
+      await put(21);
+      const hers = await older(await draw(21));
+      await set('invoices', 21, { client_id: 3 });
+      await logged('invoices', 21, { client_id: 1 }, { client_id: 3 }, hers.createdAt + LATER);
+      expect(await finds('cat', hers, 21)).toEqual(HIDDEN);
+      const cats = await ask('cat', 21);
+      expect([cats.status, cats.document.id === hers.id]).toEqual([201, false]);
+
+      await put(22, { status: 'draft', issued_on: null });
+      const draft = await older(await draw(22));
+      await set('invoices', 22, { status: 'sent', issued_on: '2026-01-20' });
+      await logged('invoices', 22, { status: 'draft', issued_on: null }, { status: 'sent', issued_on: '2026-01-20' }, draft.createdAt + LATER);
+      expect(await finds('ann', draft, 22)).toEqual(HIDDEN);
+    });
+
+    it.skipIf(!reachable)('does not open when it prints somebody else and no change says why', async () => {
+      await put(23);
+      const hers = await older(await draw(23));
+      await set('invoices', 23, { client_id: 2 });
+      expect(await finds('ben', hers, 23)).toEqual(HIDDEN);
+    });
+
+    it.skipIf(!reachable)("a receipt, which prints nobody: theirs by the log, and nobody's once its invoice moved or many rows changed at once", async () => {
+      await put(24);
+      await h.sql(`insert into ${t('payments')} (id, invoice_id, client_id, amount, paid_on) values (240, 24, 1, '10.00', '2026-02-01')`);
+      const receipt = await older(await draw(240, 'receipt'));
+      expect(await finds('ann', receipt, 240, RECEIPTS)).toEqual(SHOWN);
+      await set('invoices', 24, { client_id: 2 });
+      await logged('invoices', 24, { client_id: 1 }, { client_id: 2 }, receipt.createdAt + LATER);
+      expect(await finds('ben', receipt, 240, RECEIPTS)).toEqual(HIDDEN);
+
+      await put(25);
+      await h.sql(`insert into ${t('payments')} (id, invoice_id, client_id, amount, paid_on) values (250, 25, 1, '10.00', '2026-02-01')`);
+      const [invoice, other] = [await older(await draw(25)), await older(await draw(250, 'receipt'))];
+      expect(await finds('ann', other, 250, RECEIPTS)).toEqual(SHOWN);
+      // Written now, long after the drawing: the log is read on from where it was last read to.
+      await auditRepo(h.meta).append(
+        { actorKind: 'user', actorLabel: 'desk', category: 'data', action: 'record.bulk-update', connectionId: h.connectionId, changes: { after: { table: h.realId('invoices')!, count: 3 } } } as never,
+      );
+      expect(await finds('ann', other, 250, RECEIPTS)).toEqual(HIDDEN);
+      // What it prints says whose it is, whatever the log leaves open.
+      expect(await finds('ann', invoice, 25)).toEqual(SHOWN);
+      // Asked for again, the receipt is drawn anew, and is hers.
+      const again = await draw(250, 'receipt', true);
+      expect(again.id).not.toBe(other.id);
+      expect(await finds('ann', again, 250, RECEIPTS)).toEqual(SHOWN);
+    });
+  });
+});

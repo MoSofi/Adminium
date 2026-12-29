@@ -291,8 +291,8 @@ export interface StudioHarness extends InvoicingHarness {
   storage: FileStore;
   realId: (ref: string) => string | null;
   sql: (statement: string) => Promise<void>;
-  /** The public routes over the app's key, with a limiter of their own. */
-  serve: () => Promise<{
+  /** The public routes over the app's key (or another of its keys, by its name), with a limiter of their own. */
+  serve: (key?: string) => Promise<{
     call: (method: 'GET' | 'POST' | 'PATCH', url: string, opts?: { session?: string | undefined; payload?: unknown; ip?: string | undefined }) => Promise<{ statusCode: number; body: string; headers: Record<string, unknown>; json: () => unknown }>;
     claim: (email: string, ip: string) => Promise<string>;
     close: () => Promise<void>;
@@ -348,7 +348,9 @@ export async function installStudio(
   let tick = NOON;
   const pipeline: RenderDeps = { ...createDocumentPipeline({ meta: h.meta, manager: h.manager, storage, runtime: () => runtime }), now: () => (tick += 1000) };
 
-  const serve = async () => {
+  const serve = async (named?: string) => {
+    const other = named === undefined ? null : await publicKeysRepo(h.meta).findById((h.reply['publicAccess'] as { keys: Record<string, string> }).keys[named]!);
+    const bearer = other === null ? token : openPublishableKey(dsnCryptoFromSecret(TEST_SECRET), other.tokenEncrypted!);
     const Fastify = (await import('fastify')).default;
     const { serializerCompiler, validatorCompiler } = await import('fastify-type-provider-zod');
     const app = Fastify();
@@ -379,7 +381,7 @@ export async function installStudio(
         url: `/api/v1/public${url}`,
         remoteAddress: opts.ip ?? '203.0.113.1',
         headers: {
-          authorization: `Bearer ${token}`,
+          authorization: `Bearer ${bearer}`,
           origin: ORIGIN,
           ...(opts.session === undefined ? {} : { 'x-adminium-public-session': opts.session }),
         },

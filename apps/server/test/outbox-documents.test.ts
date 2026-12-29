@@ -208,6 +208,17 @@ for (const [dialect, reachable] of LEGS) {
       expect(numbers).toHaveLength(1);
     });
 
+    it("fails the message, unsent, when the invoice is another client's by the time it goes", async () => {
+      await h.sql(`insert into ${t('invoices')} (id, client_id, number, status, issued_on, total, currency) values (9, 1, 'INV-1009', 'sent', '2026-10-01', '90.00', 'GBP')`);
+      expect((await sendFor(9, 1)).status).toBe('sent');
+      // Queued for Ann, and moved to Rana before it goes: neither the invoice drawn for Ann nor Rana's is hers.
+      await h.sql(`update ${t('invoices')} set client_id = 2 where id = 9`);
+      const late = await sendFor(9, 1);
+      expect([late.status, late.sent, late.jobs]).toEqual(['failed', false, []]);
+      expect(late.error).toBe("The invoice is not this person's: its row belongs to somebody else now, or is not shown to customers yet");
+      expect((await sendFor(9, 2)).status).toBe('sent');
+    });
+
     it('fails the message, unsent, when the add-on refuses to draw', async () => {
       addOn.state.refuse = true;
       try {

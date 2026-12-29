@@ -281,7 +281,9 @@ file to the rows a person reaches.
   document prints what its profile maps, so one that prints a column masked as personal data
   opens only to a session that reads that column on its row: a person found by what they know
   confirms the emailed code first (`403` `PUBLIC_CLAIM_LEVEL` on a draw; such a document is not
-  listed to them until then).
+  listed to them until then). It opens only to the person it was drawn for: one drawn while the
+  row was a draft the entry does not show, or while the row belonged to somebody else, is neither
+  listed nor opened, and a new one is drawn when the page asks for it. The office sees them all.
 
 ## The human check
 

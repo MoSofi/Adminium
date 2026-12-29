@@ -43,6 +43,7 @@ import { wallTimesAsInstants } from '../crud/instants.js';
 import type { Row } from '../crud/mask.js';
 import { fetchByPk } from '../crud/records.js';
 import { rowLimitContextForUser } from '../crud/row-limit-context.js';
+import { createDocumentHolders } from './holders.js';
 import { documentRowsReached } from './row-reach.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { connectionTenantConfig } from '@adminium/meta';
@@ -527,6 +528,7 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
     untold: deps.untold,
     storage: deps.storage,
     runtime: deps.runtime,
+    holders: createDocumentHolders({ meta: deps.meta, manager: deps.manager }),
     ...(deps.logger === undefined ? {} : { logger: deps.logger }),
     ...(deps.payLinkFor === undefined ? {} : { payLinkFor: deps.payLinkFor }),
 
