@@ -115,7 +115,7 @@ for (const leg of SOURCE_LEGS) {
 
     it('a limited column a new row leaves out is refused where its default is not a value the entry takes', async () => {
       // A default as a database somebody else made spells it, not as Adminium writes one.
-      const ddl = Object.fromEntries(Object.entries(SPEC.ddl).map(([dialect, [made]]) => [dialect, [made!.replace('code VARCHAR(40)', "code VARCHAR(40), via VARCHAR(10) NOT NULL DEFAULT 'desk'").replace('code varchar(40)', "code varchar(40), via varchar(10) NOT NULL DEFAULT 'desk'")]])) as SourceSpec['ddl'];
+      const ddl = Object.fromEntries(Object.entries(SPEC.ddl).map(([dialect, [made]]) => [dialect, [made!.replace('code VARCHAR(40)', "code VARCHAR(40), via VARCHAR(10) NOT NULL DEFAULT 'desk'").replace('code varchar(40)', "code varchar(40), via varchar(10) NOT NULL DEFAULT 'desk'")]])) as unknown as SourceSpec['ddl'];
       served = await leg.serve({ ...SPEC, ddl });
       const s = served;
       const token = await setUp(s, ['GET', 'PATCH', 'BATCH'], { writable: ['body', 'via'], writable_values: { via: ['page'] } });
