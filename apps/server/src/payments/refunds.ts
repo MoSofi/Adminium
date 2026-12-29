@@ -130,6 +130,7 @@ import {
   paymentAttemptsRepo,
   paymentEventsRepo,
   REFUND_NO_ANSWER,
+  REFUND_NOT_SENT,
   refundsRepo,
   sumAmounts,
   type AppRefundRow,
@@ -159,7 +160,7 @@ import { byItsAge, firstAsked, howItWent, WAITED_FOR_MS } from './refund-again.j
 import { refundOverLimit, writeRefunded, writesShop, type RefundLimit } from './refund-limit.js';
 import type { RecordDeps } from './record-deps.js';
 import { saidForLog } from './said.js';
-import { clearOwed, givenOtherwise, heardOf, lookAgain, markUnanswered, namedLess, neverAnswered, othersLookedAt, owedLeft, REFUND_OWED, refundableOf, saidAt, stands, type RefundsSaid } from './still-owed.js';
+import { clearOwed, givenOtherwise, heardOf, lookAgain, markUnanswered, namedLess, neverAnswered, neverSent, othersLookedAt, owedLeft, REFUND_OWED, refundableOf, saidAt, stands, type RefundsSaid } from './still-owed.js';
 import { noteKeyRefused } from './services.js';
 import { VisitorMap } from '../demo/per-visitor.js';
 
@@ -471,6 +472,8 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest, trie
   const asked = attempt.refundCommitted;
   const limit = await refundOverLimit(deps, attempt, amount, asked);
   if (limit !== null) return { ok: false, refusal: overLimit(limit, currency) };
+  // Its add-on may not be loaded yet after a restart, or be switched off: then nothing is sent now, and the row says so.
+  const unsent = !(await refunderFor(deps, { provider: attempt.provider, mode: attempt.mode, attemptId: attempt.id })).ok;
   // Held and written down in one step, as the attempt's one writer: whoever reads the charge meanwhile, in this process or another, sees both or neither.
   let made: { refund: RefundRow; fresh: boolean } | 'changed' | 'again' | RefundRefusal | null;
   try {
@@ -500,6 +503,7 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest, trie
           requestedBy: input.requestedBy,
           ...(input.appRow === undefined ? {} : { appRow: input.appRow }),
           sentAt: serviceTime(attempt.provider, at),
+          unsent,
         },
         at,
       );
@@ -564,6 +568,7 @@ async function askOnce(deps: RefundDeps, asked: RefundRow, first?: 'first'): Pro
     if (!again.send) return again.refund;
     refund = again.refund;
   }
+  if (refund.unsent) await refundsRepo(deps.meta).sending(refund.id);
   const answer = await lookup.refunder.refund({
     paymentRef: refund.paymentRef,
     amount: refund.amount,
@@ -646,10 +651,11 @@ async function waitedFor(deps: RefundDeps, refund: RefundRow): Promise<RefundRow
   return nowOf(deps) - firstAsked(refund) > WAITED_FOR_MS ? giveUp(deps, refund) : refund;
 }
 
-/** Nothing says whether an old request became a refund: a person looks, and it is not asked again by itself. */
+/** Nothing says whether an old request became a refund, or it never went out: a person looks, and it is not asked again by itself. */
 async function giveUp(deps: RefundDeps, refund: RefundRow): Promise<RefundRow> {
-  deps.log?.warn({ refund: refund.id, provider: refund.provider, mode: refund.mode }, 'refund asked long ago and never answered: it may have been made, so a person looks');
-  return moveTo(deps, refund, 'failed', { failedAs: REFUND_NO_ANSWER });
+  const { unsent } = (await refundsRepo(deps.meta).byId(refund.id)) ?? refund;
+  deps.log?.warn({ refund: refund.id, provider: refund.provider, mode: refund.mode }, unsent ? 'refund asked for long ago and never sent: the payment service could not be asked, so a person looks' : 'refund asked long ago and never answered: it may have been made, so a person looks');
+  return moveTo(deps, refund, 'failed', { failedAs: unsent ? REFUND_NOT_SENT : REFUND_NO_ANSWER });
 }
 
 /** What a provider's refund status moves a row to. */
@@ -714,7 +720,7 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
  */
 function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'failed' | 'cancelled', patch: { providerRefundId?: string; failureMessage?: string | null; failedAs?: string }, at: number): Promise<{ moved: boolean; looked: boolean; more: RefundRow | null } | null> {
   return asAttemptWriter(deps.meta, attemptId, async (held, attempt) => {
-    const unanswered = patch.failedAs === REFUND_NO_ANSWER;
+    const unanswered = patch.failedAs !== undefined;
     // Given up only where nobody heard of it meanwhile.
     const now = unanswered ? await refundsRepo(held).byId(refund.id) : null;
     if (unanswered && (now?.state !== 'requested' || now.providerRefundId !== null)) return { moved: false, looked: false, more: null };
@@ -723,7 +729,7 @@ function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'fai
     const more = await bankTookMore(held, attemptId, refund, at);
     // Marked in the same step, whoever asked for it: a server that stops here leaves it to nobody otherwise.
     const freed = unanswered ? await paymentAttemptsRepo(held).byId(attemptId) : null;
-    if (freed !== null) await markUnanswered(held, freed, refund, at);
+    if (freed !== null) await markUnanswered(held, freed, refund, patch.failedAs === REFUND_NOT_SENT, at);
     const looked = await deps.onMoneyMoved?.(attempt, { held, refund: { ...refund, state: to, updatedAt: at, failureMessage: patch.failureMessage ?? null, failedAs: patch.failedAs ?? null } });
     return { moved: true, looked: looked === true, more };
   });
@@ -1356,7 +1362,9 @@ async function tellRefundFailed(deps: Pick<RefundDeps, 'meta' | 'notices'>, refu
     actionUrl: '/studio/payments?tab=activity',
     words: (locale) => ({
       title: test ? { key: 'refundFailed.titleTest', fallback: 'Test refund failed' } : { key: 'refundFailed.title', fallback: 'Refund failed' },
-      body: neverAnswered(refund)
+      body: neverSent(refund)
+        ? { key: 'refundFailed.bodyUnsent', fallback: '{amount} to {paidWith}. Nothing was sent yet. Check at the payment service that nobody gave it back by hand, then send it.' }
+        : neverAnswered(refund)
         ? { key: 'refundFailed.bodyUnanswered', fallback: '{amount} to {paidWith}. The payment service never answered, so it may have been made. Look there first.' }
         : { key: 'refundFailed.body', fallback: '{amount} to {paidWith}' },
       values: { amount: noticeMoney(refund.amount, refund.currency, locale), paidWith },

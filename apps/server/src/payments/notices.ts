@@ -120,6 +120,12 @@ const OWED_TITLE = { key: 'memberships.refundOwedTitle', fallback: 'A refund is 
 export function owedWords(attempt: OwedOf, amount: string, locale: string, said: string | null = null): NoticeWords {
   const sum = noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale);
   if (attempt.mode !== 'live') return testOwedWords(attempt.payableLabel, sum, said);
+  if (attempt.problem?.unanswered === true && attempt.problem.unsent === true)
+    return {
+      title: OWED_TITLE,
+      body: { key: 'look.refundUnsent', fallback: 'The refund of {amount} for {label} was not sent yet: {provider} could not be asked. Check there that nobody gave it back by hand, then refund it. If the customer has the money, mark the payment as checked.' },
+      values: { amount: sum, label: attempt.payableLabel, provider: providerName(attempt.provider) },
+    };
   if (attempt.problem?.unanswered === true)
     return {
       title: OWED_TITLE,

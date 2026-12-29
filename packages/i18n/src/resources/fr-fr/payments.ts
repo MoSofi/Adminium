@@ -82,6 +82,8 @@ export default {
       "failedNext": "Contactez le client et enregistrez ce que vous convenez.",
       "unanswered": "Sans réponse",
       "unansweredNext": "Le service de paiement n’a jamais répondu : le remboursement a peut-être été effectué. Regardez d’abord là-bas.",
+      "unsent": "Non envoyé",
+      "unsentNext": "Rien n’a encore été envoyé. Vérifiez auprès du service de paiement que personne n’a remboursé à la main, puis envoyez-le.",
       "cancelled": "Annulé : rien n’a été remboursé",
       "requested": "Demandé",
       "written": "Remboursement de {amount}",
@@ -152,6 +154,7 @@ export default {
       "refundLimitNone": "Le remboursement de {amount} pour {label} n’a pas été envoyé. {paid} ont été payés en ligne, et {gone} ont déjà été rendus, à la main ou autrement. Rien de plus ne peut être rendu. Vérifiez que le client a l’argent, et marquez-le comme vérifié.",
       "refundLook": "{label} a été annulé, puis modifié ou supprimé. {amount} avaient été payés en ligne, et rien n’a été rendu. Vérifiez si la somme est encore due : remboursez-la, ou marquez le paiement comme vérifié.",
       "refundUnanswered": "Le remboursement de {amount} pour {label} a été demandé à {provider}, et aucune réponse n’est arrivée. Il a peut-être été effectué. Regardez d’abord là-bas : si le client a l’argent, marquez le paiement comme vérifié. Sinon, remboursez-le.",
+      "refundUnsent": "Le remboursement de {amount} pour {label} n’a pas encore été envoyé : {provider} était injoignable. Vérifiez là-bas que personne n’a remboursé à la main, puis remboursez. Si le client a l’argent, marquez le paiement comme vérifié.",
       "refundOwedBy": "{amount} sont à rendre pour {label} avant le {date}, et rien ne part tout seul. Remboursez ce montant, ou rendez-le autrement.",
       "owedDisputed": "{amount} sont à rendre pour {label}. Le paiement est en litige : ne rendez pas la somme autrement. Répondez au litige : s’il est gagné, Adminium envoie l’argent tout seul. Ou acceptez-le chez {provider} : la banque rend alors l’argent, et plus rien n’est dû.",
       "owedDisputedBy": "{amount} sont à rendre pour {label} avant le {date}. Le paiement est en litige : ne rendez pas la somme autrement. Répondez au litige : s’il est gagné, Adminium envoie l’argent tout seul. Ou acceptez-le chez {provider} : la banque rend alors l’argent, et plus rien n’est dû.",
@@ -194,7 +197,8 @@ export default {
       "title": "Remboursement échoué",
       "titleTest": "Remboursement de test échoué",
       "body": "{amount} vers {paidWith}",
-      "bodyUnanswered": "{amount} vers {paidWith}. Le service de paiement n’a jamais répondu : le remboursement a peut-être été effectué. Regardez d’abord là-bas."
+      "bodyUnanswered": "{amount} vers {paidWith}. Le service de paiement n’a jamais répondu : le remboursement a peut-être été effectué. Regardez d’abord là-bas.",
+      "bodyUnsent": "{amount} vers {paidWith}. Rien n’a encore été envoyé. Vérifiez auprès du service de paiement que personne n’a remboursé à la main, puis envoyez-le."
     },
     "dispute": {
       "title": "Litige ouvert",

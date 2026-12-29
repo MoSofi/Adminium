@@ -82,6 +82,8 @@ export default {
       "failedNext": "Wenden Sie sich an den Kunden und erfassen Sie, was Sie vereinbaren.",
       "unanswered": "Keine Antwort",
       "unansweredNext": "Der Zahlungsdienst hat nie geantwortet, die Erstattung kann also ausgeführt worden sein. Sehen Sie zuerst dort nach.",
+      "unsent": "Nicht gesendet",
+      "unsentNext": "Es wurde noch nichts gesendet. Prüfen Sie beim Zahlungsdienst, dass niemand das Geld von Hand erstattet hat, und senden Sie die Erstattung dann.",
       "cancelled": "Abgebrochen: Es wurde nichts erstattet",
       "requested": "Angefordert",
       "written": "Erstattung von {amount}",
@@ -152,6 +154,7 @@ export default {
       "refundLimitNone": "Die Erstattung von {amount} für {label} wurde nicht gesendet. {paid} wurden online bezahlt, und {gone} davon gingen schon zurück, von Hand oder auf anderem Weg. Mehr kann nicht zurückgehen. Prüfen Sie, ob der Kunde das Geld hat, und markieren Sie es als geprüft.",
       "refundLook": "{label} wurde storniert und seitdem geändert oder gelöscht. {amount} davon wurden online bezahlt, und nichts ging zurück. Prüfen Sie, ob das Geld noch zu erstatten ist: Erstatten Sie es, oder markieren Sie die Zahlung als geprüft.",
       "refundUnanswered": "Die Erstattung von {amount} für {label} wurde bei {provider} angefragt, und es kam keine Antwort. Sie kann ausgeführt worden sein. Sehen Sie zuerst dort nach: Hat der Kunde das Geld, markieren Sie die Zahlung als geprüft. Wenn nicht, erstatten Sie es.",
+      "refundUnsent": "Die Erstattung von {amount} für {label} wurde noch nicht gesendet: {provider} war nicht erreichbar. Prüfen Sie dort, dass niemand das Geld von Hand erstattet hat, und erstatten Sie es dann. Hat der Kunde das Geld, markieren Sie die Zahlung als geprüft.",
       "refundOwedBy": "{amount} für {label} sind bis {date} zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
       "owedDisputed": "{amount} für {label} sind zurückzuzahlen. Die Zahlung ist strittig: Zahlen Sie den Betrag nicht auf anderem Weg zurück. Beantworten Sie die Rückbuchung: Wird sie gewonnen, sendet Adminium das Geld von selbst. Oder nehmen Sie sie bei {provider} an: Dann gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
       "owedDisputedBy": "{amount} für {label} sind bis {date} zurückzuzahlen. Die Zahlung ist strittig: Zahlen Sie den Betrag nicht auf anderem Weg zurück. Beantworten Sie die Rückbuchung: Wird sie gewonnen, sendet Adminium das Geld von selbst. Oder nehmen Sie sie bei {provider} an: Dann gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
@@ -194,7 +197,8 @@ export default {
       "title": "Erstattung fehlgeschlagen",
       "titleTest": "Test-Erstattung fehlgeschlagen",
       "body": "{amount} an {paidWith}",
-      "bodyUnanswered": "{amount} an {paidWith}. Der Zahlungsdienst hat nie geantwortet, die Erstattung kann also ausgeführt worden sein. Sehen Sie zuerst dort nach."
+      "bodyUnanswered": "{amount} an {paidWith}. Der Zahlungsdienst hat nie geantwortet, die Erstattung kann also ausgeführt worden sein. Sehen Sie zuerst dort nach.",
+      "bodyUnsent": "{amount} an {paidWith}. Es wurde noch nichts gesendet. Prüfen Sie beim Zahlungsdienst, dass niemand das Geld von Hand erstattet hat, und senden Sie die Erstattung dann."
     },
     "dispute": {
       "title": "Rückbuchung eröffnet",

@@ -28,7 +28,7 @@ import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, Valida
 import { mayRefundPayment, refundsKeptInApp } from '../../payments/app-refund-queue.js';
 import { pkOfRowKey } from '../../payments/payables.js';
 import { OWED_GIVEN, owedLeft, refundableOf, refundRefusalOf, requestRefund, type RefundDeps } from '../../payments/refunds.js';
-import { neverAnswered } from '../../payments/still-owed.js';
+import { neverAnswered, neverSent } from '../../payments/still-owed.js';
 import { createPublicViews } from '../../public-api/runtime.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
@@ -62,6 +62,8 @@ export const refundView = z.object({
   failureMessage: z.string().nullable(),
   /** Failed because the payment service never answered: it may have been made. */
   unanswered: z.boolean().optional(),
+  /** Beside `unanswered`: nothing was sent at all, because the payment service could not be asked. */
+  unsent: z.boolean().optional(),
   createdAt: z.number(),
   settledAt: z.number().nullable(),
   /**
@@ -123,7 +125,7 @@ export function refundViewOf(refund: RefundRow): z.infer<typeof refundView> {
     currency: refund.currency,
     state: refund.state,
     source: refund.source,
-    ...(neverAnswered(refund) ? { failureMessage: null, unanswered: true } : { failureMessage: refund.failureMessage }),
+    ...(neverAnswered(refund) ? { failureMessage: null, unanswered: true, ...(neverSent(refund) ? { unsent: true } : {}) } : { failureMessage: refund.failureMessage }),
     createdAt: refund.createdAt,
     settledAt: refund.settledAt,
   };

@@ -82,6 +82,8 @@ export default {
       "failedNext": "Contact the customer and record what you agree.",
       "unanswered": "No answer",
       "unansweredNext": "The payment service never answered, so it may have been made. Look there first.",
+      "unsent": "Not sent",
+      "unsentNext": "Nothing was sent yet. Check at the payment service that nobody gave it back by hand, then send it.",
       "cancelled": "Cancelled: nothing was refunded",
       "requested": "Requested",
       "written": "Refund of {amount}",
@@ -152,6 +154,7 @@ export default {
       "refundLimitNone": "The refund of {amount} for {label} was not sent. {paid} was paid online, and {gone} of it went back already, by hand or another way. Nothing more can go back. Look whether the customer has the money, and mark it as checked.",
       "refundLook": "{label} was cancelled, and has changed since or is gone. {amount} of it was paid online, and nothing was sent back. Look whether it is still owed: refund it, or mark it as checked.",
       "refundUnanswered": "The refund of {amount} for {label} was asked of {provider}, and no answer came. It may have been made. Look there first: if the customer has the money, mark the payment as checked. If not, refund it.",
+      "refundUnsent": "The refund of {amount} for {label} was not sent yet: {provider} could not be asked. Check there that nobody gave it back by hand, then refund it. If the customer has the money, mark the payment as checked.",
       "refundOwedBy": "{amount} is owed back for {label} by {date}, and nothing sends it by itself. Refund it, or pay it another way.",
       "owedDisputed": "{amount} is owed back for {label}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.",
       "owedDisputedBy": "{amount} is owed back for {label} by {date}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.",
@@ -194,7 +197,8 @@ export default {
       "title": "Refund failed",
       "titleTest": "Test refund failed",
       "body": "{amount} to {paidWith}",
-      "bodyUnanswered": "{amount} to {paidWith}. The payment service never answered, so it may have been made. Look there first."
+      "bodyUnanswered": "{amount} to {paidWith}. The payment service never answered, so it may have been made. Look there first.",
+      "bodyUnsent": "{amount} to {paidWith}. Nothing was sent yet. Check at the payment service that nobody gave it back by hand, then send it."
     },
     "dispute": {
       "title": "Dispute opened",

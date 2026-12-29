@@ -168,6 +168,8 @@ const rowView = z.object({
       look: z.boolean().optional(),
       /** A refund owed that the payment service was asked for and never answered: it may have been made, so a person looks there first. */
       unanswered: z.boolean().optional(),
+      /** Beside `unanswered`: nothing was sent at all, because the payment service could not be asked. */
+      unsent: z.boolean().optional(),
       /** A refund owed: how much of it was not paid online, so a person gives it back by hand. */
       byHand: z.string().optional(),
       /** The app's own limit kept the refund from being sent: what was paid online, what of it went back already, and what can still go back. */
@@ -208,6 +210,7 @@ const owedView = (problem: NonNullable<PaymentAttempt['problem']>, left: string 
   ...(problem.waits === undefined ? {} : { waits: problem.waits }),
   ...(problem.look === undefined ? {} : { look: problem.look }),
   ...(problem.unanswered === undefined ? {} : { unanswered: problem.unanswered }),
+  ...(problem.unsent === undefined ? {} : { unsent: problem.unsent }),
 });
 
 /** The flag an attempt carries, if any; `now` decides how long a payment has waited for the bank. `left`: what is still owed of a refund owed (`owedLeft`). */

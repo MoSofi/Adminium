@@ -24,6 +24,7 @@ import {
   paymentReadersRepo,
   paymentSettingsRepo,
   REFUND_NO_ANSWER,
+  REFUND_NOT_SENT,
   refundsRepo,
   sumAmounts,
   NO_RULES,
@@ -744,9 +745,21 @@ for (const dialect of TEST_DIALECTS) {
         expect(await refunds.byId(refund.id)).toMatchObject({ state: 'succeeded', providerRefundId: 're_again', sentAt: T0 + 7, sentAs: 'three' });
       });
 
+      it('keeps that nothing of a refund was sent, until it is', async () => {
+        const refunds = refundsRepo(meta());
+        const { refund } = await refunds.create({ ...base, idempotencyKey: 'rk-unsent', sentAt: T0, unsent: true }, T0);
+        expect([refund.unsent, (await refunds.byId(refund.id))!.unsent]).toEqual([true, true]);
+        await refunds.sending(refund.id);
+        expect(await refunds.byId(refund.id)).toMatchObject({ unsent: false, sentAt: T0, state: 'requested' });
+        const { refund: again } = await refunds.create({ ...base, idempotencyKey: 'rk-unsent-key', sentAt: T0, unsent: true }, T0);
+        expect(await refunds.sendAs(again, 'new', T0 + 5)).toBe(true);
+        expect((await refunds.byId(again.id))!.unsent).toBe(false);
+        expect((await refunds.create({ ...base, idempotencyKey: 'rk-sent', sentAt: T0 }, T0)).refund.unsent).toBe(false);
+      });
+
       it('keeps why a refund is closed as a word of its own, one from a later version as it is', async () => {
         const refunds = refundsRepo(meta());
-        for (const [n, word] of [REFUND_NO_ANSWER, 'a-later-word', undefined].entries()) {
+        for (const [n, word] of [REFUND_NO_ANSWER, REFUND_NOT_SENT, 'a-later-word', undefined].entries()) {
           const { refund } = await refunds.create({ ...base, idempotencyKey: `rk-word-${String(n)}` }, T0);
           expect(refund.failedAs).toBeNull();
           expect(await refunds.move(refund.id, 'failed', word === undefined ? { failureMessage: 'The card was closed.' } : { failedAs: word }, T0 + 1)).toBe(true);

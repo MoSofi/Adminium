@@ -70,6 +70,8 @@ export interface PanelRefund {
   failureMessage: string | null;
   /** Failed because the service never answered: it may have been made. */
   unanswered?: boolean;
+  /** Beside `unanswered`: nothing was sent at all, because the service could not be asked. */
+  unsent?: boolean;
   createdAt: number;
   settledAt: number | null;
   /**

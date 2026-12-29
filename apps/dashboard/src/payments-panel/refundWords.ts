@@ -42,8 +42,9 @@ export function refusalWords(code: string, provider: string | null, fallback: st
   }
 }
 
-/** Why a refund failed: the payment service's own words, or that it never answered. */
-export function whyRefundFailed(refund: Pick<PanelRefund, 'failureMessage' | 'unanswered'>): string {
+/** Why a refund failed: the payment service's own words, or that it never answered or was never asked. */
+export function whyRefundFailed(refund: Pick<PanelRefund, 'failureMessage' | 'unanswered' | 'unsent'>): string {
   if (refund.unanswered !== true) return refund.failureMessage ?? '';
+  if (refund.unsent === true) return t('payments:panel.refund.unsentNext', 'Nothing was sent yet. Check at the payment service that nobody gave it back by hand, then send it.');
   return t('payments:panel.refund.unansweredNext', 'The payment service never answered, so it may have been made. Look there first.');
 }

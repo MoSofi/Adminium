@@ -18,10 +18,14 @@
  *
  * The time counts from the first asking (`RefundRow.sentAt`), however often it
  * was asked since, and from the day the row was made for one from before that
- * was kept. A store put back from a backup says the same. This server's clock
- * alone is not believed: it may have been set back, and an old request would
- * look new. The service's own clock is read right before (`clock.ts`), and a
- * request from the future is an old one.
+ * was kept. It counts the same where nothing went out, because the service
+ * could not be asked (its add-on is not loaded yet after a restart, or switched
+ * off): somebody who sees a refund stuck for a day gives it back at the service
+ * by hand. The row keeps that (`RefundRow.unsent`) for the person who looks. A
+ * store put back from a backup says the same. This server's clock alone is not
+ * believed: it may have been set back, and an old request would look new. The
+ * service's own clock is read right before (`clock.ts`), and a request from
+ * the future is an old one.
  */
 import { addAmounts, compareAmounts, sameAmount, type ProviderError, type RefundedTotal } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';

@@ -189,7 +189,7 @@ function refundLineOf(refund: PanelRefund, provider: string | null, money: (amou
     case 'requires_action':
       return { tone: 'warn', what, date, state: t('payments:panel.refund.waitingCustomer', 'Waiting for the customer'), detail: null, look };
     case 'failed': {
-      if (refund.unanswered === true) return { tone: 'danger', what, date, state: t('payments:panel.refund.unanswered', 'No answer'), detail: whyRefundFailed(refund), look: false };
+      if (refund.unanswered === true) return { tone: 'danger', what, date, state: refund.unsent === true ? t('payments:panel.refund.unsent', 'Not sent') : t('payments:panel.refund.unanswered', 'No answer'), detail: whyRefundFailed(refund), look: false };
       const reason = refund.failureMessage?.trim() ?? '';
       const next = t('payments:panel.refund.failedNext', 'Contact the customer and record what you agree.');
       return { tone: 'danger', what, date, state: t('payments:panel.refund.failed', 'Failed'), detail: reason === '' ? next : `${reason.replace(/[.。]+$/u, '')}. ${next}`, look: false };

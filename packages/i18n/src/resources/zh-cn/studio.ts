@@ -5450,6 +5450,7 @@ export default {
         "refundOwedByHand": "待退款：{record} 的 {owed} 不是在线支付的。请自行退还，并标记为已检查。",
         "refundOwedLook": "可能待退款：{record} · {owed} 已取消，之后又被更改或已删除。尚未退还任何款项。请查看是否仍需退款：请退还，或标记为已检查。",
         "refundUnanswered": "可能待退款：已向 {service} 请求为 {record} 退款 {owed}，但没有收到答复。退款可能已经完成。请先在那里查看：如果客户已收到款项，请标记为已检查；如果没有，请退款。",
+        "refundUnsent": "可能待退款：为 {record} 退款 {owed} 尚未发送：无法联系 {service}。请先在那里确认没有人手动退款，然后再退款。如果客户已收到款项，请标记为已检查。",
         "refundOwedPart": "待退款：{record} 的 {amount} 中应退 {owed}。支付服务没有付出这笔退款。请稍后再次退款，或以其他方式支付并标记为已检查。",
         "refundOwedLimit": "待退款：{record} 的 {owed}。款项没有发出：在线支付了 {paid}，其中 {gone} 已经以人工或其他方式退还。最多还可以退 {fits}。请退还这笔金额，或标记为已检查。",
         "refundOwedLimitNone": "需要退款吗？{record} 的 {owed} 没有发出：在线支付了 {paid}，其中 {gone} 已经以人工或其他方式退还。不能再退更多。请查看客户是否已收到款项，并标记为已检查。",

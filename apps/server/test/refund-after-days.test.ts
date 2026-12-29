@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import type { JobRegistry } from '../src/jobs/registry.js';
 import { forgetClockReadings, noteServiceDate } from '../src/payments/clock.js';
+import { owedWords } from '../src/payments/notices.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { recordAttempt } from '../src/payments/record.js';
 import { membershipRefund } from '../src/payments/refund-moves.js';
@@ -165,7 +166,7 @@ describe.each(LEGS)('a refund whose answer was lost, looked at again later — %
     /** What the payment is marked with for a person, as Activity shows it. */
     const flag = async () => attemptFlag(await now(), world.now);
     const kept = async () => String(Number((await keptPaymentsRepo(h.meta).byId((await now()).recordedKey!.slice('kept:'.length)))?.refundedAmount));
-    return { world, fake, deps, attempt, paymentRef, label, ask, watch, rows, stand, now, flag, kept, uninstall: () => (installed = false) };
+    return { world, fake, deps, attempt, paymentRef, label, ask, watch, rows, stand, now, flag, kept, uninstall: () => (installed = false), install: () => (installed = true) };
   }
 
   /** The same with 40 of it asked back and no answer, and the server off for `off`. */
@@ -254,6 +255,85 @@ describe.each(LEGS)('a refund whose answer was lost, looked at again later — %
         await one.watch();
         expect([one.fake.sent(), await one.stand()]).toEqual([['40.00'], ['staff 40.00 failed']]);
         expect(await one.flag()).toMatchObject(OWED);
+      }
+    });
+  });
+
+  describe('asked for while the add-on is not loaded', () => {
+    /** 40 asked back with the add-on away, and the time that goes by. */
+    async function unsent(off: number, says = false) {
+      const one = await paid(says);
+      one.uninstall();
+      expect(await one.ask()).toMatchObject({ ok: true, refund: { state: 'requested', unsent: true } });
+      one.world.now += off;
+      return one;
+    }
+
+    it.runIf(available)('a try too early counts for nothing, and it goes out once when the add-on is there: minutes or 19 hours later', async () => {
+      for (const later of [15 * MINUTE, 19 * HOUR]) {
+        const one = await unsent(later);
+        await expect(settleRefund(one.deps, (await one.rows())[0]!.id, { strict: true })).rejects.toThrow('could not be asked');
+        expect([one.fake.keys, await one.stand(), await one.flag()]).toEqual([[], ['staff 40.00 requested'], null]);
+        one.install();
+        await one.watch();
+        await one.watch();
+        expect([one.fake.sent(), await one.stand(), await one.flag(), await one.kept()]).toEqual([['40.00'], ['staff 40.00 succeeded'], null, '40']);
+        expect((await one.rows())[0]!.unsent).toBe(false);
+      }
+    });
+
+    it.runIf(available)('is a person’s after 21 hours or ten days, though the add-on is there: nothing was sent, and they send it', async () => {
+      for (const later of [21 * HOUR + MINUTE, 10 * DAY]) {
+        const one = await unsent(later);
+        one.install();
+        await one.watch();
+        await one.watch();
+        expect([one.fake.keys, await one.stand()]).toEqual([[], ['staff 40.00 failed']]);
+        expect(refundViewOf((await one.rows())[0]!)).toMatchObject({ unanswered: true, unsent: true, failureMessage: null });
+        expect(await one.flag()).toMatchObject({ ...OWED, unsent: true });
+        expect(owedWords(await one.now(), '40.00', 'en-US').body.key).toBe('look.refundUnsent');
+        one.world.now += MINUTE;
+        expect(await one.ask('by-a-person')).toMatchObject({ ok: true, refund: { state: 'succeeded' } });
+        expect([one.fake.sent(), await one.flag()]).toEqual([['40.00'], null]);
+      }
+    });
+
+    it.runIf(available)('the time runs from the asking, however late it went out: an answer lost then is a person’s as one that may have been sent', async () => {
+      const one = await unsent(19 * HOUR);
+      one.install();
+      one.fake.then('loses');
+      await one.watch();
+      one.world.now += 3 * HOUR;
+      await one.watch();
+      expect([one.fake.sent(), await one.stand()]).toEqual([['40.00'], ['staff 40.00 failed']]);
+      const flag = await one.flag();
+      expect(flag).toMatchObject(OWED);
+      expect(flag).not.toHaveProperty('unsent');
+      expect(owedWords(await one.now(), '40.00', 'en-US').body.key).toBe('look.refundUnanswered');
+    });
+
+    it.runIf(available)('says "may have been sent" where that holds for one of two', async () => {
+      const one = await paid(false);
+      one.fake.then('away');
+      await one.ask('first');
+      one.uninstall();
+      await one.ask('second');
+      one.world.now += 3 * DAY;
+      one.install();
+      await one.watch();
+      expect(await one.stand()).toEqual(['staff 40.00 failed', 'staff 40.00 failed']);
+      const flag = await one.flag();
+      expect(flag).toMatchObject({ ...OWED, owed: '80.00' });
+      expect(flag).not.toHaveProperty('unsent');
+    });
+
+    it.runIf(available)('after 21 hours a service that can say what it gave back is asked first', async () => {
+      for (const byHand of [true, false]) {
+        const one = await unsent(30 * HOUR, true);
+        if (byHand) one.fake.byHand(one.paymentRef, '40.00');
+        one.install();
+        await one.watch();
+        expect([one.fake.keys.length, one.fake.sent(), await one.stand(), await one.kept()]).toEqual([byHand ? 0 : 1, ['40.00'], ['staff 40.00 succeeded'], '40']);
       }
     });
   });
@@ -402,6 +482,7 @@ describe.each(LEGS)('a refund whose answer was lost, looked at again later — %
     for (const [kept, unanswered] of [
       [{ failedAs: 'no-answer', failureMessage: null }, true],
       [{ failedAs: null, failureMessage: 'The payment service never answered, so this refund may have been made. Look there first.' }, true],
+      [{ failedAs: 'not-sent', failureMessage: null }, true],
       [{ failedAs: 'a-later-word', failureMessage: null }, true],
       [{ failedAs: null, failureMessage: refused }, false],
     ] as const) {

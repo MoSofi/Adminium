@@ -72,6 +72,8 @@
       "failedNext": "Kontakt kunden, og registrér det, I aftaler.",
       "unanswered": "Intet svar",
       "unansweredNext": "Betalingstjenesten svarede aldrig, så refusionen kan være gennemført. Se efter dér først.",
+      "unsent": "Ikke sendt",
+      "unsentNext": "Der er ikke sendt noget endnu. Tjek hos betalingstjenesten, at ingen har refunderet i hånden, og send så refunderingen.",
       "cancelled": "Annulleret: intet blev refunderet",
       "requested": "Anmodet",
       "written": "Refundering af {amount}",
@@ -142,6 +144,7 @@
       "refundLimitNone": "Refunderingen af {amount} for {label} blev ikke sendt. {paid} blev betalt online, og {gone} af det er allerede givet tilbage, i hånden eller på en anden måde. Mere kan ikke gives tilbage. Se efter, om kunden har pengene, og markér det som tjekket.",
       "refundLook": "{label} blev annulleret og er siden ændret eller slettet. {amount} var betalt online, og intet er sendt tilbage. Se, om beløbet stadig skyldes: refundér det, eller markér betalingen som tjekket.",
       "refundUnanswered": "Refunderingen af {amount} for {label} blev sendt til {provider}, og der kom intet svar. Den kan være gennemført. Se efter dér først: har kunden fået pengene, så markér betalingen som tjekket. Hvis ikke, så refundér beløbet.",
+      "refundUnsent": "Refunderingen af {amount} for {label} er ikke sendt endnu: {provider} kunne ikke kontaktes. Tjek dér, at ingen har refunderet i hånden, og refundér så beløbet. Har kunden fået pengene, så markér betalingen som tjekket.",
       "refundOwedBy": "{amount} skal betales tilbage for {label} senest {date}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
       "owedDisputed": "{amount} skal betales tilbage for {label}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
       "owedDisputedBy": "{amount} skal betales tilbage for {label} senest {date}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
@@ -184,7 +187,8 @@
       "title": "Refusion mislykkedes",
       "titleTest": "Testrefusion mislykkedes",
       "body": "{amount} til {paidWith}",
-      "bodyUnanswered": "{amount} til {paidWith}. Betalingstjenesten svarede aldrig, så refusionen kan være gennemført. Se efter dér først."
+      "bodyUnanswered": "{amount} til {paidWith}. Betalingstjenesten svarede aldrig, så refusionen kan være gennemført. Se efter dér først.",
+      "bodyUnsent": "{amount} til {paidWith}. Der er ikke sendt noget endnu. Tjek hos betalingstjenesten, at ingen har refunderet i hånden, og send så refunderingen."
     },
     "dispute": {
       "title": "Indsigelse åbnet",

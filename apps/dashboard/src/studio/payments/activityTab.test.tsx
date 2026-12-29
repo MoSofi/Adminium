@@ -151,6 +151,15 @@ describe('ActivityTab', () => {
     expect(within(card).getAllByRole('button', { name: /^Refund/ })).toHaveLength(1);
   });
 
+  it('says that nothing was sent yet where the payment service could not be asked, with the same press', async () => {
+    const flag = { code: 'refund-owed' as const, reason: 'REFUND_OWED', message: 'x', owed: '40.00', unanswered: true, unsent: true };
+    stub({ open: [row({ id: 'pat_66', flag, refund: { refundable: '120.00', refusal: null } })], list: [], mayRefund: true });
+    show();
+    const card = await screen.findByTestId('activity-needs-look');
+    await waitFor(() => expect(textOf(card)).toContain('Refund owed? €40.00 for INV-0042 was not sent yet: Stripe could not be asked. Check there that nobody gave it back by hand, then refund it. If the customer has the money, mark it as checked.'));
+    expect(within(card).getAllByRole('button', { name: /^Refund/ })).toHaveLength(1);
+  });
+
   it('asks a person to look where a cancelled record changed since or is gone, with the refund to start', async () => {
     const refund = { refundable: '120.00', refusal: null };
     const flag = { code: 'refund-owed' as const, reason: 'REFUND_OWED', message: 'x', look: true };

@@ -280,6 +280,8 @@ export interface AttemptProblem {
   look?: true;
   /** The payment service was asked for it and never answered, so it may have been made: a person looks there first (`REFUND_OWED`). */
   unanswered?: true;
+  /** Beside `unanswered`: nothing of it was sent at all, because the service could not be asked. */
+  unsent?: true;
   /** Beside `amount`: how much more is owed back of what was not paid online, for a person to give (`REFUND_OWED`). */
   byHand?: string;
   /**
@@ -1503,16 +1505,20 @@ export interface RefundRow {
   sentAt: number | null;
   /** The key it is asked with, where the service said that a request under its own never became a refund. */
   sentAs: string | null;
+  /** Nothing was sent so far: the service could not be asked. Whoever sends it writes that down first (`sending`). */
+  unsent: boolean;
   /**
-   * Why it is closed, where that is not the service's refusal: {@link REFUND_NO_ANSWER}. A word for the program, never
-   * shown. One this version does not know (a later version's) is given as it is kept: whoever reads it leaves the
-   * refund to a person.
+   * Why it is closed, where that is not the service's refusal: {@link REFUND_NO_ANSWER} or {@link REFUND_NOT_SENT}. A word
+   * for the program, never shown. One this version does not know (a later version's) is given as it is kept: whoever
+   * reads it leaves the refund to a person.
    */
   failedAs: string | null;
 }
 
 /** Kept with a refund the payment service was asked for and never answered, once it is left to a person: it may have been made. */
 export const REFUND_NO_ANSWER = 'no-answer';
+/** Kept with a refund that never went out, because the payment service could not be asked in time: a person looks and sends it. */
+export const REFUND_NOT_SENT = 'not-sent';
 
 /** An app's refund row, by its database, table and key. */
 export interface AppRefundRow {
@@ -1568,6 +1574,8 @@ export interface CreateRefundInput {
   occurredAt?: number | null;
   /** When it is first asked of the payment service: right after it is made. */
   sentAt?: number | null;
+  /** The service cannot be asked now: nothing is sent yet. */
+  unsent?: boolean;
 }
 
 export interface RefundPatch {
@@ -1607,6 +1615,7 @@ function decodeRefund(row: Selectable<AdminiumRefundsTable>): RefundRow {
     occurredAt: row.occurredAt == null ? null : Number(row.occurredAt),
     sentAt: row.sentAt == null ? null : Number(row.sentAt),
     sentAs: row.sentAs ?? null,
+    unsent: row.unsent != null && readBool(row.unsent),
     failedAs: row.failedAs ?? null,
   };
 }
@@ -1680,6 +1689,7 @@ export function refundsRepo(meta: MetaDb) {
         occurredAt: input.occurredAt ?? null,
         sentAt: input.sentAt ?? null,
         sentAs: null,
+        unsent: input.unsent === true ? writeBool(meta, true) : null,
         failedAs: null,
       };
       try {
@@ -1777,6 +1787,11 @@ export function refundsRepo(meta: MetaDb) {
       return affected(res.numUpdatedRows) === 1;
     },
 
+    /** Writes down that a refund nobody sent so far is sent now: before it is, so a server that stops there never leaves one that went out as unsent. */
+    async sending(id: string): Promise<void> {
+      await db.updateTable('adminium_refunds').set({ unsent: null }).where('id', '=', id).execute();
+    },
+
     /**
      * A refund that never became one at the service is asked under a new key from now on. Only while it still waits
      * and nobody else gave it another key since it was read: two servers ask under the same one.
@@ -1784,7 +1799,7 @@ export function refundsRepo(meta: MetaDb) {
     async sendAs(was: Pick<RefundRow, 'id' | 'sentAs'>, key: string, sentAt: number, at: number = Date.now()): Promise<boolean> {
       const res = await db
         .updateTable('adminium_refunds')
-        .set({ sentAs: key, sentAt, updatedAt: at })
+        .set({ sentAs: key, sentAt, unsent: null, updatedAt: at })
         .where('id', '=', was.id)
         .where('state', '=', 'requested')
         .where('providerRefundId', 'is', null)

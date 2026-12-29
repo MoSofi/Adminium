@@ -26,7 +26,7 @@
  */
 import { addAmounts, compareAmounts, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { jobsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type AttemptProblem, type GivenOtherwise, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
+import { jobsRepo, paymentAttemptsRepo, REFUND_NOT_SENT, refundsRepo, sumAmounts, type AttemptProblem, type GivenOtherwise, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
 /** What a payment is flagged with when its money is to go back, and nothing sends it by itself. */
 export const REFUND_OWED = 'REFUND_OWED';
@@ -42,6 +42,9 @@ const NO_ANSWER_BEFORE = 'The payment service never answered, so this refund may
  * screen says; one with a word this version does not know is left to a person too.
  */
 export const neverAnswered = (one: Pick<RefundRow, 'state' | 'failedAs' | 'failureMessage'>): boolean => one.state === 'failed' && (one.failedAs !== null || one.failureMessage === NO_ANSWER_BEFORE);
+
+/** One of those that never went out: the service could not be asked. */
+export const neverSent = (one: Pick<RefundRow, 'state' | 'failedAs'>): boolean => one.state === 'failed' && one.failedAs === REFUND_NOT_SENT;
 
 /** Whether a payment has such a refund: nothing more of it is sent by itself, for some of it may have gone back. */
 export const hasUnanswered = async (meta: MetaDb, attemptId: string): Promise<boolean> => (await refundsRepo(meta).forAttempt(attemptId)).some(neverAnswered);
@@ -174,26 +177,31 @@ export const handMessage = (attempt: PaymentAttempt, sum: string): string => `${
 export async function markAnew(held: MetaDb, attempt: PaymentAttempt, problem: AttemptProblem, at: number): Promise<boolean> {
   const byHand = problem.byHand ?? handOf(attempt);
   await keepTicked(held, attempt);
-  return paymentAttemptsRepo(held).flagRecorded(attempt.id, { ...problem, ...stillUnanswered(attempt), ...(byHand === undefined ? {} : { byHand }) }, at);
+  return paymentAttemptsRepo(held).flagRecorded(attempt.id, { ...problem, ...(problem.unanswered === undefined ? stillUnanswered(attempt) : {}), ...(byHand === undefined ? {} : { byHand }) }, at);
 }
 
 /** What a mark nobody saw to says of a refund without an answer: a person still looks at the service first, whatever else is owed. */
-export const stillUnanswered = (attempt: PaymentAttempt): { unanswered?: true } => (attempt.problem?.code === REFUND_OWED && attempt.check === null && attempt.problem.unanswered === true ? { unanswered: true } : {});
+export const stillUnanswered = (attempt: PaymentAttempt): { unanswered?: true; unsent?: true } =>
+  attempt.problem?.code === REFUND_OWED && attempt.check === null && attempt.problem.unanswered === true ? { unanswered: true, ...(attempt.problem.unsent === true ? { unsent: true as const } : {}) } : {};
 
 /**
  * Marks a payment for a refund that has just been given up without an answer:
  * a person looks at the payment service first. One marked already keeps what
- * it says is owed. A refund asked since then was a part of that.
+ * it says is owed. A refund asked since then was a part of that. `unsent`:
+ * nothing of it went out; said only where that holds for all that is marked.
  */
-export async function markUnanswered(held: MetaDb, attempt: PaymentAttempt, refund: Pick<RefundRow, 'amount' | 'createdAt'>, at: number): Promise<boolean> {
+export async function markUnanswered(held: MetaDb, attempt: PaymentAttempt, refund: Pick<RefundRow, 'amount' | 'createdAt'>, unsent: boolean, at: number): Promise<boolean> {
   const left = await owedLeft(held, attempt);
   const room = roomOf(attempt, await refundsRepo(held).forAttempt(attempt.id));
   const both = left === null ? refund.amount : refund.createdAt >= attempt.flaggedAt! ? (compareAmounts(left, refund.amount) === 1 ? left : refund.amount) : (addAmounts(left, refund.amount, scaleOf(attempt)) ?? room);
   const amount = smaller(both, room);
   if (!above(amount)) return false;
   const due = left === null ? undefined : attempt.problem?.due;
-  const message = `The refund of ${amount} ${attempt.takenCurrency ?? attempt.currency} for ${attempt.payableLabel} was asked of the payment service, and no answer came. It may have been made: look there first.`;
-  return markAnew(held, attempt, { code: REFUND_OWED, message, amount, unanswered: true, ...(due === undefined ? {} : { due }) }, at);
+  const before = stillUnanswered(attempt);
+  const nothing = unsent && (before.unanswered === undefined || before.unsent === true);
+  const what = `The refund of ${amount} ${attempt.takenCurrency ?? attempt.currency} for ${attempt.payableLabel}`;
+  const message = nothing ? `${what} was not sent yet: the payment service could not be asked. Check there that nobody gave it back by hand, then send it.` : `${what} was asked of the payment service, and no answer came. It may have been made: look there first.`;
+  return markAnew(held, attempt, { code: REFUND_OWED, message, amount, unanswered: true, ...(nothing ? { unsent: true as const } : {}), ...(due === undefined ? {} : { due }) }, at);
 }
 
 /**

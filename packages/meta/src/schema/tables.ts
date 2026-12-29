@@ -2592,6 +2592,8 @@ export interface AdminiumRefundsTable {
   sentAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** The key it is asked with, where that is not its own any more (0295). */
   sentAs: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Whether nothing was sent so far, because the service could not be asked (0295); null for every other. */
+  unsent: ColumnType<number | boolean | null, number | boolean | null | undefined, number | boolean | null>;
   /** Why it is closed, as a fixed word, where the service did not refuse it (0295). */
   failedAs: ColumnType<string | null, string | null | undefined, string | null>;
 }
