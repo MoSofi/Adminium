@@ -14,7 +14,7 @@ import { booksRepo, outsideSendsRepo, type MetaDb, type OutsideChannel, type Out
 import type { NamedRow, SendRow, SourceRef } from '../../outside-sends/service.js';
 import { rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksLine, type BooksOpening } from '../sources.js';
 import { asksOn, bookDay, countedAsks, unbookedOf, type DayBooked, type DayRules, type Unbooked } from './day.js';
-import { cardFigures, eventsOf, leftOpen, notEntered, openSplit, plus, tidy, type Figures, type OrderFigures, type RowKind } from './figures.js';
+import { cardFigures, eventsOf, leftOpen, notEntered, openSplit, plus, refundsOff, tidy, type Figures, type OrderFigures, type RefundOff, type RowKind } from './figures.js';
 import { asItStood, THEN, thenByRows, thenFigure } from './past.js';
 import { hasDays, type AppPlace, type TakingsEntry } from './places.js';
 import { breathe, createRows, createTables, dayAt, minorOf, moneyLine, shiftDay, startOf, tableNameOf, type LoadedFamily, type Rows, type Span, type Tables } from './read.js';
@@ -792,6 +792,31 @@ export function createDays(deps: DaysDeps) {
     return out;
   }
 
-  return { collect, document, before, opening, openings, openedOf, cardsSince, broughtAtStart, notPaid, apart, changed, lines, sidesOf, labels };
+  /** The refunds in an entry that handed out another sum than they say came back, as their rows are now. */
+  async function refundsNoted(channel: OutsideChannel, place: AppPlace, send: OutsideSend, answers: BooksAnswers): Promise<(NamedRow & { currency: string; off: RefundOff })[]> {
+    const out: (NamedRow & { currency: string; off: RefundOff })[] = [];
+    const parts = await repo.partsOf(send.id);
+    for (const entry of place.takings) {
+      if (entry.word.parts.every((part) => part.back === undefined)) continue;
+      const mine = new Map<string, Set<string>>();
+      for (const part of parts) {
+        const of = part.owner === null || part.tableName !== tableNameOf(entry, 'refund') ? null : orderOf(part.owner);
+        if (of?.entry === entry.word.id) mine.set(of.key, (mine.get(of.key) ?? new Set()).add(part.rowKey));
+      }
+      if (mine.size === 0) continue;
+      const wishes = await wishesOf(channel, place, answers);
+      const rows = createRows(meta, place, entry, wishes.clock, wishes.real);
+      const keys = [...mine.keys()];
+      for (let at = 0; at < keys.length; at += BATCH) {
+        for (const one of await standings(channel, place, entry, rows, wishes, (await rows.families(keys.slice(at, at + BATCH))).filter(isLive), null, new Set())) {
+          if (one.family === null) continue;
+          for (const off of refundsOff(one.family, one.state.rules)) if (off.keys.some((key) => mine.get(one.key)!.has(key))) out.push({ ...nameOf(place, entry, one.key, one.family.order.label), currency: one.currency, off });
+        }
+      }
+    }
+    return out;
+  }
+
+  return { collect, document, before, opening, openings, openedOf, cardsSince, broughtAtStart, notPaid, refundsNoted, apart, changed, lines, sidesOf, labels };
 }
 export type Days = ReturnType<typeof createDays>;

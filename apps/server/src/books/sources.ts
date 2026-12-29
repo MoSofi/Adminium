@@ -227,6 +227,9 @@ export interface BooksProof {
   real: readonly SeenRow[];
 }
 
+/** An order whose refund and its parts do not come to the same: `unnamed`, of parts it has no sum for; else nobody can tell why. */
+export type RefundNote = NamedRow & { currency: string; total: number; why: 'unnamed' | 'more' | 'less' };
+
 export interface BooksSources {
   /** The switches there are: invoices, one for each app's days, corrections. */
   rules(channel: OutsideChannel): Promise<readonly { rule: string; words: { key: string; app: string | null } }[]>;
@@ -251,6 +254,8 @@ export interface BooksSources {
   answering?(channel: OutsideChannel, question: string, before: string): Promise<void>;
   /** The orders of a day's entry of which not all money was ever entered here, and what of them is in no entry. */
   unentered?(channel: OutsideChannel, send: OutsideSend): Promise<readonly (NamedRow & { currency: string; total: number })[]>;
+  /** The orders of an entry with a refund that handed out another sum than it says came back. `total`: how much more, or less. */
+  refundsOff?(channel: OutsideChannel, send: OutsideSend): Promise<readonly RefundNote[]>;
   /** Gift cards sold on an add-on's own page that nobody sends. */
   cardsNotSent?(channel: OutsideChannel): Promise<readonly CardsNotSent[]>;
   /** The first day of a switch is another one: what was only written down is forgotten, and collected anew. False: something of it went, or a person has decided about it. */

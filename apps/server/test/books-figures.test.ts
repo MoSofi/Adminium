@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { bookDay, type BookedFigures, type CountedState, type DayBooked, type DayRules, type FamilyState } from '../src/books/takings/day.js';
-import { drawerFigures, eventsOf, filledBy, leftOpen, notEntered, plus, share, wrongWith, type Family, type Figures, type FigureRules, type OrderFigures, type OrderPart, type PaymentFigures, type RefundFigures } from '../src/books/takings/figures.js';
+import { drawerFigures, eventsOf, filledBy, leftOpen, notEntered, plus, refundsOff, share, wrongWith, type Family, type Figures, type FigureRules, type OrderFigures, type OrderPart, type PaymentFigures, type RefundFigures } from '../src/books/takings/figures.js';
 
 const split = (as: string, net: number, tax: number, rate = 19_000, place: string | null = null): OrderPart => ({ as, mode: 'split', net, tax, rate, place });
 const inside = (as: string, gross: number): OrderPart => ({ as, mode: 'inside', net: gross, tax: 0, rate: 0, place: null });
@@ -208,28 +208,126 @@ describe('more than one tax rate on an order', () => {
     expect(wrongWith(table({ total: 3332 }))).toBe('order-total');
   });
 
-  it('checks what a refund handed out against what it says came back of each, to the cent', () => {
-    const one = (amount: number, over: Partial<RefundFigures> = back([0, 0], [500, 95])) => wrongWith({ ...table(), refunds: [refund('cash', amount, TUE, over)] });
-    expect([594, 595, 596].map((amount) => one(amount))).toEqual([null, null, null]);
-    // 8.95 handed out, 5.95 of it named; and less than was named.
-    expect([one(895), one(593)]).toEqual(['refund-total', 'refund-total']);
-    // It says nothing, no money went, or it is only money: nothing to hold against each other.
-    expect([one(895, back([0, 0], [0, 0])), one(895, {}), one(895, { ...back([0, 0], [500, 95]), done: false })]).toEqual([null, null, null]);
-    expect(wrongWith({ ...table({ is: 'none', soldDay: null }), refunds: [refund('cash', 895, TUE, back([0, 0], [500, 95]))] })).toBeNull();
+  /** What a person is told of its refunds; and `held` where the day waits for them. */
+  const off = (family: Family, rules: Partial<FigureRules> = {}) => refundsOff(family, { cardsTax: 'used', rateOf: () => 19_000, ...rules }).map((one) => [one.why, one.off, ...(one.wrong ? ['held'] : [])]);
+  const DRINK = back([0, 0], [500, 95]);
+
+  it('holds a refund that hands out more than it names, where nobody can tell at which rate', () => {
+    const one = (amount: number, over: Partial<RefundFigures> = DRINK) => off({ ...table(), refunds: [refund('card', amount, TUE, over)] });
+    expect([594, 595, 596].map((amount) => one(amount))).toEqual([[], [], []]);
+    // 8.95 handed out, 5.95 of it named: 3.00 would stand at a rate that nobody named.
+    expect(one(895)).toEqual([['more', 300, 'held']]);
+    // Less goes at the rates that are named, and is said.
+    expect(one(395)).toEqual([['less', -200]]);
+    // It says nothing, or no money went: nothing to hold against each other.
+    expect([one(895, back([0, 0], [0, 0])), one(895, {}), one(895, { ...DRINK, done: false })]).toEqual([[], [], []]);
+    expect(off({ ...table({ is: 'none', soldDay: null }), refunds: [refund('card', 895, TUE, DRINK)] })).toEqual([]);
+    // One that came back again asks nobody anything.
+    const back895 = refund('card', 895, TUE, DRINK);
+    expect(off({ ...table(), refunds: [back895, refund('card', 895, THU, { turns: back895.key, moved: true })] })).toEqual([]);
+    // The check of the order is the order's own, whatever its refunds do.
+    const wrong = { ...table(), refunds: [refund('card', 895, TUE, DRINK)] };
+    expect([wrongWith(wrong), wrongWith(wrong, refundsOff(wrong, { cardsTax: 'used', rateOf: () => null }))]).toEqual([null, 'refund-total']);
+  });
+
+  it('at one rate it has only that one to go to, so it goes, and is said', () => {
+    const one = { order: order([drink(1000, 190)]), payments: [payment('card', 1190, MON)], refunds: [refund('card', 895, TUE, { back: [{ gross: 595, tax: 95 }] })] };
+    expect(off(one)).toEqual([['more', 300]]);
+    const books = ledger();
+    books.day(MON, [one]);
+    expect(said(books.day(TUE, [one]))).toEqual({ sales: { 'sales.1900': [-752, -143] }, money: { card: -895 }, both: -895 });
   });
 
   it('lets the tip go back with it, once', () => {
-    const tipped = { ...table(), payments: [payment('card', 3330, MON, { tip: 300 })] };
-    const [all, more] = [refund('card', 3630, TUE, back([2000, 140], [1000, 190])), refund('card', 895, TUE, back([0, 0], [500, 95]))];
-    expect(wrongWith({ ...tipped, refunds: [all] })).toBeNull();
-    expect(wrongWith({ ...tipped, refunds: [more] })).toBeNull();
-    expect(wrongWith({ ...tipped, refunds: [more, { ...more, key: 'again' }] })).toBe('refund-total');
-    expect(wrongWith({ ...tipped, refunds: [{ ...more, amount: 1000 }] })).toBe('refund-total');
+    const tipped = { ...table(), payments: [payment('card', 3630, MON, { tip: 300, amount: 3330 })] };
+    const [all, more] = [refund('card', 3630, TUE, back([2000, 140], [1000, 190])), refund('card', 895, TUE, DRINK)];
+    expect(off({ ...tipped, refunds: [all] })).toEqual([]);
+    expect(off({ ...tipped, refunds: [more] })).toEqual([]);
+    expect(off({ ...tipped, refunds: [more, { ...more, key: 'again' }] })).toEqual([['more', 300, 'held']]);
+    expect(off({ ...tipped, refunds: [{ ...more, amount: 1000 }] })).toEqual([['more', 105, 'held']]);
+    const books = ledger();
+    books.day(MON, [tipped]);
+    expect(said(books.day(TUE, [{ ...tipped, refunds: [more] }]))).toEqual({ sales: { 'sales.1900': [-500, -95], tips: [-300, 0] }, money: { card: -895 }, both: -895 });
   });
 
   it('adds up the refunds that pay out what one row says came back, which may be less', () => {
-    const paid = (...amounts: number[]) => wrongWith({ ...table(), refunds: amounts.map((amount) => refund('card', amount, TUE, { ...back([0, 0], [1000, 190]), backRow: '7' })) });
-    expect([paid(600), paid(600, 590), paid(600, 700), paid(1400)]).toEqual([null, null, 'refund-total', 'refund-total']);
+    const paid = (...amounts: number[]) => off({ ...table(), refunds: amounts.map((amount) => refund('card', amount, TUE, { ...back([0, 0], [1000, 190]), backRow: '7' })) });
+    expect([paid(600), paid(600, 590), paid(600, 700), paid(1400)]).toEqual([[], [], [['more', 110, 'held']], [['more', 210, 'held']]]);
+  });
+
+  it('knows a sum rounded to a coin, and a cent for each rate', () => {
+    // 11.88 or 11.92 named, 11.90 handed out in cash.
+    const cash = (net: number, line = 'cash', over: Partial<OrderFigures> = {}) => off({ order: order([food(2000, 140), drink(1002, 190)], over), payments: [payment('cash', 3332, MON)], refunds: [refund(line, 1190, TUE, back([0, 0], [net, 190]))] });
+    expect([cash(998), cash(1002), cash(1002, 'card'), cash(996, 'card')]).toEqual([[], [], [['less', -2]], [['more', 4, 'held']]]);
+    // The order's own rounding explains it too, however it goes back.
+    const rounded = { order: order([drink(1002, 190), plain('rounding', -2)]), payments: [payment('card', 1190, MON)] };
+    expect(off({ ...rounded, refunds: [refund('card', 1190, TUE, { back: [{ gross: 1192, tax: 190 }, null] })] })).toEqual([]);
+    // Whole crowns: up to half of one.
+    expect([cash(960), cash(960, 'cash', { cashOff: 50 })]).toEqual([[['more', 40, 'held']], []]);
+    const three = { order: order([drink(1000, 190), food(1000, 70), split('sales', 1000, 0, 0)]), payments: [payment('card', 3260, MON)] };
+    const each = { back: [{ gross: 332, tax: 53 }, { gross: 333, tax: 22 }, { gross: 333, tax: 0 }] };
+    expect([1000, 1001].map((amount) => off({ ...three, refunds: [refund('card', amount, TUE, each)] }))).toEqual([[], []]);
+    expect(off({ ...three, refunds: [refund('card', 1002, TUE, each)] })).toEqual([['more', 4, 'held']]);
+  });
+
+  it('puts what the row has no sum for to those parts, and says so', () => {
+    // Two at 11.90, a delivery of 4.90 and a gift card of 50.00; one of the two comes back with the delivery, or with the card.
+    const sale = (extra: OrderPart) => ({ order: order([drink(2000, 380), food(1000, 70), extra]), payments: [payment('card', 3450 + extra.net, MON)] });
+    const named = { back: [{ gross: 1190, tax: 190 }, { gross: 0, tax: 0 }, null] };
+    const delivery = { ...sale(plain('delivery', 490)), refunds: [refund('card', 1680, TUE, named)] };
+    const card = { ...sale(cards(5000)), refunds: [refund('card', 6190, TUE, named)] };
+    expect([off(delivery), off(card)]).toEqual([[['unnamed', 490]], [['unnamed', 5000]]]);
+    for (const [one, line, sum] of [[delivery, 'delivery', 490], [card, 'cards', 5000]] as const) {
+      const books = ledger();
+      books.day(MON, [one]);
+      expect(said(books.day(TUE, [one])).sales).toEqual({ 'sales.1900': [-1000, -190], [line]: [-sum, 0] });
+    }
+    // More than those had: held.
+    expect(off({ ...delivery, refunds: [refund('card', 1980, TUE, named)] })).toEqual([['more', 790, 'held']]);
+  });
+
+  it('takes one return that is paid out in two ways as one', () => {
+    const all = back([2000, 140], [1000, 190]);
+    const paid = (...sums: [string, number][]) => ({ ...table(), refunds: sums.map(([line, amount]) => refund(line, amount, TUE, all)) });
+    expect(off(paid(['cash', 2000], ['card', 1330]))).toEqual([]);
+    expect(off(paid(['cash', 2000], ['card', 1000]))).toEqual([['less', -330]]);
+    const books = ledger();
+    const both = paid(['cash', 2000], ['card', 1330]);
+    books.day(MON, [both]);
+    expect(said(books.day(TUE, [both]))).toEqual({ sales: { 'sales.700': [-2000, -140], 'sales.1900': [-1000, -190] }, money: { cash: -2000, card: -1330 }, both: -3330 });
+    // Each names its own share; and the same thing brought back twice is two returns.
+    expect(off({ ...table(), refunds: [refund('cash', 2140, TUE, back([2000, 140], [0, 0])), refund('card', 1190, TUE, back([0, 0], [1000, 190]))] })).toEqual([]);
+    expect(off({ ...table(), refunds: [refund('card', 595, TUE, DRINK), refund('card', 595, TUE, DRINK)] })).toEqual([]);
+  });
+
+  it('never holds a day for a refund of one before', () => {
+    const old = { ...table(), refunds: [refund('card', 895, TUE, DRINK)] };
+    const rules: FigureRules = { cardsTax: 'used', rateOf: () => 19_000 };
+    const booked: BookedFigures[] = [];
+    const day = (at: string, family: Family) => {
+      const done = bookDay([{ key: family.order.key, family, rules, booked: [...booked], own: [], noted: true, taxed: false }], [], { day: at, startDay: '2026-01-01', corrections: true, closed: false });
+      booked.push(...done.parts);
+      return [done.wrong.map((one) => one.check), done.parts.length > 0];
+    };
+    expect([day(MON, old), day(TUE, old), day(THU, { ...old, payments: [...old.payments, payment('card', 100, THU)] })]).toEqual([[[], true], [['refund-total'], true], [[], true]]);
+  });
+
+  it('is right for the till, for food ordered online and for bookings as they write it', () => {
+    // A till: up to three rates, the third empty, and a gift card that is loaded on the ticket. A discount shared out again puts a cent at another rate.
+    const till = { order: order([drink(1000, 190), food(2000, 140), split('sales', 0, 0, 0), cards(5000)]), payments: [payment('cash', 8330, MON)] };
+    const rates = (...three: [number, number][]) => ({ back: [...three.map(([net, tax]) => ({ gross: net + tax, tax })), null] });
+    expect(off({ ...till, refunds: [refund('cash', 595, TUE, rates([499, 95], [1, 0], [0, 0]))] })).toEqual([]);
+    expect(off({ ...till, refunds: [refund('cash', 3330, TUE, rates([1000, 190], [2000, 140], [0, 0]))] })).toEqual([]);
+    expect(off({ ...till, refunds: [refund('cash', 8330, TUE, rates([1000, 190], [2000, 140], [0, 0]))] })).toEqual([['unnamed', 5000]]);
+    // Online: one part with everything in it, given back by hand and online on one day.
+    const meal = { order: order([food(3028, 212)]), payments: [payment('online:stripe', 3240, MON)] };
+    const some = (gross: number, tax: number) => ({ back: [{ gross, tax }] });
+    expect(off({ ...meal, refunds: [refund('online:stripe', 1070, TUE, some(1070, 70)), refund('cash', 500, TUE, some(500, 33))] })).toEqual([]);
+    expect(off({ ...meal, refunds: [refund('online:stripe', 1000, TUE, some(1070, 70))] })).toEqual([['less', -70]]);
+    // Bookings: a pack with its tax inside, and a gift card sold with it, which the row has no sum for.
+    const pack = { order: order([cards(5000), inside('packs', 9000)]), payments: [payment('card', 14_000, MON)] };
+    const packs = { back: [null, { gross: 9000, tax: null }] };
+    expect([off({ ...pack, refunds: [refund('card', 9000, TUE, packs)] }), off({ ...pack, refunds: [refund('card', 14_000, TUE, packs)] })]).toEqual([[], [['unnamed', 5000]]]);
   });
 });
 

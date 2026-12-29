@@ -17,7 +17,7 @@ import { venueClock, venueDay, wallTimeToInstant } from '../../crud/venue-time.j
 import { bindWriteValue } from '../../crud/write-values.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
 import { movedBack, NOT_REAL, realMoney, type Moved } from '../moved.js';
-import { filledBy, type Family, type OrderPart, type PaymentFigures, type RefundFigures, type RowKind } from './figures.js';
+import { CASH_OFF, filledBy, type Family, type OrderPart, type PaymentFigures, type RefundFigures, type RowKind } from './figures.js';
 import type { AppPlace, TakingsEntry } from './places.js';
 
 /** The rows of money the payment service told of stand under this name: they are in no table of the app. */
@@ -567,6 +567,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
             triedIn: triedSum,
             paidLeftIn: leftIn,
             rest: rest === undefined || restAmount === 0 ? null : { amount: restAmount, line: moneyLine(restWay ?? 'cash', null, pay.online), day: whenOf(orders, rest.at, row, clock).day },
+            cashOff: cashOffOf(currency),
             ...(owedAgain && soldAt !== undefined ? { owedAgainBefore: soldAt } : {}),
           },
           payments: own,
@@ -687,6 +688,10 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
   };
 }
 export type Rows = ReturnType<typeof createRows>;
+
+/** Where the smallest coin is a large one, half of it, in whole units of the currency. */
+const COIN_HALVES: Readonly<Record<string, number>> = { CZK: 0.5, DKK: 0.25, HUF: 2, INR: 0.5, NOK: 0.5, SEK: 0.5 };
+const cashOffOf = (currency: string): number => (COIN_HALVES[currency] === undefined ? CASH_OFF : COIN_HALVES[currency] * 10 ** currencyScale(currency));
 
 /** The table a row of a send stands in. */
 export function tableNameOf(entry: TakingsEntry, row: RowKind): string {

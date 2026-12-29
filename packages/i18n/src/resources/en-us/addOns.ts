@@ -186,6 +186,11 @@ export default {
       "customerRemoved": "{orders}: the customer was removed in the app before this went to the books. It does not go by itself any more. Send it to the collective contact, or enter it in the books by hand and leave it out here.",
       "creditCustomerRemoved": "{orders}: the customer was removed in the app before this credit note went to the books. It does not go by itself any more. Send it without their name, for the invoice that is in the books already. Or enter it by hand and leave it out here."
     },
+    "refund": {
+      "unnamed": "{order}: {sum} of the refund is for parts that it names no sum for, such as a delivery or a gift card. It was booked to those.",
+      "more": "{order}: the refund handed out {sum} more than it says came back. It was booked with the parts of the order that were left.",
+      "less": "{order}: the refund handed out {sum} less than it says came back. The sum at each tax rate was lowered to match."
+    },
     "why": {
       "dayNotOver": "The day is not over yet. It goes to the books by itself after that.",
       "nextDay": "It goes to the books by itself with the next day.",

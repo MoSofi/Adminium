@@ -11,10 +11,10 @@ import type { OutsideSend } from '@adminium/meta';
 
 import { currencyScale } from '@adminium/manifest';
 
-import type { BooksCardsProof, BooksWhy, CardsNotSent } from './sources.js';
+import type { BooksCardsProof, BooksWhy, CardsNotSent, RefundNote } from './sources.js';
 import { isAsked } from './takings/standing.js';
 
-type Group = 'refused' | 'stuck' | 'check' | 'why' | 'leftOut' | 'line' | 'customer' | 'proof';
+type Group = 'refused' | 'stuck' | 'check' | 'why' | 'leftOut' | 'line' | 'customer' | 'proof' | 'refund';
 type Detail = Readonly<Record<string, unknown>>;
 
 const camel = (code: string): string => code.replace(/-([a-z0-9])/g, (_, next: string) => next.toUpperCase());
@@ -131,6 +131,9 @@ export function booksWords(i18n: I18nInstance) {
           return say('why', 'onItsWay');
       }
     },
+
+    /** A refund that handed out another sum than it says came back, and how it was booked. */
+    refundOff: (of: Pick<RefundNote, 'label' | 'currency' | 'total' | 'why'>): string => say('refund', of.why, { order: of.label, sum: money(Math.abs(of.total), of.currency) }),
 
     /** Why nothing goes at all, and the way out. `about`: the number of the document in the books that is the reason. */
     hold: (hold: string, company: string, about: string | null): string => say('notice', hold === 'away' && about !== null ? 'holdOther' : `hold${camel(`-${hold}`)}`, { company, number: about ?? '' }),

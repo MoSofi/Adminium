@@ -202,6 +202,8 @@ const entryReply = z.object({
   changed: z.object({ entry: z.object({ id: z.string(), number: z.string(), reason: z.string().nullable() }), before: changedSides, after: changedSides }).nullable(),
   /** Orders of this day of which not all money was ever entered: how much of each is in no entry. Whatever state it is in, as things are now. */
   unentered: z.array(row.extend({ label: z.string(), currency: z.string(), decimals: z.number(), total: z.number() })),
+  /** Orders with a refund here that handed out another sum than it says came back of each part, and which was booked all the same. `total`: how much more, or less. As things are now. */
+  refundsOff: z.array(row.extend({ label: z.string(), currency: z.string(), decimals: z.number(), total: z.number(), /** In words: which order, how much, and how it was booked. */ say: z.string() })),
   /** What happened, the oldest first. */
   events: z.array(z.object({ what: z.enum(['written-down', 'approved', 'asked', 'sent', 'looked-at', 'changed', 'seen', 'left-out']), at: z.number(), by: z.string().nullable() })),
   /** What would go right now. Null: nothing can be decided about it any more. */
@@ -604,10 +606,10 @@ export function booksRoutes({ desk, demo, attachDemo, wordsFor, whoReads }: Pick
 
     app.get('/books/entries/:id', { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ asDay: day.optional() }), response: { 200: entryReply } } }, async (request) => {
       await reader(request);
-      const { send, approvedBy, settledBy, now, rows, sides, changed, unentered, events, collective } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
+      const { send, approvedBy, settledBy, now, rows, sides, changed, unentered, refundsOff, events, collective } = await desk.entry(request.params.id, request.query.asDay).catch(asRefusal(request));
       const words = await wordsOf(request);
       const [one] = await shown(request, [send], words);
-      const entry = { entry: one!, approvedBy, settledBy, rows, sides: sides === null ? null : { of: sides.of, decimals: sides.decimals, ...named(sides, words) }, changed: changed === null ? null : { entry: changed.entry, before: { ...changed.before, ...named(changed.before, words) }, after: { ...changed.after, ...named(changed.after, words) } }, unentered: unentered.map((of) => ({ ...of, decimals: currencyScale(of.currency) })), events, ...(collective === true ? { collective } : {}) };
+      const entry = { entry: one!, approvedBy, settledBy, rows, sides: sides === null ? null : { of: sides.of, decimals: sides.decimals, ...named(sides, words) }, changed: changed === null ? null : { entry: changed.entry, before: { ...changed.before, ...named(changed.before, words) }, after: { ...changed.after, ...named(changed.after, words) } }, unentered: unentered.map((of) => ({ ...of, decimals: currencyScale(of.currency) })), refundsOff: refundsOff.map(({ why, ...of }) => ({ ...of, decimals: currencyScale(of.currency), say: words.refundOff({ why, ...of }) })), events, ...(collective === true ? { collective } : {}) };
       if (now === null) return { ...entry, now };
       if (now.ok) {
         const doc = now.document;

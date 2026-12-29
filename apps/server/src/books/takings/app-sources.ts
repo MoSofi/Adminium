@@ -266,6 +266,12 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       return found.filter(({ one }) => one.currency === day!.currency).map(({ entry, one, figures }) => ({ connectionId: place.connectionId, tableName: entry.orders.id, rowKey: one.key, label: one.family!.order.label, currency: one.currency, total: -leftOpen(figures) }));
     },
 
+    async refundsOff(channel, send) {
+      const place = send.kind === 'takings' ? await open(send.source.split('~')[0]!) : null;
+      if (place === null) return [];
+      return (await days.refundsNoted(channel, place, send, await answersOf(channel))).map(({ off, ...one }) => ({ ...one, total: off.off, why: off.why }));
+    },
+
     async cardsNotSent(channel) {
       const on = await rulesOn(channel);
       if (on.size === 0) return [];

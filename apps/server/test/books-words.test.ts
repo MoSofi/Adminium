@@ -59,6 +59,12 @@ describe.each(LOCALES)('the words of the books in %s', async (locale) => {
       good(words.stuck({ code: 'does-not-add-up', part: 'check', ref: check }, 'ADM-7'));
       expect(words.stuck({ code: 'does-not-add-up', part: 'check', ref: check }, 'ADM-7', [{ label: 'T-41' }, { label: 'T-42' }]), check).toMatch(/T-41.*T-42/);
     }
+    for (const why of ['unnamed', 'more', 'less'] as const) {
+      const said = words.refundOff({ why, label: 'T-41', currency: 'EUR', total: -490 });
+      good(said);
+      expect(said, why).toContain('T-41');
+      expect(said, why).toContain(new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(4.9));
+    }
     for (const ref of DOCUMENT_PROBLEMS) expect(words.stuck({ code: 'does-not-add-up', part: 'figures', ref }, 'ADM-7')).toContain('ADM-7');
     const many = words.stuck({ code: 'does-not-add-up', part: 'check', ref: 'day-sides' }, 'ADM-7', Array.from({ length: 9 }, (_, i) => ({ label: `T-${String(i)}` })));
     expect([many.includes('T-4'), many.includes('T-5'), many.includes('…')]).toEqual([true, false, true]);

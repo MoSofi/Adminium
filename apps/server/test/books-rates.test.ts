@@ -101,6 +101,21 @@ for (const [dialect, available] of LEGS) {
       expect(await booked(9)).toEqual({ 'sales.1900': [-500, -95], 'sales.700': [-280, -20], 'm.cash': -895 });
     });
 
+    it('lets a refund go whose rest is of a part it has no sum for, or was rounded to a coin, and says the first with the entry', async () => {
+      const order = await shop.put('tickets', { number: 'T8', status: 'paid', closed_at: '2026-03-11T12:00:00.000Z', net: '20.00', tax: '3.80', books_rate: '19', net_2: '20.00', tax_2: '1.40', rate_2: '7', cards_sold: '50.00', total: '95.20', paid: '95.20' });
+      const cash = await shop.put('till_payments', { order_id: order, method: 'cash', amount: '95.20', took: '95.20', paid_at: '2026-03-11T12:00:00.000Z' });
+      const first = { payment_id: cash, method: 'cash', net_1: '10.00', tax_1: '1.90', net_2: '0', tax_2: '0', made_at: '2026-03-12T09:00:00.000Z' };
+      await shop.put('till_refunds', { ...first, amount: '61.90' });
+      await shop.put('till_refunds', { ...first, net_1: '9.98', amount: '11.90', made_at: '2026-03-12T10:00:00.000Z' });
+      await shop.at('2026-03-13T03:10:00Z');
+      const send = (await shop.day('2026-03-12'))!;
+      expect(send.state).toBe('sent');
+      expect(await shop.booked(send)).toMatchObject({ cards: [-5000, 0] });
+      const res = await shop.s.send('owner', 'GET', `/api/v1/books/entries/${send.id}`);
+      expect((res.json() as { refundsOff: unknown[] }).refundsOff).toEqual([expect.objectContaining({ label: 'T8', currency: 'EUR', decimals: 2, total: 5000, say: expect.stringMatching(/^T8: .*50\.00/) })]);
+      expect(res.body).not.toContain('"why":"unnamed"');
+    });
+
     it('agrees with the app over the month', async () => {
       const res = await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/proof?from=2026-03-01&to=2026-03-31`);
       expect(res.statusCode, res.body).toBe(200);

@@ -186,6 +186,11 @@ export default {
       "customerRemoved": "{orders}: Der Kunde wurde in der App entfernt, bevor dies in die Buchhaltung ging. Von selbst geht es nicht mehr. Senden Sie es an den Sammelkontakt, oder tragen Sie es von Hand in die Buchhaltung ein und lassen Sie es hier aus.",
       "creditCustomerRemoved": "{orders}: Der Kunde wurde in der App entfernt, bevor diese Gutschrift in die Buchhaltung ging. Von selbst geht sie nicht mehr. Senden Sie sie ohne den Namen, zu der Rechnung, die schon in der Buchhaltung steht. Oder tragen Sie sie von Hand ein und lassen Sie sie hier aus."
     },
+    "refund": {
+      "unnamed": "{order}: {sum} der Erstattung gehören zu Teilen, für die sie keinen Betrag nennt, etwa eine Lieferung oder ein Gutschein. Sie wurden dort gebucht.",
+      "more": "{order}: Die Erstattung hat {sum} mehr ausgezahlt, als laut ihr zurückkam. Das wurde auf die übrigen Teile der Bestellung gebucht.",
+      "less": "{order}: Die Erstattung hat {sum} weniger ausgezahlt, als laut ihr zurückkam. Der Betrag je Steuersatz wurde entsprechend gesenkt."
+    },
     "why": {
       "dayNotOver": "Der Tag ist noch nicht vorbei. Danach geht es von selbst in die Buchhaltung.",
       "nextDay": "Es geht von selbst mit dem nächsten Tag in die Buchhaltung.",

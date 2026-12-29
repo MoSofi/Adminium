@@ -47,7 +47,12 @@ export interface OrderFigures {
    * sale. Left out where the app does not say so: then all that goes back takes its part of the sale with it.
    */
   owedAgainBefore?: number;
+  /** The most that rounding to a coin changes a sum handed out in cash. Left out: {@link CASH_OFF}. */
+  cashOff?: number;
 }
+
+/** Rounded to 5 or 10 of the smallest coins, as with the euro and most others. */
+export const CASH_OFF = 5;
 
 export interface PaymentFigures {
   key: string;
@@ -310,8 +315,84 @@ export function notEntered(family: Family, rules: FigureRules): Figures {
   return tidy(out);
 }
 
-/** Every event of one order. */
-export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
+/**
+ * A refund that names what came back of each part, and handed out another sum.
+ * `unnamed`: the rest is of parts it has no sum for, such as a delivery or a
+ * gift card, and is booked to those. `more`, `less`: nobody can tell why.
+ */
+export interface RefundOff {
+  /** The refunds: one, or all that pay out the same return. */
+  keys: readonly string[];
+  /** What was handed out, less what the parts come to. */
+  off: number;
+  why: 'unnamed' | 'more' | 'less';
+  /** It would stand at a tax rate that nobody named: not booked before a person looked. */
+  wrong: boolean;
+}
+
+/** One return, as the parts of its row name it, and what its refunds have paid out of it so far. */
+interface Named {
+  keys: string[];
+  /** It came back again: it is shared out by its names, and asks nobody anything. */
+  turned: boolean;
+  /** It stands on a row of its own, of which not all need be paid out, or not at once. */
+  linked: boolean;
+  gross: number;
+  went: number;
+  /** What is still to be paid out, by the order's own list of parts. */
+  left: number[];
+  /** What rounding explains: a cent for each part that is named, a cash sum's coin, and the order's own rounding. */
+  slack: number;
+  unnamed: number;
+  tips: number;
+  /** Put to parts by guessing. */
+  guessed: number;
+}
+
+/** The returns that refunds name part by part, by the key of each refund. */
+function namedOf(order: OrderFigures, backs: readonly Back[]): Map<string, Named> {
+  const out = new Map<string, Named>();
+  const rounding = order.parts.reduce((sum, one) => sum + (one.as === 'rounding' ? Math.abs(one.net) : 0), 0);
+  const turned = new Set(backs.flatMap((one) => (one.turns === null ? [] : [one.turns])));
+  const rows = new Map<string, { one: Back; left: number[]; gross: number }[]>();
+  for (const one of backs) {
+    if (one.row !== 'refund' || one.turns !== null || one.early || one.went <= 0) continue;
+    const left = (one.back ?? []).map((part) => Math.max(0, part?.gross ?? 0));
+    const gross = left.reduce((sum, part) => sum + part, 0);
+    if (gross === 0) continue;
+    // One return paid out in two ways: each of its refunds names all of it.
+    const name = turned.has(one.key) ? `turned ${one.key}` : one.backRow != null ? `row ${one.backRow}` : JSON.stringify(one.back);
+    rows.set(name, [...(rows.get(name) ?? []), { one, left, gross }]);
+  }
+  for (const [name, all] of rows) {
+    const linked = name.startsWith('row ');
+    const slackOf = (few: typeof all): number => few[0]!.left.filter((part) => part > 0).length + rounding + (few.some(({ one }) => one.line === 'cash') ? (order.cashOff ?? CASH_OFF) : 0);
+    const together = linked || (all.every(({ one, gross }) => one.went < gross) && all.reduce((sum, { one }) => sum + one.went, 0) <= all[0]!.gross + slackOf(all));
+    for (const few of together ? [all] : all.map((one) => [one])) {
+      const named: Named = { keys: few.map(({ one }) => one.key), turned: name.startsWith('turned '), linked, gross: few[0]!.gross, went: few.reduce((sum, { one }) => sum + one.went, 0), left: few[0]!.left, slack: slackOf(few), unnamed: 0, tips: 0, guessed: 0 };
+      for (const { one } of few) out.set(one.key, named);
+    }
+  }
+  return out;
+}
+
+/** The refunds of an order that handed out another sum than their parts come to, but for what rounding or a tip explains. */
+export function refundsOff(family: Family, rules: FigureRules): RefundOff[] {
+  const named = new Set<Named>();
+  eventsOf(family, rules, named);
+  const { order } = family;
+  // The rates of the parts that a refund could have named: at one alone, nobody has to guess it.
+  const rates = new Set(order.parts.flatMap((part, at) => (part.net + part.tax > 0 && family.refunds.some((one) => one.back?.[at] != null) ? [part.mode === 'split' ? part.rate : part.mode === 'none' ? 0 : lineOf(part)] : [])));
+  return [...named].flatMap((one): RefundOff[] => {
+    const off = one.went - one.gross - one.tips;
+    if (one.guessed > one.slack) return [{ keys: one.keys, off, why: 'more', wrong: rates.size > 1 }];
+    if (off > one.slack) return [{ keys: one.keys, off, why: one.unnamed > 0 && off - one.unnamed <= one.slack ? 'unnamed' : 'more', wrong: false }];
+    return off < -one.slack && !one.linked ? [{ keys: one.keys, off, why: 'less', wrong: false }] : [];
+  });
+}
+
+/** Every event of one order. `named`: filled with the returns its refunds name part by part. */
+export function eventsOf(family: Family, rules: FigureRules, named?: Set<Named>): FigureEvent[] {
   const { order, payments } = family;
   const out: FigureEvent[] = [];
   const rates: Record<string, number> = {};
@@ -389,21 +470,22 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   // A tip goes back last, and only where more goes back than the sale has left.
   const room = [...sale, ...(tipped > 0 ? [{ part: null, as: 'tips', line: 'tips', gross: tipped, tax: 0, rate: null }] : [])].map((one) => ({ ...one, left: one.gross, taxLeft: one.tax }));
   const gave = new Map<string, { gross: number[]; tax: number[] }>();
-  const giveBack = (amount: number, how: Pick<RefundFigures, 'tax' | 'only' | 'weights' | 'back'>, key: string): Figures => {
+  const returns = namedOf(order, backs);
+  const giveBack = (amount: number, how: Pick<RefundFigures, 'tax' | 'only' | 'weights' | 'back'>, key: string, its?: Named): Figures => {
     const cameBack = room.map((one) => (one.part === null ? null : (how.back?.[one.part] ?? null)));
-    const parted = cameBack.some((one) => one !== null && one.gross > 0);
+    const parted = its !== undefined;
     const weights = room.map((one, i) => (parted ? Math.max(0, cameBack[i]?.gross ?? 0) : one.as === 'rounding' || one.as === 'tips' ? 0 : how.weights !== null ? Math.max(0, how.weights[one.as] ?? 0) : how.only !== null ? (how.only.includes(one.as) ? one.gross : 0) : one.gross));
     // A refund says where it can never go: what fits nowhere stays open, and is seen.
     const rooms = room.map((one) => (how.only !== null && one.as !== 'rounding' && one.as !== 'tips' && !how.only.includes(one.as) ? 0 : Math.max(0, one.left)));
-    const gross = shareOut(amount, weights, rooms);
+    const gross = parted ? byName(amount, how, its, weights, rooms) : shareOut(amount, weights, rooms);
     const taxed = gross.reduce((sum, one, i) => sum + (room[i]!.rate === null ? 0 : one), 0);
     const figures: Figures = {};
     const tax = gross.map((one, i) => {
       const from = room[i]!;
       if (from.rate === null || one === 0) return 0;
       if (one === from.left) return from.taxLeft;
-      const its = cameBack[i];
-      if (parted && its != null && its.gross > 0 && its.tax !== null) return Math.min(Math.max(share(its.tax, one, its.gross), 0), from.taxLeft);
+      const came = cameBack[i];
+      if (parted && came != null && came.gross > 0 && came.tax !== null) return Math.min(Math.max(share(came.tax, one, came.gross), 0), from.taxLeft);
       const upTo = how.tax !== null ? share(how.tax, one, taxed) : share(from.tax, from.gross - from.left + one, from.gross) - (from.tax - from.taxLeft);
       return Math.min(Math.max(upTo, 0), from.taxLeft);
     });
@@ -416,6 +498,33 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
     return tidy(figures);
   };
 
+  /** Shares out what a refund handed out by what its row names. More than that is of the parts it has no sum for, then a tip; only then of any other. */
+  function byName(amount: number, how: Pick<RefundFigures, 'back'>, its: Named, weights: readonly number[], rooms: readonly number[]): number[] {
+    if (!its.turned) named?.add(its);
+    const left = room.map((one) => (one.part === null ? 0 : (its.left[one.part] ?? 0)));
+    const more = amount - left.reduce((sum, one) => sum + one, 0);
+    let gross: number[];
+    if (more <= its.slack) gross = shareOut(amount, more < amount ? left : weights, rooms);
+    else {
+      gross = left.map((one, i) => Math.min(one, rooms[i]!));
+      let rest = amount - gross.reduce((sum, one) => sum + one, 0);
+      const put = (most: readonly number[]): number => {
+        const mine = shareOut(Math.min(rest, most.reduce((sum, one) => sum + one, 0)), most, most);
+        const sum = mine.reduce((all, one) => all + one, 0);
+        gross = gross.map((one, i) => one + mine[i]!);
+        rest -= sum;
+        return sum;
+      };
+      its.unnamed += put(room.map((one, i) => (one.part !== null && one.as !== 'rounding' && how.back?.[one.part] == null ? rooms[i]! - gross[i]! : 0)));
+      its.tips += put(room.map((one, i) => (one.as === 'tips' ? rooms[i]! : 0)));
+      its.guessed += put(rooms.map((one, i) => one - gross[i]!));
+    }
+    room.forEach((one, i) => {
+      if (one.part !== null && its.left[one.part] !== undefined) its.left[one.part] = Math.max(0, its.left[one.part]! - gross[i]!);
+    });
+    return gross;
+  }
+
   const saleDay = order.is === 'sold' ? order.soldDay : null;
   const later = (day: string | null): Pick<FigureEvent, 'when' | 'day'> => (day === null || order.is !== 'sold' || saleDay === null ? { when: 'seen', day } : { when: 'own', day: day > saleDay ? day : saleDay });
   for (const one of backs) {
@@ -426,7 +535,7 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
     let figures: Figures = {};
     // The total stands, and it was to be paid once more: only money.
     if (one.early) figures = brings.get(`${one.row} ${one.key}`) ?? {};
-    else if (one.turns === null) figures = amount === 0 ? {} : giveBack(amount, one, one.row === 'payment' ? `payment:${one.key}` : one.key);
+    else if (one.turns === null) figures = amount === 0 ? {} : giveBack(amount, one, one.row === 'payment' ? `payment:${one.key}` : one.key, one.row === 'refund' ? returns.get(one.key) : undefined);
     else {
       const turned = gave.get(one.turns);
       turned?.gross.forEach((gross, i) => {
@@ -503,41 +612,13 @@ export function openSplit(order: OrderFigures, open: number, rules: FigureRules,
   return tidy(out);
 }
 
-/**
- * Whether a refund names other sums, part by part, than it handed out. More may
- * be a tip that went back too, which no part names. Less is right only where
- * the sums stand on a row of their own: not all of it need be paid out, or not
- * at once. One that names nothing is split like its order.
- */
-function backDiffers(family: Family): boolean {
-  const { order, payments } = family;
-  if (order.is === 'none') return false;
-  const rows = new Map<string, { went: number; named: number; own: boolean }>();
-  for (const one of backsOf(family)) {
-    const named = (one.back ?? []).reduce((sum, part) => sum + (part?.gross ?? 0), 0);
-    if (one.turns !== null || one.early || one.went === 0 || named <= 0) continue;
-    const own = one.backRow == null;
-    const key = own ? `refund ${one.key}` : `row ${one.backRow!}`;
-    rows.set(key, { went: (rows.get(key)?.went ?? 0) + one.went, named, own });
-  }
-  let tips = Math.max(0, order.tipNow ?? payments.reduce((sum, one) => sum + (one.minus || one.undone ? 0 : one.tip), 0));
-  for (const { went, named, own } of rows.values()) {
-    const more = went - named;
-    if (more < -1 && own) return true;
-    if (more <= 1) continue;
-    tips -= more;
-    if (tips < -1) return true;
-  }
-  return false;
-}
-
 export type Differs = 'order-total' | 'order-paid' | 'refund-total';
 
-/** Checks 1 to 3: whether an order's own rows say the same thing twice. Null: they do. */
-export function wrongWith(family: Family): Differs | null {
+/** Checks 1 to 3: whether an order's own rows say the same thing twice. Null: they do. `off`: its refunds that count here. */
+export function wrongWith(family: Family, off: readonly RefundOff[] = []): Differs | null {
   const { order, payments, refunds } = family;
   if (order.is === 'sold' && Math.abs(over(order)) > 1) return 'order-total';
-  if (backDiffers(family)) return 'refund-total';
+  if (off.some((one) => one.wrong)) return 'refund-total';
   if (order.paid === null) return null;
   let paid = 0;
   for (const one of payments) paid += one.minus ? -one.amount : one.amount - (order.paidLeftIn ? 0 : one.less);

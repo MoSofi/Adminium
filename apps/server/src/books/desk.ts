@@ -799,11 +799,12 @@ export function createBooksDesk(deps: BooksDeskDeps) {
               ? { ok: false as const, why: 'stuck' as const, seen: seen.seen, about: drafted.about, code: drafted.code as string, part: drafted.part ?? null, ref: drafted.ref ?? null, rows: (drafted.rows ?? []) as readonly NamedRow[] }
               : { ok: false as const, why: drafted.why, seen: null };
       const shown = drafted !== null && (drafted.ok ? drafted.never === undefined : drafted.why === 'stuck') ? ((drafted as { shown?: unknown }).shown as AppSides | undefined) : undefined;
-      const [written, labels, matches, unentered, left] = await Promise.all([
+      const [written, labels, matches, unentered, refunds, left] = await Promise.all([
         shown === undefined ? sources.sides?.(channel, send).catch(() => null) : null,
         sources.labels?.(send, parts).catch(() => undefined),
         store.matches(channel.id),
         sources.unentered?.(channel, send).catch(() => undefined),
+        sources.refundsOff?.(channel, send).catch(() => undefined),
         sources.before?.(channel, send).catch(() => null),
       ]);
       const by = new Map(matches.map((one) => [one.line, one]));
@@ -835,7 +836,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       add('changed', send.driftAt);
       add('seen', send.driftSeenAt, send.driftSeenBy);
       if (send.state === 'left-out' && send.settledBy !== null) add('left-out', send.updatedAt, people.settledBy);
-      return { send, rows, sides, changed, unentered: unentered ?? [], events: events.sort((a, b) => a.at - b.at), ...people, now: rightNow, ...(namesNobody(send, drafted) ? { collective: true as const } : {}) };
+      return { send, rows, sides, changed, unentered: unentered ?? [], refundsOff: refunds ?? [], events: events.sort((a, b) => a.at - b.at), ...people, now: rightNow, ...(namesNobody(send, drafted) ? { collective: true as const } : {}) };
     },
 
     /** Yes, to what was seen. `asDay`: on that day instead, for an entry whose month is closed. Null: on its own again. */

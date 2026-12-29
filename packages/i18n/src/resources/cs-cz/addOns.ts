@@ -186,6 +186,11 @@ export default {
       "customerRemoved": "{orders}: zákazník byl v aplikaci odstraněn dřív, než to šlo do účetnictví. Samo to už nepůjde. Odešlete to na souhrnný kontakt, nebo to zapište do účetnictví ručně a tady to vynechte.",
       "creditCustomerRemoved": "{orders}: zákazník byl v aplikaci odstraněn dřív, než tento dobropis šel do účetnictví. Sám už nepůjde. Odešlete ho bez jména k faktuře, která už v účetnictví je. Nebo ho zapište ručně a tady ho vynechte."
     },
+    "refund": {
+      "unnamed": "{order}: {sum} z vrácených peněz patří k částem, u kterých vrácení neuvádí žádnou částku, například k doručení nebo dárkové kartě. Zaúčtovalo se to k nim.",
+      "more": "{order}: vráceno bylo o {sum} více, než kolik je u vrácení uvedeno. Rozdíl se zaúčtoval ke zbývajícím částem objednávky.",
+      "less": "{order}: vráceno bylo o {sum} méně, než kolik je u vrácení uvedeno. Částka u každé sazby daně se podle toho snížila."
+    },
     "why": {
       "dayNotOver": "Den ještě neskončil. Potom to do účetnictví odejde samo.",
       "nextDay": "Do účetnictví to odejde samo s dalším dnem.",

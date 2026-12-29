@@ -186,6 +186,11 @@ export default {
       "customerRemoved": "{orders} : le client a été supprimé dans l’application avant l’envoi à la comptabilité. Rien ne part plus tout seul. Envoyez l’écriture au contact collectif, ou saisissez-la à la main dans la comptabilité et écartez-la ici.",
       "creditCustomerRemoved": "{orders} : le client a été supprimé dans l’application avant l’envoi de cet avoir à la comptabilité. Il ne part plus tout seul. Envoyez-le sans le nom, pour la facture qui est déjà dans la comptabilité. Ou saisissez-le à la main et écartez-le ici."
     },
+    "refund": {
+      "unnamed": "{order} : {sum} du remboursement concernent des éléments pour lesquels il n’indique aucun montant, comme une livraison ou une carte cadeau. La somme y a été comptabilisée.",
+      "more": "{order} : le remboursement a versé {sum} de plus que ce qu’il indique comme retourné. La différence a été comptabilisée sur le reste de la commande.",
+      "less": "{order} : le remboursement a versé {sum} de moins que ce qu’il indique comme retourné. Le montant de chaque taux de taxe a été réduit en conséquence."
+    },
     "why": {
       "dayNotOver": "La journée n’est pas terminée. Cela partira ensuite tout seul vers la comptabilité.",
       "nextDay": "Cela partira tout seul vers la comptabilité avec la prochaine journée.",

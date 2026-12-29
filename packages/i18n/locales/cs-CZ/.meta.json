@@ -459,6 +459,18 @@
     "status": "mt",
     "srcHash": "4f5ba0199f97"
   },
+  "addOns.books.refund.less": {
+    "status": "mt",
+    "srcHash": "a9203881eb26"
+  },
+  "addOns.books.refund.more": {
+    "status": "mt",
+    "srcHash": "a5af481f3a9a"
+  },
+  "addOns.books.refund.unnamed": {
+    "status": "mt",
+    "srcHash": "eb6228076f03"
+  },
   "addOns.books.refused.badDay": {
     "status": "mt",
     "srcHash": "3946069ef664"

@@ -176,6 +176,11 @@
       "customerRemoved": "{orders}: kunden blev fjernet i appen, før dette gik til regnskabet. Det går ikke længere af sig selv. Send det til samlekontakten, eller indtast det i regnskabet i hånden og udelad det her.",
       "creditCustomerRemoved": "{orders}: kunden blev fjernet i appen, før denne kreditnota gik til regnskabet. Den går ikke længere af sig selv. Send den uden navnet, til den faktura, der allerede står i regnskabet. Eller indtast den i hånden og udelad den her."
     },
+    "refund": {
+      "unnamed": "{order}: {sum} af refusionen hører til dele, som den ikke nævner et beløb for, f.eks. en levering eller et gavekort. Beløbet blev bogført der.",
+      "more": "{order}: Refusionen udbetalte {sum} mere, end den siger kom retur. Det blev bogført på resten af ordren.",
+      "less": "{order}: Refusionen udbetalte {sum} mindre, end den siger kom retur. Beløbet for hver momssats blev sat tilsvarende ned."
+    },
     "why": {
       "dayNotOver": "Dagen er ikke slut endnu. Derefter går det af sig selv til regnskabet.",
       "nextDay": "Det går af sig selv til regnskabet med den næste dag.",

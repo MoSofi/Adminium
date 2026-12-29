@@ -17,7 +17,7 @@
  *
  * Pure.
  */
-import { eventsOf, leftOpen, minus, openSplit, plus, tidy, wrongWith, type Differs, type Family, type FigureEvent, type FigureRules, type Figures, type RowKind } from './figures.js';
+import { eventsOf, leftOpen, minus, openSplit, plus, refundsOff, tidy, wrongWith, type Differs, type Family, type FigureEvent, type FigureRules, type Figures, type RowKind } from './figures.js';
 
 /** What was booked of a row before, in another send. */
 export interface BookedFigures {
@@ -220,7 +220,9 @@ export function bookDay(families: readonly FamilyState[], counted: readonly Coun
     const parts = bookFamily(state, rules, taken);
     if (parts.length === 0) continue;
     out.parts.push(...parts);
-    const check = state.family === null ? null : wrongWith(state.family);
+    // Only what a refund of this very day does: one from before is in the books, and says nothing of a payment that came since.
+    const back = new Set(parts.filter((one) => one.row === 'refund').map((one) => one.key));
+    const check = state.family === null ? null : wrongWith(state.family, back.size === 0 ? [] : refundsOff(state.family, state.rules).filter((one) => one.keys.some((key) => back.has(key))));
     if (check !== null) out.wrong.push({ key: state.key, label: state.family!.order.label, check });
   }
   for (const state of counted) out.parts.push(...bookCounted(state, rules));
