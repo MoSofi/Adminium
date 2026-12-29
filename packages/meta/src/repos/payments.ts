@@ -293,6 +293,10 @@ export interface AttemptProblem {
 
 /** The problem of a charge sent to a card reader whose answer never came: the card may have been charged, so a person looks. */
 export const READER_NO_ANSWER = 'READER_NO_ANSWER';
+/** A charge on its way to a card reader, or on it, that nobody wants any more (`giveUp`): it comes off as soon as it can. */
+export const READER_GIVEN_UP = 'READER_GIVEN_UP';
+/** How long a charge left to a person is still asked about, where its reference is known. */
+export const READER_LATE_MS = 30 * DAY_MS;
 
 /**
  * Money given back that no refund here says: `checked`, a mark a person ticked off as paid another way; `service`, a
@@ -677,14 +681,19 @@ export function paymentAttemptsRepo(meta: MetaDb) {
       if (to === 'succeeded') {
         const current = await db.selectFrom('adminium_payment_attempts').selectAll().where('id', '=', id).executeTakeFirst();
         if (current === undefined || !(from as readonly string[]).includes(current.state)) return false;
-        // The answer nobody waited for any more came after all: nothing is left to look at.
-        if (current.problemCode === READER_NO_ANSWER && patch.problem === undefined) Object.assign(set, { problem: null, problemCode: null, flaggedAt: null });
+        // The answer nobody waited for any more came after all: nothing is left to look at. Unless somebody has looked
+        // already and may have written the payment down by hand: the mark stays, and the record job leaves it to a person.
+        const looked = current.problemCode === READER_NO_ANSWER && checkHolds(current);
+        if ((current.problemCode === READER_NO_ANSWER || current.problemCode === READER_GIVEN_UP) && !looked && patch.problem === undefined) {
+          Object.assign(set, { problem: null, problemCode: null, flaggedAt: null });
+        }
         if (current.openKey === null) {
           const attempt = decodeAttempt(current);
           try {
             return affected((await run({ ...set, openKey: openKeyOf(attempt.payable, attempt.mode) })).numUpdatedRows) === 1;
           } catch (error) {
             if (!isDuplicateKeyError(error)) throw error;
+            if (looked) return affected((await run(set)).numUpdatedRows) === 1;
             const problem: AttemptProblem = { code: 'TWO_AT_ONCE', message: 'Another payment for the same record was on its way when this one arrived.' };
             return affected((await run({ ...set, flaggedAt: at, problem: packJson(problem), problemCode: problem.code })).numUpdatedRows) === 1;
           }
@@ -846,46 +855,87 @@ export function paymentAttemptsRepo(meta: MetaDb) {
     },
 
     /**
-     * Leaves a charge whose send to a card reader was never answered to a person: closed and marked, with the reader and
-     * the record free again. False where an answer came meanwhile, or another server left it first.
+     * Leaves a charge on a card reader that nobody can say the end of to a person: closed and marked, with the reader and
+     * the record free again. `ref`: the reference it had when that was judged. False where an answer came meanwhile, or
+     * another server left it first.
      */
-    async leaveUnanswered(id: string, message: string, at: number = Date.now()): Promise<boolean> {
+    async leaveUnanswered(id: string, ref: string | null, message: string, at: number = Date.now()): Promise<boolean> {
       const problem: AttemptProblem = { code: READER_NO_ANSWER, message };
       const res = await db
         .updateTable('adminium_payment_attempts')
         .set({ state: 'failed', openKey: null, readerBusyKey: null, problem: packJson(problem), problemCode: problem.code, flaggedAt: at, updatedAt: at })
         .where('id', '=', id)
-        .where('state', '=', 'creating')
-        .where('providerRef', 'is', null)
+        .where('state', 'in', ['creating', 'open', 'processing'])
+        .where((eb) => (ref === null ? eb('providerRef', 'is', null) : eb('providerRef', '=', ref)))
         .where('channel', '=', 'reader')
         .executeTakeFirst();
       return affected(res.numUpdatedRows) === 1;
     },
 
+    /** Notes on a charge that is on its way to a card reader, or on it, that nobody wants it any more: `message` says why. */
+    async giveUp(id: string, message: string): Promise<void> {
+      await db
+        .updateTable('adminium_payment_attempts')
+        .set({ problem: packJson({ code: READER_GIVEN_UP, message } satisfies AttemptProblem), problemCode: READER_GIVEN_UP })
+        .where('id', '=', id)
+        .where('state', 'in', ['creating', 'open', 'processing'])
+        .where('channel', '=', 'reader')
+        .execute();
+    },
+
+    /** The charge of a record that was left to a person and that nobody has marked as checked yet: the card may have been charged. */
+    async unansweredOn(payable: PayableRef, mode: 'test' | 'live'): Promise<PaymentAttempt | null> {
+      if (payable.connectionId === null || payable.tableName === null) return null;
+      const rows = await db
+        .selectFrom('adminium_payment_attempts')
+        .selectAll()
+        .where('connectionId', '=', payable.connectionId)
+        .where('tableName', '=', payable.tableName)
+        .where('rowKey', '=', payable.rowKey)
+        .where('mode', '=', mode)
+        .where('state', '=', 'failed')
+        .where('problemCode', '=', READER_NO_ANSWER)
+        .where((eb) => uncheckedNow(eb))
+        .execute();
+      // Exact: a MySQL meta store matches text without regard to case.
+      const row = rows.find((one) => one.rowKey === payable.rowKey && one.tableName === payable.tableName);
+      return row === undefined ? null : decodeAttempt(row);
+    },
+
     /**
-     * The answer came after a person was told that none had: its reference is kept, and the reader is held for it again
-     * while the amount may be on it. `beside`: another charge holds the reader by now. Null: it is not such a charge
-     * (any more).
+     * The answer to a send came after its charge was closed without a reference: the reference is kept, and the charge
+     * is a person's until it is read. False: it is not such a charge.
      */
-    async answeredLate(id: string, providerRef: string, at: number = Date.now()): Promise<'held' | 'beside' | null> {
-      const run = async (hold: boolean): Promise<boolean> =>
-        affected(
-          (
-            await db
-              .updateTable('adminium_payment_attempts')
-              .set((eb) => ({ providerRef, updatedAt: at, ...(hold ? { readerBusyKey: eb.ref('readerId') } : {}) }))
-              .where('id', '=', id)
-              .where('state', '=', 'failed')
-              .where('problemCode', '=', READER_NO_ANSWER)
-              .executeTakeFirst()
-          ).numUpdatedRows,
-        ) === 1;
+    async answeredLate(id: string, providerRef: string, at: number = Date.now()): Promise<boolean> {
+      const closed = () => db.updateTable('adminium_payment_attempts').where('id', '=', id).where('state', '=', 'failed').where('channel', '=', 'reader').where('providerRef', 'is', null);
+      const left = await closed().set({ providerRef, updatedAt: at }).where('problemCode', '=', READER_NO_ANSWER).executeTakeFirst();
+      if (affected(left.numUpdatedRows) === 1) return true;
+      // Closed as refused, by another send of the same charge: this one reached the reader all the same.
+      const problem: AttemptProblem = { code: READER_NO_ANSWER, message: 'The card reader was sent this amount after all. The card may have been charged.' };
+      const refused = await closed().set({ providerRef, problem: packJson(problem), problemCode: problem.code, flaggedAt: at, updatedAt: at }).executeTakeFirst();
+      return affected(refused.numUpdatedRows) === 1;
+    },
+
+    /** Holds the reader for a charge that was left to a person, while its amount is taken off. False: another charge has the reader, or it is no such charge. */
+    async holdReader(id: string, at: number = Date.now()): Promise<boolean> {
       try {
-        return (await run(true)) ? 'held' : null;
+        const res = await db
+          .updateTable('adminium_payment_attempts')
+          .set((eb) => ({ readerBusyKey: eb.ref('readerId'), updatedAt: at }))
+          .where('id', '=', id)
+          .where('state', '=', 'failed')
+          .where('problemCode', '=', READER_NO_ANSWER)
+          .executeTakeFirst();
+        return affected(res.numUpdatedRows) === 1;
       } catch (error) {
         if (!isDuplicateKeyError(error)) throw error;
-        return (await run(false)) ? 'beside' : null;
+        return false;
       }
+    },
+
+    /** Lets the reader go again, whatever became of the amount (`holdReader`). */
+    async letReaderGo(id: string): Promise<void> {
+      await db.updateTable('adminium_payment_attempts').set({ readerBusyKey: null }).where('id', '=', id).where('state', '=', 'failed').execute();
     },
 
     /** It turned out that nothing was taken: `problem` says why, the mark goes, and so does its hold on the reader. */
@@ -900,13 +950,20 @@ export function paymentAttemptsRepo(meta: MetaDb) {
       return affected(res.numUpdatedRows) === 1;
     },
 
-    /** Charges that hold a card reader (one each at most), not touched since `before`, or, by a clock set back since, after `ahead`. */
+    /**
+     * Charges that hold a card reader (one each at most), not touched since `before`, or, by a clock set back since, after
+     * `ahead`; and the ones left to a person that can still be asked about.
+     */
     async holdingReaders(before: number, ahead: number): Promise<PaymentAttempt[]> {
       const rows = await db
         .selectFrom('adminium_payment_attempts')
         .selectAll()
-        .where('readerBusyKey', 'is not', null)
-        .where((eb) => eb.or([eb('updatedAt', '<', before), eb('updatedAt', '>', ahead)]))
+        .where((eb) =>
+          eb.or([
+            eb.and([eb('readerBusyKey', 'is not', null), eb.or([eb('updatedAt', '<', before), eb('updatedAt', '>', ahead)])]),
+            eb.and([eb('state', '=', 'failed'), eb('problemCode', '=', READER_NO_ANSWER), eb('providerRef', 'is not', null), eb('flaggedAt', '>', before - READER_LATE_MS)]),
+          ]),
+        )
         .execute();
       return rows.map(decodeAttempt);
     },

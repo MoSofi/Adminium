@@ -23,6 +23,7 @@ import {
   paymentMethodsRepo,
   paymentReadersRepo,
   paymentSettingsRepo,
+  READER_GIVEN_UP,
   READER_NO_ANSWER,
   REFUND_NO_ANSWER,
   REFUND_NOT_SENT,
@@ -996,30 +997,47 @@ for (const dialect of TEST_DIALECTS) {
         const one = (await on('u1'))!;
         // A page's attempt is none of its business.
         const page = (await attempts.create(attempt({ ...INVOICE, rowKey: 'u0' }), T0))!;
-        expect(await attempts.leaveUnanswered(page.id, 'x', T0 + 1)).toBe(false);
+        expect(await attempts.leaveUnanswered(page.id, null, 'x', T0 + 1)).toBe(false);
         expect((await attempts.holdingReaders(T0 + 1, T0 + 9)).map((row) => row.id)).toContain(one.id);
         expect((await attempts.holdingReaders(T0, T0 + 9)).map((row) => row.id)).not.toContain(one.id);
         expect((await attempts.holdingReaders(T0 - 9, T0 - 1)).map((row) => row.id)).toContain(one.id);
-        const both = await Promise.all([attempts.leaveUnanswered(one.id, 'No answer.', T0 + 1), attempts.leaveUnanswered(one.id, 'No answer.', T0 + 1)]);
+        const both = await Promise.all([attempts.leaveUnanswered(one.id, null, 'No answer.', T0 + 1), attempts.leaveUnanswered(one.id, null, 'No answer.', T0 + 1)]);
         expect(both.filter(Boolean)).toHaveLength(1);
         expect(await attempts.byId(one.id)).toMatchObject({ state: 'failed', openKey: null, flaggedAt: T0 + 1, problem: { code: READER_NO_ANSWER } });
         expect((await attempts.needingLook()).map((row) => row.id)).toContain(one.id);
+        // The record takes no other charge on a reader until somebody has looked; another record does, and a test one is apart.
+        expect((await attempts.unansweredOn({ ...INVOICE, rowKey: 'u1' }, 'live'))?.id).toBe(one.id);
+        expect([await attempts.unansweredOn({ ...INVOICE, rowKey: 'U1' }, 'live'), await attempts.unansweredOn({ ...INVOICE, rowKey: 'u1' }, 'test')]).toEqual([null, null]);
         // The reader is free, and another charge takes it: the late answer waits beside it.
         const two = (await on('u2'))!;
-        expect(await attempts.answeredLate(one.id, 'ch_u1', T0 + 2)).toBe('beside');
+        expect(await attempts.answeredLate(one.id, 'ch_u1', T0 + 2)).toBe(true);
+        expect(await attempts.holdReader(one.id, T0 + 2)).toBe(false);
+        expect((await attempts.holdingReaders(T0, T0 + 9)).map((row) => row.id)).toContain(one.id);
         await attempts.move(two.id, 'failed', {}, T0 + 3);
-        expect(await attempts.answeredLate(two.id, 'ch_u2', T0 + 3)).toBeNull();
-        expect(await attempts.answeredLate(one.id, 'ch_u1', T0 + 4)).toBe('held');
+        expect(await attempts.holdReader(two.id, T0 + 3)).toBe(false);
+        expect(await attempts.holdReader(one.id, T0 + 4)).toBe(true);
         expect(await on('u3')).toBeNull();
-        // Somebody looked meanwhile and found nothing; the card was charged all the same.
-        expect(await attempts.check(one.id, 'usr_1', 'Nothing there.', T0 + 5)).toBe(true);
+        await attempts.letReaderGo(one.id);
+        // Answered after another send of it was refused: a person's until it is read.
+        expect(await attempts.answeredLate(two.id, 'ch_u2', T0 + 4)).toBe(true);
+        expect(await attempts.byId(two.id)).toMatchObject({ providerRef: 'ch_u2', flaggedAt: T0 + 4, problem: { code: READER_NO_ANSWER } });
+        // Somebody looked meanwhile; the card was charged all the same. The mark stays: it may be written down by hand.
+        expect(await attempts.check(one.id, 'usr_1', 'Recorded by hand.', T0 + 5)).toBe(true);
+        expect(await attempts.unansweredOn({ ...INVOICE, rowKey: 'u1' }, 'live')).toBeNull();
         expect(await attempts.move(one.id, 'succeeded', { takenAmount: '120.00', takenCurrency: 'EUR' }, T0 + 6)).toBe(true);
-        expect(await attempts.byId(one.id)).toMatchObject({ state: 'succeeded', providerRef: 'ch_u1', problem: null, flaggedAt: null, check: null });
-        expect((await attempts.needingLook()).map((row) => row.id)).not.toContain(one.id);
-        // Nothing taken after all: the mark goes, and the reader with it.
+        expect(await attempts.byId(one.id)).toMatchObject({ state: 'succeeded', providerRef: 'ch_u1', problem: { code: READER_NO_ANSWER }, check: { by: 'usr_1' } });
+        // Nobody had looked: the mark goes.
+        expect(await attempts.move(two.id, 'succeeded', { takenAmount: '120.00', takenCurrency: 'EUR' }, T0 + 6)).toBe(true);
+        expect(await attempts.byId(two.id)).toMatchObject({ state: 'succeeded', problem: null, flaggedAt: null });
+        expect((await attempts.needingLook()).map((row) => row.id)).not.toContain(two.id);
+        // Nothing taken after all: the mark goes, and the reader with it. One on the reader is left by its reference.
         const three = (await on('u3'))!;
-        await attempts.leaveUnanswered(three.id, 'No answer.', T0 + 7);
-        await attempts.answeredLate(three.id, 'ch_u3', T0 + 8);
+        await attempts.move(three.id, 'open', { providerRef: 'ch_u3' }, T0 + 7);
+        await attempts.giveUp(three.id, 'Cancelled.');
+        expect(await attempts.byId(three.id)).toMatchObject({ state: 'open', updatedAt: T0 + 7, flaggedAt: null, problem: { code: READER_GIVEN_UP } });
+        expect(await attempts.leaveUnanswered(three.id, null, 'No answer.', T0 + 7)).toBe(false);
+        expect(await attempts.leaveUnanswered(three.id, 'ch_u3', 'No answer.', T0 + 7)).toBe(true);
+        expect(await attempts.holdReader(three.id, T0 + 8)).toBe(true);
         expect(await attempts.nothingTaken(three.id, { code: 'CANCELLED', message: 'Taken off.' }, T0 + 9)).toBe(true);
         expect(await attempts.nothingTaken(three.id, { code: 'CANCELLED', message: 'Taken off.' }, T0 + 9)).toBe(false);
         expect(await attempts.byId(three.id)).toMatchObject({ state: 'failed', flaggedAt: null, problem: { code: 'CANCELLED' } });

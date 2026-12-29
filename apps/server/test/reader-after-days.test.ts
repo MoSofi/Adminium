@@ -4,8 +4,11 @@
  * (`reader-charges.ts`). It goes by the rule of a lost refund (`refund-again.ts`): a payment service forgets a send's key
  * after a day, and the same key would then put the amount on the reader a second time. After 20 hours it is never sent
  * again: a person is told, and the reader is free. And money taken on a reader goes back by the same rule.
+ *
+ * What the cashier cancelled, or what is paid another way, never waits on the reader for the next customer; a record whose
+ * card may have been charged takes no second charge on a reader before somebody has looked.
  */
-import type { CardTerminal, ReaderChargeInput, ReaderChargeState, RefundInput, RefundState } from '@adminium/add-on-contracts';
+import type { CardTerminal, ProviderError, ReaderChargeInput, ReaderChargeState, RefundInput, RefundState } from '@adminium/add-on-contracts';
 import { jobsRepo, keptPaymentsRepo, payableProfilesRepo, paymentAttemptsRepo, paymentReadersRepo, refundsRepo, rolesRepo, usersRepo, type PayableRef } from '@adminium/meta';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -44,7 +47,10 @@ function service(world: World) {
   const charges: Charge[] = [];
   const keys: string[] = [];
   const refunds: { at: number; key: string; state: RefundState }[] = [];
-  let next: 'answers' | 'loses' | 'refuses' = 'answers';
+  /** `drops`: the request never reaches the service; `loses`: its answer does not come back. */
+  let next: 'answers' | 'loses' | 'drops' | 'refuses' | ProviderError = 'answers';
+  /** The reader is gone: off the network for good, or its charges are not known to the service any more. */
+  let gone: 'offline' | 'NOT_FOUND' | null = null;
   let away = false;
   let gate: Promise<void> | null = null;
   const silence = { ok: false, code: 'UNAVAILABLE', providerMessage: 'Timed out.', retryable: true } as const;
@@ -70,6 +76,8 @@ function service(world: World) {
       keys.push(input.idempotencyKey);
       const how = next;
       next = 'answers';
+      if (how === 'drops') return silence;
+      if (typeof how === 'object') return how;
       if (how === 'refuses') return { ok: false, code: 'CREDENTIALS_REFUSED', providerMessage: 'The key was taken back.', retryable: false };
       let charge = charges.find((one) => one.input.idempotencyKey === input.idempotencyKey && truth() - one.at < DAY);
       if (charge !== undefined && charge.input.tipping !== input.tipping) return { ok: false, code: 'INVALID_REQUEST', providerMessage: 'This key was used with other parameters.', retryable: false };
@@ -83,10 +91,13 @@ function service(world: World) {
       return say(charge);
     },
     async readerStatus(ref: string) {
-      return away ? silence : say(of(ref));
+      if (away) return silence;
+      if (gone === 'NOT_FOUND') return { ok: false, code: 'NOT_FOUND', providerMessage: 'No such charge.', retryable: false };
+      return gone === 'offline' && of(ref).status === 'on_reader' ? { ...say(of(ref)), status: 'offline' } : say(of(ref));
     },
     async cancelOnReader(ref: string) {
       if (away) return silence;
+      if (gone !== null) return { ok: false, code: gone === 'offline' ? 'READER_OFFLINE' : gone, providerMessage: 'Not there.', retryable: gone === 'offline' };
       const charge = of(ref);
       if (charge.status === 'on_reader') {
         // As a real one: whatever is on that reader now comes off.
@@ -114,6 +125,9 @@ function service(world: World) {
     refunds,
     then: (how: typeof next) => (next = how),
     off: (is: boolean) => (away = is),
+    lose: (how: typeof gone) => (gone = how),
+    /** The server that waits for an answer is stopped: it never hears it. */
+    stop: () => (gate = null),
     /** The answers to a send are held up until the returned function is called. */
     hold: () => {
       let open = () => {};
@@ -174,34 +188,47 @@ describe.each(LEGS)('a charge on a card reader whose answer was lost, looked at 
     const attempts = paymentAttemptsRepo(h.meta);
     let deposits = 0;
     /** Somebody puts 40 on the reader. */
-    const charge = async (tipping = false) => {
+    const charge = async (tipping = false, amount: string | null = null) => {
       deposits += 1;
       const deposit = await w.create('deposits', { label: `DEP-${String(nr)}-${String(deposits)}`, amount: '40.00', currency: 'EUR' });
       const ref: PayableRef = { kind: 'profile', connectionId: h.connectionId, tableName: depositsId, rowKey: String(deposit['id']) };
-      const started = await startReaderCharge(deps, { ref, readerId: reader.id, tipping, by: null });
+      const started = await startReaderCharge(deps, { ref, readerId: reader.id, amount, tipping, by: null });
       if (!started.ok) throw new Error(started.message);
       return { ...started.attempt, ref };
     };
     const now = async (id: string) => (await attempts.byId(id))!;
-    const waiting = async (id: string) => {
+    const queued = async (id: string) => {
       const rows = await h.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', PAYMENTS_READER_POLL_JOB).where('status', '=', 'pending').execute();
-      return rows.map((row) => ({ id: row.id, runAt: Number(row.runAt), payload: (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as { attemptId: string; tick: number; tipping?: boolean } })).filter((job) => job.payload.attemptId === id);
+      return rows.map((row) => ({ id: row.id, runAt: Number(row.runAt), payload: (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as { attemptId: string; tick: number; tipping?: boolean; since?: number } })).filter((job) => job.payload.attemptId === id);
+    };
+    /** The looks that wait for a charge. The one from before the first send steps back while there is another. */
+    const waiting = async (id: string) => {
+      const all = await queued(id);
+      return all.filter((job) => job.payload.tick !== 0 || all.length === 1);
     };
     /** The queue runs what is due for a charge, each job holding its key while it runs, as the worker does. */
     const work = async (id: string): Promise<number> => {
       let ran = 0;
-      for (const job of await waiting(id)) {
+      const looks = (await waiting(id)).map((job) => job.id);
+      for (const job of await queued(id)) {
         if (job.runAt > world.now) continue;
         await h.meta.db.updateTable('adminium_jobs').set({ status: 'running' }).where('id', '=', job.id).execute();
-        await pollReaderCharge(deps, job.payload.attemptId, job.payload.tick, job.payload.tipping);
+        await pollReaderCharge(deps, job.payload.attemptId, job.payload.tick, job.payload.tipping, job.payload.since);
         await h.meta.db.updateTable('adminium_jobs').set({ status: 'succeeded', dedupeKey: null }).where('id', '=', job.id).execute();
-        ran += 1;
+        if (looks.includes(job.id)) ran += 1;
       }
       return ran;
     };
+    /** The queue loses every look of a charge. */
+    const drop = async (id: string) => {
+      for (const job of await queued(id)) await h.meta.db.deleteFrom('adminium_jobs').where('id', '=', job.id).execute();
+    };
+    /** Somebody writes a payment of the record down by hand. */
+    const byHand = async (ref: PayableRef, amount: string) =>
+      keptPaymentsRepo(h.meta).insert({ payable: ref, number: null, amount, currency: 'EUR', method: 'card', methodNote: null, provider: null, mode: 'live', attemptId: null, approvalCode: null, cardLast4: null, note: null, paidOn: world.now, recordedBy: 'Mara', recordedByUser: null } as never, world.now);
     const flag = async (id: string) => attemptFlag(await now(id), world.now);
     const record = (id: string) => recordAttempt({ meta: h.meta, sources }, id);
-    return { world, fake, deps, reader, log, attempts, charge, now, waiting, work, flag, record, uninstall: () => (installed = false), install: () => (installed = true) };
+    return { world, fake, deps, reader, log, attempts, charge, now, waiting, work, drop, byHand, flag, record, uninstall: () => (installed = false), install: () => (installed = true) };
   }
 
   /** The same with a charge that got no answer, and the server off for `off`. */
@@ -256,9 +283,216 @@ describe.each(LEGS)('a charge on a card reader whose answer was lost, looked at 
     const watch = () => runPaymentWatch({ meta: h.meta, sources: one.deps.sources, serviceKeys: async () => [], now: () => one.world.now });
     expect((await watch()).looks).toBeGreaterThanOrEqual(1);
     expect((await watch()).looks).toBe(0);
-    // The same reader and the same record take the next one.
-    const next = await startReaderCharge(one.deps, { ref: one.attempt.ref, readerId: one.reader.id, tipping: false, by: null });
-    expect(next).toMatchObject({ ok: true, attempt: { state: 'open' } });
+    // The reader takes the next record at once. This one takes no other charge, nor a part of it, before somebody has looked.
+    const again = (amount: string | null) => startReaderCharge(one.deps, { ref: one.attempt.ref, readerId: one.reader.id, amount, tipping: false, by: null });
+    expect(await again(null)).toMatchObject({ ok: false, reason: 'unanswered', message: expect.stringContaining('may have been charged') });
+    expect(await again('5.00')).toMatchObject({ ok: false, reason: 'unanswered' });
+    const other = await one.charge();
+    expect(other.state).toBe('open');
+    expect((await cancelReaderCharge(one.deps, other.id))?.state).toBe('cancelled');
+    expect(await one.attempts.check(one.attempt.id, null, 'Not charged.', one.world.now)).toBe(true);
+    expect(await again('5.00')).toMatchObject({ ok: true, attempt: { state: 'open' } });
+  });
+
+  it.runIf(available).each([10 * MINUTE, 19 * HOUR])('takes a cancelled amount off at once when the service is back after %s ms, whether it had reached the reader or not', async (off) => {
+    for (const how of ['loses', 'drops'] as const) {
+      const one = await counter();
+      one.fake.then(how);
+      const attempt = await one.charge(true);
+      // No reference yet: the cancel is kept.
+      expect((await cancelReaderCharge(one.deps, attempt.id))?.state).toBe('creating');
+      await one.byHand(attempt.ref, '40.00');
+      one.world.now += off;
+      expect(await one.work(attempt.id)).toBe(1);
+      expect([(await one.now(attempt.id)).state, one.fake.charges.map((charge) => charge.status)]).toEqual(['cancelled', ['cancelled']]);
+      expect([await one.flag(attempt.id), chargeView(await one.now(attempt.id)).state]).toEqual([null, 'cancelled']);
+      expect((await one.charge()).state).toBe('open');
+    }
+  });
+
+  it.runIf(available)('records a card that was charged before the cancel, and goes on taking the amount off where the cancel is not answered', async () => {
+    const taken = await lost(HOUR);
+    await cancelReaderCharge(taken.deps, taken.attempt.id);
+    taken.fake.charges[0]!.status = 'succeeded';
+    await taken.work(taken.attempt.id);
+    expect(await taken.record(taken.attempt.id)).toMatchObject({ state: 'recorded' });
+    expect(await taken.now(taken.attempt.id)).toMatchObject({ problem: null, flaggedAt: null });
+
+    const one = await lost(HOUR);
+    await cancelReaderCharge(one.deps, one.attempt.id);
+    // The send is answered, and the reader is off the network when the amount is to come off.
+    one.fake.lose('offline');
+    await one.work(one.attempt.id);
+    expect((await one.now(one.attempt.id)).state).toBe('open');
+    one.fake.lose(null);
+    one.world.now += MINUTE;
+    await one.work(one.attempt.id);
+    expect([(await one.now(one.attempt.id)).state, one.fake.charges[0]!.status]).toEqual(['cancelled', 'cancelled']);
+  });
+
+  it.runIf(available)('takes an amount off that was cancelled while its first send was on its way', async () => {
+    const one = await counter();
+    const open = one.fake.hold();
+    const started = one.charge();
+    await vi.waitFor(() => expect(one.fake.charges.length).toBe(1));
+    const id = one.fake.charges[0]!.input.attemptId;
+    expect((await cancelReaderCharge(one.deps, id))?.state).toBe('creating');
+    open();
+    expect((await started).state).toBe('cancelled');
+    expect(one.fake.charges[0]!.status).toBe('cancelled');
+  });
+
+  it.runIf(available)('reads what is due before a second send: a record paid another way, whole or in part, is asked nothing more', async () => {
+    for (const paid of ['40.00', '10.00']) {
+      const one = await lost(HOUR);
+      await one.byHand(one.attempt.ref, paid);
+      await one.work(one.attempt.id);
+      expect([(await one.now(one.attempt.id)).state, one.fake.charges.map((charge) => charge.status)]).toEqual(['cancelled', ['cancelled']]);
+    }
+    // A part that is still due goes on.
+    const part = await counter();
+    part.fake.then('loses');
+    const attempt = await part.charge(false, '15.00');
+    await part.byHand(attempt.ref, '10.00');
+    part.world.now += HOUR;
+    await part.work(attempt.id);
+    expect([(await part.now(attempt.id)).state, part.fake.charges[0]!.status]).toEqual(['open', 'on_reader']);
+  });
+
+  it.runIf(available).each([true, false])('finds a charge whose server stopped during the first send, and how it was sent (tip %s)', async (tipping) => {
+    const one = await counter();
+    one.fake.hold();
+    void one.charge(tipping);
+    await vi.waitFor(() => expect(one.fake.charges.length).toBe(1));
+    one.fake.stop();
+    const id = one.fake.charges[0]!.input.attemptId;
+    one.fake.charges[0]!.status = 'succeeded';
+    expect(await one.waiting(id)).toMatchObject([{ payload: { tick: 0, tipping } }]);
+    one.world.now += 5 * MINUTE;
+    // The watch queues nothing beside it.
+    await pickUpReaderCharges(one.deps);
+    expect(await one.work(id)).toBe(1);
+    expect(await one.record(id)).toMatchObject({ state: 'recorded' });
+    expect([one.fake.charges.length, await one.flag(id)]).toEqual([1, null]);
+  });
+
+  it.runIf(available)('keeps one chain of looks: the one from before the first send steps back', async () => {
+    const one = await counter();
+    const attempt = await one.charge();
+    one.world.now += 2 * MINUTE;
+    await one.work(attempt.id);
+    const rows = await one.waiting(attempt.id);
+    expect(rows.map((job) => job.payload.tick)).toEqual([2]);
+  });
+
+  it.runIf(available).each(['CURRENCY_UNSUPPORTED', 'AMOUNT_UNREPRESENTABLE', 'MODE_MISMATCH', 'NOT_SUPPORTED'] as const)('ends a charge whose first send is refused for good (%s), and frees the reader', async (code) => {
+    const one = await counter();
+    one.fake.then({ ok: false, code, providerMessage: 'Not this one.', retryable: false });
+    const attempt = await one.charge();
+    expect(attempt).toMatchObject({ state: 'failed', problem: { code }, flaggedAt: null });
+    expect([chargeView(attempt).state, chargeView(attempt).message]).toEqual(['failed', 'Not this one.']);
+    expect((await one.charge()).state).toBe('open');
+  });
+
+  it.runIf(available)('takes an answer nobody could read, or one to come later, for a silence', async () => {
+    for (const [code, retryable] of [['UNAVAILABLE', false], ['RATE_LIMITED', true]] as const) {
+      const one = await counter();
+      one.fake.then({ ok: false, code, providerMessage: 'Hm.', retryable });
+      expect((await one.charge()).state).toBe('creating');
+    }
+  });
+
+  it.runIf(available).each(['offline', 'NOT_FOUND'] as const)('asks a reader that never comes back (%s) less and less often, and leaves the charge to a person after a day', async (how) => {
+    const one = await counter();
+    const attempt = await one.charge();
+    one.fake.lose(how);
+    const start = one.world.now;
+    let looks = 0;
+    while (one.world.now < start + 10 * MINUTE) {
+      const [next] = await one.waiting(attempt.id);
+      one.world.now = Math.max(one.world.now, next!.runAt);
+      looks += await one.work(attempt.id);
+    }
+    expect(looks).toBeLessThan(80);
+    one.world.now = start + 23 * HOUR;
+    await one.work(attempt.id);
+    expect((await one.now(attempt.id)).state).toBe('open');
+    one.world.now = start + 25 * HOUR;
+    await one.work(attempt.id);
+    expect(await one.flag(attempt.id)).toMatchObject(LEFT);
+    expect(chargeView(await one.now(attempt.id)).state).toBe('unanswered');
+    // The reader (or the one put in its place) is free, and stays so while the charge is still asked about.
+    one.world.now += HOUR;
+    await one.work(attempt.id);
+    expect((await one.waiting(attempt.id)).length).toBe(1);
+    const next = await one.charge();
+    expect(next.state).toBe('open');
+    one.fake.lose(null);
+    expect((await cancelReaderCharge(one.deps, next.id))?.state).toBe('cancelled');
+    // It is back with the amount still on it: that comes off, and nothing was taken.
+    one.fake.charges[0]!.status = 'on_reader';
+    one.world.now += 3 * HOUR;
+    await one.work(attempt.id);
+    expect([one.fake.charges[0]!.status, await one.flag(attempt.id), (await one.now(attempt.id)).problem?.code]).toEqual(['cancelled', null, 'CANCELLED']);
+  });
+
+  it.runIf(available)('counts from the service’s time where this server’s clock was hours ahead at the first send', async () => {
+    const one = await counter({ dated: true, ahead: -10 * HOUR });
+    one.fake.then('loses');
+    const attempt = await one.charge();
+    // Put right since, and 25 hours gone: by the wrong clock it would be 15.
+    one.world.now += 15 * HOUR;
+    one.world.ahead = 0;
+    forgetClockReadings();
+    await one.work(attempt.id);
+    expect([one.fake.charges.length, await one.flag(attempt.id)]).toMatchObject([1, LEFT]);
+  });
+
+  it.runIf(available)('leaves a late answer to a person where somebody has looked: the payment may be written down by hand', async () => {
+    const one = await counter();
+    one.fake.then('loses');
+    const attempt = await one.charge(false, '15.00');
+    one.world.now += 20 * HOUR - MINUTE;
+    const open = one.fake.hold();
+    const first = pollReaderCharge(one.deps, attempt.id, 1);
+    await vi.waitFor(() => expect(one.fake.keys.length).toBe(2));
+    one.world.now += 2 * HOUR;
+    await pollReaderCharge(one.deps, attempt.id, 6);
+    // Found at the service, written down and marked.
+    one.fake.charges[0]!.status = 'succeeded';
+    await one.byHand(attempt.ref, '15.00');
+    expect(await one.attempts.check(attempt.id, null, 'Charged. Recorded by hand.', one.world.now)).toBe(true);
+    open();
+    expect(await first).toBe('succeeded');
+    expect(await one.record(attempt.id)).toMatchObject({ state: 'record_refused', problem: { code: 'CHECKED_BEFORE' } });
+    expect(Number(await keptPaymentsRepo(h.meta).paid(attempt.ref, 'EUR'))).toBe(15);
+    expect(await one.flag(attempt.id)).toMatchObject({ code: 'paid-not-recorded', reason: 'CHECKED_BEFORE' });
+    expect((await one.attempts.needingLook({ provider: PROVIDER })).map((row) => row.id)).toContain(attempt.id);
+  });
+
+  it.runIf(available)('keeps the reference of a send that is answered after another one was refused', async () => {
+    const one = await counter();
+    const open = one.fake.hold();
+    const started = one.charge();
+    await vi.waitFor(() => expect(one.fake.charges.length).toBe(1));
+    const id = one.fake.charges[0]!.input.attemptId;
+    one.fake.then({ ok: false, code: 'READER_BUSY', providerMessage: 'Busy.', retryable: true });
+    expect(await pollReaderCharge(one.deps, id, 1)).toBe('failed');
+    one.fake.charges[0]!.status = 'succeeded';
+    open();
+    expect((await started).state).toBe('succeeded');
+    expect([await one.record(id), await one.flag(id)]).toMatchObject([{ state: 'recorded' }, null]);
+  });
+
+  it.runIf(available)('queues one look where two servers, or two cancels, come at once', async () => {
+    const one = await lost(HOUR);
+    for (const both of [() => pickUpReaderCharges(one.deps), () => cancelReaderCharge(one.deps, one.attempt.id)]) {
+      for (let round = 0; round < 4; round += 1) {
+        await one.drop(one.attempt.id);
+        await Promise.all([both(), both()]);
+        expect((await one.waiting(one.attempt.id)).length).toBe(1);
+      }
+    }
   });
 
   it.runIf(available)('is left to a person also while its service is away or its add-on is not loaded, and waits until then', async () => {
@@ -370,6 +604,10 @@ describe.each(LEGS)('a charge on a card reader whose answer was lost, looked at 
     expect((await one.now(next.id)).state).toBe('open');
     expect(await one.flag(one.attempt.id)).toMatchObject(LEFT);
     one.fake.charges[0]!.status = 'succeeded';
+    // Its look is lost: the watch finds it, though it holds no reader.
+    await one.drop(one.attempt.id);
+    await pickUpReaderCharges(one.deps);
+    expect((await one.waiting(one.attempt.id)).length).toBe(1);
     one.world.now += 2 * MINUTE;
     await one.work(one.attempt.id);
     expect(await one.record(one.attempt.id)).toMatchObject({ state: 'recorded' });

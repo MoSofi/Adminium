@@ -171,6 +171,11 @@ describe.each(LEGS)('the card reader routes — %s', (dialect, available) => {
     await h.meta.db.updateTable('adminium_payment_attempts').set({ state: 'failed', problemCode: 'READER_NO_ANSWER', problem: JSON.stringify({ code: 'READER_NO_ANSWER', message: 'The payment service never answered.' }) } as never).where('id', '=', attemptId).execute();
     const unanswered = await as(cashier, 'GET', `/payments/terminal/charges/${attemptId}`);
     expect([unanswered.statusCode, unanswered.json().data]).toMatchObject([200, { state: 'unanswered', message: 'The payment service never answered.' }]);
+    // No other charge of that ticket goes to a reader, nor of a part of it. The reason is one the released till knows.
+    for (const amount of [null, '2.00']) {
+      const held = await as(cashier, 'POST', '/payments/terminal/charge', { connectionId: h.connectionId, table: ticketsId, recordId: '1', readerId: reader.id, amount });
+      expect([held.statusCode, held.json().error]).toMatchObject([409, { message: expect.stringContaining('may have been charged'), details: { reason: 'reader-busy', unanswered: true } }]);
+    }
 
     expect((await as(owner, 'DELETE', `/payments/readers/${reader.id}`)).statusCode).toBe(204);
     expect((await as(owner, 'GET', '/payments/readers')).json().data.readers).toEqual([]);

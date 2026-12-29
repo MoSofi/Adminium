@@ -202,16 +202,11 @@ export function jobsRepo(meta: MetaDb) {
       return row === undefined ? null : mapJob(row);
     },
 
-    /** Whether a job whose `dedupeKey` begins with `prefix` has not finished yet: a chain of jobs that number their keys. */
-    async anyActiveOf(prefix: string): Promise<boolean> {
-      const row = await db
-        .selectFrom('adminium_jobs')
-        .select('id')
-        .where('dedupeKey', 'like', `${prefix}%`)
-        .where('status', 'in', ['pending', 'running'])
-        .limit(1)
-        .executeTakeFirst();
-      return row !== undefined;
+    /** Whether a job whose `dedupeKey` begins with `prefix` has not finished yet, the one of the key `but` apart: a chain of jobs that number their keys. */
+    async anyActiveOf(prefix: string, but?: string): Promise<boolean> {
+      let query = db.selectFrom('adminium_jobs').select('id').where('dedupeKey', 'like', `${prefix}%`).where('status', 'in', ['pending', 'running']);
+      if (but !== undefined) query = query.where('dedupeKey', '<>', but);
+      return (await query.limit(1).executeTakeFirst()) !== undefined;
     },
 
     /**

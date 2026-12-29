@@ -166,6 +166,8 @@ export function paymentTerminalRoutes(deps: TerminalRoutesDeps): FastifyPluginAs
         const started = await startReaderCharge(chargeDeps, { ref: { kind, connectionId: body.connectionId, tableName: tableId, rowKey }, readerId: body.readerId, amount: body.amount ?? null, tipping: body.tipping === true, by });
         if (!started.ok) {
           if (started.reason === 'reader-busy') throw new ConflictError(started.message, 'CONFLICT', { reason: started.reason });
+          // Under the reason every till knows: at any other, one that does not read `unanswered` offers the cashier a standalone terminal.
+          if (started.reason === 'unanswered') throw new ConflictError(started.message, 'CONFLICT', { reason: 'reader-busy', unanswered: true });
           throw new ValidationFailedError(started.message, { reason: started.reason });
         }
         await app.rbac.audit(request, { category: 'payments', action: 'payments.terminal.charge', changes: { after: { attemptId: started.attempt.id, readerId: body.readerId, amount: started.attempt.amount, currency: started.attempt.currency } } });

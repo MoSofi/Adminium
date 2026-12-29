@@ -36,7 +36,7 @@
  */
 import { addAmounts, compareAmounts, decimalToMinor, sameAmount } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { isDuplicateKeyError, keptPaymentsRepo, paymentAttemptsRepo, type AttemptProblem, type MetaDb, type PayableRef, type PaymentAttempt } from '@adminium/meta';
+import { isDuplicateKeyError, keptPaymentsRepo, paymentAttemptsRepo, READER_NO_ANSWER, type AttemptProblem, type MetaDb, type PayableRef, type PaymentAttempt } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
@@ -181,6 +181,11 @@ export async function recordAttempt(deps: RecordDeps, attemptId: string): Promis
   } else {
     const kept = await keptPaymentsRepo(deps.meta).byAttempt(attempt.id);
     if (kept !== null) return finish(`kept:${kept.id}`, true);
+  }
+
+  // A charge on a card reader somebody had already looked at when its answer came: it may be written down by hand.
+  if (attempt.problem?.code === READER_NO_ANSWER) {
+    return refuse({ code: 'CHECKED_BEFORE', message: 'The answer came after somebody had marked this charge as checked. It may be recorded by hand already.' });
   }
 
   // 3. Check what was taken against what is due now.
