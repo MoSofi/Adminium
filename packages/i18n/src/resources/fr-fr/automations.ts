@@ -517,6 +517,7 @@ export default {
   "shipped": {
     "addOns": "De vos modules",
     "apps": "De vos applications",
+    "partOff": "Cette partie est désactivée : ses règles ne s’exécutent pas.",
     "edited": "Modifiée par vous",
     "copy": "Modifier une copie",
     "readOnly": "Cette règle est fournie avec {name}. Activez-la ou désactivez-la ici ; pour changer ce qu'elle fait, modifiez une copie."

@@ -517,6 +517,7 @@ export default {
   "shipped": {
     "addOns": "Fra dine tilføjelser",
     "apps": "Fra dine apps",
+    "partOff": "Denne del er slået fra, så dens regler kører ikke.",
     "edited": "Ændret af dig",
     "copy": "Rediger en kopi",
     "readOnly": "Denne regel fulgte med {name}. Slå den til eller fra her; rediger en kopi for at ændre, hvad den gør."

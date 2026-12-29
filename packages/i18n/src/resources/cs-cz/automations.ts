@@ -517,6 +517,7 @@ export default {
   "shipped": {
     "addOns": "Z vašich doplňků",
     "apps": "Z vašich aplikací",
+    "partOff": "Tato část je vypnutá, takže se její pravidla nespouštějí.",
     "edited": "Změněno vámi",
     "copy": "Upravit kopii",
     "readOnly": "Toto pravidlo přišlo s {name}. Zde jej zapnete nebo vypnete; chcete-li změnit, co dělá, upravte kopii."

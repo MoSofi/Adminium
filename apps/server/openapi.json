@@ -50497,6 +50497,39 @@
                                   },
                                   "edited": {
                                     "type": "boolean"
+                                  },
+                                  "part": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "order": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "on": {
+                                            "type": "boolean"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "name",
+                                          "order",
+                                          "on"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -50504,7 +50537,8 @@
                                   "name",
                                   "kind",
                                   "templateKey",
-                                  "edited"
+                                  "edited",
+                                  "part"
                                 ],
                                 "additionalProperties": false
                               },
@@ -63459,6 +63493,39 @@
                             },
                             "edited": {
                               "type": "boolean"
+                            },
+                            "part": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "order": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "on": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "order",
+                                    "on"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -63466,7 +63533,8 @@
                             "name",
                             "kind",
                             "templateKey",
-                            "edited"
+                            "edited",
+                            "part"
                           ],
                           "additionalProperties": false
                         },
@@ -70968,6 +71036,39 @@
                             },
                             "edited": {
                               "type": "boolean"
+                            },
+                            "part": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "order": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "on": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "order",
+                                    "on"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -70975,7 +71076,8 @@
                             "name",
                             "kind",
                             "templateKey",
-                            "edited"
+                            "edited",
+                            "part"
                           ],
                           "additionalProperties": false
                         },
@@ -83922,6 +84024,39 @@
                             },
                             "edited": {
                               "type": "boolean"
+                            },
+                            "part": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "order": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "on": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "order",
+                                    "on"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -83929,7 +84064,8 @@
                             "name",
                             "kind",
                             "templateKey",
-                            "edited"
+                            "edited",
+                            "part"
                           ],
                           "additionalProperties": false
                         },
@@ -90692,6 +90828,39 @@
                             },
                             "edited": {
                               "type": "boolean"
+                            },
+                            "part": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "order": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "on": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "order",
+                                    "on"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -90699,7 +90868,8 @@
                             "name",
                             "kind",
                             "templateKey",
-                            "edited"
+                            "edited",
+                            "part"
                           ],
                           "additionalProperties": false
                         },

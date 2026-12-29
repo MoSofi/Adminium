@@ -517,6 +517,7 @@ export default {
   "shipped": {
     "addOns": "來自您的附加元件",
     "apps": "來自您的應用程式",
+    "partOff": "此部分已關閉，因此其規則不會執行。",
     "edited": "已由您變更",
     "copy": "編輯副本",
     "readOnly": "此規則隨 {name} 提供。可在此開啟或關閉；若要變更其行為，請編輯副本。"

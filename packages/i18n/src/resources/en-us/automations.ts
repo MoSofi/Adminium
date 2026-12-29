@@ -517,6 +517,7 @@ export default {
   "shipped": {
     "addOns": "From your add-ons",
     "apps": "From your apps",
+    "partOff": "This part is switched off, so its rules do not run.",
     "edited": "Changed by you",
     "copy": "Edit a copy",
     "readOnly": "This rule came with {name}. Switch it on or off here; to change what it does, edit a copy."
