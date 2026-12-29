@@ -58,7 +58,7 @@ async function server(code: string) {
     return { manifest, version };
   };
   const said: string[] = [];
-  const out = { state: null as AddOnRuntimeState | null, builds: 0, said, installed: [await add('kit', '1.0.0', code)] as InstalledAddOn[], during: null as (() => Promise<void> | void) | null, put: [] as string[] };
+  const out = { state: null as AddOnRuntimeState | null, builds: 0, said, installed: [await add('kit', '1.0.0', code)] as InstalledAddOn[], during: null as (() => Promise<void> | void) | null, put: [] as string[], heard: [] as (readonly string[])[] };
   const log = { info: (_fields: unknown, message: string) => void said.push(message), warn: (_fields: unknown, message: string) => void said.push(message) };
   const again = createLoadAgain({ load: (late) => builds.again(late), log, waits: [20, 40] });
   const builds = createAddOnBuilds({
@@ -76,20 +76,24 @@ async function server(code: string) {
       out.state = state;
       out.put.push(versionOf('kit') ?? 'none');
     },
-    heard: (late) => again.heard(late),
+    heard: (late) => {
+      out.heard.push(late);
+      again.heard(late);
+    },
   });
   const versionOf = (key: string): string | undefined => deciderFor(out.state, key, 'rows')?.version;
   return { out, again, builds, build: () => builds.all(), add, versionOf };
 }
 
+const realRun = vm.Script.prototype.runInContext;
+
 /** Every script is stopped by the clock, as on a computer that gives this process no time; until it is let go. */
 function starve(): () => void {
   let busy = true;
-  const real = vm.Script.prototype.runInContext;
-  vi.spyOn(vm.Script.prototype, 'runInContext').mockImplementation(function (this: vm.Script, ...args: Parameters<typeof real>) {
+  vi.spyOn(vm.Script.prototype, 'runInContext').mockImplementation(function (this: vm.Script, ...args: Parameters<typeof realRun>) {
     // As the clock stops it.
     if (busy) throw Object.assign(new Error('Script execution timed out after 160ms'), { code: 'ERR_SCRIPT_EXECUTION_TIMEOUT' });
-    return real.apply(this, args) as unknown;
+    return realRun.apply(this, args) as unknown;
   });
   // It computed all it may, so each build is one try.
   let computed = 0;
@@ -230,6 +234,19 @@ describe('an add-on that is loaded again while a person changes what is installe
     calm();
     await builds.again(['kit']);
     expect([versionOf('kit'), deciderFor(out.state, 'other', 'rows') === loaded, out.state!.problems, out.state!.slots === before.slots, out.state!.providers === before.providers]).toEqual(['1.0.0', true, [], true, true]);
+  });
+
+  it('one that a build found late while another’s try waited for its turn is waited for too', async () => {
+    const { out, builds, add, versionOf } = await late();
+    const calm = starve();
+    out.installed = [...out.installed, await add('other', '1.0.0', GOOD)];
+    await builds.all();
+    expect([...out.heard.at(-1)!].sort()).toEqual(['kit', 'other']);
+    calm();
+    await builds.again(['kit']);
+    expect([versionOf('kit'), out.heard.at(-1), out.state!.problems.map((one) => one.addOnKey)]).toEqual(['1.0.0', ['other'], ['other']]);
+    await builds.again(['other']);
+    expect([versionOf('kit'), versionOf('other'), out.heard.at(-1)]).toEqual(['1.0.0', '1.0.0', []]);
   });
 
   it('a build that fails does not keep the next one from its turn', async () => {

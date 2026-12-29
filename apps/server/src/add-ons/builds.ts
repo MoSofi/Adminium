@@ -88,9 +88,11 @@ export function createAddOnBuilds(deps: {
     }
     const decides = (problem: LoadProblem): boolean => late.has(problem.addOnKey) && problem.contract !== undefined && DECIDER_CONTRACTS[problem.contract.split('@')[0]!] !== undefined;
     const problems = tried.problems.filter((problem) => stands(problem.addOnKey));
-    deps.put({ ...state, deciders, problems: [...state.problems.filter((problem) => !decides(problem)), ...problems] });
+    const left = [...state.problems.filter((problem) => !decides(problem)), ...problems];
+    deps.put({ ...state, deciders, problems: left });
+    // Every late one, also those a build since found: what is told here is all that is waited for.
     // One that changed meanwhile is looked for again; one that is gone is not.
-    deps.heard([...lateOf(problems), ...[...now.keys()].filter((key) => !stands(key))]);
+    deps.heard([...new Set([...lateOf(left), ...[...now.keys()].filter((key) => !stands(key))])]);
   }
 
   return {
