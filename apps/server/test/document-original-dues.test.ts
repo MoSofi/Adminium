@@ -180,6 +180,8 @@ for (const [dialect, reachable, named] of WHERE) {
       const sentAt = clock;
       await send(id);
       expect(queued).toHaveLength(1);
+      // Before the mails: one about this row waits for it, and not for long.
+      expect(queued[0]!.priority).toBe(1);
       expect(await dues(id)).toMatchObject([{ kind: 'invoice', state: 'waiting', number: await numberOf(id) }]);
 
       await writer.update('clients', client, { company: 'Renamed Ltd', language: 'fr-FR' });
