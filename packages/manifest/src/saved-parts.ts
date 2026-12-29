@@ -546,7 +546,7 @@ export function refundedTwiceWarnings(m: { payments?: SavedPayments | undefined 
       ? [
           {
             path: ['payments', 'payables', p, 'payments', 'refunded'],
-            message: `the refunds of "${entry.table}" are rows of "${entry.refunds.table}", and "refunded" takes the whole sum that went back, those rows included: a figure that adds both takes each refund off twice. Map "refundedElsewhere" in its place, which takes only what no refund row says`,
+            message: `the refunds of "${entry.table}" are rows of "${entry.refunds.table}", and "refunded" takes the whole sum that went back, those rows included: a figure that adds both takes each refund off twice. A new app maps "refundedElsewhere" in its place, which takes only what no refund row says; an app already in use keeps "refunded" (a changed mapping leaves its old rows as they are, and switches its online payments off) and never adds the rows Adminium sent to it`,
           },
         ]
       : [],
