@@ -104,6 +104,10 @@
   pointer-events: auto;
 }
 .site-root > header.s-layer-front > .site-section-inner { padding-block: calc(1rem * var(--site-density)); }
+/* What it lies over may be a dark picture, so its links stay beside its first part, in two lines when they must. */
+.site-root > header.s-layer-front > .site-section-inner { flex-wrap: nowrap; }
+.site-root > header.s-layer-front .site-nav { min-inline-size: 0; }
+.site-root > header.s-layer-front .site-nav ul { justify-content: flex-end; column-gap: clamp(0.75rem, 3cqi, 1.25rem); }
 @keyframes site-ground { from { background-color: transparent; box-shadow: 0 0 0 100vmax transparent; } to { background-color: var(--site-bg); box-shadow: 0 0 0 100vmax var(--site-bg); } }
 @supports (animation-timeline: scroll()) {
   .site-mode-visitor > header.site-section.s-layer-front.s-sticky-on { position: sticky; }
@@ -390,6 +394,9 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
   .site-root [class*='m-pointer-'] { transform: none; }
   .site-root.site-mode-visitor > header.site-section.s-layer-front.s-sticky-on { position: absolute; }
   .site-root .site-run { flex: initial; flex-wrap: wrap; white-space: normal; }
+  /* Still, the line stands in rows: no word of it is wider than the page. */
+  .site-root .site-run { padding-inline: 1.5rem; }
+  .site-root .site-run > * { flex: initial; min-inline-size: 0; font-size: min(1em, 11cqi) !important; }
   .site-root .site-run[aria-hidden] { display: none; }
 }
 /* A question opens, and does not jump. */
