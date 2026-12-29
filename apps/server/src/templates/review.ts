@@ -27,7 +27,9 @@
  * built screens), the site's published copy (a remix starts unpublished).
  * What the app's manifest may say is `templateManifestIssues`'s, the same
  * function every site apply runs: rules that only tell staff and make or
- * change rows, public entries only under `site` and `forms`, no keys.
+ * change rows, public entries only under `site` and `forms`, no keys. Its
+ * `site` entries are compiled as the running server compiles them
+ * (`siteAccessIssues`), so a list that would answer nothing is said here.
  *
  * What it may hold:
  *  - no key- or secret-shaped string anywhere (the save gate's own shapes);
@@ -81,6 +83,7 @@ import { imageTypeOf } from '../designer/picture-type.js';
 import { SPOT_FILE_MAX_BYTES, creditsFromJson, parseSpots } from '../designer/spots.js';
 import { cleanPicture, PictureRefused } from '../public-api/picture.js';
 import { fontFileOf, fontSlug, SITE_FONT_MAX_BYTES, SITE_FONTS_FOLDER } from '../sites/pictures.js';
+import { siteAccessIssues, siteFormsUnfit } from '../sites/scope.js';
 
 export type TemplateProfile = ReviewProfile;
 /** A finding, as a skin review's are: a template's needs no fixes of the skin kind. */
@@ -438,6 +441,7 @@ export async function reviewTemplate(pkg: TemplateFiles, options: TemplateReview
 
   // ── the app ──
   let app: Record<string, unknown> | null = null;
+  let unfit: ReadonlyMap<string, string> = new Map();
   if (!parts.some((part) => part.path === 'app.json')) add('must-fix', 'app-missing', `${TEMPLATE_APP}/app.json`, 'is missing: a template carries its app as parts, app.json first');
   else {
     const composed = composeManifest(parts);
@@ -450,7 +454,12 @@ export async function reviewTemplate(pkg: TemplateFiles, options: TemplateReview
       const tables = isRecord(app['requiredSchema']) && Array.isArray(app['requiredSchema']['tables']) ? app['requiredSchema']['tables'] : [];
       if (tables.length === 0 || !Array.isArray(app['pages']) || app['pages'].length === 0) add('must-fix', 'app-empty', `${TEMPLATE_APP}/tables`, 'a site\'s app has at least one table and its staff page (where what the site takes in is read)');
       if (typeof app['name'] === 'string') strings.push({ where: `${TEMPLATE_APP}/app.json › name`, language: null, text: app['name'] });
-      if (valid.ok) await requiredAddOns(app, options, add);
+      if (valid.ok) {
+        // Its lists compile as the site door compiles them: one that does not would leave them all closed.
+        for (const issue of siteAccessIssues(valid.manifest)) add('must-fix', 'access-closed', at(`${TEMPLATE_APP}/${partOf(String(issue.path[0] ?? ''))}`, ...issue.path), issue.message);
+        unfit = siteFormsUnfit(valid.manifest);
+        await requiredAddOns(app, options, add);
+      }
     }
   }
 
@@ -488,7 +497,7 @@ export async function reviewTemplate(pkg: TemplateFiles, options: TemplateReview
   if (typeof sampleFile === 'string' && !pkg.files.has(sampleFile)) add('must-fix', 'seeds-missing', `${TEMPLATE_APP}/sample.json › sampleData.file`, `names ${sampleFile}, which the package doesn't carry`);
 
   // ── the site ──
-  const site = reviewSite(pkg, app, add, strict, flag, strings);
+  const site = reviewSite(pkg, app, unfit, add, strict, flag, strings);
 
   // ── fonts ──
   const fonts = await reviewFonts(pkg, site.document, fontFiles, options, add, strict);
@@ -604,7 +613,7 @@ function wordValues(file: string, parsed: unknown, add: Add, level: FindingLevel
 }
 
 /** The site: it reads, every entry it names is the app's, its languages, its words. */
-function reviewSite(pkg: TemplateFiles, app: Record<string, unknown> | null, add: Add, strict: FindingLevel, flag: FindingLevel, strings: ReviewString[]): { document: SiteDocument | null; languages: string[]; incomplete: { language: string; missing: string[] }[] } {
+function reviewSite(pkg: TemplateFiles, app: Record<string, unknown> | null, unfit: ReadonlyMap<string, string>, add: Add, strict: FindingLevel, flag: FindingLevel, strings: ReviewString[]): { document: SiteDocument | null; languages: string[]; incomplete: { language: string; missing: string[] }[] } {
   const none = { document: null, languages: [], incomplete: [] };
   const bytes = pkg.files.get(SITE_DOCUMENT);
   if (bytes === undefined) {
@@ -631,6 +640,10 @@ function reviewSite(pkg: TemplateFiles, app: Record<string, unknown> | null, add
   const writes = entries('forms');
   for (const { node } of nodesOf(document)) {
     const named = (node as { entry?: unknown }).entry;
+    // A form, or a booking request, through an entry the site door opens no form for: every visitor's would be refused.
+    const into = node.kind === 'part' && node.part === 'booking-request' ? node.settings['entry'] : node.kind === 'form' ? named : undefined;
+    const why = typeof into === 'string' ? unfit.get(into) : undefined;
+    if (why !== undefined) add('must-fix', 'access-closed', at(SITE_DOCUMENT, node.id), `writes through "${String(into)}", whose forms entry opens no site form: ${why}`);
     if (typeof named !== 'string') continue;
     const form = node.kind === 'form';
     if (!(form ? writes : reads).has(named)) {

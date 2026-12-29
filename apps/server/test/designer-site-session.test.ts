@@ -133,6 +133,19 @@ describe('every check of a site’s app holds it to what a site may hold', () =>
     expect(errorsOf(root)).toEqual([`apps/${KEY}/manifest/roles.json ·  · "roles" (roles.json) is not part of a site: take it out`]);
   });
 
+  it('refuses a list its site could not show, in the file it is written in', () => {
+    sitesOn();
+    const parts = join(root, 'apps', KEY, 'manifest');
+    const access = JSON.parse(readFileSync(join(parts, 'access.json'), 'utf8')) as { publicAccess: unknown[] };
+    const table = JSON.parse(readFileSync(join(parts, 'tables', `${MESSAGES_TABLE}.json`), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(parts, 'tables', 'projects.json'), JSON.stringify({ ...table, ref: 'projects', keyField: 'title', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'title', type: 'text', maxLength: 80, default: '', rules: { personal: false } }, { ref: 'rank', type: 'int', default: 0 }] }));
+    const open = (select: string[]) => writeFileSync(join(parts, 'access.json'), JSON.stringify({ ...access, publicAccess: [...access.publicAccess, { table: 'projects', key: 'site', methods: ['GET'], select, pagination: { defaultLimit: 20, maxLimit: 50, order: 'rank.asc' } }] }));
+    open(['id', 'title']);
+    expect(errorsOf(root)).toEqual([expect.stringMatching(/^apps\/[^ ]+\/manifest\/access\.json · publicAccess\.1\.pagination\.order · .*table "projects", column "rank"/)]);
+    open(['id', 'title', 'rank']);
+    expect(errorsOf(root)).toEqual([]);
+  });
+
   it('refuses screens of its own and a build of its own', () => {
     sitesOn();
     const file = join(root, 'apps', KEY, 'manifest', 'app.json');

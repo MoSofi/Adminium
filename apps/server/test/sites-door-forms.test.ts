@@ -167,7 +167,9 @@ function siteSide(name: string, published: boolean): HostedSurface {
 describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
   let h: Harness;
   let door: FastifyInstance;
+  let warned: { fields: Record<string, unknown>; message: string }[] = [];
   afterEach(async () => {
+    warned = [];
     useSites(false);
     if (available) {
       await door.close();
@@ -194,6 +196,7 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
           modelOf: async (connectionId) => ((await snapshotsRepo(h.meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
           viewFor: views.viewFor,
           tenantConfigOf: async (connectionId) => (await connectionTenantConfig(h.meta, connectionId)) ?? undefined,
+          warn: (fields, message) => void warned.push({ fields, message }),
         }),
         viewFor: views.viewFor,
         data: (connectionId) => h.manager.data(connectionId),
@@ -207,9 +210,9 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
     await door.ready();
   }
 
-  async function installed(): Promise<void> {
+  async function installed(manifest: Record<string, unknown> = shopWithForm()): Promise<void> {
     h = await addOnHarness(dialect);
-    await h.stageApp(shopWithForm());
+    await h.stageApp(manifest);
     const done = await h.install('shop', '1.0.0');
     expect(done.statusCode, done.body).toBe(200);
     const settings = settingsRepo(h.meta);
@@ -251,6 +254,54 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
     const elsewhere = await proofFor('nowhere');
     expect((await send('ask', { values: { name: 'Cy' } }, elsewhere)).statusCode).toBe(403);
     expect(await enquiries()).toHaveLength(1);
+  });
+
+  it.skipIf(!available)('stays open while the site\'s lists do not compile, and the server\'s log says why, once', async () => {
+    // As a template's app is written: published by the person, so no check of a published app's order is made of it.
+    const base = shopWithForm();
+    const schema = base['requiredSchema'] as { tables: unknown[] };
+    const column = (ref: string) => ({ ref, type: 'text', maxLength: 80, rules: { personal: false } });
+    const projects = { table: 'projects', key: 'site', methods: ['GET'], select: ['id', 'name'], pagination: { defaultLimit: 5, maxLimit: 5, order: 'rank.asc' } };
+    await installed({
+      ...base,
+      publisher: { id: 'local', name: 'Ana' },
+      requiredSchema: { ...schema, tables: [...schema.tables, { ref: 'projects', columns: [pk, column('name'), { ref: 'rank', type: 'int', default: 0 }] }] },
+      publicAccess: [...(base['publicAccess'] as unknown[]), projects],
+    });
+    await serve(siteSide(`l-${dialect}`, true));
+    const rows = () => door.inject({ method: 'GET', url: '/x/sites/api/shop/rows/projects' });
+    expect((await rows()).statusCode).toBe(404);
+    expect((await rows()).json()).toMatchObject({ state: 'unavailable' });
+    expect((await door.inject({ method: 'GET', url: '/x/sites/api/shop/forms/ask' })).json()).toEqual({ state: 'live', choices: { topic: ['order', 'other'] } });
+    const sent = await send('ask', { values: { name: 'Ada', topic: 'order' } });
+    expect(sent.json(), sent.body).toEqual({ state: 'sent' });
+    expect(await enquiries()).toHaveLength(1);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]?.message).toBe('the lists of the site "shop" do not compile, so it shows no rows: projects: ref "projects" orders by "rank", which it does not expose');
+    expect(warned[0]?.fields).toMatchObject({ appKey: 'shop', issues: [{ code: 'SCOPE_DEFAULT_ORDER_NOT_EXPOSED', ref: 'projects', column: 'rank' }] });
+  });
+
+  it.skipIf(!available)('says in the log when what a site may show can\'t be read at all, and reads it again at the next request', async () => {
+    await installed();
+    const said: { fields: Record<string, unknown>; message: string }[] = [];
+    let down = true;
+    const scopes = createSiteScopes({
+      meta: h.meta,
+      modelOf: async (connectionId) => ((await snapshotsRepo(h.meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
+      viewFor: createPublicViews(h.meta).viewFor,
+      tenantConfigOf: async () => {
+        if (down) throw new Error('the store is away');
+        return undefined;
+      },
+      warn: (fields, message) => void said.push({ fields, message }),
+    });
+    await expect(scopes.scopeFor('shop')).rejects.toThrow('the store is away');
+    await expect(scopes.scopeFor('shop')).rejects.toThrow('the store is away');
+    expect(said).toEqual([{ fields: { appKey: 'shop', err: expect.any(Error) }, message: 'what the site "shop" may show could not be read, so it shows no rows and takes no forms' }]);
+    down = false;
+    expect([...((await scopes.scopeFor('shop'))?.forms.keys() ?? [])]).toEqual(['enquiries']);
+    // Closed by `afterEach`, as every test's door is.
+    await serve(siteSide(`w-${dialect}`, true));
   });
 
   it.skipIf(!available)('takes a booking request, the form its part draws, as any form of the site', async () => {

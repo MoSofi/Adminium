@@ -276,6 +276,38 @@ describe('the app', () => {
     );
   });
 
+  it('opens every list its site reads: one ordered by a column it does not show is named, whoever publishes it', async () => {
+    const listed = (select: string[]) =>
+      blank((files) => {
+        edit(files, 'app/tables/messages.json', (table) => {
+          files.set('app/tables/projects.json', json({ ...table, ref: 'projects', columns: [table['columns'][0], { ref: 'title', type: 'text', maxLength: 80, default: '', rules: { personal: false } }, { ref: 'rank', type: 'int', default: 0 }] , keyField: 'title' }));
+        });
+        edit(files, 'app/access.json', (access) => {
+          access['publicAccess'].push({ table: 'projects', key: 'site', methods: ['GET'], select, pagination: { defaultLimit: 20, maxLimit: 50, order: 'rank.asc' } });
+        });
+      });
+    for (const profile of ['private', 'catalog'] as const) {
+      const result = await reviewTemplate(listed(['id', 'title']), { profile });
+      expect(result.verdict).toBe('changes');
+      expect(result.findings.filter((f) => f.level === 'must-fix')).toEqual([
+        {
+          level: 'must-fix',
+          code: 'access-closed',
+          where: 'app/access.json › publicAccess › 1 › pagination › order',
+          words: 'the site could show none of its lists: table "projects", column "rank": ref "projects" orders by "rank", which it does not expose. Add "rank" to the entry\'s select, or take it out here.',
+        },
+      ]);
+      expect(codes((await reviewTemplate(listed(['id', 'title', 'rank']), { profile })).findings, 'must-fix')).toEqual([]);
+    }
+  });
+
+  it('opens every form its site draws: an entry with no limit of its own is named at the form', async () => {
+    const result = await review(blank((files) => edit(files, 'app/access.json', (access) => delete access['publicAccess'][0].anonymous.perIpHour)));
+    const found = result.findings.filter((f) => f.code === 'access-closed');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ level: 'must-fix', words: 'writes through "messages", whose forms entry opens no site form: no anonymous.perIpHour' });
+  });
+
   it('is an app the validator takes, with a table and its staff page', async () => {
     const result = await review(
       blank((files) => {

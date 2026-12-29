@@ -31,8 +31,14 @@
  *
  * Kept until something installed moves (the installs stamp), as the forms
  * door's scopes are; a read that failed is not kept.
+ *
+ * The lists compile together or not at all, as a key's scope does. Lists that
+ * do not compile are said in the server's log and stay closed; the site's
+ * forms compile apart from them and stay open. The checks compile the same
+ * lists against the tables the app declares ({@link siteAccessIssues}), so an
+ * author is told before anyone installs it.
  */
-import { formsEntriesOf, siteKeyReserved, SITE_KEY, validateStoredManifest, type FormsEntry, type Manifest } from '@adminium/manifest';
+import { formsEntriesOf, prefixFor, siteKeyReserved, SITE_KEY, validateStoredManifest, type FormsEntry, type Manifest } from '@adminium/manifest';
 import { appTablesRepo, manifestsRepo, withPlainReads, type MetaDb } from '@adminium/meta';
 
 import { addOnInstallsStamp } from '../apps/add-on-tables.js';
@@ -44,7 +50,7 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { tableIdModelOf, tableOfReal, type LooseTableIdModel } from '../installs/table-id.js';
 import { formsResource } from '../forms/scope.js';
 import { definitionToResource } from '../public-api/endpoint.js';
-import { compileScope, type CompiledResource, type InheritedTenantConfig, type PublicScopeDocument } from '../public-api/scope.js';
+import { compileScope, ScopeCompileError, type CompiledResource, type CompiledScope, type InheritedTenantConfig, type PublicScopeDocument, type ScopeIssue } from '../public-api/scope.js';
 
 /** One table a site reads: by the entry's name (its table's ref), with its real table and what it shows. */
 export interface SiteTable {
@@ -153,6 +159,17 @@ export function siteFormUnfit(entry: FormsEntry, columns: SiteFormColumns): stri
   return loose === undefined ? null : `the text column "${loose}" is not held to plain text`;
 }
 
+/** The app's forms entries no site form may write through, by table, each with why ({@link siteFormUnfit}). */
+export function siteFormsUnfit(manifest: Manifest): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!siteKeyReserved(manifest)) return out;
+  for (const entry of formsEntriesOf(manifest)) {
+    const why = siteFormUnfit(entry, siteFormColumnsOf(manifest.requiredSchema?.tables.find((table) => table.ref === entry.table)?.columns ?? []));
+    if (why !== null) out.set(entry.table, why);
+  }
+  return out;
+}
+
 /** One of an app's own settings, as its manifest declares it. */
 export type SiteSetting = NonNullable<Manifest['settings']>[number];
 
@@ -182,6 +199,97 @@ export interface SiteScopesDeps {
   tenantConfigOf: (connectionId: string) => Promise<InheritedTenantConfig | undefined>;
   /** The stamp that moves whenever something installed moves; the store's own by default. */
   stamp?: () => Promise<string>;
+  /** Where a site whose lists do not compile, or can't be read, is said: the server's log. */
+  warn?: (fields: Record<string, unknown>, message: string) => void;
+}
+
+/** One `site` entry with the table it reads, as {@link compileSiteEntries} takes it. */
+export interface SiteEntryTable {
+  entry: PublicAccessEntry;
+  tableId: string;
+  primaryKey: readonly string[];
+  /** The table as the database has it; null in a check, which has no database. */
+  resolved: ResolvedTable | null;
+}
+
+/**
+ * A site's lists compiled together, each under its table's ref: the one step
+ * the running server and the checks share. Throws {@link ScopeCompileError}
+ * when any of them does not compile.
+ */
+export function compileSiteEntries(manifest: Manifest, opened: readonly SiteEntryTable[], columnsOf: (tableId: string) => ReadonlySet<string> | null, inherited?: InheritedTenantConfig): CompiledScope {
+  const resources = opened.map(({ entry, tableId, primaryKey, resolved }) => {
+    const ref = refOf(entry.table);
+    return definitionToResource(ref, siteEntryDefinition(manifest, entry, ref, tableId, primaryKey), ['GET'], resolved);
+  });
+  // A connection with no zone reads on UTC, as the pages do, rather than the site going dark.
+  const document: PublicScopeDocument = { version: 1, side: 'customer', resources, ...(inherited?.timezone == null ? { timezone: 'UTC' } : {}) };
+  return compileScope(document, columnsOf, inherited);
+}
+
+/** Why a `site` entry can't be opened, and where in the manifest it says so. */
+export interface SiteAccessIssue {
+  path: (string | number)[];
+  message: string;
+}
+
+/** The part of an entry a compile issue is about, by its code. */
+function entryPartOf(code: string): string[] {
+  if (code.startsWith('SCOPE_DEFAULT_ORDER_')) return ['pagination', 'order'];
+  if (code.startsWith('SCOPE_DEFAULT_LIMIT_')) return ['pagination'];
+  if (code.startsWith('SCOPE_ORDERABLE_')) return ['orderable'];
+  if (code.startsWith('SCOPE_FILTERABLE_')) return ['filterable'];
+  if (code.startsWith('SCOPE_SEARCHABLE_')) return ['searchable'];
+  if (code.startsWith('SCOPE_EXPOSE_')) return ['select'];
+  if (code.startsWith('SCOPE_WHERE_')) return ['filters'];
+  return [];
+}
+
+/** The place in the list of resources a shape issue is about (`resources.2.limit`). */
+const SHAPE_AT = /^resources\.(\d+)(?:\.|$)/;
+
+/**
+ * Why an app's site could not show its lists once installed: its `site`
+ * entries compiled as the site door compiles them, against the tables the app
+ * declares. Empty when they all open. For a manifest that validates: an entry
+ * on a table the app does not declare is the validator's to say.
+ */
+export function siteAccessIssues(manifest: Manifest): SiteAccessIssue[] {
+  if (!siteKeyReserved(manifest)) return [];
+  const columns = new Map<string, ReadonlySet<string>>();
+  const opened: SiteEntryTable[] = [];
+  const places: number[] = [];
+  const prefix = manifest.requiredSchema?.prefixed === true ? prefixFor(manifest.key) : '';
+  (manifest.publicAccess ?? []).forEach((entry, i) => {
+    if (entry.key !== SITE_KEY) return;
+    const declared = manifest.requiredSchema?.tables.find((table) => table.ref === entry.table);
+    if (declared === undefined) return;
+    const tableId = `${prefix}${entry.table}`;
+    columns.set(tableId, new Set(declared.columns.map((column) => column.ref)));
+    opened.push({ entry, tableId, primaryKey: declared.columns.filter((column) => column.role === 'pk').map((column) => column.ref), resolved: null });
+    places.push(i);
+  });
+  if (opened.length === 0) return [];
+  let issues: readonly ScopeIssue[];
+  try {
+    compileSiteEntries(manifest, opened, (tableId) => columns.get(tableId) ?? null);
+    return [];
+  } catch (error) {
+    if (!(error instanceof ScopeCompileError)) throw error;
+    issues = error.issues;
+  }
+  return issues.map((issue) => {
+    const shape = SHAPE_AT.exec(issue.column ?? '')?.[1];
+    const n = issue.ref === undefined ? (shape === undefined ? -1 : Number(shape)) : opened.findIndex((one) => refOf(one.entry.table) === issue.ref);
+    const table = opened[n]?.entry.table;
+    const place = places[n];
+    const column = issue.column === undefined || shape !== undefined ? '' : `, column "${issue.column}"`;
+    const fix = issue.column !== undefined && issue.code.endsWith('_NOT_EXPOSED') ? ` Add "${issue.column}" to the entry's select, or take it out here.` : '';
+    return {
+      path: ['publicAccess', ...(place === undefined ? [] : [place, ...entryPartOf(issue.code)])],
+      message: `the site could show none of its lists: ${table === undefined ? '' : `table "${table}"${column}: `}${issue.message}.${fix}`,
+    };
+  });
 }
 
 const NO_SECRETS = {
@@ -201,6 +309,35 @@ function refOf(table: string): string {
 export function createSiteScopes(deps: SiteScopesDeps) {
   const stamp = deps.stamp ?? (() => addOnInstallsStamp(deps.meta));
   let kept: { stamp: string; scopes: Map<string, Promise<SiteScope | null>> } | null = null;
+  /** The scopes whose lists did not compile, and why. */
+  const refused = new WeakMap<SiteScope, readonly ScopeIssue[]>();
+  /** What was last said of each app, so a visitor's every request does not say it again. */
+  const said = new Map<string, string>();
+
+  function say(appKey: string, about: string, fields: Record<string, unknown>, message: string): void {
+    if (said.get(appKey) === about) return;
+    said.set(appKey, about);
+    deps.warn?.({ appKey, ...fields }, message);
+  }
+
+  /** What became of one build: said once when its lists or the read failed, and then not kept, so a fix is seen at the next request. */
+  function settle(appKey: string, built: Promise<SiteScope | null>, forget: () => void): void {
+    built.then(
+      (scope) => {
+        const issues = scope === null ? undefined : refused.get(scope);
+        if (issues === undefined) {
+          said.delete(appKey);
+          return;
+        }
+        forget();
+        say(appKey, JSON.stringify(issues), { issues }, `the lists of the site "${appKey}" do not compile, so it shows no rows: ${issues.map((issue) => `${issue.ref === undefined ? '' : `${issue.ref}: `}${issue.message}`).join('; ')}`);
+      },
+      (error: unknown) => {
+        forget();
+        say(appKey, String(error), { err: error }, `what the site "${appKey}" may show could not be read, so it shows no rows and takes no forms`);
+      },
+    );
+  }
 
   async function build(appKey: string): Promise<SiteScope | null> {
     const rows = await manifestsRepo(deps.meta, NO_SECRETS).list();
@@ -244,38 +381,44 @@ export function createSiteScopes(deps: SiteScopesDeps) {
       const phones = new Set(entry.writable.filter((column) => columns.phone.has(column) && !plain.has(column)));
       forms.set(entry.table, { entry: entry.table, tableId: table.id, forms: entry, resource: formsResource(entry, table.id, `site-forms:${appKey}:${entry.table}`), choices, emails, phones });
     }
-    const found: { entry: string; tableId: string; ref: string; enums: Map<string, readonly string[]> }[] = [];
-    const resources = [];
+    const opened: SiteEntryTable[] = [];
     for (const entry of entries as readonly PublicAccessEntry[]) {
       const real = names[entry.table];
       const table = real === undefined ? undefined : tableOfReal(snapshot, real);
       if (table === undefined) continue;
-      let resolved: ResolvedTable;
       try {
-        resolved = view.table(table.id);
+        const resolved = view.table(table.id);
+        opened.push({ entry, tableId: table.id, primaryKey: resolved.primaryKey, resolved });
       } catch {
         continue;
       }
-      const ref = refOf(entry.table);
-      const definition = siteEntryDefinition(manifest, entry, ref, table.id, resolved.primaryKey);
-      resources.push(definitionToResource(ref, definition, ['GET'], resolved));
-      const declared = declaredOf(entry.table);
-      const enums = new Map(declared.flatMap((column) => (column.type === 'enum' && Array.isArray(column.enum) ? [[column.ref, [...column.enum]] as const] : [])));
-      found.push({ entry: entry.table, tableId: table.id, ref, enums });
     }
-    if (resources.length === 0) return scope;
-    // A connection with no zone reads on UTC, as the pages do, rather than the site going dark.
-    const document: PublicScopeDocument = { version: 1, side: 'customer', resources, ...(inherited?.timezone == null ? { timezone: 'UTC' } : {}) };
-    const compiled = compileScope(document, (tableId) => {
-      try {
-        return new Set(view.table(tableId).columns.keys());
-      } catch {
-        return null;
-      }
-    }, inherited);
-    for (const one of found) {
-      const resource = compiled.byRef.get(one.ref);
-      if (resource !== undefined) tables.set(one.entry, { entry: one.entry, tableId: one.tableId, resource, enums: one.enums });
+    if (opened.length === 0) return scope;
+    let compiled: CompiledScope;
+    try {
+      compiled = compileSiteEntries(
+        manifest,
+        opened,
+        (tableId) => {
+          try {
+            return new Set(view.table(tableId).columns.keys());
+          } catch {
+            return null;
+          }
+        },
+        inherited,
+      );
+    } catch (error) {
+      if (!(error instanceof ScopeCompileError)) throw error;
+      // The lists stay closed, all of them; the forms compile apart and stay open.
+      refused.set(scope, error.issues);
+      return scope;
+    }
+    for (const { entry, tableId } of opened) {
+      const resource = compiled.byRef.get(refOf(entry.table));
+      if (resource === undefined) continue;
+      const enums = new Map(declaredOf(entry.table).flatMap((column) => (column.type === 'enum' && Array.isArray(column.enum) ? [[column.ref, [...column.enum]] as const] : [])));
+      tables.set(entry.table, { entry: entry.table, tableId, resource, enums });
     }
     return { ...scope, timezone: compiled.timezone };
   }
@@ -290,7 +433,7 @@ export function createSiteScopes(deps: SiteScopesDeps) {
         scope = withPlainReads(() => build(appKey));
         const holder = kept;
         holder.scopes.set(appKey, scope);
-        scope.catch(() => holder.scopes.delete(appKey));
+        settle(appKey, scope, () => holder.scopes.delete(appKey));
       }
       return scope;
     },

@@ -46,6 +46,7 @@ import { MANIFEST_FILE, MANIFEST_PARTS_DIR, SIDES, appPath, readAppFolder, sideE
 import { PHONE_SIDE, hasPhoneCode, phoneShapeProblems } from './phone.js';
 import { APP_BUILD_JSON, hasOwnBuild } from './own-build.js';
 import { isSiteApp } from '../../sites/document.js';
+import { siteAccessIssues } from '../../sites/scope.js';
 
 /** The sample files only a column of product assets takes: an SVG piece and the models. */
 const PRODUCT_ASSET_FILE_KINDS: ReadonlySet<string> = new Set(['svg', 'glb', 'stl', '3mf']);
@@ -240,6 +241,11 @@ export function checkApp(root: string, key: string, opts: { version: string; add
   // edit, a canvas save and the Designer's turn meet it alike. And it is drawn by Adminium: no build of its own.
   if (isSiteApp(folder.dir)) {
     for (const issue of templateManifestIssues(folder.document)) {
+      const where = at(issue.path.join('.'));
+      findings.push(error(where.file, where.path, issue.message));
+    }
+    // Its lists compile as the site door compiles them: one that does not would leave them all closed.
+    for (const issue of siteAccessIssues(manifest)) {
       const where = at(issue.path.join('.'));
       findings.push(error(where.file, where.path, issue.message));
     }

@@ -4035,6 +4035,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     modelOf: async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
     viewFor: (connectionId) => publicViews.viewFor(connectionId),
     tenantConfigOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId)) ?? undefined,
+    warn: (fields, message) => app.log.warn(fields, message),
   });
   const publicResolver = createPublicResolver(meta, publicViews);
   /** The key an app's customers read with on a database, resolved as the public API does; null when there is none. */
