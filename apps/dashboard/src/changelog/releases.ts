@@ -67,6 +67,21 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.26',
+    date: '2026-12-29',
+    title: 'Sites that move',
+    summary:
+      'Pages made with Adminium’s sites can come alive: quietly, from ready-made choices in the Style tab, without a line of code.',
+    changes: [
+      { tag: 'New', text: 'Sites: a headline can appear word by word, and a picture can be uncovered, drift in its frame, grow to the full width or turn as the page is scrolled.' },
+      { tag: 'New', text: 'Sites: something can float, breathe, sway or turn slowly at rest, move a little with the pointer, or come up from behind its neighbour. A line of words or pictures can run past without end.' },
+      { tag: 'New', text: 'Sites: a picture can stand before the words of its section, and the header can lie over the first section of a page.' },
+      { tag: 'New', text: 'Sites: a picture behind words can turn over in Arabic, so its empty side stays under the words.' },
+      { tag: 'Improved', text: 'Sites: buttons, links and questions that open answer the pointer. Visitors whose device asks for less motion see the same page without any movement.' },
+      { tag: 'Fixed', text: 'Sites: a heading in a light typeface is no longer made thicker by the browser. If one of your sites uses one, look at it after the update.' },
+    ],
+  },
+  {
     version: '0.4.25',
     date: '2026-12-29',
     title: 'Refunds that failed later count right, and documents open only to their person',
