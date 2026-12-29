@@ -264,7 +264,7 @@ the database.
 | `connectedAccounts` | no | Each row may connect its own outside account (a team member's calendar) through the add-ons it names: `{ "from", "address"?, "name"?, "active"? }`. `from` lists add-ons the app requires or suggests, `address` is the column a connect link is sent to, `name` the column naming the person, and `active` a bool whose row, switched off, has its connection ended. A role's `accounts:@:connect`, `send-link` and `disconnect` grants name who may act. Needs Adminium 0.3.71. |
 | `occupies` | no | Rows that take a resource for a time (a room for an hour, a van for a day), never overlapping; see [A resource and a time](#a-resource-and-a-time). A table has one of `capacity`, `booking` and `occupies`. Needs Adminium 0.3.28. |
 | `timetable` | no | Dated rows Adminium makes from a weekly timetable and keeps in step with it (the classes of a studio); see [A weekly timetable](#a-weekly-timetable). |
-| `fromTemplate` | no | A new row made from a template gets the template's own rows (a trip its days, parts and rooms), one list or up to four; see [A row made from a template](#a-row-made-from-a-template). An app's only. Needs Adminium 0.3.80; several lists need 0.4.26. |
+| `fromTemplate` | no | A new row made from a template gets the template's own rows (a trip its days, parts and rooms), one list or up to four; see [A row made from a template](#a-row-made-from-a-template). An app's only. Needs Adminium 0.3.80; several lists need 0.4.27. |
 | `book` | no | Places in a class (a course, a tour), booked by what a person holds: a membership, a pack, a price of its own, or nothing; see [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.9. |
 | `access` | no | `"named"`: only a role that names the table reaches it, never one that may use every table. See [Whose a row is](#whose-a-row-is). On an add-on's table needs Adminium 0.4.17. |
 | `states` | no | The states a row moves through, what is locked in each, and the child tables tied to them; see [States](#states). |
@@ -7006,7 +7006,7 @@ named. A kind is listed once.
 
 When a new version of an app starts to use `when`, a document a customer could open before may close
 to them, and the check before the update names it. Of documents drawn before, only those open whose
-state the log of changes still tells. Needs Adminium 0.4.26.
+state the log of changes still tells. Needs Adminium 0.4.27.
 
 ### Rows visible with their parent
 
@@ -7953,7 +7953,7 @@ claims `by: "token"`, and every entry on it is `GET` only, reaching the rest thr
 
 ## Automations
 
-`automations` lists up to 64 rules (more than 12 needs `minAdminiumVersion` `0.3.28`, more than 24 `0.3.38`, more than 32 `0.4.26`) an app or an add-on brings with it: "when a stock point falls
+`automations` lists up to 64 rules (more than 12 needs `minAdminiumVersion` `0.3.28`, more than 24 `0.3.38`, more than 32 `0.4.27`) an app or an add-on brings with it: "when a stock point falls
 to its reorder level, write a request and tell the managers". A rule is written the way the
 [rules page](/guides/automations/) stores one, a trigger and then a flow of steps. A manifest
 that uses it sets `compatibility.minAdminiumVersion` to `0.3.18` or later.

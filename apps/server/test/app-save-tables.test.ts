@@ -160,7 +160,7 @@ for (const [dialect, available] of ENGINES) {
       ]);
       const list = (tasks: string, children: string) => ({ column: 'plan_id', tasks, children, copy: ['title'] });
       const stored = async (tasks: string, children: string) => list(await tableId(h, tasks), await tableId(h, children));
-      const saved = async () => (tablesOf(asFile(await convertToApp({ ...(await sourceOf(h, dialect)), adminiumVersion: '0.4.26' }, choicesFor())).manifest).find((table) => table.ref === 'trips') as Doc)['fromTemplate'];
+      const saved = async () => (tablesOf(asFile(await convertToApp({ ...(await sourceOf(h, dialect)), adminiumVersion: '0.4.27' }, choicesFor())).manifest).find((table) => table.ref === 'trips') as Doc)['fromTemplate'];
       await override(h, 'trips', 'table.fromTemplate', { lists: [await stored('plan_days', 'trip_days'), await stored('plan_rooms', 'trip_rooms')] });
       expect(await saved()).toEqual([list('plan_days', 'trip_days'), list('plan_rooms', 'trip_rooms')]);
       await override(h, 'trips', 'table.fromTemplate', await stored('plan_days', 'trip_days'));

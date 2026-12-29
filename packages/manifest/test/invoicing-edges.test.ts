@@ -402,7 +402,7 @@ describe('public access, the rarer refusals', () => {
     expect(installFloorWords(asks([sent])).map((one) => one.word)).toContain('publicAccess.documents.when');
     expect(installFloorWords(asks(['invoice'])).map((one) => one.word)).not.toContain('publicAccess.documents.when');
     expect(WORD_FLOORS['publicAccess.documents.when']).toBe(DOCUMENTS_WHEN_FLOOR);
-    expectIssue(asks([sent], '0.4.25'), '"publicAccess.documents.when" is read by Adminium');
+    expectIssue(asks([sent], '0.4.26'), '"publicAccess.documents.when" is read by Adminium');
     expectIssue(asks(['invoice', sent]), '"invoice" is listed twice');
     expectIssue(asks([{ kind: 'invoice', when: { nope: ['sent'] } }]), '"invoices" has no column "nope"');
     expectIssue(asks([{ kind: 'invoice', when: { status: ['paid'] } }]), '"paid" is not a value of "invoices.status"');

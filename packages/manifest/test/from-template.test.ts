@@ -105,7 +105,7 @@ describe('a row made with several lists', () => {
     expect(installFloorWords(lists([RULE, ROOMS])).map((one) => one.word)).toContain('table.fromTemplate.lists');
     expect(installFloorWords(manifest()).map((one) => one.word)).not.toContain('table.fromTemplate.lists');
     expect(WORD_FLOORS['table.fromTemplate.lists']).toBe(TEMPLATE_LISTS_FLOOR);
-    expect(issues(lists([RULE, ROOMS], '0.4.25')).join('\n')).toContain('"table.fromTemplate.lists" is read by Adminium');
+    expect(issues(lists([RULE, ROOMS], '0.4.26')).join('\n')).toContain('"table.fromTemplate.lists" is read by Adminium');
     expect(FROM_TEMPLATE_TOTAL_MAX).toBe(200);
     // One list has one way to be written, and a fifth no room.
     for (const wrong of [[], [RULE], [RULE, ROOMS, RULE, ROOMS, RULE]]) expect(issues(lists(wrong)).join('\n')).toContain(at(''));

@@ -28,7 +28,7 @@ import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { trips, type Doc } from './trips.helpers.js';
 import { wholeServer, type WholeServer } from './whole-server.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.26' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.27' }));
 
 const CASES = LEGS.flatMap(([dialect, available]) =>
   (
