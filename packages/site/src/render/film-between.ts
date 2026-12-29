@@ -42,10 +42,11 @@ vec2 way(vec2 p) { return (vec2(texture2D(side, p).r, texture2D(down, p).r) * 25
 void main() {
   vec2 p = at;
   for (int i = 0; i < 3; i++) p = at - (share - 0.5) * way(p);
-  vec2 v = way(p) * 0.5;
+  // Measured from the point itself, so that at either end the frame stands there untouched.
+  vec2 v = way(p);
   float w = texture2D(shown, p).r;
   float s = w > 0.5 ? 1.0 - pow(1.0 - share, 1.0 + 8.0 * (w - 0.5)) : pow(share, 1.0 + 8.0 * (0.5 - w));
-  gl_FragColor = mix(texture2D(a, p - v), texture2D(b, p + v), s);
+  gl_FragColor = mix(texture2D(a, at - share * v), texture2D(b, at + (1.0 - share) * v), s);
 }`;
 
 /** The card's screen, or null where there is none to have: the caller lays the frames over each other instead. */
