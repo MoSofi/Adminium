@@ -105,7 +105,7 @@ describe.each(LEGS)('a document of a row that changed hands, on %s', (dialect, r
   };
   const logged = async (ref: string, id: number, before: Values, after: Values, at: number) =>
     await auditRepo(h.meta).append(
-      { actorKind: 'user', actorLabel: 'desk', category: 'data', action: 'record.update', connectionId: h.connectionId, entity: { table: h.realId(ref)!, pk: { id } }, changes: { before, after } } as never,
+      { actorKind: 'user', actorLabel: 'desk', category: 'data', action: 'record.update', connectionId: h.connectionId, entity: { connectionId: h.connectionId, table: h.realId(ref)!, pk: { id }, label: `#${String(id)}` }, changes: { before, after } } as never,
       at,
     );
   const LATER = 60_000;
@@ -209,6 +209,7 @@ describe.each(LEGS)('a document of a row that changed hands, on %s', (dialect, r
     expect(await finds('link-cat', his, 15)).toEqual(HIDDEN);
     // The same link with its address corrected, and a new code for the same address, are his still.
     await set('invoices', 15, { link_token: 'AAAABBBBCCCCDDD2', link_email: 'ben@y.test' });
+    await openLink('link-ben', 'AAAABBBBCCCCDDD2', '198.51.100.24');
     expect(await finds('link-ben', his, 15)).toEqual(SHOWN);
     await set('invoices', 15, { link_token: 'AAAABBBBCCCCDDD4', link_email: 'ben@x.test' });
     await openLink('link-ben', 'AAAABBBBCCCCDDD4', '198.51.100.23');
