@@ -52,8 +52,8 @@ import type { RefundFailing } from './record-deps.js';
 import { exactAmount, fromMinorUnits, pkOfRowKey, rowKeyOf } from './payables.js';
 import { autoRefundOwed, givesBackByItself, givesPart, membershipRefund, partsAskedAgain } from './refund-moves.js';
 import { WITHDRAW_LOOK, changedByHand, movedByHand, withdrawalBegunHere, withdrawalMadeAt } from './withdrawal-begun.js';
-import { asAttemptWriter, failureLooked, refundsKnown, refundsSaid, type RefundDeps, type StillToGive } from './refunds.js';
-import { AT_ONCE_MS, clearOwed, lookAgain, markAnew, PAYMENTS_OWED_AGAIN_JOB, refundableOf, stands } from './still-owed.js';
+import { asAttemptWriter, failureLooked, mayGoByItself, refundsKnown, refundsSaid, type RefundDeps, type StillToGive } from './refunds.js';
+import { AT_ONCE_MS, clearOwed, lookAgain, markAnew, neverAnswered, PAYMENTS_OWED_AGAIN_JOB, refundableOf, stands, stillUnanswered } from './still-owed.js';
 
 /** The refund of what the app gives back, on one payment. */
 export const PAYMENTS_WITHDRAW_REFUND_JOB = 'payments.withdraw-refund';
@@ -171,7 +171,7 @@ async function markMore(deps: MarkDeps, profile: PayableProfile, ref: PayableRef
     if (compareAmounts(amount, before) !== 1) return null;
     added = subtractAmounts(amount, before, currencyScale(attempt.takenCurrency ?? attempt.currency)) ?? '0';
     const at = (deps.now ?? Date.now)();
-    const problem = { code: REFUND_OWED, message: owedMessage(attempt, why, amount), amount, ...saidReason(failed.reason), due: owed.since + REFUND_DUE_MS, ...(mark?.byHand === undefined ? {} : { byHand: mark.byHand }) };
+    const problem = { code: REFUND_OWED, message: owedMessage(attempt, why, amount), amount, ...saidReason(failed.reason), due: owed.since + REFUND_DUE_MS, ...(mark?.byHand === undefined ? {} : { byHand: mark.byHand }), ...stillUnanswered(attempt) };
     return mark === null ? markAnew(held, attempt, problem, at) : paymentAttemptsRepo(held).flagRecorded(attempt.id, problem, at, undefined, attempt.flaggedAt!);
   });
   // Marked for as much already: told all the same, where the last notice named less.
@@ -354,7 +354,7 @@ export async function heardRefundFailed(attempt: PaymentAttempt, { held, refund:
     if (givesPart(attempt)) await lookAgain(held, attempt.id);
     return false;
   }
-  if (!givesBackByItself(failed) && askedAgain(attempt) === null && !(await mayBeOwed(held, attempt))) return false;
+  if (!neverAnswered(failed) && !givesBackByItself(failed) && askedAgain(attempt) === null && !(await mayBeOwed(held, attempt))) return false;
   await jobsRepo(held).enqueue({ kind: PAYMENTS_WITHDRAW_FAILED_JOB, payload: { attemptId: attempt.id, refundId: failed.id, at: failed.updatedAt }, dedupeKey: `${PAYMENTS_WITHDRAW_FAILED_JOB}:${failed.id}`, maxAttempts: 20 });
   return true;
 }
@@ -548,7 +548,7 @@ export function registerWithdrawalHandlers(registry: JobRegistry, deps: Withdraw
         }
         if ((payload.waited === true || payload.owed === undefined) && owes !== null && (await movedElsewhere(deps, owes))) return await mark(shareOf(owes.profile, owes.ref, owes.owed), `its record was moved ${payload.waited === true ? 'while its dispute was open' : 'before'}, so its refund did not start by itself`);
         // Somebody may have given it back at the payment service. Where that cannot say, only what became owed just now is asked for: later, a server was stopped, and a person looks.
-        if (owes !== null && !(await refundsKnown(() => refundsSaid(deps, payload.attemptId))) && payload.waited !== true && (deps.now ?? Date.now)() - since > AT_ONCE_MS)
+        if (owes !== null && !(await mayGoByItself(() => refundsSaid(deps, payload.attemptId), payload.waited !== true && (deps.now ?? Date.now)() - since > AT_ONCE_MS)))
           return await mark(shareOf(owes.profile, owes.ref, owes.owed), MAY_BE_GIVEN);
         let refused: string | null = null;
         for (;;) {
@@ -591,6 +591,8 @@ export function registerWithdrawalHandlers(registry: JobRegistry, deps: Withdraw
       looked = outcome !== 'waiting';
       return { outcome };
     } finally {
+      // One without an answer is marked already: told, whatever it was for.
+      if (looked && (await paymentAttemptsRepo(deps.meta).byId(payload.attemptId))?.problem?.unanswered === true) await tellOwed(deps, payload.attemptId);
       // Owed or not, the payment managers hear of it once.
       if (looked) await failureLooked(deps, payload.refundId, payload.at);
     }

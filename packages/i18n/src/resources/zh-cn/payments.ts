@@ -149,6 +149,7 @@ export default {
       "refundLimit": "{label} 的退款 {amount} 没有发出。在线支付了 {paid}，其中 {gone} 已经以人工或其他方式退还。最多还可以退 {fits}。请退还这笔金额，或标记为已检查。",
       "refundLimitNone": "{label} 的退款 {amount} 没有发出。在线支付了 {paid}，其中 {gone} 已经以人工或其他方式退还。不能再退更多。请查看客户是否已收到款项，并标记为已检查。",
       "refundLook": "{label} 已取消，之后又被更改或已删除。其中 {amount} 为在线支付，尚未退还。请查看是否仍需退款：请退款，或将该付款标记为已检查。",
+      "refundUnanswered": "已向 {provider} 请求为 {label} 退款 {amount}，但没有收到答复。退款可能已经完成。请先在那里查看：如果客户已收到款项，请将该付款标记为已检查；如果没有，请退款。",
       "refundOwedBy": "{label} 有 {amount} 须在 {date} 前退还，且不会自动退款。请退款，或通过其他方式支付。",
       "owedDisputed": "{label} 有 {amount} 待退还。该付款存在争议：请勿以其他方式支付。请答复争议：如果胜诉，Adminium 会自动退款。或者在 {provider} 接受争议：银行将退还款项，您无需再退。",
       "owedDisputedBy": "{label} 有 {amount} 须在 {date} 前退还。该付款存在争议：请勿以其他方式支付。请答复争议：如果胜诉，Adminium 会自动退款。或者在 {provider} 接受争议：银行将退还款项，您无需再退。",
@@ -190,7 +191,8 @@ export default {
     "refundFailed": {
       "title": "退款失败",
       "titleTest": "测试退款失败",
-      "body": "{amount} 退至 {paidWith}"
+      "body": "{amount} 退至 {paidWith}",
+      "bodyUnanswered": "{amount} 退至 {paidWith}。支付服务一直没有答复，因此退款可能已经完成。请先在那里查看。"
     },
     "dispute": {
       "title": "已发起争议",

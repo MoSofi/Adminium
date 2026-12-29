@@ -74,8 +74,8 @@ import { paidByHand } from './refund-amount.js';
 import { judge, mayOwe, moverOf, refundable, sumToGive, type JudgeDeps } from './refund-judge.js';
 import { onItsWay, refOf, takeRead } from './refund-notes.js';
 import { limitSaid, type RefundLimit } from './refund-limit.js';
-import { asAttemptWriter, AUTO_REFUND_MARK, givesBackByItself, recordBehind, refundsKnown, refundsSaid, requestRefund, tellGivenByItself, type RefundDeps, type StillToGive } from './refunds.js';
-import { AT_ONCE_MS, markAnew, owedOf, stands, type DueBack } from './still-owed.js';
+import { asAttemptWriter, AUTO_REFUND_MARK, givesBackByItself, recordBehind, mayGoByItself, refundsSaid, requestRefund, tellGivenByItself, type RefundDeps, type StillToGive } from './refunds.js';
+import { AT_ONCE_MS, hasUnanswered, markAnew, owedOf, stands, type DueBack } from './still-owed.js';
 import { profileOf } from './row-left.js';
 import { enterOf } from './sample-money.js';
 import { sharesOf, type SumOwed } from './shares.js';
@@ -572,8 +572,14 @@ async function giveOnce(deps: RefundDeps, attemptId: string, was: string | null,
       return 'refused';
     }
   }
+  // A refund of it never got an answer: some of it may have gone back, so a person looks.
+  if (await hasUnanswered(deps.meta, attempt.id)) {
+    await autoRefundOwed(deps, attempt.id, null);
+    return 'refused';
+  }
   // Somebody may have given it back at the payment service. Where that cannot say, only what the save itself asked for just now is sent: later, a server was stopped, and a person looks.
-  if (!(await refundsKnown(() => refundsSaid(deps, attempt.id))) && was === null && (how.late === true || (how.until !== undefined && (deps.now ?? Date.now)() > how.until) || (how.since !== undefined && (deps.now ?? Date.now)() - how.since > AT_ONCE_MS))) {
+  const lateNow = was === null && (how.late === true || (how.until !== undefined && (deps.now ?? Date.now)() > how.until) || (how.since !== undefined && (deps.now ?? Date.now)() - how.since > AT_ONCE_MS));
+  if (!(await mayGoByItself(() => refundsSaid(deps, attempt.id), lateNow))) {
     await autoRefundOwed(deps, attempt.id, null);
     return 'refused';
   }
@@ -709,6 +715,8 @@ export async function membershipRefund(asked: RefundDeps, input: { attemptId: st
   const deps: RefundDeps = { ...asked, refusalTold: true };
   const attempt = await paymentAttemptsRepo(deps.meta).byId(input.attemptId);
   if (attempt === null) return false;
+  // Asked by itself, and another refund of it never got an answer: some of it may have gone back, so a person looks.
+  if (input.requestedBy === null && (await refundsRepo(deps.meta).byKey(input.key)) === null && (await hasUnanswered(deps.meta, attempt.id))) return false;
   const ref = attempt.payable;
   const profile = ref.kind === 'profile' && ref.connectionId !== null && ref.tableName !== null ? await payableProfilesRepo(deps.meta).byTable(ref.connectionId, ref.tableName) : null;
   const rows = profile?.mapping?.refunds?.model === 'rows' ? profile.mapping.refunds : null;

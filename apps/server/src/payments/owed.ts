@@ -36,7 +36,7 @@ import { byHandWords, noticeDay, noticeMoney, owedAbout, owedDisputedWords, owed
 import { exactAmount } from './payables.js';
 import { refundOverLimit, type RefundLimit } from './refund-limit.js';
 import { asAttemptWriter, SUM_CHANGED, type RefundDeps } from './refunds.js';
-import { clearOwed, handMessage, markAnew, onlyByHand, owedLeft, REFUND_OWED, refundableOf, smaller, stands } from './still-owed.js';
+import { clearOwed, handMessage, markAnew, neverAnswered, onlyByHand, owedLeft, REFUND_OWED, refundableOf, smaller, stands } from './still-owed.js';
 
 export { REFUND_OWED, smaller } from './still-owed.js';
 
@@ -56,8 +56,8 @@ export const isMarked = (attempt: PaymentAttempt): boolean => attempt.problem?.c
 export const saidReason = (reason: string | null) => (reason === null ? {} : { reason });
 
 /** What the payment service said as it refused a refund. Adminium's own sentences are not its words: a dispute's row, or a sum that changed. */
-export const serviceSaid = (refund: Pick<RefundRow, 'source' | 'failureMessage'> | null): string | null =>
-  refund === null || refund.source === 'dispute' || refund.failureMessage === SUM_CHANGED ? null : refund.failureMessage;
+export const serviceSaid = (refund: Pick<RefundRow, 'source' | 'state' | 'failureMessage'> | null): string | null =>
+  refund === null || refund.source === 'dispute' || refund.failureMessage === SUM_CHANGED || neverAnswered(refund) ? null : refund.failureMessage;
 
 /** A sum in the places its currency is written in. */
 export const written = (attempt: PaymentAttempt, sum: string): string => exactAmount(sum, currencyScale(attempt.takenCurrency ?? attempt.currency)) ?? sum;
@@ -315,7 +315,7 @@ export async function tellOwed(deps: MarkDeps, attemptId: string, how: { words?:
     mark: { attemptId: mark.attemptId, at: mark.at, amount: mark.amount, state: mark.state, left },
     urgent: attempt.mode === 'live',
     actionUrl: '/studio/payments?tab=activity',
-    words: (locale) => (open ? owedDisputedWords(attempt, left, locale, attempt.problem?.waits === true) : online === null && attempt.mode === 'live' ? byHandWords(attempt.payableLabel, left, attempt.takenCurrency ?? attempt.currency, locale) : (how.words ?? plainWords)(locale, attempt, left, reason)),
+    words: (locale) => (open ? owedDisputedWords(attempt, left, locale, attempt.problem?.waits === true) : online === null && attempt.mode === 'live' ? byHandWords(attempt.payableLabel, left, attempt.takenCurrency ?? attempt.currency, locale) : (attempt.problem?.unanswered === true ? plainWords : (how.words ?? plainWords))(locale, attempt, left, reason)),
   }).catch(() => 0);
 }
 

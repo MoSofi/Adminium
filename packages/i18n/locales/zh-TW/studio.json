@@ -5439,6 +5439,7 @@
         "refundOwed": "待退款：{record} · {amount} 已取消，但退款沒有自動開始。請退還，或標記為已檢查。",
         "refundOwedByHand": "待退款：{record} 的 {owed} 不是線上付款的。請自行退還，並標記為已檢查。",
         "refundOwedLook": "可能待退款：{record} · {owed} 已取消，之後又被更改或已刪除。尚未退還任何款項。請查看是否仍需退款：請退還，或標記為已檢查。",
+        "refundUnanswered": "可能待退款：已向 {service} 請求為 {record} 退款 {owed}，但沒有收到回覆。退款可能已經完成。請先在那裡查看：如果客戶已收到款項，請標記為已檢查；如果沒有，請退款。",
         "refundOwedPart": "待退款：{record} 的 {amount} 中應退 {owed}。付款服務沒有付出這筆退款。請稍後再次退款，或以其他方式支付並標記為已檢查。",
         "refundOwedLimit": "待退款：{record} 的 {owed}。款項沒有送出：線上付款 {paid}，其中 {gone} 已經以人工或其他方式退還。最多還可以退 {fits}。請退還這筆金額，或標記為已檢查。",
         "refundOwedLimitNone": "需要退款嗎？{record} 的 {owed} 沒有送出：線上付款 {paid}，其中 {gone} 已經以人工或其他方式退還。不能再退更多。請查看客戶是否已收到款項，並標記為已檢查。",

@@ -24,7 +24,7 @@
  * nothing says when it was given or what for: a sum it could be a part of is
  * not sent by itself, and a person looks (`unsure`).
  */
-import { compareAmounts, subtractAmounts } from '@adminium/add-on-contracts';
+import { addAmounts, compareAmounts, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
 import { jobsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type AttemptProblem, type GivenOtherwise, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
@@ -33,6 +33,15 @@ export const REFUND_OWED = 'REFUND_OWED';
 
 /** A refund that was made or is on its way. */
 export const stands = (one: Pick<RefundRow, 'state'>): boolean => one.state !== 'failed' && one.state !== 'cancelled';
+
+/** Kept with a refund the payment service was asked for and never answered, once it is left to a person. */
+export const UNANSWERED = 'The payment service never answered, so this refund may have been made. Look there first.';
+
+/** A refund left to a person because nothing says whether it was made. */
+export const neverAnswered = (one: Pick<RefundRow, 'state' | 'failureMessage'>): boolean => one.state === 'failed' && one.failureMessage === UNANSWERED;
+
+/** Whether a payment has such a refund: nothing more of it is sent by itself, for some of it may have gone back. */
+export const hasUnanswered = async (meta: MetaDb, attemptId: string): Promise<boolean> => (await refundsRepo(meta).forAttempt(attemptId)).some(neverAnswered);
 
 export const smaller = (a: string, b: string): string => (compareAmounts(a, b) === 1 ? b : a);
 
@@ -162,7 +171,26 @@ export const handMessage = (attempt: PaymentAttempt, sum: string): string => `${
 export async function markAnew(held: MetaDb, attempt: PaymentAttempt, problem: AttemptProblem, at: number): Promise<boolean> {
   const byHand = problem.byHand ?? handOf(attempt);
   await keepTicked(held, attempt);
-  return paymentAttemptsRepo(held).flagRecorded(attempt.id, byHand === undefined ? problem : { ...problem, byHand }, at);
+  return paymentAttemptsRepo(held).flagRecorded(attempt.id, { ...problem, ...stillUnanswered(attempt), ...(byHand === undefined ? {} : { byHand }) }, at);
+}
+
+/** What a mark nobody saw to says of a refund without an answer: a person still looks at the service first, whatever else is owed. */
+export const stillUnanswered = (attempt: PaymentAttempt): { unanswered?: true } => (attempt.problem?.code === REFUND_OWED && attempt.check === null && attempt.problem.unanswered === true ? { unanswered: true } : {});
+
+/**
+ * Marks a payment for a refund that has just been given up without an answer:
+ * a person looks at the payment service first. One marked already keeps what
+ * it says is owed. A refund asked since then was a part of that.
+ */
+export async function markUnanswered(held: MetaDb, attempt: PaymentAttempt, refund: Pick<RefundRow, 'amount' | 'createdAt'>, at: number): Promise<boolean> {
+  const left = await owedLeft(held, attempt);
+  const room = roomOf(attempt, await refundsRepo(held).forAttempt(attempt.id));
+  const both = left === null ? refund.amount : refund.createdAt >= attempt.flaggedAt! ? (compareAmounts(left, refund.amount) === 1 ? left : refund.amount) : (addAmounts(left, refund.amount, scaleOf(attempt)) ?? room);
+  const amount = smaller(both, room);
+  if (!above(amount)) return false;
+  const due = left === null ? undefined : attempt.problem?.due;
+  const message = `The refund of ${amount} ${attempt.takenCurrency ?? attempt.currency} for ${attempt.payableLabel} was asked of the payment service, and no answer came. It may have been made: look there first.`;
+  return markAnew(held, attempt, { code: REFUND_OWED, message, amount, unanswered: true, ...(due === undefined ? {} : { due }) }, at);
 }
 
 /**
@@ -242,5 +270,5 @@ export async function othersLookedAt(held: MetaDb, attempt: PaymentAttempt): Pro
 /** How long after money became owed it is sent by what is known here alone. Later (a server was stopped), the payment service is asked first what it gave back. */
 export const AT_ONCE_MS = 10 * 60_000;
 
-/** What the payment service says it gave back: nothing that was not known here, something that was not (written down now), or it cannot be told. */
-export type RefundsSaid = 'known' | 'more' | 'unknown';
+/** What the payment service says it gave back: nothing that was not known here, something that was not (written down now), it cannot be told, or it can and did not answer in time. */
+export type RefundsSaid = 'known' | 'more' | 'unknown' | 'silent';

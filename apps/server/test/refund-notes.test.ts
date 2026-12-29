@@ -17,7 +17,7 @@ import { nothingInSave } from '../src/crud/in-save.js';
 import type { Row } from '../src/crud/mask.js';
 import type { WriteContext } from '../src/crud/write-service.js';
 import { createPayableSources } from '../src/payments/payables.js';
-import { actOnMove, createRefundMoveWatch, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
+import { actOnMove, createRefundMoveWatch, giveAutoRefund, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
 import { eachOnItsOwn, pickUpRefundNotes } from '../src/payments/refund-notes-sweep.js';
 import { requestRefund, type RefundDeps } from '../src/payments/refunds.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
@@ -42,6 +42,8 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
   /** The payment service's own dashboard: what was given back there, by payment, and whether it can say what it gave at all. */
   const byItsOwner = new Map<string, number>();
   let says = true;
+  /** It can say, and does not answer now. */
+  let silent = false;
   let sent: { paymentRef: string; amount: string }[];
   let clock: number | null = null;
   const queued: { kind: string; payload: Doc }[] = [];
@@ -66,7 +68,7 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
         return { ok: true, ref: `re_${String(sent.length)}_${input.paymentRef}`, paymentRef: input.paymentRef, status: 'succeeded', amount: input.amount, currency: input.currency, failureMessage: null } as RefundState;
       },
       refundedOf: async (paymentRef: string) =>
-        says ? { ok: true, paymentRef, amount: (sent.filter((one) => one.paymentRef === paymentRef).reduce((sum, one) => sum + Number(one.amount), 0) + (byItsOwner.get(paymentRef) ?? 0)).toFixed(2), currency: 'EUR' } : { ok: false, code: 'UNKNOWN', message: 'not just now' },
+        silent ? { ok: false, code: 'UNAVAILABLE', message: 'away', retryable: true } : says ? { ok: true, paymentRef, amount: (sent.filter((one) => one.paymentRef === paymentRef).reduce((sum, one) => sum + Number(one.amount), 0) + (byItsOwner.get(paymentRef) ?? 0)).toFixed(2), currency: 'EUR' } : { ok: false, code: 'UNKNOWN', message: 'not just now' },
     };
     deps = {
       meta: h.meta,
@@ -81,6 +83,7 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
   afterEach(() => {
     clock = null;
     says = true;
+    silent = false;
     queued.splice(0);
   });
   afterAll(async () => {
@@ -167,6 +170,36 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
     await jobs();
     expect([await asked(ids[0]!), await refunds(ids[0]!)]).toEqual([['200.00'], ['auto 200.00 succeeded']]);
     expect(await sweep()).toEqual({ asked: 0, person: 0, back: 0, waits: 0 });
+  });
+
+  it.skipIf(!available)('given back in part by the owner at the service before the cancellation, and nobody here heard: the service is asked first', async () => {
+    const { key, ids } = await trip(['60.00'], whole ? '0.00' : '10.00');
+    await known(ids);
+    byItsOwner.set(refOf[ids[0]!]!, 30);
+    await move(key);
+    await jobs();
+    // All that was paid goes back: that is the rest. A sum the app worked out may hold the 30.00 or not: a person looks.
+    expect([await asked(ids[0]!), (await flagged(ids[0]!))?.code ?? null]).toEqual(whole ? [['30.00'], null] : [[], 'refund-owed']);
+  });
+
+  it.skipIf(!available)('the service does not say now what it gave back: nothing is sent, it is asked again, and later a person looks', async () => {
+    const run = async (id: string, since: number) => giveAutoRefund(deps, id, false, null, { since });
+    const { ids } = await trip(['60.00']);
+    await known(ids);
+    silent = true;
+    const since = Date.now();
+    await expect(run(ids[0]!, since)).rejects.toThrow('does not say now');
+    expect([await asked(ids[0]!), await flagged(ids[0]!)]).toEqual([[], null]);
+    silent = false;
+    expect(await run(ids[0]!, since)).toBe('refunded');
+    expect(await asked(ids[0]!)).toEqual(['60.00']);
+
+    const second = await trip(['70.00']);
+    await known(second.ids);
+    silent = true;
+    clock = Date.now() + 11 * 60_000;
+    expect(await run(second.ids[0]!, since)).toBe('refused');
+    expect([await asked(second.ids[0]!), (await flagged(second.ids[0]!))?.code]).toEqual([[], 'refund-owed']);
   });
 
   it.skipIf(!available)('stopped right after the save: the next start gives the money back, once, however often it looks', async () => {

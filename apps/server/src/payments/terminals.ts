@@ -29,6 +29,7 @@ import { addOnManifestSchema } from '@adminium/manifest';
 
 import { providerByKey } from '../add-ons/runtime.js';
 import { serverWideOrOnly } from '../installs/resolve.js';
+import { watchingClock } from './clock.js';
 import { modeCredentials } from './credentials.js';
 import type { PaymentSeamDeps } from './providers.js';
 
@@ -121,7 +122,7 @@ export async function cardTerminalFor(deps: TerminalSeamDeps, key: string, mode:
   const credentials = modeCredentials(await deps.manifests.getCredential(found.row.id), mode);
   if (credentials === null) return refuse('NO_CREDENTIAL', `The card reader add-on "${key}" has no ${mode} key saved.`);
   try {
-    return { ok: true, key, mode, terminal: guardTerminal(factory({ http: deps.httpFor(manifest.data), credentials, mode }), deps.log) };
+    return { ok: true, key, mode, terminal: guardTerminal(factory({ http: watchingClock(key, deps.httpFor(manifest.data)), credentials, mode }), deps.log) };
   } catch {
     return refuse('NO_FACTORY', `The card reader add-on "${key}" could not be started.`);
   }

@@ -144,7 +144,7 @@ describe.each(LEGS)('money owed back of a purchase, in any order of events — %
         return { ok: true, ref, status: answer, failureMessage: null, amount: input.amount, currency: input.currency, paymentRef: input.paymentRef, createdAt: null };
       },
       refundStatus: async (ref: string) => ({ ok: true, ref, status: books.get(ref)?.status, failureMessage: null, amount: books.get(ref)?.amount ?? '0', currency: 'EUR', paymentRef: books.get(ref)?.paymentRef ?? 'x', createdAt: null }),
-      refundedOf: async (paymentRef: string) => (later(1), says ? { ok: true, amount: sum([...books.values()].filter((one) => one.paymentRef === paymentRef && one.status !== 'failed').map((one) => one.amount)), currency: 'EUR' } : { ok: false, code: 'UNAVAILABLE', message: 'away', retryable: true }),
+      refundedOf: async (paymentRef: string) => (later(1), says ? { ok: true, amount: sum([...books.values()].filter((one) => one.paymentRef === paymentRef && one.status !== 'failed').map((one) => one.amount)), currency: 'EUR' } : { ok: false, code: 'INVALID_REQUEST', message: 'cannot say', retryable: false }),
     };
     const now = () => clock;
     const notices = { meta: h.meta, now };

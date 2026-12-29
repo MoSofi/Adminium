@@ -5439,6 +5439,7 @@
         "refundOwed": "Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked.",
         "refundOwedByHand": "Refund owed: {owed} for {record} was not paid online. Give it back by hand, and mark it as checked.",
         "refundOwedLook": "Refund owed? {record} · {owed} was cancelled, and has changed since or is gone. Nothing was sent back. Look whether it is still owed: give it back, or mark it as checked.",
+        "refundUnanswered": "Refund owed? {owed} for {record} was asked of {service}, and no answer came. It may have been made. Look there first: if the customer has the money, mark it as checked. If not, refund it.",
         "refundOwedPart": "Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.",
         "refundOwedLimit": "Refund owed: {owed} for {record}. It was not sent: {paid} was paid online, and {gone} of it went back already, by hand or another way. At most {fits} can still go back. Refund that, or mark it as checked.",
         "refundOwedLimitNone": "Refund owed? {owed} for {record} was not sent: {paid} was paid online, and {gone} of it went back already, by hand or another way. Nothing more can go back. Look whether the customer has the money, and mark it as checked.",

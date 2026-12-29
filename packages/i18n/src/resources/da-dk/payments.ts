@@ -149,6 +149,7 @@ export default {
       "refundLimit": "Refunderingen af {amount} for {label} blev ikke sendt. {paid} blev betalt online, og {gone} af det er allerede givet tilbage, i hånden eller på en anden måde. Højst {fits} kan stadig gives tilbage. Refundér det beløb, eller markér det som tjekket.",
       "refundLimitNone": "Refunderingen af {amount} for {label} blev ikke sendt. {paid} blev betalt online, og {gone} af det er allerede givet tilbage, i hånden eller på en anden måde. Mere kan ikke gives tilbage. Se efter, om kunden har pengene, og markér det som tjekket.",
       "refundLook": "{label} blev annulleret og er siden ændret eller slettet. {amount} var betalt online, og intet er sendt tilbage. Se, om beløbet stadig skyldes: refundér det, eller markér betalingen som tjekket.",
+      "refundUnanswered": "Refunderingen af {amount} for {label} blev sendt til {provider}, og der kom intet svar. Den kan være gennemført. Se efter dér først: har kunden fået pengene, så markér betalingen som tjekket. Hvis ikke, så refundér beløbet.",
       "refundOwedBy": "{amount} skal betales tilbage for {label} senest {date}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
       "owedDisputed": "{amount} skal betales tilbage for {label}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
       "owedDisputedBy": "{amount} skal betales tilbage for {label} senest {date}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
@@ -190,7 +191,8 @@ export default {
     "refundFailed": {
       "title": "Refusion mislykkedes",
       "titleTest": "Testrefusion mislykkedes",
-      "body": "{amount} til {paidWith}"
+      "body": "{amount} til {paidWith}",
+      "bodyUnanswered": "{amount} til {paidWith}. Betalingstjenesten svarede aldrig, så refusionen kan være gennemført. Se efter dér først."
     },
     "dispute": {
       "title": "Indsigelse åbnet",

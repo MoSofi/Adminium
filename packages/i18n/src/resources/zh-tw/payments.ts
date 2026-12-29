@@ -149,6 +149,7 @@ export default {
       "refundLimit": "{label} 的退款 {amount} 沒有送出。線上付款 {paid}，其中 {gone} 已經以人工或其他方式退還。最多還可以退 {fits}。請退還這筆金額，或標記為已檢查。",
       "refundLimitNone": "{label} 的退款 {amount} 沒有送出。線上付款 {paid}，其中 {gone} 已經以人工或其他方式退還。不能再退更多。請查看客戶是否已收到款項，並標記為已檢查。",
       "refundLook": "{label} 已取消，之後又被更改或已刪除。其中 {amount} 為線上付款，尚未退還。請查看是否仍需退款：請退款，或將該付款標記為已檢查。",
+      "refundUnanswered": "已向 {provider} 請求為 {label} 退款 {amount}，但沒有收到回覆。退款可能已經完成。請先在那裡查看：如果客戶已收到款項，請將該付款標記為已檢查；如果沒有，請退款。",
       "refundOwedBy": "{label} 有 {amount} 須在 {date} 前退還，且不會自動退款。請退款，或以其他方式支付。",
       "owedDisputed": "{label} 有 {amount} 待退還。該付款有爭議：請勿以其他方式支付。請回覆爭議：如果勝訴，Adminium 會自動退款。或者在 {provider} 接受爭議：銀行將退還款項，您無需再退。",
       "owedDisputedBy": "{label} 有 {amount} 須在 {date} 前退還。該付款有爭議：請勿以其他方式支付。請回覆爭議：如果勝訴，Adminium 會自動退款。或者在 {provider} 接受爭議：銀行將退還款項，您無需再退。",
@@ -190,7 +191,8 @@ export default {
     "refundFailed": {
       "title": "退款失敗",
       "titleTest": "測試退款失敗",
-      "body": "{amount} 退至 {paidWith}"
+      "body": "{amount} 退至 {paidWith}",
+      "bodyUnanswered": "{amount} 退至 {paidWith}。付款服務一直沒有回覆，因此退款可能已經完成。請先在那裡查看。"
     },
     "dispute": {
       "title": "已提出爭議",

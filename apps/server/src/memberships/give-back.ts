@@ -66,7 +66,7 @@ import { noticeMoney, tellPaymentManagers, testOwedWords } from '../payments/not
 import { IN_FLIGHT_STATES } from '../payments/in-flight.js';
 import { bankDecides, bankHasIt, isMarked, keepWait, markOwed, openMark, serviceSaid, standsAlone, tellOwed, waitedFor, type OwedWording } from '../payments/owed.js';
 import { asAttemptWriter, inTurn, refundsKnown, SUM_CHANGED, type StillToGive } from '../payments/refunds.js';
-import { AT_ONCE_MS, clearOwed, markAnew, owedOf, REFUND_OWED, stands, type DueBack, type RefundsSaid } from '../payments/still-owed.js';
+import { AT_ONCE_MS, clearOwed, markAnew, owedOf, REFUND_OWED, stands, stillUnanswered, type DueBack, type RefundsSaid } from '../payments/still-owed.js';
 import { readPlan } from './link.js';
 import { mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { dayText } from './moments.js';
@@ -362,7 +362,7 @@ async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: P
       /** Marks what is owed, or puts the mark right. One left by the end the member withdrew after, one a person ticked off, and one a person is to see to after it only waited are made anew. */
       const marked = async (waits: boolean): Promise<false | 'marked' | 'corrected'> => {
         const why: MarkedFor = attempt.dispute?.state === 'open' || waits ? 'disputed' : failed || refused !== null ? 'refused' : 'unsent';
-        const problem = { code: REFUND_OWED, message: what.mark(`${amount} ${currency}`, why), amount, ...(reason === null ? {} : { reason }), ...(what.due === null ? {} : { due: what.due }), ...(waits ? { waits: true as const } : {}) };
+        const problem = { code: REFUND_OWED, message: what.mark(`${amount} ${currency}`, why), amount, ...(reason === null ? {} : { reason }), ...(what.due === null ? {} : { due: what.due }), ...(waits ? { waits: true as const } : {}), ...stillUnanswered(attempt) };
         // Marked before for something else: that stands.
         if (attempt.problem?.code === REFUND_OWED && mark === null && attempt.check === null) return false;
         if (mark === null || attempt.check !== null || mark.at < marks! || (mark.waits && !waits)) return (await markAnew(held, attempt, problem, at)) ? 'marked' : false;
@@ -384,6 +384,8 @@ async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: P
         if (heard === null) return { hear: true };
         if (heard === 'known' && what.old !== true) return { ask: amount };
         const how = await howOwed(held, membership, attempt, what, since, at);
+        // One that can say and does not answer now is asked again by the hourly run.
+        if (how === 'now' && heard === 'silent') return says('waiting', amount);
         if (how === 'now') return { ask: amount };
         if (how === 'soon') return says('waiting', amount);
       }
@@ -583,7 +585,14 @@ export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Memb
   /** Not asked for by itself: late, for a server was stopped, and the payment service cannot say whether somebody gave it back there meanwhile. */
   let unsure = before === null && how.person === true;
   if (!waiting && before === null && how.person !== true) {
-    unsure = !(await refundsKnown(async () => (await deps.heard?.(attempt.id)) ?? 'unknown')) && attempt.problem?.waits !== true && at - since > AT_ONCE_MS;
+    let silent = false;
+    const known = await refundsKnown(async () => {
+      const said = (await deps.heard?.(attempt.id)) ?? 'unknown';
+      silent = said === 'silent';
+      return said;
+    });
+    // One that can say and does not answer now: not sent on a guess, whenever it became owed.
+    unsure = !known && (silent || (attempt.problem?.waits !== true && at - since > AT_ONCE_MS));
     // A mark is set after what the service said, never dated before it.
     at = (deps.now ?? Date.now)();
   }

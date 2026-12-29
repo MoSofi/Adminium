@@ -177,10 +177,11 @@ const owedByHand = (row: ActivityRow, record: string, locale: string): string | 
   row.flag?.byHand === undefined ? null : t('studio:payments.activity.flag.refundOwedByHand', 'Refund owed: {owed} for {record} was not paid online. Give it back by hand, and mark it as checked.', { record, owed: money(row.flag.byHand, row.currency, locale) });
 
 /** What a payment owes of what was paid online. */
-function owedOnline(row: ActivityRow, record: string, amount: string, locale: string): string {
+function owedOnline(row: ActivityRow, record: string, amount: string, service: string, locale: string): string {
   if (row.flag === null) return '';
   // Asked of the service, and not made: what is owed may be less than was paid, and the service may have said why.
   if (row.flag.waits === true) return t('studio:payments.activity.flag.refundOwedNext', 'Refund owed: {owed} for {record}. The dispute is decided, and Adminium asks the payment service for it by itself.', { record, owed: row.flag.owed === undefined ? amount : money(row.flag.owed, row.currency, locale) });
+  if (row.flag.unanswered === true) return t('studio:payments.activity.flag.refundUnanswered', 'Refund owed? {owed} for {record} was asked of {service}, and no answer came. It may have been made. Look there first: if the customer has the money, mark it as checked. If not, refund it.', { record, service, owed: row.flag.owed === undefined ? amount : money(row.flag.owed, row.currency, locale) });
   if (row.flag.look === true) return t('studio:payments.activity.flag.refundOwedLook', 'Refund owed? {record} · {owed} was cancelled, and has changed since or is gone. Nothing was sent back. Look whether it is still owed: give it back, or mark it as checked.', { record, owed: row.flag.owed === undefined ? amount : money(row.flag.owed, row.currency, locale) });
   if (row.flag.limit !== undefined) {
     const { paid, gone, fits } = row.flag.limit;
@@ -261,7 +262,7 @@ export function flagSentence(row: ActivityRow, services: readonly ServiceView[],
       return t('studio:payments.activity.flag.statusRefused', 'Paid and recorded, but {record} did not move to its paid state: {reason} Move it in its app, or refund the payment.', { record, reason: row.flag.message ?? '' });
     case 'refund-owed': {
       const hand = owedByHand(row, record, locale);
-      const online = hand !== null && row.flag.owed === undefined && row.flag.waits !== true ? null : owedOnline(row, record, amount, locale);
+      const online = hand !== null && row.flag.owed === undefined && row.flag.waits !== true ? null : owedOnline(row, record, amount, service, locale);
       return [online, hand].filter((one) => one !== null).join(' ');
     }
     case 'record-changed':

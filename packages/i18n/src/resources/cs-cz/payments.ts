@@ -149,6 +149,7 @@ export default {
       "refundLimit": "Vrácení {amount} za {label} nebylo odesláno. Online bylo zaplaceno {paid} a {gone} z toho se už vrátilo, ručně nebo jinak. Vrátit lze ještě nejvýše {fits}. Vraťte tuto částku, nebo to označte jako zkontrolované.",
       "refundLimitNone": "Vrácení {amount} za {label} nebylo odesláno. Online bylo zaplaceno {paid} a {gone} z toho se už vrátilo, ručně nebo jinak. Víc už vrátit nelze. Podívejte se, zda zákazník peníze má, a označte to jako zkontrolované.",
       "refundLook": "{label} bylo zrušeno a od té doby změněno nebo smazáno. {amount} bylo zaplaceno online a nic se nevrátilo. Ověřte, zda se částka ještě dluží: vraťte ji, nebo platbu označte jako zkontrolovanou.",
+      "refundUnanswered": "O vrácení {amount} za {label} jsme požádali službu {provider} a odpověď nepřišla. Peníze už mohly být vráceny. Nejdřív se podívejte tam: pokud je zákazník má, označte platbu jako zkontrolovanou. Pokud ne, vraťte je.",
       "refundOwedBy": "Za {label} je třeba vrátit {amount} do {date} a nic se neodešle samo. Vraťte peníze, nebo je zaplaťte jinak.",
       "owedDisputed": "Za {label} je třeba vrátit {amount}. Platba je předmětem sporu: neplaťte peníze jinak. Odpovězte na spor: pokud ho vyhrajete, Adminium peníze odešle samo. Nebo ho u služby {provider} přijměte: pak peníze vrátí banka a nic dalšího nedlužíte.",
       "owedDisputedBy": "Za {label} je třeba vrátit {amount} do {date}. Platba je předmětem sporu: neplaťte peníze jinak. Odpovězte na spor: pokud ho vyhrajete, Adminium peníze odešle samo. Nebo ho u služby {provider} přijměte: pak peníze vrátí banka a nic dalšího nedlužíte.",
@@ -190,7 +191,8 @@ export default {
     "refundFailed": {
       "title": "Vrácení peněz selhalo",
       "titleTest": "Testovací vrácení peněz selhalo",
-      "body": "{amount} na {paidWith}"
+      "body": "{amount} na {paidWith}",
+      "bodyUnanswered": "{amount} na {paidWith}. Platební služba neodpověděla, takže peníze už mohly být vráceny. Nejdřív se podívejte tam."
     },
     "dispute": {
       "title": "Otevřen spor",

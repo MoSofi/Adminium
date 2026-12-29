@@ -68,7 +68,7 @@ for (const engine of META_ENGINES) {
       },
       refundStatus: async (ref: string) => ({ ref, status: states.get(ref), failureMessage: null, amount: abroad.get(ref)?.amount ?? '0', currency: 'EUR', paymentRef: abroad.get(ref)?.paymentRef ?? 'x', createdAt: null }),
       refundedOf: async (paymentRef: string) => {
-        if (!says) return { ok: false, code: 'PROVIDER_UNREACHABLE', message: 'away', retryable: true };
+        if (!says) return { ok: false, code: 'INVALID_REQUEST', message: 'cannot say', retryable: false };
         const all = [...books, ...abroad].filter(([ref, one]) => one.paymentRef === paymentRef && states.get(ref) !== 'failed').map(([, one]) => one.amount);
         return { amount: subtractAmounts(sumAmounts(all), '0', 2)!, currency: 'EUR' };
       },

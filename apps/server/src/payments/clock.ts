@@ -39,6 +39,17 @@ export function clockSkewOf(key: string): Reading | null {
   return readings.get(key) ?? null;
 }
 
+/** A moment of this server's clock, by the service's own where its last answer said it. */
+export function serviceTime(key: string, at: number): number {
+  return at + (readings.get(key)?.skewMs ?? 0);
+}
+
+/** Whether a service's clock was read within the last minute: before that, this server's own may have been set anew. */
+export function clockJustRead(key: string, at: number = Date.now()): boolean {
+  const reading = readings.get(key);
+  return reading !== undefined && Math.abs(at - reading.at) <= 60_000;
+}
+
 /** For tests: forgets every reading. */
 export function forgetClockReadings(): void {
   readings.clear();

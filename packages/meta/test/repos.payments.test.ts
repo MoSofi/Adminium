@@ -725,6 +725,24 @@ for (const dialect of TEST_DIALECTS) {
         expect(await refunds.move(refund.id, 'pending', {}, T0 + 9)).toBe(false);
       });
 
+      it('gives a refund without an answer one new key, and its id once it is known to be done', async () => {
+        const refunds = refundsRepo(meta());
+        const { refund } = await refunds.create({ ...base, idempotencyKey: 'rk-again', sentAt: T0 }, T0);
+        expect(refund).toMatchObject({ sentAt: T0, sentAs: null });
+        // Two servers that read the same row: one key is kept.
+        const both = await Promise.all([refunds.sendAs(refund, 'one', T0 + 5, T0 + 5), refunds.sendAs(refund, 'two', T0 + 6, T0 + 6)]);
+        expect(both.filter(Boolean)).toHaveLength(1);
+        const now = (await refunds.byId(refund.id))!;
+        expect(['one', 'two']).toContain(now.sentAs);
+        expect(await refunds.sendAs(now, 'three', T0 + 7)).toBe(true);
+        expect(await refunds.adoptDone(refund.id, 're_again')).toBe(false); // not known to be done yet
+        expect(await refunds.move(refund.id, 'succeeded', {}, T0 + 8)).toBe(true);
+        expect(await refunds.sendAs({ id: refund.id, sentAs: 'three' }, 'four', T0 + 9)).toBe(false);
+        expect(await refunds.adoptDone(refund.id, 're_again')).toBe(true);
+        expect(await refunds.adoptDone(refund.id, 're_other')).toBe(false);
+        expect(await refunds.byId(refund.id)).toMatchObject({ state: 'succeeded', providerRefundId: 're_again', sentAt: T0 + 7, sentAs: 'three' });
+      });
+
       it('records a refund made at the provider as already settled', async () => {
         const refunds = refundsRepo(meta());
         const { refund } = await refunds.create(

@@ -84,7 +84,7 @@ for (const engine of META_ENGINES) {
         return { ref, status: answer, failureMessage: null, amount: input.amount, currency: input.currency, paymentRef: input.paymentRef, createdAt: null };
       },
       refundStatus: async (ref: string) => ({ ref, status: books.get(ref)?.status, failureMessage: null, amount: books.get(ref)?.amount ?? '0', currency: 'EUR', paymentRef: books.get(ref)?.paymentRef ?? 'x', createdAt: null }),
-      refundedOf: async (paymentRef: string) => (later(1), says ? { amount: sum([...books.values()].filter((one) => one.paymentRef === paymentRef && one.status !== 'failed').map((one) => one.amount)), currency: 'EUR' } : { ok: false, code: 'PROVIDER_UNREACHABLE', message: 'away', retryable: true }),
+      refundedOf: async (paymentRef: string) => (later(1), says ? { amount: sum([...books.values()].filter((one) => one.paymentRef === paymentRef && one.status !== 'failed').map((one) => one.amount)), currency: 'EUR' } : { ok: false, code: 'INVALID_REQUEST', message: 'cannot say', retryable: false }),
     };
     const notices = () => ({ meta: w.meta, now: () => w.clock.now });
     const refunds = () =>

@@ -278,6 +278,8 @@ export interface AttemptProblem {
   waits?: true;
   /** Whether it is owed at all is a person's to find out: the record changed since, or is gone (`REFUND_OWED`). */
   look?: true;
+  /** The payment service was asked for it and never answered, so it may have been made: a person looks there first (`REFUND_OWED`). */
+  unanswered?: true;
   /** Beside `amount`: how much more is owed back of what was not paid online, for a person to give (`REFUND_OWED`). */
   byHand?: string;
   /**
@@ -1497,6 +1499,10 @@ export interface RefundRow {
   appRow: AppRefundRow | null;
   /** When the payment service says it was made (LA21); null when it said none. */
   occurredAt: number | null;
+  /** When it was first asked of the payment service, by that one's clock where it is known; null for one from before that was kept. */
+  sentAt: number | null;
+  /** The key it is asked with, where the service said that a request under its own never became a refund. */
+  sentAs: string | null;
 }
 
 /** An app's refund row, by its database, table and key. */
@@ -1551,6 +1557,8 @@ export interface CreateRefundInput {
   failureMessage?: string | null;
   /** When the payment service says it was made (LA21). */
   occurredAt?: number | null;
+  /** When it is first asked of the payment service: right after it is made. */
+  sentAt?: number | null;
 }
 
 export interface RefundPatch {
@@ -1586,6 +1594,8 @@ function decodeRefund(row: Selectable<AdminiumRefundsTable>): RefundRow {
     check: row.checkedAt === null ? null : { at: Number(row.checkedAt), by: row.checkedBy, note: row.checkNote },
     appRow: row.appConnection != null && row.appTable != null && row.appRowKey != null ? { connectionId: row.appConnection, table: row.appTable, rowKey: row.appRowKey } : null,
     occurredAt: row.occurredAt == null ? null : Number(row.occurredAt),
+    sentAt: row.sentAt == null ? null : Number(row.sentAt),
+    sentAs: row.sentAs ?? null,
   };
 }
 
@@ -1656,6 +1666,8 @@ export function refundsRepo(meta: MetaDb) {
         appTable: input.appRow?.table ?? null,
         appRowKey: input.appRow?.rowKey ?? null,
         occurredAt: input.occurredAt ?? null,
+        sentAt: input.sentAt ?? null,
+        sentAs: null,
       };
       try {
         await db.insertInto('adminium_refunds').values(row).execute();
@@ -1732,6 +1744,38 @@ export function refundsRepo(meta: MetaDb) {
         .where('id', '=', id)
         .where('state', '=', 'requested')
         .where('providerRefundId', 'is', null)
+        .executeTakeFirst();
+      return affected(res.numUpdatedRows) === 1;
+    },
+
+    /**
+     * The same for one that is known to be done, by what the service gave back of the payment in all, and has no id
+     * yet: the event that names it is about this one.
+     */
+    async adoptDone(id: string, providerRefundId: string, at: number = Date.now()): Promise<boolean> {
+      const res = await db
+        .updateTable('adminium_refunds')
+        .set({ providerRefundId, updatedAt: at })
+        .where('id', '=', id)
+        .where('source', 'not in', ['provider', 'dispute'])
+        .where('state', '=', 'succeeded')
+        .where('providerRefundId', 'is', null)
+        .executeTakeFirst();
+      return affected(res.numUpdatedRows) === 1;
+    },
+
+    /**
+     * A refund that never became one at the service is asked under a new key from now on. Only while it still waits
+     * and nobody else gave it another key since it was read: two servers ask under the same one.
+     */
+    async sendAs(was: Pick<RefundRow, 'id' | 'sentAs'>, key: string, sentAt: number, at: number = Date.now()): Promise<boolean> {
+      const res = await db
+        .updateTable('adminium_refunds')
+        .set({ sentAs: key, sentAt, updatedAt: at })
+        .where('id', '=', was.id)
+        .where('state', '=', 'requested')
+        .where('providerRefundId', 'is', null)
+        .where('sentAs', was.sentAs === null ? 'is' : '=', was.sentAs)
         .executeTakeFirst();
       return affected(res.numUpdatedRows) === 1;
     },

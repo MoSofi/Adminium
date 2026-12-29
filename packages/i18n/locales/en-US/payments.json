@@ -139,6 +139,7 @@
       "refundLimit": "The refund of {amount} for {label} was not sent. {paid} was paid online, and {gone} of it went back already, by hand or another way. At most {fits} can still go back. Refund that, or mark it as checked.",
       "refundLimitNone": "The refund of {amount} for {label} was not sent. {paid} was paid online, and {gone} of it went back already, by hand or another way. Nothing more can go back. Look whether the customer has the money, and mark it as checked.",
       "refundLook": "{label} was cancelled, and has changed since or is gone. {amount} of it was paid online, and nothing was sent back. Look whether it is still owed: refund it, or mark it as checked.",
+      "refundUnanswered": "The refund of {amount} for {label} was asked of {provider}, and no answer came. It may have been made. Look there first: if the customer has the money, mark the payment as checked. If not, refund it.",
       "refundOwedBy": "{amount} is owed back for {label} by {date}, and nothing sends it by itself. Refund it, or pay it another way.",
       "owedDisputed": "{amount} is owed back for {label}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.",
       "owedDisputedBy": "{amount} is owed back for {label} by {date}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.",
@@ -180,7 +181,8 @@
     "refundFailed": {
       "title": "Refund failed",
       "titleTest": "Test refund failed",
-      "body": "{amount} to {paidWith}"
+      "body": "{amount} to {paidWith}",
+      "bodyUnanswered": "{amount} to {paidWith}. The payment service never answered, so it may have been made. Look there first."
     },
     "dispute": {
       "title": "Dispute opened",

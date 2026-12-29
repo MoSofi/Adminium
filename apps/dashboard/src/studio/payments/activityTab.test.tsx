@@ -142,6 +142,15 @@ describe('ActivityTab', () => {
     expect(textOf(card)).toContain('Refund owed? €120.00 for INV-0042 was not sent: €120.00 was paid online, and €120.00 of it went back already, by hand or another way. Nothing more can go back. Look whether the customer has the money, and mark it as checked.');
   });
 
+  it('sends a person to the payment service first where a refund never got an answer', async () => {
+    const flag = { code: 'refund-owed' as const, reason: 'REFUND_OWED', message: 'x', owed: '40.00', unanswered: true };
+    stub({ open: [row({ id: 'pat_65', flag, refund: { refundable: '120.00', refusal: null } })], list: [], mayRefund: true });
+    show();
+    const card = await screen.findByTestId('activity-needs-look');
+    await waitFor(() => expect(textOf(card)).toContain('Refund owed? €40.00 for INV-0042 was asked of Stripe, and no answer came. It may have been made. Look there first: if the customer has the money, mark it as checked. If not, refund it.'));
+    expect(within(card).getAllByRole('button', { name: /^Refund/ })).toHaveLength(1);
+  });
+
   it('asks a person to look where a cancelled record changed since or is gone, with the refund to start', async () => {
     const refund = { refundable: '120.00', refusal: null };
     const flag = { code: 'refund-owed' as const, reason: 'REFUND_OWED', message: 'x', look: true };

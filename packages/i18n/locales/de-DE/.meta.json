@@ -32171,6 +32171,10 @@
     "status": "mt",
     "srcHash": "a5990d6cfdd6"
   },
+  "payments.notice.look.refundUnanswered": {
+    "status": "mt",
+    "srcHash": "c246396cdbd3"
+  },
   "payments.notice.look.refundedThere": {
     "status": "mt",
     "srcHash": "2e7cf3be8549"
@@ -32390,6 +32394,10 @@
   "payments.notice.refundFailed.body": {
     "status": "mt",
     "srcHash": "99d6d0984ce3"
+  },
+  "payments.notice.refundFailed.bodyUnanswered": {
+    "status": "mt",
+    "srcHash": "0cf938bc0141"
   },
   "payments.notice.refundFailed.title": {
     "status": "mt",
@@ -48830,6 +48838,10 @@
   "studio.payments.activity.flag.refundRecordGone": {
     "status": "mt",
     "srcHash": "2736cf1d5323"
+  },
+  "studio.payments.activity.flag.refundUnanswered": {
+    "status": "mt",
+    "srcHash": "d1c0aa21e596"
   },
   "studio.payments.activity.flag.refundedThere": {
     "status": "mt",
