@@ -265,7 +265,7 @@ describe.each(CASES)('a refund and the app’s own rules — %s, %s', (dialect, 
     const { order, attempt } = await paid();
     await byHand(order, '50.00');
     // As it stood: the app's limit refused the record, every time.
-    const refusing = { ...w.writes, update: () => Promise.reject(new Error('That is more than the balance.')) } as RefundDeps['writes'];
+    const refusing = { ...w.writes, update: () => Promise.reject(new Error('That is more than the balance.')) } as NonNullable<RefundDeps['writes']>;
     await atService(order, attempt, '50.00', { writes: refusing });
     expect(await refunds(attempt)).toEqual([{ state: 'succeeded', amount: 50, problem: 'NOT_WRITTEN', applied: false, flag: 'NOT_WRITTEN' }]);
     queued.length = 0;
@@ -289,7 +289,7 @@ describe.each(CASES)('a refund and the app’s own rules — %s, %s', (dialect, 
         first = false;
         return Promise.reject(new Error('the database was away'));
       },
-    } as RefundDeps['writes'];
+    } as NonNullable<RefundDeps['writes']>;
     const sent = await requestRefund({ ...deps, writes: stumbling }, { attemptId: attempt.id, amount: '50.00', reason: 'requested_by_customer', note: null, key: `away-${dialect}`.padEnd(20, 'x'), requestedBy: 'usr_1' });
     expect(sent).toMatchObject({ ok: true });
     expect(asked).toHaveLength(1);
