@@ -1273,6 +1273,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'app-sample-add': rows('system', 'Adds an app\'s sample rows as the system, under the manifests grant.'),
   'app-sample-remove': rows('system', 'Takes away, as the system, what is left of a sample somebody removed while Adminium was still writing rows of it, under the manifests grant.'),
   'privacy.erase.again': rows('system', 'An erasure cut short, or one that reached a support desk, gone on with a quarter of an hour later: as the system, with the reach the first run had (the same apps, for the same asker).'),
+  'privacy.let-go': rows('system', 'Reads again, as the system, the rows a removal was about to empty, and which rows still name their files. For those that are empty it deletes the files and takes their words out of the log and their lines out of staff calendars; a row still filled is left alone. It changes no row, and none is told.'),
   'privacy.export': rows('system', 'Writes a person\'s data for the person who asked, read as the privacy search reads it, only while they still hold the privacy action.'),
   'operator.event': rows('system', 'Tells the server\'s operator what strangers are served: a live form\'s published definition is read as the forms door serves it, as the system; no other row is read or sent.'),
 };
