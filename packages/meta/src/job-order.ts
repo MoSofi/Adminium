@@ -8,7 +8,8 @@
  * without a priority of its own gets the one of its kind:
  *
  *   3  money: a refund sent or asked after, a payment written down;
- *   2  what a person waits for on the screen;
+ *   2  what a person waits for on the screen, a sign-in link or a code sent to
+ *      them among it (the mail and the text ask for it themselves);
  *   0  everything else, mail among it.
  *
  * A caller's own `priority` stands: 1 for work that is only to go before
@@ -59,6 +60,7 @@ export const SCREEN_JOB_KINDS: readonly string[] = [
   'app-sample-remove',
   'assistant.turn',
   'llm-run',
+  'public.sign-in-link',
 ];
 
 const BY_KIND: ReadonlyMap<string, number> = new Map([

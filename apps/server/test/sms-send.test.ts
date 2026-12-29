@@ -792,6 +792,8 @@ describe.each(META_ENGINES)('text send path — $name', (engine) => {
       const built = await rig();
       clock.now = night;
       const { payload } = await queued(built, { waiting: true });
+      // Before imports and papers; any other text keeps its place.
+      expect(built.jobs.at(-1)).toMatchObject({ priority: 2 });
       expect(await built.path.handOver(payload, attempt())).toMatchObject({ outcome: 'accepted' });
     });
 

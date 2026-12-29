@@ -17,7 +17,7 @@
  */
 import { createHmac } from 'node:crypto';
 
-import type { AddressHash, ConsentPerson, MetaDb } from '@adminium/meta';
+import { JOB_PRIORITY_SCREEN, type AddressHash, type ConsentPerson, type MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../../consent/keys.js';
 import { parsePhone } from '../../phone/index.js';
@@ -236,7 +236,7 @@ export function createTextSendPath(deps: TextSendDeps): TextSendPath {
     if (!TEXT_OPEN_STATES.includes(row.state)) return { queued: true, deliveryId: row.id };
     const payload: SmsSendPayload = { v: 1, deliveryId: row.id, envelope: sealText(ready.text, deps.secret) };
     try {
-      await deps.enqueue({ kind: SMS_SEND_JOB_KIND, payload, maxAttempts: SMS_SEND_ATTEMPTS, dedupeKey: `${SMS_SEND_JOB_KIND}:${row.id}`, ...(ready.opensAt === null ? {} : { runAt: ready.opensAt }) });
+      await deps.enqueue({ kind: SMS_SEND_JOB_KIND, payload, maxAttempts: SMS_SEND_ATTEMPTS, dedupeKey: `${SMS_SEND_JOB_KIND}:${row.id}`, ...(ready.opensAt === null ? {} : { runAt: ready.opensAt }), ...(ready.text.timing === 'waiting' ? { priority: JOB_PRIORITY_SCREEN } : {}) });
     } catch {
       await store.settle(row.id, row.version, { state: 'not-sent', reason: 'could-not-queue', at: now(), releaseSlot: true });
       return { queued: false, reason: 'could-not-queue' };

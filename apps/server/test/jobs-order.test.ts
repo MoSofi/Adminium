@@ -10,7 +10,7 @@ import { z } from 'zod';
 
 import { SAMPLE_ADD_KIND, SAMPLE_REMOVE_KIND } from '../src/apps/sample-data.js';
 import { INTROSPECT_JOB_KIND } from '../src/connections/introspect.js';
-import { EMAIL_SEND_JOB_KIND } from '../src/email/send.js';
+import { EMAIL_SEND_JOB_KIND, enqueueRenderedEmail, SIGN_IN_CODE_TEMPLATE_KEY, SIGN_IN_LINK_TEMPLATE_KEY } from '../src/email/send.js';
 import { ADD_ON_DOWNLOAD_KIND } from '../src/jobs/add-on-acquire.js';
 import { APP_DOWNLOAD_KIND } from '../src/jobs/app-acquire.js';
 import { ASSISTANT_TURN_KIND } from '../src/jobs/assistant-turn.js';
@@ -36,6 +36,7 @@ import { PAYMENTS_SWEEP_JOB } from '../src/payments/sweep.js';
 import { PAYMENTS_WITHDRAW_FAILED_JOB, PAYMENTS_WITHDRAW_FINISH_JOB, PAYMENTS_WITHDRAW_REFUND_JOB } from '../src/payments/withdrawals.js';
 import { PEOPLE_IMPORT_RUN_JOB } from '../src/people-accounts/import-run.js';
 import { PRIVACY_EXPORT_KIND } from '../src/privacy/export.js';
+import { SIGN_IN_LINK_JOB_KIND } from '../src/public-api/sign-in-link.js';
 import { RealtimeHub } from '../src/realtime/hub.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
@@ -50,7 +51,7 @@ it('the kinds that go first are kinds there are', () => {
   ].sort());
   expect([...SCREEN_JOB_KINDS].sort()).toEqual([
     IMPORT_RUN_KIND, PEOPLE_IMPORT_RUN_JOB, EXPORT_RUN_KIND, LEAVE_REPORT_RUN_KIND, PRIVACY_EXPORT_KIND, DOCUMENT_RENDER_KIND, INTROSPECT_JOB_KIND,
-    APP_DOWNLOAD_KIND, ADD_ON_DOWNLOAD_KIND, SAMPLE_ADD_KIND, SAMPLE_REMOVE_KIND, ASSISTANT_TURN_KIND, LLM_RUN_KIND,
+    APP_DOWNLOAD_KIND, ADD_ON_DOWNLOAD_KIND, SAMPLE_ADD_KIND, SAMPLE_REMOVE_KIND, ASSISTANT_TURN_KIND, LLM_RUN_KIND, SIGN_IN_LINK_JOB_KIND,
   ].sort());
   expect([PAYMENTS_REFUND_JOB, IMPORT_RUN_KIND, EMAIL_SEND_JOB_KIND].map(jobPriorityOf)).toEqual([3, 2, 0]);
 });
@@ -92,6 +93,13 @@ for (const engine of META_ENGINES) {
       expect(ran).toEqual([{ kind: PAYMENTS_REFUND_JOB, n: 2 }, { kind: IMPORT_RUN_KIND, n: 1 }, { kind: EMAIL_SEND_JOB_KIND, n: 0 }, { kind: EMAIL_SEND_JOB_KIND, n: 1 }]);
     }, 60_000);
 
+    it('a sign-in link and a code go before the mails, and wait behind no import asked for later', async () => {
+      const mail = (templateKey: string) => enqueueRenderedEmail({ meta: handle.meta, secret: 's'.repeat(32) }, { to: 'mia@example.com', templateKey, locale: 'en_US', rendered: { subject: 'x', html: '<p>x</p>', text: 'x', inline: [] } });
+      const said = [];
+      for (const key of [SIGN_IN_LINK_TEMPLATE_KEY, SIGN_IN_CODE_TEMPLATE_KEY, 'notification']) said.push((await mail(key))?.priority);
+      expect(said).toEqual([2, 2, 0]);
+    });
+
     it('the mails go out, the oldest first, while refunds and imports never stop coming', async () => {
       await mails(300);
       await queue(BACKGROUND, 0, T0 - 1, -10);
@@ -128,16 +136,13 @@ for (const engine of META_ENGINES) {
       try {
         const first = server(handle.meta, { concurrency: 2 });
         const second = server(other.meta, { name: 'two:2', concurrency: 2 });
-        const early: string[] = [];
-        for (let i = 0; i < 80; i += 1) {
-          await Promise.all([first.worker.runOnce(), second.worker.runOnce()]);
-          if (i === 3) early.push(...[...first.ran, ...second.ran].map((one) => one.kind));
-          if (first.ran.length + second.ran.length === 206) break;
-        }
+        // One look takes jobs for as long as there are any.
+        for (let i = 0; i < 80 && first.ran.length + second.ran.length < 206; i += 1) await Promise.all([first.worker.runOnce(), second.worker.runOnce()]);
         const all = [...first.ran, ...second.ran].map((one) => `${one.kind}:${String(one.n)}`);
         expect(all).toHaveLength(206);
         expect(new Set(all).size).toBe(206);
-        expect(early.filter((kind) => kind === PAYMENTS_REFUND_JOB)).toHaveLength(6);
+        // Each server gives every fourth turn to the mail: the six refunds are among the first few of whoever took them.
+        for (const { ran } of [first, second]) expect(ran.slice(0, 8).filter((one) => one.kind === PAYMENTS_REFUND_JOB)).toHaveLength(ran.filter((one) => one.kind === PAYMENTS_REFUND_JOB).length);
         const rows = await handle.meta.db.selectFrom('adminium_jobs').select(['status', 'attempts']).execute();
         expect(rows.every((row) => row.status === 'succeeded' && Number(row.attempts) === 1)).toBe(true);
       } finally {

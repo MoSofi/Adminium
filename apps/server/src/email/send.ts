@@ -44,6 +44,7 @@
 import {
   emailTemplatesRepo,
   filesRepo,
+  JOB_PRIORITY_SCREEN,
   jobsRepo,
   settingsRepo,
   type EmailAttachment,
@@ -759,6 +760,19 @@ export async function enqueueRenderedEmail(
   return await queueRendered(deps, input, false);
 }
 
+/** Mail somebody waits for in front of a screen: they go on only with its link or its code. It never waits behind an import. */
+const WAITED_FOR_KEYS: ReadonlySet<string> = new Set([
+  PASSWORD_RESET_TEMPLATE_KEY,
+  SIGN_IN_CODE_TEMPLATE_KEY,
+  SIGN_IN_LINK_TEMPLATE_KEY,
+  CHILD_LOGIN_AGAIN_TEMPLATE_KEY,
+  BOOKING_CONFIRMATION_TEMPLATE_KEY,
+  SIGN_UP_CONFIRM_TEMPLATE_KEY,
+  EMAIL_CHANGE_CONFIRM_TEMPLATE_KEY,
+  PERSON_LINK_CONFIRM_TEMPLATE_KEY,
+  TEXT_MARKETING_CONFIRM_TEMPLATE_KEY,
+]);
+
 /** {@link enqueueRenderedEmail}; `account` only from {@link enqueueEmail}, for an account flow's mail. */
 async function queueRendered(deps: EnqueueEmailDeps, input: EnqueueRenderedEmailInput, account: boolean): Promise<Job | null> {
   const secret = deps.secret ?? runtimeSecret;
@@ -852,6 +866,7 @@ async function queueEnvelope(deps: EnqueueEmailDeps, secret: string, input: Enqu
     kind: EMAIL_SEND_JOB_KIND,
     payload: payload as unknown as Record<string, unknown>,
     maxAttempts: EMAIL_SEND_MAX_ATTEMPTS,
+    ...(WAITED_FOR_KEYS.has(input.templateKey) && input.mailClass !== 'marketing' ? { priority: JOB_PRIORITY_SCREEN } : {}),
     ...(runAt === undefined ? {} : { runAt }),
     ...(input.dedupeKey === undefined ? {} : { dedupeKey: input.dedupeKey }),
   });
