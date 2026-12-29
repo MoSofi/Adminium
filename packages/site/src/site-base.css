@@ -112,7 +112,7 @@
     clip-path: inset(0 -100vmax);
     animation: site-ground linear both;
     animation-timeline: scroll(root);
-    animation-range: 40svh 60svh;
+    animation-range: 20svh 36svh;
   }
 }
 .site-stack {

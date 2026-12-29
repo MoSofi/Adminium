@@ -26,8 +26,8 @@ import { frameName, nodeChip } from './names.js';
 import { editableWord, TextEditor } from './TextEditor.js';
 import type { CanvasView } from './useCanvasView.js';
 
-/** Every "appear" held still (drawn as it ends) until Play runs it: the site's canvas mode would hold it at its first, unseen frame. */
-const STILL = '[&_[class*=m-appear-]]:animate-none! [&_.m-stagger>*]:animate-none!';
+/** Every "appear" and every movement at rest held still (drawn as it ends) until Play runs it: the site's canvas mode would hold it at its first, unseen frame. */
+const STILL = '[&_[class*=m-appear-]]:animate-none! [&_.m-stagger>*]:animate-none! [&_[class*=m-idle-]]:animate-none! [&_[class*=m-idle-]_*]:animate-none!';
 
 export interface FramesProps {
   document: SiteDocument;

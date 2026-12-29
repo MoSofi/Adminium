@@ -119,6 +119,8 @@ export function StylePanel(props: StylePanelProps): ReactNode {
   const kindTitle = nodeChip(bare);
   const sameEverywhere = frame === 'desktop' ? undefined : t('designer:canvas.style.sameEverywhere', 'Same on every frame');
 
+  const appearShown = frame === 'desktop' ? (node.motion?.appear ?? 'none') : (valueOn(node, frame, 'appear') ?? node.motion?.appear ?? 'none');
+
   const sections: Record<StyleSection, () => ReactNode> = {
     size: () => (
       <>
@@ -231,6 +233,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
                 options={[
                   { value: 'flow', text: t('designer:canvas.style.layerFlow', 'In the page') },
                   { value: 'behind', text: t('designer:canvas.style.layerBehind', 'Behind the rest') },
+                  { value: 'front', text: t('designer:canvas.style.layerFront', 'Before the rest') },
                 ]}
               />
             </Prop>
@@ -418,7 +421,10 @@ export function StylePanel(props: StylePanelProps): ReactNode {
           </Prop>
         )}
         {document.header?.id === node.id ? (
+          <>
           <Switch label={t('designer:canvas.style.stick', 'Stick to the top')} disabled={dis} on={valueOn(node, frame, 'sticky') === true} onChange={(on) => set('sticky', frame === 'desktop' && !on ? undefined : on)} over={over('sticky')} onReset={reset('sticky')} />
+          <Switch label={t('designer:canvas.style.overFirst', 'Lie over the first section')} disabled={dis} on={valueOn(node, frame, 'layer') === 'front'} onChange={(on) => set('layer', on ? 'front' : frame === 'desktop' ? undefined : 'flow')} over={over('layer')} onReset={reset('layer')} />
+          </>
         ) : null}
       </>
     ),
@@ -455,37 +461,87 @@ export function StylePanel(props: StylePanelProps): ReactNode {
     motion: () => (
       <>
         <Prop label={t('designer:canvas.style.appear', 'Appear')} over={over('appear')} onReset={reset('appear')} disabled={dis}>
-          <Seg
+          <Pick
             label={t('designer:canvas.style.appear', 'Appear')}
             disabled={dis}
-            value={frame === 'desktop' ? (node.motion?.appear ?? 'none') : (valueOn(node, frame, 'appear') ?? node.motion?.appear ?? 'none')}
-            onChange={(value) => {
+            none={none()}
+            value={appearShown === 'none' ? undefined : appearShown}
+            onChange={(picked) => {
+              const value = picked ?? 'none';
               if (frame === 'desktop') nodeSet('motion', motionWith(node, { appear: value === 'none' ? undefined : value }));
               else {
                 const below = inheritedValue(node, frame, 'appear') ?? node.motion?.appear ?? 'none';
-                run(styleKeyOps(node, frame, 'appear', value === below ? undefined : value));
+                run(styleKeyOps(node, frame, 'appear', value === below ? undefined : (value as SiteStyle['appear'])));
               }
             }}
             options={[
-              { value: 'none', text: none() },
               { value: 'fade', text: t('designer:canvas.style.fade', 'Fade') },
               { value: 'slide-up', text: t('designer:canvas.style.slideUp', 'Slide up') },
               { value: 'scale-in', text: t('designer:canvas.style.scaleIn', 'Scale in') },
+              { value: 'unveil', text: t('designer:canvas.style.unveil', 'Uncover') },
+              ...(node.kind === 'text' && node.as === 'heading' ? [{ value: 'words', text: t('designer:canvas.style.byWord', 'Word by word') }] : []),
             ]}
           />
         </Prop>
+        {node.kind === 'stack' ? <Check label={t('designer:canvas.style.ticker', 'Run past in one line, without end')} disabled={dis} checked={node.motion?.ticker === true} onChange={(on) => nodeSet('motion', motionWith(node, { ticker: on ? true : undefined }))} /> : null}
         {isContainer(node) ? <Check label={t('designer:canvas.style.stagger', 'Stagger the items')} disabled={dis} checked={node.motion?.stagger === true} onChange={(on) => nodeSet('motion', motionWith(node, { stagger: on ? true : undefined }))} /> : null}
         <Prop label={t('designer:canvas.style.hover', 'Hover')} note={sameEverywhere}>
-          <Seg
+          <Pick
             label={t('designer:canvas.style.hover', 'Hover')}
             disabled={dis}
-            value={node.motion?.hover ?? 'none'}
-            onChange={(value) => nodeSet('motion', motionWith(node, { hover: value === 'none' ? undefined : value }))}
+            none={none()}
+            value={node.motion?.hover}
+            onChange={(value) => nodeSet('motion', motionWith(node, { hover: value }))}
             options={[
-              { value: 'none', text: none() },
               { value: 'lift', text: t('designer:canvas.style.lift', 'Lift') },
               { value: 'tint', text: t('designer:canvas.style.tint', 'Tint') },
               { value: 'grow', text: t('designer:canvas.style.grow', 'Grow') },
+              { value: 'zoom', text: t('designer:canvas.style.zoom', 'Zoom the picture') },
+              { value: 'pull', text: t('designer:canvas.style.pull', 'Pull out') },
+            ]}
+          />
+        </Prop>
+        <Prop label={t('designer:canvas.style.idle', 'At rest')} note={sameEverywhere}>
+          <Pick
+            label={t('designer:canvas.style.idle', 'At rest')}
+            disabled={dis}
+            none={none()}
+            value={node.motion?.idle}
+            onChange={(value) => nodeSet('motion', motionWith(node, { idle: value }))}
+            options={[
+              { value: 'float', text: t('designer:canvas.style.float', 'Float') },
+              { value: 'breathe', text: t('designer:canvas.style.breathe', 'Breathe') },
+              { value: 'sway', text: t('designer:canvas.style.sway', 'Sway') },
+              { value: 'spin', text: t('designer:canvas.style.spin', 'Turn slowly') },
+            ]}
+          />
+        </Prop>
+        <Prop label={t('designer:canvas.style.pointer', 'With the pointer')} note={sameEverywhere}>
+          <Pick
+            label={t('designer:canvas.style.pointer', 'With the pointer')}
+            disabled={dis}
+            none={none()}
+            value={node.motion?.pointer}
+            onChange={(value) => nodeSet('motion', motionWith(node, { pointer: value }))}
+            options={[
+              { value: 'far', text: t('designer:canvas.style.far', 'A little, as if far away') },
+              { value: 'near', text: t('designer:canvas.style.near', 'More, as if near') },
+              { value: 'tilt', text: t('designer:canvas.style.tilt', 'Lean towards it') },
+            ]}
+          />
+        </Prop>
+        <Prop label={t('designer:canvas.style.scroll', 'With the scroll')} note={sameEverywhere}>
+          <Pick
+            label={t('designer:canvas.style.scroll', 'With the scroll')}
+            disabled={dis}
+            none={none()}
+            value={node.motion?.scroll}
+            onChange={(value) => nodeSet('motion', motionWith(node, { scroll: value }))}
+            options={[
+              { value: 'drift', text: t('designer:canvas.style.drift', 'The picture drifts in its frame') },
+              { value: 'grow', text: t('designer:canvas.style.widen', 'Grow to full size') },
+              { value: 'turn', text: t('designer:canvas.style.turn', 'Turn') },
+              { value: 'aside', text: t('designer:canvas.style.aside', 'Move aside') },
             ]}
           />
         </Prop>

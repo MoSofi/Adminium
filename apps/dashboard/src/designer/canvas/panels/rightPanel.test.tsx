@@ -174,7 +174,13 @@ describe('Style', () => {
     const user = userEvent.setup();
     render(<Harness />);
     act(() => latest!.view.select('about'));
-    await user.click(within(screen.getByRole('radiogroup', { name: 'Appear' })).getByRole('radio', { name: 'Slide up' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Appear' }), 'Slide up');
+    expect(node('about').motion).toEqual({ appear: 'slide-up' });
+    // A section's words don't come in one by one: that is a heading's.
+    expect(within(screen.getByRole('combobox', { name: 'Appear' })).queryByRole('option', { name: 'Word by word' })).toBeNull();
+    for (const [menu, choice] of [['Hover', 'Pull out'], ['At rest', 'Float'], ['With the pointer', 'Lean towards it'], ['With the scroll', 'Grow to full size']] as const) await user.selectOptions(screen.getByRole('combobox', { name: menu }), choice);
+    expect(node('about').motion).toEqual({ appear: 'slide-up', hover: 'pull', idle: 'float', pointer: 'tilt', scroll: 'grow' });
+    for (const menu of ['Hover', 'At rest', 'With the pointer', 'With the scroll']) await user.selectOptions(screen.getByRole('combobox', { name: menu }), '');
     expect(node('about').motion).toEqual({ appear: 'slide-up' });
     const play = screen.getByRole('button', { name: 'Play' });
     await user.click(play);

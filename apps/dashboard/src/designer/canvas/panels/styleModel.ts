@@ -119,7 +119,7 @@ export const SECTION_KEYS: Readonly<Record<StyleSection, readonly SiteStyleKey[]
   layout: ['direction', 'columns', 'split', 'gap', 'padding', 'align'],
   box: ['background', 'shade', 'radius', 'shadow', 'border'],
   text: ['textSize', 'color', 'textAlign'],
-  position: ['self', 'order', 'sticky'],
+  position: ['self', 'order', 'sticky', 'layer'],
   vis: ['visible'],
   motion: ['appear'],
   a11y: [],
