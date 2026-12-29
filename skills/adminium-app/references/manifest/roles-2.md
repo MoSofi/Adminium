@@ -35,11 +35,11 @@ values. The names are the ones [public access](https://docs.adminium.dev/referen
 | `writableFrom` | no | `{ "<column>": [1–32 values] }`: the update reaches a row only while that column of the row holds one of these values. Any column of the table, in `writable` or not. Needs `writable`, and `minAdminiumVersion` 0.3.19 or later. |
 | `readable` | no | The only columns the role's read of the table shows, 1–200, each once. The key is always read; a link to another row is read only when it is listed, as any column (0.3.35; before, every link was read). Needs the role's `table:@<ref>:read`. |
 | `creatable` | no | The only columns a new row the role creates may be given; the rest take their defaults or what Adminium decides. Needs the role's `table:@<ref>:create`. |
-| `creatableValues` | no | For a column in `creatable`, the only values a new row may be given (1–32). Needs `creatable`. A column left out is judged as if its default had been sent (0.4.27): see below. |
+| `creatableValues` | no | For a column in `creatable`, the only values a new row may be given (1–32). Needs `creatable`. A column left out is judged as if its default had been sent (0.4.28): see below. |
 
 A limit names `writable`, `readable`, `creatable`, or any of them.
 
-**A limited column that is left out** (Adminium 0.4.27 and later). A new row that leaves out a
+**A limited column that is left out** (Adminium 0.4.28 and later). A new row that leaves out a
 column of `creatableValues` takes that column's default, so the default is judged as if it had been
 sent. When it is not one of the values, the save is refused `422` `VALIDATION_FAILED`, with
 `details.fields.<column>.code` `choice-needed`, and the form says so at the field. A column with no

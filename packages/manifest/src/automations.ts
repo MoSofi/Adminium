@@ -36,7 +36,7 @@ export const MANIFEST_AUTOMATIONS_MAX = 64;
 export const MANIFEST_AUTOMATIONS_FIRST_MAX = 12;
 /** How many it could ship until Adminium 0.3.38: one with more says so the same way. */
 export const MANIFEST_AUTOMATIONS_SECOND_MAX = 24;
-/** How many it could ship until Adminium 0.4.27 (`RULES_ROOM_FLOOR`): one with more says so the same way. */
+/** How many it could ship until Adminium 0.4.28 (`RULES_ROOM_FLOOR`): one with more says so the same way. */
 export const MANIFEST_AUTOMATIONS_THIRD_MAX = 32;
 export const AUTOMATION_NODES_MAX = 40;
 

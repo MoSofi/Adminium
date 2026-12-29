@@ -299,11 +299,11 @@ export const REFUSED_RANGE_FLOOR = '0.4.25';
 /** The first Adminium that takes up to ten reads an action of an add-on's ledger, and a chain of four. The release round sets the real version here, in this one edit. */
 export const LEDGER_READS_FLOOR = '0.4.25';
 /** The first Adminium that takes up to sixty-four rules of one app (`automations`). The release round sets the real version here, in this one edit. */
-export const RULES_ROOM_FLOOR = '0.4.27';
+export const RULES_ROOM_FLOOR = '0.4.28';
 /** The first Adminium that gives a row made from a template several lists at once (`table.fromTemplate` as a list). The release round sets the real version here, in this one edit. */
-export const TEMPLATE_LISTS_FLOOR = '0.4.27';
+export const TEMPLATE_LISTS_FLOOR = '0.4.28';
 /** The first Adminium that opens a document to a customer only while its row stands right (`publicAccess[].documents[].when`). The release round sets the real version here, in this one edit. */
-export const DOCUMENTS_WHEN_FLOOR = '0.4.27';
+export const DOCUMENTS_WHEN_FLOOR = '0.4.28';
 
 /** How many reads deep an action's longest chain is: a read is one deeper than the deepest read it takes a key from (raw). */
 function readsDeep(reads: readonly unknown[]): number {

@@ -29,4 +29,4 @@ named. A kind is listed once.
 
 When a new version of an app starts to use `when`, a document a customer could open before may close
 to them, and the check before the update names it. Of documents drawn before, only those open whose
-state the log of changes still tells. Needs Adminium 0.4.27.
+state the log of changes still tells. Needs Adminium 0.4.28.
