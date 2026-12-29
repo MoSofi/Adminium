@@ -184,11 +184,11 @@
 .site-film-playing > img { visibility: hidden; }
 .site-root[dir='rtl'] .site-film > .site-picture-frame { direction: ltr; }
 /* As tall as a part of the page's width, and of the window at most; as wide as that asks for, over its neighbours, and never in their pointer's way.
- * On a phone a row of them breaks in two: there it is twice that part. */
+ * On a phone a row of them breaks in two: there it is half as much again. */
 .site-film-spill { --film-tall: min(calc(var(--film-spill) * 1cqi), 64svh); aspect-ratio: auto !important; block-size: var(--film-tall); }
 .site-film-spill > .site-picture-frame { inset-inline: calc(50% - var(--film-tall) * var(--site-shape, 1) / 2); pointer-events: none; overflow: clip; }
 @container site (max-width: 599px) {
-  .site-film-spill { --film-tall: min(calc(var(--film-spill) * 2cqi), 64svh); }
+  .site-film-spill { --film-tall: min(calc(var(--film-spill) * 1.45cqi), 64svh); }
 }
 /* A cut-out stands on nothing. */
 .site-picture.s-layer-front > .site-picture-frame,
