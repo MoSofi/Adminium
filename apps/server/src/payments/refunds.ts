@@ -108,7 +108,6 @@
 import {
   addAmounts,
   compareAmounts,
-  decimalToMinor,
   DEMO_PAYMENT_KEY,
   isProviderError,
   sameAmount,
@@ -142,7 +141,7 @@ import { writeStores } from '../crud/write-stores.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { enqueueAppRefund, refundsKeptInApp } from './app-refund-queue.js';
 import { noticeMoney, owedToldAt, providerName, tellPaymentManagers, type NoticeDeps } from './notices.js';
-import { exactAmount, pkOfRowKey, resolvePayable, type PayableSources } from './payables.js';
+import { exactAmount, resolvePayable, type PayableSources } from './payables.js';
 import type { ProviderLookup } from './providers.js';
 import type { SubscriptionLookup } from './subscription-providers.js';
 import type { TerminalLookup } from './terminals.js';
@@ -150,6 +149,7 @@ import { followDocumentStatus } from './document-status.js';
 import { writeCreditNotes } from './credit-notes.js';
 import { disputeKeyOf, isOfDispute, moreKeyOf } from './dispute-rows.js';
 import { writeMoneyEvents } from './money-events.js';
+import { refundOverLimit, writeRefunded, writesShop, type RefundLimit } from './refund-limit.js';
 import type { RecordDeps } from './record-deps.js';
 import { saidForLog } from './said.js';
 import { clearOwed, givenOtherwise, heardOf, lookAgain, namedLess, othersLookedAt, owedLeft, REFUND_OWED, refundableOf, saidAt, stands, type RefundsSaid } from './still-owed.js';
@@ -202,12 +202,14 @@ async function refunderFor(deps: Pick<RefundDeps, 'meta' | 'providerFor' | 'term
 }
 
 /** Why a refund cannot be asked now. */
-export const REFUND_REFUSALS = ['NOT_TAKEN', 'PROCESSING', 'DISPUTED', 'FULLY_REFUNDED', 'MORE_THAN_REFUNDABLE', 'AMOUNT', 'KEY_REUSED', 'BUSY', 'CHANGED', 'OWED_GIVEN', 'NOT_ONLINE', 'IN_APP'] as const;
+export const REFUND_REFUSALS = ['NOT_TAKEN', 'PROCESSING', 'DISPUTED', 'FULLY_REFUNDED', 'MORE_THAN_REFUNDABLE', 'AMOUNT', 'KEY_REUSED', 'BUSY', 'CHANGED', 'OWED_GIVEN', 'NOT_ONLINE', 'IN_APP', 'OVER_LIMIT'] as const;
 export type RefundRefusalCode = (typeof REFUND_REFUSALS)[number];
 
 export interface RefundRefusal {
   code: RefundRefusalCode;
   message: string;
+  /** `OVER_LIMIT`: what was paid, what went back already and what still fits, by the app's own count. */
+  limit?: RefundLimit;
 }
 
 /** The states in which money was taken and may be refunded. */
@@ -377,8 +379,18 @@ async function goneSince(meta: MetaDb, attempt: PaymentAttempt, seen: RefundSeen
 /** What somebody is told who refunds what was owed, and is not any more. */
 export const OWED_GIVEN: RefundRefusal = { code: 'OWED_GIVEN', message: 'This refund was given already, or is on its way. Nothing more is owed.' };
 
+/** How often a refund is judged again because another one of the payment was held meanwhile. */
+const LIMIT_TRIES = 3;
+
+/** What somebody is told whose refund goes past the app's own limit: nothing was sent. */
+const overLimit = (limit: RefundLimit, currency: string): RefundRefusal => ({
+  code: 'OVER_LIMIT',
+  message: `${limit.paid} ${currency} was paid online, and ${limit.gone} ${currency} of it went back already, by hand or another way. At most ${limit.fits} ${currency} can still be refunded. Nothing was sent.`,
+  limit,
+});
+
 /** Asks for a refund: checks, holds the amount, makes the row and asks the provider. */
-export async function requestRefund(deps: RefundDeps, input: RefundRequest): Promise<RefundAnswer> {
+export async function requestRefund(deps: RefundDeps, input: RefundRequest, tries = 0): Promise<RefundAnswer> {
   const at = nowOf(deps);
   const refunds = refundsRepo(deps.meta);
   const attempts = paymentAttemptsRepo(deps.meta);
@@ -413,13 +425,19 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest): Pro
   if (compareAmounts(amount, refundableOf(attempt)) === 1) {
     return { ok: false, refusal: { code: 'MORE_THAN_REFUNDABLE', message: `At most ${refundableOf(attempt)} ${currency} can be refunded.` } };
   }
+  // The app's own limit, asked before anything is sent: what went back by hand counts there, and Adminium's own count of the payment does not know of it.
+  const asked = attempt.refundCommitted;
+  const limit = await refundOverLimit(deps, attempt, amount, asked);
+  if (limit !== null) return { ok: false, refusal: overLimit(limit, currency) };
   // Held and written down in one step, as the attempt's one writer: whoever reads the charge meanwhile, in this process or another, sees both or neither.
-  let made: { refund: RefundRow; fresh: boolean } | 'changed' | RefundRefusal | null;
+  let made: { refund: RefundRow; fresh: boolean } | 'changed' | 'again' | RefundRefusal | null;
   try {
     made = await asAttemptWriter(deps.meta, attempt.id, async (held, now) => {
       const heldRefunds = refundsRepo(held);
       const twin = await heldRefunds.byKey(input.key);
       if (twin !== null) return { refund: twin, fresh: false };
+      // Another refund was held since the limit was asked: asked again, with that one counted.
+      if (compareAmounts(now.refundCommitted, asked) !== 0) return 'again' as const;
       if (input.still !== undefined && !(await input.still(held, now, amount))) return 'changed' as const;
       const taken = await goneSince(held, now, input.seen);
       if (taken !== null) return taken;
@@ -451,6 +469,8 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest): Pro
     if (twin === null) throw error;
     made = { refund: twin, fresh: false };
   }
+  if (made === 'again' && tries < LIMIT_TRIES) return requestRefund(deps, input, tries + 1);
+  if (made === 'again') made = null;
   if (made === 'changed') return { ok: false, refusal: { code: 'BUSY', message: SUM_CHANGED } };
   if (made !== null && 'code' in made) return { ok: false, refusal: made };
   if (made === null) {
@@ -666,17 +686,14 @@ export async function followRefundsOnRecord(deps: FollowDeps, attemptId: string)
 
 export type RecordFollow = 'written' | 'kept-only' | 'not-recorded' | 'gone';
 
-/** Only a live payment at a real service writes to the shop's tables; a test or demo one stays in Adminium. */
-function writesShop(attempt: Pick<PaymentAttempt, 'mode' | 'provider'>): boolean {
-  return attempt.mode === 'live' && attempt.provider !== DEMO_PAYMENT_KEY;
-}
-
 /**
  * Writes what stands refunded on an attempt's payment to where it was
  * recorded, then marks each refund done as applied (and each failed one that
  * had been as undone). The total is written, so a repeat writes the same. A
  * refund in another currency than was paid is not counted; refunds above what
- * was paid write what was paid, and the refund past it is flagged.
+ * was paid write what was paid, and the refund past it is flagged. The money
+ * has moved, so no limit or lock of the app keeps it from being written; one
+ * that leaves the app's own limit behind is flagged too.
  */
 export async function followRecord(deps: FollowDeps, attemptId: string): Promise<RecordFollow> {
   const at = nowOf(deps);
@@ -698,14 +715,7 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   // What came back with no row of the app's own (made at the provider, a lost dispute): an app that keeps refunds as rows takes it apart.
   const elsewhereSum = sumAmounts(done.filter((row) => row.appRow === null).map((row) => row.amount));
   const elsewhere = exactAmount(elsewhereSum, scale) ?? elsewhereSum;
-  const key = attempt.recordedKey;
-  let outcome: RecordFollow;
-  if (attempt.state !== 'recorded' || key === null) outcome = 'not-recorded';
-  else if (key.startsWith('kept:')) {
-    const written = await keptPaymentsRepo(deps.meta).setRefunded(key.slice('kept:'.length), total);
-    outcome = written ? 'written' : 'gone';
-  } else if (!writesShop(attempt)) outcome = 'kept-only';
-  else outcome = await writeTableRefund(deps, attempt, key, total, elsewhere);
+  // Said first: the money has gone, whether or not the record below can be written now.
   // A payment owed a refund (a move nobody who may refund made) that is now refunded for what it owes owes nothing more.
   // Where a part is owed, what was given back before it was owed was for something else. A charge that holds nothing more owes nothing more.
   const { problem, flaggedAt } = attempt;
@@ -713,11 +723,30 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   if (problem?.code === REFUND_OWED && attempt.takenAmount !== null && (refundableOf(attempt) === '0' || compareAmounts(sumAmounts(towards.map((row) => row.amount)), problem.amount ?? attempt.takenAmount) !== -1)) {
     await clearOwed(deps.meta, attempt, at);
   }
+  const key = attempt.recordedKey;
+  let outcome: RecordFollow;
+  let over: boolean | null = null;
+  if (attempt.state !== 'recorded' || key === null) outcome = 'not-recorded';
+  else if (key.startsWith('kept:')) {
+    const written = await keptPaymentsRepo(deps.meta).setRefunded(key.slice('kept:'.length), total);
+    outcome = written ? 'written' : 'gone';
+  } else if (!writesShop(attempt)) outcome = 'kept-only';
+  else {
+    const done = await writeRefunded(deps, attempt, key, total, elsewhere);
+    outcome = done.outcome;
+    over = done.over;
+  }
   if (outcome === 'written' || outcome === 'kept-only') {
     for (const row of done) if (row.appliedAt === null) await refunds.markApplied(row.id, at);
     for (const row of rows) if (row.state === 'failed' && row.appliedAt !== null && row.undoneAt === null) await refunds.markUndone(row.id, at);
     for (const row of rows) if (row.problemCode === 'NOT_WRITTEN') await refunds.setProblem(row.id, null, at, 'NOT_WRITTEN');
     if (past !== null) await refunds.setProblem(past.id, 'MORE_THAN_PAID', at);
+    // Written past the app's own limit (a part went back by hand): the refund just written down is a person's to look at.
+    else if (over === true) {
+      const last = done.filter((row) => row.appliedAt === null).at(-1) ?? done.at(-1);
+      if (last !== undefined) await refunds.setProblem(last.id, 'OVER_LIMIT', at);
+    }
+    if (over === false) for (const row of rows) if (row.problemCode === 'OVER_LIMIT') await refunds.setProblem(row.id, null, at, 'OVER_LIMIT');
   }
   // A designer invoice's Paid follows its balance, which a refund may have opened again.
   if (outcome === 'written' && attempt.mode === 'live' && attempt.payable.kind === 'document') {
@@ -736,44 +765,6 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   if (outcome === 'written') await writeCreditNotes(deps, attempt);
   await moneyMoved(deps, attempt);
   return outcome;
-}
-
-/** The refunded total on a payments table row (`row:<table>:<rowKey>`), when the table keeps refunds. */
-async function writeTableRefund(deps: FollowDeps, attempt: PaymentAttempt, key: string, total: string, elsewhere: string): Promise<RecordFollow> {
-  const payable = await resolvePayable(deps.sources, attempt.payable, { mode: attempt.mode, taken: true });
-  if (payable === null || payable.recordInto.kind !== 'table' || attempt.payable.connectionId === null) return 'gone';
-  const into = payable.recordInto;
-  // The column model writes the whole refunded total; an app that keeps refund rows takes only what no row of its says.
-  const column = into.refunded ?? into.refundedElsewhere ?? null;
-  if (column === null) return 'kept-only';
-  if (into.refunded === null) total = elsewhere;
-  const rest = key.slice('row:'.length);
-  const tableName = rest.slice(0, rest.indexOf(':'));
-  const rowKey = rest.slice(rest.indexOf(':') + 1);
-  const found = await deps.sources.table(attempt.payable.connectionId, tableName);
-  if (found === null || !found.table.columns.has(column)) return 'gone';
-  const pk = pkOfRowKey(found.table, rowKey);
-  if (pk === null) return 'gone';
-  const scale = currencyScale(attempt.takenCurrency ?? attempt.currency);
-  const value = into.amountUnit === 'minor' ? decimalToMinor(total, scale) : total;
-  if (value === null) return 'gone';
-  const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
-  const written = await writes.update({
-    target: found.target,
-    pk,
-    values: { [column]: value },
-    context: { origin: 'payment', hops: 0, actor: { kind: 'system', id: null, label: 'Refund' }, request: null },
-    skipIfNone: true,
-    announce: async () => {},
-  });
-  if (written.count > 0) return 'written';
-  // Nothing changed: the same total again (MySQL counts only changed rows), or the row deleted.
-  const there = await found.target.db
-    .selectFrom(found.table.id)
-    .select(found.table.primaryKey.map((column) => found.target.db.dynamic.ref(column)))
-    .where((eb) => eb.and(Object.entries(pk).map(([column, one]) => eb(found.target.db.dynamic.ref(column), '=', one))))
-    .executeTakeFirst();
-  return there === undefined ? 'gone' : 'written';
 }
 
 /**

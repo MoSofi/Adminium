@@ -207,7 +207,7 @@ import { LockMoved, beginOn, heldNames, withNamedLocks, type NamedLock } from '.
 import { figureFrom, refusedOn } from './refusal-table.js';
 import type { JudgedRow, LockNameRow, MovedAside, PoolState } from './capacity/types.js';
 import { bindWriteValue, booleanOf, dayWriteValue, textWriteValue, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
-import type { WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
+import type { BalancePassed, WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
 import { setsListing } from './row-writes.js';
 import { refuseHeldWrite } from '../connections/write-hold.js';
 import { fileColumnsOf, NO_NEW_FILES, type FileColumnJudge } from '../files/column-judge.js';
@@ -1277,6 +1277,10 @@ function amountOf(value: unknown): number | null {
 /** A yes/no as the three engines hand one back. */
 const lifted = (value: unknown): boolean => value === true || value === 1 || value === '1';
 
+/** Where a write that records money already moved tells of the balances it passed; undefined for every other write, which is refused. */
+const passedBy = (context: WriteContext | undefined): ((balance: BalancePassed) => void) | undefined =>
+  context?.origin === 'payment' && context.moneyMoved !== undefined ? (balance) => void context.moneyMoved!.passed.push(balance) : undefined;
+
 /**
  * The refusal a capped balance gives, or null. A balance whose rule names a
  * yes/no column that lifts the cap is not judged for a row where it is on. A write may not take a
@@ -1291,6 +1295,8 @@ export async function capRefusal(
   key: unknown,
   balances: readonly TableBalance[],
   before: Row | undefined,
+  /** The write records money already moved: every capped balance below zero is told here, whatever it was before, and none refused. */
+  passed?: ((balance: BalancePassed) => void) | undefined,
 ): Promise<ConflictError | null> {
   const capped = balances.filter((balance) => balance.cappedBy.length > 0);
   if (capped.length === 0) return null;
@@ -1305,7 +1311,13 @@ export async function capRefusal(
     if (balance.capUnless !== undefined && lifted(after?.[balance.capUnless])) continue;
     const now = amountOf(after?.[balance.column]);
     const was = amountOf(before?.[balance.column]);
-    if (now === null || now >= -1e-9 || (was !== null && now >= was - 1e-9)) continue;
+    if (now === null || now >= -1e-9) continue;
+    const refuses = was === null || now < was - 1e-9;
+    if (passed !== undefined) {
+      passed({ table, key, column: balance.column, was, now, refuses });
+      continue;
+    }
+    if (!refuses) continue;
     // The balance is this row's: the row written, or a row its totals climb into (an invoice, its customer).
     return figureFrom(
       new ConflictError('That is more than the balance.', 'BALANCE_EXCEEDED', {
@@ -1640,7 +1652,7 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
     if (cap !== undefined) {
       for (const { rollup, key, text, balances } of capped.values()) {
         const was = cap === 'strict' ? undefined : cap.get(rollup.parent)?.get(text);
-        const refusal = await capRefusal(db, rollup.parent, rollup.parentKey, key, [...balances.values()], was);
+        const refusal = await capRefusal(db, rollup.parent, rollup.parentKey, key, [...balances.values()], was, opts.passed);
         if (refusal !== null) throw refusal;
       }
     }
@@ -3823,6 +3835,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     // A leave policy's days a year below its country's floor, said in plain words.
     const allowance = allowanceRefusal(target, action, values, stored);
     const own = checkRow(judged, action, values, { dialect: target.dialect, stored, columns: target.table.columns });
+    // The record of money already moved: a rule of the app (what a column takes, what it asks for beside it, who may change it, and when) judges what is
+    // still to be done, never what was. A value the column cannot hold is the database's to refuse.
+    if (passedBy(context) !== undefined) return brand(values);
     const issues = mergeIssues(
       mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowance?.fields ?? null), own), await boundIssues(rules, action, target, context, values, stored)),
       mergeIssues(
@@ -3885,8 +3900,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     let out: Row = values;
     // A server action's new code for a row's own link: judged by no lock (the guard says which columns), on any table a lock reaches.
     const renewing = renewingCodes(action, target, context);
+    // The record of money already moved: judged by no lock either, on any table a lock reaches.
+    const moneyMoved = action !== 'delete' && passedBy(context) !== undefined;
     // The outbox's own writes keep their own moves — on the outbox's own table only.
-    if ((tiedToStates(target.table) || renewing !== undefined) && !isOutboxWrite(context, target.table.id)) {
+    if ((tiedToStates(target.table) || renewing !== undefined || moneyMoved) && !isOutboxWrite(context, target.table.id)) {
       const roleMoves = Object.values(rules.states?.moves ?? {}).some((moves) => moves.some((move) => typeof move === 'object' && move.roles !== undefined));
       // An import's move of a row already there is a move like anyone's: its roles too.
       const roles = action === 'update' && roleMoves ? ((await opts.rolesOf?.(context.actor ?? null)) ?? new Set<string>()) : new Set<string>();
@@ -3916,6 +3933,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             : undefined,
         ...(action === 'update' && !history && handsOver(target.table) ? { giving: givingWriter(target, context, clock) } : {}),
         ...(renewing === undefined ? {} : { renewing }),
+        ...(moneyMoved ? { moneyMoved } : {}),
         // A move that waits for no payment on its way asks, on the row as held.
         ...(action === 'update' && opts.paymentInFlight !== undefined && waitsForNoPayment(rules)
           ? { paymentInFlight: (row: Row) => opts.paymentInFlight!(target, row) }
@@ -4814,7 +4832,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     by?: { context: WriteContext; clock: WriteClock; /** Nothing of it is kept, so nobody is told. */ quote?: boolean | undefined },
   ): Promise<void> {
     // Bottom-up: each parent, then the rows above it that add it up.
-    await settleChain(target.db, target.dialect, chainStarts(rules, rows), currency, { cap, stamps: by === undefined ? undefined : settleStamps(target, by.context, by.clock, by.quote) });
+    await settleChain(target.db, target.dialect, chainStarts(rules, rows), currency, { cap, passed: passedBy(by?.context), stamps: by === undefined ? undefined : settleStamps(target, by.context, by.clock, by.quote) });
   }
 
   /**
@@ -5119,6 +5137,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     values: Row,
     currency: CurrencyOf,
     before?: Row,
+    context?: WriteContext,
   ): Promise<void> {
     const own = rules?.ownRollups ?? [];
     const key = row?.[own[0]?.parentKey ?? ''];
@@ -5136,7 +5155,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       formulas: rules?.formulas,
     });
     if (action === 'update' && before === undefined) return;
-    const refusal = await capRefusal(target.db, target.table.id, own[0]!.parentKey, key, moved, before);
+    const refusal = await capRefusal(target.db, target.table.id, own[0]!.parentKey, key, moved, before, passedBy(context));
     if (refusal !== null) throw refusal;
   }
 
@@ -6183,7 +6202,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         }
         await guarded(async () => {
           await settleRows(rules, within, [{ record: out.row, before: null }], currency, held, { context, clock });
-          await settleOwn(rules, within, 'create', out.row, out.values, currency);
+          await settleOwn(rules, within, 'create', out.row, out.values, currency, undefined, context);
         }, input.mapError);
         // What the row hands to a ledger: after its own totals, on the same transaction — a refusal undoes the row too.
         if (peeked !== null) {
@@ -7078,6 +7097,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const writeRow = async (db: Db) => {
         // A try that is run again starts from nothing: what an undone try posted was undone with it.
         posted = [];
+        if (context.moneyMoved !== undefined) context.moneyMoved.passed.length = 0;
         heldAs = null;
         leftAs = null;
         leaveAfter = null;
@@ -7133,7 +7153,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // balances, held — and read as they are — before the statement.
         const held = dry ? new Map<string, Map<string, Row>>() : await holdParents(rules, within, [{ record: { ...(prior ?? {}), ...written }, before: prior }], currency);
         // This row's own balances, when the write really changes what they are worked out from.
-        const ownMoved = movedBalances(rules, written, prior);
+        // (The record of money already moved is told of a balance below zero each time it is written, so nothing is missed by a run that stopped.)
+        const ownMoved = movedBalances(rules, written, passedBy(context) === undefined ? prior : null);
         const ownBefore = !ownMoved.some((balance) => balance.cappedBy.length > 0)
           ? undefined
           : dry
@@ -7196,7 +7217,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             if (following && !followedFirst && prior !== null && after !== null) await followAndSettle(within, rules, prior, after, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', true, undefined, context);
             // A quote shows its own row: the totals it feeds elsewhere are not its to settle.
             if (!dry) await settleRows(rules, within, [{ record: after, before: prior }], currency, held, { context, clock });
-            if (ownMoved.length > 0 || ranged) await settleOwn(rules, within, 'update', after, written, currency, ownBefore);
+            if (ownMoved.length > 0 || ranged) await settleOwn(rules, within, 'update', after, written, currency, ownBefore, context);
           }, input.mapError);
           // SEAL again over the totals the settle just wrote beside the row.
           const sealing = sealsOf(written);

@@ -171976,6 +171976,26 @@
                                       },
                                       "byHand": {
                                         "type": "string"
+                                      },
+                                      "limit": {
+                                        "type": "object",
+                                        "properties": {
+                                          "paid": {
+                                            "type": "string"
+                                          },
+                                          "gone": {
+                                            "type": "string"
+                                          },
+                                          "fits": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "paid",
+                                          "gone",
+                                          "fits"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [

@@ -36,6 +36,8 @@
   "LLM_LABEL_COLLISION": "Deux suggestions portent le même nom ; toutes deux apparaîtraient sous le même titre.",
   "LLM_RUN_MISMATCH": "Cette réponse semble avoir été générée à partir d’une autre invite.",
   "POSTING_REFUSED": "Enregistrement impossible : le module qui tient ces registres l’a refusé.",
+  "BALANCE_EXCEEDED": "C’est plus que le solde.",
+  "BALANCE_EXCEEDED_LEFT": "C’est plus que le solde. Il reste au plus {balance, number}.",
   "POSTING_REASON": {
     "out-of-stock": "Il n’en reste pas assez.",
     "expired": "Ceci a expiré.",

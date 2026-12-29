@@ -11,11 +11,14 @@
  * once; an online payment is refunded through its service, never here.
  */
 import { payableProfilesRepo, paymentAttemptsRepo, rolesRepo, usersRepo } from '@adminium/meta';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { paymentRowsOf } from '../src/crud/payment-rows.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { onlineAttemptOf } from '../src/payments/taken-online.js';
+import { createWriteService } from '../src/crud/write-service.js';
+import { writeStores } from '../src/crud/write-stores.js';
+import { ConflictError } from '../src/errors.js';
 import { OutsideRefundRefused, recordOutsideRefund } from '../src/payments/money-events.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
@@ -155,6 +158,16 @@ describe.each(LEGS)('a refund given outside, as a money event — %s', (dialect,
     expect((refused.reason as OutsideRefundRefused).reason).toBe('MORE_THAN_LEFT');
     expect((await events(3)).map((one) => one.amount)).toEqual([30]);
     expect(await refunded(3)).toBe(30);
+  });
+
+  it.skipIf(!available)('writes neither the event nor the total when the app refuses the total', async () => {
+    // The app's own limit or lock on the payment's row: asked before the event is written, so no half of it stands.
+    const real = createWriteService(writeStores(w.h.meta));
+    const update = vi.fn(() => Promise.reject(new ConflictError('That is more than the balance.', 'BALANCE_EXCEEDED')));
+    await expect(recordOutsideRefund({ ...deps, writes: { ...real, update } as never }, { ref: refOf(5), paymentKey: 'row:5', amount: '10.00', at: Date.parse('2026-03-03T12:00:00Z'), actor: ACTOR })).rejects.toMatchObject({ code: 'BALANCE_EXCEEDED' });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(await events(5)).toEqual([]);
+    expect(await refunded(5)).toBe(0);
   });
 
   it.skipIf(!available)('refuses a payment taken online, one of another record, and no amount', async () => {

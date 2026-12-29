@@ -133,6 +133,15 @@ describe('ActivityTab', () => {
     expect(textOf(card)).toContain('Refund owed: INV-0042 · €120.00 was cancelled, and its refund did not start by itself.');
   });
 
+  it('says why a refund was not sent that the app’s own limit kept back, and what can still go back', async () => {
+    const flag = { code: 'refund-owed' as const, reason: 'REFUND_OWED', message: 'x', owed: '120.00' };
+    stub({ open: [row({ id: 'pat_65', flag: { ...flag, limit: { paid: '120.00', gone: '20.00', fits: '100.00' } } }), row({ id: 'pat_66', flag: { ...flag, limit: { paid: '120.00', gone: '120.00', fits: '0.00' } } })], list: [] });
+    show();
+    const card = await screen.findByTestId('activity-needs-look');
+    await waitFor(() => expect(textOf(card)).toContain('Refund owed: €120.00 for INV-0042. It was not sent: €120.00 was paid online, and €20.00 of it went back already, by hand or another way. At most €100.00 can still go back. Refund that, or mark it as checked.'));
+    expect(textOf(card)).toContain('Refund owed? €120.00 for INV-0042 was not sent: €120.00 was paid online, and €120.00 of it went back already, by hand or another way. Nothing more can go back. Look whether the customer has the money, and mark it as checked.');
+  });
+
   it('asks a person to look where a cancelled record changed since or is gone, with the refund to start', async () => {
     const refund = { refundable: '120.00', refusal: null };
     const flag = { code: 'refund-owed' as const, reason: 'REFUND_OWED', message: 'x', look: true };
@@ -158,10 +167,11 @@ describe('ActivityTab', () => {
 
   it('says why the record did not follow a refund, by what went wrong', async () => {
     const refund = (id: string, reason: string) => ({ ...AT_STRIPE, id, refundSource: 'staff' as const, flag: { code: 'refund-record' as const, reason, message: null } });
-    stub({ open: [refund('rfd_1', 'NOT_WRITTEN'), refund('rfd_2', 'RECORD_GONE'), refund('rfd_3', 'MORE_THAN_PAID'), refund('rfd_4', 'CURRENCY_DIFFERS')], list: [] });
+    stub({ open: [refund('rfd_1', 'NOT_WRITTEN'), refund('rfd_2', 'RECORD_GONE'), refund('rfd_3', 'MORE_THAN_PAID'), refund('rfd_4', 'CURRENCY_DIFFERS'), refund('rfd_5', 'OVER_LIMIT')], list: [] });
     show();
     const card = await screen.findByTestId('activity-needs-look');
-    await waitFor(() => expect(textOf(screen.getByTestId('activity-needs-look-count'))).toBe('4'));
+    await waitFor(() => expect(textOf(screen.getByTestId('activity-needs-look-count'))).toBe('5'));
+    expect(textOf(card)).toContain('Refunded €20.00. With what was given back before, that is more than INV-0042 allows. The refund is written down. Look whether the customer got money back twice.');
     expect(textOf(card)).toContain('Refunded €20.00, but it could not be written to INV-0042 yet. It is tried again by itself.');
     expect(textOf(card)).toContain('Refunded €20.00, but the payment it refunds is no longer in INV-0042. Nothing was written.');
     expect(textOf(card)).toContain('Refunds on INV-0042 now stand above what was paid. The record shows what was paid as refunded, and no more.');

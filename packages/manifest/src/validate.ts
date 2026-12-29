@@ -22,7 +22,7 @@ import {
 import { heldColumns, namedByHolds, plainTextLengthWarnings, type ChildEntry, type PublicAccess } from './public-access.js';
 import { ledgerIndexIssues } from './ledger-indexes.js';
 import { emptyMailWarnings } from './outbox-readers.js';
-import { recordByWarnings } from './saved-parts.js';
+import { recordByWarnings, refundedTwiceWarnings } from './saved-parts.js';
 import { statusLinkWarnings } from './status-pages.js';
 import { tableShapeIssues } from './table-shapes.js';
 import { NAMES_SHOWN_FLOOR, namesOnlyShown } from './words.js';
@@ -237,6 +237,8 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
   for (const warning of emptyMailWarnings(manifest.outbox, manifest.emailTemplates ?? [])) out.push({ path: warning.path.map(String).join('.'), message: warning.message });
   // A payment anybody who may change the record could record.
   for (const warning of recordByWarnings(manifest)) out.push({ path: warning.path.map(String).join('.'), message: warning.message });
+  // Refunds an app keeps as rows, and is told of once more in the payment's own column.
+  for (const warning of refundedTwiceWarnings(manifest)) out.push({ path: warning.path.map(String).join('.'), message: warning.message });
   // A message that may go without its status link, in words that need it.
   for (const warning of statusLinkWarnings(manifest)) out.push({ path: warning.path.map(String).join('.'), message: warning.message });
   // A picture visitors see, in a column that takes files larger than one served to them.

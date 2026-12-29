@@ -36,6 +36,8 @@
   "LLM_LABEL_COLLISION": "Zwei Vorschläge tragen denselben Namen; beide würden unter demselben Titel erscheinen.",
   "LLM_RUN_MISMATCH": "Diese Antwort scheint aus einem anderen Prompt erzeugt worden zu sein.",
   "POSTING_REFUSED": "Das konnte nicht gespeichert werden: Das Add-on, das darüber Buch führt, hat es abgelehnt.",
+  "BALANCE_EXCEEDED": "Das ist mehr als der verbleibende Betrag.",
+  "BALANCE_EXCEEDED_LEFT": "Das ist mehr als der verbleibende Betrag. Es sind höchstens noch {balance, number} übrig.",
   "POSTING_REASON": {
     "out-of-stock": "Davon ist nicht mehr genug da.",
     "expired": "Das ist abgelaufen.",

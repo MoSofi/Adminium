@@ -24,7 +24,7 @@ import type { PanelRefund } from './paymentPanelApi.js';
 import { DASHBOARD_REFUNDS, REFUND_REASONS, type RefundClient, type RefundPreview, type RefundReason } from './refundApi.js';
 import { decimalsOf, formatMoney, holdsCardNumber, moreThan, newPaymentKey, typedAmount } from './paymentText.js';
 import { readerLocale, usePaymentsMessages } from './paymentsMessages.js';
-import { refusalWords } from './refundWords.js';
+import { limitWords, refusalWords } from './refundWords.js';
 
 const REASON_WORDS: Record<RefundReason, () => string> = {
   requested_by_customer: () => t('payments:refund.reasons.requested_by_customer', 'Requested by customer'),
@@ -133,7 +133,7 @@ export default function RefundDialog({ open, onOpenChange, attemptId, number, on
         key.current = null;
         keyFor.current = null;
         setStep(1);
-        setProblem(t('payments:refund.failed', 'The refund was not asked: {message}', { message: refusalWords(reasonOf(error), view?.provider ?? null, error.message) }));
+        setProblem(t('payments:refund.failed', 'The refund was not asked: {message}', { message: limitWords(error.details, money) ?? refusalWords(reasonOf(error), view?.provider ?? null, error.message) }));
         void preview.refetch();
         return;
       }

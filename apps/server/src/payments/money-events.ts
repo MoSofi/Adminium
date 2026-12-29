@@ -44,6 +44,7 @@ import type { Row } from '../crud/mask.js';
 import { tellPostings } from '../ledgers/announce.js';
 import { isOfDispute } from './dispute-rows.js';
 import { pkOfRowKey, resolvePayable, rowKeyOf } from './payables.js';
+import { OnlyAsked } from './refund-limit.js';
 import { enterOf } from './sample-money.js';
 import type { RecordDeps } from './record-deps.js';
 import { takenOnline } from './taken-online.js';
@@ -164,7 +165,8 @@ export async function writeMoneyEvents(deps: MoneyEventDeps, attempt: PaymentAtt
       await writes.create({
         target: found.target,
         values: prepared,
-        context: { origin: 'payment', hops: 0, actor, request: null },
+        // The money moved already: written down whatever the payment, or what it was paid for, has become.
+        context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed: [] } },
         announce: async (created, _values, postings) => {
           if (deps.app === undefined) return;
           const pk = Object.fromEntries(found.table.primaryKey.map((column) => [column, created[column]]));
@@ -305,6 +307,27 @@ export async function recordOutsideRefund(
       const resolved = found.table.columns.get(column);
       if (resolved !== undefined) prepared[column] = normalizeWriteValue(resolved, value);
     }
+    const refunded = done + amount;
+    // The payment row says what was given back of it, as an online refund's does.
+    const total =
+      into.refunded === null || into.refunded === undefined || !paymentsTable.table.columns.has(into.refunded)
+        ? null
+        : { [into.refunded]: normalizeWriteValue(paymentsTable.table.columns.get(into.refunded)!, into.amountUnit === 'minor' ? refunded : (refunded / 10 ** scale).toFixed(scale)) };
+    const follow = (inside?: () => Promise<void>) =>
+      writes.update({
+        target: paymentsTable.target,
+        pk: { [pkColumn]: pk },
+        values: total!,
+        context: { origin: 'payment', hops: 0, actor: input.actor, request: null, ...(inside === undefined ? { moneyMoved: { passed: [] } } : {}) },
+        ...(inside === undefined ? {} : { inside }),
+        announce: async () => undefined,
+      });
+    // What a person writes down keeps to the app's limits and locks. Asked before the first of the two writes, so neither stands without the other.
+    if (total !== null) {
+      await follow(() => Promise.reject(new OnlyAsked())).catch((error: unknown) => {
+        if (!(error instanceof OnlyAsked)) throw error;
+      });
+    }
     try {
       await writes.create({
         target: found.target,
@@ -338,18 +361,7 @@ export async function recordOutsideRefund(
       if (taken !== undefined) continue;
       throw error;
     }
-    const refunded = done + amount;
-    // The payment row says what was given back of it, as an online refund's does.
-    if (into.refunded !== null && into.refunded !== undefined && paymentsTable.table.columns.has(into.refunded)) {
-      const column = paymentsTable.table.columns.get(into.refunded)!;
-      await writes.update({
-        target: paymentsTable.target,
-        pk: { [pkColumn]: pk },
-        values: { [into.refunded]: normalizeWriteValue(column, into.amountUnit === 'minor' ? refunded : (refunded / 10 ** scale).toFixed(scale)) },
-        context: { origin: 'payment', hops: 0, actor: input.actor, request: null },
-        announce: async () => undefined,
-      });
-    }
+    if (total !== null) await follow();
     return { ref, refunded: (refunded / 10 ** scale).toFixed(scale), left: ((paidMinor - refunded) / 10 ** scale).toFixed(scale) };
   }
   throw new OutsideRefundRefused('MORE_THAN_LEFT', 'Other refunds of this payment were written at the same moment: look at what is left, and try again.');

@@ -2,6 +2,12 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+A capped write is refused with `BALANCE_EXCEEDED` and the balance it would have gone below. So is a
+change to the parent that lowers `of` under what is already paid. Only a write that takes the
+balance below zero, or further below it, is refused: a row already negative from older data can
+still be edited or voided. Two payments at once are judged one after the other, so they cannot
+both pass.
+
 A write that touches several rows of a table feeding a capped total is refused with
 `BALANCE_ONE_AT_A_TIME`, because it cannot be judged row by row. Imports and sample data are
 settled but not capped: they record what already happened.

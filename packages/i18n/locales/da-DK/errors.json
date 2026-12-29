@@ -36,6 +36,8 @@
   "LLM_LABEL_COLLISION": "To forslag deler samme navn; begge ville optræde under den samme titel.",
   "LLM_RUN_MISMATCH": "Dette svar ser ud til at være genereret ud fra en anden prompt.",
   "POSTING_REFUSED": "Dette kunne ikke gemmes: Tilføjelsen, der fører regnskab med det, afviste det.",
+  "BALANCE_EXCEEDED": "Det er mere end saldoen.",
+  "BALANCE_EXCEEDED_LEFT": "Det er mere end saldoen. Der er højst {balance, number} tilbage.",
   "POSTING_REASON": {
     "out-of-stock": "Der er ikke nok tilbage af dette.",
     "expired": "Dette er udløbet.",

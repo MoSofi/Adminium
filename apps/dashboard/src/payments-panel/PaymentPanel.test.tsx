@@ -289,6 +289,23 @@ describe('refunds and disputes on the Payment panel', () => {
     expect(keys[3]).not.toBe(keys[0]);
   });
 
+  it.each([
+    [{ paid: '120.00', gone: '20.00', fits: '100.00' }, 'The refund was not asked: €120.00 was paid online, and €20.00 of it went back already, by hand or another way. At most €100.00 can still go back. Nothing was sent.'],
+    [{ paid: '120.00', gone: '120.00', fits: '0.00' }, 'The refund was not asked: €120.00 was paid online, and €120.00 of it went back already, by hand or another way. Nothing more can go back. Nothing was sent.'],
+  ])('says what the app’s own limit leaves, where it kept a refund from being sent (%o)', async (limit, said) => {
+    const user = userEvent.setup();
+    answers['/api/v1/payments/attempts/pat_1/refund'] = { data: { label: 'INV-0042', provider: 'payments-stripe', test: false, taken: '120.00', currency: 'EUR', refundable: '120.00', paidWith: 'Visa ••4242', refusal: null } };
+    answers['/api/v1/payments/refunds'] = new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'x', requestId: 'req_1', details: { reason: 'OVER_LIMIT', field: 'amount', limit } } }), { status: 422, headers: { 'content-type': 'application/json' } });
+    await show(viewOf({ due: '0.00', paid: '120.00', mayRecord: false, mayRefund: true, payments: [paymentOf(ONLINE)] }));
+    await user.click(screen.getByRole('button', { name: 'More for REC-0012' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Refund…' }));
+    const dialog = await screen.findByRole('dialog', { name: /Refund a payment/ });
+    await within(dialog).findByText('Up to €120.00 can be refunded');
+    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    await user.click(within(await screen.findByRole('dialog', { name: /Refund €120\.00/ })).getByRole('button', { name: 'Refund' }));
+    expect(await within(await screen.findByRole('dialog', { name: /Refund a payment/ })).findByText(said)).toBeTruthy();
+  });
+
   it('says every refund on its own coloured line under its payment: how much, where, when and how it stands', async () => {
     const at = Date.UTC(2026, 9, 22);
     const refund = (patch: Partial<PanelRefund> & { id: string }): PanelRefund => ({ attemptId: 'pat_1', amount: '40.00', currency: 'EUR', state: 'succeeded', source: 'staff', failureMessage: null, createdAt: at, settledAt: at, ...patch, id: `rf_${patch.id}` });

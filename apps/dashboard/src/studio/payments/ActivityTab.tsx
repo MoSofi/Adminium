@@ -182,6 +182,13 @@ function owedOnline(row: ActivityRow, record: string, amount: string, locale: st
   // Asked of the service, and not made: what is owed may be less than was paid, and the service may have said why.
   if (row.flag.waits === true) return t('studio:payments.activity.flag.refundOwedNext', 'Refund owed: {owed} for {record}. The dispute is decided, and Adminium asks the payment service for it by itself.', { record, owed: row.flag.owed === undefined ? amount : money(row.flag.owed, row.currency, locale) });
   if (row.flag.look === true) return t('studio:payments.activity.flag.refundOwedLook', 'Refund owed? {record} · {owed} was cancelled, and has changed since or is gone. Nothing was sent back. Look whether it is still owed: give it back, or mark it as checked.', { record, owed: row.flag.owed === undefined ? amount : money(row.flag.owed, row.currency, locale) });
+  if (row.flag.limit !== undefined) {
+    const { paid, gone, fits } = row.flag.limit;
+    const said = { record, owed: row.flag.owed === undefined ? amount : money(row.flag.owed, row.currency, locale), paid: money(paid, row.currency, locale), gone: money(gone, row.currency, locale) };
+    return Number(fits) > 0
+      ? t('studio:payments.activity.flag.refundOwedLimit', 'Refund owed: {owed} for {record}. It was not sent: {paid} was paid online, and {gone} of it went back already, by hand or another way. At most {fits} can still go back. Refund that, or mark it as checked.', { ...said, fits: money(fits, row.currency, locale) })
+      : t('studio:payments.activity.flag.refundOwedLimitNone', 'Refund owed? {owed} for {record} was not sent: {paid} was paid online, and {gone} of it went back already, by hand or another way. Nothing more can go back. Look whether the customer has the money, and mark it as checked.', said);
+  }
   if (row.flag.owed !== undefined) {
     const owed = t('studio:payments.activity.flag.refundOwedPart', 'Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.', { record, amount, owed: money(row.flag.owed, row.currency, locale) });
     return row.flag.said === undefined ? owed : `${owed} ${t('studio:payments.activity.flag.serviceSaid', 'The payment service said: “{reason}”', { reason: row.flag.said })}`;
@@ -232,6 +239,7 @@ export function flagSentence(row: ActivityRow, services: readonly ServiceView[],
       const reason = row.flag.reason;
       if (reason === 'RECORD_GONE') return t('studio:payments.activity.flag.refundRecordGone', 'Refunded {amount}, but the payment it refunds is no longer in {record}. Nothing was written.', { amount, record });
       if (reason === 'MORE_THAN_PAID') return t('studio:payments.activity.flag.refundPastPaid', 'Refunds on {record} now stand above what was paid. The record shows what was paid as refunded, and no more.', { record });
+      if (reason === 'OVER_LIMIT') return t('studio:payments.activity.flag.refundOverLimit', 'Refunded {amount}. With what was given back before, that is more than {record} allows. The refund is written down. Look whether the customer got money back twice.', { amount, record });
       if (reason === 'CURRENCY_DIFFERS') return t('studio:payments.activity.flag.refundOtherCurrency', 'Refunded {amount} at {service}, in another currency than {record} was paid in. Nothing was written to the record.', { amount, service, record });
       return t('studio:payments.activity.flag.refundNotWritten', 'Refunded {amount}, but it could not be written to {record} yet. It is tried again by itself.', { amount, record });
     }

@@ -280,6 +280,11 @@ export interface AttemptProblem {
   look?: true;
   /** Beside `amount`: how much more is owed back of what was not paid online, for a person to give (`REFUND_OWED`). */
   byHand?: string;
+  /**
+   * The app's own limit keeps it from being sent whole (`REFUND_OWED`): what was paid online, what of it went back
+   * already by the app's count (by hand, or another way), and what still fits, as they stood when it was marked.
+   */
+  limit?: { paid: string; gone: string; fits: string };
 }
 
 /**
@@ -1506,7 +1511,9 @@ export interface AppRefundRow {
  *   - `NOT_WRITTEN`       writing it failed; it is tried again until it lands (then cleared);
  *   - `RECORD_GONE`       the payment row it refunds is no longer in the record's table;
  *   - `MORE_THAN_PAID`    refunds stand above what was paid: the record shows what was paid, no more;
- *   - `CURRENCY_DIFFERS`  made at the provider in another currency than was paid: not written.
+ *   - `CURRENCY_DIFFERS`  made at the provider in another currency than was paid: not written;
+ *   - `OVER_LIMIT`        written, and the record now shows more given back than its own limit allows
+ *                         (a part had gone back by hand): a person looks.
  */
 /**
  * Where a refund was made: `staff` asked in Adminium, `provider` made in the
@@ -1517,7 +1524,7 @@ export interface AppRefundRow {
 export const REFUND_SOURCES = ['staff', 'provider', 'dispute', 'app', 'auto', 'member'] as const;
 export type RefundSource = (typeof REFUND_SOURCES)[number];
 
-export const REFUND_PROBLEM_CODES = ['NOT_WRITTEN', 'RECORD_GONE', 'MORE_THAN_PAID', 'CURRENCY_DIFFERS'] as const;
+export const REFUND_PROBLEM_CODES = ['NOT_WRITTEN', 'RECORD_GONE', 'MORE_THAN_PAID', 'CURRENCY_DIFFERS', 'OVER_LIMIT'] as const;
 export type RefundProblemCode = (typeof REFUND_PROBLEM_CODES)[number];
 
 export interface CreateRefundInput {

@@ -36,6 +36,8 @@
   "LLM_LABEL_COLLISION": "两条建议使用了相同的名称；二者会显示为同一个标题。",
   "LLM_RUN_MISMATCH": "该响应似乎是从其他提示词生成的。",
   "POSTING_REFUSED": "无法保存：负责记录的附加组件拒绝了此操作。",
+  "BALANCE_EXCEEDED": "这超过了余额。",
+  "BALANCE_EXCEEDED_LEFT": "这超过了余额。最多还剩 {balance, number}。",
   "POSTING_REASON": {
     "out-of-stock": "剩余数量不足。",
     "expired": "已过期。",

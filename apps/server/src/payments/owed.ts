@@ -34,6 +34,7 @@ import { paymentAttemptsRepo, refundsRepo, sumAmounts, type AttemptProblem, type
 
 import { byHandWords, noticeDay, noticeMoney, owedAbout, owedDisputedWords, owedTold, owedWords, providerName, tellPaymentManagers, type NoticeWords, type OwedMark } from './notices.js';
 import { exactAmount } from './payables.js';
+import { refundOverLimit, type RefundLimit } from './refund-limit.js';
 import { asAttemptWriter, SUM_CHANGED, type RefundDeps } from './refunds.js';
 import { clearOwed, handMessage, markAnew, onlyByHand, owedLeft, REFUND_OWED, refundableOf, smaller, stands } from './still-owed.js';
 
@@ -41,7 +42,7 @@ export { REFUND_OWED, smaller } from './still-owed.js';
 
 const DAY_MS = 86_400_000;
 
-export type MarkDeps = Pick<RefundDeps, 'meta' | 'notices'> & { now?: (() => number) | undefined };
+export type MarkDeps = Pick<RefundDeps, 'meta' | 'notices'> & Partial<Pick<RefundDeps, 'sources' | 'writes' | 'log'>> & { now?: (() => number) | undefined };
 
 /** A payment marked "Refund owed" that nobody has checked. */
 export const openMark = (attempt: PaymentAttempt) => (attempt.problem?.code === REFUND_OWED && attempt.check === null ? attempt.problem : null);
@@ -140,6 +141,8 @@ export interface Owes {
   again?: Record<string, unknown> | undefined;
   /** A person looks whether it is owed at all (`AttemptProblem.look`). */
   look?: true | undefined;
+  /** The app's own limit, where whoever asked has met it already (its refund row was refused). */
+  limit?: RefundLimit | null | undefined;
   /** How it is told where no dispute is open, for one with words of its own. */
   words?: OwedWording | undefined;
 }
@@ -153,6 +156,18 @@ export const standsAlone = (mark: AttemptProblem | null): boolean => mark !== nu
 /** The words of what is owed, by its sum in the reader's language. */
 export type OwedWording = (locale: string, attempt: PaymentAttempt, amount: string, reason: string | null) => NoticeWords;
 
+/** Whether the app's own limit keeps what is owed from being sent whole: read before the mark is written, for it asks the app's database. */
+async function limitOn(deps: MarkDeps, attemptId: string, owes: Owes): Promise<RefundLimit | null> {
+  if (owes.limit != null) return owes.limit;
+  const { sources } = deps;
+  const attempt = sources === undefined ? null : await paymentAttemptsRepo(deps.meta).byId(attemptId);
+  // While the bank has the money nothing is sent, whatever the app allows.
+  if (sources === undefined || attempt === null || attempt.dispute?.state === 'open') return null;
+  const amount = await owes.amount(deps.meta, attempt);
+  if (amount === null || compareAmounts(amount, '0') !== 1) return null;
+  return refundOverLimit({ ...deps, sources }, attempt, amount, attempt.refundCommitted);
+}
+
 /**
  * Marks one payment "Refund owed" for a person, and tells the payment
  * managers. One marked before for something else keeps that: the new sum is
@@ -160,6 +175,9 @@ export type OwedWording = (locale: string, attempt: PaymentAttempt, amount: stri
  * waits for it with the job that asks afterwards.
  */
 export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): Promise<'marked' | 'waits' | 'nothing'> {
+  const limit = await limitOn(deps, attemptId, owes);
+  // Kept back by the app's own limit, the payment service never refused it: the figures say why, not a sentence of Adminium's as if it were the service's.
+  const whyNotSent = async (held: MetaDb, attempt: PaymentAttempt) => (limit === null ? saidReason(await owes.reason(held, attempt)) : { limit });
   const marked = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<'marked' | 'waits' | 'raised' | 'same' | null> => {
     const holds = refundableOf(attempt);
     const { job, after, again } = owes;
@@ -179,7 +197,13 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
       if (now === 0 || (now === -1 && !standsAlone(open))) return 'same';
       // A mark's sum is counted from the day it was set: what was given back since is a part of it.
       const since = (await refundsRepo(held).forAttempt(attempt.id)).filter((one) => stands(one) && one.createdAt >= attempt.flaggedAt!).map((one) => one.amount);
-      const raised = { ...open, message: owes.message(attempt, amount), amount: written(attempt, sumAmounts([amount, ...since])), ...saidReason(await owes.reason(held, attempt)) };
+      // Why it was not sent is said as it stands now: the app's limit, or the service's words, never both.
+      const { limit: _was, reason, ...stood } = open;
+      const why = await whyNotSent(held, attempt);
+      // Its figures too are read from the day it was set: what went back since is taken off again where they are shown.
+      const back = sumAmounts(['0', ...since]);
+      const shown = limit === null ? why : { limit: { paid: limit.paid, gone: written(attempt, subtractAmounts(limit.gone, back, currencyScale(attempt.takenCurrency ?? attempt.currency)) ?? '0'), fits: written(attempt, sumAmounts([limit.fits, back])) } };
+      const raised = { ...stood, ...(limit !== null || reason === undefined ? {} : { reason }), message: owes.message(attempt, amount), amount: written(attempt, sumAmounts([amount, ...since])), ...shown };
       return (await attempts.flagRecorded(attempt.id, raised, at, undefined, attempt.flaggedAt!)) ? 'raised' : null;
     }
     const waits = job !== undefined && after !== undefined && (await bankDecides(held, attempt, at));
@@ -189,7 +213,7 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
     const before = earlier === null ? null : earlier.amount === undefined ? holds : earlier.waits === true && mine !== undefined ? (subtractAmounts(earlier.amount, mine.amount, currencyScale(attempt.takenCurrency ?? attempt.currency)) ?? '0') : earlier.amount;
     const other = before !== null && compareAmounts(before, '0') === 1 ? earlier : null;
     const all = smaller(other === null ? amount : written(attempt, sumAmounts([before!, amount])), holds);
-    const reason = await owes.reason(held, attempt);
+    const why = await whyNotSent(held, attempt);
     const message = owes.message(attempt, amount);
     if (waits || mine !== undefined || (job !== undefined && again !== undefined)) await attempts.setOwedWaits(attempt.id, [...attempt.owedWaits.filter((one) => one !== mine), ...(waits ? [{ kind: job!, payload: after!, amount }] : again !== undefined ? [{ kind: job!, payload: again, amount }] : [])]);
     const due = Math.min(owes.due ?? Infinity, other?.due ?? Infinity);
@@ -200,7 +224,7 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
         code: REFUND_OWED,
         message: other === null ? message : `${message} ${OWED_BEFORE}${other.message}`,
         amount: all,
-        ...saidReason(reason),
+        ...why,
         ...(Number.isFinite(due) ? { due } : {}),
         ...(owes.look === true && other === null ? { look: true as const } : {}),
         // Beside money a person is to give, the whole is a person's to see to.

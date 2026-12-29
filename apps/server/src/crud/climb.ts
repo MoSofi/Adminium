@@ -27,6 +27,7 @@ import type { Dialect } from '@adminium/engine';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { RollupInto } from './column-rules.js';
 import type { Row } from './mask.js';
+import type { BalancePassed } from './write-context.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -66,6 +67,8 @@ export type SettleChain = (
     cap?: HeldBalances | 'strict' | undefined;
     only?: ((table: string, key: unknown) => boolean) | undefined;
     read?: 'locking' | 'plain' | undefined;
+    /** Told of a capped balance left below zero, in place of refusing it: the write records money already moved (`WriteContext.moneyMoved`). */
+    passed?: ((balance: BalancePassed) => void) | undefined;
     /** `false`: only the totals named, nothing above them. For a caller that settles what is above next. */
     climb?: false | undefined;
     /** The working-day stamps a settled row's moved totals and formulas set off (see {@link SettleStamps}). */

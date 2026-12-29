@@ -68,11 +68,12 @@ import { sampleListsNaming } from '../apps/sample-ledger.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { askAppRefund, stampOf } from './app-refunds.js';
 import { byHandWords, owedWords, tellPaymentManagers } from './notices.js';
-import { bankDecides, bankHasIt, isMarked, keepWait, markByHand, markOwed, REFUND_OWED, serviceSaid, smaller, waitedFor } from './owed.js';
+import { bankDecides, bankHasIt, isMarked, keepWait, markByHand, markOwed, REFUND_OWED, serviceSaid, smaller, waitedFor, type MarkDeps } from './owed.js';
 import { exactAmount, resolvePayable, rowKeyOf } from './payables.js';
 import { paidByHand } from './refund-amount.js';
 import { judge, mayOwe, moverOf, refundable, sumToGive, type JudgeDeps } from './refund-judge.js';
 import { onItsWay, refOf, takeRead } from './refund-notes.js';
+import { limitSaid, type RefundLimit } from './refund-limit.js';
 import { asAttemptWriter, AUTO_REFUND_MARK, givesBackByItself, recordBehind, refundsKnown, refundsSaid, requestRefund, tellGivenByItself, type RefundDeps, type StillToGive } from './refunds.js';
 import { AT_ONCE_MS, markAnew, owedOf, stands, type DueBack } from './still-owed.js';
 import { profileOf } from './row-left.js';
@@ -362,7 +363,7 @@ export async function partsAskedAgain(meta: MetaDb, attempt: PaymentAttempt): Pr
 const autoDue = (attemptId: string): DueBack => ({ amount: null, since: null, key: autoMark(attemptId) });
 
 /** An automatic refund that was not made, or came back: owed, for a person. `refund` null: it could not be asked for at all. */
-export async function autoRefundOwed(deps: Pick<RefundDeps, 'meta' | 'notices' | 'now'>, attemptId: string, refund: RefundRow | null, why: string | null = null): Promise<void> {
+export async function autoRefundOwed(deps: MarkDeps, attemptId: string, refund: RefundRow | null, why: string | null = null, limit: RefundLimit | null = null): Promise<void> {
   const seen = await paymentAttemptsRepo(deps.meta).byId(attemptId);
   const owed = seen === null ? null : keptOwed(seen);
   await markOwed(deps, attemptId, {
@@ -371,6 +372,7 @@ export async function autoRefundOwed(deps: Pick<RefundDeps, 'meta' | 'notices' |
     amount: async (held, attempt) => (await dueOf(held, attempt, keptOwed(attempt))).amount,
     message: (attempt, amount) => `The automatic refund of ${attempt.payableLabel} was not made: ${amount} ${attempt.takenCurrency ?? attempt.currency}. Someone who may refund gives the money back.`,
     reason: async () => (refund === null ? why : serviceSaid(refund)),
+    limit,
     job: PAYMENTS_AUTO_REFUND_JOB,
     // Once marked for a person, it is not asked for by itself any more.
     again: { attemptId, person: true, ...(owed === null ? {} : { owed }) },
@@ -506,19 +508,21 @@ async function giveOnce(deps: RefundDeps, attemptId: string, was: string | null,
   const payments = profile?.mapping?.payments.kind === 'table' ? profile.mapping.payments : null;
 
   let why: string | null = null;
+  let limit: RefundLimit | null = null;
   if (rows === null || payments === null || ref.connectionId === null) {
     // The column model: Adminium's own refund, as a person's.
     const answer = await requestRefund(deps, { attemptId: attempt.id, amount, reason: 'requested_by_customer', note: null, key: autoMark(attempt.id), requestedBy: null, source: 'auto', still });
     // Another refund of this payment was just made: worked out anew.
     if (!answer.ok && answer.refusal.code === 'BUSY') throw new Error(answer.refusal.message);
-    if (!answer.ok) why = answer.refusal.message;
+    if (!answer.ok) [why, limit] = [answer.refusal.message, answer.refusal.limit ?? null];
   } else {
     // The rows model: the app's own refund row, written by Adminium as the system, then its money sent back.
-    await refundAsAppRow(deps, attempt, { rows, payments, connectionId: ref.connectionId }, amount, autoMark(attempt.id), null, 'auto', autoMark(attempt.id), still);
+    const answer = await refundAsAppRow(deps, attempt, { rows, payments, connectionId: ref.connectionId }, amount, autoMark(attempt.id), null, 'auto', autoMark(attempt.id), still);
+    if (typeof answer === 'object') limit = answer;
   }
   const made = await auto();
   if (made !== null) return sayHowItStands(deps, attempt, made);
-  await autoRefundOwed(deps, attempt.id, null, why);
+  await autoRefundOwed(deps, attempt.id, null, why, limit);
   return 'refused';
 }
 
@@ -540,7 +544,8 @@ type TablePayments = Extract<NonNullable<PayableProfile['mapping']>['payments'],
  * Writes the app's own refund row for an amount of a payment, as the system,
  * then asks its money back. The row carries `mark` in its reference column
  * until the provider's reference replaces it, so a second call finds the row
- * it wrote and never writes two.
+ * it wrote and never writes two. A row the app's own limit refuses sends
+ * nothing: the limit's figures are answered, for the person who looks.
  */
 async function refundAsAppRow(
   deps: RefundDeps,
@@ -552,7 +557,7 @@ async function refundAsAppRow(
   source: 'app' | 'auto',
   key?: string,
   still?: StillToGive,
-): Promise<'asked' | 'refused'> {
+): Promise<'asked' | 'refused' | RefundLimit> {
   const { rows, payments } = place;
   const refundTable = await deps.sources.table(place.connectionId, rows.table);
   const paymentTable = await deps.sources.table(place.connectionId, payments.table);
@@ -568,32 +573,39 @@ async function refundAsAppRow(
     if (value === null) return 'refused';
     const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
     const actor = { kind: 'system' as const, id: null, label: 'Refund' };
-    row = await writes.create({
-      target: refundTable.target,
-      values: { ...(rows.auto?.values ?? {}), [rows.payment]: paymentRow[paymentTable.table.primaryKey[0]!], [rows.amount]: value, [rows.providerRef]: mark, [rows.state]: 'asked' },
-      context: { origin: 'payment', hops: 0, actor, request: null },
-      // Told as any new row is (the audit row, the app's rules and mail); asked for below.
-      announce: async (created) => {
-        const pk = Object.fromEntries(refundTable.table.primaryKey.map((column) => [column, created[column]]));
-        // The refund of a rehearsal's payment is the rehearsal's: entered before anybody hears of it, or its mail goes to whoever the row names.
-        const paid = Object.fromEntries(paymentTable.table.primaryKey.map((column) => [column, paymentRow[column]]));
-        const lists = await sampleListsNaming(deps.meta, paymentTable.target.db, place.connectionId, paymentTable.table, paid).catch(() => []);
-        if (lists.length > 0) await enterOf(deps, refundTable, pk, lists, { kind: 'profile', connectionId: place.connectionId, tableName: paymentTable.table.id, rowKey: rowKeyOf(paymentTable.table, paymentRow) });
-        if (deps.app === undefined) return;
-        await afterRecordWrite(deps.app, {
-          request: null,
-          actor,
-          meta: deps.meta,
-          connectionId: refundTable.target.connectionId,
-          table: refundTable.table,
-          action: 'create',
-          entity: { connectionId: refundTable.target.connectionId, table: refundTable.table.id, pk, label: pkLabel(refundTable.table, pk) },
-          before: null,
-          after: created,
-          origin: 'payment',
-        });
-      },
-    });
+    try {
+      row = await writes.create({
+        target: refundTable.target,
+        values: { ...(rows.auto?.values ?? {}), [rows.payment]: paymentRow[paymentTable.table.primaryKey[0]!], [rows.amount]: value, [rows.providerRef]: mark, [rows.state]: 'asked' },
+        context: { origin: 'payment', hops: 0, actor, request: null },
+        // Told as any new row is (the audit row, the app's rules and mail); asked for below.
+        announce: async (created) => {
+          const pk = Object.fromEntries(refundTable.table.primaryKey.map((column) => [column, created[column]]));
+          // The refund of a rehearsal's payment is the rehearsal's: entered before anybody hears of it, or its mail goes to whoever the row names.
+          const paid = Object.fromEntries(paymentTable.table.primaryKey.map((column) => [column, paymentRow[column]]));
+          const lists = await sampleListsNaming(deps.meta, paymentTable.target.db, place.connectionId, paymentTable.table, paid).catch(() => []);
+          if (lists.length > 0) await enterOf(deps, refundTable, pk, lists, { kind: 'profile', connectionId: place.connectionId, tableName: paymentTable.table.id, rowKey: rowKeyOf(paymentTable.table, paymentRow) });
+          if (deps.app === undefined) return;
+          await afterRecordWrite(deps.app, {
+            request: null,
+            actor,
+            meta: deps.meta,
+            connectionId: refundTable.target.connectionId,
+            table: refundTable.table,
+            action: 'create',
+            entity: { connectionId: refundTable.target.connectionId, table: refundTable.table.id, pk, label: pkLabel(refundTable.table, pk) },
+            before: null,
+            after: created,
+            origin: 'payment',
+          });
+        },
+      });
+    } catch (error) {
+      // No more goes back than was paid, by the app's own count: nothing was sent, and nothing is asked again.
+      const limit = limitSaid(error, attempt, amount, payments.amountUnit === 'minor');
+      if (limit === null) throw error;
+      return limit;
+    }
   }
   const outcome = await askAppRefund(deps, { connectionId: place.connectionId, table: refundTable.table.id, rowKey: rowKeyOf(refundTable.table, row) }, requestedBy, source, key, still);
   return outcome === 'not-sent' ? 'refused' : 'asked';

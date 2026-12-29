@@ -145,6 +145,9 @@ export default {
       "refundOwedTest": "{label} 的 {amount} 退款未能完成。这是一笔测试付款，无需退还任何款项。",
       "refundedThere": "已在 {provider} 控制台中退款：{label} 的 {amount}。已记录。",
       "refundOwedByHand": "{label} 有 {amount} 须退还。这笔钱不是在线支付的：请自行退还。",
+      "refundLimitTitle": "有一笔退款没有发出",
+      "refundLimit": "{label} 的退款 {amount} 没有发出。在线支付了 {paid}，其中 {gone} 已经以人工或其他方式退还。最多还可以退 {fits}。请退还这笔金额，或标记为已检查。",
+      "refundLimitNone": "{label} 的退款 {amount} 没有发出。在线支付了 {paid}，其中 {gone} 已经以人工或其他方式退还。不能再退更多。请查看客户是否已收到款项，并标记为已检查。",
       "refundLook": "{label} 已取消，之后又被更改或已删除。其中 {amount} 为在线支付，尚未退还。请查看是否仍需退款：请退款，或将该付款标记为已检查。",
       "refundOwedBy": "{label} 有 {amount} 须在 {date} 前退还，且不会自动退款。请退款，或通过其他方式支付。",
       "owedDisputed": "{label} 有 {amount} 待退还。该付款存在争议：请勿以其他方式支付。请答复争议：如果胜诉，Adminium 会自动退款。或者在 {provider} 接受争议：银行将退还款项，您无需再退。",
@@ -296,6 +299,8 @@ export default {
     "refusal": {
       "inApp": "请在此付款所属的应用中退款，它的退款记录保存在那里。",
       "owedGiven": "这笔退款已经退过，或正在途中。没有更多欠款。",
+      "overLimit": "在线支付了 {paid}，其中 {gone} 已经以人工或其他方式退还。最多还可以退 {fits}。没有发出任何款项。",
+      "overLimitNone": "在线支付了 {paid}，其中 {gone} 已经以人工或其他方式退还。不能再退更多。没有发出任何款项。",
       "changed": "在此期间，这笔付款已有另一笔退款。继续退款前，请先查看剩余金额。"
     },
     "given": "已退款：{amount}，{day}"

@@ -135,6 +135,9 @@
       "refundOwedTest": "Le remboursement de {amount} pour {label} n’a pas été effectué. C’est un paiement de test : aucun argent n’est dû.",
       "refundedThere": "Remboursé dans le tableau de bord {provider} : {amount} sur {label}. Enregistré.",
       "refundOwedByHand": "{amount} sont à rendre pour {label}. La somme n’a pas été payée en ligne : rendez-la vous-même.",
+      "refundLimitTitle": "Un remboursement n’a pas été envoyé",
+      "refundLimit": "Le remboursement de {amount} pour {label} n’a pas été envoyé. {paid} ont été payés en ligne, et {gone} ont déjà été rendus, à la main ou autrement. Au plus {fits} peuvent encore être rendus. Remboursez cette somme, ou marquez-la comme vérifiée.",
+      "refundLimitNone": "Le remboursement de {amount} pour {label} n’a pas été envoyé. {paid} ont été payés en ligne, et {gone} ont déjà été rendus, à la main ou autrement. Rien de plus ne peut être rendu. Vérifiez que le client a l’argent, et marquez-le comme vérifié.",
       "refundLook": "{label} a été annulé, puis modifié ou supprimé. {amount} avaient été payés en ligne, et rien n’a été rendu. Vérifiez si la somme est encore due : remboursez-la, ou marquez le paiement comme vérifié.",
       "refundOwedBy": "{amount} sont à rendre pour {label} avant le {date}, et rien ne part tout seul. Remboursez ce montant, ou rendez-le autrement.",
       "owedDisputed": "{amount} sont à rendre pour {label}. Le paiement est en litige : ne rendez pas la somme autrement. Répondez au litige : s’il est gagné, Adminium envoie l’argent tout seul. Ou acceptez-le chez {provider} : la banque rend alors l’argent, et plus rien n’est dû.",
@@ -286,6 +289,8 @@
     "refusal": {
       "inApp": "Remboursez ce paiement dans son application, où ses remboursements sont tenus.",
       "owedGiven": "Ce remboursement a déjà été fait ou est en cours. Plus rien n’est dû.",
+      "overLimit": "{paid} ont été payés en ligne, et {gone} ont déjà été rendus, à la main ou autrement. Au plus {fits} peuvent encore être rendus. Rien n’a été envoyé.",
+      "overLimitNone": "{paid} ont été payés en ligne, et {gone} ont déjà été rendus, à la main ou autrement. Rien de plus ne peut être rendu. Rien n’a été envoyé.",
       "changed": "Un autre remboursement de ce paiement a été fait entre-temps. Vérifiez ce qui reste avant de rembourser davantage."
     },
     "given": "Déjà remboursé : {amount} le {day}"

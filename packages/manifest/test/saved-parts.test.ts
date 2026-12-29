@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { appReleaseWireSchema, installFloorWords, validateManifest, WORD_FLOORS } from '../src/index.js';
+import { refundedTwiceWarnings } from '../src/saved-parts.js';
 
 type Doc = Record<string, unknown>;
 
@@ -222,6 +223,15 @@ describe('reports, invoice layouts, scheduled reports and payments', () => {
       expect(check(doc({ roles: ['clerk'] }, open(['POST']))).join('\n')).toContain(said);
       expect(check(doc({ roles: ['clerk'] }, open(['GET']))).join('\n')).not.toContain(said);
       expect(check(doc(undefined, open(['POST']))).join('\n')).not.toContain(said);
+    });
+
+    it('refunds kept as rows are told apart from what went back elsewhere: the whole sum beside them is advised against', () => {
+      const payable = (model: 'rows' | 'column', column: string) => ({
+        payments: { payables: [{ table: 'orders', payments: { kind: 'table', table: 'order_payments', [column]: 'refunded' }, refunds: model === 'rows' ? { model, table: 'order_refunds' } : { model } }] },
+      });
+      const told = (model: 'rows' | 'column', column: string) => refundedTwiceWarnings(payable(model, column) as never);
+      expect(told('rows', 'refunded')).toEqual([{ path: ['payments', 'payables', 0, 'payments', 'refunded'], message: expect.stringContaining('takes each refund off twice') }]);
+      expect([told('rows', 'refundedElsewhere'), told('column', 'refunded'), refundedTwiceWarnings({})]).toEqual([[], [], []]);
     });
 
     it('an app that says nothing is told which roles could, beside those that have to do with money', () => {

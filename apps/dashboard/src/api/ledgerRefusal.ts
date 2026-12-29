@@ -192,6 +192,12 @@ export function inReadersWords(error: unknown): unknown {
     const words = adjustRefusalText(told.reason, told) ?? t('errors:ADJUST_REFUSED', 'This could not be applied to the price.');
     return new ApiError(error.status, error.code, words, error.requestId, error.details);
   }
+  if (error instanceof ApiError && error.code === 'BALANCE_EXCEEDED') {
+    // What is left is told only to whoever may read the row that keeps it.
+    const { balance } = (error.details ?? {}) as { balance?: unknown };
+    const words = typeof balance === 'number' ? t('errors:BALANCE_EXCEEDED_LEFT', 'That is more than the balance. At most {balance, number} is left.', { balance }) : t('errors:BALANCE_EXCEEDED', 'That is more than the balance.');
+    return new ApiError(error.status, error.code, words, error.requestId, error.details);
+  }
   if (!(error instanceof ApiError) || error.code !== 'POSTING_REFUSED') return error;
   const details = (error.details ?? {}) as { reason?: unknown; waiting?: unknown; name?: unknown; cause?: unknown };
   const said = ledgerRefusalText(details.reason, details) ?? t('errors:POSTING_REFUSED', 'This could not be saved: the add-on that keeps its records refused it.');

@@ -36,6 +36,8 @@
   "LLM_LABEL_COLLISION": "Dva návrhy sdílejí stejný název; oba by se zobrazily pod stejným nadpisem.",
   "LLM_RUN_MISMATCH": "Tato odpověď vypadá, že byla vygenerována z jiného promptu.",
   "POSTING_REFUSED": "Toto se nepodařilo uložit: doplněk, který o tom vede záznamy, to odmítl.",
+  "BALANCE_EXCEEDED": "To je víc, než kolik zbývá.",
+  "BALANCE_EXCEEDED_LEFT": "To je víc, než kolik zbývá. Zbývá nejvýše {balance, number}.",
   "POSTING_REASON": {
     "out-of-stock": "Tohoto už není dost.",
     "expired": "Platnost vypršela.",

@@ -42,13 +42,14 @@
  * visible as checked, never deleted. `payments.view` sees everything and may
  * export it, and acts on nothing.
  */
-import { REFUND_SOURCES, paymentAttemptsRepo, refundsRepo, usersRepo, type AttemptState, type MetaDb, type PaymentAttempt, type RefundRow, type RefundRowState } from '@adminium/meta';
+import { REFUND_SOURCES, amountLeft, paymentAttemptsRepo, refundsRepo, sumAmounts, usersRepo, type AttemptState, type MetaDb, type PaymentAttempt, type RefundRow, type RefundRowState } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { audited } from '../../audit/coverage.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
+import { exactAmount } from '../../payments/payables.js';
 import { refundableOf, refundRefusalOf } from '../../payments/refunds.js';
 import { onlyByHand, owedLeft, REFUND_OWED } from '../../payments/still-owed.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
@@ -167,6 +168,8 @@ const rowView = z.object({
       look: z.boolean().optional(),
       /** A refund owed: how much of it was not paid online, so a person gives it back by hand. */
       byHand: z.string().optional(),
+      /** The app's own limit kept the refund from being sent: what was paid online, what of it went back already, and what can still go back. */
+      limit: z.object({ paid: z.string(), gone: z.string(), fits: z.string() }).optional(),
     })
     .nullable(),
   check: z.object({ at: z.number(), by: z.string().nullable(), byName: z.string().nullable(), note: z.string().nullable() }).nullable(),
@@ -184,10 +187,20 @@ const PAGE = 50;
 /** Whether the mark a payment had was cleared by what was done since (`flagRecorded`), and no person checked it: nothing is left to say. */
 const markCleared = (attempt: PaymentAttempt): boolean => attempt.problem === null && attempt.flaggedAt !== null && attempt.check !== null && attempt.check.by === null && attempt.check.note === null;
 
+/** The figures of the app's limit as they stand now: what was refunded since the mark was set went back too. */
+function limitNow(limit: NonNullable<NonNullable<PaymentAttempt['problem']>['limit']>, owed: string | undefined, left: string | null | undefined): { paid: string; gone: string; fits: string } {
+  const since = owed === undefined || left === null || left === undefined ? '0' : (amountLeft(owed, left) ?? '0');
+  // In the decimals the payment was taken in, as every other figure here.
+  const scale = limit.paid.split('.')[1]?.length ?? 0;
+  const said = (sum: string) => exactAmount(sum, scale) ?? sum;
+  return { paid: limit.paid, gone: said(sumAmounts([limit.gone, since])), fits: said(amountLeft(limit.fits, since) ?? '0') };
+}
+
 /** What a payment marked "Refund owed" says of it. `left`: what refunds made since, or on their way, leave of its sum. */
 const owedView = (problem: NonNullable<PaymentAttempt['problem']>, left: string | null | undefined) => ({
   ...(problem.amount === undefined || onlyByHand(problem) || left === null ? {} : { owed: left ?? problem.amount }),
   ...(problem.byHand === undefined ? {} : { byHand: problem.byHand }),
+  ...(problem.limit === undefined ? {} : { limit: limitNow(problem.limit, problem.amount, left) }),
   ...(problem.reason === undefined ? {} : { said: problem.reason }),
   ...(problem.due === undefined ? {} : { due: problem.due }),
   ...(problem.waits === undefined ? {} : { waits: problem.waits }),

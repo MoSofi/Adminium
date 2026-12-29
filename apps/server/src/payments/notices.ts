@@ -27,6 +27,7 @@
  *   - `payments.card-testing` declines from many addresses paused the payments apps start;
  *   - `payments.auto-refund`  a free cancellation's money went back by itself (`refundOn`).
  */
+import { compareAmounts } from '@adminium/add-on-contracts';
 import { paymentSettingsRepo, permissionsRepo, rolesRepo, usersRepo, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
@@ -121,6 +122,19 @@ export function owedWords(attempt: OwedOf, amount: string, locale: string, said:
   if (attempt.mode !== 'live') return testOwedWords(attempt.payableLabel, sum, said);
   if (attempt.problem?.look === true) return { title: OWED_TITLE, body: { key: 'look.refundLook', fallback: '{label} was cancelled, and has changed since or is gone. {amount} of it was paid online, and nothing was sent back. Look whether it is still owed: refund it, or mark it as checked.' }, values: { amount: sum, label: attempt.payableLabel }, said };
   const due = attempt.problem?.due;
+  const limit = attempt.problem?.limit;
+  // Kept back by the app's own limit: a part went back another way, so to refund it again would pay twice.
+  if (limit !== undefined) {
+    const money = (one: string) => noticeMoney(one, attempt.takenCurrency ?? attempt.currency, locale);
+    return {
+      title: { key: 'look.refundLimitTitle', fallback: 'A refund was not sent' },
+      body:
+        compareAmounts(limit.fits, '0') === 1
+          ? { key: 'look.refundLimit', fallback: 'The refund of {amount} for {label} was not sent. {paid} was paid online, and {gone} of it went back already, by hand or another way. At most {fits} can still go back. Refund that, or mark it as checked.' }
+          : { key: 'look.refundLimitNone', fallback: 'The refund of {amount} for {label} was not sent. {paid} was paid online, and {gone} of it went back already, by hand or another way. Nothing more can go back. Look whether the customer has the money, and mark it as checked.' },
+      values: { amount: sum, label: attempt.payableLabel, paid: money(limit.paid), gone: money(limit.gone), fits: money(limit.fits) },
+    };
+  }
   return {
     title: OWED_TITLE,
     body:

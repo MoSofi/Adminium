@@ -97,7 +97,8 @@ async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRo
     target: found.target,
     pk,
     values: { [rows.providerRef]: providerRef, [rows.state]: state },
-    context: { origin: 'payment', hops: 0, actor, request: null },
+    // Where a refund stands is what happened to it: no lock or limit of the app keeps it from being said.
+    context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed: [] } },
     skipIfNone: true,
     announce: async (outcome) => {
       if (outcome.count === 0 || outcome.after === null || outcome.after === undefined) return;

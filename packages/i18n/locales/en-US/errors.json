@@ -36,6 +36,8 @@
   "LLM_LABEL_COLLISION": "Two suggestions share a name; both would appear under the same title.",
   "LLM_RUN_MISMATCH": "This response looks like it was generated from a different prompt.",
   "POSTING_REFUSED": "This could not be saved: the add-on that keeps its records refused it.",
+  "BALANCE_EXCEEDED": "That is more than the balance.",
+  "BALANCE_EXCEEDED_LEFT": "That is more than the balance. At most {balance, number} is left.",
   "POSTING_REASON": {
     "out-of-stock": "There is not enough of this left.",
     "expired": "This has expired.",

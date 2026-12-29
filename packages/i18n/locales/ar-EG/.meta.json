@@ -28867,6 +28867,14 @@
     "status": "mt",
     "srcHash": "2ece85d745f0"
   },
+  "errors.BALANCE_EXCEEDED": {
+    "status": "mt",
+    "srcHash": "aa0a6ff5d5cb"
+  },
+  "errors.BALANCE_EXCEEDED_LEFT": {
+    "status": "mt",
+    "srcHash": "b2ef05f39722"
+  },
   "errors.BINLOG_STATEMENT": {
     "status": "mt",
     "srcHash": "c56924d31dab"
@@ -32011,6 +32019,18 @@
     "status": "mt",
     "srcHash": "01b29cbf1bb4"
   },
+  "payments.notice.look.refundLimit": {
+    "status": "mt",
+    "srcHash": "a67dc499e282"
+  },
+  "payments.notice.look.refundLimitNone": {
+    "status": "mt",
+    "srcHash": "258d36b43bf5"
+  },
+  "payments.notice.look.refundLimitTitle": {
+    "status": "mt",
+    "srcHash": "a4e703e9e2a9"
+  },
   "payments.notice.look.refundLook": {
     "status": "mt",
     "srcHash": "61462149b229"
@@ -32762,6 +32782,14 @@
   "payments.refund.refusal.inApp": {
     "status": "mt",
     "srcHash": "3f25ccc4a05b"
+  },
+  "payments.refund.refusal.overLimit": {
+    "status": "mt",
+    "srcHash": "062ec0c5fd43"
+  },
+  "payments.refund.refusal.overLimitNone": {
+    "status": "mt",
+    "srcHash": "0f33542daba9"
   },
   "payments.refund.refusal.owedGiven": {
     "status": "mt",
@@ -48635,6 +48663,10 @@
     "status": "mt",
     "srcHash": "d82e6d625a18"
   },
+  "studio.payments.activity.flag.refundOverLimit": {
+    "status": "mt",
+    "srcHash": "dae1dded1e1b"
+  },
   "studio.payments.activity.flag.refundOwed": {
     "status": "mt",
     "srcHash": "2a825ea742ed"
@@ -48642,6 +48674,14 @@
   "studio.payments.activity.flag.refundOwedByHand": {
     "status": "mt",
     "srcHash": "6863b9cf2c8c"
+  },
+  "studio.payments.activity.flag.refundOwedLimit": {
+    "status": "mt",
+    "srcHash": "ceba9eaf1c04"
+  },
+  "studio.payments.activity.flag.refundOwedLimitNone": {
+    "status": "mt",
+    "srcHash": "6b316f05f59f"
   },
   "studio.payments.activity.flag.refundOwedLook": {
     "status": "mt",

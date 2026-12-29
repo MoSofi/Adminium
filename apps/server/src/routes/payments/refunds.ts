@@ -223,7 +223,7 @@ export function paymentRefundRoutes(deps: RefundDeps): FastifyPluginAsyncZod {
         const answer = await requestRefund(deps, { attemptId: body.attemptId, amount: body.amount, reason: body.reason, note: body.note === '' ? null : body.note, key: body.key, requestedBy: by, seen: { left: body.seen, owed: body.owed } });
         if (!answer.ok) {
           if (['KEY_REUSED', 'BUSY', 'CHANGED', 'OWED_GIVEN'].includes(answer.refusal.code)) throw new ConflictError(answer.refusal.message, 'CONFLICT', { reason: answer.refusal.code });
-          throw new ValidationFailedError(answer.refusal.message, { reason: answer.refusal.code, ...(answer.refusal.code === 'MORE_THAN_REFUNDABLE' || answer.refusal.code === 'AMOUNT' ? { field: 'amount' } : {}) });
+          throw new ValidationFailedError(answer.refusal.message, { reason: answer.refusal.code, ...(['MORE_THAN_REFUNDABLE', 'AMOUNT', 'OVER_LIMIT'].includes(answer.refusal.code) ? { field: 'amount' } : {}), ...(answer.refusal.limit === undefined ? {} : { limit: answer.refusal.limit }) });
         }
         if (answer.fresh) {
           await app.rbac.audit(request, {

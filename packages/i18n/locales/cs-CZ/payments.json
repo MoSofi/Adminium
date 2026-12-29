@@ -135,6 +135,9 @@
       "refundOwedTest": "Vrácení {amount} za {label} se neprovedlo. Jde o testovací platbu: žádné peníze vracet není třeba.",
       "refundedThere": "Vráceno v ovládacím panelu {provider}: {amount} u {label}. Zaznamenáno.",
       "refundOwedByHand": "Za {label} je třeba vrátit {amount}. Částka nebyla zaplacena online: vraťte ji sami.",
+      "refundLimitTitle": "Vrácení peněz nebylo odesláno",
+      "refundLimit": "Vrácení {amount} za {label} nebylo odesláno. Online bylo zaplaceno {paid} a {gone} z toho se už vrátilo, ručně nebo jinak. Vrátit lze ještě nejvýše {fits}. Vraťte tuto částku, nebo to označte jako zkontrolované.",
+      "refundLimitNone": "Vrácení {amount} za {label} nebylo odesláno. Online bylo zaplaceno {paid} a {gone} z toho se už vrátilo, ručně nebo jinak. Víc už vrátit nelze. Podívejte se, zda zákazník peníze má, a označte to jako zkontrolované.",
       "refundLook": "{label} bylo zrušeno a od té doby změněno nebo smazáno. {amount} bylo zaplaceno online a nic se nevrátilo. Ověřte, zda se částka ještě dluží: vraťte ji, nebo platbu označte jako zkontrolovanou.",
       "refundOwedBy": "Za {label} je třeba vrátit {amount} do {date} a nic se neodešle samo. Vraťte peníze, nebo je zaplaťte jinak.",
       "owedDisputed": "Za {label} je třeba vrátit {amount}. Platba je předmětem sporu: neplaťte peníze jinak. Odpovězte na spor: pokud ho vyhrajete, Adminium peníze odešle samo. Nebo ho u služby {provider} přijměte: pak peníze vrátí banka a nic dalšího nedlužíte.",
@@ -286,6 +289,8 @@
     "refusal": {
       "inApp": "Tuto platbu vraťte v její aplikaci, kde se vedou její refundace.",
       "owedGiven": "Tato částka už byla vrácena, nebo je na cestě. Nic dalšího se nedluží.",
+      "overLimit": "Online bylo zaplaceno {paid} a {gone} z toho se už vrátilo, ručně nebo jinak. Vrátit lze ještě nejvýše {fits}. Nic nebylo odesláno.",
+      "overLimitNone": "Online bylo zaplaceno {paid} a {gone} z toho se už vrátilo, ručně nebo jinak. Víc už vrátit nelze. Nic nebylo odesláno.",
       "changed": "Mezitím byla z této platby vrácena jiná částka. Než vrátíte víc, podívejte se, kolik zbývá."
     },
     "given": "Již vráceno: {amount}, {day}"

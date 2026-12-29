@@ -534,6 +534,25 @@ export function recordByWarnings(m: { payments?: SavedPayments | undefined; role
   return out;
 }
 
+/**
+ * Advice: a payable whose refunds are rows of the app's own, and whose payments
+ * table maps `refunded`. Adminium writes the whole sum that went back there,
+ * the app's own refund rows included, so an app that adds the two up takes
+ * each refund off twice. `refundedElsewhere` takes only what no row says.
+ */
+export function refundedTwiceWarnings(m: { payments?: SavedPayments | undefined }): ReferenceIssue[] {
+  return (m.payments?.payables ?? []).flatMap((entry, p) =>
+    entry.refunds?.model === 'rows' && entry.payments.kind === 'table' && entry.payments.refunded !== undefined
+      ? [
+          {
+            path: ['payments', 'payables', p, 'payments', 'refunded'],
+            message: `the refunds of "${entry.table}" are rows of "${entry.refunds.table}", and "refunded" takes the whole sum that went back, those rows included: a figure that adds both takes each refund off twice. Map "refundedElsewhere" in its place, which takes only what no refund row says`,
+          },
+        ]
+      : [],
+  );
+}
+
 /** Two entries of a block that share a key. */
 function twiceIssues(block: string, entries: readonly { key: string }[]): ReferenceIssue[] {
   const seen = new Set<string>();

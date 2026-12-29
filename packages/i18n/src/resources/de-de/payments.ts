@@ -145,6 +145,9 @@ export default {
       "refundOwedTest": "Die Erstattung von {amount} für {label} wurde nicht ausgeführt. Es ist eine Testzahlung: Es ist kein Geld zurückzuzahlen.",
       "refundedThere": "Im Dashboard von {provider} erstattet: {amount} für {label}. Erfasst.",
       "refundOwedByHand": "{amount} für {label} sind zurückzuzahlen. Der Betrag wurde nicht online bezahlt: Geben Sie ihn selbst zurück.",
+      "refundLimitTitle": "Eine Erstattung wurde nicht gesendet",
+      "refundLimit": "Die Erstattung von {amount} für {label} wurde nicht gesendet. {paid} wurden online bezahlt, und {gone} davon gingen schon zurück, von Hand oder auf anderem Weg. Höchstens {fits} können noch zurückgehen. Erstatten Sie diesen Betrag, oder markieren Sie es als geprüft.",
+      "refundLimitNone": "Die Erstattung von {amount} für {label} wurde nicht gesendet. {paid} wurden online bezahlt, und {gone} davon gingen schon zurück, von Hand oder auf anderem Weg. Mehr kann nicht zurückgehen. Prüfen Sie, ob der Kunde das Geld hat, und markieren Sie es als geprüft.",
       "refundLook": "{label} wurde storniert und seitdem geändert oder gelöscht. {amount} davon wurden online bezahlt, und nichts ging zurück. Prüfen Sie, ob das Geld noch zu erstatten ist: Erstatten Sie es, oder markieren Sie die Zahlung als geprüft.",
       "refundOwedBy": "{amount} für {label} sind bis {date} zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
       "owedDisputed": "{amount} für {label} sind zurückzuzahlen. Die Zahlung ist strittig: Zahlen Sie den Betrag nicht auf anderem Weg zurück. Beantworten Sie die Rückbuchung: Wird sie gewonnen, sendet Adminium das Geld von selbst. Oder nehmen Sie sie bei {provider} an: Dann gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
@@ -296,6 +299,8 @@ export default {
     "refusal": {
       "inApp": "Erstatten Sie diese Zahlung in ihrer App, wo ihre Erstattungen geführt werden.",
       "owedGiven": "Diese Erstattung wurde schon gegeben oder ist unterwegs. Es ist nichts mehr offen.",
+      "overLimit": "{paid} wurden online bezahlt, und {gone} davon gingen schon zurück, von Hand oder auf anderem Weg. Höchstens {fits} können noch zurückgehen. Es wurde nichts gesendet.",
+      "overLimitNone": "{paid} wurden online bezahlt, und {gone} davon gingen schon zurück, von Hand oder auf anderem Weg. Mehr kann nicht zurückgehen. Es wurde nichts gesendet.",
       "changed": "Inzwischen wurde schon etwas von dieser Zahlung erstattet. Prüfen Sie, was übrig ist, bevor Sie mehr erstatten."
     },
     "given": "Bereits erstattet: {amount} am {day}"

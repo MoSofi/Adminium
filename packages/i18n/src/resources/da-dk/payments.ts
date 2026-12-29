@@ -145,6 +145,9 @@ export default {
       "refundOwedTest": "Refusionen af {amount} for {label} blev ikke gennemført. Det er en testbetaling: Der skal ikke betales penge tilbage.",
       "refundedThere": "Refunderet i {provider}-dashboardet: {amount} på {label}. Registreret.",
       "refundOwedByHand": "{amount} skal betales tilbage for {label}. Beløbet blev ikke betalt online: giv det tilbage selv.",
+      "refundLimitTitle": "En refundering blev ikke sendt",
+      "refundLimit": "Refunderingen af {amount} for {label} blev ikke sendt. {paid} blev betalt online, og {gone} af det er allerede givet tilbage, i hånden eller på en anden måde. Højst {fits} kan stadig gives tilbage. Refundér det beløb, eller markér det som tjekket.",
+      "refundLimitNone": "Refunderingen af {amount} for {label} blev ikke sendt. {paid} blev betalt online, og {gone} af det er allerede givet tilbage, i hånden eller på en anden måde. Mere kan ikke gives tilbage. Se efter, om kunden har pengene, og markér det som tjekket.",
       "refundLook": "{label} blev annulleret og er siden ændret eller slettet. {amount} var betalt online, og intet er sendt tilbage. Se, om beløbet stadig skyldes: refundér det, eller markér betalingen som tjekket.",
       "refundOwedBy": "{amount} skal betales tilbage for {label} senest {date}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
       "owedDisputed": "{amount} skal betales tilbage for {label}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
@@ -296,6 +299,8 @@ export default {
     "refusal": {
       "inApp": "Refundér denne betaling i dens app, hvor dens refunderinger føres.",
       "owedGiven": "Denne refundering er allerede givet eller er på vej. Der skyldes ikke mere.",
+      "overLimit": "{paid} blev betalt online, og {gone} af det er allerede givet tilbage, i hånden eller på en anden måde. Højst {fits} kan stadig gives tilbage. Intet blev sendt.",
+      "overLimitNone": "{paid} blev betalt online, og {gone} af det er allerede givet tilbage, i hånden eller på en anden måde. Mere kan ikke gives tilbage. Intet blev sendt.",
       "changed": "Der er i mellemtiden lavet en anden refundering af denne betaling. Se, hvad der er tilbage, før du refunderer mere."
     },
     "given": "Allerede refunderet: {amount} den {day}"

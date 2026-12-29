@@ -7,6 +7,17 @@
 import { t } from '../i18n/t.js';
 import { serviceName } from './serviceName.js';
 
+/** The figures of a refund the app's own limit kept from being sent, written as money; null for another refusal. */
+export function limitWords(details: unknown, money: (amount: string) => string): string | null {
+  const { limit } = (typeof details === 'object' && details !== null ? details : {}) as { limit?: { paid?: unknown; gone?: unknown; fits?: unknown } };
+  const { paid, gone, fits } = limit ?? {};
+  if (typeof paid !== 'string' || typeof gone !== 'string' || typeof fits !== 'string') return null;
+  const said = { paid: money(paid), gone: money(gone) };
+  return Number(fits) > 0
+    ? t('payments:refund.refusal.overLimit', '{paid} was paid online, and {gone} of it went back already, by hand or another way. At most {fits} can still go back. Nothing was sent.', { ...said, fits: money(fits) })
+    : t('payments:refund.refusal.overLimitNone', '{paid} was paid online, and {gone} of it went back already, by hand or another way. Nothing more can go back. Nothing was sent.', said);
+}
+
 export function refusalWords(code: string, provider: string | null, fallback: string): string {
   switch (code) {
     case 'BY_HAND':

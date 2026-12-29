@@ -241,6 +241,8 @@ describe('why an action was refused', () => {
     expect(recordRefusal(refusal('ROW_CHANGED', { column: 'status' }))).toBe('This record changed while you were looking at it. Look again.');
     expect(recordRefusal(refusal('RECORD_LOCKED', { column: 'note' }))).toBe('This record is locked, so this cannot be changed.');
     expect(recordRefusal(refusal('COLUMN_FORBIDDEN', { column: 'status' }, 403))).toBe('Your role may not change this.');
+    expect(recordRefusal(refusal('BALANCE_EXCEEDED', { column: 'may_give', balance: 20.5 }))).toBe('That is more than the balance. At most 20.5 is left.');
+    expect(recordRefusal(refusal('BALANCE_EXCEEDED', { column: 'may_give' }))).toBe('That is more than the balance.');
     expect(recordRefusal(refusal('NOT_FOUND', {}, 404))).toBe('This record, or this action, is no longer there.');
     expect(recordRefusal(refusal('SOMETHING_NEW', {}))).toBe('The server said so.');
     expect(recordRefusal(new Error('offline'))).toBe('offline');

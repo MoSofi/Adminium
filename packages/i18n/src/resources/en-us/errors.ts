@@ -46,6 +46,8 @@ export default {
   "LLM_LABEL_COLLISION": "Two suggestions share a name; both would appear under the same title.",
   "LLM_RUN_MISMATCH": "This response looks like it was generated from a different prompt.",
   "POSTING_REFUSED": "This could not be saved: the add-on that keeps its records refused it.",
+  "BALANCE_EXCEEDED": "That is more than the balance.",
+  "BALANCE_EXCEEDED_LEFT": "That is more than the balance. At most {balance, number} is left.",
   "ADJUST_REFUSED": "This could not be applied to the price.",
   "CHECK_REFUSED": "This design cannot be ordered as it is.",
   "VIDEO_HOURS_USED_UP": "This school has used its video hours for this month. Add hours on the Billing page, or wait for the new month.",

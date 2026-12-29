@@ -98,6 +98,18 @@ export interface DeskAct {
   by: string | null;
 }
 
+/** A capped balance that the record of money already moved leaves below zero: the row, and the balance of it. */
+export interface BalancePassed {
+  table: string;
+  key: unknown;
+  column: string;
+  /** What the balance held before the write (null: not known) and after it. */
+  was: number | null;
+  now: number;
+  /** Whether the cap would have refused a write of anybody else: it was not that far below zero already. */
+  refuses: boolean;
+}
+
 export interface WriteContext {
   origin: WriteOrigin;
   /**
@@ -124,6 +136,12 @@ export interface WriteContext {
    * nothing.
    */
   stamps?: 'left-out' | undefined;
+  /**
+   * This write records money the payment service has moved already (`payments/refunds.ts`), and nothing else. What was
+   * done is not refused: no lock (the row's, its parent's, a linking row's) and no rule of the app on a value keeps its
+   * columns, and a capped balance it leaves below zero is told in `passed`, for the caller to put before a person. Only a `payment` write is heard. Never set from anything a writer sent.
+   */
+  moneyMoved?: { passed: BalancePassed[] } | undefined;
   /** The leave door's act (`origin: 'leave'`). */
   leave?: LeaveAct | undefined;
   /**

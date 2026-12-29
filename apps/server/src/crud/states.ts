@@ -122,6 +122,8 @@ export interface StateGuard {
    * parent's, nor a linking row's.
    */
   renewing?: readonly string[] | undefined;
+  /** The write records money already moved, and nothing else (`WriteContext.moneyMoved`): judged by no lock, its own or its parent's. */
+  moneyMoved?: boolean | undefined;
   /** The write's clock: a condition on the time is judged at its locked instant (`write-clock.ts`). */
   clock?: WriteClock | undefined;
   /** A quote (a dry run of a change or a create): judged on rows read as they are, holding none it does not write. */
@@ -575,6 +577,8 @@ async function judgeParents(
       out.push({ parent, key, state: found.state });
       // A parent the same history brought in takes its own past children.
       if (guard.history && guard.created?.has(rowKey(parent.table, key)) === true) continue;
+      // Money already given back is written down under whatever its parent has become.
+      if (guard.moneyMoved === true) continue;
       // The state either refusal repeats is the parent's: told to whoever reads that row.
       const theirs = [{ table: parent.table, row: { column: parent.key, value: key } }];
       if (parent.lock === true && found.locked && !released(parent, found.state, sides, changed)) {
@@ -1219,7 +1223,8 @@ export async function guardedUpdate(
         if (changed.length === 0) continue;
         // A row's own link made again by a server action, and nothing else: no lock keeps that code.
         const renewal = guard?.renewing !== undefined && changed.every((column) => guard.renewing!.includes(column));
-        if (renewal) continue;
+        // What a refund already gave back is written down whatever state the row is in.
+        if (renewal || guard?.moneyMoved === true) continue;
         if (tied) refuseUnresolvedLink(table, values, changed);
         if (tied && states !== undefined) await judgeOwnUpdate(tx, hold, table, states, stored, values, changed, guard, judging);
         if (tied && guard.booked !== true) refuseBookedChange(table, stored, { ...stored, ...values }, changed);
