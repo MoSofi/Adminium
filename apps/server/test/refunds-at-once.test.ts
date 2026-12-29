@@ -6,12 +6,12 @@
  * refunded total, not the order's status, not the stamp on the app's own
  * refund row. The first server's write is held back here at the very moment.
  */
-import { paymentAttemptsRepo, refundsRepo, type PaymentAttempt } from '@adminium/meta';
+import { auditRepo, paymentAttemptsRepo, refundsRepo, type PaymentAttempt, type RefundRowState } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createWriteService, type RecordWriteService, type WriteContext } from '../src/crud/write-service.js';
 import { writeStores } from '../src/crud/write-stores.js';
-import { askAppRefund, pickUpAppRefunds } from '../src/payments/app-refunds.js';
+import { askAppRefund, pickUpAppRefunds, registerAppRefundHandler } from '../src/payments/app-refunds.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { pickUpRefunds, refundEvent, type RefundDeps } from '../src/payments/refunds.js';
 import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
@@ -206,6 +206,71 @@ describe.each(CASES)('refunds of one payment at once — %s, %s', (dialect, kind
     }
   });
 
+  /** The look at refund rows left behind, and its jobs, as a server runs them; the rows it asked for. `then`: between the look and the jobs. */
+  const putRight = async (over: Partial<RefundDeps> = {}, size = 100, then: () => Promise<unknown> = async () => undefined): Promise<string[]> => {
+    const asked: { payload: { rowKey: string } }[] = [];
+    let run: (payload: unknown) => Promise<unknown> = async () => undefined;
+    registerAppRefundHandler({ registerJobHandler: (_kind: string, _schema: unknown, does: never) => void (run = does) } as never, { ...deps, ...over });
+    await pickUpAppRefunds({ ...deps, ...over, enqueue: async (input) => void asked.push(input as never) }, size);
+    await then();
+    for (const one of asked) await run(one.payload);
+    return asked.map((one) => one.payload.rowKey).sort((a, b) => Number(a) - Number(b));
+  };
+  const rowOf = async (key: number) => (await h.rows(`select method, refund_state from ${h.real('order_refunds')} where id = ${String(key)}`))[0]!;
+  /** A row that still says "pending" though its refund ended a while ago. */
+  const leftAt = async (attempt: PaymentAttempt, order: number, key: number, state: RefundRowState, ago: number, row: { method?: string; amount?: string } = {}): Promise<void> => {
+    await h.rows(`insert into ${h.real('order_refunds')} (id, payment_id, amount, method, provider_ref, refund_state) values (${String(key)}, ${String(order)}, ${row.amount ?? '1.00'}, '${row.method ?? 'online'}', 're_left_${String(key)}', 'pending')`);
+    await refundsRepo(h.meta).create({ attemptId: attempt.id, paymentId: null, provider: 'fakepay', mode: 'live', paymentRef: attempt.paymentRef!, amount: '1.00', currency: 'EUR', reason: 'other', note: null, idempotencyKey: `left-${dialect}-${String(key)}`.padEnd(20, 'x'), source: 'app', requestedBy: null, state, providerRefundId: `re_left_${String(key)}`, appRow: { connectionId: h.connectionId, table: w.targetOf('order_refunds').table.id, rowKey: String(key) } }, Date.now() - ago);
+  };
+
+  it.skipIf(!available || kind !== 'rows')('a row left behind that a person has changed since stays as they left it', async () => {
+    const { order, attempt } = await paid();
+    const said = (key: number, actorKind: 'user' | 'system', action: string, ago: number) => auditRepo(h.meta).append({ actorKind, actorId: null, actorLabel: 'Cara', category: 'data', action, connectionId: h.connectionId, entity: { connectionId: h.connectionId, table: w.targetOf('order_refunds').table.id, pk: { id: key }, label: String(key) }, changes: null }, Date.now() - ago);
+    // Given by hand since the online refund failed; another sum; and one with a word changed on it.
+    await leftAt(attempt, order, 5001, 'failed', 60_000, { method: 'cash' });
+    await leftAt(attempt, order, 5002, 'succeeded', 60_000, { amount: '2.00' });
+    await leftAt(attempt, order, 5003, 'succeeded', 60_000);
+    await said(5003, 'user', 'record.update', 30_000);
+    // Made by a person, written to by Adminium, changed before its money was asked for: that is no change since.
+    await leftAt(attempt, order, 5004, 'failed', 60_000);
+    await said(5004, 'user', 'record.create', 59_000);
+    await said(5004, 'system', 'record.update', 30_000);
+    await said(5004, 'user', 'record.update', 90_000);
+    expect(await putRight()).toEqual(['5004']);
+    expect([await rowOf(5001), await rowOf(5002), await rowOf(5003), await rowOf(5004)]).toEqual([
+      { method: 'cash', refund_state: 'pending' },
+      { method: 'online', refund_state: 'pending' },
+      { method: 'online', refund_state: 'pending' },
+      { method: 'online', refund_state: 'not-sent' },
+    ]);
+    // Changed between the look and its job.
+    await leftAt(attempt, order, 5005, 'failed', 60_000);
+    await leftAt(attempt, order, 5006, 'failed', 60_000);
+    expect(await putRight({}, 100, async () => { await h.rows(`update ${h.real('order_refunds')} set method = 'cash' where id = 5005`); await said(5006, 'user', 'record.update', 0); })).toEqual(['5005', '5006']);
+    expect([await rowOf(5005), await rowOf(5006)]).toEqual([{ method: 'cash', refund_state: 'pending' }, { method: 'online', refund_state: 'pending' }]);
+    await h.rows(`delete from ${h.real('order_refunds')} where id > 5000`);
+  });
+
+  it.skipIf(!available || kind !== 'rows')('500 rows left behind long ago are put right without a word to anybody; one of today is told as any other', async () => {
+    const { order, attempt } = await paid();
+    const many = Array.from({ length: 500 }, (_, i) => 6000 + i);
+    for (const key of many) await leftAt(attempt, order, key, key % 5 === 0 ? 'failed' : 'succeeded', (25 + (key % 700)) * 60 * 60_000);
+    await leftAt(attempt, order, 7000, 'succeeded', 23 * 60 * 60_000);
+    // What hears a change of a row: the app's emails, and the rules.
+    const heardBy: Record<string, string[]> = { outbox: [], automations: [] };
+    const hears = (who: string) => ({ onRecordEvent: async (event: { entity: { pk: Record<string, unknown> }; after: Record<string, unknown> }) => void heardBy[who]!.push(`${String(event.entity.pk['id'])} ${String(event.after['refund_state'])}`) });
+    const app = { hasDecorator: (name: string) => name in heardBy, outbox: hears('outbox'), automations: hears('automations'), log: { warn: () => undefined } } as never;
+    expect(await putRight({ app })).toEqual([...many, 7000].map(String));
+    const states = await h.rows(`select refund_state, count(*) as n from ${h.real('order_refunds')} where id >= 6000 group by refund_state order by refund_state`);
+    expect(states.map((row) => [row['refund_state'], Number(row['n'])])).toEqual([['done', 401], ['not-sent', 100]]);
+    expect(heardBy).toEqual({ outbox: ['7000 done'], automations: ['7000 done'] });
+    // The log has every one of them.
+    const log = await auditRepo(h.meta).imagesOf(h.connectionId, w.targetOf('order_refunds').table.id, [...many, 7000].map(String));
+    expect(new Set(log.map((one) => one.entityId)).size).toBe(501);
+    expect(await putRight({ app })).toEqual([]);
+    await h.rows(`delete from ${h.real('order_refunds')} where id >= 6000`);
+  }, 120_000);
+
   it.skipIf(!available || kind !== 'rows')('a row left at "asked" or "pending" by an older version is stamped as its refund stands, once', async () => {
     const left: { order: number; ref: string; said: string }[] = [];
     for (const [stuck, after, said] of [['pending', 'succeeded', 'done'], ['asked', 'succeeded', 'done'], ['pending', 'failed', 'not-sent'], ['pending', 'pending', 'pending']] as const) {
@@ -225,17 +290,11 @@ describe.each(CASES)('refunds of one payment at once — %s, %s', (dialect, kind
     const { order: typed } = await paid();
     await w.create('order_refunds', { id: typed, payment_id: typed, amount: '50.00', method: 'cash', refund_state: 'pending' }, engine);
     const sent = Object.keys(at).length;
-    const sweep = async (): Promise<string[]> => {
-      const asked: { payload: { rowKey: string } }[] = [];
-      // Two at a time: the rows that still are on their way keep none of the others from their turn.
-      await pickUpAppRefunds({ ...deps, enqueue: async (input) => void asked.push(input as never) }, 2);
-      for (const one of asked) await askAppRefund(deps, one.payload as never);
-      return asked.map((one) => one.payload.rowKey).sort();
-    };
-    expect(await sweep()).toEqual(left.slice(0, 3).map((one) => String(one.order)).sort());
+    // Two at a time: the rows that still are on their way keep none of the others from their turn.
+    expect(await putRight({}, 2)).toEqual(left.slice(0, 3).map((one) => String(one.order)));
     for (const { order, ref, said } of left) expect((await h.rows(`select refund_state, provider_ref from ${h.real('order_refunds')} where id = ${String(order)}`))[0]).toEqual({ refund_state: said, provider_ref: ref });
     expect((await h.rows(`select refund_state from ${h.real('order_refunds')} where id = ${String(typed)}`))[0]!['refund_state']).toBe('pending');
     // Once, and no money was sent for it.
-    expect([await sweep(), Object.keys(at).length]).toEqual([[], sent]);
+    expect([await putRight({}, 2), Object.keys(at).length]).toEqual([[], sent]);
   });
 });

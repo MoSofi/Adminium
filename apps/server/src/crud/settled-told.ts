@@ -66,6 +66,7 @@ export async function tellSettledMoves(
           after,
           cause: 'settled',
           ...(move.made === true ? { made: true } : {}),
+          ...(context.quiet === true ? { quiet: true } : {}),
         };
         if (move.shown !== true) publishChildWrite(app, { connectionId, table: move.table, action: 'update', pk: move.pk, row: after });
         if (context.origin !== 'undo') await emitRecordEvent(app, event);

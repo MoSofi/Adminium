@@ -143,6 +143,11 @@ export interface WriteContext {
    * write sets off is judged as any move is, and is not made where it is refused: `left` is told by whose rule and why, for the log. Only a `payment` write is heard. Never set from anything a writer sent.
    */
   moneyMoved?: { passed: BalancePassed[]; left?: Set<string> } | undefined;
+  /**
+   * This write puts right what the row should have said long ago: the app's emails and the rules hear nothing of it,
+   * nor of a figure it moves. Set by Adminium alone, never from anything a writer sent.
+   */
+  quiet?: true | undefined;
   /** The leave door's act (`origin: 'leave'`). */
   leave?: LeaveAct | undefined;
   /**

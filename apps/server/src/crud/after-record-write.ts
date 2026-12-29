@@ -106,6 +106,8 @@ export interface RecordWriteEvent {
    * key of its own to be heard once by: each such change is one event.
    */
   cause?: 'forget' | 'undo' | 'settled' | undefined;
+  /** It says now what happened long ago (`WriteContext.quiet`): the app's emails and the rules do not hear it. */
+  quiet?: true | undefined;
   /** With `settled`: the save that moved the figure made the row too, and it was told as a new row. Who hears any change of a row hears no second one. */
   made?: true | undefined;
   /**
@@ -318,7 +320,7 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
     await app.pinRows.onRow({ connectionId: event.connectionId, table: event.table, action: event.action, key: rowKeyOf(event.table, event.entity.pk as Row), before: event.before });
   }
   // An app's emails are queued whether or not any rule exists; the producers never throw.
-  if (app.hasDecorator('outbox')) await app.outbox.onRecordEvent(event);
+  if (event.quiet !== true && app.hasDecorator('outbox')) await app.outbox.onRecordEvent(event);
   // A person's sign-in address changed by the desk: their sessions and links end. Never throws.
   if (app.hasDecorator('publicIdentities')) await app.publicIdentities.onRecordEvent(event);
   // A landing page or a form written, by any door: the pages door reads its kept data again. Never waits, never throws.
@@ -354,7 +356,7 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   if (event.action === 'update' && app.hasDecorator('leavePeople')) await app.leavePeople.onRecordEvent(event);
   // A forms table's row may publish or change a form strangers see: the operator is told what changed. Never waits, never throws.
   app.operatorEvents?.onRecordEvent(event);
-  if (!app.hasDecorator('automations')) return;
+  if (event.quiet === true || !app.hasDecorator('automations')) return;
   await app.automations.onRecordEvent(event);
 }
 

@@ -27,13 +27,14 @@ type Enqueue = (input: { kind: string; payload: Record<string, unknown>; dedupeK
 /**
  * Queues the job for one refund row; once per row while it is queued or runs.
  * `stands`: the state its refund moved to. A job of its own, for the one that
- * runs may have read how it stood before.
+ * runs may have read how it stood before. `left`: the row was left behind
+ * by it, which is put right only as long as no person has changed the row.
  */
-export async function enqueueAppRefund(deps: { enqueue?: Enqueue | undefined }, row: AppRefundRow, stands?: RefundRowState): Promise<void> {
+export async function enqueueAppRefund(deps: { enqueue?: Enqueue | undefined }, row: AppRefundRow, stands?: RefundRowState, left?: true): Promise<void> {
   await deps.enqueue?.({
     kind: PAYMENTS_APP_REFUND_JOB,
-    payload: { connectionId: row.connectionId, table: row.table, rowKey: row.rowKey },
-    dedupeKey: `${PAYMENTS_APP_REFUND_JOB}:${appRefundKeyOf(row)}${stands === undefined ? '' : `:${stands}`}`,
+    payload: { connectionId: row.connectionId, table: row.table, rowKey: row.rowKey, ...(left === true ? { left } : {}) },
+    dedupeKey: `${PAYMENTS_APP_REFUND_JOB}:${appRefundKeyOf(row)}${stands === undefined ? '' : `:${stands}`}${left === true ? ':left' : ''}`,
     maxAttempts: PAYMENTS_APP_REFUND_MAX_ATTEMPTS,
   });
 }

@@ -29,10 +29,13 @@
  * is written and by a sweep every five minutes for a row nothing queued (a
  * write that crashed between its commit and its queue), and for one that still
  * says `asked` or `pending` while its refund has moved on (a stamp that was
- * lost, or written over by an older one).
+ * lost, or written over by an older one). The latter is only put right where
+ * no person changed the row since, and nobody is mailed of a refund that was
+ * done long ago.
  */
+import { compareAmounts } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { appRefundKeyOf, payableProfilesRepo, paymentAttemptsRepo, refundsRepo, type AppRefundRow, type MetaDb, type PayableMapping, type RefundRow, type RefundRowsMapping } from '@adminium/meta';
+import { appRefundKeyOf, auditRepo, payableProfilesRepo, paymentAttemptsRepo, refundsRepo, type AppRefundRow, type MetaDb, type PayableMapping, type RefundRow, type RefundRowsMapping } from '@adminium/meta';
 import { sql } from 'kysely';
 import { z } from 'zod';
 
@@ -95,11 +98,11 @@ export async function refundTableOf(
  * again inside the write, and an older stamp never goes over a newer one.
  * `null`: nothing was asked of the service at all.
  */
-async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRow, refund: RefundRow | null): Promise<void> {
+async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRow, refund: RefundRow | null, left?: LeftRow): Promise<void> {
   let stands = refund;
   for (let tries = 1; ; tries += 1) {
     try {
-      return await stampAs(deps, rows, row, stands);
+      return await stampAs(deps, rows, row, stands, left);
     } catch (error) {
       if (!(error instanceof RefundMovedOn) || tries === STAMP_TRIES) throw error;
       stands = error.now;
@@ -115,10 +118,22 @@ class RefundMovedOn extends Error {
   }
 }
 
+/** A row put right long after its refund moved. `mine`: whether it still reads as Adminium left it; one a person changed is theirs. */
+interface LeftRow {
+  mine: (row: Record<string, unknown>, refund: RefundRow) => boolean;
+  /** Nobody is told of it: it was done long ago. */
+  quiet: boolean;
+}
+
+/** A person changed the row while it was put right. */
+class RowChanged extends Error {
+  override readonly name = 'RowChanged';
+}
+
 /** A refund moves a few times in its life: asked, on its way, done, failed after all. */
 const STAMP_TRIES = 10;
 
-async function stampAs(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRow, refund: RefundRow | null): Promise<void> {
+async function stampAs(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRow, refund: RefundRow | null, left?: LeftRow): Promise<void> {
   const state = refund === null ? 'not-sent' : stampOf(refund);
   const providerRef = refund?.providerRefundId ?? null;
   const found = await deps.sources.table(row.connectionId, row.table);
@@ -128,22 +143,23 @@ async function stampAs(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefund
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   const actor = { kind: 'system' as const, id: null, label: 'Refund' };
   const passed: BalancePassed[] = [];
-  const left = new Set<string>();
+  const unmoved = new Set<string>();
   await writes.update({
     target: found.target,
     pk,
     values: { [rows.providerRef]: providerRef, [rows.state]: state },
     // An app may count a refund row only from here on: one that takes its limit below what it allows is a person's to look at, said before the stamp is kept.
-    inside: async () => {
+    inside: async (_held, after) => {
+      if (left !== undefined && refund !== null && !left.mine(after, refund)) throw new RowChanged();
       const now = refund === null ? null : await refundsRepo(deps.meta).byId(refund.id);
       if (now !== null && (stampOf(now) !== state || now.providerRefundId !== providerRef)) throw new RefundMovedOn(now);
       if (refund !== null && wentPast(passed)) await flagPast(deps.meta, refund.id, (deps.now ?? Date.now)());
     },
     // Where a refund stands is what happened to it: no lock or limit of the app keeps it from being said.
-    context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed, left } },
+    context: { origin: 'payment', hops: 0, actor, request: null, moneyMoved: { passed, left: unmoved }, ...(left?.quiet === true ? { quiet: true as const } : {}) },
     skipIfNone: true,
     announce: async (outcome) => {
-      tellLeft(deps.log, refund?.attemptId ?? null, left);
+      tellLeft(deps.log, refund?.attemptId ?? null, unmoved);
       if (outcome.count === 0 || outcome.after === null || outcome.after === undefined) return;
       // A sample row Adminium stamped is still the sample's own to take away.
       await rehashSampleRow(deps.meta, found.target, pk, { before: outcome.before ?? null, after: outcome.after, set: new Set([rows.providerRef, rows.state]) }).catch(() => undefined);
@@ -162,6 +178,7 @@ async function stampAs(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefund
         before,
         after: outcome.after,
         origin: 'payment',
+        ...(left?.quiet === true ? { quiet: true as const } : {}),
       });
     },
   });
@@ -220,6 +237,43 @@ export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requeste
   return 'asked';
 }
 
+/** A refund done longer ago than this is no news to the customer any more. */
+const NO_NEWS_MS = 24 * 60 * 60_000;
+
+/** When a refund ended: as the payment service says it was made, or as it was heard of here. */
+const endedAt = (refund: RefundRow): number => Math.min(refund.occurredAt ?? Infinity, refund.settledAt ?? refund.updatedAt);
+
+/** Whether a refund row still reads as it did when its money was asked for: it sends money back online, and that sum. */
+function readsAsAsked(place: { rows: RefundRowsMapping; amountUnit: string | undefined }, row: Record<string, unknown>, refund: RefundRow): boolean {
+  if (!place.rows.when.every((condition) => conditionHolds(condition, row))) return false;
+  const scale = currencyScale(refund.currency);
+  const raw = row[place.rows.amount];
+  const amount = place.amountUnit === 'minor' && (typeof raw === 'number' || typeof raw === 'string') ? fromMinorUnits(Number(raw), scale) : exactAmount(raw, scale);
+  return amount !== null && compareAmounts(amount, refund.amount) === 0;
+}
+
+/**
+ * Stamps a row that its refund left behind with where that stands. One a
+ * person changed since stays as they left it: they may have given the money
+ * another way.
+ */
+async function putRight(deps: RefundDeps, row: AppRefundRow): Promise<AppRefundOutcome> {
+  const mapping = await refundTableOf(deps.meta, row.connectionId, row.table);
+  const known = mapping === null ? null : await refundsRepo(deps.meta).forAppRow(row);
+  if (mapping === null || known === null || (await changedByPerson(deps, row, known))) return 'skipped';
+  const place = { rows: mapping.rows, amountUnit: mapping.payments.amountUnit };
+  try {
+    await stamp(deps, mapping.rows, row, known, { mine: (now, refund) => readsAsAsked(place, now, refund), quiet: (deps.now ?? Date.now)() - endedAt(known) > NO_NEWS_MS });
+  } catch (error) {
+    if (error instanceof RowChanged) return 'skipped';
+    throw error;
+  }
+  return 'stamped';
+}
+
+/** Whether somebody changed a refund row since its money was asked for. */
+const changedByPerson = (deps: Pick<RefundDeps, 'meta'>, row: AppRefundRow, refund: RefundRow): Promise<boolean> => auditRepo(deps.meta).changedByPerson(row.connectionId, row.table, row.rowKey, refund.createdAt);
+
 /** A refund that could not be asked, kept as a failed refund with the reason, so Activity shows it to a person. */
 async function keepRefused(deps: RefundDeps, row: AppRefundRow, attempt: Awaited<ReturnType<ReturnType<typeof paymentAttemptsRepo>['byId']>>, raw: unknown, message: string, requestedBy: string | null, source: 'app' | 'auto'): Promise<void> {
   const currency = attempt === null ? 'XXX' : (attempt.takenCurrency ?? attempt.currency);
@@ -277,6 +331,7 @@ export async function pickUpAppRefunds(deps: RefundDeps, limit = 100): Promise<n
   const seen = new Set<string>();
   for (const profile of await payableProfilesRepo(deps.meta).list()) {
     const rows = profile.mapping?.refunds;
+    const payments = profile.mapping?.payments;
     const connectionId = profile.connectionId;
     if (rows?.model !== 'rows' || seen.has(`${connectionId}\u0000${rows.table}`)) continue;
     seen.add(`${connectionId}\u0000${rows.table}`);
@@ -293,7 +348,7 @@ export async function pickUpAppRefunds(deps: RefundDeps, limit = 100): Promise<n
       await enqueueAppRefund(deps, { connectionId, table: found.table.id, rowKey: rowKeyOf(found.table, one) });
       queued += 1;
     }
-    queued += await leftBehind(deps, { connectionId, rows, found, size: limit });
+    queued += await leftBehind(deps, { connectionId, rows, amountUnit: payments?.kind === 'table' ? payments.amountUnit : undefined, found, size: limit });
   }
   return queued;
 }
@@ -302,9 +357,9 @@ export async function pickUpAppRefunds(deps: RefundDeps, limit = 100): Promise<n
  * Rows that still say their refund is asked for or on its way, and it is done,
  * failed, or further on by now: each is stamped with where it stands. Nothing
  * is asked of the payment service for it, and a row no refund was made for is
- * left alone. A refund rests there for days at most, so all of them are read.
+ * left alone, as is one a person has changed since. A refund rests there for days at most, so all of them are read.
  */
-async function leftBehind(deps: RefundDeps, place: { connectionId: string; rows: RefundRowsMapping; found: NonNullable<Awaited<ReturnType<RefundDeps['sources']['table']>>>; size: number }): Promise<number> {
+async function leftBehind(deps: RefundDeps, place: { connectionId: string; rows: RefundRowsMapping; amountUnit: string | undefined; found: NonNullable<Awaited<ReturnType<RefundDeps['sources']['table']>>>; size: number }): Promise<number> {
   const { connectionId, rows, found, size } = place;
   const refunds = refundsRepo(deps.meta);
   const [key] = found.table.primaryKey;
@@ -323,8 +378,8 @@ async function leftBehind(deps: RefundDeps, place: { connectionId: string; rows:
     for (const one of page) {
       const row: AppRefundRow = { connectionId, table: found.table.id, rowKey: rowKeyOf(found.table, one) };
       const refund = await refunds.forAppRow(row);
-      if (refund === null || stampOf(refund) === one[rows.state]) continue;
-      await enqueueAppRefund(deps, row, refund.state);
+      if (refund === null || stampOf(refund) === one[rows.state] || !readsAsAsked(place, one, refund) || (await changedByPerson(deps, row, refund))) continue;
+      await enqueueAppRefund(deps, row, refund.state, true);
       queued += 1;
     }
     if (page.length < size) return queued;
@@ -332,8 +387,8 @@ async function leftBehind(deps: RefundDeps, place: { connectionId: string; rows:
   }
 }
 
-const appRefundPayload = z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(255), rowKey: z.string().min(1).max(512) }).strict();
+const appRefundPayload = z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(255), rowKey: z.string().min(1).max(512), left: z.literal(true).optional() }).strict();
 
 export function registerAppRefundHandler(registry: JobRegistry, deps: RefundDeps): void {
-  registry.registerJobHandler(PAYMENTS_APP_REFUND_JOB, appRefundPayload, async (payload) => ({ outcome: await askAppRefund(deps, payload) }), { internal: true });
+  registry.registerJobHandler(PAYMENTS_APP_REFUND_JOB, appRefundPayload, async ({ left, ...row }) => ({ outcome: left === true ? await putRight(deps, row) : await askAppRefund(deps, row) }), { internal: true });
 }

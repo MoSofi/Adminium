@@ -173,6 +173,22 @@ export function auditRepo(meta: MetaDb) {
       return rows.map((row) => ({ id: row.id, at: Number(row.createdAt), after: readJsonOrNull<AuditChanges>(row.changes)?.after ?? null }));
     },
 
+    /** Whether a person (or somebody's key) changed a row since a moment, as the log has it: anything but making it. */
+    async changedByPerson(connectionId: string, entityTable: string, entityId: string, since: number): Promise<boolean> {
+      const found = await db
+        .selectFrom('adminium_audit_log')
+        .select('id')
+        .where('connectionId', '=', connectionId)
+        .where('entityTable', '=', auditEntityKeyPart(entityTable))
+        .where('entityId', '=', auditEntityKeyPart(entityId))
+        .where('createdAt', '>=', since)
+        .where('actorKind', 'in', ['user', 'api-key'])
+        .where('action', '!=', 'record.create')
+        .limit(1)
+        .executeTakeFirst();
+      return found !== undefined;
+    },
+
     /** Every entry of some actions, oldest first, read a page at a time: `categories` are the ones they are logged under. */
     async *actsNamed(actions: readonly string[], categories: readonly AuditCategory[], page = 500): AsyncGenerator<AuditEntry> {
       let last: { createdAt: number; id: string } | null = null;
