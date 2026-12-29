@@ -253,14 +253,14 @@ function readsAsAsked(place: { rows: RefundRowsMapping; amountUnit: string | und
 }
 
 /**
- * Stamps a row that its refund left behind with where that stands. One a
- * person changed since stays as they left it: they may have given the money
+ * Stamps a row that its refund left behind with where that stands. One whose
+ * money a person changed since stays as they left it: they may have given it
  * another way.
  */
 async function putRight(deps: RefundDeps, row: AppRefundRow): Promise<AppRefundOutcome> {
   const mapping = await refundTableOf(deps.meta, row.connectionId, row.table);
   const known = mapping === null ? null : await refundsRepo(deps.meta).forAppRow(row);
-  if (mapping === null || known === null || (await changedByPerson(deps, row, known))) return 'skipped';
+  if (mapping === null || known === null || (await changedByPerson(deps, mapping.rows, row, known))) return 'skipped';
   const place = { rows: mapping.rows, amountUnit: mapping.payments.amountUnit };
   try {
     await stamp(deps, mapping.rows, row, known, { mine: (now, refund) => readsAsAsked(place, now, refund), quiet: (deps.now ?? Date.now)() - endedAt(known) > NO_NEWS_MS });
@@ -271,8 +271,9 @@ async function putRight(deps: RefundDeps, row: AppRefundRow): Promise<AppRefundO
   return 'stamped';
 }
 
-/** Whether somebody changed a refund row since its money was asked for. */
-const changedByPerson = (deps: Pick<RefundDeps, 'meta'>, row: AppRefundRow, refund: RefundRow): Promise<boolean> => auditRepo(deps.meta).changedByPerson(row.connectionId, row.table, row.rowKey, refund.createdAt);
+/** Whether somebody changed what a refund row says of its money since that was asked for: its state, sum, payment or reference, or what makes it one that is sent. A note typed into it says nothing of that. */
+const changedByPerson = (deps: Pick<RefundDeps, 'meta'>, rows: RefundRowsMapping, row: AppRefundRow, refund: RefundRow): Promise<boolean> =>
+  auditRepo(deps.meta).changedByPerson(row.connectionId, row.table, row.rowKey, refund.createdAt, [rows.state, rows.amount, rows.payment, rows.providerRef, ...rows.when.map((condition) => condition.column)]);
 
 /** A refund that could not be asked, kept as a failed refund with the reason, so Activity shows it to a person. */
 async function keepRefused(deps: RefundDeps, row: AppRefundRow, attempt: Awaited<ReturnType<ReturnType<typeof paymentAttemptsRepo>['byId']>>, raw: unknown, message: string, requestedBy: string | null, source: 'app' | 'auto'): Promise<void> {
@@ -357,7 +358,7 @@ export async function pickUpAppRefunds(deps: RefundDeps, limit = 100): Promise<n
  * Rows that still say their refund is asked for or on its way, and it is done,
  * failed, or further on by now: each is stamped with where it stands. Nothing
  * is asked of the payment service for it, and a row no refund was made for is
- * left alone, as is one a person has changed since. A refund rests there for days at most, so all of them are read.
+ * left alone, as is one whose money a person has changed since. A refund rests there for days at most, so all of them are read.
  */
 async function leftBehind(deps: RefundDeps, place: { connectionId: string; rows: RefundRowsMapping; amountUnit: string | undefined; found: NonNullable<Awaited<ReturnType<RefundDeps['sources']['table']>>>; size: number }): Promise<number> {
   const { connectionId, rows, found, size } = place;
@@ -378,7 +379,7 @@ async function leftBehind(deps: RefundDeps, place: { connectionId: string; rows:
     for (const one of page) {
       const row: AppRefundRow = { connectionId, table: found.table.id, rowKey: rowKeyOf(found.table, one) };
       const refund = await refunds.forAppRow(row);
-      if (refund === null || stampOf(refund) === one[rows.state] || !readsAsAsked(place, one, refund) || (await changedByPerson(deps, row, refund))) continue;
+      if (refund === null || stampOf(refund) === one[rows.state] || !readsAsAsked(place, one, refund) || (await changedByPerson(deps, rows, row, refund))) continue;
       await enqueueAppRefund(deps, row, refund.state, true);
       queued += 1;
     }

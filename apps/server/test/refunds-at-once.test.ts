@@ -225,7 +225,7 @@ describe.each(CASES)('refunds of one payment at once — %s, %s', (dialect, kind
 
   it.skipIf(!available || kind !== 'rows')('a row left behind that a person has changed since stays as they left it', async () => {
     const { order, attempt } = await paid();
-    const said = (key: number, actorKind: 'user' | 'system', action: string, ago: number) => auditRepo(h.meta).append({ actorKind, actorId: null, actorLabel: 'Cara', category: 'data', action, connectionId: h.connectionId, entity: { connectionId: h.connectionId, table: w.targetOf('order_refunds').table.id, pk: { id: key }, label: String(key) }, changes: null }, Date.now() - ago);
+    const said = (key: number, actorKind: 'user' | 'system', action: string, ago: number, changes: { before: Record<string, unknown>; after: Record<string, unknown> } | null = null) => auditRepo(h.meta).append({ actorKind, actorId: null, actorLabel: 'Cara', category: 'data', action, connectionId: h.connectionId, entity: { connectionId: h.connectionId, table: w.targetOf('order_refunds').table.id, pk: { id: key }, label: String(key) }, changes }, Date.now() - ago);
     // Given by hand since the online refund failed; another sum; and one with a word changed on it.
     await leftAt(attempt, order, 5001, 'failed', 60_000, { method: 'cash' });
     await leftAt(attempt, order, 5002, 'succeeded', 60_000, { amount: '2.00' });
@@ -243,6 +243,13 @@ describe.each(CASES)('refunds of one payment at once — %s, %s', (dialect, kind
       { method: 'online', refund_state: 'pending' },
       { method: 'online', refund_state: 'not-sent' },
     ]);
+    // A note typed into it says nothing of its money. Its state does, and so does a sum the log keeps hidden.
+    const row = { payment_id: order, amount: '1.00', method: 'online', provider_ref: 're', refund_state: 'pending', note: null as string | null };
+    for (const key of [5007, 5008, 5009]) await leftAt(attempt, order, key, 'failed', 60_000);
+    await said(5007, 'user', 'record.update', 30_000, { before: row, after: { ...row, note: 'Called the customer.' } });
+    await said(5008, 'user', 'record.update', 30_000, { before: { ...row, refund_state: 'asked' }, after: row });
+    await said(5009, 'user', 'record.update', 30_000, { before: { ...row, amount: null, _masked: ['amount'] }, after: { ...row, amount: null, _masked: ['amount'] } });
+    expect(await putRight()).toEqual(['5007']);
     // Changed between the look and its job.
     await leftAt(attempt, order, 5005, 'failed', 60_000);
     await leftAt(attempt, order, 5006, 'failed', 60_000);

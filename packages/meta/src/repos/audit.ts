@@ -173,20 +173,24 @@ export function auditRepo(meta: MetaDb) {
       return rows.map((row) => ({ id: row.id, at: Number(row.createdAt), after: readJsonOrNull<AuditChanges>(row.changes)?.after ?? null }));
     },
 
-    /** Whether a person (or somebody's key) changed a row since a moment, as the log has it: anything but making it. */
-    async changedByPerson(connectionId: string, entityTable: string, entityId: string, since: number): Promise<boolean> {
+    /** Whether a person (or somebody's key) changed one of these columns of a row since a moment, as the log has it. An entry that does not say what it changed counts, and so does a column it keeps hidden. */
+    async changedByPerson(connectionId: string, entityTable: string, entityId: string, since: number, columns: readonly string[]): Promise<boolean> {
       const found = await db
         .selectFrom('adminium_audit_log')
-        .select('id')
+        .select('changes')
         .where('connectionId', '=', connectionId)
         .where('entityTable', '=', auditEntityKeyPart(entityTable))
         .where('entityId', '=', auditEntityKeyPart(entityId))
         .where('createdAt', '>=', since)
         .where('actorKind', 'in', ['user', 'api-key'])
         .where('action', '!=', 'record.create')
-        .limit(1)
-        .executeTakeFirst();
-      return found !== undefined;
+        .execute();
+      return found.some((row) => {
+        const { before, after } = readJsonOrNull<AuditChanges>(row.changes) ?? {};
+        if (before == null || after == null) return true;
+        const hidden = [before['_masked'], after['_masked']].flatMap((one) => (Array.isArray(one) ? one : []));
+        return columns.some((column) => hidden.includes(column) || !(column in before) || !(column in after) || JSON.stringify(before[column]) !== JSON.stringify(after[column]));
+      });
     },
 
     /** Every entry of some actions, oldest first, read a page at a time: `categories` are the ones they are logged under. */
