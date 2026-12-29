@@ -86,6 +86,8 @@ export interface RefundFigures {
   weights: Readonly<Record<string, number>> | null;
   /** What the row says came back of each part, in the order's own list of them; `tax` null: like its part. Null: it says nothing of the kind. */
   back?: readonly ({ gross: number; tax: number | null } | null)[] | null;
+  /** The row that says so, where the refund links to it: several refunds may pay out what one row says came back. Null: the refund's own. */
+  backRow?: string | null;
   /** It came back again (a refund that failed, a dispute won): the key of the one it turns round. */
   turns: string | null;
 }
@@ -501,10 +503,41 @@ export function openSplit(order: OrderFigures, open: number, rules: FigureRules,
   return tidy(out);
 }
 
-/** Checks 1 and 2: whether an order's own rows say the same thing twice. Null: they do. */
-export function wrongWith(family: Family): 'order-total' | 'order-paid' | null {
+/**
+ * Whether a refund names other sums, part by part, than it handed out. More may
+ * be a tip that went back too, which no part names. Less is right only where
+ * the sums stand on a row of their own: not all of it need be paid out, or not
+ * at once. One that names nothing is split like its order.
+ */
+function backDiffers(family: Family): boolean {
+  const { order, payments } = family;
+  if (order.is === 'none') return false;
+  const rows = new Map<string, { went: number; named: number; own: boolean }>();
+  for (const one of backsOf(family)) {
+    const named = (one.back ?? []).reduce((sum, part) => sum + (part?.gross ?? 0), 0);
+    if (one.turns !== null || one.early || one.went === 0 || named <= 0) continue;
+    const own = one.backRow == null;
+    const key = own ? `refund ${one.key}` : `row ${one.backRow!}`;
+    rows.set(key, { went: (rows.get(key)?.went ?? 0) + one.went, named, own });
+  }
+  let tips = Math.max(0, order.tipNow ?? payments.reduce((sum, one) => sum + (one.minus || one.undone ? 0 : one.tip), 0));
+  for (const { went, named, own } of rows.values()) {
+    const more = went - named;
+    if (more < -1 && own) return true;
+    if (more <= 1) continue;
+    tips -= more;
+    if (tips < -1) return true;
+  }
+  return false;
+}
+
+export type Differs = 'order-total' | 'order-paid' | 'refund-total';
+
+/** Checks 1 to 3: whether an order's own rows say the same thing twice. Null: they do. */
+export function wrongWith(family: Family): Differs | null {
   const { order, payments, refunds } = family;
   if (order.is === 'sold' && Math.abs(over(order)) > 1) return 'order-total';
+  if (backDiffers(family)) return 'refund-total';
   if (order.paid === null) return null;
   let paid = 0;
   for (const one of payments) paid += one.minus ? -one.amount : one.amount - (order.paidLeftIn ? 0 : one.less);

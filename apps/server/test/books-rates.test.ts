@@ -86,6 +86,21 @@ for (const [dialect, available] of LEGS) {
       expect(await booked(7)).toEqual({ 'sales.1900': [1000, 190], 'sales.700': [1000, 70], 'm.cash': 2260 });
     });
 
+    it('holds a refund that hands out more than it says came back, and lets the day go once it does not', async () => {
+      const order = await shop.put('tickets', { number: 'T10', status: 'paid', closed_at: on(8), net: '10.00', tax: '1.90', books_rate: '19', net_2: '10.00', tax_2: '0.70', rate_2: '7', total: '22.60', paid: '22.60' });
+      const cash = await shop.put('till_payments', { order_id: order, method: 'cash', amount: '22.60', took: '22.60', paid_at: on(8) });
+      await shop.at('2026-03-09T03:10:00Z');
+      expect((await shop.day('2026-03-08'))!.state).toBe('sent');
+      const back = await shop.put('till_refunds', { payment_id: cash, method: 'cash', amount: '8.95', net_1: '5.00', tax_1: '0.95', net_2: '0', tax_2: '0', made_at: on(9) });
+      await shop.at('2026-03-10T03:10:00Z');
+      const held = (await shop.day('2026-03-09'))!;
+      expect([held.state, held.code, held.ref]).toEqual(['needs-you', 'does-not-add-up', 'refund-total']);
+      await shop.set('till_refunds', back, { net_2: '2.80', tax_2: '0.20' });
+      await shop.at('2026-03-10T05:30:00Z');
+      expect((await shop.day('2026-03-09'))!.state).toBe('sent');
+      expect(await booked(9)).toEqual({ 'sales.1900': [-500, -95], 'sales.700': [-280, -20], 'm.cash': -895 });
+    });
+
     it('agrees with the app over the month', async () => {
       const res = await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/proof?from=2026-03-01&to=2026-03-31`);
       expect(res.statusCode, res.body).toBe(200);

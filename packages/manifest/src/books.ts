@@ -53,7 +53,7 @@ const partSchema = z
     amount: refSchema.optional(),
     /** Where it was sold, such as a state: only for tax that comes on top. */
     place: refSchema.optional(),
-    /** What a refund gave back of this part: columns of the refund's own row, or of the row it links to (`refunds.via`). `amount` has its tax in it. */
+    /** What a refund gave back of this part: columns of the refund's own row, or of the row it links to (`refunds.via`). `amount` has its tax in it. All of them come to what was handed out, to a cent and but for a tip, or the day is held. */
     back: z.object({ net: refSchema.optional(), tax: refSchema.optional(), amount: refSchema.optional() }).strict().optional(),
   })
   .strict();

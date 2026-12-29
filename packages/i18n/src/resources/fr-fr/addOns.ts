@@ -173,6 +173,7 @@ export default {
       "someOrders": "Une ou plusieurs commandes",
       "orderTotal": "{orders} : les parties de la commande ne donnent pas son total. Corrigez-la dans l’application, ou retirez-la du jour.",
       "orderPaid": "{orders} : l’application compte un autre montant payé que la somme des paiements. Vérifiez les paiements, ou retirez la commande du jour.",
+      "refundTotal": "{orders} : ce qu’un remboursement indique comme rendu pour chaque partie ne donne pas le montant versé. Corrigez-le dans l’application, ou retirez la commande du jour.",
       "orderState": "{orders} : la commande a un statut que l’application n’explique pas à la comptabilité. Changez le statut, ou retirez la commande du jour.",
       "currency": "{orders} : une même commande contient deux devises. Corrigez-la dans l’application, ou retirez-la du jour.",
       "dayPayments": "{orders} : un paiement a été compté ce jour-là mais pas retrouvé avec sa commande, ou l’inverse. Vérifiez les paiements de la commande, ou retirez-la du jour.",

@@ -20,7 +20,7 @@ const REFUSED = all(src('books/desk.ts'), /BooksRefused\(\s*'([a-z-]+)'/g);
 /** What it passes on from the sender, the store and the apps. */
 const PASSED = ['changed', 'stuck', 'off', 'before-start', 'moved-on', 'row-taken', 'too-late', 'cannot', 'cards-went', 'sign-in', 'setup', 'permission', 'unavailable', 'busy', 'held', 'down', 'nothing-to-write', 'no-file-made'];
 const STUCK = [...all(src('outside-sends/service.ts'), /to: 'needs-you', code: '([a-z-]+)'/g), ...all(src('outside-sends/service.ts'), /why: 'stuck', code: '([a-z-]+)'/g), ...all(src('books/kind.ts'), /how: 'stuck', code: '([a-z-]+)'/g), 'no-match', 'number-used', 'row-taken', 'base-left-out', 'differs', 'twice', 'void'];
-const CHECKS = ['order-total', 'order-paid', 'order-state', 'currency', 'day-payments', 'day-sales', 'day-sides', 'sample', 'invoice-lines', 'invoice-total', 'party', 'customer-removed', 'credit-customer-removed'];
+const CHECKS = ['order-total', 'order-paid', 'refund-total', 'order-state', 'currency', 'day-payments', 'day-sales', 'day-sides', 'sample', 'invoice-lines', 'invoice-total', 'party', 'customer-removed', 'credit-customer-removed'];
 
 describe.each(LOCALES)('the words of the books in %s', async (locale) => {
   const i18n = await createServerI18n({ locale });

@@ -17,7 +17,7 @@
  *
  * Pure.
  */
-import { eventsOf, leftOpen, minus, openSplit, plus, tidy, wrongWith, type Family, type FigureEvent, type FigureRules, type Figures, type RowKind } from './figures.js';
+import { eventsOf, leftOpen, minus, openSplit, plus, tidy, wrongWith, type Differs, type Family, type FigureEvent, type FigureRules, type Figures, type RowKind } from './figures.js';
 
 /** What was booked of a row before, in another send. */
 export interface BookedFigures {
@@ -177,7 +177,7 @@ export interface DayBooked {
   tax: number;
   total: number;
   /** Orders whose own rows do not agree, with the check that says so. */
-  wrong: { key: string; label: string; check: 'order-total' | 'order-paid' }[];
+  wrong: { key: string; label: string; check: Differs }[];
 }
 
 /** A row that is counted by itself, and belongs to no order: a drawer, or a gift card's. */

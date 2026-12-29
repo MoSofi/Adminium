@@ -191,7 +191,7 @@ describe('more than one tax rate on an order', () => {
       books.day(MON, [sale]);
       return said(books.day(TUE, [{ ...sale, refunds: [it] }])).sales;
     };
-    expect(one(refund('card', 595, TUE, back([0, 0], [1000, 190])))).toEqual({ 'sales.1900': [-500, -95] });
+    expect(one(refund('card', 595, TUE, { ...back([0, 0], [1000, 190]), backRow: '7' }))).toEqual({ 'sales.1900': [-500, -95] });
     expect(one(refund('card', 333, TUE, back([0, 0], [0, 0])))).toEqual({ 'sales.700': [-200, -14], 'sales.1900': [-100, -19] });
     expect(one(refund('card', 1400, TUE, back([0, 0], [1176, 224])))).toEqual({ 'sales.700': [-196, -14], 'sales.1900': [-1000, -190] });
   });
@@ -206,6 +206,30 @@ describe('more than one tax rate on an order', () => {
     expect(wrongWith(table())).toBeNull();
     expect(wrongWith(table({ total: 2140 }))).toBe('order-total');
     expect(wrongWith(table({ total: 3332 }))).toBe('order-total');
+  });
+
+  it('checks what a refund handed out against what it says came back of each, to the cent', () => {
+    const one = (amount: number, over: Partial<RefundFigures> = back([0, 0], [500, 95])) => wrongWith({ ...table(), refunds: [refund('cash', amount, TUE, over)] });
+    expect([594, 595, 596].map((amount) => one(amount))).toEqual([null, null, null]);
+    // 8.95 handed out, 5.95 of it named; and less than was named.
+    expect([one(895), one(593)]).toEqual(['refund-total', 'refund-total']);
+    // It says nothing, no money went, or it is only money: nothing to hold against each other.
+    expect([one(895, back([0, 0], [0, 0])), one(895, {}), one(895, { ...back([0, 0], [500, 95]), done: false })]).toEqual([null, null, null]);
+    expect(wrongWith({ ...table({ is: 'none', soldDay: null }), refunds: [refund('cash', 895, TUE, back([0, 0], [500, 95]))] })).toBeNull();
+  });
+
+  it('lets the tip go back with it, once', () => {
+    const tipped = { ...table(), payments: [payment('card', 3330, MON, { tip: 300 })] };
+    const [all, more] = [refund('card', 3630, TUE, back([2000, 140], [1000, 190])), refund('card', 895, TUE, back([0, 0], [500, 95]))];
+    expect(wrongWith({ ...tipped, refunds: [all] })).toBeNull();
+    expect(wrongWith({ ...tipped, refunds: [more] })).toBeNull();
+    expect(wrongWith({ ...tipped, refunds: [more, { ...more, key: 'again' }] })).toBe('refund-total');
+    expect(wrongWith({ ...tipped, refunds: [{ ...more, amount: 1000 }] })).toBe('refund-total');
+  });
+
+  it('adds up the refunds that pay out what one row says came back, which may be less', () => {
+    const paid = (...amounts: number[]) => wrongWith({ ...table(), refunds: amounts.map((amount) => refund('card', amount, TUE, { ...back([0, 0], [1000, 190]), backRow: '7' })) });
+    expect([paid(600), paid(600, 590), paid(600, 700), paid(1400)]).toEqual([null, null, 'refund-total', 'refund-total']);
   });
 });
 

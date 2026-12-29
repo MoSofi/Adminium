@@ -151,6 +151,10 @@
     "status": "mt",
     "srcHash": "88e9e7f2aeac"
   },
+  "addOns.books.check.refundTotal": {
+    "status": "mt",
+    "srcHash": "ea88aeb66645"
+  },
   "addOns.books.check.sample": {
     "status": "mt",
     "srcHash": "7af6436fcb5e"
