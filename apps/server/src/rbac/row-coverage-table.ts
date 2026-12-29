@@ -1193,6 +1193,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'inbound.catch-up': noRows('Asks one inbound channel\'s source what it missed and stores it in meta; reads no source row.'),
   'email.campaign-run': rows(['list', 'visible'], 'Mail to the server\'s users reads Adminium\'s own tables; a table\'s people are listed as the run\'s sender lists them, and each row is read again through their row test at every batch.'),
   'document.render': rows(['visible', 'whole'], 'Renders as its requester: the head record as its reader, the body whole or refused; a private table is refused.'),
+  'documents.originals': rows('system', 'Makes, as the system, the original an issued row owes, from what the save that issued it kept; it shows nobody the row.'),
   'assistant.turn': rows(['list', 'sub', 'link'], 'A turn reads and writes as the person who asked, resolved when it runs.'),
   'leave-report-run': rows('system', 'Every person\'s days away for its requester, while they hold the install\'s report grant; the file opens to them alone.'),
   'export-run': rows(['list', 'sub', 'own'], 'Writes the file as its requester, resolved when it runs; with no requester it reads nothing of a limited table.'),
