@@ -169,9 +169,9 @@ describe('the rules of an app cut into parts', () => {
   });
 
   it('an app without parts beside it keeps its rules together; two installs of one app are not mixed', () => {
-    mount([of('a', 'stay'), of('b', 'stay', { connectionId: 'cnx_2' }), RULES[2]!]);
+    mount([of('a', 'stay'), of('b', 'stay', { connectionId: 'cnx_2' }), rule({ id: 'c', name: 'c', managed: { key: 'till', name: 'Till', kind: 'app', templateKey: 'c', edited: false } })]);
     expect(screen.getAllByRole('group', { name: 'Hotel' }).map(cards)).toEqual([['a'], ['b']]);
-    expect(cards(screen.getByRole('group', { name: 'Hotel reservations' }))).toEqual(['c']);
+    expect(cards(screen.getByRole('group', { name: 'Till' }))).toEqual(['c']);
   });
 
   it('where no app has parts, and from an older server, there is one list as before', () => {
