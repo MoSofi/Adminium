@@ -78,6 +78,16 @@ description and its sections), its theme, and its words.
   with `content: full` runs from edge to edge, `split` gives a grid two unequal columns, `ratio`
   shapes a picture (`photo`, `portrait`, `panorama`, or `fill` for the height of its row) and
   `focus` says which part of it stays in view.
+- **A page can move.** `motion` says how a node comes in (`appear`: `fade`, `slide-up`, `scale-in`,
+  `unveil`, or `words` for a heading, word by word), what it does under the pointer (`hover`: `lift`,
+  `tint`, `grow`, `zoom` for the pictures inside, `pull` for a thing that comes up from behind its
+  neighbour), at rest (`idle`: `float`, `breathe`, `sway`, `spin`), as the pointer moves over the page
+  (`pointer`: `far`, `near`, `tilt`) and as the page scrolls (`scroll`: `drift`, `grow`, `turn`,
+  `aside`). `ticker` lets a stack's children run past in one line, and it stops under the pointer.
+  Someone whose device asks for less motion sees none of it.
+- **Something can stand before the words.** A picture with `layer: front` lies over its section or
+  stack, and clicks go through it. A header section with `layer: front` lies over the first section
+  of a page.
 - **The theme is tokens**: colours as `#rrggbb`, corners, shadows, density and text scale from
   closed lists, and faces from its own list. No value of it is CSS.
 
