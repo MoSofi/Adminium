@@ -1,5 +1,28 @@
 # @adminium/server
 
+## 0.4.27
+
+### Patch Changes
+
+- 34fa5aa: - `adminium skin preview --review --shots`: the pictures further down a page are in the shot, no longer empty frames.
+- 6fd08f4: - Templates: a long word of a site may say where it breaks (a soft hyphen inside the word). The catalogue's check takes it, and judges the word as if it were not there.
+- Updated dependencies [4824ffb]
+- Updated dependencies [0e4d957]
+- Updated dependencies [e864f78]
+  - @adminium/site@0.4.27
+  - @adminium/i18n@0.4.27
+  - @adminium/add-on-contracts@0.4.27
+  - @adminium/skin-kit@0.4.27
+  - @adminium/manifest@0.4.27
+  - @adminium/engine@0.4.27
+  - @adminium/llm@0.4.27
+  - @adminium/legal-kit@0.4.27
+  - @adminium/adapter-mysql@0.4.27
+  - @adminium/adapter-postgres@0.4.27
+  - @adminium/adapter-sqlite@0.4.27
+  - @adminium/schema-import@0.4.27
+  - @adminium/meta@0.4.27
+
 ## 0.4.26
 
 ### Patch Changes
