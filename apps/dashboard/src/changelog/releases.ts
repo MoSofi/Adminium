@@ -67,6 +67,31 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.24',
+    date: '2026-12-29',
+    title: 'What belongs to a person, and richer pages for your site',
+    summary:
+      'Searching, downloading and erasing a person’s data is more exact, and Adminium looks once for what add-ons still hold of people you removed. Sites get photographs behind words and larger headlines.',
+    notice: {
+      title: 'If you have handed out somebody’s data, or erased people',
+      items: [
+        'A download made before this version could hold something of somebody else’s, where one record names two people, such as a quote for one that another signs. It is worth another look.',
+        'Documents made of the records of people you erased may still be in your documents list. Look through it for any of theirs.',
+        'After the update, look under Privacy, “A person’s data”: what Adminium can’t decide for sure is listed there for you.',
+      ],
+    },
+    changes: [
+      { tag: 'Security', text: 'A person’s download holds only what is surely theirs. What can’t be told apart is listed in the search for you to look at, and is in no download.' },
+      { tag: 'Fixed', text: 'The search for a person also finds documents that don’t show their e-mail address.' },
+      { tag: 'Fixed', text: 'Add-ons that could not delete people’s details at the time may still hold some. Once they are updated, Adminium empties what is certainly of a removed person and lists the rest for you.' },
+      { tag: 'Fixed', text: 'An app’s update that only changes who records a payment no longer switches online payments off. Before the update you see who may newly record payments.' },
+      { tag: 'New', text: 'Sites: photographs behind the words of a section, columns of different widths, more picture shapes, larger headlines and a logo as a link. All of it is in the Style tab.' },
+      { tag: 'New', text: 'Sites: price lists, rows and the choices of a form are shown in the visitor’s language.' },
+      { tag: 'Improved', text: 'Accounting: an invoice whose customer was removed before it was sent waits for you and says why, instead of going out under “Erased person”.' },
+      { tag: 'Improved', text: 'With MySQL or MariaDB, the log says so when Adminium starts in another time zone than before, and which setting puts the times right.' },
+    ],
+  },
+  {
     version: '0.4.23',
     date: '2026-12-28',
     title: 'Gift cards in the books, and saves that no longer clash',
