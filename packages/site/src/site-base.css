@@ -132,6 +132,8 @@
   margin: 0;
   text-wrap: balance;
 }
+/* A heading is as heavy as its face: a browser never thickens a light one by itself. */
+.site-heading, .site-group-title, .site-part-title { font-synthesis-weight: none; }
 .site-h1 { font-size: calc(2.75rem * var(--site-scale)); }
 .site-h2 { font-size: calc(2rem * var(--site-scale)); }
 .site-h3 { font-size: calc(1.5rem * var(--site-scale)); }
