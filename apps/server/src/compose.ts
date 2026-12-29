@@ -430,6 +430,7 @@ import { createFirstStarts } from './automations/first-starts.js';
 import { warnOfBinlogs } from './connections/binlog.js';
 import { warnOfClocks } from './connections/clock.js';
 import { createCopiesLeft } from './privacy/copies-left.js';
+import { registerLetGoJob } from './privacy/let-go.js';
 import { createWorkedOutAgain } from './privacy/worked-out-again.js';
 import { scanDueSchedules } from './automations/schedule.js';
 import { INSIGHTS_JOB_KIND, INSIGHTS_SCHEDULE_NAME, insightsCron, registerInsightsHandler } from './jobs/insights.js';
@@ -3842,7 +3843,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // What was worked out from people removed before 0.4.20 is worked out again once; a database that cannot be read then, within the hour it can.
   const workedOutAgain = createWorkedOutAgain({ meta, manager, logger: app.log });
   // What add-ons still hold of people removed while they didn't say what their rows hold: once for each, whenever one says it.
-  const copiesLeft = createCopiesLeft({ meta, manager, logger: app.log, letGo: { storage, calendars: calendarSync, changed: (connectionId, table) => invalidateWidgetData(app, connectionId, table) }, enqueue: (input) => jobs.enqueue(input) });
+  const letGo = { storage, calendars: calendarSync, changed: (connectionId: string, table: string) => invalidateWidgetData(app, connectionId, table) };
+  const copiesLeft = createCopiesLeft({ meta, manager, logger: app.log, letGo, enqueue: (input) => jobs.enqueue(input) });
+  // The job that makes sure of what those rows let go of: here, as a server without the public API empties them too.
+  registerLetGoJob(jobs.registry, { meta, manager, ...letGo });
   if (opts.demo === undefined) {
     app.addHook('onReady', async () => {
       void firstStarts.settle();
