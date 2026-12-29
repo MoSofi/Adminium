@@ -69,6 +69,7 @@ import type { Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import { compileFilter, type RecordFilter } from '../crud/filters.js';
+import { tableRulesFor } from '../crud/column-rules.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { sameValue } from '../crud/write-values.js';
 import { keyIsLive } from '../public-api/keys.js';
@@ -137,6 +138,19 @@ function conditionsOf(where: ScopeWhere): string[] {
   };
   if (where.fixed !== null) walk(where.fixed);
   return out;
+}
+
+/**
+ * Whether the log of changes tells every move of a column. A figure Adminium
+ * works out (a total of other rows, a balance, a formula, an add-on's answer)
+ * moves with no entry of its own, and a personal one is kept hidden there.
+ */
+function toldByLog(view: SnapshotView, table: ResolvedTable, column: string): boolean {
+  if (table.columns.get(column)?.masked !== false) return false;
+  const rules = tableRulesFor({ view, table });
+  if (rules === null) return true;
+  const own = [...(rules.readOnly ?? []), ...(rules.formulas ?? []).map((one) => one.column), ...(rules.heard ?? []), ...(rules.priced ?? []), ...(rules.secondFactors ?? []).map((one) => one.column)];
+  return !own.includes(column);
 }
 
 /** A value as one of its column is put in order: a day as its text, a moment and a number as numbers. */
@@ -485,6 +499,9 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
     let known =
       changesHere.some(({ after }) => after?.['documentId'] === document.id) &&
       !(await manyChanged(profile.connectionId, new Set(reading.rungs.map((rung) => rung.table.id)), since));
+
+    // A state the log does not tell of: how the row stood then, nobody can say.
+    if (reading.inState && !conditionsOf(reading.rungs[0]!.where).every((column) => toldByLog(source.view, base, column))) return false;
 
     let [row, changes] = [first, changesHere];
     for (const [at, rung] of reading.rungs.entries()) {
