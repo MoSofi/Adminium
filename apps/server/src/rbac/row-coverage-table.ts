@@ -238,6 +238,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/apps': noRows('The list of apps, their packages, their settings and where they are served: no source row.'),
   'DELETE /api/v1/apps/:key': rows('system', 'An update, a removal and a rename change tables as the system, under the manifests grant; counts in a plan are whole-table.'),
   'POST /api/v1/apps/:key/disable': noRows('The list of apps, their packages, their settings and where they are served: no source row.'),
+  'POST /api/v1/apps/:key/documents/check': rows(['visible', 'whole'], 'What a render of the same record asks, and nothing is drawn: the head record as the requester, the body read whole or refused.'),
   'POST /api/v1/apps/:key/documents/render': rows(['visible', 'whole'], 'The head record as the requester, before anything is minted; the body is read whole or the render refused, never in part; a private table is refused.'),
   'PUT /api/v1/apps/:key/domains': noRows('The list of apps, their packages, their settings and where they are served: no source row.'),
   'POST /api/v1/apps/:key/enable': noRows('The list of apps, their packages, their settings and where they are served: no source row.'),

@@ -126,5 +126,24 @@
         "body": "Une adresse réseau a envoyé {mb} Mo de fichiers en un jour, le maximum autorisé. Ses prochains fichiers sont refusés jusqu’à demain."
       }
     }
+  },
+  "originals": {
+    "notice": {
+      "title": "Le document de {number} n’a pas été créé",
+      "failed": "Il n’a pas pu être créé, donc personne ne l’a reçu. Ouvrez la fiche pour voir la raison, puis créez-le à nouveau.",
+      "held": "{reason} Il n’a pas été remis. Une fois ce point corrigé, créez-le à nouveau.",
+      "missing": "Un document original manque"
+    },
+    "taken": {
+      "other": "Le document d’une autre fiche porte déjà le numéro {number}.",
+      "deleted": "Le numéro {number} appartient à un document du {date} dont la fiche a été supprimée. Un numéro émis n’est jamais attribué une seconde fois."
+    },
+    "mail": "Le document est encore en préparation. Vous le trouverez bientôt en suivant le lien.",
+    "waiting": "Le document est en préparation. Réessayez dans un instant.",
+    "elsewhere": {
+      "title": "{number} a été émis pour quelqu’un d’autre ou à une autre adresse",
+      "body": "Sa fiche indique maintenant une autre personne ou une autre adresse, ou son lien correspond à une autre adresse ou à aucune : qui a demandé le document n’en a donc reçu aucun. S’il s’agit de la même personne, ouvrez le document et envoyez-le-lui vous-même. Sinon, rattachez de nouveau la fiche à la personne pour qui il a été émis, ou annulez-le et émettez-en un nouveau.",
+      "says": "Le document {number} a été émis pour une autre personne que celle indiquée maintenant sur sa fiche. Rattachez d’abord la fiche à cette première personne."
+    }
   }
 }

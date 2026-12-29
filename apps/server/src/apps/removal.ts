@@ -49,6 +49,8 @@ import type { Manifest, RequiredColumn } from '@adminium/manifest';
 import type { DatabaseModel } from '@adminium/engine';
 import {
   appTablesRepo,
+  documentsRepo,
+  originalDuesRepo,
   manifestsRepo,
   pagesRepo,
   permissionsRepo,
@@ -67,6 +69,7 @@ import {
 } from '@adminium/meta';
 import { recordKept } from '../retention/holds.js';
 
+import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { uninstallAppDocuments } from '../documents/app-documents.js';
 import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { isUntouched } from '../pages/generated-stamp.js';
@@ -332,6 +335,12 @@ export function createRemovals(deps: RemovalDeps) {
       dropTables: doomed.map((entry) => idOf(model, realTableOf(entry.record))),
     });
 
+  /** The same, as documents name them; none where the schema cannot be read. */
+  async function tableIdsOf(connectionId: string, doomed: readonly { record: AppTableRecord }[]): Promise<string[]> {
+    const view = await loadSnapshotView(deps.meta, connectionId).catch(() => null);
+    return view === null ? [] : doomed.map((entry) => idOf(view.model, realTableOf(entry.record)));
+  }
+
   /** What an uninstall would remove and keep: the dialog's list, and the uninstall's own. */
   async function listOf(row: InstalledManifest) {
     const key = row.row.manifestKey;
@@ -553,7 +562,11 @@ export function createRemovals(deps: RemovalDeps) {
     if (doomed.length > 0 && deps.schemaTarget !== undefined && list.connectionId !== null) {
       // First: if this stops here, nothing was dropped, and running it again does the same.
       await deps.retireShippingTables?.(list.connectionId, doomed.map((entry) => realTableOf(entry.record)));
+      const goingIds = await tableIdsOf(list.connectionId, doomed);
       await deps.schemaTarget.edit(list.connectionId, dropEdit(doomed), { superAdmin: opts.superAdmin, createdBy: opts.createdBy });
+      // A table made again gives the same keys again: what was issued from this one is no row's of that one.
+      await documentsRepo(deps.meta).letGoOfOriginals(list.connectionId, goingIds);
+      await originalDuesRepo(deps.meta).forgetTables(list.connectionId, goingIds);
       for (const entry of doomed) {
         await tables.setState(entry.record.id, 'dropped');
         dropped.push(realTableOf(entry.record));

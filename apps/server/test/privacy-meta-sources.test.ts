@@ -21,6 +21,7 @@ import {
   keptPaymentsRepo,
   newId,
   notificationsRepo,
+  originalDuesRepo,
   packJson,
   usersRepo,
   writeBool,
@@ -112,10 +113,11 @@ for (const engine of META_ENGINES) {
         createdAt: 5,
         reuseKey: null,
       });
-      const ofRow = doc('public.crm_invoices', '3', { total: 100 });
+      // The first is the original of an issued row.
+      const ofRow = { ...doc('public.crm_invoices', '3', { total: 100 }), originalKey: 'k'.repeat(64), originalFormat: 'zugferd', originalProfile: 'en16931' };
       const naming = doc(null, null, { customer: { email: MARTA.toUpperCase(), name: 'Marta' } });
       const other = doc('public.crm_invoices', '4', { customer: { email: 'ben@other.example' } });
-      await db.insertInto('adminium_documents').values([ofRow, naming, other]).execute();
+      await db.insertInto('adminium_documents').values([ofRow, { ...naming, originalKey: null, originalFormat: null, originalProfile: null }, { ...other, originalKey: null, originalFormat: null, originalProfile: null }]).execute();
       Object.assign(ids, { docOfRow: ofRow.id, docNaming: naming.id, docOther: other.id });
 
       // A designer invoice naming her, and one naming somebody whose address holds hers.
@@ -171,6 +173,7 @@ for (const engine of META_ENGINES) {
       expect(byKind['campaign-mail']!.rows.map((row) => row['address']).sort()).toEqual([MARTA.toUpperCase(), 'marta.old@cobaltlegal.example'].sort());
       expect(byKind['campaign-failures']!.rows).toEqual([{ runId: ids['run'], startedAt: null, to: MARTA, error: '550 no such user' }]);
       expect(byKind['documents']!.keys.sort()).toEqual([ids['docOfRow'], ids['docNaming']].sort());
+      expect(byKind['documents']!.originals).toBe(1);
       expect(byKind['invoices']!.keys).toEqual([ids['invoice']]);
       expect(byKind['payments']!.keys.sort()).toEqual([ids['payRow'], ids['payDoc']].sort());
       expect(byKind['payment-events']!.keys).toEqual([ids['event']]);
@@ -243,6 +246,32 @@ for (const engine of META_ENGINES) {
         expect(JSON.stringify(found)).not.toContain('ben@other.example');
       } finally {
         await meta.db.deleteFrom('adminium_invoice_documents').where('id', '=', mention).execute();
+      }
+    });
+
+    it('counts an original still to be made: theirs on a row of theirs, to be looked at where somebody else is on it too', async () => {
+      const dues = originalDuesRepo(meta);
+      const { docOfRow } = ids as { docOfRow: string };
+      const due = await dues.write({ key: 'due-of-3', profileId: 'dpf_1', kind: 'invoice', connectionId: conn, entity: { connectionId: conn, table: 'public.crm_invoices', pk: { id: 3 }, label: '3' }, entityRow: null, number: 'INV-9', frozen: null, error: null }, 5);
+      const invoiceRow = { connectionId: conn, table: 'public.crm_invoices', tableName: 'crm_invoices', key: '3' };
+      const documents = async (shared: boolean) => (await findInMeta(meta, MARTA, [{ ...invoiceRow, ...(shared ? { shared } : {}) }], { byAddress: false })).filter((one) => one.kind === 'documents');
+      try {
+        // Their invoice is an original already, and the one still to be made counts as one.
+        const [alone, ...none] = await documents(false);
+        expect(none).toEqual([]);
+        expect(alone).toMatchObject({ count: 2, originals: 2, keys: [docOfRow, due] });
+        expect(alone!.rows.at(-1)).toMatchObject({ status: 'being-made', number: 'INV-9' });
+        const both = await documents(true);
+        expect(both).toMatchObject([{ id: 'documents-unsure', unsure: true, count: 2, originals: 2, keys: [docOfRow, due], rows: [] }]);
+        expect(both[0]!.names).toContain('INV-9');
+
+        // One whose keeping time is over says nothing of anybody, and is not named.
+        await meta.db.updateTable('adminium_documents').set({ clearedAt: 9 }).where('id', '=', docOfRow).execute();
+        expect(await documents(true)).toMatchObject([{ count: 1, keys: [due] }]);
+        expect(await documents(false)).toMatchObject([{ count: 1, keys: [due] }]);
+      } finally {
+        await dues.remove([due]);
+        await meta.db.updateTable('adminium_documents').set({ clearedAt: null }).where('id', '=', docOfRow).execute();
       }
     });
 

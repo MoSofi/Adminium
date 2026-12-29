@@ -42,6 +42,7 @@ import {
   renderDocument,
   type RenderDeps,
 } from '../../documents/render.js';
+import { whyNot } from '../../documents/originals.js';
 import { ActionFailure, type ActionContext, type ActionResult } from './types.js';
 
 type DocumentRenderAction = Extract<AutomationAction, { kind: 'document.render' }>;
@@ -97,7 +98,7 @@ export async function runDocumentRenderAction(
       // person reading the run log did wrong.
       return { log: ctx.text.docSkipped(outcome.reason) };
     case 'failed':
-      throw new ActionFailure(`The document could not be drawn: ${outcome.error}`);
+      throw new ActionFailure(await whyNot(depsOf(ctx).meta, outcome, ctx.rule.createdBy ?? null));
   }
 }
 

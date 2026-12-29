@@ -24,6 +24,7 @@ exports[`the list > lets in these and no other: a new write is locked until some
   "copy POST /api/v1/add-ons/:/documents/render",
   "read POST /api/v1/analytics/boards/:/figures",
   "read POST /api/v1/analytics/overview",
+  "copy POST /api/v1/apps/:/documents/check",
   "copy POST /api/v1/apps/:/documents/render",
   "copy POST /api/v1/auth/login",
   "copy POST /api/v1/auth/logout",

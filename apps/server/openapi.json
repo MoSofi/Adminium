@@ -138083,11 +138083,126 @@
                           "hasContent": {
                             "type": "boolean"
                           },
+                          "clearedAt": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
                           "noCurrency": {
                             "type": "boolean"
                           },
                           "replaced": {
                             "type": "boolean"
+                          },
+                          "original": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "format": {
+                                    "type": "string"
+                                  },
+                                  "profile": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "madeAt": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "format",
+                                  "profile",
+                                  "madeAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "copy": {
+                            "type": "boolean"
+                          },
+                          "held": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "says": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "reasons": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "about": {
+                                          "type": "string",
+                                          "enum": [
+                                            "customer",
+                                            "invoice",
+                                            "settings"
+                                          ]
+                                        },
+                                        "text": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "about",
+                                        "text"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "says",
+                                  "reasons"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "originalMissing": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -138111,8 +138226,13 @@
                           "createdAt",
                           "redacted",
                           "hasContent",
+                          "clearedAt",
                           "noCurrency",
-                          "replaced"
+                          "replaced",
+                          "original",
+                          "copy",
+                          "held",
+                          "originalMissing"
                         ],
                         "additionalProperties": false
                       }
@@ -138246,11 +138366,126 @@
                     "hasContent": {
                       "type": "boolean"
                     },
+                    "clearedAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "noCurrency": {
                       "type": "boolean"
                     },
                     "replaced": {
                       "type": "boolean"
+                    },
+                    "original": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "format": {
+                              "type": "string"
+                            },
+                            "profile": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "madeAt": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "format",
+                            "profile",
+                            "madeAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "copy": {
+                      "type": "boolean"
+                    },
+                    "held": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "says": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "about": {
+                                    "type": "string",
+                                    "enum": [
+                                      "customer",
+                                      "invoice",
+                                      "settings"
+                                    ]
+                                  },
+                                  "text": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "about",
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "says",
+                            "reasons"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "originalMissing": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -138274,8 +138509,13 @@
                     "createdAt",
                     "redacted",
                     "hasContent",
+                    "clearedAt",
                     "noCurrency",
-                    "replaced"
+                    "replaced",
+                    "original",
+                    "copy",
+                    "held",
+                    "originalMissing"
                   ],
                   "additionalProperties": false
                 }
@@ -138486,6 +138726,9 @@
                         }
                       ]
                     }
+                  },
+                  "copy": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -138628,11 +138871,126 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "clearedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
                         "noCurrency": {
                           "type": "boolean"
                         },
                         "replaced": {
                           "type": "boolean"
+                        },
+                        "original": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "format": {
+                                  "type": "string"
+                                },
+                                "profile": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "madeAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "format",
+                                "profile",
+                                "madeAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "copy": {
+                          "type": "boolean"
+                        },
+                        "held": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "says": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  }
+                                },
+                                "reasons": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": "string"
+                                      },
+                                      "about": {
+                                        "type": "string",
+                                        "enum": [
+                                          "customer",
+                                          "invoice",
+                                          "settings"
+                                        ]
+                                      },
+                                      "text": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "about",
+                                      "text"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "says",
+                                "reasons"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "originalMissing": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -138656,8 +139014,13 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "clearedAt",
                         "noCurrency",
-                        "replaced"
+                        "replaced",
+                        "original",
+                        "copy",
+                        "held",
+                        "originalMissing"
                       ],
                       "additionalProperties": false
                     }
@@ -138791,11 +139154,126 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "clearedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
                         "noCurrency": {
                           "type": "boolean"
                         },
                         "replaced": {
                           "type": "boolean"
+                        },
+                        "original": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "format": {
+                                  "type": "string"
+                                },
+                                "profile": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "madeAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "format",
+                                "profile",
+                                "madeAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "copy": {
+                          "type": "boolean"
+                        },
+                        "held": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "says": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  }
+                                },
+                                "reasons": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": "string"
+                                      },
+                                      "about": {
+                                        "type": "string",
+                                        "enum": [
+                                          "customer",
+                                          "invoice",
+                                          "settings"
+                                        ]
+                                      },
+                                      "text": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "about",
+                                      "text"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "says",
+                                "reasons"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "originalMissing": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -138819,8 +139297,13 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "clearedAt",
                         "noCurrency",
-                        "replaced"
+                        "replaced",
+                        "original",
+                        "copy",
+                        "held",
+                        "originalMissing"
                       ],
                       "additionalProperties": false
                     }
@@ -138831,6 +139314,120 @@
                     "printUrl",
                     "reused",
                     "document"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/apps/{key}/documents/check": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "pk": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 128
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ref",
+                  "pk"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "about": {
+                            "type": "string",
+                            "enum": [
+                              "customer",
+                              "invoice",
+                              "settings"
+                            ]
+                          },
+                          "text": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "about",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "reasons"
                   ],
                   "additionalProperties": false
                 }
@@ -139049,11 +139646,126 @@
                             "hasContent": {
                               "type": "boolean"
                             },
+                            "clearedAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
                             "noCurrency": {
                               "type": "boolean"
                             },
                             "replaced": {
                               "type": "boolean"
+                            },
+                            "original": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "format": {
+                                      "type": "string"
+                                    },
+                                    "profile": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "madeAt": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "format",
+                                    "profile",
+                                    "madeAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "copy": {
+                              "type": "boolean"
+                            },
+                            "held": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "says": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "reasons": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "code": {
+                                            "type": "string"
+                                          },
+                                          "about": {
+                                            "type": "string",
+                                            "enum": [
+                                              "customer",
+                                              "invoice",
+                                              "settings"
+                                            ]
+                                          },
+                                          "text": {
+                                            "type": "object",
+                                            "propertyNames": {
+                                              "type": "string"
+                                            },
+                                            "additionalProperties": {
+                                              "type": "string"
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "code",
+                                          "about",
+                                          "text"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "says",
+                                    "reasons"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "originalMissing": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -139077,8 +139789,13 @@
                             "createdAt",
                             "redacted",
                             "hasContent",
+                            "clearedAt",
                             "noCurrency",
-                            "replaced"
+                            "replaced",
+                            "original",
+                            "copy",
+                            "held",
+                            "originalMissing"
                           ],
                           "additionalProperties": false
                         }
@@ -139233,11 +139950,126 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "clearedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
                         "noCurrency": {
                           "type": "boolean"
                         },
                         "replaced": {
                           "type": "boolean"
+                        },
+                        "original": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "format": {
+                                  "type": "string"
+                                },
+                                "profile": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "madeAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "format",
+                                "profile",
+                                "madeAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "copy": {
+                          "type": "boolean"
+                        },
+                        "held": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "says": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  }
+                                },
+                                "reasons": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": "string"
+                                      },
+                                      "about": {
+                                        "type": "string",
+                                        "enum": [
+                                          "customer",
+                                          "invoice",
+                                          "settings"
+                                        ]
+                                      },
+                                      "text": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "about",
+                                      "text"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "says",
+                                "reasons"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "originalMissing": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -139261,8 +140093,13 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "clearedAt",
                         "noCurrency",
-                        "replaced"
+                        "replaced",
+                        "original",
+                        "copy",
+                        "held",
+                        "originalMissing"
                       ],
                       "additionalProperties": false
                     }
@@ -139439,11 +140276,126 @@
                     "hasContent": {
                       "type": "boolean"
                     },
+                    "clearedAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "noCurrency": {
                       "type": "boolean"
                     },
                     "replaced": {
                       "type": "boolean"
+                    },
+                    "original": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "format": {
+                              "type": "string"
+                            },
+                            "profile": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "madeAt": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "format",
+                            "profile",
+                            "madeAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "copy": {
+                      "type": "boolean"
+                    },
+                    "held": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "says": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "about": {
+                                    "type": "string",
+                                    "enum": [
+                                      "customer",
+                                      "invoice",
+                                      "settings"
+                                    ]
+                                  },
+                                  "text": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "about",
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "says",
+                            "reasons"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "originalMissing": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -139467,8 +140419,13 @@
                     "createdAt",
                     "redacted",
                     "hasContent",
+                    "clearedAt",
                     "noCurrency",
-                    "replaced"
+                    "replaced",
+                    "original",
+                    "copy",
+                    "held",
+                    "originalMissing"
                   ],
                   "additionalProperties": false
                 }
@@ -230291,6 +231248,9 @@
                           },
                           "additionalProperties": {}
                         },
+                        "timezone": {
+                          "type": "string"
+                        },
                         "hostApi": {
                           "anyOf": [
                             {
@@ -231431,6 +232391,9 @@
                           },
                           "additionalProperties": {}
                         },
+                        "timezone": {
+                          "type": "string"
+                        },
                         "hostApi": {
                           "anyOf": [
                             {
@@ -231975,6 +232938,9 @@
                             },
                             "additionalProperties": {}
                           },
+                          "timezone": {
+                            "type": "string"
+                          },
                           "hostApi": {
                             "anyOf": [
                               {
@@ -232511,6 +233477,9 @@
                             "type": "string"
                           },
                           "additionalProperties": {}
+                        },
+                        "timezone": {
+                          "type": "string"
                         },
                         "hostApi": {
                           "anyOf": [
@@ -234251,6 +235220,9 @@
                           },
                           "additionalProperties": {}
                         },
+                        "timezone": {
+                          "type": "string"
+                        },
                         "hostApi": {
                           "anyOf": [
                             {
@@ -235004,6 +235976,9 @@
                           },
                           "additionalProperties": {}
                         },
+                        "timezone": {
+                          "type": "string"
+                        },
                         "hostApi": {
                           "anyOf": [
                             {
@@ -235645,6 +236620,9 @@
                           },
                           "additionalProperties": {}
                         },
+                        "timezone": {
+                          "type": "string"
+                        },
                         "hostApi": {
                           "anyOf": [
                             {
@@ -236170,6 +237148,9 @@
                             "type": "string"
                           },
                           "additionalProperties": {}
+                        },
+                        "timezone": {
+                          "type": "string"
                         },
                         "hostApi": {
                           "anyOf": [
@@ -289243,6 +290224,9 @@
                           "year",
                           "12m"
                         ]
+                      },
+                      "copy": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -289346,6 +290330,39 @@
                         },
                         "hasContent": {
                           "type": "boolean"
+                        },
+                        "original": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "format": {
+                                  "type": "string"
+                                },
+                                "profile": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "madeAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "format",
+                                "profile",
+                                "madeAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "copy": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -289357,7 +290374,9 @@
                         "format",
                         "locale",
                         "createdAt",
-                        "hasContent"
+                        "hasContent",
+                        "original",
+                        "copy"
                       ],
                       "additionalProperties": false
                     }
@@ -289412,6 +290431,39 @@
                         },
                         "hasContent": {
                           "type": "boolean"
+                        },
+                        "original": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "format": {
+                                  "type": "string"
+                                },
+                                "profile": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "madeAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "format",
+                                "profile",
+                                "madeAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "copy": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -289423,7 +290475,9 @@
                         "format",
                         "locale",
                         "createdAt",
-                        "hasContent"
+                        "hasContent",
+                        "original",
+                        "copy"
                       ],
                       "additionalProperties": false
                     }
@@ -289554,6 +290608,45 @@
             }
           },
           "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -289777,6 +290870,39 @@
                           },
                           "hasContent": {
                             "type": "boolean"
+                          },
+                          "original": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "format": {
+                                    "type": "string"
+                                  },
+                                  "profile": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "madeAt": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "format",
+                                  "profile",
+                                  "madeAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "copy": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -289788,7 +290914,9 @@
                           "format",
                           "locale",
                           "createdAt",
-                          "hasContent"
+                          "hasContent",
+                          "original",
+                          "copy"
                         ],
                         "additionalProperties": false
                       }
@@ -290057,6 +291185,39 @@
                         },
                         "hasContent": {
                           "type": "boolean"
+                        },
+                        "original": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "format": {
+                                  "type": "string"
+                                },
+                                "profile": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "madeAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "format",
+                                "profile",
+                                "madeAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "copy": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -290068,7 +291229,9 @@
                         "format",
                         "locale",
                         "createdAt",
-                        "hasContent"
+                        "hasContent",
+                        "original",
+                        "copy"
                       ],
                       "additionalProperties": false
                     }
@@ -290471,6 +291634,39 @@
                         },
                         "hasContent": {
                           "type": "boolean"
+                        },
+                        "original": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "format": {
+                                  "type": "string"
+                                },
+                                "profile": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "madeAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "format",
+                                "profile",
+                                "madeAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "copy": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -290482,7 +291678,9 @@
                         "format",
                         "locale",
                         "createdAt",
-                        "hasContent"
+                        "hasContent",
+                        "original",
+                        "copy"
                       ],
                       "additionalProperties": false
                     }

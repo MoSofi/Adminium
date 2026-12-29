@@ -43,8 +43,18 @@ export interface DocumentRow {
   createdAt: number;
   redacted: boolean;
   hasContent: boolean;
+  /** When its keeping time ended, and its files and what it printed were deleted. */
+  clearedAt?: number | null;
   /** It has amounts without a currency, and its connection still has none. */
   noCurrency?: boolean;
+  /** The one original of its record: the same file for ever. */
+  original?: { format: string; profile: string | null; madeAt: number } | null;
+  /** Drawn beside an original, as the record stood then. */
+  copy?: boolean;
+  /** Why no original was made yet, in every language. */
+  held?: { says: Record<string, string> } | null;
+  /** Its record should have an original, and it is gone (an older backup was put back): what is said of that, in every language. */
+  originalMissing?: Record<string, string> | null;
 }
 
 export interface DocumentProfileSummary {

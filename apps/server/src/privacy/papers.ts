@@ -8,10 +8,11 @@
  * The documents of every table that leads to one of their people rows are
  * looked at, also of rows that are not theirs any more.
  */
-import { documentProfilesRepo, type DocumentClaim, type DocumentProfile, type MetaDb } from '@adminium/meta';
+import { documentProfilesRepo, HOLDERS_KEPT, originalDuesRepo, type DocumentClaim, type DocumentProfile, type MetaDb } from '@adminium/meta';
 
 import type { ConnectionManager } from '../connections/manager.js';
 import type { SnapshotView } from '../crud/identifiers.js';
+import { unfreeze } from '../documents/frozen.js';
 import { createDocumentHolders, waysTo, type Reading } from '../documents/holders.js';
 
 /** What the register says of one document, as far as it is asked here. */
@@ -29,6 +30,8 @@ export interface Papers {
   tables: readonly string[];
   /** Whether a document was drawn for them, for somebody else, or nobody can say. `log`: the log is asked where the document itself doesn't say. `another`: it prints a name they don't have. */
   whose(paper: PaperRow, options: { log: boolean; another: boolean }): Promise<'theirs' | 'others' | 'unknown'>;
+  /** The same of an original still to be made: whose its row was when it was issued. */
+  owedTo(dueId: string): Promise<'theirs' | 'others' | 'unknown'>;
 }
 
 export async function papersOf(
@@ -53,18 +56,25 @@ export async function papersOf(
   }
   const readings = new Map<string, Promise<readonly Reading[]>>();
   const profiles = new Map<string, Promise<DocumentProfile | null>>();
+  const whose: Papers['whose'] = async (paper, { log, another }) => {
+    const rows = paper.connectionId === null ? undefined : rowsOn.get(paper.connectionId);
+    if (rows === undefined || paper.entity === null) return 'unknown';
+    let profile: DocumentProfile | null = null;
+    if (paper.profileId !== null) {
+      const known = profiles.get(paper.profileId) ?? documentProfilesRepo(deps.meta).findById(paper.profileId);
+      profiles.set(paper.profileId, known);
+      profile = await known;
+    }
+    return await holders.drawnForPerson(profile, { ...paper, connectionId: paper.connectionId!, entity: paper.entity }, rows, { readings, log, another });
+  };
   return {
     tables: [...tables],
-    whose: async (paper, { log, another }) => {
-      const rows = paper.connectionId === null ? undefined : rowsOn.get(paper.connectionId);
-      if (rows === undefined || paper.entity === null) return 'unknown';
-      let profile: DocumentProfile | null = null;
-      if (paper.profileId !== null) {
-        const known = profiles.get(paper.profileId) ?? documentProfilesRepo(deps.meta).findById(paper.profileId);
-        profiles.set(paper.profileId, known);
-        profile = await known;
-      }
-      return await holders.drawnForPerson(profile, { ...paper, connectionId: paper.connectionId!, entity: paper.entity }, rows, { readings, log, another });
+    whose,
+    owedTo: async (dueId) => {
+      const due = await originalDuesRepo(deps.meta).findById(dueId);
+      const kept = due?.frozen == null ? null : unfreeze(due.frozen)?.holders;
+      if (due === null || kept === null || kept === undefined) return 'unknown';
+      return await whose({ ...due, claim: { column: HOLDERS_KEPT, value: '', holders: kept } }, { log: false, another: false });
     },
   };
 }

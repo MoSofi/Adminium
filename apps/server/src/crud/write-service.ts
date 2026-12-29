@@ -92,6 +92,7 @@ import type { TablePrivileges } from '@adminium/engine/adapter';
 import { giveVias, givingOf, isChangeEffect, isGiveEffect, isMoveEffect, normalizedText, rollupValue, type GiveEffect } from '@adminium/manifest';
 
 import { AppError, ConflictError, ForbiddenError, ValidationFailedError, PostingRefusedError } from '../errors.js';
+import { noteWritten, watchedColumns, type ToldRow } from '../connections/before-commit.js';
 import type { StateLink } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { columnGranted, refuseUngrantedColumns } from '../connections/privileges.js';
@@ -455,6 +456,20 @@ export async function insertRow(
   table: ResolvedTable,
   checked: CheckedRow,
 ): Promise<Row> {
+  const inside = inTransaction(db);
+  if ((await watchedColumns(db, table, inside)) !== null) {
+    // What an issued row's document is made of is kept by the same save (`connections/before-commit.ts`).
+    if (!inside) return db.transaction().execute((tx) => insertRow(tx, dialect, table, checked));
+    const made = await insertJudged(db, dialect, table, checked);
+    if (table.primaryKey.every((column) => made[column] !== null && made[column] !== undefined)) {
+      await noteWritten(db, { table, pk: Object.fromEntries(table.primaryKey.map((column) => [column, made[column]])), was: null });
+    }
+    return made;
+  }
+  return insertJudged(db, dialect, table, checked);
+}
+
+function insertJudged(db: Db, dialect: Dialect, table: ResolvedTable, checked: CheckedRow): Promise<Row> {
   // A row tied to a document's states is judged here, holding its parent;
   // a number without gaps is taken here too, inside the INSERT's own
   // transaction, whoever opened it; and a fingerprint is sealed over the row
@@ -531,7 +546,8 @@ async function insertOne(db: Db, dialect: Dialect, table: ResolvedTable, checked
 export async function insertRows(db: Db, dialect: Dialect, table: ResolvedTable, rows: readonly CheckedRow[]): Promise<void> {
   // Rows that take a number without gaps take it one at a time, each right
   // before its own INSERT; so do rows judged by a document's states, or sealed.
-  if (rows.some((row) => claimsNumbers(row) || (guardOf(row) !== undefined && tiedToStates(table)) || sealsOf(row) !== undefined)) {
+  // …and rows whose table is watched, told of one by one.
+  if (rows.some((row) => claimsNumbers(row) || (guardOf(row) !== undefined && tiedToStates(table)) || sealsOf(row) !== undefined) || (await watchedColumns(db, table, inTransaction(db))) !== null) {
     for (const row of rows) await insertRow(db, dialect, table, row);
     return;
   }
@@ -554,7 +570,7 @@ export async function insertRowsForKeys(db: Db, dialect: Dialect, table: Resolve
     await insertRows(db, dialect, table, rows);
     return table.primaryKey.length === 0 ? [] : rows.map(keyOf);
   }
-  const alone = rows.some((row) => claimsNumbers(row) || (guardOf(row) !== undefined && tiedToStates(table)) || sealsOf(row) !== undefined);
+  const alone = rows.some((row) => claimsNumbers(row) || (guardOf(row) !== undefined && tiedToStates(table)) || sealsOf(row) !== undefined) || (await watchedColumns(db, table, inTransaction(db))) !== null;
   // MySQL counts the rows of one statement on from the first, when it counts them all.
   if (alone || (dialect === 'mysql' && (table.primaryKey.length > 1 || !rows.every(lacks)))) {
     const out: Row[] = [];
@@ -634,6 +650,26 @@ export async function updateRows(
   match: Row,
   refine?: (query: AnyUpdate) => AnyUpdate,
 ): Promise<number> {
+  const inside = inTransaction(db);
+  const watched = await watchedColumns(db, table, inside);
+  if (watched === null || !watched.some((column) => Object.prototype.hasOwnProperty.call(values, column))) return updateJudged(db, dialect, table, values, match, refine);
+  // What an issued row's document is made of is kept by the same save (`connections/before-commit.ts`).
+  if (!inside) return db.transaction().execute((tx) => updateRows(tx, dialect, table, values, match, refine));
+  const stood = await rowsMatching(db, table, match, watched);
+  const count = await updateJudged(db, dialect, table, values, match, refine);
+  if (count > 0) for (const row of stood) await noteWritten(db, row);
+  return count;
+}
+
+/** The rows a match names, by key, with some columns as they stand. */
+async function rowsMatching(db: Db, table: ResolvedTable, match: Row, columns: readonly string[]): Promise<ToldRow[]> {
+  if (table.primaryKey.length === 0) return [];
+  let query = db.selectFrom(table.id).select([...new Set([...table.primaryKey, ...columns])].map((column) => db.dynamic.ref(column)) as never);
+  for (const [column, value] of Object.entries(match)) query = query.where((eb) => eb(db.dynamic.ref(column), '=', value));
+  return ((await query.execute()) as Row[]).map((row) => ({ table, pk: Object.fromEntries(table.primaryKey.map((column) => [column, row[column]])), was: row }));
+}
+
+async function updateJudged(db: Db, dialect: Dialect, table: ResolvedTable, values: CheckedRow, match: Row, refine?: (query: AnyUpdate) => AnyUpdate): Promise<number> {
   const statement = async (tx: Db, set: Record<string, unknown>, asRead: Row = {}) => {
     let query = tx.updateTable(table.id).set(set as never) as unknown as AnyUpdate;
     for (const [column, value] of Object.entries(match)) {

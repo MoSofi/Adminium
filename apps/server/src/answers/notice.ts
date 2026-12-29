@@ -9,7 +9,7 @@
 import { paymentSettingsRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
-import { recordPagePath } from '../automations/record-link.js';
+import { recordPagePath } from '../pages/record-page.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { translatorFor } from '../i18n/server-i18n.js';
 import { notify, type NotificationPublisher } from '../notifications/notify.js';

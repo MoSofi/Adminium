@@ -35,6 +35,7 @@ import type { TablePrivileges } from '@adminium/engine/adapter';
 import { sql, type Kysely } from 'kysely';
 
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
+import { savesAs } from '../../connections/before-commit.js';
 import type { CarryRule } from '../../connections/effective-schema.js';
 import { keptView } from '../../connections/kept-schema.js';
 import { DAY_MS, PERSON_FAILURES_DAY, addressKey, hashAddress, normaliseAddress, plausibleAddress, subjectOf } from '../../public-api/claim-code.js';
@@ -2605,6 +2606,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       /** The rows as they stand once the undo has written them, for the totals they feed, for after hooks and for whoever is told. */
       const standing: WrittenRow[] = [];
       const undo = async (tdb: Kysely<SourceDatabase>) => {
+        await savesAs(tdb, 'again');
         const restored: unknown[] = [];
         /** `now`: the row as the undo left it, once all it moves is settled. */
         const written: { pk: Row; before: Row | null; record: Row | null; now?: Row | undefined }[] = [];

@@ -184,6 +184,9 @@ import { appUrlsFor } from './app-url.js';
 import { addOnTablesFor } from '../apps/add-on-tables.js';
 import { listedReductions, type ListedColumns } from '../crud/adjust/listed.js';
 import { storedTableRef, tableRefIndex } from '../apps/table-ref.js';
+import { anyOwed, settleOwed } from '../documents/dues.js';
+import { isOfIssue, type Paper } from '../documents/holders.js';
+import { whyNot } from '../documents/originals.js';
 import { renderDocument, type DocumentWithhold, type RenderDeps } from '../documents/render.js';
 import { enqueueEmail, emailRuntimeSecret, fromOf, replyToOf, withOverride, type EmailSendReport, type EnqueueEmailInput } from '../email/send.js';
 import type { MailDoorReachFacts } from '../email/door-reach.js';
@@ -205,7 +208,7 @@ import { bareAddress } from '../email/document.js';
 import type { EmailCalendarPart, EmailSendAttachmentRef } from '../email/types.js';
 import { AppError } from '../errors.js';
 import { bcp47, formatTag, proseNumber } from '../i18n/bcp47.js';
-import { recipientLocale } from '../i18n/server-i18n.js';
+import { recipientLocale, translatorIn } from '../i18n/server-i18n.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { negotiateLocale } from '../plugins/surfaces.js';
 import { QR_MAX_BYTES, qrCarries } from '../qr/index.js';
@@ -405,6 +408,9 @@ interface Judged {
 
 /** How long a message waits when whether its person has been told yet could not be checked. */
 const UNTOLD_WAIT_MS = 60_000;
+/** How long a message waits for the original of the row it is about, and how often that is looked at. */
+const ORIGINAL_WAIT_MS = 5 * 60_000;
+const ORIGINAL_AGAIN_MS = 5_000;
 
 /** A row made ready to go: its email, and what the claim writes back (the address and language looked up). */
 /** Whose codes an email may carry: one row of the recipient's table. */
@@ -417,6 +423,8 @@ interface Prepared {
   to: string;
   /** The person the message goes to, as a document it carries is drawn for (null: nobody's, every held row's columns empty). */
   reader: WithholdReader | null;
+  /** It goes to an address of the business itself, kept in a setting: whose a document is does not matter there. */
+  toOffice: boolean;
   /** The key the message reads through: a person's sign-in key, the row's own link emailed to that address, or none. */
   readerKey?: string | undefined;
   email: Omit<EnqueueEmailInput, 'report' | 'dedupeKey'>;
@@ -898,6 +906,21 @@ function putValues(
   const start = slotInstant(record['starts_at']);
   const end = slotInstant(record['ends_at']) ?? (start === null || !Number.isFinite(Number(record['minutes'])) ? null : new Date(start.getTime() + Number(record['minutes']) * 60_000));
   if (start !== null && end !== null && end > start) vars[`${prefix}.time_range`] = forms.range(start, end);
+}
+
+/** An email with one more line of ours at the end of what it says, before what every mail ends with — in a person's own wording too. */
+export function withLine<T extends { template?: { blocks: readonly unknown[] } | undefined; override?: EnqueueEmailInput['override'] }>(email: T, line: string): T {
+  const blocks = [...(email.template?.blocks ?? [])];
+  const ends = new Set(['email.divider', 'email.footer', 'email.legal']);
+  let at = blocks.length;
+  while (at > 0 && ends.has(String((blocks[at - 1] as { block?: unknown } | null)?.block))) at -= 1;
+  blocks.splice(at, 0, { block: 'email.text', id: 'original-note', data: { text: line } });
+  const body = email.override?.body;
+  return {
+    ...email,
+    ...(email.template === undefined ? {} : { template: { ...email.template, blocks } }),
+    ...(typeof body === 'string' && body.trim() !== '' ? { override: { ...email.override, body: `${body}\n\n${line}` } } : {}),
+  };
 }
 
 /** A template without the blocks marked to go only with its document (`data.withAttachment`). */
@@ -2094,6 +2117,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     return {
       to,
       reader: await messageReader(box, ctx, holder, addressed, to),
+      toOffice: addressed?.bySetting === true,
       readerKey: addressed?.bySetting !== true && addressed?.byColumn === undefined ? CUSTOMER_KEY_PURPOSE : addressed?.byColumn !== undefined ? columnKey : undefined,
       // The template checked above is the one sent: never resolved again, as it may have been edited meanwhile.
       email: {
@@ -2256,6 +2280,24 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       if (deps.tell === undefined) return;
       await deps.tell.notTold({ box, target, view, row }).catch((error: unknown) => deps.logger?.warn({ err: error, appKey: box.appKey }, 'a found person could not be marked not told'));
     };
+    /** The originals still owed of the rows a message links, made now if they can be: nothing is asked while nothing at all is owed. */
+    let owes: Promise<boolean> | undefined;
+    const owedTo = async (row: Row): Promise<Awaited<ReturnType<typeof settleOwed>>> => {
+      const pipeline = deps.documents?.();
+      owes ??= pipeline === undefined ? Promise.resolve(false) : anyOwed(deps.meta, box.connectionId);
+      if (pipeline === undefined || !(await owes)) return { state: 'none' };
+      let found: Awaited<ReturnType<typeof settleOwed>> = { state: 'none' };
+      for (const column of new Set(Object.values(box.definition.links ?? {}))) {
+        const id = row[column];
+        const tableId = id === null || id === undefined ? undefined : referenced(view, box.definition.table, column);
+        const only = tableId === undefined ? undefined : view.table(tableId).primaryKey[0];
+        if (tableId === undefined || only === undefined) continue;
+        const one = await settleOwed({ meta: deps.meta, pipeline }, box.connectionId, { table: tableId, pk: { [only]: id } });
+        // One nobody can promise is told of at once; one on its way is waited for.
+        if (one.state !== 'none' && found.state !== 'held') found = one;
+      }
+      return found;
+    };
     for (const row of rows) {
       const pk = { [key]: row[key] };
       try {
@@ -2323,6 +2365,15 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
           if (written?.queued === true) await effectOf(box, view, written.row, now);
           continue;
         }
+        // The original of a row it is about is being made: the message waits for it a moment, then goes and says so.
+        const owed = await owedTo(row);
+        if (owed.state === 'waiting' && now - owed.since < ORIGINAL_WAIT_MS) {
+          heldInMemory.hold(box.row.id, row[key], now + ORIGINAL_AGAIN_MS);
+          await jobsRepo(deps.meta)
+            .enqueue({ kind: OUTBOX_SEND_JOB_KIND, payload: { app: box.appKey }, runAt: now + ORIGINAL_AGAIN_MS + 100, dedupeKey: `${OUTBOX_SEND_JOB_KIND}:${box.appKey}:original` })
+            .catch((error: unknown) => deps.logger?.warn({ err: error, appKey: box.appKey }, 'an app email that waits for a document goes with the next look'));
+          continue;
+        }
         const ready = await prepare(box, { db, view, outbox, zone, currency: tenant?.currency ?? null, now, shareCodes, withholds, forgets, labels, readers: () => readers(withholds!) }, row);
         if ('wait' in ready) {
           // Still queued, for a later pass: this process keeps the wait, so the row does not head every batch.
@@ -2343,6 +2394,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
           }
           continue;
         }
+        if (owed.state !== 'none') ready.email = withLine(ready.email, (await translatorIn(deps.meta, (ready.email.locale ?? 'en-US').replaceAll('-', '_'))).t('files:originals.mail', { defaultValue: 'The document is still being prepared. It will be behind the link shortly.' }));
         // The claim: sent, now, only while nobody changed it since it was read.
         const claim: Row = { [cols.status]: 'sent' };
         if (cols.sentAt !== undefined) claim[cols.sentAt] = at;
@@ -2365,7 +2417,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         const wanted = (await appFacts(box.row.manifestId)).attach[ready.email.templateKey];
         let attachments: EmailSendAttachmentRef[] = [];
         if (wanted !== undefined) {
-          const drawn = await documentFor(box, view, claimed, wanted, ready.email.locale, { rules: withholds ?? new Map(), reader: ready.reader, ...(ready.readerKey === undefined ? {} : { readerKey: ready.readerKey }) }).catch((error: unknown): { error: string; absent?: true; notForRow?: true } => {
+          const drawn = await documentFor(box, view, claimed, wanted, ready.email.locale, { rules: withholds ?? new Map(), reader: ready.reader, ...(ready.readerKey === undefined ? {} : { readerKey: ready.readerKey }) }, ready.toOffice, ready.to).catch((error: unknown): { error: string; absent?: true; notForRow?: true } => {
             deps.logger?.warn({ err: error, appKey: box.appKey }, 'the document an app email carries could not be drawn');
             return { error: 'The document could not be drawn' };
           });
@@ -2654,6 +2706,9 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     locale: string | undefined,
     /** Drawn for the person the message goes to: what a row's other holder keeps is left out. */
     withhold: DocumentWithhold,
+    toOffice: boolean,
+    /** The address the message goes to. */
+    to: string,
   ): Promise<{ attachment: EmailSendAttachmentRef } | { error: string; absent?: true; notForRow?: true }> {
     const pipeline = deps.documents?.();
     // `absent`: no add-on that draws the kind is attached to the app and on — never an attached one that is late or failing.
@@ -2678,24 +2733,31 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     if (!profile.enabled) return { error: `The ${wanted.kind} is not available: its profile is switched off` };
     const off = await appDocumentOff({ meta: deps.meta, manifest: facts.manifest, profile, table: ref, runtime: pipeline.runtime });
     if (off !== null) return { error: `The ${wanted.kind} is not available: ${off.reason}`, ...((await detached(profile.addOnKey)) ? { absent: true as const } : {}) };
+    // A document the app's customers may open is theirs in an email as it is on their page: never another person's, nor a draft's.
+    const { holders } = pipeline;
+    const { reader } = withhold;
+    const opened = (facts.manifest.publicAccess ?? []).some((entry) => entry.table === ref && publicDocumentsOf(entry).some((one) => one.kind === wanted.kind));
+    // And the original of an issued row goes to nobody the row went to since, whether or not customers may open it.
+    const isTheirs =
+      holders === undefined || toOffice ? undefined : async (document: Paper): Promise<boolean> => ((opened && reader !== null) || isOfIssue(document) ? await holders.mayBeSentTo(profile, document, reader, to) : true);
     const outcome = await renderDocument(pipeline, {
       profileId: profile.id,
       pk: { [key]: id },
       requestedBy: null,
       actorKind: 'system',
       reuse: true,
+      isTheirs,
       withhold,
       ...(locale === undefined ? {} : { locale: locale.replace(/_/g, '-') }),
     });
     if (outcome.status === 'skipped') {
       if (outcome.reason === 'row-gone') return { error: `The ${wanted.kind} could not be drawn: its row is gone` };
+      if (outcome.reason === 'not-theirs') return { error: `The ${wanted.kind} was issued to somebody else, or to another address: void it and issue another to whom it is for` };
       if (outcome.reason === 'not-for-row') return { error: `This row has no ${wanted.kind}`, absent: true, notForRow: true };
       return { error: `The ${wanted.kind} is not available: its add-on draws nothing`, ...((await detached(profile.addOnKey)) ? { absent: true as const } : {}) };
     }
-    if (outcome.status === 'failed') return { error: `The ${wanted.kind} could not be drawn: ${outcome.error}` };
-    // A document the app's customers may open is theirs in an email as it is on their page: never another person's, nor a draft's.
-    const theirs = (facts.manifest.publicAccess ?? []).some((entry) => entry.table === ref && publicDocumentsOf(entry).some((one) => one.kind === wanted.kind));
-    if (theirs && withhold.reader !== null && pipeline.holders !== undefined && !(await pipeline.holders.mayBeSentTo(profile, outcome.document, withhold.reader))) {
+    if (outcome.status === 'failed') return { error: outcome.held === undefined ? `The ${wanted.kind} could not be drawn: ${outcome.error}` : await whyNot(deps.meta, outcome, null) };
+    if ((await isTheirs?.(outcome.document)) === false) {
       return { error: `The ${wanted.kind} is not this person's: its row belongs to somebody else now, or is not shown to customers yet` };
     }
     const fileId = outcome.document.fileId ?? outcome.document.htmlFileId;

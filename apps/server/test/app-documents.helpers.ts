@@ -181,6 +181,51 @@ export function studioManifest(): Record<string, unknown> {
   };
 }
 
+/** The studio, with a messages table and an outbox whose invoice email carries the invoice. */
+export function manifestWithOutbox(manifest: Record<string, unknown> = studioManifest()): Record<string, unknown> {
+  const schema = manifest['requiredSchema'] as { tables: Record<string, unknown>[] };
+  const clients = schema.tables.find((t) => t['ref'] === 'clients')!;
+  (clients['columns'] as Record<string, unknown>[]).push({ ref: 'language', type: 'text', maxLength: 35, nullable: true });
+  schema.tables.push({
+    ref: 'messages',
+    columns: [
+      { ref: 'id', type: 'int', role: 'pk' },
+      { ref: 'kind', type: 'enum', enum: ['invoice-sent', 'note', 'invoice-maybe'] },
+      { ref: 'status', type: 'enum', enum: ['queued', 'sent', 'failed', 'skipped'], default: 'queued' },
+      { ref: 'to_address', type: 'text', maxLength: 254, nullable: true },
+      { ref: 'language', type: 'text', maxLength: 35, nullable: true },
+      { ref: 'client_id', type: 'fk', references: 'clients', nullable: true },
+      { ref: 'invoice_id', type: 'fk', references: 'invoices', nullable: true },
+      { ref: 'error', type: 'text', maxLength: 200, nullable: true },
+      { ref: 'sent_at', type: 'timestamptz', nullable: true },
+    ],
+  });
+  const template = (key: string, subject: string, text: string, attach?: Record<string, unknown>, more: Record<string, unknown>[] = []) => ({
+    key: `studio-${key}`,
+    name: key,
+    ...(attach === undefined ? {} : { attach }),
+    locales: { 'en-US': { subject, blocks: [{ block: 'email.text', data: { text } }, ...more] } },
+  });
+  return {
+    ...manifest,
+    outbox: {
+      table: 'messages',
+      columns: { kind: 'kind', status: 'status', to: 'to_address', language: 'language', error: 'error', sentAt: 'sent_at' },
+      links: { client: 'client_id', invoice: 'invoice_id' },
+      recipient: { via: 'client_id', table: 'clients', email: 'email', name: 'name', language: 'language' },
+      kinds: { 'invoice-sent': 'studio-invoice-sent', note: 'studio-note', 'invoice-maybe': 'studio-invoice-maybe' },
+    },
+    emailTemplates: [
+      template('invoice-sent', 'Invoice {{invoice.number}}', 'Your invoice {{invoice.number}} is attached.', { kind: 'invoice', link: 'invoice' }),
+      template('note', 'A note', 'A note, with nothing attached.'),
+      // May go without its document, and without the line that says it is attached.
+      template('invoice-maybe', 'Invoice {{invoice.number}} (maybe)', 'Thank you.', { kind: 'invoice', link: 'invoice', optional: true }, [
+        { block: 'email.text', data: { text: 'The invoice is attached.', withAttachment: true } },
+      ]),
+    ],
+  };
+}
+
 /** The stand-in add-on's kinds: what each document's outline asks for. */
 const KINDS: Record<string, { id: string; type: string; required: boolean; default?: string; columns?: { id: string; type: string }[] }[]> = {
   invoice: [
@@ -327,9 +372,15 @@ export async function installStudio(
   register: (meta: MetaDb) => Promise<void> = registerInvoicesAddOn,
   /** More of the install's own body: an add-on the app only suggests, ticked with it. */
   install?: Record<string, unknown>,
+  /** A meta store of the caller's, already migrated: the caller drops it. */
+  meta?: MetaDb,
+  /** More files in the app's package: its sample bundle, say. */
+  files: Record<string, string> = {},
+  /** SQLite: the file that store is in, for the app's rows to be in it too. */
+  sameFile?: string,
 ): Promise<StudioHarness> {
   // The add-on first: an app that needs it is refused without it.
-  const h = await installInvoicing(dialect, manifest, register, {}, install === undefined ? {} : { install });
+  const h = await installInvoicing(dialect, manifest, register, files, { ...(install === undefined ? {} : { install }), ...(meta === undefined ? {} : { meta }), sameFile });
   const realId = await realIdOf(h.meta, h.connectionId, h.real);
   const made = await makeAppProfiles({
     meta: h.meta,

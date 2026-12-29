@@ -165,6 +165,13 @@ export {
 export {
   DOCUMENT_COVERAGES,
   DOCUMENT_ERROR_CODES,
+  documentNumberSchema,
+  documentOriginalMarkSchema,
+  documentReasonSchema,
+  type DocumentOriginalKind,
+  type DocumentOriginalMark,
+  type DocumentOriginalRef,
+  type DocumentReason,
   DOCUMENT_FORMATS,
   DOCUMENT_LOCALE_IDS,
   DOCUMENT_PAPERS,

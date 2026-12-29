@@ -52,6 +52,7 @@ const COPY: readonly string[] = [
   'POST /api/v1/documents/render',
   'POST /api/v1/documents/:/void',
   'POST /api/v1/apps/:/documents/render',
+  'POST /api/v1/apps/:/documents/check',
   'POST /api/v1/add-ons/:/documents/render',
   'POST /api/v1/exports',
   // Money kept by hand, and what a member's page asks for.

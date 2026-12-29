@@ -47,7 +47,7 @@
  * workspace.
  */
 import { sql, type RawBuilder } from 'kysely';
-import { SHIPPING_LABEL_FILE_KIND, escapeLikeBang, readJson, type DocumentClaim, type MetaDb } from '@adminium/meta';
+import { SHIPPING_LABEL_FILE_KIND, escapeLikeBang, originalDuesRepo, readJson, type DocumentClaim, type MetaDb } from '@adminium/meta';
 
 import { normaliseAddress } from '../public-api/claim-code.js';
 import type { Others } from './others.js';
@@ -285,10 +285,11 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   const tableLabels = new Map([...rows, ...(options.parcelRows ?? [])].flatMap((row) => [row.table, row.tableName].map((table) => [`${row.connectionId}\u0000${table}`, row.label ?? row.tableName])));
   const unsure = new Map<FoundSource['kind'], FoundSource>();
   /** One more that may be somebody else's: counted and named, with nothing of what it says. */
-  const doubt = (kind: FoundSource['kind'], group: FoundSource['group'], id: string, number: unknown, connectionId?: unknown, table?: unknown, key?: unknown): void => {
+  const doubt = (kind: FoundSource['kind'], group: FoundSource['group'], id: string, number: unknown, connectionId?: unknown, table?: unknown, key?: unknown, original = false): void => {
     const held: FoundSource = unsure.get(kind) ?? { ...source(kind, group), id: `${kind}-unsure`, unsure: true, names: [] };
     unsure.set(kind, held);
     held.count += 1;
+    if (original) held.originals = (held.originals ?? 0) + 1;
     if (held.keys.length < ROWS_MAX) held.keys.push(id);
     const record = typeof table === 'string' && key !== null && key !== undefined && key !== '' ? `${tableLabels.get(`${String(connectionId)}\u0000${table}`) ?? table} ${String(key)}` : null;
     const name = typeof number === 'string' && number !== '' ? number : record;
@@ -364,7 +365,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   if (byAddress || paperTables.length > 0) for await (const batch of batches((after) => {
     let query = db
       .selectFrom('adminium_documents')
-      .select(['id', 'profileId', 'claim', 'addOnKey', 'kind', 'connectionId', 'entity', 'entityTable', 'entityId', 'subject', 'number', 'fileId', 'htmlFileId', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt'])
+      .select(['id', 'profileId', 'claim', 'addOnKey', 'kind', 'connectionId', 'entity', 'entityTable', 'entityId', 'subject', 'number', 'fileId', 'htmlFileId', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt', 'originalFormat', 'clearedAt'])
       .where((eb) => eb.or([...(byAddress ? [holdsAny(meta, 'subject', [address])] : []), ...(paperTables.length === 0 ? [] : [eb('entityTable', 'in', paperTables)])]));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
@@ -381,7 +382,9 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       const named = namedOn(subject, person);
       // One that prints somebody else's name is not looked up in the log unless its row is theirs.
       const isNamed = named !== 'others';
-      const isAsked = papers !== undefined && (on === undefined ? claim?.holders !== undefined || isNamed : !isShared(on, row.connectionId, row.entityTable, key));
+      // An original keeps the one it was issued to, so it is asked also where others are on its row.
+      const isIssued = claim?.holders?.issued?.to !== undefined;
+      const isAsked = papers !== undefined && (isIssued || (on === undefined ? claim?.holders !== undefined || isNamed : !isShared(on, row.connectionId, row.entityTable, key)));
       const was = isAsked ? await papers.whose({ id: row.id, profileId: row.profileId, connectionId: row.connectionId, entity, claim, createdAt: Number(row.createdAt) }, { log: on !== undefined || isNamed, another: named === 'others' && documentIsTheirs(subject, person, 'none') !== true }) : null;
       if (on === undefined && !isMentioned && (was === null || was === 'others' || (was === 'unknown' && named !== 'theirs'))) continue;
       const byPrint = documentIsTheirs(subject, person, on === undefined ? 'none' : isShared(on, row.connectionId, row.entityTable, key) ? 'shared' : 'alone', isElses(row.connectionId, row.entityTable, key), on === undefined ? [] : [...on.elses]);
@@ -389,14 +392,36 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       on?.documents.push(theirs);
       for (const file of [row.fileId, row.htmlFileId]) if (file !== null) fileOf.set(file, theirs);
       if (theirs === null) {
-        doubt('documents', 'held', row.id, row.number, row.connectionId, row.entityTable, key);
+        // One whose keeping time is over names nobody: only the payments of it are still somebody's.
+        if (row.clearedAt === null) doubt('documents', 'held', row.id, row.number, row.connectionId, row.entityTable, key, row.originalFormat !== null);
         doubtfulIds.push(row.id);
       }
       if (theirs !== true) continue;
       documentIds.push(row.id);
-      const { subject: _subject, entity: _entity, claim: _claim, profileId: _profile, fileId: _file, htmlFileId: _html, ...kept } = row;
+      // Its keeping time is over: the register says nothing of a person any more.
+      if (row.clearedAt !== null) continue;
+      const { subject: _subject, entity: _entity, claim: _claim, profileId: _profile, fileId: _file, htmlFileId: _html, originalFormat, clearedAt: _clearedAt, ...kept } = row;
+      if (originalFormat !== null) documents.originals = (documents.originals ?? 0) + 1;
       add(documents, row.id, plainRow({ ...kept, fields: (subject as { fields?: unknown } | null)?.fields ?? null }));
     }
+  }
+  // The originals still to be made of rows of theirs: kept for the law just so, with what they will say.
+  if (paperTables.length > 0) for (const due of await originalDuesRepo(meta).ofTables(paperTables)) {
+    const entity = readJson<{ table: string; pk: Record<string, unknown> } | null>(due.entity);
+    const key = refKey(entity?.pk);
+    const on = standingOf(index, due.connectionId, due.entityTable, key);
+    // Whose the row was when it was issued: theirs, though it is somebody else's by now, and the other way round.
+    const was = papers === undefined ? 'unknown' : await papers.owedTo(due.id);
+    if (on === undefined ? was !== 'theirs' : was === 'others') continue;
+    // Nothing is drawn yet that says whom it is made out to.
+    if (on !== undefined && was !== 'theirs' && isShared(on, due.connectionId, due.entityTable, key)) {
+      doubt('documents', 'held', due.id, due.number, due.connectionId, due.entityTable, key, true);
+      on.documents.push(null);
+      continue;
+    }
+    documents.originals = (documents.originals ?? 0) + 1;
+    const { entity: _entity, ...owed } = due;
+    add(documents, due.id, plainRow({ ...owed, status: 'being-made' }));
   }
   out.push(documents);
 

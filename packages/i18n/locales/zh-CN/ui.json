@@ -2307,7 +2307,10 @@
       "failed": "无法绘制",
       "redacted": "你无权阅读这一份",
       "download": "下载",
-      "print": "打印"
+      "print": "打印",
+      "original": "原件",
+      "copy": "副本",
+      "cleared": "已于 {date} 在保留期结束时删除。"
     },
     "make": {
       "label": "生成单据",

@@ -42,6 +42,7 @@ import {
   MAIL_FILE_KIND,
   SHIPPING_LABEL_FILE_KIND,
   destinationsRepo,
+  documentsRepo,
   filesRepo,
   settingsRepo,
   type DsnCrypto,
@@ -1201,6 +1202,9 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
         const file = await load(request.params.id);
         if (!(await canWrite(request, file))) throw new NotFoundError(`File ${request.params.id} not found.`);
         await refuseHeld(file);
+        if ((await documentsRepo(deps.meta).keptFiles([file.id], app.rbac.now())).size > 0) {
+          throw new ConflictError('This is the original of an issued document, and is kept as long as the law asks.', 'FILE_HELD', { fileId: file.id });
+        }
         // TRASH, never delete. A file referenced from a customer's own
         // column cannot be proven unreferenced, so hard-delete is only ever the
         // retention purge.

@@ -19,6 +19,10 @@ export function memoryStorage(): FileStore {
       return Promise.resolve({ sizeBytes: buffer.byteLength, sha256: 'x', storageKey: `documents/${input.id}`, destinationId: null, storage: 'local' });
     },
     read: (file: { storageKey: string }) => Promise.resolve(Readable.from([bytes.get(file.storageKey) ?? Buffer.alloc(0)])),
+    remove: (file: { storageKey: string }) => {
+      bytes.delete(file.storageKey);
+      return Promise.resolve();
+    },
     open: (file: { storageKey: string }) => {
       const held = bytes.get(file.storageKey) ?? Buffer.alloc(0);
       return Promise.resolve({ stream: Readable.from([held]), sizeBytes: held.byteLength });

@@ -2317,7 +2317,10 @@ export default {
       "failed": "nepodařilo se nakreslit",
       "redacted": "tento nesmíte číst",
       "download": "Stáhnout",
-      "print": "Tisk"
+      "print": "Tisk",
+      "original": "originál",
+      "copy": "kopie",
+      "cleared": "Smazáno {date}, když skončila doba uchování."
     },
     "make": {
       "label": "Vytvořit doklad",

@@ -42,7 +42,7 @@ import type { ClimbStart, HeldBalances } from './climb.js';
 import type { ColumnCode, RollupInto, TableRules } from './column-rules.js';
 import { readDbRefusal, unreadable, writeConflict } from './db-errors.js';
 import { isUniqueViolation } from './decided-columns.js';
-import { outboundKey } from '../documents/compose.js';
+import { outboundKey } from '../documents/outbound-key.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
 import { firedPoints, frozenColumns, lineTaken, ownPoint, postingScope, postStands, standsAt, type DeclaredPosting, type FiredPoint, type PostingPhaseName } from './ledger-points.js';
 import { LedgerTooLarge, ledgerSettings, linesOf, lockNames, mapInputs, runReads, type LineInputs, type MappedLine, type ReadContext, type ScalarRow } from './ledger-reads.js';

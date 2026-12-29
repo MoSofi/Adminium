@@ -29,11 +29,24 @@ import { ADD_ONS_QUERY_KEY, copyOf, saveAddOnSettings, type AddOnDto } from './a
 /** The slot an add-on's own settings form fills. */
 export const SETTINGS_SLOT = 'settings.add-on.panel';
 
+const CAPABILITIES: readonly string[] = ['document-originals'];
+
+/** The day it is in `zone` now, `YYYY-MM-DD`. */
+export function todayIn(zone = 'UTC', now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, calendar: 'gregory', numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const of = (type: string): string => parts.find((part) => part.type === type)?.value ?? '';
+  return `${of('year')}-${of('month')}-${of('day')}`;
+}
+
 /** What the fill is handed: the slot's payload, as `@adminium/add-on-host` types it. */
 interface SettingsPanelPayload {
   settings: Record<string, unknown>;
   patch: (values: Record<string, unknown>) => void;
   samples: readonly unknown[];
+  /** What this server can do that an older one could not: `document-originals` (one original of an issued row, `document-render@1`). */
+  capabilities: readonly string[];
+  /** Today where the business is, `YYYY-MM-DD`: a setting that starts on a day counts from it. */
+  today: string;
 }
 
 interface Fill {
@@ -141,7 +154,7 @@ export function SettingsPanelFill({ addOn }: { addOn: AddOnDto }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <FillBoundary onError={() => setState({ status: 'failed' })}>{state.fill.render({ settings: values, patch, samples: [] })}</FillBoundary>
+      <FillBoundary onError={() => setState({ status: 'failed' })}>{state.fill.render({ settings: values, patch, samples: [], capabilities: CAPABILITIES, today: todayIn(addOn.timezone) })}</FillBoundary>
       {saveFailed && (
         <p role="alert" className="text-sm text-danger">
           {t('studio:addOns.settings.fillSaveFailed', 'That change could not be saved. Nothing was changed.')}

@@ -26,7 +26,7 @@
  * said to hold one only when it holds it whole (`holdsAddress`): `xmarta@…`
  * is somebody else.
  */
-import { auditEntityKeyPart, filesRepo, packJson, readJson, type MetaDb } from '@adminium/meta';
+import { auditEntityKeyPart, documentsRepo, filesRepo, packJson, readJson, type MetaDb } from '@adminium/meta';
 
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
@@ -517,7 +517,10 @@ export async function purgeRowFiles(meta: MetaDb, storage: FileStore, ids: reado
   const files = filesRepo(meta);
   let purged = 0;
   let failed = 0;
+  // An original the law keeps stays, though a row of theirs is what it was made from.
+  const kept = await documentsRepo(meta).keptFiles(ids, at);
   for (const id of ids) {
+    if (kept.has(id)) continue;
     const file = await files.findById(id);
     if (file === null) continue;
     try {

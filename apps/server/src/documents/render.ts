@@ -66,6 +66,17 @@
  * filled, its key says so, it is never emailed on its own (a person settles
  * it, as a stranger's is), and a later draw of the same row never takes
  * anything from it — so no request can make a day, or anything else, stick.
+ *
+ * ─── AN ISSUED ROW MAY HAVE ONE ORIGINAL ───────────────────────────────────
+ *
+ * Asked before anything else is drawn (`originals.ts`): the row has one, and
+ * it is handed out, whoever asks and in whatever language; or the row is
+ * owed one since it was issued, and its add-on is asked for THE original —
+ * drawn from what was kept then, in the customer's language. Any other row,
+ * issued or not, has none and never gets one afterwards. The files
+ * are stored first and one statement makes the row the original, so a stop
+ * in between leaves none, and of two at once one stands and the other is
+ * taken back. Everything else is drawn as it always was.
  */
 
 import { createHash } from 'node:crypto';
@@ -80,15 +91,22 @@ import {
   auditRepo,
   documentSequencesRepo,
   documentsRepo,
+  WITHHELD_FOR,
   documentProfilesRepo,
   filesRepo,
   newId,
+  originalDuesRepo,
   type DocumentProfile,
+  type DocumentHolders,
   type DocumentRow,
   type MetaDb,
+  type OriginalDue,
   type RecordRef,
 } from '@adminium/meta';
 
+import type { Kysely } from 'kysely';
+
+import type { SourceDatabase } from '../connections/manager.js';
 import { packageScope, packageWords } from '../i18n/label-for.js';
 
 import type { RecordFilter } from '../crud/filters.js';
@@ -98,21 +116,27 @@ import type { EmailLogger } from '../email/send.js';
 import { AppError } from '../errors.js';
 import { withholdRulesOf, type TableWithholds, type WithholdReader } from '../public-api/withhold.js';
 import { withholdsOn } from '../public-api/withholds-on.js';
-import type { DocumentHoldersAsk } from './holders.js';
+import { owedPaper, stillNames, type DocumentHoldersAsk, type Holding, type Paper } from './holders.js';
 import { ownedDocumentOff } from './app-documents.js';
 import { drawnWith, NO_CURRENCY, refusedWithout } from './currency.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
+import type { SnapshotView } from '../crud/identifiers.js';
 import { moneyCodeOf } from './money-code.js';
 import { emailDocument, type DocumentDelivery } from './deliver.js';
+import { completed, completedLetterhead, completedSource, freeze, keptAs, unfreeze, type Frozen, type Together } from './frozen.js';
 import {
   DOCUMENT_RENDER_CONTRACT,
   DOCUMENT_RENDER_VERSION,
   renderingProviderOf,
+  type RenderingProvider,
 } from './provider.js';
-import type { StatementPeriod, StatementRead } from './statement.js';
+import { dayOn, type StatementPeriod, type StatementRead } from './statement.js';
+import { wasAway } from './store-away.js';
 import { picturesFor, recordedPictures, type MadePicture } from './picture.js';
-import { buildSubject, coerceSlot, mappedTables, type ProfileMapping, type SubjectSlot } from './subject.js';
+import { buildSubject, coerceSlot, mappedTables, type BuiltSubject, type ProfileMapping, type SubjectSlot } from './subject.js';
 import { sameValue } from '../crud/write-values.js';
+import type { NotificationPublisher } from '../notifications/notify.js';
+import { issuedElsewhere, markOf, missingOf, numberTaken, originalKeyOf, originalSeriesOf, printedNumberOf, reasonsOf, saidOf, sameRow, tableSince, tellElsewhere, tellMissing, tellNotMade, type HeldReason, type IssuedAs, type SaidInEach } from './originals.js';
 
 /**
  * What a public reader may read of one table: a filter, nothing (the table
@@ -131,6 +155,10 @@ interface RenderedDocument {
   bytes: Uint8Array;
   locale: string;
   warnings: readonly string[];
+  /** The add-on's word that this is the row's original (`originals.ts`). */
+  original?: unknown;
+  /** The number it prints, where that is not the one it was handed (`originals.ts`). */
+  number?: unknown;
 }
 
 
@@ -172,6 +200,8 @@ export interface RenderDeps {
      * outbox's, a public door's — read with their own rules.
      */
     reader?: string | undefined;
+    /** The save the row was written in, while that is still open: read through it, as it stands there. */
+    db?: Kysely<SourceDatabase> | undefined;
   }) => Promise<SourceRead | null>;
   /**
    * One install's own non-secret settings: the add-on installed on the
@@ -201,6 +231,12 @@ export interface RenderDeps {
   /** Whom a row's documents are drawn for (`holders.ts`). Absent: nothing is kept of it, and a customer is shown one only as the log proves it theirs. */
   holders?: DocumentHoldersAsk | undefined;
   now?: () => number;
+  /** What a row was issued as, where its table keeps books: what its original hangs on. Absent or null: it has none. */
+  issuedAs?: ((input: { profile: DocumentProfile; row: Readonly<Record<string, unknown>>; tables: readonly string[]; db?: Kysely<SourceDatabase> | undefined }) => Promise<IssuedAs | null>) | undefined;
+  /** Whether a row is one of the app's sample rows: such a row was never issued to anybody. */
+  isSample?: ((connectionId: string, table: string, pk: Readonly<Record<string, unknown>>) => Promise<boolean>) | undefined;
+  /** Where a notice to the owners is announced. */
+  hub?: NotificationPublisher | undefined;
   /**
    * The connection's own currency and timezone, for a render that does NOT
    * read a source row. The mapped path gets both from `readSource`, which has
@@ -253,9 +289,6 @@ export interface DocumentWithhold {
   /** The key a person reader reads through: a rule's `when` declared on another key is not theirs to meet (none: every one applies). */
   readerKey?: string | undefined;
 }
-
-/** The register's mark on a document drawn for one reader (`claim.column`): never a column name, so never a claim a session makes. */
-export const WITHHELD_FOR = '$withheld-for';
 
 /**
  * Who a document was drawn for, when the tables it reads carry a `withhold`:
@@ -330,6 +363,17 @@ export interface RenderRequest {
    * whatever rows their role reaches. Set by the print-once door alone.
    */
   byMaker?: true | undefined;
+  /** The document as it stands today, though the row has an original: drawn as a copy. Without an original it asks for nothing. */
+  copy?: boolean | undefined;
+  /**
+   * Whether an original is the asker's (`holders.ts`). Somebody the row went
+   * to after it was issued is drawn nothing, not a copy either: it would be a
+   * second document under one number, for somebody else than the first.
+   * Answered `not-theirs`. Absent: whoever asks may see any.
+   */
+  isTheirs?: ((original: Paper) => Promise<boolean>) | undefined;
+  /** Asked on a row's own link. The office is told when that opens no original: its reader may have no other way to it. */
+  byLink?: true | undefined;
   /** Set by `renderEphemeral` alone: draw it and keep nothing. `renderDocument` never honours it from a caller. */
   ephemeral?: boolean | undefined;
 }
@@ -394,7 +438,14 @@ function typedValues(
 export type RenderOutcome =
   | { status: 'rendered'; document: DocumentRow; reused?: boolean }
   | { status: 'skipped'; reason: string }
-  | { status: 'failed'; document: DocumentRow | null; error: string };
+  /** `waiting`: its original is on its way — nothing is wrong with it, and it is made without anybody doing anything. */
+  | { status: 'failed'; document: DocumentRow | null; error: string; held?: Held; waiting?: true };
+
+/** Why the add-on makes no original of a row yet, in every language. */
+export interface Held {
+  says: SaidInEach;
+  reasons: HeldReason[];
+}
 
 /** A document drawn and kept nowhere: the bytes, for whoever asked, this once — or why there are none. */
 export type EphemeralOutcome = { status: 'drawn'; rendered: RenderedDocument[]; paper: string } | { status: 'skipped'; reason: string } | { status: 'failed'; error: string };
@@ -524,9 +575,24 @@ async function storeRendered(
   return stored;
 }
 
+/** Files of a draw that came to nothing: bytes first, then the row. What cannot go now is found by the look for files left behind. */
+async function dropFiles(deps: RenderDeps, ids: readonly string[]): Promise<void> {
+  const files = filesRepo(deps.meta);
+  for (const id of ids) {
+    const file = await files.findById(id);
+    if (file === null) continue;
+    try {
+      await deps.storage.remove(file);
+      await files.purge(file.id);
+    } catch (error) {
+      deps.logger?.warn({ err: error, fileId: id }, 'the file of a second draw could not be deleted');
+    }
+  }
+}
+
 export async function renderDocument(deps: RenderDeps, request: RenderRequest): Promise<RenderOutcome> {
   const outcome = await renderCore(deps, { ...request, ephemeral: false });
-  if (outcome.status === 'drawn') throw new Error('a stored render answered bytes');
+  if (outcome.status === 'drawn' || outcome.status === 'checked') throw new Error('a stored render answered bytes');
   return outcome;
 }
 
@@ -537,19 +603,20 @@ export async function renderDocument(deps: RenderDeps, request: RenderRequest): 
  */
 export async function renderEphemeral(deps: RenderDeps, request: RenderRequest): Promise<EphemeralOutcome> {
   const outcome = await renderCore(deps, { ...request, ephemeral: true, reuse: false });
-  if (outcome.status === 'rendered') throw new Error('a draw that keeps nothing answered a stored document');
+  if (outcome.status === 'rendered' || outcome.status === 'checked') throw new Error('a draw that keeps nothing answered a stored document');
   return outcome.status === 'failed' ? { status: 'failed', error: outcome.error } : outcome;
 }
 
 async function renderCore(
   deps: RenderDeps,
-  request: RenderRequest,
-): Promise<RenderOutcome | Extract<EphemeralOutcome, { status: 'drawn' }>> {
+  request: RenderRequest & { check?: true; owedOnly?: true },
+): Promise<RenderOutcome | Extract<EphemeralOutcome, { status: 'drawn' }> | Checked> {
   const now = deps.now ?? Date.now;
   const at = now();
   const profiles = documentProfilesRepo(deps.meta);
   const documents = documentsRepo(deps.meta);
-  const audit = auditRepo(deps.meta);
+  // A look for what is owed comes again and again: that nothing could draw it is written down once, on what is owed.
+  const audit = request.owedOnly === true ? { append: async () => undefined } : auditRepo(deps.meta);
 
   // 1 — the profile.
   const profile = await profiles.findById(request.profileId);
@@ -615,6 +682,7 @@ async function renderCore(
   }
 
   // 3 — the source row, with the requester's grants.
+  const options = profile.options as { locale?: string };
   const tables = mappedTables(profile.mapping as ProfileMapping, profile.table);
   /*
    * A document the profile emails out goes to an address a slot holds, which
@@ -622,7 +690,7 @@ async function renderCore(
    * changed hands (a ticket sent on) is printed without what its holder alone
    * reads. Drawn for a reader, it is that reader's.
    */
-  const mailsOut = typeof (profile.deliver as DocumentDelivery | null)?.emailSlot === 'string' && (profile.deliver as DocumentDelivery).emailSlot !== '';
+  const mailsOut = mailsItself(profile);
   const drawnFor = request.withhold ?? (mailsOut ? { rules: await withholdsOn(deps.meta, profile.connectionId), reader: null } : undefined);
   request = drawnFor === undefined ? request : { ...request, withhold: drawnFor };
   let source: SourceRead | null;
@@ -635,7 +703,7 @@ async function renderCore(
       pk: request.pk,
       tables,
       period: request.period,
-      locale: documentLocale(request.locale, (profile.options as { locale?: string }).locale),
+      locale: documentLocale(request.locale, options.locale),
       at,
       readFilters: request.readFilters,
       withhold: request.withhold,
@@ -667,9 +735,22 @@ async function renderCore(
   const holding = before === null ? null : await whose();
   // A document for some rows only (a receipt for money taken): any other row has none, through every door.
   const forRows = (profile.options as { where?: { column: string; in: unknown[] } }).where;
-  if (forRows !== undefined && !forRows.in.some((value) => sameValue(value, source!.row[forRows.column]))) {
-    return { status: 'skipped', reason: 'not-for-row' };
+  const forRow = forRows === undefined || forRows.in.some((value) => sameValue(value, source!.row[forRows.column]));
+  const makes = profile.ownerApp === null ? [] : (provider.originals?.() ?? []);
+  // What it is owed since it was issued. An invoice is made also once its row is void, for the register: nobody is handed it by that.
+  const dues = makes.some((one) => one.kind === profile.kind) && request.ephemeral !== true && Object.keys(request.values ?? {}).length === 0 ? await originalDuesRepo(deps.meta).ofRow(profile.connectionId, source.entity) : [];
+  /*
+   * Kept while its add-on did not run and could not say for which rows it
+   * makes the kind: of one it makes for others, this row is owed nothing. An
+   * invoice that was voided then is no invoice that was issued then.
+   */
+  const strays = dues.filter((due) => makes.some((one) => one.kind === due.kind && one.when !== (keptAs(due) ?? one.when)));
+  const owed = dues.filter((due) => !strays.includes(due));
+  if (strays.length > 0 && request.check !== true) {
+    await originalDuesRepo(deps.meta).remove(strays.map((one) => one.id));
+    if (request.owedOnly === true && strays.some((one) => one.kind === profile.kind)) return { status: 'skipped', reason: 'no-original' };
   }
+  if (!forRow && !(request.owedOnly === true && owed.some((one) => one.kind === profile.kind))) return { status: 'skipped', reason: 'not-for-row' };
 
   // A document that prints a money code is kept nowhere: drawn only by the door that keeps nothing.
   // (Read from the same stored schema the source was just read through: with none, there was no row to draw.)
@@ -678,6 +759,460 @@ async function renderCore(
   if (moneyCode !== null && request.ephemeral !== true) {
     return { status: 'failed', document: null, error: `a ${profile.kind} prints a code that is shown once: it is printed when asked for, and kept nowhere` };
   }
+
+  const base: DrawBase = { profile, provider, tables, schema, at, held: before === null || holding === null ? null : { before, after: holding } };
+  const series = seriesOf(profile, provider, source);
+  // A draw that is kept nowhere, or prints what whoever asked sent, is never an original and never asks for one.
+  if (request.ephemeral === true || Object.keys(request.values ?? {}).length > 0) return await drawRow(deps, base, request, source, { as: 'ordinary', series });
+
+  const kept = await documents.originalsOf(profile.connectionId, source.entity);
+  const mine = makes.find((one) => one.kind === profile.kind);
+  const issued = profile.ownerApp !== null && (mine !== undefined || kept.length > 0) ? ((await deps.issuedAs?.({ profile, row: source.row, tables })) ?? null) : null;
+  // The originals of this very row, by what it was issued as (a draft was issued as nothing).
+  const keyFor = (of: string): string | null => (issued === null || issued.number === null ? null : originalKeyOf(source.entity, of, issued.number));
+  const theirsNow = async (): Promise<DocumentRow[]> => (await documents.originalsOf(profile.connectionId, source.entity)).filter((one) => one.original!.key === keyFor(one.kind) && sameRow(one.original!.row, issued?.row ?? null));
+  const theirs = kept.filter((one) => one.original!.key === keyFor(one.kind) && sameRow(one.original!.row, issued?.row ?? null));
+  const own = theirs.find((one) => one.kind === profile.kind);
+  const refsOf = (among: readonly DocumentRow[]): OriginalRef[] =>
+    among.filter((one) => one.kind !== profile.kind).map((one) => ({ kind: one.kind, format: one.original!.format, profile: one.original!.profile, number: one.number }));
+  // A row that is a draft was never issued, or is so no more.
+  const isOwed = (one: OriginalDue): boolean => issued?.state != null && one.key === keyFor(one.kind) && sameRow(one.entityRow, issued?.row ?? null);
+  const due = own === undefined ? owed.find((one) => one.kind === profile.kind && isOwed(one)) : undefined;
+  // The customer's own language, whoever asks: what is made is made once, for everybody.
+  const language = documentLocale(options.locale, issued?.language ?? request.locale);
+  if (request.check === true) {
+    if (issued === null || own !== undefined || mine === undefined || provider.check === undefined) return { status: 'checked', reasons: [] };
+    // Issued without one, it gets none.
+    if (due === undefined && (issued.state === mine.when || (issued.state === 'void' && mine.when === 'issued'))) return { status: 'checked', reasons: [] };
+    // Issued already and not made yet: what would be drawn is what was kept, not what the record says now.
+    const kept = due?.frozen == null ? null : unfreeze<SourceRead>(due.frozen);
+    const asked = { ...request, locale: kept?.locale ?? language, paper: undefined };
+    if (kept === null) return await drawRow(deps, base, asked, source, { as: 'check', others: refsOf(theirs) });
+    const then = await completedBy(deps, base, kept, source, mine.together, due!.state === 'held' ? 'settings too' : 'records');
+    return await drawRow(deps, then.base, asked, then.source, { as: 'check', others: refsOf(theirs), parted: then.parted });
+  }
+  const key = keyFor(profile.kind);
+  if (issued === null || key === null) return request.owedOnly === true ? { status: 'skipped', reason: 'nothing-owed' } : await drawRow(deps, base, request, source, { as: 'ordinary', series });
+
+  // Whoever sits in front of the answer reads why; a customer, a rule or a mail does not, and the owner is told.
+  const looking = request.actorKind === 'user' && (request.jobId ?? null) === null;
+  const tell = async (error: string, held?: Held): Promise<void> => {
+    if (!looking) await tellNotMade(deps, { entity: source.entity, number: issued.number!, error, says: held?.says ?? null, at });
+  };
+
+  /** Somebody asked whom it was not issued to. The office is told where only it can put that right, unless it reads so itself where a mail did not go. */
+  const notTheirs = async ({ claim }: Pick<DocumentRow, 'claim'>) => {
+    if (request.actorKind === 'api-key' && (request.byLink === true || (await deps.holders?.wentOn(profile, { entity: source.entity }, claim!.holders!)) !== false)) await tellElsewhere(deps, { entity: source.entity, number: issued.number!, at });
+    return NOT_THEIRS;
+  };
+
+  if (own !== undefined) {
+    if (request.owedOnly === true) return { status: 'rendered', document: own, reused: true };
+    if ((await request.isTheirs?.(own)) === false) return await notTheirs(own);
+    // Its bytes went after the years the law asks for: what is drawn now says that it is a copy.
+    if (request.copy === true || (own.fileId === null && own.htmlFileId === null)) return await drawRow(deps, base, request, source, { as: 'copy', of: own, series });
+    return await handOut(deps, base, request, own);
+  }
+  if (kept.some((one) => one.kind === profile.kind && one.original!.key === key)) {
+    // Made of a row that had this key and this number before: never this one's, whoever asks.
+    const says = await numberTaken(deps.meta, issued.number!, null);
+    await tell(says['en-US']!, { says, reasons: [] });
+    return { status: 'failed', document: null, error: says['en-US']!, held: { says, reasons: [] } };
+  }
+
+  // Not made yet, and known already to be another's: whoever asks hears no more of it than of one that is there.
+  const promised = due?.frozen == null ? null : (unfreeze(due.frozen)?.holders ?? null);
+  if (due !== undefined && promised !== null && (await request.isTheirs?.(owedPaper(due, promised))) === false) return await notTheirs(owedPaper(due, promised));
+
+  // A cancellation names what it cancels: that one's original is made first.
+  if (mine?.when === 'void') {
+    for (const first of owed.filter((one) => one.kind !== profile.kind && isOwed(one) && makes.some((other) => other.kind === one.kind && other.when === 'issued'))) {
+      const outcome = await renderCore(deps, { profileId: first.profileId, pk: request.pk, actorKind: 'system', reuse: true, owedOnly: true });
+      if (outcome.status === 'failed' && outcome.waiting === true) return { ...outcome, document: null };
+    }
+  }
+
+  if (due !== undefined) {
+    const others = (await theirsNow()).filter((one) => one.kind !== profile.kind);
+    const made = await makeOwed(deps, base, request, due, { when: mine?.when ?? 'issued', together: mine?.together, others: refsOf(others), number: issued.number!, cancels: mine?.when === 'void' ? (others.find((one) => one.claim?.holders?.issued !== undefined) ?? null) : null, language, series, tell });
+    if (made !== 'no-original') return made.status === 'rendered' && (await request.isTheirs?.(made.document)) === false ? await notTheirs(made.document) : made;
+    return request.owedOnly === true ? { status: 'skipped', reason: 'no-original' } : await drawRow(deps, base, request, source, { as: 'ordinary', series });
+  }
+  if (request.owedOnly === true) return { status: 'skipped', reason: 'nothing-owed' };
+  /*
+   * Issued without an original, so it has none: whether a row gets one is
+   * decided once, by the save that issued it (`dues.ts`). An original made
+   * now would be another document under a number that was handed out before.
+   */
+  const states = mine !== undefined && (issued.state === mine.when || (issued.state === 'void' && mine.when === 'issued'));
+  const since = states ? issued.notBefore[mine.when] : null;
+  const lost = since === null ? null : await lostOriginal(deps, base, { ...request, locale: language }, source, since, refsOf(theirs));
+  if (lost !== null) await tellMissing(deps, { app: profile.ownerApp!, entity: source.entity, number: issued.number!, says: lost, at });
+  return await drawRow(deps, base, request, source, { as: 'ordinary', series, lost });
+}
+
+/**
+ * What is to be said of an issued row that should have an original and has
+ * none, or null. This server's own store can be older than the row: a backup
+ * of it was put back, and what it knew of the row went with that. It is so
+ * only of a row that was issued at a moment (`since`) at which, as far as the
+ * store knows, no server ran (`store-away.ts`): any other was issued before
+ * its eyes, and has none because that was decided then. Whether originals
+ * were on for such a row is for the add-on to say, by its day and that
+ * moment. Of a row whose table keeps no such moment nothing is asked: better
+ * silent than wrong.
+ * Never throws, and changes nothing about what is drawn.
+ */
+async function lostOriginal(deps: RenderDeps, base: DrawBase, request: RenderRequest, source: SourceRead, since: number, others: readonly OriginalRef[]): Promise<SaidInEach | null> {
+  if (base.provider.check === undefined) return null;
+  try {
+    if (!(await wasAway(deps.meta, since))) return null;
+    if ((await deps.isSample?.(base.profile.connectionId, base.profile.table, source.entity.pk)) === true) return null;
+    const asked = await drawRow(deps, base, { ...request, paper: undefined, reuse: false }, source, { as: 'check', others, missing: { notBefore: dayOn(since, source.timezone) } });
+    return typeof asked === 'object' && asked.status === 'checked' ? missingOf(asked.reasons) : null;
+  } catch (error) {
+    deps.logger?.warn({ err: error, profileId: base.profile.id }, 'an add-on could not say whether a row should have an original');
+    return null;
+  }
+}
+
+/** The answer to somebody the row went to after its original was made for another. */
+const NOT_THEIRS = { status: 'skipped', reason: 'not-theirs' } as const;
+
+/**
+ * Whose the document is that this row was issued with, for the one that
+ * cancels it: the original's word, or that of one still to be made. Null
+ * where there is none, or it does not say.
+ */
+async function issuedHolders(deps: RenderDeps, profile: DocumentProfile, entity: RecordRef, number: string): Promise<DocumentHolders | null> {
+  const isIt = (kind: string, key: string | null): boolean => kind !== profile.kind && key === originalKeyOf(entity, kind, number);
+  const made = (await documentsRepo(deps.meta).originalsOf(profile.connectionId, entity)).find((one) => isIt(one.kind, one.original!.key))?.claim?.holders;
+  if (made?.issued !== undefined) return made;
+  const owed = (await originalDuesRepo(deps.meta).ofRow(profile.connectionId, entity)).find((one) => isIt(one.kind, one.key) && keptAs(one) === 'issued');
+  const kept = owed?.frozen == null ? null : (unfreeze(owed.frozen)?.holders ?? null);
+  return kept?.issued === undefined ? null : kept;
+}
+
+/** The slots that never say whom a document is for: an amount, a list, a picture. */
+const NOT_OF_A_PERSON: ReadonlySet<string> = new Set(['money', 'number', 'currency', 'collection', 'picture']);
+
+/**
+ * The same document for whom another one was issued: what it says of them is
+ * what that one said, a detail it did not have included. A copy and a
+ * cancellation go under the number of an original, and one number names one
+ * recipient. Null where that one says nothing that can be read as such.
+ */
+async function namedAs(deps: RenderDeps, profile: DocumentProfile, slots: readonly SubjectSlot[], together: Together | undefined, built: BuiltSubject, original: DocumentRow): Promise<BuiltSubject | null> {
+  const own = (await deps.holders?.recipientColumns(profile)) ?? new Set<string>();
+  const wholes = new Set((together?.slots ?? []).flat());
+  const theirs = slots.filter((slot) => {
+    const mapped = (profile.mapping as ProfileMapping)[slot.id];
+    if (mapped === undefined || NOT_OF_A_PERSON.has(slot.type)) return false;
+    return wholes.has(slot.id) || 'ref' in mapped || ('column' in mapped && own.has(mapped.column));
+  });
+  const said = (original.subject?.['fields'] ?? {}) as Readonly<Record<string, unknown>>;
+  if (theirs.length === 0) return built;
+  if (!theirs.some((slot) => said[slot.id] !== undefined)) return null;
+  const fields = { ...built.subject.fields };
+  const missing = new Set(built.missing);
+  for (const slot of theirs) {
+    if (said[slot.id] === undefined) {
+      delete fields[slot.id];
+      if (slot.required) missing.add(slot.id);
+    } else {
+      fields[slot.id] = said[slot.id];
+      missing.delete(slot.id);
+    }
+  }
+  return { ...built, subject: { ...built.subject, fields }, missing: [...missing] };
+}
+
+/** A request for the one document everybody gets: nobody's own language, paper or view of the rows. */
+const forEverybody = (request: RenderRequest, locale: string): RenderRequest => ({ ...request, locale, paper: undefined, reuse: false, readFilters: undefined, withhold: undefined, isTheirs: undefined });
+
+const MINUTE_MS = 60_000;
+/** After a try that failed for a passing reason (no storage, no database): the next ones, and then the owner is told. */
+const TRIED_AGAIN_MS = [10_000, 30_000, MINUTE_MS, 5 * MINUTE_MS, 15 * MINUTE_MS, 30 * MINUTE_MS] as const;
+/** Held back, refused, or failing for long: looked at again this often, and whenever somebody asks. */
+export const HELD_AGAIN_MS = 60 * MINUTE_MS;
+
+/**
+ * THE ORIGINAL THAT IS OWED, drawn from what its document said when the row
+ * was issued. Whoever comes first makes it: the job, a customer, a mail. It
+ * is owed until it is made, or until the add-on says that this row has none.
+ *
+ * Held back or refused, nothing was handed out, so a detail that was missing
+ * may be filled in: what was empty then is taken from the record as it is
+ * now, and what was filled stays (`frozen.ts`). Only a cancellation that is
+ * still held then is drawn of the records as they are: nothing else could
+ * ever put it right.
+ */
+async function makeOwed(
+  deps: RenderDeps,
+  base: DrawBase,
+  request: RenderRequest & { owedOnly?: true },
+  due: OriginalDue,
+  about: { when: 'issued' | 'void'; together: Together | undefined; others: readonly OriginalRef[]; number: string; cancels: DocumentRow | null; language: string; series: string | undefined; tell: (error: string, held?: Held) => Promise<void> },
+): Promise<RenderOutcome | 'no-original'> {
+  const { profile, tables, at } = base;
+  const dues = originalDuesRepo(deps.meta);
+  const documents = documentsRepo(deps.meta);
+  let frozen = due.frozen === null ? null : unfreeze<SourceRead>(due.frozen);
+  const again = due.state === 'held' || due.state === 'failed';
+  const locale = frozen?.locale ?? about.language;
+  const ask = forEverybody(request, locale);
+  /** Of the tries that came to nothing, the register keeps the last. */
+  const cleared = (keep: 'last' | 'none'): Promise<void> => documents.takeBackFailed(profile.id, due.entity, due.createdAt, keep);
+  /** Nothing was made for good: the owner hears of a new reason at once, and is reminded of an old one only by somebody asking. */
+  const notMade = async (state: 'held' | 'failed', outcome: Extract<RenderOutcome, { status: 'failed' }>): Promise<RenderOutcome> => {
+    const news = !again || due.error !== outcome.error;
+    await dues.tried(due.id, { state, attempts: due.attempts + 1, nextAt: at + HELD_AGAIN_MS, error: outcome.error });
+    if (outcome.document !== null) await cleared('last');
+    if (news || request.owedOnly !== true) await about.tell(outcome.error, outcome.held);
+    return outcome;
+  };
+  /** The row as it is now, and whose it is: both of one moment, as an original is only for whom it was drawn. */
+  const readNow = async (): Promise<{ source: SourceRead; holders: DocumentHolders | null } | null> => {
+    const whose = await deps.holders?.issuedFor(profile, request.pk);
+    const source = await deps.readSource({ profile, pk: request.pk, tables, locale, at });
+    if (source === null) return null;
+    if (whose === undefined) return { source, holders: null };
+    if (!deps.holders!.sameIssued(whose, await deps.holders!.issuedFor(profile, request.pk))) throw new Error('the row went to somebody else while its original was made');
+    return { source, holders: deps.holders!.stampIssued(whose) };
+  };
+  try {
+    // A cancellation is theirs whose the document it cancels is, and names them (`namedAs`).
+    const whose = about.when === 'void' ? await issuedHolders(deps, profile, due.entity, about.number) : null;
+    const went = whose === null || deps.holders === undefined ? false : await deps.holders.wentOn(profile, { entity: due.entity }, whose);
+    if (whose !== null && about.cancels === null) {
+      // What it cancels is not made yet, so whom that names cannot be said here: the row goes back to them first.
+      if (went === true) {
+        const says = await issuedElsewhere(deps.meta, about.number);
+        return await notMade('held', { status: 'failed', document: null, error: `HELD: ${says['en-US']!}`, held: { says, reasons: [] } });
+      }
+      // It is back, and what was kept at the voiding still names the other.
+      if (frozen !== null && frozen.source !== null && !stillNames(whose, frozen.source.row)) frozen = { ...frozen, source: null };
+    }
+    let read: Awaited<ReturnType<typeof readNow>> = null;
+    if (frozen === null || frozen.source === null || again) {
+      read = await readNow();
+      if (read === null) return { status: 'skipped', reason: 'row-gone' };
+    }
+    let now = read?.source ?? null;
+    const holders = whose ?? (frozen?.source == null ? read?.holders : frozen.holders) ?? null;
+    const as: Extract<DrawAs, { as: 'original' }> = { as: 'original', holders, key: due.key, row: due.entityRow, others: about.others, namedAs: about.cancels, together: about.together, series: about.series, quiet: request.owedOnly === true };
+    const drawnBy = async (then: { base: DrawBase; source: SourceRead; parted: readonly string[] }) => await drawRow(deps, then.base, ask, then.source, { ...as, parted: then.parted });
+    const takeBack = async (one: RenderOutcome | 'no-original'): Promise<void> => {
+      if (typeof one === 'object' && one.status === 'failed' && one.document !== null) await documents.takeBack(one.document.id);
+    };
+    const notWhole = (one: RenderOutcome | 'no-original'): boolean => typeof one === 'object' && one.status === 'failed';
+    let made: RenderOutcome | 'no-original';
+    if (frozen === null) made = await drawnBy({ base, source: now!, parted: [] });
+    // Its add-on has said that the row has one; only what was missing of it is asked for again.
+    else if (due.state === 'held') made = await drawnBy(await completedBy(deps, base, frozen, now, about.together, 'settings too'));
+    else {
+      // Whether it has one is its add-on's word about the settings it was issued under: until that is given, none filled in since is shown to it.
+      made = await drawnBy({ ...asItStood(base, frozen, now), parted: [] });
+      // Held: it has one, and something of it is missing. That may have been filled in since, so whoever asks first hears of the row as it is by now.
+      const held = typeof made === 'object' && made.status === 'failed' && made.held !== undefined;
+      if (held && now === null) now = await deps.readSource({ profile, pk: request.pk, tables, locale, at });
+      if ((again || held) && now !== null && notWhole(made)) {
+        await takeBack(made);
+        made = await drawnBy(await completedBy(deps, base, frozen, now, about.together, held ? 'settings too' : 'records'));
+      }
+    }
+    if (about.when === 'void' && again && frozen !== null && now !== null && typeof made === 'object' && made.status === 'failed' && made.held !== undefined) {
+      // A void row cannot be voided and issued anew: what was wrong on it is put right in the records, or never.
+      await takeBack(made);
+      const live = await drawRow(deps, { ...base, clock: frozen.at }, ask, now, { ...as, holders: whose ?? read?.holders ?? null, namedAs: went === false ? null : about.cancels });
+      // Originals were switched off since: it is owed one all the same.
+      made = typeof live === 'string' ? { ...made, document: null } : live;
+    }
+    if (typeof made === 'string') {
+      await dues.remove([due.id]);
+      return 'no-original';
+    }
+    if (made.status === 'failed') return await notMade(made.held === undefined ? 'failed' : 'held', made);
+    await dues.remove([due.id]);
+    await cleared('none');
+    return made;
+  } catch (cause) {
+    const error = cause instanceof Error ? cause.message : String(cause);
+    if (cause instanceof DocumentReadError) return await notMade('failed', { status: 'failed', document: null, error });
+    const wait = TRIED_AGAIN_MS[due.attempts];
+    deps.logger?.warn({ err: cause, dueId: due.id }, 'the original of an issued row could not be made');
+    // The register's row of this try says it; those before it are one too many.
+    await cleared('last');
+    if (again || wait === undefined) return await notMade('failed', { status: 'failed', document: null, error });
+    await dues.tried(due.id, { state: due.state, attempts: due.attempts + 1, nextAt: at + wait, error });
+    return { status: 'failed', document: null, error, waiting: true };
+  }
+}
+
+/** What a draw is given of a document that was kept, as it stood; `now` stands in for a row that could not be read then. */
+function asItStood(base: DrawBase, kept: Frozen<SourceRead>, now: SourceRead | null): { base: DrawBase; source: SourceRead } {
+  return {
+    base: { ...base, clock: kept.at, profile: { ...base.profile, mapping: kept.mapping, options: kept.options } as DocumentProfile, given: { settings: kept.settings, business: kept.business as Awaited<ReturnType<RenderDeps['business']>>, words: kept.words } },
+    source: kept.source ?? now!,
+  };
+}
+
+/** The same, with what was empty in it taken from `now` where there is one; of the settings only once its add-on has said that the row has an original. */
+async function completedBy(deps: RenderDeps, base: DrawBase, kept: Frozen<SourceRead>, now: SourceRead | null, together: Together | undefined, what: 'records' | 'settings too'): Promise<{ base: DrawBase; source: SourceRead; parted: readonly string[] }> {
+  const then = asItStood(base, kept, now);
+  if (now === null) return { ...then, parted: [] };
+  const { source, parted: ofSource } = completedSource(then.source, now, kept.mapping, together?.slots);
+  if (what === 'records') return { base: then.base, source, parted: ofSource };
+  const { profile } = base;
+  const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId };
+  const { value: settings, parted: ofSettings } = completed(kept.settings, await deps.settingsFor(profile.addOnKey, where), together?.settings);
+  const business = completedLetterhead(kept.business, await deps.business(profile.addOnKey, where)) as Awaited<ReturnType<RenderDeps['business']>>;
+  return { base: { ...then.base, given: { ...then.base.given!, settings, business } }, source, parted: [...ofSource, ...ofSettings] };
+}
+
+/** What a document of this row would be drawn with now, kept for later: read through the save that issues it. */
+export async function keepForLater(
+  deps: RenderDeps,
+  input: { profile: DocumentProfile; pk: Readonly<Record<string, unknown>>; at: number; as: 'issued' | 'void'; db: Kysely<SourceDatabase>; ownLanguage: string },
+): Promise<{ frozen: string; row: string | null } | null> {
+  const { profile, pk, at, as, db } = input;
+  const tables = mappedTables(profile.mapping as ProfileMapping, profile.table);
+  const options = profile.options as { locale?: string };
+  let locale = documentLocale(options.locale, input.ownLanguage);
+  let source = await deps.readSource({ profile, pk, tables, locale, at, db });
+  if (source === null) return null;
+  const issued = (await deps.issuedAs?.({ profile, row: source.row, tables, db })) ?? null;
+  if (issued === null) return null;
+  const language = documentLocale(options.locale, issued.language ?? input.ownLanguage);
+  if (language !== locale) {
+    locale = language;
+    source = (await deps.readSource({ profile, pk, tables, locale, at, db })) ?? source;
+  }
+  // What cancels a document is theirs whose that one is, wherever the row went in between.
+  const cancelled = as === 'void' && issued.number !== null ? await issuedHolders(deps, profile, source.entity, issued.number) : null;
+  const whose = cancelled === null ? await deps.holders?.issuedFor(profile, pk, db) : undefined;
+  return { frozen: await frozenAs(deps, { profile, at, as, locale, source, holders: cancelled ?? (whose === undefined ? null : deps.holders!.stampIssued(whose)) }), row: issued.row };
+}
+
+async function frozenAs(deps: RenderDeps, input: { profile: DocumentProfile; at: number; as: 'issued' | 'void'; locale: string; source: SourceRead | null; holders: DocumentHolders | null }): Promise<string> {
+  const { profile, at, as, locale, source, holders } = input;
+  const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId };
+  const { words } = await wordsFor(deps.meta, profile.addOnKey, locale);
+  return freeze<SourceRead>({ v: 1, at, as, locale, source, mapping: profile.mapping as Record<string, unknown>, options: profile.options as Record<string, unknown>, settings: await deps.settingsFor(profile.addOnKey, where), business: await deps.business(profile.addOnKey, where), words: words ?? null, holders });
+}
+
+/** Of a row whose records cannot be read: what it was issued under, which decides whether it has an original. */
+export async function keepWithoutSource(deps: RenderDeps, input: { profile: DocumentProfile; at: number; as: 'issued' | 'void'; ownLanguage: string }): Promise<string> {
+  return await frozenAs(deps, { profile: input.profile, at: input.at, as: input.as, locale: documentLocale((input.profile.options as { locale?: string }).locale, input.ownLanguage), source: null, holders: null });
+}
+
+/** The original one row is owed of a kind, made now if it can be: nothing else is drawn, handed out or mailed. */
+export async function renderOwed(deps: RenderDeps, request: Pick<RenderRequest, 'profileId' | 'pk' | 'jobId'>): Promise<RenderOutcome> {
+  const outcome = await renderCore(deps, { ...request, actorKind: 'system', reuse: true, owedOnly: true });
+  if (outcome.status === 'drawn' || outcome.status === 'checked') throw new Error('an owed original answered bytes');
+  return outcome;
+}
+
+/** What would hold this row's original back, asked of its add-on without drawing anything; nothing where it makes none. */
+export async function checkOriginal(deps: RenderDeps, request: RenderRequest): Promise<{ status: 'checked'; reasons: HeldReason[] } | Extract<RenderOutcome, { status: 'skipped' | 'failed' }>> {
+  const outcome = await renderCore(deps, { ...request, ephemeral: false, reuse: false, check: true });
+  if (outcome.status === 'rendered' || outcome.status === 'drawn') throw new Error('a check drew a document');
+  return outcome;
+}
+
+/** What every draw of one request shares. */
+interface DrawBase {
+  profile: DocumentProfile;
+  provider: RenderingProvider;
+  tables: readonly string[];
+  schema: SnapshotView | null;
+  at: number;
+  /** Whose the row was right before it was read and right after; null where nothing keeps it. */
+  held?: { before: Holding; after: Holding } | null | undefined;
+  /** The document's own clock, where that is not the draw's: the moment its row was issued. */
+  clock?: number | undefined;
+  /** What it is drawn with, where that was kept from then. */
+  given?: { settings: Record<string, unknown>; business: Awaited<ReturnType<RenderDeps['business']>>; words: Record<string, string> | null } | undefined;
+}
+
+/** What is drawn: today's document; the row's original; or, beside an original, a copy. */
+type DrawAs =
+  | { as: 'check'; others: readonly OriginalRef[]; parted?: readonly string[]; missing?: { notBefore: string }; series?: undefined }
+  /** `lost`: it should have been the row's original, which is gone; what its add-on says of that. */
+  | { as: 'ordinary'; series?: string | undefined; lost?: SaidInEach | null }
+  | { as: 'copy'; of: DocumentRow; series?: string | undefined }
+  /** `holders`: whose the row was when it was issued. `namedAs`: the original it cancels, which says whom it is for. `parted`: what can't be filled in any more. `quiet`: nobody asked for it, so it is mailed to nobody. */
+  | { as: 'original'; key: string; row: string | null; holders: DocumentHolders | null; namedAs: DocumentRow | null; together: Together | undefined; others: readonly OriginalRef[]; parted?: readonly string[]; series?: string | undefined; quiet?: boolean };
+
+/** What an add-on asked for an original is told besides the row itself. */
+const originalWord = (mode: { others: readonly OriginalRef[]; parted?: readonly string[]; missing?: { notBefore: string } }) => ({
+  others: mode.others,
+  ...((mode.parted ?? []).length === 0 ? {} : { parted: mode.parted! }),
+  ...(mode.missing === undefined ? {} : { missing: mode.missing }),
+});
+
+/** Another original of the same row, as the add-on is told of it. */
+interface OriginalRef {
+  kind: string;
+  format: string;
+  profile: string | null;
+  number: string | null;
+}
+
+type Checked = { status: 'checked'; reasons: HeldReason[] };
+
+/** The series a document is numbered on: its mapping's, or, for a kind with originals whose rows bring no number, its table's. */
+function seriesOf(profile: DocumentProfile, provider: RenderingProvider, source: SourceRead): string | undefined {
+  if (source.ownNumber !== undefined || profile.ownerApp === null) return undefined;
+  return provider.originals?.().some((one) => one.kind === profile.kind) === true ? originalSeriesOf(profile) : undefined;
+}
+
+/** The original, as it was made: to whoever asks, and once by mail where the mapping sends its documents and this one has not gone. */
+async function handOut(deps: RenderDeps, base: DrawBase, request: RenderRequest, own: DocumentRow): Promise<RenderOutcome> {
+  const { profile } = base;
+  const documents = documentsRepo(deps.meta);
+  let document = own;
+  // The app was installed again since: its new mapping's document from now on, on every door that lists by mapping.
+  if (document.profileId !== profile.id) document = (await documents.moveToProfile(document.id, profile.id)) ?? document;
+  if (request.reuse !== true && document.delivery === null && mailsItself(profile)) {
+    await emailDocument({ meta: deps.meta, runtime: deps.runtime, ...(deps.logger === undefined ? {} : { logger: deps.logger }), untold: deps.untold }, { document, profile });
+    document = (await documents.findById(document.id)) ?? document;
+  }
+  return { status: 'rendered', document, reused: true };
+}
+
+/**
+ * The document of another row that has this number, or null. An original
+ * keeps its number for good, also once its row was deleted: the paper is out
+ * and is kept under it. Any other document gives it up with its row.
+ */
+async function takenBy(deps: RenderDeps, base: DrawBase, entity: RecordRef, number: string): Promise<{ at: number; gone: boolean } | null> {
+  const { profile, at } = base;
+  const others = await documentsRepo(deps.meta).othersNumbered({ connectionId: profile.connectionId, addOnKey: profile.addOnKey, kind: profile.kind, number, since: await tableSince(deps.meta, profile), entity });
+  for (const other of others) {
+    // A row that cannot be read is there.
+    const there = await deps.readSource({ profile, pk: other.entity.pk, tables: [], locale: 'en-US', at }).catch(() => 'unread');
+    if (there !== null || other.original) return { at: other.at, gone: there === null };
+  }
+  return null;
+}
+
+/** Whether a mapping emails what it draws. */
+const mailsItself = (profile: DocumentProfile): boolean => typeof (profile.deliver as DocumentDelivery | null)?.emailSlot === 'string' && (profile.deliver as DocumentDelivery).emailSlot !== '';
+
+async function drawRow(deps: RenderDeps, base: DrawBase, request: RenderRequest, source: SourceRead, mode: Extract<DrawAs, { as: 'original' }>): Promise<RenderOutcome | 'no-original'>;
+async function drawRow(deps: RenderDeps, base: DrawBase, request: RenderRequest, source: SourceRead, mode: Extract<DrawAs, { as: 'check' }>): Promise<Checked>;
+async function drawRow(deps: RenderDeps, base: DrawBase, request: RenderRequest, source: SourceRead, mode: Exclude<DrawAs, { as: 'original' | 'check' }>): Promise<RenderOutcome | Extract<EphemeralOutcome, { status: 'drawn' }>>;
+async function drawRow(
+  deps: RenderDeps,
+  base: DrawBase,
+  request: RenderRequest,
+  source: SourceRead,
+  mode: DrawAs,
+): Promise<RenderOutcome | Extract<EphemeralOutcome, { status: 'drawn' }> | Checked | 'no-original'> {
+  const { profile, provider, tables, schema, at } = base;
+  const documents = documentsRepo(deps.meta);
+  const audit = auditRepo(deps.meta);
 
   // 4 — the subject, frozen into a row that exists before the bytes do.
   const options = profile.options as {
@@ -697,8 +1232,9 @@ async function renderCore(
   }
   const paper = (request.paper ?? options.paper ?? kind?.paper[0] ?? 'a4') as string;
   const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId };
-  const settings = await deps.settingsFor(profile.addOnKey, where);
-  const business = await deps.business(profile.addOnKey, where);
+  const settings = base.given?.settings ?? (await deps.settingsFor(profile.addOnKey, where));
+  const business = base.given?.business ?? (await deps.business(profile.addOnKey, where));
+  const wordsIn = async (of: string): Promise<{ words?: Record<string, string> }> => (base.given === undefined ? await wordsFor(deps.meta, profile.addOnKey, of) : base.given.words === null ? {} : { words: base.given.words });
   const values =
     request.values === undefined || Object.keys(request.values).length === 0
       ? undefined
@@ -718,7 +1254,7 @@ async function renderCore(
   let pictures: Record<string, MadePicture> = {};
   // What the register says the request filled: the slot ids, beside what was printed — and each picture as what it was, never its bytes.
   const recorded = (subject: typeof built.subject): Record<string, unknown> => {
-    const kept = { ...recordedPictures(subject as unknown as Record<string, unknown>, pictures), ...(built.noCurrency ? { noCurrency: true } : {}) };
+    const kept = { ...recordedPictures(subject as unknown as Record<string, unknown>, pictures), ...(built.noCurrency ? { noCurrency: true } : {}), ...(mode.as === 'copy' ? { copy: true } : {}), ...(mode.as === 'ordinary' && mode.lost != null ? { originalMissing: mode.lost } : {}) };
     return values === undefined ? kept : { ...kept, requestValues: Object.keys(values).sort() };
   };
 
@@ -729,6 +1265,7 @@ async function renderCore(
     // drawn before, and draw each one again under a new number.
     ...(values === undefined ? {} : { values }),
     ...(readerMark === null ? {} : { withheldFor: readerMark }),
+    ...(mode.as === 'copy' ? { copyOf: mode.of.id } : {}),
     pk: source.entity.pk,
     row: source.row,
     collections: source.collections,
@@ -744,7 +1281,7 @@ async function renderCore(
   if (request.reuse === true) {
     const stored = await documents.findReusable(profile.connectionId, reuseKey);
     // Never one drawn for whoever the row belonged to before, or from its draft: it may print all the same and not be theirs to open.
-    if (stored !== null && (holding === null || (await deps.holders!.forTheSame(profile, stored, source.entity.pk, holding)))) return { status: 'rendered', document: stored, reused: true };
+    if (stored !== null && (base.held == null || (await deps.holders!.forTheSame(profile, stored, source.entity.pk, base.held.after)))) return { status: 'rendered', document: stored, reused: true };
   }
 
   /*
@@ -755,12 +1292,24 @@ async function renderCore(
    */
   const sequences = documentSequencesRepo(deps.meta);
   const prefix = options.prefix ?? '';
-  const ownNumber = source.ownNumber;
-  const carried = ownNumber === undefined ? await documents.numberFor(profile.id, source.entity) : null;
+  // A copy is its original's, whatever that one printed.
+  const ownNumber = mode.as === 'copy' && source.ownNumber !== undefined ? (mode.of.number ?? source.ownNumber) : source.ownNumber;
+  // A copy is its original's, whichever mapping that was drawn by.
+  const carried = ownNumber !== undefined ? null : mode.as === 'copy' ? mode.of.number : await documents.numberFor(profile.id, source.entity);
+  const series = mode.series ?? profile.id;
+  // The table's own series starts past what the mapping gave before it had one.
+  if (series !== profile.id && ownNumber === undefined && carried === null) {
+    const before = await sequences.peek(profile.id);
+    if (before > (await sequences.peek(series))) await sequences.raiseTo(series, before, at);
+  }
   let number: string | null =
-    ownNumber !== undefined ? ownNumber : (carried ?? `${prefix}${String(await sequences.peek(profile.id))}`);
+    ownNumber !== undefined ? ownNumber : (carried ?? `${prefix}${String(await sequences.peek(series))}`);
   // Drawn again, it is the same document: a slot it filled by default (the day it was made) stays as it was.
-  const drawnBefore = (await documents.drawnFor(profile.id, source.entity))?.subject?.['fields'];
+  // An original is of the moment its row was issued, whatever a draft of it was drawn on.
+  const earlier = mode.as === 'original' && base.clock !== undefined ? null : mode.as === 'copy' ? mode.of : await documents.drawnFor(profile.id, source.entity);
+  const drawnBefore = earlier?.subject?.['fields'];
+  // What it printed went with its keeping time; the day it was first made did not.
+  const firstMade = earlier === null || earlier.clearedAt === null ? null : mode.as === 'copy' ? earlier.createdAt : await documents.firstDrawnAt(profile.id, source.entity);
 
   // A slot that prints the record's pay link: asked once, and a failure to ask is no link.
   const asked =
@@ -773,7 +1322,19 @@ async function renderCore(
   pictures = await picturesFor({ meta: deps.meta, storage: deps.storage, view: schema, profile, slots: outline.slots, row: source.row, pk: source.entity.pk });
   const pictureValues = Object.fromEntries(Object.entries(pictures).map(([slot, made]) => [slot, made.value]));
 
-  const subjectFor = (printed: string | null) =>
+  // A copy says of its customer what the record says today, but never names another than the original does.
+  const original =
+    mode.as === 'original' ? mode.namedAs : mode.as === 'copy' && mode.of.claim?.holders?.issued !== undefined && deps.holders !== undefined && (await deps.holders.wentOn(profile, { entity: source.entity }, mode.of.claim.holders)) !== false ? mode.of : null;
+  const togetherOf = mode.as === 'original' ? mode.together : provider.originals?.().find((one) => one.kind === profile.kind)?.together;
+  let isUnnamed = false;
+  const subjectFor = async (printed: string | null): Promise<BuiltSubject> => {
+    const asRead = readSubject(printed);
+    if (original === null) return asRead;
+    const named = await namedAs(deps, profile, outline.slots, togetherOf, asRead, original);
+    isUnnamed = named === null;
+    return named ?? asRead;
+  };
+  const readSubject = (printed: string | null) =>
     buildSubject({
       payLink,
       payLinkExpiresAt,
@@ -794,22 +1355,23 @@ async function renderCore(
         : { values: { ...(values ?? {}), ...(options.literals ?? {}), ...(source.statement?.fields ?? {}) } }),
       ...(source.statement === undefined ? {} : { collectionValues: source.statement.collections }),
       ...(drawnBefore === undefined || drawnBefore === null ? {} : { drawnBefore: drawnBefore as Record<string, unknown> }),
-      now: { iso: new Date(at).toISOString(), timezone: source.timezone },
+      ...(firstMade === null ? {} : { firstMade: new Date(firstMade).toISOString() }),
+      now: { iso: new Date(base.clock ?? at).toISOString(), timezone: source.timezone },
       locale,
       currency: source.currency,
       business,
       entity: source.entity,
       number: printed,
     });
-  let built = subjectFor(number);
+  let built = await subjectFor(number);
 
   if (request.ephemeral === true) {
     // Drawn for this one ask: the row's own number if it has one, never one taken from the register.
-    const once = subjectFor(ownNumber ?? null);
+    const once = await subjectFor(ownNumber ?? null);
     if (once.missing.length > 0) return { status: 'failed', document: null, error: missingSlots('unmapped or empty', outline.slots, once.missing, source.currency) };
     let produced: unknown;
     try {
-      produced = await drawnWith((input) => provider.render(input), { kind: profile.kind, subject: once.subject, formats, paper, settings, ...(await wordsFor(deps.meta, profile.addOnKey, once.subject.locale)) });
+      produced = await drawnWith((input) => provider.render(input), { kind: profile.kind, subject: once.subject, formats, paper, settings, ...(await wordsIn(once.subject.locale)) });
     } catch (cause) {
       return { status: 'failed', document: null, error: cause instanceof Error ? cause.message : String(cause) };
     }
@@ -817,26 +1379,44 @@ async function renderCore(
     return { status: 'drawn', rendered: produced as RenderedDocument[], paper };
   }
 
-  const document = await documents.create(
-    {
-      profileId: profile.id,
-      addOnKey: profile.addOnKey,
-      kind: profile.kind,
-      connectionId: profile.connectionId,
-      entity: source.entity,
-      subject: recorded(built.subject),
-      locale,
-      format: formats.includes('pdf') ? 'pdf' : 'html',
-      requestedBy: request.requestedBy ?? null,
-      actorKind: request.actorKind ?? 'system',
-      jobId: request.jobId ?? null,
-      reuseKey,
-      ...(before === null || holding === null ? {} : { claim: { column: HOLDERS_KEPT, value: '', holders: deps.holders!.stamp(before, holding) } }),
-    },
-    at,
-  );
+  // Whom it is drawn for: an original for whose the row was when it was issued, any other for whose it is now.
+  const holders = mode.as === 'original' ? mode.holders : base.held == null ? null : mode.as === 'copy' && mode.of.claim?.holders?.issued !== undefined ? mode.of.claim.holders : deps.holders!.stamp(base.held.before, base.held.after);
+  const register = (held?: Held) =>
+    documents.create(
+      {
+        profileId: profile.id,
+        addOnKey: profile.addOnKey,
+        kind: profile.kind,
+        connectionId: profile.connectionId,
+        entity: source.entity,
+        subject: held === undefined ? recorded(built.subject) : { ...recorded(built.subject), held },
+        locale,
+        format: formats.includes('pdf') ? 'pdf' : 'html',
+        requestedBy: request.requestedBy ?? null,
+        actorKind: request.actorKind ?? 'system',
+        jobId: request.jobId ?? null,
+        reuseKey,
+        ...(holders === null ? {} : { claim: { column: HOLDERS_KEPT, value: '', holders } }),
+      },
+      at,
+    );
+  if (mode.as === 'check') {
+    const input = { kind: profile.kind, subject: built.subject, formats, paper, settings, ...(await wordsIn(locale)), original: originalWord(mode) };
+    return { status: 'checked', reasons: reasonsOf(await provider.check!(input)) };
+  }
+  if (isUnnamed) {
+    const says = await issuedElsewhere(deps.meta, source.ownNumber ?? number ?? '');
+    return { status: 'failed', document: null, error: `HELD: ${says['en-US']!}`, held: { says, reasons: [] } };
+  }
+  // An original's row is written once its add-on has said that there is one: an answer of "none" leaves nothing behind.
+  // Without what the document cannot be made without there is nothing to ask it about.
+  if (mode.as === 'original' && built.missing.length > 0) {
+    const error = missingSlots('unmapped or empty', outline.slots, built.missing, source.currency);
+    return { status: 'failed', document: await documents.markFailed((await register()).id, error), error };
+  }
+  let document = mode.as === 'original' ? null : await register();
 
-  if (built.missing.length > 0) {
+  if (built.missing.length > 0 && document !== null) {
     // The mapping did not cover a required slot, or this row has nothing in
     // the column it names. Either way the operator is the one who can fix it,
     // and the row names which slots so they do not have to guess.
@@ -845,15 +1425,18 @@ async function renderCore(
   }
 
   // 5 — render. A refusal is DATA and lands on the row.
-  const draw = async (subject: typeof built.subject): Promise<{ produced: RenderedDocument[] } | { error: string }> => {
+  const word = mode.as === 'original' ? { original: originalWord(mode) } : mode.as === 'copy' && provider.originals !== undefined ? { copy: true as const } : {};
+  const draw = async (subject: typeof built.subject): Promise<{ produced: RenderedDocument[] } | { error: string; held?: Held }> => {
     let produced: unknown;
     try {
-      produced = await drawnWith((input) => provider.render(input), { kind: profile.kind, subject, formats, paper, settings, ...(await wordsFor(deps.meta, profile.addOnKey, subject.locale)) });
+      produced = await drawnWith((input) => provider.render(input), { kind: profile.kind, subject, formats, paper, settings, ...(await wordsIn(subject.locale)), ...word });
     } catch (cause) {
       return { error: cause instanceof Error ? cause.message : String(cause) };
     }
     if (!Array.isArray(produced)) {
-      const refusal = produced as { code?: string; detail?: string; dropped?: string[] };
+      const refusal = produced as { code?: string; detail?: string; dropped?: string[]; says?: unknown; reasons?: unknown };
+      const says = refusal.code === 'HELD' ? saidOf(refusal.says) : null;
+      if (says !== null) return { error: `HELD: ${refusal.detail ?? says['en-US']!}`, held: { says, reasons: reasonsOf(refusal.reasons) } };
       return {
         error: refusedWithout(
           source.currency,
@@ -865,38 +1448,74 @@ async function renderCore(
   };
 
   let drawn = await draw(built.subject);
-  if ('error' in drawn) {
-    return { status: 'failed', document: await documents.markFailed(document.id, drawn.error), error: drawn.error };
-  }
+  const refused = async (error: string, held?: Held): Promise<RenderOutcome> => {
+    document ??= await register(held);
+    return { status: 'failed', document: await documents.markFailed(document.id, error, held === undefined ? undefined : { ...recorded(built.subject), held }), error, ...(held === undefined ? {} : { held }) };
+  };
+  if ('error' in drawn) return await refused(drawn.error, drawn.held);
+  const mark = mode.as === 'original' ? markOf(drawn.produced) : null;
+  // The add-on's answer that this row has none (originals are off, or it was issued before they were on).
+  if (mark === 'none') return 'no-original';
+  if (mode.as === 'original' && mark === null) return await refused('INVALID_SUBJECT: the add-on marked an original in a way that cannot be read');
+  document ??= await register();
 
   // 6 — the number, claimed only now that the draw succeeded.
   if (ownNumber === undefined && carried === null) {
-    const claimed = `${prefix}${String(await sequences.claim(profile.id, at))}`;
+    const claimed = `${prefix}${String(await sequences.claim(series, at))}`;
     if (claimed !== number) {
       // Another render took the peeked number: draw again with the one claimed.
       number = claimed;
-      built = subjectFor(number);
+      built = await subjectFor(number);
       drawn = await draw(built.subject);
       if ('error' in drawn) {
-        const error = `${drawn.error} (number ${number} was claimed and is not reused)`;
-        return { status: 'failed', document: await documents.markFailed(document.id, error), error };
+        return await refused(`${drawn.error} (number ${number} was claimed and is not reused)`, drawn.held);
       }
+    }
+  }
+
+  // What it says it prints is its number everywhere: on the paper, in the register, in a mail.
+  const printed = printedNumberOf(drawn.produced);
+  if (printed === null) return await refused('INVALID_SUBJECT: the add-on gave a printed number that cannot be read');
+  number = printed ?? number;
+  // An original's number is its row's alone, for good; so is one the add-on made, as long as the other row is there.
+  if (number !== null && (mode.as === 'original' || printed !== undefined)) {
+    const taken = await takenBy(deps, base, source.entity, number);
+    if (taken !== null) {
+      const says = await numberTaken(deps.meta, number, taken.gone ? { at: taken.at, timezone: source.timezone } : null);
+      return await refused(says['en-US']!, { says, reasons: [] });
     }
   }
 
   const stored = await storeRendered(deps, drawn.produced, source.entity, request.requestedBy ?? null, at);
 
-  let done = await documents.markRendered(
-    document.id,
-    {
-      number,
-      fileId: stored.pdf ?? null,
-      htmlFileId: stored.html ?? null,
-      format: stored.pdf !== undefined ? 'pdf' : 'html',
-      subject: recorded(built.subject),
-    },
-    at,
-  );
+  const drawnAs = {
+    number,
+    fileId: stored.pdf ?? null,
+    htmlFileId: stored.html ?? null,
+    format: stored.pdf !== undefined ? 'pdf' : 'html',
+    subject: printed === undefined ? recorded(built.subject) : { ...recorded(built.subject), number },
+  };
+  const { id: drawnId } = document;
+  /** The register could not be told: its files go, unless it was told all the same and only the answer was lost. */
+  const untold = async (error: unknown): Promise<never> => {
+    const told = await documents.findById(drawnId).catch(() => undefined);
+    if (told === null || (told !== undefined && told.fileId === null && told.htmlFileId === null)) await dropFiles(deps, Object.values(stored));
+    throw error;
+  };
+  let done: DocumentRow | null;
+  if (mode.as === 'original' && mark !== null) {
+    done = await documents.markOriginal(drawnId, { ...drawnAs, original: { key: mode.key, row: mode.row, ...mark } }, at).catch(untold);
+    if (done === null) {
+      // Another draw of this row was first: this one never was a document, and its answer is the other's.
+      await dropFiles(deps, Object.values(stored));
+      await documents.takeBack(document.id);
+      const first = (await documents.originalsOf(profile.connectionId, source.entity)).find((one) => one.original?.key === mode.key);
+      if (first === undefined) return { status: 'failed', document: null, error: 'the original of this row was made and taken back at the same moment; ask again' };
+      return await handOut(deps, base, { ...request, reuse: true }, first);
+    }
+  } else {
+    done = await documents.markRendered(drawnId, drawnAs, at).catch(untold);
+  }
   // Whose it is, once it is drawn: a guest's own door shows it to that reader alone.
   // Merged into a claim it already carries, never in its place.
   if (readerMark !== null) {
@@ -914,7 +1533,7 @@ async function renderCore(
       connectionId: profile.connectionId,
       entity: source.entity,
       changes: {
-        after: { documentId: document.id, number, kind: profile.kind, profileId: profile.id },
+        after: { documentId: document.id, number, kind: profile.kind, profileId: profile.id, ...(mode.as === 'original' ? { original: true } : {}) },
       },
     },
     at,
@@ -939,7 +1558,7 @@ async function renderCore(
     await documents.markDelivery(document.id, 'pending-review');
     return { status: 'rendered', document: (await documents.findById(document.id)) ?? done! };
   }
-  if (deliver.emailSlot !== null && deliver.emailSlot !== undefined && deliver.emailSlot !== '') {
+  if (!(mode.as === 'original' && mode.quiet === true) && deliver.emailSlot !== null && deliver.emailSlot !== undefined && deliver.emailSlot !== '') {
     await emailDocument(
       {
         meta: deps.meta,

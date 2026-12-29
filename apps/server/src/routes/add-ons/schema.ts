@@ -228,6 +228,8 @@ export const addOnDto = z.object({
   ),
   /** The stored NON-SECRET values. Never a credential. */
   settingValues: z.record(z.string(), z.unknown()),
+  /** The time zone its database counts days in; only for an add-on with a settings control of its own. */
+  timezone: z.string().optional(),
   /**
    * What the add-on's pages are built against: 1, or 2 when they also need the
    * data kit — a host loads the kit for those, and for no other.

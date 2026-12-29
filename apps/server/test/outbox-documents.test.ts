@@ -27,61 +27,20 @@ import { emailSecretKey } from '../src/email/config.js';
 import { createOutboxProducers } from '../src/outbox/producers.js';
 import { createOutboxSender, type OutboxSender } from '../src/outbox/sender.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
-import { NOON, installStudio, memoryStorage, studioManifest, type StudioHarness } from './app-documents.helpers.js';
+import { NOON, installStudio, manifestWithOutbox, memoryStorage, type StudioHarness } from './app-documents.helpers.js';
 import { TEST_SECRET } from './helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 
 vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).DOCUMENTS_WHEN_FLOOR }));
 
-/** The studio, with a messages table and an outbox whose invoice email carries the invoice. */
-function manifestWithOutbox(): Record<string, unknown> {
-  const manifest = studioManifest();
-  const schema = manifest['requiredSchema'] as { tables: Record<string, unknown>[] };
-  const clients = schema.tables.find((t) => t['ref'] === 'clients')!;
-  (clients['columns'] as Record<string, unknown>[]).push({ ref: 'language', type: 'text', maxLength: 35, nullable: true });
-  schema.tables.push({
-    ref: 'messages',
-    columns: [
-      { ref: 'id', type: 'int', role: 'pk' },
-      { ref: 'kind', type: 'enum', enum: ['invoice-sent', 'note', 'invoice-maybe'] },
-      { ref: 'status', type: 'enum', enum: ['queued', 'sent', 'failed', 'skipped'], default: 'queued' },
-      { ref: 'to_address', type: 'text', maxLength: 254, nullable: true },
-      { ref: 'language', type: 'text', maxLength: 35, nullable: true },
-      { ref: 'client_id', type: 'fk', references: 'clients', nullable: true },
-      { ref: 'invoice_id', type: 'fk', references: 'invoices', nullable: true },
-      { ref: 'error', type: 'text', maxLength: 200, nullable: true },
-      { ref: 'sent_at', type: 'timestamptz', nullable: true },
-    ],
-  });
-  const template = (key: string, subject: string, text: string, attach?: Record<string, unknown>, more: Record<string, unknown>[] = []) => ({
-    key: `studio-${key}`,
-    name: key,
-    ...(attach === undefined ? {} : { attach }),
-    locales: { 'en-US': { subject, blocks: [{ block: 'email.text', data: { text } }, ...more] } },
-  });
-  // A client's own page opens an invoice once it is sent.
-  const entries = manifest['publicAccess'] as Record<string, unknown>[];
+/** The studio with its outbox, whose clients open an invoice on their own page once it is sent. */
+function manifest(): Record<string, unknown> {
+  const made = manifestWithOutbox();
+  const entries = made['publicAccess'] as Record<string, unknown>[];
   entries[1] = { ...entries[1], documents: [{ kind: 'invoice', when: { status: ['sent'] } }] };
-  return {
-    ...manifest,
-    compatibility: { minAdminiumVersion: DOCUMENTS_WHEN_FLOOR },
-    outbox: {
-      table: 'messages',
-      columns: { kind: 'kind', status: 'status', to: 'to_address', language: 'language', error: 'error', sentAt: 'sent_at' },
-      links: { client: 'client_id', invoice: 'invoice_id' },
-      recipient: { via: 'client_id', table: 'clients', email: 'email', name: 'name', language: 'language' },
-      kinds: { 'invoice-sent': 'studio-invoice-sent', note: 'studio-note', 'invoice-maybe': 'studio-invoice-maybe' },
-      classes: { 'invoice-sent': 'service', note: 'service', 'invoice-maybe': 'service' },
-    },
-    emailTemplates: [
-      template('invoice-sent', 'Invoice {{invoice.number}}', 'Your invoice {{invoice.number}} is attached.', { kind: 'invoice', link: 'invoice' }),
-      template('note', 'A note', 'A note, with nothing attached.'),
-      // May go without its document, and without the line that says it is attached.
-      template('invoice-maybe', 'Invoice {{invoice.number}} (maybe)', 'Thank you.', { kind: 'invoice', link: 'invoice', optional: true }, [
-        { block: 'email.text', data: { text: 'The invoice is attached.', withAttachment: true } },
-      ]),
-    ],
-  };
+  made['compatibility'] = { minAdminiumVersion: DOCUMENTS_WHEN_FLOOR };
+  Object.assign(made['outbox'] as Record<string, unknown>, { classes: { 'invoice-sent': 'service', note: 'service', 'invoice-maybe': 'service' } });
+  return made;
 }
 
 /** The invoices add-on as the real one answers: PDF and HTML for Latin text, the HTML alone for text a PDF cannot set. */
@@ -152,7 +111,7 @@ for (const [dialect, reachable] of LEGS) {
     const mimeOf = async (fileId: string) => (await filesRepo(meta).findById(fileId))?.mime;
 
     beforeAll(async () => {
-      h = await installStudio(dialect, manifestWithOutbox());
+      h = await installStudio(dialect, manifest());
       meta = h.meta;
       await meta.db.updateTable('adminium_connections').set({ timezone: 'Europe/London', currency: 'GBP' }).where('id', '=', h.connectionId).execute();
       await settingsRepo(meta).set('email.smtp', {

@@ -126,5 +126,24 @@
         "body": "Jedna síťová adresa poslala za den {mb} MB souborů, nejvíc, kolik je dovoleno. Její další soubory budou do zítřka odmítnuty."
       }
     }
+  },
+  "originals": {
+    "notice": {
+      "title": "Dokument k {number} nebyl vytvořen",
+      "failed": "Nepodařilo se ho vytvořit, takže ho nikdo nedostal. Otevřete záznam, podívejte se na důvod a vytvořte ho znovu.",
+      "held": "{reason} Dokument nebyl vydán. Až to opravíte, vytvořte ho znovu.",
+      "missing": "Chybí původní dokument"
+    },
+    "taken": {
+      "other": "Číslo {number} už má dokument jiného záznamu.",
+      "deleted": "Číslo {number} patří dokumentu ze dne {date}, jehož záznam byl smazán. Jednou vydané číslo se už nikdy nepřidělí."
+    },
+    "mail": "Dokument se ještě připravuje. Brzy ho najdete pod odkazem.",
+    "waiting": "Dokument se právě připravuje. Zkuste to za chvíli znovu.",
+    "elsewhere": {
+      "title": "{number} byl vystaven někomu jinému nebo na jinou adresu",
+      "body": "Jeho záznam teď uvádí jinou osobu nebo jinou adresu, nebo jeho odkaz patří k jiné či žádné adrese, takže kdo o dokument požádal, žádný nedostal. Jde-li o tutéž osobu, otevřete dokument a pošlete jí ho sami. Pokud ne, přiřaďte záznam zpět osobě, které byl vystaven, nebo ho stornujte a vystavte nový.",
+      "says": "Dokument {number} byl vystaven někomu jinému, než koho teď uvádí jeho záznam. Nejprve záznam přiřaďte zpět této osobě."
+    }
   }
 }

@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { connectionsRepo, destinationsRepo, filesRepo, operatorHoldsRepo, operatorTalliesRepo, outsideSendsRepo, pagesRepo, refundNotesRepo, sessionsRepo, settingsRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, destinationsRepo, documentsRepo, filesRepo, operatorHoldsRepo, operatorTalliesRepo, outsideSendsRepo, pagesRepo, refundNotesRepo, sessionsRepo, settingsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import { strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -208,10 +208,19 @@ const PAIRS: [EngineName, EngineName][] = [
   ['postgres', 'sqlite'],
 ];
 
+/** Makes the seeded invoice file the original of an issued row. */
+async function issueOriginal(meta: MetaDb): Promise<void> {
+  const file = (await meta.db.selectFrom('adminium_files').select('id').where('filename', '=', 'invoice.pdf').executeTakeFirstOrThrow()).id;
+  const documents = documentsRepo(meta);
+  const entity = { connectionId: 'con_books', table: 'invoices', pk: { id: 7 }, label: 'INV-7' };
+  const made = await documents.create({ profileId: null, addOnKey: 'invoices', kind: 'invoice', connectionId: 'con_books', entity, subject: {}, locale: 'en-US', format: 'pdf' });
+  await documents.markOriginal(made.id, { number: 'INV-7', fileId: file, htmlFileId: null, format: 'pdf', subject: {}, original: { key: 'k'.repeat(64), format: 'zugferd', profile: 'en16931' } });
+}
+
 describe('archive round trip', () => {
   for (const [from, to] of PAIRS) {
     it.skipIf(!AVAILABLE[from] || !AVAILABLE[to])(`${from} → ${to}: people, pages, files, the SQLite source and the project folder come back`, async () => {
-      const src = await source(from);
+      const src = await source(from, 'full', issueOriginal);
       expect(src.manifest.dialect).toBe(from);
       expect(src.warnings.some((w) => w.includes('linked.sqlite'))).toBe(true);
       const dest = await target(to);
@@ -219,6 +228,10 @@ describe('archive round trip', () => {
       expect(result.warnings.some((w) => w.includes('Warehouse'))).toBe(true);
       expect(result.warnings.some((w) => w.includes('bad host'))).toBe(true);
       await expectRoundTrip(src, dest);
+      // The one original of an issued row is still that, with its bytes.
+      const [original] = await documentsRepo(dest.meta).originalsOf('con_books', { table: 'invoices', pk: { id: 7 } });
+      expect(original).toMatchObject({ number: 'INV-7', original: { key: 'k'.repeat(64), format: 'zugferd', profile: 'en16931' } });
+      expect(await readFile(join(dest.dirs.dataDir, 'files', original!.fileId!), 'utf8')).toBe('%PDF-1.4 a small invoice\n');
     }, budget(from, to));
   }
 });

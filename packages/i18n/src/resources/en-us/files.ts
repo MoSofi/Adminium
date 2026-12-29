@@ -136,5 +136,24 @@ export default {
         "body": "A network address sent {mb} MB of files in a day, the most allowed. Its next files are refused until tomorrow."
       }
     }
+  },
+  "originals": {
+    "notice": {
+      "title": "The document for {number} was not made",
+      "failed": "It could not be drawn, so nobody has received it. Open its record to see the reason, then make it again.",
+      "held": "{reason} It has not been handed out. Once that is put right, make it again.",
+      "missing": "An original document is missing"
+    },
+    "taken": {
+      "other": "Another record’s document has the number {number} already.",
+      "deleted": "The number {number} belongs to a document of {date} whose record was deleted. A number that was issued is never given again."
+    },
+    "mail": "The document is still being prepared. It will be behind the link shortly.",
+    "waiting": "The document is being prepared. Try again in a moment.",
+    "elsewhere": {
+      "title": "{number} was issued to somebody else, or to another address",
+      "body": "Its record names somebody else or another address now, or its link belongs to another address or to none, so whoever asked for the document got none. If it is the same person, open the document and send it to them yourself. If not, give the record back to the person it was issued to, or cancel it and issue a new one.",
+      "says": "The document {number} was issued to somebody else than its record names now. Give the record back to them first."
+    }
   }
 } as const;

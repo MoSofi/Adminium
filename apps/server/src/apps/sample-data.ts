@@ -80,6 +80,8 @@ import {
   automationsRepo,
   connectionTenantConfig,
   documentSequencesRepo,
+  documentsRepo,
+  originalDuesRepo,
   filesRepo,
   isId,
   jobsRepo,
@@ -104,6 +106,7 @@ import { typedWhileRehearsing, type ListedRow, type RehearsedRows } from './samp
 import { enterOwnLines } from '../desk/own-hand.js';
 import { asDb, canonicalJson, entryKey, hashRow, isReceipts, keyIdOf, LEDGER_DATES_AS_DAYS, normaliseValue, REF_WIDTH, rehashSampleRow, safeJson, writingWithin, type LedgerRow } from './sample-ledger.js';
 import type { AppStore } from './store.js';
+import { savesAs } from '../connections/before-commit.js';
 import { applyOverrides, type EffectiveModel } from '../connections/effective-schema.js';
 import { runIntrospection } from '../connections/introspect.js';
 import type { ConnectionManager, DataHandle, SourceDatabase } from '../connections/manager.js';
@@ -1810,6 +1813,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
 
       await handle.db.transaction().execute(async (trx) => {
         const db = asDb(trx);
+        await savesAs(db, 'sample');
         const labels = new Map<string, unknown>(pass.labels ?? []);
         /** Whether THIS pass already has the row a label names: one only handed in (another list's row) may still be this very row. */
         const has = (label: string): boolean => labels.has(label) && pass.labels?.get(label) !== labels.get(label);
@@ -3049,6 +3053,12 @@ export function createSampleDataService(deps: SampleDataDeps) {
       rounds += 1;
       for (const [ref, count] of Object.entries(round.byTable)) byTable[ref] = (byTable[ref] ?? 0) + count;
       gone.push(...round.gone);
+      // Their documents were never real either: the first real invoice may have the number a sample one had.
+      for (const table of new Set(round.gone.map((one) => one.table.id))) {
+        const pks = round.gone.filter((one) => one.table.id === table).map((one) => one.pk);
+        await documentsRepo(deps.meta).letGoOfRows(connectionId, table, pks).catch((err: unknown) => deps.warn?.({ app: app.key, err }, 'sample documents: their numbers were not freed'));
+        await originalDuesRepo(deps.meta).forgetRows(connectionId, table, pks).catch((err: unknown) => deps.warn?.({ app: app.key, err }, 'sample documents: what they are made of was not forgotten'));
+      }
       goneForms.push(...round.goneForms);
       for (const seq of round.kept) held.add(seq);
       for (const row of look.rows) {

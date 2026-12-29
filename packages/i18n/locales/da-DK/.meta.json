@@ -29503,6 +29503,50 @@
     "status": "mt",
     "srcHash": "c93ee8cb7901"
   },
+  "files.originals.elsewhere.body": {
+    "status": "mt",
+    "srcHash": "0586d5cb73ff"
+  },
+  "files.originals.elsewhere.says": {
+    "status": "mt",
+    "srcHash": "751eaebba07e"
+  },
+  "files.originals.elsewhere.title": {
+    "status": "mt",
+    "srcHash": "73de07fdc551"
+  },
+  "files.originals.mail": {
+    "status": "mt",
+    "srcHash": "3a09ba1e8e1c"
+  },
+  "files.originals.notice.failed": {
+    "status": "mt",
+    "srcHash": "0c8dc264895d"
+  },
+  "files.originals.notice.held": {
+    "status": "mt",
+    "srcHash": "971f8bab8345"
+  },
+  "files.originals.notice.missing": {
+    "status": "mt",
+    "srcHash": "10967973d0b5"
+  },
+  "files.originals.notice.title": {
+    "status": "mt",
+    "srcHash": "c77150c206ff"
+  },
+  "files.originals.taken.deleted": {
+    "status": "mt",
+    "srcHash": "ccd83e05e5b7"
+  },
+  "files.originals.taken.other": {
+    "status": "mt",
+    "srcHash": "61ebe3c4b08c"
+  },
+  "files.originals.waiting": {
+    "status": "mt",
+    "srcHash": "a0e9148f487d"
+  },
   "files.preset.all": {
     "status": "mt",
     "srcHash": "f7857dcc71d3"
@@ -68327,6 +68371,14 @@
     "status": "mt",
     "srcHash": "12be9b8f6a45"
   },
+  "ui.documents.panel.cleared": {
+    "status": "mt",
+    "srcHash": "f678d5ca8de4"
+  },
+  "ui.documents.panel.copy": {
+    "status": "mt",
+    "srcHash": "f84e2e2dadd8"
+  },
   "ui.documents.panel.download": {
     "status": "mt",
     "srcHash": "a479c9c34e87"
@@ -68338,6 +68390,10 @@
   "ui.documents.panel.failed": {
     "status": "mt",
     "srcHash": "b27d69223c28"
+  },
+  "ui.documents.panel.original": {
+    "status": "src",
+    "srcHash": "d73ef92426f2"
   },
   "ui.documents.panel.print": {
     "status": "mt",

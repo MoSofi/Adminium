@@ -34,6 +34,9 @@ export const documentsListQuery = z
   })
   .strict();
 
+/** One thing that holds an original back, and whose it is to put right. */
+export const documentReason = z.object({ code: z.string(), about: z.enum(['customer', 'invoice', 'settings']), text: z.record(z.string(), z.string()) });
+
 export const documentReply = z.object({
   id: z.string(),
   profileId: z.string().nullable(),
@@ -58,6 +61,8 @@ export const documentReply = z.object({
   redacted: z.boolean(),
   /** Whether bytes exist to download. */
   hasContent: z.boolean(),
+  /** When its keeping time ended, and its files and what it printed were deleted; null otherwise. */
+  clearedAt: z.number().nullable(),
   /** It has amounts without a currency (or was not made for want of one), and its connection still has none. */
   noCurrency: z.boolean(),
   /**
@@ -66,6 +71,14 @@ export const documentReply = z.object({
    * the register's list; a single document's own reply says false.
    */
   replaced: z.boolean(),
+  /** The one original of its row: the same file for ever, and what kind of file. */
+  original: z.object({ format: z.string(), profile: z.string().nullable(), madeAt: z.number() }).nullable(),
+  /** Drawn beside an original, as the row stood then. */
+  copy: z.boolean(),
+  /** Why its add-on made no original yet, in every language; null otherwise. */
+  held: z.object({ says: z.record(z.string(), z.string()), reasons: z.array(documentReason) }).nullable(),
+  /** Drawn for a row whose original should be here and is not (an older backup was put back): what its add-on says, in every language. */
+  originalMissing: z.record(z.string(), z.string()).nullable(),
 });
 
 export const documentsListReply = z.object({ documents: z.array(documentReply) });
@@ -133,8 +146,14 @@ export const appDocumentRenderBody = z
       .record(z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/).max(64), z.union([z.string().max(2000), z.number().finite(), z.boolean()]))
       .refine((values) => Object.keys(values).length <= 32, 'at most 32 values')
       .optional(),
+    /** The document as the row stands today, where the row has an original: drawn beside it, as a copy. */
+    copy: z.boolean().optional(),
   })
   .strict();
+
+/** What would hold a row's original back: asked before the row is issued, nothing is drawn. */
+export const appDocumentCheckBody = appDocumentRenderBody.pick({ kind: true, ref: true, pk: true }).strict();
+export const appDocumentCheckReply = z.object({ reasons: z.array(documentReason) });
 
 export const appDocumentRenderReply = z.object({
   id: z.string(),

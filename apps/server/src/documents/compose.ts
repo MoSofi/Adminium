@@ -49,6 +49,10 @@ import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { connectionTenantConfig } from '@adminium/meta';
 import type { EmailLogger } from '../email/send.js';
 import type { FileStore } from '../files/store.js';
+import type { NotificationPublisher } from '../notifications/notify.js';
+import { sampleListsNaming } from '../apps/sample-ledger.js';
+import { createIssuedAs } from './originals.js';
+import { outboundKey } from './outbound-key.js';
 import { documentCurrency, paidCurrency, payablesOf, paymentsInto } from './currency.js';
 import { DocumentReadError, type DocumentInstall, type DocumentWithhold, type ReadFilter, type RenderDeps, type SourceRead } from './render.js';
 import { installOfRecord, installOnConnection, installsOf } from '../installs/resolve.js';
@@ -58,34 +62,13 @@ import { LIST_KEY, mappedTables, type CollectionSource, type NightlySource, type
 import { tableRulesFor } from '../crud/column-rules.js';
 import { storedNights } from '../crud/per-night.js';
 
-// The filter type lives with the renderer, which reads it too; importers still find it here.
+// The filter type lives with the renderer, which reads it too, and the key in a file of its own; importers still find both here.
+export { outboundKey } from './outbound-key.js';
 export type { ReadFilter } from './render.js';
 
 /** Lines read per round trip, and the most one document may list. */
 const LINES_PAGE = 200;
 export const DOCUMENT_MAX_LINES = 5_000;
-
-/**
- * The single-column foreign key `column` of `table` points along, from the
- * snapshot's relations (declared keys and accepted ones first), else the
- * column's own `references`. Null when the column is not one — a slot that
- * reads through it then has no value, and a required one fails the render
- * by name rather than being filled from a guess.
- */
-export function outboundKey(view: SnapshotView, table: ResolvedTable, column: string): { tableId: string; column: string } | null {
-  const best = view.model.relations
-    .filter(
-      (relation) =>
-        relation.through === null &&
-        relation.from.tableId === table.id &&
-        relation.from.columns.length === 1 &&
-        relation.from.columns[0] === column &&
-        relation.to.columns.length === 1,
-    )
-    .sort((a, b) => b.confidence - a.confidence)[0];
-  if (best !== undefined) return { tableId: best.to.tableId, column: best.to.columns[0] as string };
-  return table.table.columns.find((candidate) => candidate.name === column)?.references ?? null;
-}
 
 /**
  * A row as a document reads it: a `date` column is its DAY (`YYYY-MM-DD`) —
@@ -497,6 +480,8 @@ export interface DocumentPipelineDeps {
   payLinkFor?: ((entity: RecordRef) => Promise<string | { url: string; expiresAt: number } | null>) | undefined;
   /** Whether an address is a found person's who has not been told yet (`leads/people.ts`). */
   untold?: ((address: string) => Promise<boolean>) | undefined;
+  /** Where a notice to the owners is announced (an original that could not be made). */
+  hub?: NotificationPublisher | undefined;
 }
 
 
@@ -531,6 +516,12 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
     holders: createDocumentHolders({ meta: deps.meta, manager: deps.manager }),
     ...(deps.logger === undefined ? {} : { logger: deps.logger }),
     ...(deps.payLinkFor === undefined ? {} : { payLinkFor: deps.payLinkFor }),
+    ...(deps.hub === undefined ? {} : { hub: deps.hub }),
+    issuedAs: createIssuedAs({ meta: deps.meta, manager: deps.manager }),
+    isSample: async (connectionId, table, pk) => {
+      const found = (await loadSnapshotView(deps.meta, connectionId)).linkTable(table);
+      return found !== null && (await sampleListsNaming(deps.meta, (await deps.manager.data(connectionId)).db, connectionId, found, pk)).length > 0;
+    },
 
     /**
      * What a render needs from the connection when it reads no row.
@@ -598,9 +589,11 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
      * `tables` is the mapped-table list the ROUTE resolved grants over; the
      * read itself follows the mapping, so it is named and not used here.
      */
-    readSource: async ({ profile, pk, period, locale, at, readFilters, withhold, reader }): Promise<SourceRead | null> => {
+    readSource: async ({ profile, pk, period, locale, at, readFilters, withhold, reader, db: within }): Promise<SourceRead | null> => {
       const view = await loadSnapshotView(deps.meta, profile.connectionId);
-      const { db, dialect } = await deps.manager.data(profile.connectionId);
+      const handle = await deps.manager.data(profile.connectionId);
+      const { dialect } = handle;
+      const db = within ?? handle.db;
       // No page is drawn of a private table, or one that lists its rows, for anybody: a page outlives the screen it was asked from.
       const reads = await documentReads(profile, async () => view);
       if (reads.some((table) => closedToOthers(view.linkTable(table)?.table))) return null;

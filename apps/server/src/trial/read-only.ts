@@ -44,7 +44,7 @@ export const READ_ONLY_ALLOWED: readonly string[] = [
   'POST /api/v1/exports/preview',
   'POST /api/v1/exports',
   // Reads a page sends as a POST: widget data, files and links, a record's consent and payment panels, a
-  // campaign's recipient count. Each writes nothing. (Drawing a document is not one: it takes a number and
+  // campaign's recipient count, what would hold an invoice's original back. Each writes nothing. (Drawing a document is not one: it takes a number and
   // stores the file. Settling a project file writes the server's pages or the project's files.)
   'POST /api/v1/widget-data/query',
   'POST /api/v1/widget-data/batch',
@@ -54,6 +54,7 @@ export const READ_ONLY_ALLOWED: readonly string[] = [
   'POST /api/v1/payments/panel',
   'POST /api/v1/payments/links/current',
   'POST /api/v1/email-templates/:id/audience/preview',
+  'POST /api/v1/apps/:key/documents/check',
   // The person's own display choices and their notifications marked read.
   'PATCH /api/v1/me/prefs',
   'POST /api/v1/me/notifications/:id/read',

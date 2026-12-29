@@ -1,21 +1,28 @@
 // SPDX-License-Identifier: MIT
 /**
  * THE DOCUMENTS SWEEP: `retention.documentsDays` deletes an issued document's
- * bytes once it is older than the setting. Empty (the default) keeps them for
- * good, and this does nothing.
+ * bytes and what it printed once it is older than the setting. Empty (the
+ * default) keeps them for good, and this does nothing.
  *
- * The row stays. It is the register of what was issued and which number it
- * took, so a number is never given twice; only the file goes. The bytes go
- * first and the row's reference after, as the files sweep does: a failure
+ * The row stays, without a word of whoever it was for. It is the register of
+ * what was issued and which number it took, so a number is never given twice:
+ * its kind, number, day, currency and amounts, the row it was made of, and
+ * when it was cleared. One that has no bytes (they went before its words did,
+ * or it was never drawn) is cleared just so. The bytes go first and the row's
+ * words after, as the files sweep does: a failure
  * leaves a row that is tried again tomorrow, never bytes nothing points at. A
- * held person's documents are passed over.
+ * held person's documents are passed over, and an original stays until the
+ * years the law asks for are over, whatever the setting says.
  */
-import { documentsRepo, filesRepo, refIsHeld, type HeldKeys, type MetaDb } from '@adminium/meta';
+import { documentsRepo, filesRepo, originalDuesRepo, originalKeptUntil, refIsHeld, type HeldKeys, type MetaDb } from '@adminium/meta';
 
 import type { FileStore } from '../files/store.js';
 
 const DAY_MS = 86_400_000;
 const PAGE = 100;
+
+/** Longer than any original is kept for the law. */
+const OWED_DAYS = 10 * 366;
 
 export interface DocumentsSwept {
   cleared: number;
@@ -25,6 +32,8 @@ export interface DocumentsSwept {
 export async function sweepDocuments(deps: { meta: MetaDb; storage: Pick<FileStore, 'remove'>; log?: { warn: (object: unknown, message: string) => void } | undefined }, at: number, days: number | null, held: HeldKeys): Promise<DocumentsSwept> {
   const out: DocumentsSwept = { cleared: 0, failed: 0 };
   if (days === null) return out;
+  // What an original was never made of, past every year it could be asked for.
+  await originalDuesRepo(deps.meta).forgetBefore(at - OWED_DAYS * DAY_MS);
   const documents = documentsRepo(deps.meta);
   const files = filesRepo(deps.meta);
   // What stays (held, or whose bytes would not go) stays first in the order, so the next page starts past it.
@@ -34,7 +43,7 @@ export async function sweepDocuments(deps: { meta: MetaDb; storage: Pick<FileSto
     if (page.length === 0) return out;
     for (const document of page) {
       // By the row it names: a document keeps its own form of the key (`id=7`), and a hold the record's (`7`).
-      if (refIsHeld(held, document.entity)) {
+      if (refIsHeld(held, document.entity) || (document.original !== null && originalKeptUntil(document.renderedAt ?? document.createdAt) > at)) {
         passed += 1;
         continue;
       }
@@ -46,7 +55,7 @@ export async function sweepDocuments(deps: { meta: MetaDb; storage: Pick<FileSto
           await deps.storage.remove(file);
           await files.purge(file.id);
         }
-        await documents.clearFiles(document.id);
+        await documents.clear(document.id, at);
         out.cleared += 1;
       } catch (error) {
         passed += 1;

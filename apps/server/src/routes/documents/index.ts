@@ -65,11 +65,13 @@ import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import {
   DOCUMENT_RENDER_CONTRACT,
   DOCUMENT_RENDER_VERSION,
+  checkOriginal,
   renderDocument,
   type RenderDeps,
 } from '../../documents/render.js';
 import type { StatementSources } from '../../documents/statement.js';
 import { recordKeyOf } from '../public/documents.js';
+import { heldOf, originalView, saidOf, whyNot } from '../../documents/originals.js';
 import { emailDocument } from '../../documents/deliver.js';
 import { providerOf } from '../../documents/provider.js';
 import { mayLackCurrency, NO_CURRENCY, payablesOf, paymentsInto } from '../../documents/currency.js';
@@ -88,8 +90,10 @@ import type { FileStore } from '../../files/store.js';
 import { DOCUMENT_RENDER_KIND } from '../../jobs/document-render.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { canReadTableFor } from '../../rbac/table-grants.js';
-import { AppError, ForbiddenError, NotFoundError } from '../../errors.js';
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from '../../errors.js';
 import {
+  appDocumentCheckBody,
+  appDocumentCheckReply,
   appDocumentParams,
   appDocumentRenderBody,
   appDocumentRenderReply,
@@ -356,6 +360,11 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
       createdAt: row.createdAt,
       redacted: row.redacted,
       hasContent: row.fileId !== null || row.htmlFileId !== null,
+      clearedAt: row.clearedAt,
+      original: originalView(row),
+      copy: row.copy,
+      held: row.status === 'failed' ? heldOf(row.subject) : null,
+      originalMissing: saidOf(row.subject?.['originalMissing']),
       // Said while it can still be mended: with a currency set since, a new draw has it.
       noCurrency: !row.redacted && (row.subject?.['noCurrency'] === true || row.error?.startsWith(NO_CURRENCY) === true) && (await currencyOf(row.connectionId)) === null,
     };
@@ -776,6 +785,64 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
       },
     );
 
+    /** The app's document a staff page names: its profile, the row's key and the app, or the refusal every such door answers. */
+    async function appDocumentOf(request: FastifyRequest, key: string, body: { ref: string; kind: string; pk: Record<string, string | number> }) {
+      const pipeline = deps.pipeline;
+      if (pipeline === undefined) {
+        throw new AppError(503, 'DOCUMENTS_UNAVAILABLE', 'Documents cannot be drawn on this server.');
+      }
+      // The install the request names (the header, or ?connectionId=), else the key's only one.
+      const installed = await resolveInstall(manifestsRepo(deps.meta, NO_SECRETS), key, selectorOf(request), { kind: 'app', reaches: installReachOf(deps.meta, request) });
+      const manifest = installed?.document as AppManifest | undefined;
+      const connectionId = installed?.row.connectionId ?? null;
+      if (installed === null || installed === undefined || installed.row.kind !== 'app' || installed.row.status !== 'installed' || connectionId === null || manifest?.kind !== 'app') {
+        notFound();
+      }
+
+      // The table by the app's own name, then its real one on the connection.
+      const own = manifest.requiredSchema.tables.find((t) => t.ref === body.ref);
+      if (own === undefined) notFound();
+      const names = await appTablesRepo(deps.meta).realNames(connectionId, key);
+      const view = await loadSnapshotView(deps.meta, connectionId).catch(() => null);
+      const real = names[body.ref];
+      const tableId = real === undefined || view === null ? undefined : (tableIdOrNull(view.model, real) ?? undefined);
+      if (view === null || tableId === undefined) notFound();
+
+      // A kind the app declares for this table: its own entry, or its shape's profile.
+      const entry = (manifest.documents ?? []).some((d) => d.table === body.ref && d.kind === body.kind);
+      const profile = await appProfileFor(deps.meta, connectionId, key, tableId, body.kind);
+      if (!entry && (own.builtOn === undefined || profile === null)) notFound();
+
+      // Every table the document reads, as the record page asks it.
+      if (profile !== null) {
+        const canRead = await canReadTableFor(deps.meta, request.user?.id ?? null, connectionId);
+        for (const table of await documentReads(profile, async () => view)) if (!(await canRead(table))) notFound();
+        // …and every column it prints: a role that reads the table in part draws no document of the rest.
+        if (documentColumnRefused(profile, await readViewFor(request, view)) !== null) notFound();
+        // …and every row of the tables it lists beside its own record.
+        if ((await bodyInPart(request, profile, view)) !== null) notFound();
+      }
+
+      // Declared, readable — and switched on?
+      const off =
+        profile === null
+          ? { addOn: (manifest.documents ?? []).find((d) => d.table === body.ref && d.kind === body.kind)?.addOn ?? '', feature: null, reason: 'this document was not made for the app, because its add-on was not available when the app was installed' }
+          : await appDocumentOff({ meta: deps.meta, manifest, profile, table: body.ref, runtime: deps.runtime });
+      if (off !== null || profile === null || !profile.enabled) {
+        throw new AppError(409, 'FEATURE_OFF', `This document is not available for ${manifest.name} right now: ${off?.reason ?? 'its profile is switched off'}.`, {
+          addOn: off?.addOn ?? profile?.addOnKey ?? null,
+          feature: off?.feature ?? null,
+        });
+      }
+
+      // The row: its key as its column holds it, and there.
+      const table = view.table(tableId);
+      const single = table.primaryKey.length === 1 ? body.pk[table.primaryKey[0]!] : JSON.stringify(body.pk);
+      const pk = recordKeyOf(table, single);
+      if (pk === null) notFound();
+      return { pipeline, profile, pk, manifest };
+    }
+
     /*
      * AN APP'S OWN SCREEN ASKS FOR A DOCUMENT.
      *
@@ -808,61 +875,9 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
         },
       },
       async (request, reply) => {
-        const pipeline = deps.pipeline;
-        if (pipeline === undefined) {
-          throw new AppError(503, 'DOCUMENTS_UNAVAILABLE', 'Documents cannot be drawn on this server.');
-        }
         const { key } = request.params;
         const body = request.body;
-        // The install the request names (the header, or ?connectionId=), else the key's only one.
-        const installed = await resolveInstall(manifestsRepo(deps.meta, NO_SECRETS), key, selectorOf(request), { kind: 'app', reaches: installReachOf(deps.meta, request) });
-        const manifest = installed?.document as AppManifest | undefined;
-        const connectionId = installed?.row.connectionId ?? null;
-        if (installed === null || installed === undefined || installed.row.kind !== 'app' || installed.row.status !== 'installed' || connectionId === null || manifest?.kind !== 'app') {
-          notFound();
-        }
-
-        // The table by the app's own name, then its real one on the connection.
-        const own = manifest.requiredSchema.tables.find((t) => t.ref === body.ref);
-        if (own === undefined) notFound();
-        const names = await appTablesRepo(deps.meta).realNames(connectionId, key);
-        const view = await loadSnapshotView(deps.meta, connectionId).catch(() => null);
-        const real = names[body.ref];
-        const tableId = real === undefined || view === null ? undefined : (tableIdOrNull(view.model, real) ?? undefined);
-        if (view === null || tableId === undefined) notFound();
-
-        // A kind the app declares for this table: its own entry, or its shape's profile.
-        const entry = (manifest.documents ?? []).some((d) => d.table === body.ref && d.kind === body.kind);
-        const profile = await appProfileFor(deps.meta, connectionId, key, tableId, body.kind);
-        if (!entry && (own.builtOn === undefined || profile === null)) notFound();
-
-        // Every table the document reads, as the record page asks it.
-        if (profile !== null) {
-          const canRead = await canReadTableFor(deps.meta, request.user?.id ?? null, connectionId);
-          for (const table of await documentReads(profile, async () => view)) if (!(await canRead(table))) notFound();
-          // …and every column it prints: a role that reads the table in part draws no document of the rest.
-          if (documentColumnRefused(profile, await readViewFor(request, view)) !== null) notFound();
-          // …and every row of the tables it lists beside its own record.
-          if ((await bodyInPart(request, profile, view)) !== null) notFound();
-        }
-
-        // Declared, readable — and switched on?
-        const off =
-          profile === null
-            ? { addOn: (manifest.documents ?? []).find((d) => d.table === body.ref && d.kind === body.kind)?.addOn ?? '', feature: null, reason: 'this document was not made for the app, because its add-on was not available when the app was installed' }
-            : await appDocumentOff({ meta: deps.meta, manifest, profile, table: body.ref, runtime: deps.runtime });
-        if (off !== null || profile === null || !profile.enabled) {
-          throw new AppError(409, 'FEATURE_OFF', `This document is not available for ${manifest.name} right now: ${off?.reason ?? 'its profile is switched off'}.`, {
-            addOn: off?.addOn ?? profile?.addOnKey ?? null,
-            feature: off?.feature ?? null,
-          });
-        }
-
-        // The row: its key as its column holds it, and there.
-        const table = view.table(tableId);
-        const single = table.primaryKey.length === 1 ? body.pk[table.primaryKey[0]!] : JSON.stringify(body.pk);
-        const pk = recordKeyOf(table, single);
-        if (pk === null) notFound();
+        const { pipeline, profile, pk, manifest } = await appDocumentOf(request, key, body);
 
         const outcome = await renderDocument(pipeline, {
           profileId: profile.id,
@@ -873,6 +888,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
           ...(body.period === undefined ? {} : { period: body.period }),
           ...(body.locale === undefined ? {} : { locale: body.locale }),
           ...(body.values === undefined ? {} : { values: body.values }),
+          ...(body.copy === undefined ? {} : { copy: body.copy }),
         });
         if (outcome.status === 'skipped') {
           if (outcome.reason === 'row-gone') notFound();
@@ -882,7 +898,11 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
           throw new AppError(409, 'FEATURE_OFF', `This document is not available for ${manifest.name} right now: its add-on draws nothing.`, { addOn: profile.addOnKey, feature: null });
         }
         if (outcome.status === 'failed') {
-          throw new AppError(422, 'DOCUMENT_NOT_DRAWN', `The document could not be drawn: ${outcome.error}`, { documentId: outcome.document?.id ?? null });
+          if (outcome.waiting === true) throw new AppError(409, 'DOCUMENT_BEING_MADE', await whyNot(deps.meta, outcome, request.user?.id ?? null), { retry: true });
+          throw new AppError(422, 'DOCUMENT_NOT_DRAWN', await whyNot(deps.meta, outcome, request.user?.id ?? null), {
+            documentId: outcome.document?.id ?? null,
+            ...(outcome.held === undefined ? {} : { reasons: outcome.held.reasons }),
+          });
         }
         const id = outcome.document.id;
         return reply.code(outcome.reused === true ? 200 : 201).send({
@@ -892,6 +912,31 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
           reused: outcome.reused === true,
           document: await toReply(outcome.document),
         });
+      },
+    );
+
+    /*
+     * What would hold this row's original back, before it is issued: read with
+     * the caller's own grants, asked of the add-on, and nothing is drawn or
+     * kept. An empty list where nothing does, or where the add-on makes no
+     * originals: a page may always ask.
+     */
+    app.post(
+      '/apps/:key/documents/check',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: audited('rbac') },
+        schema: { params: appDocumentParams, body: appDocumentCheckBody, response: { 200: appDocumentCheckReply } },
+      },
+      async (request) => {
+        const { pipeline, profile, pk } = await appDocumentOf(request, request.params.key, request.body);
+        const outcome = await checkOriginal(pipeline, { profileId: profile.id, pk, requestedBy: request.user?.id ?? null, actorKind: 'user' });
+        if (outcome.status === 'checked') return { reasons: outcome.reasons };
+        if (outcome.status === 'skipped') {
+          if (outcome.reason === 'row-gone') notFound();
+          return { reasons: [] };
+        }
+        throw new AppError(422, 'DOCUMENT_NOT_DRAWN', await whyNot(deps.meta, outcome, request.user?.id ?? null), { documentId: null });
       },
     );
 
@@ -911,6 +956,10 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
         if (!(await reachesRows(request, row, row.profileId === null ? null : await profiles.findById(row.profileId), 'update'))) hiddenAs(row);
         if (!(await mayAdminister(request, row))) {
           throw new ForbiddenError('You may not void this document.');
+        }
+        // An issued original is what was sent: its row is cancelled in its app, and the original of that says so.
+        if (row.original !== null) {
+          throw new ConflictError('This is the original of an issued record, and stays what it is. Cancel the record itself instead.', 'DOCUMENT_IS_ORIGINAL', { documentId: row.id });
         }
         const voided = await documents.markVoided(row.id, request.body.reason);
         if (voided === null) return await toReply(row);

@@ -103,6 +103,8 @@ export const PUBLIC_ERROR_CODES = [
    * (403): ask for the emailed code with `requestCode`, then `verifyCode`.
    */
   'PUBLIC_CLAIM_LEVEL',
+  /** The record's document is being made (409): ask for it again in a few seconds. */
+  'PUBLIC_DOCUMENT_BEING_MADE',
   /** The signed-in person already holds as many open rows here as the app allows (409). */
   'PUBLIC_LIMIT_REACHED',
   /** The app switched this off in its own settings — online booking, say (403). */
@@ -334,6 +336,7 @@ export class PublicApiError extends Error {
     return (
       this.code === 'PUBLIC_RATE_LIMITED' ||
       this.code === 'PUBLIC_SLOT_BUSY' ||
+      this.code === 'PUBLIC_DOCUMENT_BEING_MADE' ||
       this.code === 'PUBLIC_UPSTREAM_UNAVAILABLE' ||
       this.code === 'PUBLIC_NETWORK_UNAVAILABLE'
     );
@@ -1903,6 +1906,14 @@ export interface PublicDocument {
   locale: string;
   createdAt: number;
   hasContent: boolean;
+  /**
+   * The one original of its row — an issued invoice's, say: the same file for
+   * ever, however the row changes. Null for any other document; absent from a
+   * server that makes none yet.
+   */
+  original?: { format: string; profile: string | null; madeAt: number } | null;
+  /** Drawn beside an original, as the row stood then (`render({ copy: true })`). */
+  copy?: boolean;
 }
 
 /** Which documents to list, newest first: one row's, one kind, a page at a time. */
@@ -1935,6 +1946,8 @@ export interface RenderForRow {
   id: string | number;
   period?: 'all' | 'year' | '12m';
   locale?: string;
+  /** The document as the row stands today, where the row has an original: drawn beside it, as a copy. */
+  copy?: boolean;
 }
 
 export interface PublicDocuments {
@@ -1958,7 +1971,7 @@ export interface PublicDocuments {
    */
   render: (
     input:
-      | { profileId: string; ref: string; id: string | number; locale?: string }
+      | { profileId: string; ref: string; id: string | number; locale?: string; copy?: boolean }
       | RenderForRow
       | {
           kind: string;

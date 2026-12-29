@@ -23,8 +23,11 @@ import type { SourceDatabase } from '../connections/manager.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { SettingReader } from './timing.js';
+import { rowOf } from './linked-row.js';
 import { columnAddressed, columnRecipientOf, type ColumnAddressed } from './column-recipient.js';
 import { PLAIN_DOTTED } from '../email/plain-address.js';
+
+export { rowOf } from './linked-row.js';
 
 export interface Addressed {
   address: string | null;
@@ -58,14 +61,6 @@ export function numberOnFile(value: unknown): string | null {
 /** The table a column's foreign key points at. */
 export function referenced(view: SnapshotView, tableId: string, column: string): string | undefined {
   return view.model.relations.find((relation) => relation.from.tableId === tableId && relation.from.columns.length === 1 && relation.from.columns[0] === column)?.to.tableId;
-}
-
-/** One row by its single-column key. */
-export async function rowOf(db: Kysely<SourceDatabase>, view: SnapshotView, tableId: string | undefined, id: unknown): Promise<Row | null> {
-  if (tableId === undefined || id === null || id === undefined) return null;
-  const key = view.table(tableId).primaryKey[0];
-  if (key === undefined) return null;
-  return ((await db.selectFrom(tableId as never).selectAll().where(key as never, '=', id as never).executeTakeFirst()) as Row | undefined) ?? null;
 }
 
 /** The number a linked row holds (`recipient.textPhone`): the row in hand when it is that one, else read by its key. */

@@ -226,7 +226,10 @@ export default {
       "failed": "could not be drawn",
       "redacted": "you may not read this one",
       "download": "Download",
-      "print": "Print"
+      "print": "Print",
+      "original": "original",
+      "copy": "copy",
+      "cleared": "Deleted on {date}, when its keeping time ended."
     },
     "make": {
       "label": "Make a document",

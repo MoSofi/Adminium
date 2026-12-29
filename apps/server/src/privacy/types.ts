@@ -71,6 +71,8 @@ export interface FoundSource {
   /** Something they hold on an add-on's table (`row`: a card, a pass), or what happened to it (`trail`); not a copy of their details. */
   held?: 'row' | 'trail';
   count: number;
+  /** Of the documents: how many are the original of an issued row, which the law keeps. */
+  originals?: number;
   /** The rows' keys (row keys as the record pages name them; ids for Adminium's stores), at most {@link ROWS_MAX}. */
   keys: string[];
   /** It may be somebody else's, and nothing tells: named for somebody to look at (`PersonFound.unsure`), with no {@link rows}, and in no download. */

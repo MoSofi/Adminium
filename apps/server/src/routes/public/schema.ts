@@ -647,6 +647,8 @@ export const PUBLIC_ERROR_CODES = [
    * was changed.
    */
   'PUBLIC_FORGET_CHOICE',
+  /** The record's document is being made (409): ask again in a moment. Nothing is wrong with it. */
+  'PUBLIC_DOCUMENT_BEING_MADE',
   /** A signed-in person already holds as many open rows here as the endpoint allows (409). */
   'PUBLIC_LIMIT_REACHED',
   /** The app has switched this off in its settings (online booking, new patients online) (403). */
@@ -837,6 +839,10 @@ export const publicDocumentReply = z.object({
     locale: z.string(),
     createdAt: z.number(),
     hasContent: z.boolean(),
+    /** The one original of its row: the same file for ever, and what kind of file. */
+    original: z.object({ format: z.string(), profile: z.string().nullable(), madeAt: z.number() }).nullable(),
+    /** Drawn beside an original, as the row stood then. */
+    copy: z.boolean(),
   }),
 });
 

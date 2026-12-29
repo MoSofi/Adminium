@@ -212,6 +212,8 @@ export class ConflictError extends AppError {
       | 'CONFLICT'
       // A file a record keeps in an app's own file column, asked to be taken off, renamed or thrown away by itself.
       | 'FILE_HELD'
+      // The one original of an issued record, asked to be voided in the register.
+      | 'DOCUMENT_IS_ORIGINAL'
       // A plain column the writer saw (`seen`) holds another value now.
       | 'ROW_CHANGED'
       // The page a form was drawn from changed its settings since the form opened.

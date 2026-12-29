@@ -2,7 +2,7 @@
 /**
  * `retention.documentsDays`, which until now promised a deletion nothing
  * performed. An issued document past the setting loses its bytes and keeps its
- * row and number. Empty keeps everything. A held person's stay, and go once
+ * row and number, and nothing it printed of anybody. Empty keeps everything. A held person's stay, and go once
  * the hold is lifted. A file that will not go is tried again.
  */
 import { documentsRepo, filesRepo, holdsRepo, settingsRepo, NO_HELD_KEYS } from '@adminium/meta';
@@ -64,6 +64,30 @@ for (const [dialect, available] of ENGINES) {
       expect((await documentsRepo(w.meta).findById(young.id))?.fileId).toBe(young.fileId);
       // Run again: nothing more.
       expect(await sweepDocuments({ meta: w.meta, storage }, Date.now(), 30, NO_HELD_KEYS)).toEqual({ cleared: 0, failed: 0 });
+    });
+
+    it('takes what it printed of a person with the file, and keeps number, day, currency and amounts', async () => {
+      const documents = documentsRepo(w.meta);
+      const printed = { now: { iso: '2026-08-01T09:00:00.000Z', timezone: 'Europe/Berlin' }, locale: 'de-DE', currency: 'EUR', business: { name: 'Meridian', lines: ['Hall 4'] }, entity: { label: 'Marta Kovac' }, number: 'INV-77', fields: { customerName: 'Marta Kovac', customerEmail: 'marta@home.example', issuedOn: '2026-08-01', total: 11900, taxTotal: 1900 }, collections: { lines: [{ description: 'Portrait of Marta', total: 11900 }] }, requestValues: ['customerName'] };
+      const entity = { connectionId: w.connectionId, table: w.id('deals'), pk: { id: 7 }, label: 'Marta Kovac' };
+      const made = await documents.create({ profileId: null, addOnKey: 'invoices', kind: 'invoice', connectionId: w.connectionId, entity, subject: printed, locale: 'de-DE', format: 'pdf', claim: { column: 'email', value: 'marta@home.example' } }, Date.now() - 40 * DAY);
+      await documents.markRendered(made.id, { number: 'INV-77', fileId: await file(), htmlFileId: null, format: 'pdf' }, Date.now() - 40 * DAY);
+      await documents.markVoided(made.id, 'Marta asked for it', Date.now() - 39 * DAY);
+      // One that never had a file, and one whose file an earlier sweep took and whose words it left.
+      const failed = await documents.create({ profileId: null, addOnKey: 'invoices', kind: 'invoice', connectionId: w.connectionId, entity, subject: printed, locale: 'de-DE', format: 'pdf', claim: { column: '$withheld-for', value: 'people\u0001marta@home.example', withheldFor: 'people\u0001marta@home.example' } }, Date.now() - 40 * DAY);
+      await documents.markFailed(failed.id, 'Marta Kovac has no address');
+      const bare = await documents.create({ profileId: null, addOnKey: 'invoices', kind: 'invoice', connectionId: w.connectionId, entity, subject: printed, locale: 'de-DE', format: 'pdf' }, Date.now() - 40 * DAY);
+      const young = await documents.create({ profileId: null, addOnKey: 'invoices', kind: 'invoice', connectionId: w.connectionId, entity, subject: printed, locale: 'de-DE', format: 'pdf' }, Date.now() - 5 * DAY);
+
+      const at = Date.now();
+      expect(await sweepDocuments({ meta: w.meta, storage }, at, 30, NO_HELD_KEYS)).toEqual({ cleared: 3, failed: 0 });
+      const after = await w.meta.db.selectFrom('adminium_documents').selectAll().where('id', 'in', [made.id, failed.id, bare.id]).execute();
+      expect(JSON.stringify(after)).not.toMatch(/marta|Meridian|Portrait|Hall 4/i);
+      expect(await documents.findById(made.id)).toMatchObject({ kind: 'invoice', number: 'INV-77', status: 'voided', entity: { pk: { id: 7 } }, entityId: 'id=7', clearedAt: at, claim: null, subject: { now: printed.now, currency: 'EUR', number: 'INV-77', fields: { total: 11900, taxTotal: 1900 }, collections: {} } });
+      // Drawn for one reader: nobody else's now that nothing says whose.
+      expect((await documents.findById(failed.id))?.claim).toMatchObject({ column: '$withheld-for', withheldFor: '$cleared' });
+      expect(await documents.findById(young.id)).toMatchObject({ clearedAt: null, subject: { fields: { customerName: 'Marta Kovac' } } });
+      expect(await sweepDocuments({ meta: w.meta, storage }, at, 30, NO_HELD_KEYS)).toEqual({ cleared: 0, failed: 0 });
     });
 
     it('never hands out a render whose bytes are gone', async () => {

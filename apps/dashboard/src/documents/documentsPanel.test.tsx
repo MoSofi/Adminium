@@ -84,6 +84,33 @@ describe('the documents panel', () => {
     expect(await screen.findByText(/no documents have been drawn/i)).toBeTruthy();
   });
 
+  it('marks the original and a copy, and says why one was held back', async () => {
+    fetchDocumentsForEntity.mockResolvedValue([
+      row({ original: { format: 'zugferd', profile: 'en16931', madeAt: 1 } }),
+      row({ id: 'doc_2', copy: true }),
+      row({ id: 'doc_3', status: 'failed', hasContent: false, held: { says: { 'en-US': 'The customer has no address.' } } }),
+    ]);
+    renderPanel();
+    expect(await screen.findByText(/· original/)).toBeTruthy();
+    expect(screen.getByText(/· copy/)).toBeTruthy();
+    expect(screen.getByText('The customer has no address.')).toBeTruthy();
+  });
+
+  it('says under a document that the original of its record is gone', async () => {
+    fetchDocumentsForEntity.mockResolvedValue([row({ originalMissing: { 'en-US': 'Its e-invoice is not here.', 'de-DE': 'Die E-Rechnung fehlt.' } })]);
+    renderPanel();
+    expect(await screen.findByText('Its e-invoice is not here.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /download/i })).toBeTruthy();
+  });
+
+  it('says when a document was deleted for its keeping time', async () => {
+    fetchDocumentsForEntity.mockResolvedValue([row({ hasContent: false, clearedAt: Date.UTC(2026, 11, 4, 12) })]);
+    renderPanel();
+    expect(await screen.findByText(/Deleted on .*2026, when its keeping time ended\./)).toBeTruthy();
+    expect(screen.getByText('INV-1042')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /download/i })).toBeNull();
+  });
+
   it('lists a drawn document by its number, with named links', async () => {
     fetchDocumentsForEntity.mockResolvedValue([row()]);
     renderPanel();

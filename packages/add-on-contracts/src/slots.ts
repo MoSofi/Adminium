@@ -106,7 +106,7 @@ export const SLOT_REGISTRY = [
     // as representative records. The last of those is what lets an add-on say
     // something about the host's data — default parcel weights, say — without
     // the host computing it, which is a thing only the add-on knows how to do.
-    payload: "the add-on's settings values, a patch handle, and sample records",
+    payload: "the add-on's settings values, a patch handle, sample records, what the host can do (`capabilities`) and today's date where the business is (`today`)",
     renders: 'a settings form, its controls and the sentence under each',
   },
   {

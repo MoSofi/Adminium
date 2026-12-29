@@ -2317,7 +2317,10 @@ export default {
       "failed": "kunne ikke tegnes",
       "redacted": "dette må I ikke læse",
       "download": "Hent",
-      "print": "Udskriv"
+      "print": "Udskriv",
+      "original": "original",
+      "copy": "kopi",
+      "cleared": "Slettet den {date}, da opbevaringstiden udløb."
     },
     "make": {
       "label": "Lav et bilag",

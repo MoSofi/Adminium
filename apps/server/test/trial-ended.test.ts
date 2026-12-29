@@ -226,6 +226,7 @@ describe('a trial past its end date is read-only', { timeout: 60_000 }, () => {
     expect(writesWhenEnded('POST', '/api/v1/email-templates/tpl_1/audience/preview')).toBe(true);
     expect(writesWhenEnded('POST', '/api/v1/email-templates//audience/preview')).toBe(false);
     expect(writesWhenEnded('POST', '/api/v1/apps/crm/documents/render')).toBe(false);
+    expect(writesWhenEnded('POST', '/api/v1/apps/crm/documents/check')).toBe(true);
     expect(writesWhenEnded('POST', '/api/v1/project/resolve')).toBe(false);
     expect(writesWhenEnded('GET', '/api/v1/auth/login')).toBe(false);
     expect(writesWhenEnded('POST', '/api/v1/auth/login/more')).toBe(false);

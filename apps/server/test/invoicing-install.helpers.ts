@@ -328,7 +328,7 @@ export async function installInvoicing(
    * `database` names the fresh database (a random suffix follows): the default
    * carries `adminium_`, which a rule refuses in a MySQL table's id.
    */
-  source: { prepare?: (run: (statement: string) => Promise<void>) => Promise<void>; choices?: Record<string, unknown>; database?: string; /** More of the install's own body: the add-ons ticked with it, the parts it starts with. */ install?: Record<string, unknown>; /** A meta store of the caller's, already migrated: the caller drops it. */ meta?: MetaDb } = {},
+  source: { prepare?: (run: (statement: string) => Promise<void>) => Promise<void>; choices?: Record<string, unknown>; database?: string; /** More of the install's own body: the add-ons ticked with it, the parts it starts with. */ install?: Record<string, unknown>; /** A meta store of the caller's, already migrated: the caller drops it. */ meta?: MetaDb; /** SQLite: the file that store is in, for the app's rows to be in it too. */ sameFile?: string | undefined } = {},
   hooks: PublicAccessHooks = {},
 ): Promise<InvoicingHarness & { reply: Record<string, unknown> }> {
   const dataDir = await mkdtemp(join(tmpdir(), 'invoicing-'));
@@ -342,7 +342,7 @@ export async function installInvoicing(
       meta,
       crypto: dsnCryptoFromSecret(TEST_SECRET),
       registry,
-      metaDsn: null,
+      metaDsn: source.sameFile === undefined ? null : `sqlite:${source.sameFile}`,
       blockLoopback: false,
       ...(TEST_POOL_MAX === undefined ? {} : { sourcePoolMax: TEST_POOL_MAX }),
     });
@@ -352,7 +352,7 @@ export async function installInvoicing(
   let drop: () => Promise<void> = async () => undefined;
   const name = `${source.database ?? 'adminium_invoicing'}_${randomBytes(4).toString('hex')}`;
   if (dialect === 'sqlite') {
-    const file = join(dataDir, 'source.db');
+    const file = source.sameFile ?? join(dataDir, 'source.db');
     new BetterSqlite3(file).close();
     dsn = `sqlite:${file}`;
   } else if (dialect === 'postgres') {

@@ -126,7 +126,7 @@ export interface SubjectSlot {
  */
 function slotDefault(slot: SubjectSlot, input: SubjectInput, scale: number): unknown {
   let raw: unknown;
-  if (slot.default === 'now') raw = input.drawnBefore?.[slot.id] ?? input.now.iso;
+  if (slot.default === 'now') raw = input.drawnBefore?.[slot.id] ?? input.firstMade ?? input.now.iso;
   else if (slot.default === 'connection') raw = input.currency;
   else if (slot.default === 'sequence') raw = input.number;
   // Never kept from an earlier draw: a link is current or it is nothing. A date slot takes the day it stops opening.
@@ -323,6 +323,8 @@ export interface SubjectInput {
   number: string | null;
   /** The fields this document printed when it was last drawn, if it was. */
   drawnBefore?: Readonly<Record<string, unknown>>;
+  /** When it was first made, where what it printed then was deleted since (its keeping time). */
+  firstMade?: string | undefined;
   /** Each picture slot's picture, made and judged from the row's own file column (`picture.ts`); a slot absent here has none. */
   pictures?: Readonly<Record<string, unknown>> | undefined;
 }

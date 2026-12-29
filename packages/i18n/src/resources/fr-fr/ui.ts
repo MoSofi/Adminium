@@ -2317,7 +2317,10 @@ export default {
       "failed": "n’a pas pu être établi",
       "redacted": "vous n’avez pas le droit de le lire",
       "download": "Télécharger",
-      "print": "Imprimer"
+      "print": "Imprimer",
+      "original": "original",
+      "copy": "copie",
+      "cleared": "Supprimé le {date}, à la fin de sa durée de conservation."
     },
     "make": {
       "label": "Établir un document",

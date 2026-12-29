@@ -45,6 +45,7 @@ import {
   appTablesRepo,
   documentProfilesRepo,
   documentsRepo,
+  WITHHELD_FOR,
   entityKeyOf,
   manifestsRepo,
   type DocumentCursor,
@@ -62,14 +63,14 @@ import { LIST_LIMIT_MAX, runList } from '../../crud/list.js';
 import type { RecordFilter } from '../../crud/filters.js';
 import type { AddOnRuntimeState } from '../../add-ons/runtime.js';
 import { declaredDocuments, type DeclaredKinds } from '../../documents/declared.js';
-import { createDocumentHolders } from '../../documents/holders.js';
+import { createDocumentHolders, type Paper } from '../../documents/holders.js';
 import { appDocumentOff } from '../../documents/app-documents.js';
 import { outboundKey, type ReadFilter } from '../../documents/compose.js';
 import { compileFilter } from '../../crud/filters.js';
 import { parentOf, readerFor, visibilityOf, visibleCondition, type VisibilityStep } from '../../public-api/visible-with.js';
 import { STATEMENT_PERIODS, type StatementSources } from '../../documents/statement.js';
 import { mappedColumns, mappedTables, type ProfileMapping } from '../../documents/subject.js';
-import { WITHHELD_FOR, nobodysDocumentShownOn, withheldReaderMark } from '../../documents/render.js';
+import { nobodysDocumentShownOn, withheldReaderMark } from '../../documents/render.js';
 import { sessionReader } from '../../public-api/withhold.js';
 import { recentWithholdsOn } from '../../public-api/withholds-on.js';
 import { claimPredicateFor, combinePredicates, type PublicSessionContext } from '../../public-api/claim.js';
@@ -128,6 +129,8 @@ const persistedRender = z
     id: z.union([z.string().max(200), z.number()]),
     locale: z.string().min(2).max(35).optional(),
     period: z.enum(STATEMENT_PERIODS).optional(),
+    /** The document as the row stands today, where the row has an original: drawn beside it, as a copy. */
+    copy: z.boolean().optional(),
   })
   .strict()
   .refine((body) => (body.profileId === undefined) !== (body.kind === undefined), {
@@ -245,6 +248,8 @@ export function createDocumentAccess(deps: {
    * prints one opens to nobody here.
    */
   unmasks?: ((key: ResolvedKey, resource: CompiledResource, session: PublicSessionContext) => boolean | Promise<boolean>) | undefined;
+  /** The address a session proved it reads mail at (`proved-address.ts`). Absent: none. */
+  provedAddress?: ((ok: { key: ResolvedKey; session: PublicSessionContext }) => Promise<string | null>) | undefined;
 }) {
   const ttl = deps.ttlMs ?? 10_000;
   const holders = createDocumentHolders({ meta: deps.meta, manager: deps.manager, views: { viewFor: deps.viewFor } });
@@ -573,10 +578,10 @@ export function createDocumentAccess(deps: {
   /**
    * Whether a drawn document is of this row as it stood for this same person,
    * on a resource that shows them the row now, and in a state that resource
-   * opens the kind in (`documents/holders.ts`).
+   * opens the kind in (`when`; `documents/holders.ts`).
    */
-  async function drawnForThem(ok: PublicAccess & { session: PublicSessionContext }, resource: CompiledResource, kinds: DeclaredKinds | null, profile: DocumentProfile, row: DocumentRow): Promise<boolean> {
-    return await holders.drawnFor({ scope: ok.key.scope, resource, holder: ok.session.grant.value, profile, document: row, when: kinds?.get(row.kind) });
+  async function drawnForThem(ok: PublicAccess & { session: PublicSessionContext }, resource: CompiledResource, when: RecordFilter | null, profile: DocumentProfile, row: Paper): Promise<boolean> {
+    return await holders.drawnFor({ scope: ok.key.scope, resource, holder: ok.session.grant.value, profile, document: row, when, proved: async () => (await deps.provedAddress?.(ok)) ?? null });
   }
 
   /** The register row, if this session may see it. Null is the 404 — for another's and for none alike. */
@@ -606,7 +611,7 @@ export function createDocumentAccess(deps: {
       if (kinds === undefined || (kinds !== null && !kinds.has(row.kind))) continue;
       if (!personal(resource, session)) continue;
       if (!(await clearFor(ok.key, resource, session, profile))) continue;
-      if ((await reaches(withSession, resource, row.entity.pk)) && (await drawnForThem(withSession, resource, kinds, profile, row))) return row;
+      if ((await reaches(withSession, resource, row.entity.pk)) && (await drawnForThem(withSession, resource, kinds?.get(row.kind) ?? null, profile, row))) return row;
     }
     return null;
   }
@@ -681,7 +686,7 @@ export function createDocumentAccess(deps: {
           limit: want,
           shows: async (row) => {
             const profile = candidates.find((candidate) => candidate.id === row.profileId);
-            return profile !== undefined && (await drawnForSession(withSession, profile, row)) && (await drawnForThem(withSession, resource, declaredHere, profile, row));
+            return profile !== undefined && (await drawnForSession(withSession, profile, row)) && (await drawnForThem(withSession, resource, declaredHere?.get(row.kind) ?? null, profile, row));
           },
         });
         for (const row of rows) found.set(row.id, row);
@@ -752,7 +757,7 @@ export function createDocumentAccess(deps: {
     return { profile, when: declared?.get(profile.kind) ?? null };
   }
 
-  return { declaredKinds, visibleDocument, listVisible, profileForRender, personal, clearFor, sourceAccess };
+  return { declaredKinds, visibleDocument, listVisible, profileForRender, drawnForThem, personal, clearFor, sourceAccess };
 }
 
 export type DocumentAccess = ReturnType<typeof createDocumentAccess>;

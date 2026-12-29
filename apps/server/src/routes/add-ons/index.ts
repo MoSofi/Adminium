@@ -77,6 +77,7 @@ import {
   SERVER_SCOPE,
   SecretSettingRefused,
   addOnSettingsRepo,
+  connectionTenantConfig,
   appTablesRepo,
   auditRepo,
   manifestsRepo,
@@ -859,6 +860,10 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       // The stored NON-SECRET half. A secret is written through connect and
       // read back never, so nothing here can carry one.
       settingValues: await addOnSettingsRepo(deps.meta).valuesForInstall(installed.row.id),
+      // The zone its database counts days in, for a settings control of its own that names a day.
+      ...((block.slots ?? []).some((s) => s.slot === 'settings.add-on.panel')
+        ? { timezone: (installed.row.connectionId === null ? null : await connectionTenantConfig(deps.meta, installed.row.connectionId))?.timezone ?? 'UTC' }
+        : {}),
       /*
        * THE PIN, NOT THE BYTES — and one drifted file does not take the list
        * down with it.

@@ -43,6 +43,9 @@ import type { StaysItem } from './types.js';
 
 export type { StaysItem };
 
+/** The longest an original is kept for the law, in days: eight years past the year it was made in. */
+const ORIGINAL_DAYS = 9 * 366;
+
 /** What stays of a person once erased (see the header). `listed`: whether an erasure puts their address on the do-not-email list. */
 export async function whatStays(meta: MetaDb, found: PersonFound, listed: boolean): Promise<StaysItem[]> {
   const settings = settingsRepo(meta);
@@ -72,7 +75,10 @@ export async function whatStays(meta: MetaDb, found: PersonFound, listed: boolea
   for (const one of [...found.lawLinked, ...found.classLinked]) law(one.connectionId, one.table, one.app, one.label, one.reason, one.count);
   items.push(...byTable.values());
 
-  const documents = count('documents');
+  // An invoice's one original stays for the law's years, and past them only where nothing sweeps documents.
+  const originals = [...found.sources, ...found.unsure].reduce((sum, one) => sum + (one.originals ?? 0), 0);
+  if (originals > 0) items.push({ kind: 'invoices', reason: 'tax', count: originals, keptDays: documentsDays === null ? null : Math.max(documentsDays, ORIGINAL_DAYS), forever: documentsDays === null });
+  const documents = count('documents') - originals;
   if (documents > 0) items.push({ kind: 'documents', reason: 'issued-document', count: documents, keptDays: documentsDays, forever: documentsDays === null });
   const invoices = count('invoices');
   if (invoices > 0) items.push({ kind: 'invoices', reason: 'tax', count: invoices, keptDays: null, forever: true });

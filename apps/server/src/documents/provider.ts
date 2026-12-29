@@ -63,6 +63,10 @@ export interface DocumentProviderModule {
 export interface RenderingProvider extends DocumentProviderModule {
   describe(kind: string): { slots: readonly SubjectSlot[] };
   render(input: unknown): Promise<unknown>;
+  /** The kinds it makes one original of an issued row for, and the state of the row that is made in. */
+  originals?(): readonly { kind: string; when: 'issued' | 'void'; together?: { slots?: readonly (readonly string[])[]; settings?: readonly (readonly string[])[] } }[];
+  /** What would hold an original back, without drawing it. */
+  check?(input: unknown): Promise<unknown>;
 }
 
 /**

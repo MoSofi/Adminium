@@ -398,7 +398,7 @@ export function allowedForScreensOnly(
   // Their app's own documents (a folio printed at the desk): drawn, then read and printed. Each route
   // checks the reads a document needs, and a screens-only person holds only their app's grants.
   const key = (params as { key?: unknown } | null)?.key;
-  if (method === 'POST' && rest === '/apps/:key/documents/render' && typeof key === 'string' && appKeys.includes(key)) return true;
+  if (method === 'POST' && (rest === '/apps/:key/documents/render' || rest === '/apps/:key/documents/check') && typeof key === 'string' && appKeys.includes(key)) return true;
   if (method === 'GET' && (rest === '/documents/:id/content' || rest === '/documents/:id/print')) return true;
   // Which of their app's own rules are switched on, for a screen that depends on one. The route asks the app's own staff grant, and says a
   // rule's key, name and switch: nothing of what it does.

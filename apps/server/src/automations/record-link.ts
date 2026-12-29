@@ -17,7 +17,7 @@
  * public address. Somebody who cannot open the record gets no address at all.
  */
 import { closedToOthers } from '../connections/closed-to-others.js';
-import { pagesRepo, settingsRepo } from '@adminium/meta';
+import { settingsRepo } from '@adminium/meta';
 
 import { placeLink, recordPlaceForUser } from '../apps/record-address.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
@@ -27,6 +27,7 @@ import { readTableOf, readViewOf } from '../crud/read-view.js';
 import { pkLabel } from '../crud/records.js';
 import { fetchVisible, type RowLimitContext } from '../crud/row-limit.js';
 import { rowLimitContextOf } from '../crud/row-limit-context.js';
+import { recordIdOf, recordPagePath } from '../pages/record-page.js';
 import { permissionSetAllows, resolvePermissionSet, type PermissionSet } from '../rbac/resolver.js';
 import { rowReachesOf } from '../rbac/row-limits.js';
 import type { ActionContext } from './actions/types.js';
@@ -145,26 +146,6 @@ async function madeRowsAs(ctx: Pick<ActionContext, 'source' | 'tokens' | 'made'>
     }
   }
   return out;
-}
-
-/** `config.source.table` of a page: which table it shows. */
-function sourceTableOf(config: unknown): string | null {
-  const source = (config as { source?: { table?: unknown } } | null)?.source;
-  return typeof source?.table === 'string' && source.table.length > 0 ? source.table : null;
-}
-
-/** The record's id as its page takes it: the key, or the keys as JSON. */
-export function recordIdOf(pk: Readonly<Record<string, unknown>>): string {
-  const values = Object.values(pk);
-  return values.length === 1 ? String(values[0]) : JSON.stringify(values);
-}
-
-/** The dashboard's page for the run's record (`/p/<slug>/r/<id>`), or null when no page shows its table. */
-export async function recordPagePath(ctx: Pick<ActionContext, 'meta' | 'source'>): Promise<string | null> {
-  const source = ctx.source;
-  if (source === null) return null;
-  const page = (await pagesRepo(ctx.meta).listForConnection(source.connectionId)).find((row) => row.isEnabled && sourceTableOf(row.config) === source.table.id);
-  return page === undefined ? null : `/p/${page.slug}/r/${encodeURIComponent(recordIdOf(source.record.pk))}`;
 }
 
 /** The address an e-mail gives this person to the run's record; empty when they cannot open it or nothing shows it. */

@@ -126,5 +126,24 @@
         "body": "Eine Netzwerkadresse hat an einem Tag {mb} MB an Dateien gesendet, so viel wie erlaubt. Ihre nächsten Dateien werden bis morgen abgelehnt."
       }
     }
+  },
+  "originals": {
+    "notice": {
+      "title": "Das Dokument zu {number} wurde nicht erstellt",
+      "failed": "Es konnte nicht erstellt werden, daher hat es niemand erhalten. Öffnen Sie den Datensatz, um den Grund zu sehen, und erstellen Sie es dann erneut.",
+      "held": "{reason} Es wurde nicht herausgegeben. Sobald das behoben ist, erstellen Sie es erneut.",
+      "missing": "Ein Originaldokument fehlt"
+    },
+    "taken": {
+      "other": "Das Dokument eines anderen Datensatzes hat bereits die Nummer {number}.",
+      "deleted": "Die Nummer {number} gehört zu einem Dokument vom {date}, dessen Datensatz gelöscht wurde. Eine ausgestellte Nummer wird nie wieder vergeben."
+    },
+    "mail": "Das Dokument wird noch erstellt. Sie finden es in Kürze unter dem Link.",
+    "waiting": "Das Dokument wird gerade erstellt. Versuchen Sie es gleich noch einmal.",
+    "elsewhere": {
+      "title": "{number} wurde für jemand anderen oder an eine andere Adresse ausgestellt",
+      "body": "Der Datensatz nennt jetzt eine andere Person oder eine andere Adresse, oder sein Link gehört zu einer anderen oder zu keiner Adresse. Wer nach dem Dokument gefragt hat, hat deshalb keines erhalten. Ist es dieselbe Person, öffnen Sie das Dokument und senden Sie es ihr selbst. Wenn nicht, ordnen Sie den Datensatz wieder der Person zu, für die es ausgestellt wurde, oder stornieren Sie es und stellen Sie ein neues aus.",
+      "says": "Das Dokument {number} wurde für jemand anderen ausgestellt, als der Datensatz jetzt nennt. Ordnen Sie den Datensatz zuerst wieder dieser Person zu."
+    }
   }
 }

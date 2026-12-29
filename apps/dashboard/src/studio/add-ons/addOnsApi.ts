@@ -105,6 +105,8 @@ export interface AddOnDto {
   settings: AddOnSettingDeclaration[];
   /** The stored NON-SECRET values. A credential is never read back. */
   settingValues: Record<string, unknown>;
+  /** The time zone its database counts days in; only for an add-on with a settings control of its own. */
+  timezone?: string;
   /** `ref`: the one page this address serves the code of, when that page is kept behind its own permission. */
   /** What the add-on's pages are built against; 2 also needs the data kit. Absent from an older server: 1. */
   hostApi?: 1 | 2;

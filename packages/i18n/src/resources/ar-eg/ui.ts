@@ -2317,7 +2317,10 @@ export default {
       "failed": "تعذّر رسمه",
       "redacted": "ليس من حقك قراءة هذا",
       "download": "تنزيل",
-      "print": "طباعة"
+      "print": "طباعة",
+      "original": "الأصل",
+      "copy": "نسخة",
+      "cleared": "حُذف في {date} عند انتهاء مدة الاحتفاظ به."
     },
     "make": {
       "label": "إنشاء مستند",

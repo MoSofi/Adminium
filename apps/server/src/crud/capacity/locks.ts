@@ -44,6 +44,7 @@ import { createHash } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 import type { Dialect } from '@adminium/engine';
 
+import { commitByHand, forgetByHand } from '../../connections/before-commit.js';
 import type { SourceDatabase } from '../../connections/manager.js';
 import { AppError, ConflictError } from '../../errors.js';
 import { VisitorWeakMap } from '../../demo/per-visitor.js';
@@ -335,13 +336,15 @@ async function lockedIn<T>(
   }
   return db.connection().execute(async (conn) => {
     await sql`begin immediate`.execute(conn);
+    await forgetByHand(conn);
     OPENED.add(conn);
     hold(conn, names);
     try {
       const out = await run(conn);
-      await sql`commit`.execute(conn);
+      await commitByHand(conn, async () => void (await sql`commit`.execute(conn)));
       return out;
     } catch (error) {
+      await forgetByHand(conn);
       await sql`rollback`.execute(conn);
       throw error;
     } finally {

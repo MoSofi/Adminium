@@ -337,6 +337,15 @@ describe.each(LEGS)('documents for an app\'s own rows on %s', (dialect, reachabl
     expect((await printed((changed.json() as { data: Doc }).data.id, sessions['ann']!)).fields['issuedAt']).toBe('2026-01-15');
     // The list shows the row once: its latest document.
     expect(ids(await served.call('GET', '/documents?ref=studio_invoices_claimed&id=3', { session: sessions['ann'] }))).toEqual([(changed.json() as { data: Doc }).data.id]);
+
+    // Its keeping time over, nothing says any more what it printed; when it was first made still does.
+    const register = documentsRepo(h.meta);
+    await h.meta.db.updateTable('adminium_documents').set({ createdAt: Date.UTC(2026, 0, 15, 12) }).where('id', '=', firstId).execute();
+    for (const id of [firstId, (changed.json() as { data: Doc }).data.id]) await register.clear(id, Date.now());
+    await h.sql(`update ${h.real('invoices')} set total = '160.00' where id = 3`);
+    const later = await ask();
+    expect(later.statusCode, later.body).toBe(201);
+    expect((await printed((later.json() as { data: Doc }).data.id, sessions['ann']!)).fields['issuedAt']).toBe('2026-01-15');
   });
 
   it.skipIf(!reachable)('reads a statement\'s opening balance and running balance for a period', async () => {

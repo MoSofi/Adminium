@@ -26,7 +26,7 @@ import { Button, Spinner } from '@adminium/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, FileText, Printer } from 'lucide-react';
 
-import { t } from '../i18n/t.js';
+import { getI18nInstance, t } from '../i18n/t.js';
 import { NoCurrencyNote } from './NoCurrencyNote.js';
 import {
   documentContentPath,
@@ -37,6 +37,8 @@ import {
   renderDocumentFor,
   type DocumentProfileSummary,
 } from './documentsApi.js';
+
+const dayOf = (at: number): string => new Intl.DateTimeFormat(getI18nInstance()?.language ?? 'en-US', { dateStyle: 'medium' }).format(at);
 
 /** The key every documents query hangs off, so one invalidate refreshes all. */
 export const documentsQueryKey = ['documents'] as const;
@@ -100,10 +102,16 @@ export function DocumentsPanel({
                   : row.status === 'failed'
                     ? ` · ${t('ui:documents.panel.failed', 'could not be drawn')}`
                     : ''}
+                {row.original == null ? '' : ` · ${t('ui:documents.panel.original', 'original')}`}
+                {row.copy === true ? ` · ${t('ui:documents.panel.copy', 'copy')}` : ''}
                 {row.redacted
                   ? ` · ${t('ui:documents.panel.redacted', 'you may not read this one')}`
                   : ''}
               </p>
+              {row.clearedAt != null && <p className="mt-0.5 text-xs text-fg-muted">{t('ui:documents.panel.cleared', 'Deleted on {date}, when its keeping time ended.', { date: dayOf(row.clearedAt) })}</p>}
+              {/* What its add-on says holds it back, in whole sentences: they are what to put right. */}
+              {row.held != null && <p className="mt-0.5 text-xs text-danger">{row.held.says[getI18nInstance()?.language ?? 'en-US'] ?? row.held.says['en-US']}</p>}
+              {row.originalMissing != null && <p className="mt-0.5 text-xs text-warn">{row.originalMissing[getI18nInstance()?.language ?? 'en-US'] ?? row.originalMissing['en-US']}</p>}
             </div>
             {/*
               * No download for a redacted row: the server would refuse it, and

@@ -257,6 +257,8 @@ import { CATCH_UP_JITTER_MS, CATCH_UP_SCHEDULE, createCatchUpWatch, registerCatc
 import { tellRowsLeft, tellRuleStops } from './ledgers/notices.js';
 import { announcePostings, tellPostings, type PostingsTold } from './ledgers/announce.js';
 import { createDocumentPipeline } from './documents/compose.js';
+import { ORIGINALS_SCHEDULE_NAME, createDuesWatch, enqueueDues, registerOriginalsHandler } from './documents/dues.js';
+import { startBeats } from './documents/store-away.js';
 import { onMappingRulesChanged, syncTriggersForAddOn } from './documents/trigger-sync.js';
 import { documentRoutes } from './routes/documents/index.js';
 import { adoptInvoicesAddOn } from './add-ons/adopt-invoices.js';
@@ -2428,6 +2430,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     logger: app.log,
     // A person a source found is told first: no drawn document is e-mailed to them before (`leads/people.ts`).
     untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address),
+    hub: { publish: (channel, event, payload) => app.realtime.publish(channel, event, payload as never) },
   });
 
   const jobs = await registerJobsAndRealtime(app, {
@@ -2588,6 +2591,19 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
     { jitterMs: AUTOMATION_WATCH_JITTER_MS },
   );
+  // What an issued row's one original is made of is kept by the save that issues it, and made right after.
+  const dues = { meta, manager, pipeline: documents, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input) };
+  registerOriginalsHandler(jobs.registry, dues);
+  manager.watchCommits(createDuesWatch(dues));
+  jobs.scheduler.registerSchedule(ORIGINALS_SCHEDULE_NAME, AUTOMATION_POLL_CRON, async () => void (await enqueueDues(dues)), { jitterMs: AUTOMATION_WATCH_JITTER_MS });
+  // Of its own, not a schedule: a server that runs no schedules issues rows all the same. A public demo's store is nobody's to put back.
+  if (opts.demo === undefined) {
+    let endBeats: (() => void) | undefined;
+    app.addHook('onReady', async () => {
+      endBeats = await startBeats(meta, (error) => app.log.warn({ err: error }, 'that a server runs could not be written down'));
+    });
+    app.addHook('onClose', async () => endBeats?.());
+  }
   registerOutboxSendHandler(jobs.registry, outboxSender);
   registerOutboxAgainHandler(jobs.registry, outboxProducers);
   jobs.scheduler.registerSchedule(

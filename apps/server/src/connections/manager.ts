@@ -44,6 +44,7 @@ import { canonicalHost, checkDsn, maskDsn, MetaPlacementError, MetaPrefixCollisi
 import { PRIVILEGES_PROBE_TIMEOUT_MS, PRIVILEGES_TTL_MS } from './privileges.js';
 import { assertSqliteSourceAllowed, type SqliteSourcePolicy } from './sqlite-guard.js';
 import type { DenyRange, UserHost } from './user-host.js';
+import { committingDialect, registerCommitWatch, type CommitWatch } from './before-commit.js';
 import { holdingDialect, registerWriteHold, type WriteWatch } from './write-hold.js';
 
 /** Every meta table is `adminium_`-prefixed. */
@@ -232,6 +233,7 @@ export class ConnectionManager {
   #roomTurn: Promise<unknown> = Promise.resolve();
   /** Trial mode's size cap (`trial/size-cap.ts`): what holds a source's growth, and hears of every write. */
   #watch: WriteWatch | null = null;
+  #commits: ((connectionId: string) => CommitWatch) | null = null;
   readonly connections: ReturnType<typeof connectionsRepo>;
   /** A public demo: a data handle takes each request's connection from its visitor's database. */
   readonly #demo: Pick<DemoRouting, 'dialect'> | undefined;
@@ -324,6 +326,29 @@ export class ConnectionManager {
   watchWrites(watch: WriteWatch): void {
     this.#watch = watch;
     void this.disposeAll();
+  }
+
+  /**
+   * Ask `watch` about the rows a save wrote before the save is kept
+   * (`connections/before-commit.ts`), on every data handle, those open
+   * already among them. Set once, as the server is composed.
+   */
+  watchCommits(watch: (connectionId: string) => CommitWatch): void {
+    this.#commits = watch;
+  }
+
+  /** Whoever watches the commits when a save is made, which may be set after its handle was opened. */
+  #commitsOn(connectionId: string): CommitWatch {
+    let made: { by: (connectionId: string) => CommitWatch; watch: CommitWatch } | null = null;
+    const now = (): CommitWatch | null => {
+      if (this.#commits === null) return null;
+      if (made?.by !== this.#commits) made = { by: this.#commits, watch: this.#commits(connectionId) };
+      return made.watch;
+    };
+    return {
+      columns: async (table) => (await now()?.columns(table)) ?? null,
+      before: async (db, rows, as) => (await now()?.before(db, rows, as)) ?? null,
+    };
   }
 
   /**
@@ -766,7 +791,10 @@ export class ConnectionManager {
             const own = await this.#dialConfig(dsnFor(dataDsn, to), connection.engine);
             return (await provider.createQueryEngine({ role: 'data', ...own, ...this.#pool })).dialect as KyselyDialect;
           });
-    const db = new Kysely<SourceDatabase>({ dialect: watch === null ? dialect : holdingDialect(dialect, connectionId, watch) });
+    const held = watch === null ? dialect : holdingDialect(dialect, connectionId, watch);
+    const commits = this.#commitsOn(connectionId);
+    const db = new Kysely<SourceDatabase>({ dialect: committingDialect(held, commits) });
+    registerCommitWatch(db, commits);
     if (watch !== null) {
       registerWriteHold(db, { held: () => watch.held(connectionId), settle: () => watch.settle(connectionId) });
       // A new handle (a restart, a resume, a changed connection string): measured again before anything is added.

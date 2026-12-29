@@ -2317,7 +2317,10 @@ export default {
       "failed": "konnte nicht gezeichnet werden",
       "redacted": "diesen dürfen Sie nicht lesen",
       "download": "Herunterladen",
-      "print": "Drucken"
+      "print": "Drucken",
+      "original": "Original",
+      "copy": "Kopie",
+      "cleared": "Am {date} gelöscht, als die Aufbewahrungszeit endete."
     },
     "make": {
       "label": "Beleg erstellen",

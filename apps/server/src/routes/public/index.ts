@@ -322,6 +322,7 @@ import { judgeCreateWindows } from '../../public-api/create-windows.js';
 import { renewOwnLink } from '../../public-api/own-links.js';
 import { newLinkMailboxSubject, NewLinkUnsent, newLinkStillHolds, newLinkWhenHolds } from '../../public-api/new-link-when.js';
 import { emailDocument } from '../../documents/deliver.js';
+import { originalView } from '../../documents/originals.js';
 import { renderDocument, renderIntent, type RenderDeps } from '../../documents/render.js';
 import {
   ClaimTooWideError,
@@ -7189,6 +7190,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       viewFor,
       runtime: deps.documents?.runtime,
       unmasks: async (key, resource, session) => readsOwnPii(key.scope, resource, session, undefined, (await viewFor(key.connectionId)) ?? undefined),
+      // A guardian acts on their own address, never on the student's whose row is read for them.
+      provedAddress: async (asker) => (asker.session.guardian !== undefined ? null : provedAddressOf(asker.key.scope, asker.session, await claimedRowOf(asker), addressSecret)),
     });
     const visibleDocument = documentAccess.visibleDocument;
 
@@ -7219,6 +7222,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       locale: row.locale,
       createdAt: row.createdAt,
       hasContent: row.fileId !== null || row.htmlFileId !== null,
+      original: originalView(row),
+      copy: row.copy,
     });
 
 
@@ -7244,6 +7249,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             401: publicErrorReply,
             403: publicErrorReply,
             404: publicErrorReply,
+            409: publicErrorReply,
             429: publicErrorReply,
             503: publicErrorReply,
           },
@@ -7330,17 +7336,27 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
            * REUSED while the row is unchanged: the same click twice is one
            * file and one register row, answered 200 the second time.
            */
+          const asker = { key: ok.key, session: ok.session };
           const outcome = await renderDocument(deps.documents, {
             profileId: profile.id,
             pk: recordId,
             actorKind: 'api-key',
+            // The row was found standing as the kind asks (`when`): only whose its original is, is left to ask.
+            isTheirs: async (original) => await documentAccess.drawnForThem(asker, found.resource, null, profile, original),
+            ...(ok.key.scope.claim?.strategy === 'token' ? { byLink: true as const } : {}),
             reuse: true,
             readFilters: access.filters,
             // A row the session's parent reaches but somebody else now holds (a ticket sent on): drawn without what is theirs.
             withhold: withholdFor(await withholdsOn(meta, ok.key.connectionId), sessionReader(ok.key.scope, ok.session, found.view), ok.key.purpose),
             ...(body.period === undefined ? {} : { period: body.period }),
             ...(body.locale === undefined ? {} : { locale: body.locale }),
+            ...(body.copy === undefined ? {} : { copy: body.copy }),
           });
+          if (outcome.status === 'failed' && outcome.waiting === true) {
+            return fail(reply, 409, 'PUBLIC_DOCUMENT_BEING_MADE', 'The document is being prepared. Ask again in a moment.');
+          }
+          // Its original was issued to somebody else: the one 404, as for that document itself.
+          if (outcome.status === 'skipped' && outcome.reason === 'not-theirs') return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
           if (outcome.status !== 'rendered') {
             return fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'The document could not be drawn.');
           }
