@@ -1,5 +1,12 @@
 # @adminium/meta
 
+## 0.4.24
+
+### Patch Changes
+
+- 748beaa: An add-on that was handed people but didn't say which of its rows hold them, because it was switched off at an old version say, kept the name and address of people removed meanwhile. After its update Adminium looks through its rows once and empties what is certainly theirs. What isn't certain is on the list under Privacy, A person's data, for somebody to decide on. The list under Privacy also no longer ends at 500 rows: once those are decided, the next ones are looked for until none is left. Holds are kept to, and a read-only database is never written to.
+- 0f5eea8: On MySQL and MariaDB many times are kept on the clock of the server Adminium runs on. When Adminium starts in another time zone than at the last start, its log now says that the times saved before show hours off, and which `TZ` puts them right. Put back to a zone it ran in before, it says nothing. The guides on installing, moving and backups say it too.
+
 ## 0.4.23
 
 ### Patch Changes

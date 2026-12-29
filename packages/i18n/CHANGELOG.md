@@ -1,5 +1,20 @@
 # @adminium/i18n
 
+## 0.4.24
+
+### Patch Changes
+
+- ab8d742: Accounting: an app can say that money given back before the sale is owed again (`refunds.beforeSale`). Such a refund is booked as money only, and the sale stands at the order's total. An add-on can say which rows of its gift cards only brought value over from another system (`books.cards.way.brought`): they make no difference between the cards and the books, however old they are. While the days of an app were not looked through yet, the comparison says that the gift cards are not compared.
+- 9b2fffd: Accounting: an invoice or a credit note whose customer was removed before it went to the books no longer goes under the name "Erased person". It waits for a person, says why, and can be sent to a collective contact or be entered by hand and left out. What was sent before the removal stays as it is. An add-on for a bookkeeping service is told when a look follows a create that was never answered (`find` with `afterPut`), also when a later create was refused or this is a restored server: only then may it finish what belongs to that create.
+- 748beaa: An add-on that was handed people but didn't say which of its rows hold them, because it was switched off at an old version say, kept the name and address of people removed meanwhile. After its update Adminium looks through its rows once and empties what is certainly theirs. What isn't certain is on the list under Privacy, A person's data, for somebody to decide on. The list under Privacy also no longer ends at 500 rows: once those are decided, the next ones are looked for until none is left. Holds are kept to, and a read-only database is never written to.
+- 868d839: Privacy: where two people are on one record (a quote for one that another signs), a person's download now holds only what is surely theirs of it: a document made out to them, with its file, a payment they were asked for, a notification that names only them. Until now such a download could hold the other person's document, file, payment or rule run. What can't be told apart is listed in the search by its number or record, for you to look at, and is in no download. Documents that don't name the person's e-mail address are found by their record now, with the payments recorded on them.
+- e4750bd: - Sites: a photograph can stand behind the words of a section or a stack, darkened so they stay readable; a section can run from edge to edge; a grid can have two unequal columns; pictures have new shapes (3:2, 4:5, 21:9, the height of their row) and a part that stays in view; headlines have three larger sizes. All of it is in the canvas's Style tab.
+  - Sites: a price list draws a line between its rows, rows and groups keep the columns they were given, a header or footer keeps its own background, and a picture keeps its own corners.
+  - Sites: the gap set on a section now spaces its parts; it did nothing before.
+  - Sites: a link can be a logo. Pick one of the site’s pictures for it in the Style tab, and another for a dark page; its words stay its name for people who can’t see it.
+  - Templates: the check no longer takes some picture file names for a key.
+- b76adf9: An app's update that only adds or changes who records a payment (`recordBy`) no longer switches the app's online payments off. Where it lets more people record payments by hand, the check before the update says so, and afterwards those who manage payments get a notice and the audit log an entry. The same goes for memberships where only what the app is told changed: they stay on. An update that changes where money goes, or what is sold, still switches them off until somebody has looked.
+
 ## 0.4.23
 
 ### Patch Changes

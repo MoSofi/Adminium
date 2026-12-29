@@ -1,5 +1,14 @@
 # @adminium/add-on-contracts
 
+## 0.4.24
+
+### Patch Changes
+
+- 9b2fffd: Accounting: an invoice or a credit note whose customer was removed before it went to the books no longer goes under the name "Erased person". It waits for a person, says why, and can be sent to a collective contact or be entered by hand and left out. What was sent before the removal stays as it is. An add-on for a bookkeeping service is told when a look follows a create that was never answered (`find` with `afterPut`), also when a later create was refused or this is a restored server: only then may it finish what belongs to that create.
+- Updated dependencies [e4750bd]
+- Updated dependencies [1a41893]
+  - @adminium/site@0.4.24
+
 ## 0.4.23
 
 ### Patch Changes

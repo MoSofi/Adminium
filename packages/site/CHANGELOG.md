@@ -1,5 +1,16 @@
 # @adminium/site
 
+## 0.4.24
+
+### Patch Changes
+
+- e4750bd: - Sites: a photograph can stand behind the words of a section or a stack, darkened so they stay readable; a section can run from edge to edge; a grid can have two unequal columns; pictures have new shapes (3:2, 4:5, 21:9, the height of their row) and a part that stays in view; headlines have three larger sizes. All of it is in the canvas's Style tab.
+  - Sites: a price list draws a line between its rows, rows and groups keep the columns they were given, a header or footer keeps its own background, and a picture keeps its own corners.
+  - Sites: the gap set on a section now spaces its parts; it did nothing before.
+  - Sites: a link can be a logo. Pick one of the site’s pictures for it in the Style tab, and another for a dark page; its words stay its name for people who can’t see it.
+  - Templates: the check no longer takes some picture file names for a key.
+- 1a41893: - Sites: a price list, a row and a form’s choices are shown in the visitor’s language. A word named `rows.…` says one of the rows’ texts in the site’s other languages; a row nobody translated is shown as it was written. The Designer writes these words when you ask for a language.
+
 ## 0.4.23
 
 No changes in this release.

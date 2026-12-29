@@ -1,5 +1,13 @@
 # @adminium/skin-kit
 
+## 0.4.24
+
+### Patch Changes
+
+- Updated dependencies [e4750bd]
+- Updated dependencies [1a41893]
+  - @adminium/site@0.4.24
+
 ## 0.4.23
 
 ### Patch Changes
