@@ -31,6 +31,7 @@ import {
   type RecordRef,
 } from '../schema/json-payloads.js';
 import type { AdminiumFilesTable } from '../schema/tables.js';
+import { documentsRepo } from './documents.js';
 import { affected, escapeLikeBang, packJson, readJsonOrNull } from './util.js';
 
 /**
@@ -287,6 +288,9 @@ export function filesRepo(meta: MetaDb) {
 
     /** Soft delete — bytes are removed by the storage GC, rows stay addressable. */
     async markDeleted(id: string, at: number = Date.now()): Promise<boolean> {
+      // The file of an original the law still keeps goes with nothing: not with its row, nor by hand.
+      const kind = await db.selectFrom('adminium_files').select('kind').where('id', '=', id).executeTakeFirst();
+      if (kind?.kind === 'document' && (await documentsRepo(meta).keptFiles([id], at)).size > 0) return false;
       const res = await db
         .updateTable('adminium_files')
         .set({ deletedAt: at })

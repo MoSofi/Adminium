@@ -950,7 +950,7 @@ export const SETTINGS_REGISTRY = {
    * (`adminium_invoice_documents`) are not expiring business records and are
    * explicitly out of its reach.
    */
-  'retention.documentsDays': def(z.number().int().min(1).max(3650).nullable(), null, 'Days an issued document is kept before its bytes are deleted; empty keeps them forever', P),
+  'retention.documentsDays': def(z.number().int().min(1).max(3650).nullable(), null, 'Days an issued document is kept before its file and what it printed are deleted; empty keeps them forever', P),
   // Above this, a grid cell shows the chip rather than the image. There is no
   // server-side resizing — the thumbnail IS the original, rendered
   // small — so the cap is what stops a 40 px box from downloading 12 MB.

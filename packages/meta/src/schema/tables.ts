@@ -1088,6 +1088,39 @@ export interface AdminiumDocumentsTable {
   reuseKey: string | null;
   /** The install of the add-on that rendered it (wave 0076). */
   installId: ColumnType<Id | null, Id | null | undefined, Id | null>;
+  /** The one original of an issued row: the row, the kind and what it was issued as, by a digest; UNIQUE (wave 0293). */
+  originalKey: ColumnType<string | null, string | null | undefined, string | null>;
+  /** What kind of original (`zugferd`, `pdf`); it stays when the key is let go of (wave 0293). */
+  originalFormat: ColumnType<string | null, string | null | undefined, string | null>;
+  originalProfile: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Which row an original belongs to, by what a row made again under the same id does not share with it (wave 0294). */
+  originalRow: ColumnType<string | null, string | null | undefined, string | null>;
+  /** When its keeping time ended, and its files and what it printed were deleted (wave 0294). */
+  clearedAt: ColumnType<Ts | null, Ts | null | undefined, Ts | null>;
+}
+
+/** What an original that is still to be made is made from, as it stood when its row was issued (wave 0294). */
+export interface AdminiumOriginalDuesTable {
+  id: Id;
+  /** The key its original will have; UNIQUE. */
+  dueKey: string;
+  profileId: Id;
+  kind: string;
+  connectionId: Id;
+  /** The full `RecordRef`. */
+  entity: JsonColumn;
+  entityTable: string;
+  entityId: string;
+  /** As `original_row` of a document. */
+  entityRow: string | null;
+  number: string;
+  frozen: string | null;
+  /** writing | waiting | held | failed */
+  state: string;
+  attempts: number;
+  nextAt: Ts;
+  error: string | null;
+  createdAt: Ts;
 }
 
 /**
@@ -4499,6 +4532,7 @@ export interface MetaDB {
   adminium_report_documents: AdminiumReportDocumentsTable;
   adminium_document_profiles: AdminiumDocumentProfilesTable;
   adminium_documents: AdminiumDocumentsTable;
+  adminium_original_dues: AdminiumOriginalDuesTable;
   adminium_document_sequences: AdminiumDocumentSequencesTable;
   adminium_add_on_settings: AdminiumAddOnSettingsTable;
   adminium_webhooks: AdminiumWebhooksTable;
@@ -4722,6 +4756,7 @@ export const META_TABLE_NAMES = [
   'adminium_report_documents',
   'adminium_document_profiles',
   'adminium_documents',
+  'adminium_original_dues',
   'adminium_document_sequences',
   'adminium_add_on_settings',
   'adminium_webhooks',

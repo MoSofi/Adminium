@@ -27,6 +27,13 @@
  * deliberate: "three invoices were issued for this order, and you may not read
  * them" is useful and true, while hiding their existence would make the record
  * page lie about what happened.
+ *
+ * ─── THE ORIGINAL ──────────────────────────────────────────────────────────
+ *
+ * An issued row may have ONE original: the document that is handed out for
+ * ever, whatever happens to the row afterwards. `original_key` is unique, so
+ * the database decides which of two draws that ran at once is it. A copy
+ * drawn later is an ordinary document, and never stands in its place.
  */
 
 import type { Kysely, Selectable } from 'kysely';
@@ -35,7 +42,7 @@ import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { AUDIT_ENTITY_KEY_MAX, type RecordRef } from '../schema/json-payloads.js';
 import type { AdminiumDocumentsTable, MetaDB } from '../schema/tables.js';
-import { affected, inIdOrder, packJson, readJson, readJsonOrNull } from './util.js';
+import { affected, inIdOrder, isDuplicateKeyError, packJson, readJson, readJsonOrNull } from './util.js';
 
 export type DocumentStatus = 'rendered' | 'failed' | 'voided' | 'skipped';
 
@@ -78,9 +85,48 @@ export interface DocumentRow {
   createdAt: number;
   /** Profile, row, a hash of its values and any period: what makes a render reusable. */
   reuseKey: string | null;
+  /** The row's original, and what kind of one; null for every ordinary document. */
+  original: DocumentOriginal | null;
+  /** Drawn as a copy, while the row had an original. */
+  copy: boolean;
+  /** When its keeping time ended: its files and what it printed are gone, and `subject` holds its day, currency and amounts alone. */
+  clearedAt: number | null;
   /** True when this read withheld `subject`, `entity` and `claim`. */
   redacted: boolean;
 }
+
+export interface DocumentOriginal {
+  /** What it is the original of; null once that was let go of (the table it was made from is gone). */
+  key: string | null;
+  /** `zugferd`, `pdf`, … */
+  format: string;
+  /** `en16931`, … */
+  profile: string | null;
+  /** Which row it belongs to, beside its key (`documents/originals.ts` in the server); null where nothing was known. */
+  row: string | null;
+}
+
+/** The mark of an original whose row is gone: a row made again under its key is another one. */
+export const ENDED_ROW = '{"ended":true}';
+
+/** Eight years, counted from the end of the year: how long an issued invoice is kept by law. */
+const ORIGINAL_YEARS = 8;
+
+/**
+ * The moment an original may go: the end of the eighth year after the year
+ * it was made. The year is the one it is anywhere on earth, so no time zone
+ * shortens it.
+ */
+export function originalKeptUntil(madeAt: number): number {
+  const year = new Date(madeAt + 14 * 3_600_000).getUTCFullYear();
+  return Date.UTC(year + ORIGINAL_YEARS + 1, 0, 1) + 12 * 3_600_000;
+}
+
+/** The register's mark on a document drawn for one reader (`claim.column`): never a column name, so never a claim a session makes. */
+export const WITHHELD_FOR = '$withheld-for';
+
+/** Stands for the reader of a cleared document that was drawn for one: no reader's mark is this. */
+const NOBODYS = '$cleared';
 
 /**
  * Who may read an intent document through the public surface: the claim's
@@ -109,6 +155,17 @@ export interface DocumentClaim {
 export interface DocumentHolders {
   salt: string;
   by: Record<string, string[]>;
+  /**
+   * An original, which is made once: whose its row was when it was issued,
+   * whether or not customers were shown it. `by` then names each way to the
+   * row's people without its conditions; `to` is the one column its app names
+   * for whom the row is for (`table`: a person's, by their key, else it holds
+   * an address; `via`: it stands on the row this column leads to), what it
+   * held (`is`), and what the row's own column held (`held`), both as hashes,
+   * empty for nothing. No `to`: the app names none. A copy of an original, and
+   * what cancels it, carry the same as that one.
+   */
+  issued?: { to?: { column: string; via?: string | undefined; table?: string | undefined; is: string; held: string } | undefined } | undefined;
 }
 
 /** The claim column of a document that carries only {@link DocumentHolders}: never a column name, so never a claim a session makes. */
@@ -124,7 +181,7 @@ export interface DocumentCursor {
 }
 
 /** The 0016 clamp, applied on the WRITE side and again on the query side. */
-function clampKey(value: string): string {
+export function clampKey(value: string): string {
   return value.length > AUDIT_ENTITY_KEY_MAX ? value.slice(0, AUDIT_ENTITY_KEY_MAX) : value;
 }
 
@@ -144,7 +201,15 @@ export function entityKeyOf(pk: Readonly<Record<string, unknown>>): string {
   return clampKey(parts.join('|'));
 }
 
+/** What the register still says of a document whose keeping time is over: when it was made, its currency and its amounts. Every text it printed is gone. */
+function clearedSubject(subject: Record<string, unknown> | null): Record<string, unknown> {
+  const { now, locale, currency, number, copy } = subject ?? {};
+  const fields = Object.fromEntries(Object.entries((subject?.['fields'] as Record<string, unknown> | null | undefined) ?? {}).filter(([, value]) => typeof value === 'number'));
+  return { ...(now === undefined ? {} : { now }), ...(locale === undefined ? {} : { locale }), ...(currency === undefined ? {} : { currency }), ...(number === undefined ? {} : { number }), fields, collections: {}, ...(copy === true ? { copy } : {}) };
+}
+
 function hydrate(row: Selectable<AdminiumDocumentsTable>, redacted: boolean): DocumentRow {
+  const subject = readJson<Record<string, unknown>>(row.subject);
   return {
     id: row.id,
     profileId: row.profileId,
@@ -154,7 +219,7 @@ function hydrate(row: Selectable<AdminiumDocumentsTable>, redacted: boolean): Do
     entity: redacted ? null : readJsonOrNull<RecordRef>(row.entity),
     entityTable: row.entityTable,
     entityId: row.entityId,
-    subject: redacted ? null : readJson<Record<string, unknown>>(row.subject),
+    subject: redacted ? null : subject,
     number: row.number,
     fileId: row.fileId,
     htmlFileId: row.htmlFileId,
@@ -173,6 +238,9 @@ function hydrate(row: Selectable<AdminiumDocumentsTable>, redacted: boolean): Do
     voidReason: row.voidReason,
     createdAt: row.createdAt,
     reuseKey: row.reuseKey,
+    original: row.originalFormat == null ? null : { key: row.originalKey, format: row.originalFormat, profile: row.originalProfile, row: row.originalRow ?? null },
+    copy: (subject as Record<string, unknown> | null)?.['copy'] === true,
+    clearedAt: row.clearedAt ?? null,
     redacted,
   };
 }
@@ -314,13 +382,15 @@ export function documentsRepo(meta: MetaDb) {
       reuseKey: input.reuseKey ?? null,
     };
     await db.insertInto('adminium_documents').values(row).execute();
-    return (await findById(row.id))!;
+    // Gone again already where another server just made this row's original: whoever draws this one hears so when it is done.
+    return (await findById(row.id)) ?? hydrate(row as unknown as Selectable<AdminiumDocumentsTable>, false);
   }
 
   /**
    * The newest rendered, unvoided document with this reuse key on this
    * connection: the row it was drawn from has not changed since, so its file
-   * answers a second request as well as a new render would.
+   * answers a second request as well as a new render would. Never an
+   * original: that one is its row's, and handed out as such or not at all.
    */
   async function findReusable(connectionId: string, reuseKey: string): Promise<DocumentRow | null> {
     const [row] = await byIds(
@@ -330,6 +400,7 @@ export function documentsRepo(meta: MetaDb) {
         .where('connectionId', '=', connectionId)
         .where('reuseKey', '=', reuseKey)
         .where('status', '=', 'rendered')
+        .where('originalFormat', 'is', null)
         // A document whose bytes the keeping period took is no render to hand out again.
         .where((eb) => eb.or([eb('fileId', 'is not', null), eb('htmlFileId', 'is not', null)]))
         .orderBy('createdAt', 'desc')
@@ -410,6 +481,8 @@ export function documentsRepo(meta: MetaDb) {
       .where('d.status', '=', 'rendered')
       .where('d.profileId', 'is not', null)
       .where('d.entityId', 'is not', null)
+      // An original is never replaced; it stands in the place of every other document of its row.
+      .where('d.originalFormat', 'is', null)
       .where(({ exists, selectFrom, eb }) =>
         exists(
           selectFrom('adminium_documents as n')
@@ -420,6 +493,7 @@ export function documentsRepo(meta: MetaDb) {
             .where('n.status', '=', 'rendered')
             .where((inner) =>
               inner.or([
+                inner('n.originalFormat', 'is not', null),
                 inner('n.createdAt', '>', eb.ref('d.createdAt')),
                 inner.and([inner('n.createdAt', '=', eb.ref('d.createdAt')), inner('n.id', '>', eb.ref('d.id'))]),
               ]),
@@ -495,10 +569,209 @@ export function documentsRepo(meta: MetaDb) {
     return affected(rows.numUpdatedRows) === 0 ? null : await findById(id);
   }
 
-  async function markFailed(id: string, error: string): Promise<DocumentRow | null> {
+  /**
+   * Make a drawn document THE original: its files, its number and the key in
+   * one statement, so there is no moment in which it is one without the
+   * other. Null when the row has an original already — another draw was
+   * first — and this one is then nothing.
+   */
+  async function markOriginal(
+    id: string,
+    input: { number: string | null; fileId: string | null; htmlFileId: string | null; format: string; subject: Record<string, unknown>; original: { key: string; format: string; profile: string | null; row?: string | null | undefined } },
+    at = Date.now(),
+  ): Promise<DocumentRow | null> {
+    const write = () =>
+      db
+        .updateTable('adminium_documents')
+        .set({
+          status: 'rendered',
+          error: null,
+          number: input.number,
+          fileId: input.fileId,
+          htmlFileId: input.htmlFileId,
+          format: input.format,
+          subject: packJson(input.subject),
+          renderedAt: at,
+          originalKey: input.original.key,
+          originalFormat: input.original.format,
+          originalProfile: input.original.profile,
+          originalRow: input.original.row ?? null,
+        } as never)
+        .where('id', '=', id)
+        .executeTakeFirst();
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const rows = await write();
+        return affected(rows.numUpdatedRows) === 0 ? null : await findById(id);
+      } catch (error) {
+        if (isDuplicateKeyError(error)) return null;
+        // MySQL and PostgreSQL end one of two writers that wait for each other; asked again, that one finds the other's key.
+        const { errno, code } = error as { errno?: unknown; code?: unknown };
+        if ((errno !== 1213 && code !== '40P01') || attempt >= 5) throw error;
+      }
+    }
+  }
+
+  /** Whether this store holds an original of anything. */
+  async function anyOriginal(): Promise<boolean> {
+    return (await db.selectFrom('adminium_documents').select('id').where('originalKey', 'is not', null).limit(1).executeTakeFirst()) !== undefined;
+  }
+
+  /** The originals of one row, of every kind. */
+  async function originalsOf(connectionId: string, entity: { table: string; pk: Readonly<Record<string, unknown>> }): Promise<DocumentRow[]> {
+    const rows = await db
+      .selectFrom('adminium_documents')
+      .select('id')
+      .where('connectionId', '=', connectionId)
+      .where('entityTable', '=', clampKey(entity.table))
+      .where('entityId', '=', entityKeyOf(entity.pk))
+      .where('originalKey', 'is not', null)
+      .where('status', '=', 'rendered')
+      .orderBy('id')
+      .execute();
+    return (await byIds(rows)).map((row) => hydrate(row, false));
+  }
+
+  /**
+   * The other rows of a table whose document of this kind carries a number,
+   * each once: by its original, or by what was drawn since `since` (the table
+   * was made then; a document older than its table is of one that was
+   * deleted). An original that was let go of is no row's any more.
+   */
+  async function othersNumbered(input: {
+    connectionId: string;
+    addOnKey: string;
+    kind: string;
+    number: string;
+    since: number;
+    entity: { table: string; pk: Readonly<Record<string, unknown>> };
+  }): Promise<{ entity: RecordRef; original: boolean; at: number }[]> {
+    const rows = await db
+      .selectFrom('adminium_documents')
+      .select(['entity', 'entityId', 'originalKey', 'renderedAt', 'createdAt'])
+      .where('connectionId', '=', input.connectionId)
+      .where('entityTable', '=', clampKey(input.entity.table))
+      .where('entityId', '!=', entityKeyOf(input.entity.pk))
+      .where('addOnKey', '=', input.addOnKey)
+      .where('kind', '=', input.kind)
+      .where('number', '=', input.number)
+      .where('status', '=', 'rendered')
+      .where((eb) => eb.or([eb('originalKey', 'is not', null), eb.and([eb('originalFormat', 'is', null), eb('createdAt', '>=', input.since)])]))
+      .orderBy('id')
+      .limit(50)
+      .execute();
+    const others = new Map<string, { entity: RecordRef; original: boolean; at: number }>();
+    for (const row of rows) {
+      const entity = readJsonOrNull<RecordRef>(row.entity);
+      if (entity === null || row.entityId === null || (others.get(row.entityId)?.original === true)) continue;
+      others.set(row.entityId, { entity, original: row.originalKey !== null, at: row.renderedAt ?? row.createdAt });
+    }
+    return [...others.values()];
+  }
+
+  /** The original, now the document of `profileId`: an app installed again has a mapping of its own for the same row. */
+  async function moveToProfile(id: string, profileId: string): Promise<DocumentRow | null> {
+    await db.updateTable('adminium_documents').set({ profileId } as never).where('id', '=', id).execute();
+    return findById(id);
+  }
+
+  /** Tables that were deleted: their rows' originals stay in the register and are nobody's any more, as a new table gives the same keys again. */
+  async function letGoOfOriginals(connectionId: string, tables: readonly string[]): Promise<number> {
+    if (tables.length === 0) return 0;
     const rows = await db
       .updateTable('adminium_documents')
-      .set({ status: 'failed', error: error.slice(0, 2000) } as never)
+      .set({ originalKey: null } as never)
+      .where('connectionId', '=', connectionId)
+      .where('entityTable', 'in', tables.map(clampKey))
+      .where('originalKey', 'is not', null)
+      .executeTakeFirst();
+    return affected(rows.numUpdatedRows);
+  }
+
+  /** Rows that were no real records and were deleted (a sample taken out): their originals become ordinary documents, which hold no number and are not kept for the law. */
+  async function letGoOfRows(connectionId: string, table: string, pks: readonly Readonly<Record<string, unknown>>[]): Promise<number> {
+    let count = 0;
+    for (let from = 0; from < pks.length; from += 200) {
+      const rows = await db
+        .updateTable('adminium_documents')
+        .set({ originalKey: null, originalFormat: null, originalProfile: null } as never)
+        .where('connectionId', '=', connectionId)
+        .where('entityTable', '=', clampKey(table))
+        .where('entityId', 'in', pks.slice(from, from + 200).map(entityKeyOf))
+        .where('originalKey', 'is not', null)
+        .executeTakeFirst();
+      count += affected(rows.numUpdatedRows);
+    }
+    return count;
+  }
+
+  /** Rows that were made just now: an original under one of their keys belongs to a row that was there before, and to no row from now on. It keeps its number. */
+  async function endRows(connectionId: string, table: string, pks: readonly Readonly<Record<string, unknown>>[]): Promise<void> {
+    for (let from = 0; from < pks.length; from += 200) {
+      const found = await db
+        .selectFrom('adminium_documents')
+        .select('id')
+        .where('entityTable', '=', clampKey(table))
+        .where('entityId', 'in', pks.slice(from, from + 200).map(entityKeyOf))
+        .where('connectionId', '=', connectionId)
+        .where('originalKey', 'is not', null)
+        .execute();
+      if (found.length === 0) continue;
+      await db.updateTable('adminium_documents').set({ originalRow: ENDED_ROW } as never).where('id', 'in', found.map((row) => row.id)).execute();
+    }
+  }
+
+  /** The row an original belongs to says something else of itself now (another customer): it is the same row all the same. */
+  async function setOriginalRow(id: string, row: string | null): Promise<void> {
+    await db.updateTable('adminium_documents').set({ originalRow: row } as never).where('id', '=', id).where('originalKey', 'is not', null).execute();
+  }
+
+  /** Of these files, the ones of an original the law still keeps: nothing may delete them. */
+  async function keptFiles(ids: readonly string[], at = Date.now()): Promise<Set<string>> {
+    const kept = new Set<string>();
+    for (let from = 0; from < ids.length; from += 200) {
+      const some = ids.slice(from, from + 200);
+      const rows = await db
+        .selectFrom('adminium_documents')
+        .select(['fileId', 'htmlFileId', 'renderedAt', 'createdAt'])
+        .where('originalFormat', 'is not', null)
+        .where((eb) => eb.or([eb('fileId', 'in', some), eb('htmlFileId', 'in', some)]))
+        .execute();
+      for (const row of rows) {
+        if (originalKeptUntil(row.renderedAt ?? row.createdAt) <= at) continue;
+        for (const id of [row.fileId, row.htmlFileId]) if (id !== null && some.includes(id)) kept.add(id);
+      }
+    }
+    return kept;
+  }
+
+  /** Take back the row of a draw that came second to an original: it never was a document. */
+  async function takeBack(id: string): Promise<void> {
+    await db.deleteFrom('adminium_documents').where('id', '=', id).where('status', '=', 'failed').where('originalKey', 'is', null).execute();
+  }
+
+  /** The tries of one row's document since a moment that came to nothing: gone, but for the last while there is no document yet. */
+  async function takeBackFailed(profileId: string, entity: { table: string; pk: Readonly<Record<string, unknown>> }, since: number, keep: 'last' | 'none'): Promise<void> {
+    const failed = await db
+      .selectFrom('adminium_documents')
+      .select('id')
+      .where('profileId', '=', profileId)
+      .where('entityTable', '=', clampKey(entity.table))
+      .where('entityId', '=', entityKeyOf(entity.pk))
+      .where('status', '=', 'failed')
+      .where('originalKey', 'is', null)
+      .where('createdAt', '>=', since)
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .execute();
+    for (const { id } of keep === 'last' ? failed.slice(1) : failed) await takeBack(id);
+  }
+
+  /** `subject`: what it printed as far as it came, with the reason in every language. */
+  async function markFailed(id: string, error: string, subject?: Record<string, unknown>): Promise<DocumentRow | null> {
+    const rows = await db
+      .updateTable('adminium_documents')
+      .set({ status: 'failed', error: error.slice(0, 2000), ...(subject === undefined ? {} : { subject: packJson(subject) }) } as never)
       .where('id', '=', id)
       .executeTakeFirst();
     return affected(rows.numUpdatedRows) === 0 ? null : await findById(id);
@@ -568,7 +841,8 @@ export function documentsRepo(meta: MetaDb) {
    * key's own; this narrows the register to exactly those, rendered ones
    * only, newest first, and keeps the LATEST document per profile and row: a
    * row drawn again after it changed is one document to its reader, not two
-   * with the same number.
+   * with the same number. The original of an issued row is its document,
+   * however many copies were drawn after it.
    *
    * `shows` is what else the reader's door asks of a document (whom it was
    * drawn for). The latest is then the latest of those it shows: one drawn
@@ -593,9 +867,8 @@ export function documentsRepo(meta: MetaDb) {
     const out: DocumentRow[] = [];
     const settled = new Set<string>();
     const keyOf = (row: { profileId: string | null; entityId: string | null }): string => `${row.profileId ?? ''}\u0000${row.entityId ?? ''}`;
-    let last: DocumentCursor | undefined;
-    for (;;) {
-      let query = db
+    const ofRows = () => {
+      const query = db
         .selectFrom('adminium_documents')
         .select(['id', 'profileId', 'entityId', 'createdAt'])
         .where('connectionId', '=', filter.connectionId)
@@ -603,7 +876,28 @@ export function documentsRepo(meta: MetaDb) {
         .where('entityId', 'in', filter.entityIds.map(clampKey))
         .where('profileId', 'in', [...filter.profileIds])
         .where('status', '=', 'rendered');
-      if (filter.kinds !== undefined) query = query.where('kind', 'in', [...filter.kinds]);
+      return filter.kinds === undefined ? query : query.where('kind', 'in', [...filter.kinds]);
+    };
+    const originals = new Map<string, string[]>();
+    for (const row of await ofRows().where('originalFormat', 'is not', null).orderBy('createdAt', 'desc').orderBy('id', 'desc').execute()) originals.set(keyOf(row), [...(originals.get(keyOf(row)) ?? []), row.id]);
+    const standing = new Map<string, string | null>();
+    /** The original this reader is shown of a row, or null. */
+    const originalOf = async (key: string): Promise<string | null> => {
+      const known = standing.get(key);
+      if (known !== undefined) return known;
+      let found: string | null = null;
+      for (const id of originals.get(key) ?? []) {
+        const row = filter.shows === undefined ? null : await findById(id);
+        if (filter.shows !== undefined && (row === null || !(await filter.shows(row)))) continue;
+        found = id;
+        break;
+      }
+      standing.set(key, found);
+      return found;
+    };
+    let last: DocumentCursor | undefined;
+    for (;;) {
+      let query = ofRows();
       const from = last;
       if (from !== undefined) {
         query = query.where((eb) => eb.or([eb('createdAt', '<', from.createdAt), eb.and([eb('createdAt', '=', from.createdAt), eb('id', '<', from.id)])]));
@@ -612,7 +906,9 @@ export function documentsRepo(meta: MetaDb) {
       const open = found.filter((row) => !settled.has(keyOf(row)));
       for (const raw of await byIds(open)) {
         const row = hydrate(raw, false);
-        if (settled.has(keyOf(row)) || (filter.shows !== undefined && !(await filter.shows(row)))) continue;
+        if (settled.has(keyOf(row))) continue;
+        const original = await originalOf(keyOf(row));
+        if (original !== null ? row.id !== original : filter.shows !== undefined && !(await filter.shows(row))) continue;
         settled.add(keyOf(row));
         const after = filter.after;
         if (after !== undefined && (row.createdAt > after.createdAt || (row.createdAt === after.createdAt && row.id >= after.id))) continue;
@@ -671,19 +967,57 @@ export function documentsRepo(meta: MetaDb) {
   }
 
   /**
-   * The bytes of a document the keeping period has passed are gone: the row
-   * stays, as the register of what was issued and which number it took.
+   * A document's keeping time is over, and its files are deleted: what it
+   * printed goes with them, and with it whoever it was about. The register
+   * keeps its kind, number, day, currency and amounts, the row it was made of
+   * and when this was done.
    */
-  async function clearFiles(id: string): Promise<void> {
-    await db.updateTable('adminium_documents').set({ fileId: null, htmlFileId: null } as never).where('id', '=', id).execute();
+  async function clear(id: string, at: number): Promise<void> {
+    const row = await db.selectFrom('adminium_documents').select(['subject', 'entity', 'entityId', 'claim']).where('id', '=', id).executeTakeFirst();
+    if (row === undefined) return;
+    const entity = readJsonOrNull<RecordRef>(row.entity);
+    const claim = readJsonOrNull<DocumentClaim>(row.claim);
+    const drawnFor = claim?.withheldFor ?? (claim?.column === WITHHELD_FOR ? claim.value : undefined);
+    await db
+      .updateTable('adminium_documents')
+      .set({
+        subject: packJson(clearedSubject(readJsonOrNull<Record<string, unknown>>(row.subject))),
+        // A row is named by its key; its label can be a person's name.
+        entity: entity === null ? null : packJson({ ...entity, label: row.entityId ?? '' }),
+        // Whose request it was, or whom it was drawn for (an address, say). One that was somebody's alone is nobody else's now.
+        claim: drawnFor === undefined ? null : packJson({ column: WITHHELD_FOR, value: NOBODYS, withheldFor: NOBODYS }),
+        error: null,
+        voidReason: null,
+        fileId: null,
+        htmlFileId: null,
+        clearedAt: at,
+      })
+      .where('id', '=', id)
+      .execute();
   }
 
-  /** Rows older than `before` that still hold bytes (`retention.documentsDays`), oldest first; `skip` passes those a sweep left. */
+  /** Rows older than `before` not cleared yet (`retention.documentsDays`), oldest first; `skip` passes those a sweep left. */
   async function listExpiredBefore(before: number, limit = 100, skip = 0): Promise<DocumentRow[]> {
     const rows = await byIds(
-      await db.selectFrom('adminium_documents').select('id').where('createdAt', '<', before).where((eb) => eb.or([eb('fileId', 'is not', null), eb('htmlFileId', 'is not', null)])).orderBy('createdAt', 'asc').orderBy('id', 'asc').offset(skip).limit(limit).execute(),
+      await db.selectFrom('adminium_documents').select('id').where('createdAt', '<', before).where('clearedAt', 'is', null).orderBy('createdAt', 'asc').orderBy('id', 'asc').offset(skip).limit(limit).execute(),
     );
     return rows.map((row) => hydrate(row, false));
+  }
+
+  /** The day the first document of a profile for one row was made, where what the later ones printed is no longer known. */
+  async function firstDrawnAt(profileId: string, entity: { table: string; pk: Readonly<Record<string, unknown>> }): Promise<number | null> {
+    const row = await db
+      .selectFrom('adminium_documents')
+      .select('createdAt')
+      .where('profileId', '=', profileId)
+      .where('entityTable', '=', clampKey(entity.table))
+      .where('entityId', '=', entityKeyOf(entity.pk))
+      .where('status', '=', 'rendered')
+      .where((eb) => eb.or([eb('reuseKey', 'is', null), eb('reuseKey', 'not like', `%${ASKED_KEY_MARK}%`)]))
+      .orderBy('createdAt', 'asc')
+      .limit(1)
+      .executeTakeFirst();
+    return row === undefined ? null : Number(row.createdAt);
   }
 
   return {
@@ -693,7 +1027,8 @@ export function documentsRepo(meta: MetaDb) {
     listForRows,
     listClaimedIntents,
     listExpiredBefore,
-    clearFiles,
+    clear,
+    firstDrawnAt,
     create,
     findReusable,
     numberFor,
@@ -701,6 +1036,18 @@ export function documentsRepo(meta: MetaDb) {
     replacedAmong,
     sentBefore,
     markRendered,
+    markOriginal,
+    anyOriginal,
+    originalsOf,
+    othersNumbered,
+    moveToProfile,
+    letGoOfOriginals,
+    letGoOfRows,
+    endRows,
+    setOriginalRow,
+    keptFiles,
+    takeBack,
+    takeBackFailed,
     markFailed,
     markVoided,
     markDelivery,

@@ -148,6 +148,7 @@ export const ID_PREFIXES = {
   // natural key (the profile id, or a composite for a profile-less intent) and
   // takes no prefix, as the settings and prefs tables do not.
   doc: 'adminium_documents',
+  odue: 'adminium_original_dues',
   dpf: 'adminium_document_profiles',
   /*
    * wave 0035 — a named set of answers a column accepts. The id

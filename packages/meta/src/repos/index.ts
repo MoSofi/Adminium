@@ -122,6 +122,7 @@ export * from './memberships.js';
 export { MEMBERSHIP_APP_WIDTH, MEMBERSHIP_KEY_WIDTH, MEMBERSHIP_REF_WIDTH, MEMBERSHIP_TABLE_WIDTH } from '../migrations/0186_memberships.js';
 export * from './studio-runs.js';
 export * from './timetable-runs.js';
+export * from './original-dues.js';
 export * from './point-marks.js';
 export * from './outside-sends.js';
 export * from './books.js';

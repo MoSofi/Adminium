@@ -182,7 +182,7 @@ for (const dialect of TEST_DIALECTS) {
         await documents.markVoided(second.id, 'replaced', T0 + 4);
         expect((await documents.findReusable(connectionId, reuseKey))?.id).toBe(first.id);
         // Its bytes taken by the keeping period: the row stays, and is no render to hand out again.
-        await documents.clearFiles(first.id);
+        await documents.clear(first.id, 9);
         expect(await documents.findReusable(connectionId, reuseKey)).toBeNull();
       });
     });
