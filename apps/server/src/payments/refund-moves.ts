@@ -56,7 +56,7 @@
  */
 import { compareAmounts, decimalToMinor, DEMO_PAYMENT_KEY } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { jobsRepo, payableProfilesRepo, paymentAttemptsRepo, refundNotesRepo, refundsRepo, sumAmounts, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundNote, type RefundRow } from '@adminium/meta';
+import { isDuplicateKeyError, jobsRepo, payableProfilesRepo, paymentAttemptsRepo, refundNotesRepo, refundsRepo, sumAmounts, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundNote, type RefundRow } from '@adminium/meta';
 import { sql } from 'kysely';
 import { z } from 'zod';
 
@@ -145,7 +145,12 @@ export async function askOnceRecorded(deps: Pick<RefundDeps, 'meta' | 'enqueue'>
   if (connectionId === null || tableName === null || deps.enqueue === undefined) return false;
   const note = await refundNotesRepo(deps.meta).of({ connectionId, tableName, rowKey });
   if (note?.waitsFor?.includes(attempt.id) !== true) return false;
-  await deps.enqueue({ kind: PAYMENTS_RECORDED_LATE_JOB, payload: { attemptId: attempt.id }, dedupeKey: `${PAYMENTS_RECORDED_LATE_JOB}:${attempt.id}:${note.token}`, maxAttempts: 5 });
+  try {
+    await deps.enqueue({ kind: PAYMENTS_RECORDED_LATE_JOB, payload: { attemptId: attempt.id }, dedupeKey: `${PAYMENTS_RECORDED_LATE_JOB}:${attempt.id}:${note.token}`, maxAttempts: 5 });
+  } catch (error) {
+    // Another server asked for the same look in this moment: it is asked for.
+    if (!isDuplicateKeyError(error)) throw error;
+  }
   return true;
 }
 

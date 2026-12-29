@@ -214,6 +214,30 @@ describe.each(CASES)('cancelled while its payment is written down — %s, the %s
     expect([given(ref), await flagged(id), await noteOf(key)]).toEqual([Number(back), null, null]);
   });
 
+  it.skipIf(!available)('two servers ask for the look in the same moment: asked for once, and neither fails', async () => {
+    const { key, id, ref } = await trip(FEE);
+    await record(id, { afterClaim: () => cancel(key) }, true);
+    const attempt = await byId(id);
+    const real = base.executeQuery;
+    let done = false;
+    // The other server's job is in right after this one looked for it, and before it writes its own.
+    base.executeQuery = async function (this: unknown, ...args: unknown[]) {
+      if (!done && /^insert into .adminium_jobs/i.test((args[0] as { sql: string }).sql)) {
+        done = true;
+        expect(await askOnceRecorded(deps, attempt)).toBe(true);
+      }
+      return real.apply(this, args);
+    };
+    try {
+      expect(await askOnceRecorded(deps, attempt)).toBe(true);
+    } finally {
+      base.executeQuery = real;
+    }
+    expect(done).toBe(true);
+    expect(await jobs()).toEqual(['payments.recorded-late', 'payments.auto-refund']);
+    expect([given(ref), await flagged(id), await noteOf(key)]).toEqual([Number(back), null, null]);
+  });
+
   it.skipIf(!available)('the webhook’s and the watch’s recording, the look and the watch, on two servers at once: given once', async () => {
     for (let round = 0; round < 6; round += 1) {
       const { key, id, ref } = await trip(FEE);
