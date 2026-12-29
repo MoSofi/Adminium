@@ -455,7 +455,8 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 /* A line that runs past: two runs, the second on the first's heels; it waits under the pointer. */
 @keyframes site-run { to { translate: -100% 0; } }
 @keyframes site-run-back { to { translate: 100% 0; } }
-.site-root .m-ticker.m-ticker { flex-flow: row nowrap; gap: 0; overflow: hidden; align-items: center; }
+/* Cut at the sides only: the tail of a g or a y reaches below its line. */
+.site-root .m-ticker.m-ticker { flex-flow: row nowrap; gap: 0; overflow: hidden; overflow: clip visible; align-items: center; }
 .site-run { display: flex; flex: none; align-items: center; justify-content: space-around; gap: 2.5rem; min-inline-size: 100%; padding-inline-end: 2.5rem; white-space: nowrap; }
 .site-run > * { flex: none; }
 .site-mode-visitor .site-run { animation: site-run 45s linear infinite; }
