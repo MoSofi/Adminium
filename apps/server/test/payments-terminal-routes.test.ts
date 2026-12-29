@@ -167,6 +167,10 @@ describe.each(LEGS)('the card reader routes — %s', (dialect, available) => {
     expect((await as(viewer, 'GET', `/payments/terminal/charges/${attemptId}`)).statusCode).toBe(200);
     const cancelled = await as(cashier, 'POST', `/payments/terminal/charges/${attemptId}/cancel`);
     expect(cancelled.json().data.state).toBe('cancelled');
+    // One the service never answered: the till is told that the card may have been charged.
+    await h.meta.db.updateTable('adminium_payment_attempts').set({ state: 'failed', problemCode: 'READER_NO_ANSWER', problem: JSON.stringify({ code: 'READER_NO_ANSWER', message: 'The payment service never answered.' }) } as never).where('id', '=', attemptId).execute();
+    const unanswered = await as(cashier, 'GET', `/payments/terminal/charges/${attemptId}`);
+    expect([unanswered.statusCode, unanswered.json().data]).toMatchObject([200, { state: 'unanswered', message: 'The payment service never answered.' }]);
 
     expect((await as(owner, 'DELETE', `/payments/readers/${reader.id}`)).statusCode).toBe(204);
     expect((await as(owner, 'GET', '/payments/readers')).json().data.readers).toEqual([]);

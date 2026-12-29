@@ -26,6 +26,8 @@
  * believed: it may have been set back, and an old request would look new. The
  * service's own clock is read right before (`clock.ts`), and a request from
  * the future is an old one.
+ *
+ * A charge sent to a card reader goes by the same ages (`reader-charges.ts`).
  */
 import { addAmounts, compareAmounts, sameAmount, type ProviderError, type RefundedTotal } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
@@ -40,7 +42,7 @@ export const SAME_KEY_MS = 20 * HOUR_MS;
 /** From then on nobody waits any more for an answer to it. */
 export const NO_ANSWER_COMES_MS = 21 * HOUR_MS;
 /** A request this far ahead of the clock is one of two clocks that differ a little; further, the time says nothing. */
-const AHEAD_MS = HOUR_MS;
+export const AHEAD_MS = HOUR_MS;
 /** How long a service that is there and does not answer is waited for, before a person is told. */
 export const WAITED_FOR_MS = 72 * HOUR_MS;
 

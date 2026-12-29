@@ -172176,7 +172176,8 @@
                                           "status-refused",
                                           "disputed",
                                           "dispute-lost",
-                                          "refund-owed"
+                                          "refund-owed",
+                                          "reader-unanswered"
                                         ]
                                       },
                                       "reason": {
@@ -178339,7 +178340,8 @@
                             "paid",
                             "declined",
                             "cancelled",
-                            "failed"
+                            "failed",
+                            "unanswered"
                           ]
                         },
                         "amount": {
@@ -178434,7 +178436,8 @@
                             "paid",
                             "declined",
                             "cancelled",
-                            "failed"
+                            "failed",
+                            "unanswered"
                           ]
                         },
                         "amount": {
@@ -178529,7 +178532,8 @@
                             "paid",
                             "declined",
                             "cancelled",
-                            "failed"
+                            "failed",
+                            "unanswered"
                           ]
                         },
                         "amount": {

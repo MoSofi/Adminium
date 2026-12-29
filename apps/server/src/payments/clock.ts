@@ -12,7 +12,7 @@
  * clock, read again with every answer. An HTTP date has whole seconds, so a
  * skew under two seconds is no skew.
  */
-import type { PaymentHttpClient } from '@adminium/add-on-contracts';
+import { isProviderError, providerError, type PaymentHttpClient, type ProviderError } from '@adminium/add-on-contracts';
 
 /** Past this, the setup page warns. */
 export const CLOCK_WARN_MS = 60_000;
@@ -48,6 +48,32 @@ export function serviceTime(key: string, at: number): number {
 export function clockJustRead(key: string, at: number = Date.now()): boolean {
   const reading = readings.get(key);
   return reading !== undefined && Math.abs(at - reading.at) <= 60_000;
+}
+
+/** How long a payment service has to say something that is only read: a silent one never holds up the queue. */
+const SAYS_WITHIN_MS = 10_000;
+
+/** The service's answer, or that it did not come in time. */
+export async function inTime<T>(answer: Promise<T | ProviderError>): Promise<T | ProviderError> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const over = new Promise<ProviderError>((resolve) => {
+    timer = setTimeout(() => resolve(providerError('UNAVAILABLE', 'The payment service did not answer in time.', true)), SAYS_WITHIN_MS);
+  });
+  try {
+    return await Promise.race([answer, over]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Reads a service's clock before a lost request is judged by its age, where it was not read just now: this server's may
+ * have been set back, and an old request would look new. False: the service cannot be reached now.
+ */
+export async function readServiceClock(key: string, service: { checkCredentials?: () => Promise<unknown> }): Promise<boolean> {
+  if (clockJustRead(key) || typeof service.checkCredentials !== 'function') return true;
+  const read = await inTime(service.checkCredentials()).catch(() => null);
+  return !(read !== null && isProviderError(read) && read.retryable && !clockJustRead(key));
 }
 
 /** For tests: forgets every reading. */

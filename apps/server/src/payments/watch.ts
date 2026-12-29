@@ -8,8 +8,8 @@
  * Reads what happened and tells every payment manager once (`notices.ts`):
  *   - a live payment recorded in the last two hours: "Payment received";
  *   - a live payment that needs a look (not recorded, not the amount asked,
- *     after a void, twice, in the other mode, its recorded row missing), not
- *     checked yet, from the last week;
+ *     after a void, twice, in the other mode, its recorded row missing, sent to
+ *     a card reader and never answered), not checked yet, from the last week;
  *   - a live payment taken more than 30 minutes ago and still not recorded;
  *   - a service whose key was refused, in the mode it takes payments in;
  *   - a live service that made payments in the last day while no webhook
@@ -33,7 +33,7 @@
  */
 import { DEMO_PAYMENT_KEY, sameAmount, type PaymentMode } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { keptPaymentsRepo, membershipsRepo, payableProfilesRepo, paymentAttemptsRepo, paymentSettingsRepo, type MetaDb, type PaymentAttempt } from '@adminium/meta';
+import { keptPaymentsRepo, membershipsRepo, payableProfilesRepo, paymentAttemptsRepo, paymentSettingsRepo, READER_NO_ANSWER, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 
 import type { Row } from '../crud/mask.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
@@ -89,6 +89,16 @@ function told(count: number): number {
 /** The words of a "needs a look" notice, by what went wrong. */
 export function lookWords(attempt: PaymentAttempt): (locale: string) => NoticeWords {
   const code = attempt.problem?.code ?? '';
+  if (code === READER_NO_ANSWER) {
+    return (locale) => ({
+      title: { key: 'look.title', fallback: 'A payment needs a look' },
+      body: {
+        key: 'look.readerUnanswered',
+        fallback: '{amount} for {label} was sent to a card reader, and {provider} never answered. The card may have been charged. Look there first, before you charge it again. If it was charged, record the payment by hand. Then mark it as checked.',
+      },
+      values: { amount: noticeMoney(attempt.amount, attempt.currency, locale), label: attempt.payableLabel, provider: providerName(attempt.provider) },
+    });
+  }
   const kind =
     code === 'AMOUNT_DIFFERS' || code === 'CURRENCY_DIFFERS' || code === 'MORE_THAN_DUE'
       ? { key: 'look.amount', fallback: 'Paid at {provider}, not the amount asked: {label}' }

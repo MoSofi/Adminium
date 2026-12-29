@@ -62,8 +62,8 @@ const chargeBody = z
   .strict();
 const chargeView_ = z.object({
   attemptId: z.string(),
-  /** `on_reader`: waiting for the card; `processing`: the card was presented and the service is deciding. */
-  state: z.enum(['sending', 'on_reader', 'processing', 'paid', 'declined', 'cancelled', 'failed']),
+  /** `on_reader`: waiting for the card; `processing`: the card was presented and the service is deciding; `unanswered`: the service never answered, and the card may have been charged. */
+  state: z.enum(['sending', 'on_reader', 'processing', 'paid', 'declined', 'cancelled', 'failed', 'unanswered']),
   amount: z.string(),
   currency: z.string(),
   tip: z.string().nullable(),

@@ -642,7 +642,7 @@ import type { HeldSale } from './book/held-sale.js';
 import { BOOK_KEEP_JITTER_MS, BOOK_KEEP_SCHEDULE_NAME, createBookKeepWatch, enqueueBookKeep, holdSale, registerBookKeepHandler } from './book/keep.js';
 import type { FastifyRequest } from 'fastify';
 import { rehearsalUntil } from './payments/rehearsal-state.js';
-import { registerReaderPollHandler } from './payments/reader-charges.js';
+import { pickUpReaderCharges, registerReaderPollHandler } from './payments/reader-charges.js';
 import { cardTerminalFor } from './payments/terminals.js';
 import { DEMO_READER_SERVICE, paymentTerminalRoutes } from './routes/payments/terminal.js';
 import { createCardTesting } from './payments/card-testing.js';
@@ -3483,7 +3483,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // An app's own refund rows: each one that sends money back is asked for, and stamped.
   registerAppRefundHandler(jobs.registry, paymentRefundDeps);
   // A charge on a card reader: the reader asked where it stands, by short jobs that re-queue themselves.
-  registerReaderPollHandler(jobs.registry, { meta, sources: paymentSources, terminalFor: terminalLookup, enqueue: (input) => jobs.enqueue(input) });
+  registerReaderPollHandler(jobs.registry, { meta, sources: paymentSources, terminalFor: terminalLookup, enqueue: (input) => jobs.enqueue(input), log: app.log });
   app.decorate('appRefundRows', createAppRefundWatch({ meta, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
   // Refunds that start by themselves after a move (`refundOn`): judged at the move, given by a job, or flagged "Refund owed".
   registerAutoRefundHandler(jobs.registry, paymentRefundDeps);
@@ -3791,6 +3791,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         ['payments: refunds could not be asked about again', async () => {
           const queued = await pickUpRefunds(paymentRefundDeps);
           if (queued > 0) app.log.info({ queued }, 'payments: refunds asked about again');
+        }],
+        ['payments: charges left on a card reader could not be looked for', async () => {
+          const charges = await pickUpReaderCharges({ meta, enqueue: (input) => jobs.enqueue(input) });
+          if (charges > 0) app.log.info({ queued: charges }, 'payments: charges on a card reader looked at again');
         }],
         ['payments: refund rows could not be swept', async () => {
           const rows = await pickUpAppRefunds(paymentRefundDeps);

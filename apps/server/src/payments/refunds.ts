@@ -111,13 +111,11 @@ import {
   compareAmounts,
   DEMO_PAYMENT_KEY,
   isProviderError,
-  providerError,
   sameAmount,
   subtractAmounts,
   type PaymentDispute,
   type PaymentMode,
   type PaymentProvider,
-  type ProviderError,
   type RefundReason,
   type RefundState,
 } from '@adminium/add-on-contracts';
@@ -154,7 +152,7 @@ import type { TerminalLookup } from './terminals.js';
 import { followDocumentStatus } from './document-status.js';
 import { writeCreditNotes } from './credit-notes.js';
 import { disputeKeyOf, isOfDispute, moreKeyOf } from './dispute-rows.js';
-import { clockJustRead, serviceTime } from './clock.js';
+import { inTime, readServiceClock, serviceTime } from './clock.js';
 import { writeMoneyEvents } from './money-events.js';
 import { byItsAge, firstAsked, howItWent, WAITED_FOR_MS } from './refund-again.js';
 import { refundOverLimit, writeRefunded, writesShop, type RefundLimit } from './refund-limit.js';
@@ -290,22 +288,6 @@ export async function mayGoByItself(ask: () => Promise<RefundsSaid>, late: boole
   const said = await lastSaid(ask);
   if (said === 'silent' && !late) throw new Error('The payment service does not say now what it gave back.');
   return said === 'known' || !late;
-}
-
-/** How long a payment service has to say what it gave back, or how a refund stands: a silent one never holds up the queue. */
-const SAYS_WITHIN_MS = 10_000;
-
-/** The service's answer, or that it did not come in time. */
-async function inTime<T>(answer: Promise<T | ProviderError>): Promise<T | ProviderError> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const over = new Promise<ProviderError>((resolve) => {
-    timer = setTimeout(() => resolve(providerError('UNAVAILABLE', 'The payment service did not answer in time.', true)), SAYS_WITHIN_MS);
-  });
-  try {
-    return await Promise.race([answer, over]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 /** Why this attempt cannot be refunded at all now, or null. */
@@ -620,12 +602,8 @@ async function beforeAgain(deps: RefundDeps, refund: RefundRow, refunder: Refund
   const { meta } = deps;
   const { provider, attemptId, paymentRef } = refund;
   const stays = async (): Promise<{ send: false; refund: RefundRow }> => ({ send: false, refund: await waitedFor(deps, refund) });
-  // The service's own clock first: this server's may have been set back, and an old request would look new.
-  if (!clockJustRead(provider) && typeof refunder.checkCredentials === 'function') {
-    const read = await inTime(refunder.checkCredentials()).catch(() => null);
-    // Not to be reached now: neither is a refund.
-    if (read !== null && isProviderError(read) && read.retryable && !clockJustRead(provider)) return stays();
-  }
+  // The service's own clock first. Not to be reached now: neither is a refund.
+  if (!(await readServiceClock(provider, refunder))) return stays();
   const age = byItsAge(refund, serviceTime(provider, nowOf(deps)));
   if (age === 'same-key') return { send: true, refund };
   if (age === 'wait') return { send: false, refund };

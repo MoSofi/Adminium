@@ -22,6 +22,9 @@
  *                          someone should see whether one is to be refunded;
  *   - `waiting-long`       a payment has waited for the bank longer than
  *                          `WAITING_LONG_MS` (a direct debit's few days became weeks);
+ *   - `reader-unanswered`  a charge was sent to a card reader and the service
+ *                          never answered: the card may have been charged, so
+ *                          someone looks there first;
  *   - `record-changed`     a payment that was written down changed or went
  *                          missing afterwards (the integrity check flags it);
  *   - `disputed`           the customer's bank opened a dispute: it is answered
@@ -42,7 +45,7 @@
  * visible as checked, never deleted. `payments.view` sees everything and may
  * export it, and acts on nothing.
  */
-import { REFUND_SOURCES, amountLeft, paymentAttemptsRepo, refundsRepo, sumAmounts, usersRepo, type AttemptState, type MetaDb, type PaymentAttempt, type RefundRow, type RefundRowState } from '@adminium/meta';
+import { READER_NO_ANSWER, REFUND_SOURCES, amountLeft, paymentAttemptsRepo, refundsRepo, sumAmounts, usersRepo, type AttemptState, type MetaDb, type PaymentAttempt, type RefundRow, type RefundRowState } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -59,11 +62,11 @@ export interface PaymentActivityDeps {
   meta: MetaDb;
 }
 
-export const ACTIVITY_FLAGS = ['paid-not-recorded', 'amount-differs', 'payable-voided', 'refunded-at-provider', 'refund-record', 'mode-mismatch', 'paid-twice', 'waiting-long', 'record-changed', 'status-refused', 'disputed', 'dispute-lost', 'refund-owed'] as const;
+export const ACTIVITY_FLAGS = ['paid-not-recorded', 'amount-differs', 'payable-voided', 'refunded-at-provider', 'refund-record', 'mode-mismatch', 'paid-twice', 'waiting-long', 'record-changed', 'status-refused', 'disputed', 'dispute-lost', 'refund-owed', 'reader-unanswered'] as const;
 export type ActivityFlag = (typeof ACTIVITY_FLAGS)[number];
 
 /** The flags whose "Mark as checked" must say what was found. */
-export const NOTE_REQUIRED: ReadonlySet<ActivityFlag> = new Set(['paid-not-recorded', 'amount-differs', 'payable-voided', 'refund-record', 'mode-mismatch', 'paid-twice', 'record-changed', 'status-refused']);
+export const NOTE_REQUIRED: ReadonlySet<ActivityFlag> = new Set(['paid-not-recorded', 'amount-differs', 'payable-voided', 'refund-record', 'mode-mismatch', 'paid-twice', 'record-changed', 'status-refused', 'reader-unanswered']);
 
 /** How long a payment may wait for the bank before it needs a look (a direct debit takes up to a week). */
 export const WAITING_LONG_MS = 14 * 86_400_000;
@@ -222,6 +225,7 @@ export function attemptFlag(attempt: PaymentAttempt, now: number = Date.now(), l
   if (attempt.flaggedAt !== null && attempt.state !== 'record_refused') {
     if (markCleared(attempt)) return null;
     if (problem?.code === 'TWO_AT_ONCE') return { code: 'paid-twice', reason: problem.code, message: problem.message };
+    if (problem?.code === READER_NO_ANSWER) return { code: 'reader-unanswered', reason: problem.code, message: problem.message };
     // Written down, but the record would not move to its paid state: a person moves it, or refunds.
     if (problem?.code === 'STATUS_REFUSED') return { code: 'status-refused', reason: problem.code, message: problem.message };
     // Its record was cancelled by someone who may not refund (or with the app's switch off): a person gives it back.

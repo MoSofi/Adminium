@@ -202,6 +202,18 @@ export function jobsRepo(meta: MetaDb) {
       return row === undefined ? null : mapJob(row);
     },
 
+    /** Whether a job whose `dedupeKey` begins with `prefix` has not finished yet: a chain of jobs that number their keys. */
+    async anyActiveOf(prefix: string): Promise<boolean> {
+      const row = await db
+        .selectFrom('adminium_jobs')
+        .select('id')
+        .where('dedupeKey', 'like', `${prefix}%`)
+        .where('status', 'in', ['pending', 'running'])
+        .limit(1)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
     /**
      * Claim the next due job for `workerId` using the portable UPDATE guard.
      * Considers pending jobs due at `at` (priority desc, run_at asc, id asc)
