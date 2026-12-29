@@ -195,7 +195,7 @@ CREATE TABLE us_states (
 -- ---------------------------------------------------------------------------
 
 INSERT INTO categories (category_id, category_name, description, picture) VALUES
-  (1, 'Beverages', 'Soft drinks, coffees, teas, beers, and ales', NULL),
+  (1, 'Beverages', 'Soft drinks, coffees, and teas', NULL),
   (2, 'Condiments', 'Sweet and savory sauces, relishes, spreads, and seasonings', NULL),
   (3, 'Confections', 'Desserts, candies, and sweet breads', NULL),
   (4, 'Dairy Products', 'Cheeses', NULL),

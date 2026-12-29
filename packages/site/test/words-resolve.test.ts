@@ -21,9 +21,9 @@ describe('words', () => {
   });
 
   it('says a row\'s text in a language, and as it was written when no word says it', () => {
-    const doc = { defaultLanguage: 'en', languages: ['en', 'de', 'pt-BR'], words: { en: { 'rows.red': 'Red', 'rows.beer': [{ text: 'Be' }, { text: 'er' }], title: 'Menu' }, de: { 'rows.red': 'Rot', 'rows.beer': 'Bier', title: 'Karte' }, 'pt-BR': {} } };
+    const doc = { defaultLanguage: 'en', languages: ['en', 'de', 'pt-BR'], words: { en: { 'rows.red': 'Red', 'rows.lemonade': [{ text: 'Lemon' }, { text: 'ade' }], title: 'Menu' }, de: { 'rows.red': 'Rot', 'rows.lemonade': 'Limonade', title: 'Karte' }, 'pt-BR': {} } };
     expect(rowText(doc, 'Red', 'de')).toBe('Rot');
-    expect(rowText(doc, 'Beer', 'de-AT')).toBe('Bier');
+    expect(rowText(doc, 'Lemonade', 'de-AT')).toBe('Limonade');
     expect(rowText(doc, 'Red', 'en')).toBe('Red');
     expect(rowText(doc, 'Red', 'pt')).toBe('Red');
     // A row changed since its word was written, a word of the page itself, and an empty text.

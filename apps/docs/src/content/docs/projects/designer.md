@@ -104,7 +104,7 @@ A design starts from a **style**. Ten are built in:
 | Soft care | Wellness, beauty, yoga |
 | Editorial | Studios, architects, photographers |
 | Craft market | Makers and small shops |
-| Night | Bars, cinema, late venues |
+| Night | Cinema, theatre, late venues |
 | Bright start | Schools, clubs, community groups |
 | Sharp tech | Software, agencies, repair |
 | Classic hotel | Hotels, venues, weddings |

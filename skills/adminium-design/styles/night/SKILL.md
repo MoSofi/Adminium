@@ -1,15 +1,15 @@
 ---
 name: night
-description: Near-black with amber and tall condensed headings. For bars, cinema, late venues and tattoo studios.
+description: Near-black with amber and tall condensed headings. For cinema, theatre, late venues and tattoo studios.
 license: MIT
 metadata:
   title: Night
-  suits: bar, pub, cocktail, cinema, theatre, nightclub, lounge, tattoo, brewery, taproom, jazz, comedy, speakeasy, late venue, film club
+  suits: cinema, theatre, tattoo, jazz, comedy, late venue, film club
 ---
 
 # Night
 
-Near-black with amber and tall condensed headings. For bars, cinema, late venues and tattoo studios.
+Near-black with amber and tall condensed headings. For cinema, theatre, late venues and tattoo studios.
 
 Headings in Bebas Neue, text in Manrope. The colours, corners, shadow and spacing are in `theme.json`; use
 them through the theme's values, never as written colours.

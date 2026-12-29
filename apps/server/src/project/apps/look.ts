@@ -437,7 +437,7 @@ const BY_WORD: [RegExp, LookDirection][] = [
 ];
 
 const BY_BUSINESS: [RegExp, LookDirection][] = [
-  [/\b(bak(ery|er|ing)|cakes?|caf[eé]|coffee|restaurant|bistro|pizz\w*|food|menu|kitchen|catering|florist|flowers?|craft|pottery|farm|brewery|wine|tea|chocolate|barber|salon|bookshop|books?)\b/i, 'warm'],
+  [/\b(bak(ery|er|ing)|cakes?|caf[eé]|coffee|restaurant|bistro|pizz\w*|food|menu|kitchen|catering|florist|flowers?|craft|pottery|farm|tea|chocolate|barber|salon|bookshop|books?)\b/i, 'warm'],
   [/\b(clinic|doctor|dent\w*|health|medical|therap\w*|physio\w*|yoga|spa|wellness|massage|law|legal|lawyer|account\w*|financ\w*|insurance|bank|consult\w*|vet\w*|pharmac\w*|care)\b/i, 'calm'],
   [/\b(event|events|concert|festival|tickets?|gym|fitness|sport\w*|club|kids|children|toys?|games?|gaming|party|music|band|skate\w*|bike\w*|street)\b/i, 'bold'],
 ];
