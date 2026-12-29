@@ -52,7 +52,7 @@ import { endTurnedAway, tellTurnedAway, turnsAway } from './turned-away.js';
 
 export interface SettleDeps extends MirrorDeps {
   subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
-  enqueue: (input: { kind: string; payload: Record<string, unknown>; dedupeKey: string; maxAttempts: number }) => Promise<unknown>;
+  enqueue: (input: { kind: string; payload: Record<string, unknown>; dedupeKey: string; maxAttempts: number; runAt?: number }) => Promise<unknown>;
   now?: () => number;
   /** A paid charge of a membership withdrawn from: given back, or owed (`give-back.ts`). */
   withdrawnCharge?: (attemptId: string) => Promise<unknown>;

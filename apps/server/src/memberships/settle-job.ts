@@ -18,7 +18,7 @@ export async function enqueueMembershipSettle(deps: { enqueue: (input: { kind: s
 
 export const MEMBERSHIPS_STRAY_JOB = 'memberships.stray';
 /** As the settle: about a day of tries while the service is away. */
-const STRAY_MAX_ATTEMPTS = 12;
+export const STRAY_MAX_ATTEMPTS = 12;
 
 /** Queues the look at a subscription a membership is not bound to (`stray.ts`), once for each. */
 export async function enqueueStray(deps: Parameters<typeof enqueueMembershipSettle>[0], provider: string, mode: string, stray: { membershipId: string; signupRef: string; subscriptionRef: string | null }): Promise<void> {

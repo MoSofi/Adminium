@@ -48,17 +48,19 @@ export const LOOKS = {
   chargedAfter: 'The payment service went on charging after the member had cancelled. It is cancelled for good now; nothing was refunded.',
   selfDeleted: 'The person who pays deleted their own details before that was refused, and the payment service went on charging them. Nothing was cancelled or refunded.',
   second: 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.',
+  secondWaits: 'A second subscription for this membership was found at the payment service and cancelled. What it took is not refunded yet: the payment service does not do it yet, or a debit is still on its way. Adminium asks for it again every day.',
+  secondKept: 'A second subscription for this membership was found at the payment service and cancelled, but the payment service did not refund all it took. Look there what went back, and give the member the rest.',
 } as const;
 export type LookReason = keyof typeof LOOKS;
 /** The reasons that hold the membership's access until a person looks. */
 export const BLOCKING_LOOKS: readonly LookReason[] = ['binding', 'discounted', 'foreign'];
 const HELD_REASONS: readonly string[] = BLOCKING_LOOKS;
 
-/** Whether a new reason takes the place of the one kept. A person charged with no way left to cancel stays marked for that, unless the new one holds the access. */
+/** Whether a new reason takes the place of the one kept. A person charged with no way left to cancel, and money still to be given back, stay marked for that, unless the new one holds the access. */
 export function takesLook(current: Pick<Membership, 'needsLook' | 'needsLookReason'>, reason: LookReason): boolean {
   if (!current.needsLook) return true;
   if (current.needsLookReason === reason) return false;
-  return current.needsLookReason !== 'selfDeleted' || BLOCKING_LOOKS.includes(reason);
+  return (current.needsLookReason !== 'selfDeleted' && current.needsLookReason !== 'secondKept') || BLOCKING_LOOKS.includes(reason);
 }
 
 /** A renewal in flight: the member stays current this long past the end of what they paid for. */

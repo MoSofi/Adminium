@@ -492,6 +492,90 @@ for (const engine of META_ENGINES) {
       expect(await stopSecondSubscription(deps(), stray.payload as never)).toBe('stopped');
     });
 
+    describe('a second subscription whose refund the service refuses', () => {
+      /** A bound membership and a second subscription of it, paid; `refuse` says when a refund is refused, `arrived` when its debit counts as paid. */
+      const secondPaid = async (refuse: () => boolean, arrived: () => boolean = () => true) => {
+        const membership = await signedUp();
+        await backend.completeSignup(membership.signupRef!, 'succeeds');
+        await settleMembership(deps(), membership.id);
+        const demo = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
+        const customer = ok(await demo.ensureCustomer({ membershipId: membership.id, email: 'm@example.test', locale: null, knownRef: null, idempotencyKey: `cus-${membership.id}` }));
+        const again = ok(
+          await demo.startSignup({ priceRef: membership.priceRef!, quantity: 1, customerRef: customer.customerRef, customerEmail: 'm@example.test', locale: null, firstChargeAt: null, joiningFee: null, successUrl: 'https://studio.example.test/m', cancelUrl: 'https://studio.example.test/m', membershipId: membership.id, idempotencyKey: `again-${membership.id}` }),
+        );
+        await backend.completeSignup(again.signupRef, 'succeeds');
+        queued = [];
+        const asked: string[] = [];
+        const provider: typeof demo = {
+          ...demo,
+          refund: async (input) => {
+            asked.push(input.idempotencyKey);
+            // As GoCardless says it: the released add-ons have one code for "not yet", "no more" and "it has its money back".
+            return refuse() ? { ok: false, code: 'REFUND_REFUSED', providerMessage: 'Try again from 8 December.', retryable: false } : demo.refund(input);
+          },
+          periods: async (ref, query) => {
+            const listed = await demo.periods(ref, query);
+            return isProviderError(listed) || arrived() ? listed : { ...listed, periods: listed.periods.map((one) => ({ ...one, state: 'processing' as const, paidAt: null })) };
+          },
+        };
+        const service: SettleDeps = { ...deps(), subscriptionFor: async (key, mode) => ({ ok: true, key, mode, provider, redirectHosts: [] }) };
+        let input = { membershipId: membership.id, signupRef: again.signupRef, subscriptionRef: null as string | null };
+        const run = () => stopSecondSubscription(service, input);
+        return {
+          asked,
+          run,
+          reason: async () => (await repo().get(membership.id))!.needsLookReason,
+          /** The look it queued for the next day. */
+          nextDay: async () => {
+            const job = queued.pop() as (typeof queued)[number] & { runAt: number };
+            expect(job).toMatchObject({ kind: MEMBERSHIPS_STRAY_JOB, payload: { membershipId: membership.id } });
+            expect(job.runAt).toBeGreaterThan(clock + DAY_MS);
+            clock = job.runAt;
+            input = job.payload as typeof input;
+            return run();
+          },
+        };
+      };
+
+      it('asks again every day and never says refunded before it is', async () => {
+        const from = T0 + 7 * DAY_MS;
+        const one = await secondPaid(() => clock < from);
+        expect(await one.run()).toBe('not-refunded-yet');
+        expect(await one.reason()).toBe('secondWaits');
+        let days = 0;
+        while ((await one.nextDay()) === 'not-refunded-yet') {
+          expect(await one.reason()).toBe('secondWaits');
+          days += 1;
+        }
+        expect(clock).toBeGreaterThanOrEqual(from);
+        expect(days).toBeLessThan(8);
+        expect([await one.reason(), queued]).toEqual(['second', []]);
+        // Refunded once, and known: an event that comes later asks nothing.
+        const times = one.asked.length;
+        expect([await one.run(), one.asked.length, await one.reason()]).toEqual(['stopped', times, 'second']);
+      });
+
+      it('hands what is refused for ten days to a person, says so, and never asks for it by itself again', async () => {
+        let refuses = true;
+        const one = await secondPaid(() => refuses);
+        expect(await one.run()).toBe('not-refunded-yet');
+        while ((await one.nextDay()) === 'not-refunded-yet') expect(clock).toBeLessThan(T0 + 12 * DAY_MS);
+        expect([await one.reason(), queued]).toEqual(['secondKept', []]);
+        // They gave it back by bank transfer. The service would take the refund now.
+        refuses = false;
+        const times = one.asked.length;
+        expect([await one.run(), one.asked.length, await one.reason()]).toEqual(['stopped', times, 'secondKept']);
+      });
+
+      it('waits for a debit that is still on its way, and gives it back when it has arrived', async () => {
+        const one = await secondPaid(() => false, () => clock > T0 + 4 * DAY_MS);
+        expect(await one.run()).toBe('not-refunded-yet');
+        expect([one.asked, await one.reason()]).toEqual([[], 'secondWaits']);
+        while ((await one.nextDay()) === 'not-refunded-yet') expect(clock).toBeLessThan(T0 + 8 * DAY_MS);
+        expect([one.asked.length, await one.reason()]).toEqual([1, 'second']);
+      });
+    });
+
     it("claims a membership's event once and queues its settle; not one about a subscription it never made", async () => {
       const membership = await signedUp();
       await backend.completeSignup(membership.signupRef!, 'succeeds');

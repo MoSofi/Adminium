@@ -282,6 +282,9 @@ describe('the mark of a person who cannot cancel any more', () => {
     expect(takesLook(marked, 'price')).toBe(false);
     expect(takesLook(marked, 'selfDeleted')).toBe(false);
     expect(takesLook(marked, 'discounted')).toBe(true);
+    // So does money that a person still has to give back.
+    expect(takesLook({ needsLook: true, needsLookReason: 'secondKept' }, 'price')).toBe(false);
+    expect(takesLook({ needsLook: true, needsLookReason: 'secondWaits' }, 'secondKept')).toBe(true);
     expect(takesLook({ needsLook: true, needsLookReason: 'price' }, 'amount')).toBe(true);
     expect(takesLook({ needsLook: true, needsLookReason: 'price' }, 'price')).toBe(false);
     expect(takesLook({ needsLook: false, needsLookReason: null }, 'price')).toBe(true);
