@@ -300,6 +300,8 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       }
       return seen;
     },
+    // What changes of a day afterwards is held against it (`takings/day.ts`).
+    leftAsItIs: (send) => send.kind === 'takings',
     apart: async (channel, send, row) => (await deps.sources.apart?.(channel, send, row)) ?? null,
     changedHere: async (channel, send) => (await deps.sources.changedHere?.(channel, send)) ?? false,
     ...(deps.lookedBack === undefined ? {} : { lookedBack: deps.lookedBack }),

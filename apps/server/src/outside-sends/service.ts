@@ -292,6 +292,8 @@ export interface SendKind {
   };
   /** What stuck sends wait for, and when a person last saw to it: those are looked at again at once, not in an hour. */
   seenTo?(channel: OutsideChannel): Promise<readonly OutsideSeenTo[]>;
+  /** Whether one that is left out is compared later with what it was at that moment: its figures are written down anew then. */
+  leftAsItIs?(send: OutsideSend): boolean;
   /** The source that one row of a send is, once it is taken out of it. Null: this row cannot go alone. */
   apart?(channel: OutsideChannel, send: OutsideSend, row: SendRow): Promise<SourceRef | null>;
   /** After a time without ticks the place was asked what was made since. `found`: the number of one this server knows nothing of. A throw means: not written down, so not gone on. */
@@ -1343,7 +1345,11 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       const send = await repo.send(sendId);
       const channel = send === null ? null : await repo.channel(send.channelId);
       if (send === null || channel === null) return false;
-      return repo.leaveOut(sendId, reason, by, now(), send.day < channel.startDay ? OUTSIDE_BEFORE_START : undefined);
+      const kind = kinds.get(channel.kind);
+      const drafted = kind?.leftAsItIs?.(send) === true ? await draftOf(kind, channel, send) : null;
+      // It is written down as it is in this moment. Where that cannot be read, as it was.
+      const is = drafted !== null && (drafted.ok || drafted.why === 'stuck') && drafted.parts.length > 0 ? { figures: figuresOf(drafted), parts: drafted.parts } : undefined;
+      return repo.leaveOut(sendId, reason, by, now(), send.day < channel.startDay ? OUTSIDE_BEFORE_START : undefined, is);
     },
 
     /**

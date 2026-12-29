@@ -1014,15 +1014,31 @@ export function outsideSendsRepo(meta: MetaDb) {
     },
 
     /** Never goes. Refused while a create has no known end: it may be there. `code`: a reason of the sender's own beside it. */
-    async leaveOut(id: string, reason: string, by: string, at: number, code?: string): Promise<boolean> {
-      const done = await db
-        .updateTable('adminium_outside_sends')
-        .set({ state: 'left-out', reason: reason.slice(0, 500), settledBy: by, updatedAt: at, ...(code === undefined ? {} : { ...NO_CODE, code }) })
-        .where('id', '=', id)
-        .where('state', 'in', ['prepared', 'approved', 'needs-you', 'closed-month'])
-        .where('putAt', 'is', null)
-        .executeTakeFirst();
-      return affected(done.numUpdatedRows) === 1;
+    async leaveOut(id: string, reason: string, by: string, at: number, code?: string, is?: Pick<OutsideRewrite, 'figures' | 'parts'>): Promise<boolean> {
+      const leave = async (trx: MetaDb['db'], figures?: OutsideFigures): Promise<boolean> => {
+        const done = await trx
+          .updateTable('adminium_outside_sends')
+          .set({ ...figures, state: 'left-out', reason: reason.slice(0, 500), settledBy: by, updatedAt: at, ...(code === undefined ? {} : { ...NO_CODE, code }) })
+          .where('id', '=', id)
+          .where('state', 'in', ['prepared', 'approved', 'needs-you', 'closed-month'])
+          .where('putAt', 'is', null)
+          .executeTakeFirst();
+        return affected(done.numUpdatedRows) === 1;
+      };
+      const was = is === undefined ? null : await send(id);
+      if (is === undefined || was === null || was.remoteId !== null) return leave(db);
+      try {
+        return await db.transaction().execute(async (trx) => {
+          if (!(await leave(trx, is.figures))) return false;
+          await trx.deleteFrom('adminium_outside_parts').where('sendId', '=', id).execute();
+          await writeParts(trx, was.channelId, id, is.parts);
+          return true;
+        });
+      } catch (error) {
+        // Another one holds a row of it by now: it is left out all the same, as it was written down.
+        if (!isDuplicateKeyError(error)) throw error;
+        return leave(db);
+      }
     },
 
     /**

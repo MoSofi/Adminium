@@ -215,6 +215,48 @@ for (const [dialect, available] of LEGS) {
     });
   });
 
+  describe.skipIf(!available)(`a day that stopped adding up before it was left out, on ${dialect}`, () => {
+    it('is written down as it was at that moment, and asks only for what changes afterwards', async () => {
+      const shop = await openShop(dialect, '2026-03-02', SEVERAL());
+      try {
+        const days = async () => (await shop.sends()).filter((one) => one.kind === 'takings' && one.source.includes('~2026-03-03~'));
+        const night = async (day: string) => {
+          for (const time of ['03:10', '03:30', '04:50']) await shop.at(`${day}T${time}:00Z`);
+        };
+        const told = async () => (await notificationsRepo(shop.s.meta).listForUser(shop.s.ids['owner']!)).filter((one: { kind: string }) => one.kind === 'books.needs-you').length;
+        await shop.answer('deposit-tax', 'no');
+        await booksRepo(shop.s.meta).setMatch(shop.channel.id, { line: 'seller:sales.700', account: 'acc-sales', taxCode: 'tax-20', rateBp: 700 }, 'test', Date.now());
+        await shop.gear(`days:${shop.place}`, 'first');
+        await shop.gear('corrections', 'self');
+        const at = '2026-03-03T12:00:00.000Z';
+        const key = await shop.put('tickets', { number: 'A', status: 'paid', closed_at: at, net: '10.00', tax: '1.90', books_rate: '19', total: '11.90', paid: '11.90' });
+        await shop.put('till_payments', { order_id: key, method: 'cash', amount: '11.90', took: '11.90', paid_at: at });
+        await night('2026-03-04');
+        expect((await days()).map((one) => one.state)).toEqual(['prepared']);
+        // Its tax is changed, and the day adds up no more.
+        await shop.set('tickets', key, { tax: '1.00' });
+        await night('2026-03-05');
+        const [held] = (await days()) as [OutsideSend];
+        expect([held.state, held.code]).toEqual(['needs-you', 'does-not-add-up']);
+        const res = await shop.s.send('owner', 'POST', `/api/v1/books/entries/${held.id}/leave-out`, { reason: 'Entered by hand' });
+        expect(said(res), res.body).toBe('ok');
+        const before = await told();
+        await night('2026-03-06');
+        await night('2026-03-07');
+        expect((await days()).map((one) => [one.state, one.code])).toEqual([['left-out', 'does-not-add-up']]);
+        expect(await told()).toBe(before);
+        expect(await shop.booked((await days())[0]!)).toEqual({ 'sales.1900': [1000, 100], open: [90, 0], 'm.cash': 1190 });
+        // Put right afterwards, it is a change, held against what was left out.
+        await shop.set('tickets', key, { tax: '1.90' });
+        await night('2026-03-08');
+        const change = (await days())[1]!;
+        expect([change.state, await shop.booked(change)]).toEqual(['prepared', { 'sales.1900': [0, 90], open: [-90, 0] }]);
+      } finally {
+        await shop.close();
+      }
+    }, 300_000);
+  });
+
   describe.skipIf(!available)(`a day that was left out, when only the app's new version changes its figures, on ${dialect}`, () => {
     it('sends nothing of it by itself, with days and corrections that go by themselves', async () => {
       const shop = await openShop(dialect, '2026-03-02', FIRST_ONLY());
