@@ -13,7 +13,8 @@
  * the operator allowed it.
  */
 import { auditRepo, overridesRepo, publicEndpointsRepo, publicKeysRepo } from '@adminium/meta';
-import { afterEach, describe, expect, it } from 'vitest';
+import { DOCUMENTS_WHEN_FLOOR } from '@adminium/manifest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { sha512Integrity } from '../src/add-ons/store.js';
 import { KeyCreateRefused, createEndpointService } from '../src/public-api/endpoint-service.js';
@@ -21,6 +22,8 @@ import { createPublicViews } from '../src/public-api/runtime.js';
 import { packageTarball } from './app-bundle-helpers.js';
 import { LEGS, installInvoicing, invoicingManifest, type InvoicingHarness, type PublicAccessHooks } from './invoicing-install.helpers.js';
 import { servePublic } from './public-lane.helpers.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).DOCUMENTS_WHEN_FLOOR }));
 
 const TOKEN = 'HARBRXNKSTWYZ202';
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -192,6 +195,16 @@ describe.each(LEGS)('an update takes back what its version drops — %s', (diale
     await stage(version('0.2.2', [faqs, enquiries]));
     const asked = await update({ publicAccess: true });
     expect(asked.app.publicAccess?.granted).toEqual({ customer: ['studio_enquiries'] });
+  }, 120_000);
+
+  it.skipIf(!available)('says before the update which documents customers can open in fewer states', async () => {
+    const theirs = (documents: unknown[]) => ({ ...notes, documents });
+    await install(version('0.2.0', [client, theirs(['invoice', 'receipt'])]));
+    const next = version('0.2.1', [client, theirs(['receipt', { kind: 'invoice', when: { body: [null] } }])]);
+    await stage({ ...next, compatibility: { ...(next['compatibility'] as object), minAdminiumVersion: DOCUMENTS_WHEN_FLOOR } });
+    const res = await h.app.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'studio', version: '0.2.1', connectionId: h.connectionId } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((res.json() as { plan: { documentsNarrowed?: unknown } }).plan.documentsNarrowed).toEqual([{ kind: 'invoice', table: 'notes', name: 'invoice' }]);
   }, 120_000);
 
   it.skipIf(!available)('opens a staff screen’s key to a shared link only when the check says so and the operator allows it', async () => {

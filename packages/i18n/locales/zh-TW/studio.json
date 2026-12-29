@@ -1135,6 +1135,10 @@
       "reviewSubtitle": "查看此版本帶來的內容。",
       "onlyThis": "此對話框中只變更 {database} 上的 {app}。它在那裡的設定、角色和郵件範本會保留。",
       "finish": "完成更新",
+      "documentsNarrowed": {
+        "title": "部分文件僅在特定時候對客戶開放",
+        "body": "從此版本起，客戶只有在應用程式提供以下文件時才能開啟它們，以前能開啟的文件可能不再對他們開放：{documents}。您仍可檢視所有文件。"
+      },
       "instanceRestore": {
         "title": "伺服器外觀將恢復原樣",
         "body": "{count, plural, other {此版本不再包含伺服器的外觀和語言。它設定的 # 個值將恢復原樣：外觀、文字和系統郵件。}}",

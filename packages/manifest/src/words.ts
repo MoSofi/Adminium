@@ -302,6 +302,8 @@ export const LEDGER_READS_FLOOR = '0.4.25';
 export const RULES_ROOM_FLOOR = '0.4.26';
 /** The first Adminium that gives a row made from a template several lists at once (`table.fromTemplate` as a list). The release round sets the real version here, in this one edit. */
 export const TEMPLATE_LISTS_FLOOR = '0.4.26';
+/** The first Adminium that opens a document to a customer only while its row stands right (`publicAccess[].documents[].when`). The release round sets the real version here, in this one edit. */
+export const DOCUMENTS_WHEN_FLOOR = '0.4.26';
 
 /** How many reads deep an action's longest chain is: a read is one deeper than the deepest read it takes a key from (raw). */
 function readsDeep(reads: readonly unknown[]): number {
@@ -719,6 +721,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.keep',
   // A consent tick a stranger gives on a public entry, with the sentence shown and its version.
   'publicAccess.consent',
+  // A document that is a customer's only while its row stands right (DOCUMENTS_WHEN_FLOOR).
+  'publicAccess.documents.when',
   // More rules than a manifest could ship before (twenty-four).
   'automations.more',
   // More than thirty-two (RULES_ROOM_FLOOR).
@@ -1451,6 +1455,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.keep': '0.3.38',
   // A stranger's consent tick on a public entry: the row's bool, its purpose, the sentence shown and its version.
   'publicAccess.consent': '0.3.38',
+  'publicAccess.documents.when': DOCUMENTS_WHEN_FLOOR,
   // More rules than a manifest could ship before (twenty-four, now thirty-two).
   'automations.more': '0.3.38',
   'automations.upTo64': RULES_ROOM_FLOOR,
@@ -2550,6 +2555,12 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   // More rules than a manifest could ship before.
   if (list(document['automations']).length > 12) out.push({ word: 'automations.many', path: 'automations' });
   if (list(document['automations']).length > 24) out.push({ word: 'automations.more', path: 'automations' });
+  list(document['publicAccess']).forEach((entry, e) => {
+    if (!isDoc(entry)) return;
+    list(entry['documents']).forEach((one, d) => {
+      if (isDoc(one)) out.push({ word: 'publicAccess.documents.when', path: `publicAccess.${String(e)}.documents.${String(d)}.when` });
+    });
+  });
   if (list(document['automations']).length > 32) out.push({ word: 'automations.upTo64', path: 'automations' });
   if (isDoc(document['addOns']) && list(document['addOns']['suggests']).length > SUGGESTS_EARLIER_MAX) out.push({ word: 'addOns.manySuggested', path: 'addOns.suggests' });
   // A rule that uses a step an add-on gives.

@@ -42299,6 +42299,14 @@
     "status": "mt",
     "srcHash": "3fd60bb712bb"
   },
+  "studio.hostedApps.update.documentsNarrowed.body": {
+    "status": "mt",
+    "srcHash": "b0fa22b98dca"
+  },
+  "studio.hostedApps.update.documentsNarrowed.title": {
+    "status": "mt",
+    "srcHash": "9146959727bc"
+  },
   "studio.hostedApps.update.done": {
     "status": "mt",
     "srcHash": "da5ceaf8f12b"

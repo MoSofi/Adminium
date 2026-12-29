@@ -14,7 +14,8 @@
  * the real one does — PDF and HTML for Latin text, the HTML alone with a
  * warning for text a PDF cannot set — and can be told to refuse.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DOCUMENTS_WHEN_FLOOR } from '@adminium/manifest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { documentSequencesRepo, documentsRepo, filesRepo, manifestsRepo, settingsRepo, type MetaDb } from '@adminium/meta';
 
 import type { AddOnRuntimeState } from '../src/add-ons/runtime.js';
@@ -29,6 +30,8 @@ import { createPublicViews } from '../src/public-api/runtime.js';
 import { NOON, installStudio, memoryStorage, studioManifest, type StudioHarness } from './app-documents.helpers.js';
 import { TEST_SECRET } from './helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).DOCUMENTS_WHEN_FLOOR }));
 
 /** The studio, with a messages table and an outbox whose invoice email carries the invoice. */
 function manifestWithOutbox(): Record<string, unknown> {
@@ -56,14 +59,19 @@ function manifestWithOutbox(): Record<string, unknown> {
     ...(attach === undefined ? {} : { attach }),
     locales: { 'en-US': { subject, blocks: [{ block: 'email.text', data: { text } }, ...more] } },
   });
+  // A client's own page opens an invoice once it is sent.
+  const entries = manifest['publicAccess'] as Record<string, unknown>[];
+  entries[1] = { ...entries[1], documents: [{ kind: 'invoice', when: { status: ['sent'] } }] };
   return {
     ...manifest,
+    compatibility: { minAdminiumVersion: DOCUMENTS_WHEN_FLOOR },
     outbox: {
       table: 'messages',
       columns: { kind: 'kind', status: 'status', to: 'to_address', language: 'language', error: 'error', sentAt: 'sent_at' },
       links: { client: 'client_id', invoice: 'invoice_id' },
       recipient: { via: 'client_id', table: 'clients', email: 'email', name: 'name', language: 'language' },
       kinds: { 'invoice-sent': 'studio-invoice-sent', note: 'studio-note', 'invoice-maybe': 'studio-invoice-maybe' },
+      classes: { 'invoice-sent': 'service', note: 'service', 'invoice-maybe': 'service' },
     },
     emailTemplates: [
       template('invoice-sent', 'Invoice {{invoice.number}}', 'Your invoice {{invoice.number}} is attached.', { kind: 'invoice', link: 'invoice' }),
@@ -217,6 +225,12 @@ for (const [dialect, reachable] of LEGS) {
       expect([late.status, late.sent, late.jobs]).toEqual(['failed', false, []]);
       expect(late.error).toBe("The invoice is not this person's: its row belongs to somebody else now, or is not shown to customers yet");
       expect((await sendFor(9, 2)).status).toBe('sent');
+    });
+
+    it('carries it also in a state the client’s own page does not open it in: the office sent it, and the email has the file, not a link', async () => {
+      await h.sql(`insert into ${t('invoices')} (id, client_id, number, status, total, currency) values (10, 1, 'INV-1010', 'draft', '90.00', 'GBP')`);
+      const sent = await sendFor(10, 1);
+      expect([sent.status, sent.error, sent.jobs[0]!.map((attachment) => attachment.filename)]).toEqual(['sent', null, ['invoice.pdf']]);
     });
 
     it('fails the message, unsent, when the add-on refuses to draw', async () => {

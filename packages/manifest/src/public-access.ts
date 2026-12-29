@@ -361,6 +361,30 @@ export type Holds = z.infer<typeof holdsSchema>;
 /** The states a row may be changed from: values, and `null` for "still empty". */
 const whenValuesSchema = z.array(z.union([scalarSchema, z.null()])).min(1).max(32);
 
+const documentKindSchema = z.string().regex(/^[a-z][a-z0-9-]*$/, 'a document kind');
+/**
+ * A kind of document a person may open for a row: by its name, always; with
+ * `when`, one drawn while each of these columns held one of its values (`null`
+ * for empty). Asked for in another state it is not there, and one the office
+ * drew in another state stays the office's. One drawn while the row stood
+ * right stays theirs, whatever becomes of the row.
+ */
+const publicDocumentSchema = z.union([
+  documentKindSchema,
+  z
+    .object({
+      kind: documentKindSchema,
+      when: z.record(refSchema, whenValuesSchema).refine((when) => Object.keys(when).length >= 1 && Object.keys(when).length <= 4, 'names one to four columns'),
+    })
+    .strict(),
+]);
+export type PublicDocument = z.infer<typeof publicDocumentSchema>;
+
+/** An entry's documents, each as its kind and what it asks of the row (nothing: null). */
+export function publicDocumentsOf(entry: { documents?: readonly PublicDocument[] | undefined }): { kind: string; when: Readonly<Record<string, readonly (string | number | boolean | null)[]>> | null }[] {
+  return (entry.documents ?? []).map((one) => (typeof one === 'string' ? { kind: one, when: null } : { kind: one.kind, when: one.when }));
+}
+
 /**
  * Proving you know a row's details, e.g. `{match: [code, mobile]}`. With
  * `verify`, a code sent to the row's `email` column raises the session to
@@ -953,8 +977,12 @@ export const publicAccessSchema = z
      * becomes the row's own file.
      */
     uploads: z.array(refSchema).min(1).max(8).optional(),
-    /** The kinds of document a claimed person may list and open for these rows. */
-    documents: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/, 'a document kind')).min(1).max(8).optional(),
+    /**
+     * The kinds of document a claimed person may list and open for these rows:
+     * each its name, or `{ kind, when }` for one that is theirs only while the
+     * row stands so (`{ "kind": "invoice", "when": { "status": ["paid"] } }`).
+     */
+    documents: z.array(publicDocumentSchema).min(1).max(8).optional(),
     /**
      * Rows a person must prove more to see. An identity marked sensitive shows
      * only its own `select` on a lookup; each entry it claims must then say
@@ -2646,6 +2674,31 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
     if ((entry.files !== undefined || entry.documents !== undefined) && entry.claimedBy === undefined && entry.visibleWith === undefined && entry.claim === undefined && (entry.holds === undefined || entry.documents !== undefined)) {
       out.push({ path: at(entry.files !== undefined ? 'files' : 'documents'), message: 'files and documents are a signed-in person\'s own: the entry needs a claim' });
     }
+
+    const kinds = new Set<string>();
+    publicDocumentsOf(entry).forEach(({ kind, when }, d) => {
+      if (kinds.has(kind)) out.push({ path: at('documents', d), message: `"${kind}" is listed twice: name every state it opens in at once` });
+      kinds.add(kind);
+      for (const [ref, values] of Object.entries(when ?? {})) {
+        const here = at('documents', d, 'when', ref);
+        const found = column(ref) as (ColumnShape & { rules?: { secret?: boolean; code?: unknown } }) | undefined;
+        if (found === undefined) {
+          out.push({ path: here, message: `"${entry.table}" has no column "${ref}"` });
+          continue;
+        }
+        // What the log of changes keeps no value of cannot say later how the row stood.
+        if (found.rules?.secret === true || found.rules?.code !== undefined || personalColumn(table as Parameters<typeof personalColumn>[0], ref) !== null) {
+          out.push({ path: here, message: `"${ref}" is a secret or personal data, and does not decide which document opens` });
+        }
+        for (const value of values) {
+          if (value === null) {
+            if (found.nullable !== true) out.push({ path: here, message: `"${entry.table}.${ref}" is never empty` });
+          } else if (!valueFits(found, value)) {
+            out.push({ path: here, message: `${JSON.stringify(value)} is not a value of "${entry.table}.${ref}"` });
+          }
+        }
+      }
+    });
 
     // A proved create opened by a claim is only as proved as the claim: the identity asks one too.
     if (entry.humanCheck === true && entry.claimedBy !== undefined && identity !== undefined && identity.entry.humanCheck !== true) {

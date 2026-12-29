@@ -7,12 +7,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DOCUMENTS_WHEN_FLOOR,
+  WORD_FLOORS,
   currencyScale,
   evaluateFormula,
   formulaColumns,
   formulaHolds,
+  installFloorWords,
   manifestWarnings,
   namedAddOns,
+  publicDocumentsOf,
   requiresAddOn,
   shapeConformanceIssues,
   shapeKey,
@@ -382,6 +386,35 @@ describe('public access, the rarer refusals', () => {
       { table: 'b', methods: ['GET'], select: ['id'], visibleWith: { table: 'a', via: 'a_id' } },
     );
     expectIssue(loop, 'the entries it is visible with lead to no claimed person');
+  });
+
+  it('opens a document in some states only, from the version that reads it', () => {
+    const asks = (documents: unknown, floor = DOCUMENTS_WHEN_FLOOR) => {
+      const m = valid();
+      m['compatibility'] = { minAdminiumVersion: floor };
+      const outbox = m['outbox'] as { kinds: Record<string, string>; classes?: Record<string, string> };
+      outbox.classes = Object.fromEntries(Object.keys(outbox.kinds).map((one) => [one, 'service']));
+      entryOf(m, 'invoices')['documents'] = documents;
+      return m;
+    };
+    const sent = { kind: 'invoice', when: { status: ['sent'], void_reason: [null] } };
+    expect(issuesText(asks(['statement', sent]))).toBe('');
+    expect(installFloorWords(asks([sent])).map((one) => one.word)).toContain('publicAccess.documents.when');
+    expect(installFloorWords(asks(['invoice'])).map((one) => one.word)).not.toContain('publicAccess.documents.when');
+    expect(WORD_FLOORS['publicAccess.documents.when']).toBe(DOCUMENTS_WHEN_FLOOR);
+    expectIssue(asks([sent], '0.4.25'), '"publicAccess.documents.when" is read by Adminium');
+    expectIssue(asks(['invoice', sent]), '"invoice" is listed twice');
+    expectIssue(asks([{ kind: 'invoice', when: { nope: ['sent'] } }]), '"invoices" has no column "nope"');
+    expectIssue(asks([{ kind: 'invoice', when: { status: ['paid'] } }]), '"paid" is not a value of "invoices.status"');
+    expectIssue(asks([{ kind: 'invoice', when: { status: [null] } }]), '"invoices.status" is never empty');
+    expect(issuesText(asks([{ kind: 'invoice', when: {} }]))).not.toBe('');
+    const secret = asks([{ kind: 'invoice', when: { void_reason: ['x'] } }]);
+    columnOf(secret, 'invoices', 'void_reason')['rules'] = { personal: true };
+    expectIssue(secret, '"void_reason" is a secret or personal data');
+    expect([publicDocumentsOf({ documents: ['statement', { kind: 'invoice', when: { status: ['sent'] } }] }), publicDocumentsOf({})]).toEqual([
+      [{ kind: 'statement', when: null }, { kind: 'invoice', when: { status: ['sent'] } }],
+      [],
+    ]);
   });
 
   it('keeps files and documents to a signed-in person\'s rows, and files to text', () => {

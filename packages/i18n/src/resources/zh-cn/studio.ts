@@ -1145,6 +1145,10 @@ export default {
       "reviewSubtitle": "查看此版本带来的内容。",
       "onlyThis": "此对话框中只更改 {database} 上的 {app}。它在那里的设置、角色和邮件模板会保留。",
       "finish": "完成更新",
+      "documentsNarrowed": {
+        "title": "部分文档仅在特定时候对客户开放",
+        "body": "从此版本起，客户只有在应用提供以下文档时才能打开它们，以前能打开的文档可能不再对他们开放：{documents}。您仍可查看所有文档。"
+      },
       "instanceRestore": {
         "title": "服务器外观将恢复原样",
         "body": "{count, plural, other {此版本不再包含服务器的外观和语言。它设置的 # 个值将恢复原样：外观、文字和系统邮件。}}",

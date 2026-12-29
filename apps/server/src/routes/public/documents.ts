@@ -23,7 +23,8 @@
  *    under a parent the session reaches (the same EXISTS a record read asks);
  *  - it was drawn while that resource showed the row to this same person
  *    (`documents/holders.ts`): not from a draft, and not for whoever the row
- *    belonged to before.
+ *    belonged to before; and, where the entry opens the kind only in some
+ *    states (`when`), while the row was in one of them.
  *
  * A document drawn from values (an intent) carries the claim and the key that
  * asked for it, and only that key's sessions with that claim see it.
@@ -55,12 +56,12 @@ import { publicDocumentRequestSchema } from '@adminium/add-on-contracts';
 import { realOfTable } from '../../installs/table-id.js';
 import type { Dialect } from '@adminium/engine';
 
-import { planPublicEndpoints } from '../../apps/manifest-public.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { LIST_LIMIT_MAX, runList } from '../../crud/list.js';
 import type { RecordFilter } from '../../crud/filters.js';
 import type { AddOnRuntimeState } from '../../add-ons/runtime.js';
+import { declaredDocuments, type DeclaredKinds } from '../../documents/declared.js';
 import { createDocumentHolders } from '../../documents/holders.js';
 import { appDocumentOff } from '../../documents/app-documents.js';
 import { outboundKey, type ReadFilter } from '../../documents/compose.js';
@@ -247,15 +248,16 @@ export function createDocumentAccess(deps: {
 }) {
   const ttl = deps.ttlMs ?? 10_000;
   const holders = createDocumentHolders({ meta: deps.meta, manager: deps.manager, views: { viewFor: deps.viewFor } });
-  const declaredCache = new Map<string, { at: number; value: ReadonlyMap<string, ReadonlySet<string>> }>();
+  const declaredCache = new Map<string, { at: number; value: ReadonlyMap<string, DeclaredKinds> }>();
 
   /**
    * The kinds each ref of this key may list and draw. An app's key: the
    * entries of the app's installed manifest that say `documents`, by the ref
-   * the install gave each. An operator's key: every ref, any kind, when its
-   * documents flag is on — and nothing when it is off. `null` means "any".
+   * the install gave each, each kind with the state its row must be in. An
+   * operator's key: every ref, any kind, when its documents flag is on — and
+   * nothing when it is off. `null` means "any".
    */
-  async function declaredKinds(key: ResolvedKey): Promise<ReadonlyMap<string, ReadonlySet<string> | null>> {
+  async function declaredKinds(key: ResolvedKey): Promise<ReadonlyMap<string, DeclaredKinds | null>> {
     if (key.managedBy === null) {
       return key.scope.documents.create ? new Map([...key.scope.byRef.keys()].map((ref) => [ref, null])) : new Map();
     }
@@ -263,18 +265,7 @@ export function createDocumentAccess(deps: {
     const cached = declaredCache.get(cacheKey);
     if (cached !== undefined && Date.now() - cached.at < ttl) return cached.value;
 
-    const out = new Map<string, ReadonlySet<string>>();
-    const installed = await manifestsRepo(deps.meta, NO_SECRETS).findInScope(key.managedBy, key.connectionId);
-    const manifest = installed?.document as AppManifest | undefined;
-    // The app's own install, on this key's connection, and nothing else.
-    if (installed !== null && installed !== undefined && installed.row.connectionId === key.connectionId && manifest?.kind === 'app') {
-      const names = await appTablesRepo(deps.meta).realNames(key.connectionId, key.managedBy);
-      const planned = planPublicEndpoints(manifest, names, null);
-      (manifest.publicAccess ?? []).forEach((entry, index) => {
-        const ref = planned[index]?.ref;
-        if (ref !== undefined && entry.documents !== undefined && entry.documents.length > 0) out.set(ref, new Set(entry.documents));
-      });
-    }
+    const out = await declaredDocuments(deps.meta, key.managedBy, key.connectionId);
     declaredCache.set(cacheKey, { at: Date.now(), value: out });
     return out;
   }
@@ -579,9 +570,13 @@ export function createDocumentAccess(deps: {
     return drawnFor !== undefined && (drawnFor === mark || (drawnFor === '' && nobodysDocumentShownOn(rules, tables, ok.key.purpose)));
   }
 
-  /** Whether a drawn document is of this row as it stood for this same person, on a resource that shows them the row now (`documents/holders.ts`). */
-  async function drawnForThem(ok: PublicAccess & { session: PublicSessionContext }, resource: CompiledResource, profile: DocumentProfile, row: DocumentRow): Promise<boolean> {
-    return await holders.drawnFor({ scope: ok.key.scope, resource, holder: ok.session.grant.value, profile, document: row });
+  /**
+   * Whether a drawn document is of this row as it stood for this same person,
+   * on a resource that shows them the row now, and in a state that resource
+   * opens the kind in (`documents/holders.ts`).
+   */
+  async function drawnForThem(ok: PublicAccess & { session: PublicSessionContext }, resource: CompiledResource, kinds: DeclaredKinds | null, profile: DocumentProfile, row: DocumentRow): Promise<boolean> {
+    return await holders.drawnFor({ scope: ok.key.scope, resource, holder: ok.session.grant.value, profile, document: row, when: kinds?.get(row.kind) });
   }
 
   /** The register row, if this session may see it. Null is the 404 — for another's and for none alike. */
@@ -611,7 +606,7 @@ export function createDocumentAccess(deps: {
       if (kinds === undefined || (kinds !== null && !kinds.has(row.kind))) continue;
       if (!personal(resource, session)) continue;
       if (!(await clearFor(ok.key, resource, session, profile))) continue;
-      if ((await reaches(withSession, resource, row.entity.pk)) && (await drawnForThem(withSession, resource, profile, row))) return row;
+      if ((await reaches(withSession, resource, row.entity.pk)) && (await drawnForThem(withSession, resource, kinds, profile, row))) return row;
     }
     return null;
   }
@@ -669,7 +664,7 @@ export function createDocumentAccess(deps: {
       const declaredHere = declared.get(resource.ref);
       if (declaredHere === undefined || !personal(resource, session)) continue;
       if (query.kind !== undefined && declaredHere !== null && !declaredHere.has(query.kind)) continue;
-      const kinds = query.kind !== undefined ? [query.kind] : declaredHere === null ? undefined : [...declaredHere];
+      const kinds = query.kind !== undefined ? [query.kind] : declaredHere === null ? undefined : [...declaredHere.keys()];
       const candidates = profiles.filter((p) => p.table === resource.table && (kinds === undefined || kinds.includes(p.kind)));
       const profileIds: string[] = [];
       for (const profile of candidates) if ((await mayRead(profile)) && (await clearFor(ok.key, resource, session, profile))) profileIds.push(profile.id);
@@ -686,7 +681,7 @@ export function createDocumentAccess(deps: {
           limit: want,
           shows: async (row) => {
             const profile = candidates.find((candidate) => candidate.id === row.profileId);
-            return profile !== undefined && (await drawnForSession(withSession, profile, row)) && (await drawnForThem(withSession, resource, profile, row));
+            return profile !== undefined && (await drawnForSession(withSession, profile, row)) && (await drawnForThem(withSession, resource, declaredHere, profile, row));
           },
         });
         for (const row of rows) found.set(row.id, row);
@@ -725,9 +720,10 @@ export function createDocumentAccess(deps: {
   /**
    * The profile a render on this resource draws with, or null (the 404): the
    * key's owner's, on the key's connection and the resource's table, enabled,
-   * of a kind the resource declares.
+   * of a kind the resource declares. With `when`, what its row must be for
+   * the kind to be theirs: null where any row the resource shows will do.
    */
-  async function profileForRender(key: ResolvedKey, resource: CompiledResource, body: { profileId?: string | undefined; kind?: string | undefined }): Promise<DocumentProfile | null> {
+  async function profileForRender(key: ResolvedKey, resource: CompiledResource, body: { profileId?: string | undefined; kind?: string | undefined }): Promise<{ profile: DocumentProfile; when: RecordFilter | null } | null> {
     const declared = (await declaredKinds(key)).get(resource.ref);
     if (declared === undefined) return null;
     const repo = documentProfilesRepo(deps.meta);
@@ -753,7 +749,7 @@ export function createDocumentAccess(deps: {
       const ref = Object.entries(names).find(([, real]) => real === table)?.[0] ?? '';
       if ((await appDocumentOff({ meta: deps.meta, manifest, profile, table: ref, runtime: deps.runtime })) !== null) return null;
     }
-    return profile;
+    return { profile, when: declared?.get(profile.kind) ?? null };
   }
 
   return { declaredKinds, visibleDocument, listVisible, profileForRender, personal, clearFor, sourceAccess };

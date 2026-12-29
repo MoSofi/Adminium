@@ -107,6 +107,7 @@ import { workspaceFileRefusal } from '../../apps/workspace-files.js';
 import { workspaceFileRoutes } from './workspace-files.js';
 import { tablesClosedMark } from '../../add-ons/tables-closed.js';
 import { refusalReason, uploadRefusalMessage } from '../../add-ons/upload-refusal.js';
+import { documentsNarrowedBy } from '../../apps/documents-narrowed.js';
 import { audited, auditExempt } from '../../audit/coverage.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import {
@@ -120,6 +121,7 @@ import { forgetClosedDoors, loadAppParts, roleIsOffered, switchOf } from '../../
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { refuseOwnCode, refuseOwnCodeHook } from '../../trial/own-code.js';
 import { NO_PACKAGE_REVIEWS, reviewDto } from '../../add-ons/package-review.js';
+import { pickLabel } from '../../i18n/bcp47.js';
 import { labelEdits, labelFor, labelIn, packageScope, roleNamesFor } from '../../i18n/label-for.js';
 import { forgetAppSurfaceSettings, instancesOf, NO_SURFACE_SETTINGS, sideOffOf } from '../../surfaces/settings.js';
 import { publicOriginHostOf, validateDomainEntries, validateInstanceEntries } from '../../surfaces/validate.js';
@@ -1318,6 +1320,9 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         const publicWider = await service.publicWiderOf({ manifest, connectionId, names: dto.names ?? {}, bringing: addOns });
         // What an add-on it moves would take from roles that reach its tables today.
         const tablesClosed = await service.tablesClosedOf(manifest, addOns, connectionId);
+        // What customers could open before and, in some states of its row, no longer can.
+        const narrowed = documentsNarrowedBy((copyHere?.document as Manifest | null | undefined) ?? null, manifest);
+        const readBy = narrowed.length === 0 ? 'en-US' : await readerLocale(request);
         // What the add-ons refuse whatever the install says, so `installable` is the install's answer too.
         const addOnProblems = addOnPlanProblems(manifest.name, addOns);
         // An update to a version without the server-wide part puts back what the copy here wrote over the server.
@@ -1333,6 +1338,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             ...(publicAccess === undefined ? {} : { publicAccess }),
             ...(publicWider.length === 0 ? {} : { publicWider }),
             ...(tablesClosed.length === 0 ? {} : { tablesClosed, tablesClosedMark: tablesClosedMark(tablesClosed) }),
+            ...(narrowed.length === 0 ? {} : { documentsNarrowed: narrowed.map(({ kind, table, name }) => ({ kind, table, name: typeof name === 'string' ? name : (pickLabel(name, readBy) ?? kind) })) }),
             ...(addOns.length === 0 ? {} : { addOns }),
             ...(declared.kind !== 'app' || declared.modules === undefined ? {} : { modules: planModulesOf(declared, leftOut, installed === undefined ? null : readAppModules(installed.row.modules)), whole: planWholeOf(declared) }),
           },

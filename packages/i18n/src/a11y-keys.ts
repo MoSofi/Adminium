@@ -2688,6 +2688,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:hostedApps.update.checking',
   'studio:hostedApps.update.close',
   'studio:hostedApps.update.copyOf',
+  'studio:hostedApps.update.documentsNarrowed.title',
   'studio:hostedApps.update.everyCopy.title',
   'studio:hostedApps.update.grantsSubtitle',
   'studio:hostedApps.update.instanceRestore.title',

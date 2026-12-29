@@ -1145,6 +1145,10 @@ export default {
       "reviewSubtitle": "Prüfen Sie, was diese Version mitbringt.",
       "onlyThis": "In diesem Dialog ändert sich nur {app} auf {database}. Ihre Einstellungen, Rollen und Mailvorlagen dort bleiben erhalten.",
       "finish": "Aktualisierung abschließen",
+      "documentsNarrowed": {
+        "title": "Manche Dokumente öffnen sich für Kunden nur zu bestimmten Zeiten",
+        "body": "Ab dieser Version können Kunden diese Dokumente nur öffnen, solange die App sie anbietet, und eines, das sie bisher öffnen konnten, kann für sie geschlossen sein: {documents}. Sie sehen weiterhin jedes Dokument."
+      },
       "instanceRestore": {
         "title": "Das Aussehen des Servers wird zurückgesetzt",
         "body": "{count, plural, one {Diese Version bringt das Aussehen und die Sprachen des Servers nicht mehr mit. # Wert, den sie gesetzt hat, wird auf den vorherigen Stand zurückgesetzt: das Aussehen, die Texte und die System-E-Mails.} other {Diese Version bringt das Aussehen und die Sprachen des Servers nicht mehr mit. # Werte, die sie gesetzt hat, werden auf den vorherigen Stand zurückgesetzt: das Aussehen, die Texte und die System-E-Mails.}}",

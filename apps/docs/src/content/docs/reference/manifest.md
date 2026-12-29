@@ -6704,7 +6704,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `level` | no | `lookup` (the default) or `verified`: the session the entry needs. Only with `claimedBy` or `visibleWith`. |
 | `files` | no | 1–8 `text` columns holding a file, which a signed-in person may download: the file the row names, never one by its id. From Adminium 0.4.0-rc.20 (`publicAccess.files.list`) also a `json` column holding a list of files (a learner's on a hand-in): `GET /public/files/<entry>/<row>/<column>?file=<id>` serves the one asked for, among those the row holds, and nothing else. Each is in `select`. Needs a `claim`, `claimedBy` or `visibleWith`. |
 | `uploads` | no | 1–8 `writable` file columns a guest may upload into, each with a `file.upload` rule ([Guests' uploads](#guests-uploads)). Also on each level of `children`. A column in both `uploads` and `files` may be written and read back. Needs Adminium 0.3.43. |
-| `documents` | no | 1–8 document kinds (see [Documents](#documents)) a signed-in person may list and open for the rows the entry reaches. Needs a `claim`, `claimedBy` or `visibleWith`. |
+| `documents` | no | 1–8 document kinds (see [Documents](#documents)) a signed-in person may list and open for the rows the entry reaches. Needs a `claim`, `claimedBy` or `visibleWith`. A kind is its name, or `{ "kind", "when" }` for one that opens only in some states of the row. See [A document only in some states](#a-document-only-in-some-states). |
 | `sensitive` | no | Whether the rows need a verified session to see. See [A person's own rows](#a-persons-own-rows). |
 | `reason` | with `sensitive: false` | Why the entry is not sensitive, 1–200 characters. Only with `sensitive: false`. |
 | `onClaim` | no | `{ "clear": [1–12 columns] }`: on an entry whose `claimedBy` is `optional`, the nullable columns a signed-in create empties (the name and number a first visit would type). |
@@ -6978,6 +6978,35 @@ The rules that tie these together:
   `PUBLIC_LIMIT_REACHED`.
 
 For the whole flow, see [A person's own rows](/guides/apps/public-access/#a-persons-own-rows).
+
+### A document only in some states
+
+A row a person sees may have a document that is not theirs yet: an invoice before the order is
+paid, a contract before it is accepted. A page that hides the button does not keep it from them,
+since anyone can send the request by hand. `when` does:
+
+```json
+{ "table": "orders", "methods": ["GET"], "claimedBy": { "table": "customers", "column": "customer_id" },
+  "select": ["number", "status", "total"],
+  "documents": ["order-confirmation", { "kind": "invoice", "when": { "status": ["paid", "shipped"] } }] }
+```
+
+`when` names one to four columns of the entry's table, each with the values it may hold (`null` for
+empty); the row must meet all of them. A column with a secret, a code or personal data cannot be
+named. A kind is listed once.
+
+- Asked for in another state, the document is not there (`404`): nothing is drawn, and no number is
+  taken.
+- One the office drew in another state stays the office's, also when the row stands right later. The
+  person's is then drawn when they ask for it, under the same number.
+- One drawn while the row stood right stays theirs, whatever becomes of the row: an order refunded or
+  cancelled since keeps its invoice open.
+- An email the app or the office sends carries the document itself, not a link to it, also in a state
+  `when` does not name.
+
+When a new version of an app starts to use `when`, a document a customer could open before may close
+to them, and the check before the update names it. Of documents drawn before, only those open whose
+state the log of changes still tells. Needs Adminium 0.4.26.
 
 ### Rows visible with their parent
 

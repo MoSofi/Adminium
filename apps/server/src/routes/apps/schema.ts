@@ -771,6 +771,14 @@ export const appInstallPlanDto = z.object({
   tablesClosed: z.array(tableClosed).optional(),
   tablesClosedMark: z.string().optional(),
   /**
+   * An update's check: the documents this version opens to customers only
+   * while their row stands in some states, or in fewer than the running one
+   * (`publicAccess[].documents[].when`). One they could open before may be
+   * closed to them afterwards. Nothing to allow: said, so nobody is surprised.
+   * Absent when there are none.
+   */
+  documentsNarrowed: z.array(z.object({ kind: z.string(), table: z.string(), name: z.string() })).optional(),
+  /**
    * What the app's guests could do through the public API, as it asks, for
    * the check step to show and the installer to allow or not. Absent for an
    * app asking for none.

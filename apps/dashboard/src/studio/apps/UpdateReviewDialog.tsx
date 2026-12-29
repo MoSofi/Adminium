@@ -104,9 +104,9 @@ export function updateAddOnRows(plan: AppInstallPlan): AppAddOnRow[] {
   );
 }
 
-/** Whether a new version's check has anything to show or ask about its add-ons, or the endpoints it widens. */
+/** Whether a new version's check has anything to show or ask about its add-ons, the endpoints it widens, or the documents it closes. */
 export function asksAddOnsOrWider(plan: AppInstallPlan): boolean {
-  return updateAddOnRows(plan).length > 0 || (plan.publicWider ?? []).length > 0 || (plan.tablesClosed ?? []).length > 0;
+  return updateAddOnRows(plan).length > 0 || (plan.publicWider ?? []).length > 0 || (plan.tablesClosed ?? []).length > 0 || (plan.documentsNarrowed ?? []).length > 0;
 }
 
 /**
@@ -185,6 +185,20 @@ function InstanceRestoreNote({ restore }: { restore: NonNullable<AppInstallPlan[
           ? t('studio:hostedApps.update.instanceRestore.manager', 'Only someone who may change the server’s settings can run this update.')
           : t('studio:hostedApps.update.instanceRestore.locked', 'Only someone who may change the server’s settings can run this update: ask someone who has that permission.')}
       </span>
+    </Alert>
+  );
+}
+
+/** The documents customers can open in fewer states from this version on: nothing to allow, one line to know it by. */
+function DocumentsNarrowedNote({ documents }: { documents: NonNullable<AppInstallPlan['documentsNarrowed']> }) {
+  if (documents.length === 0) return null;
+  return (
+    <Alert tone="info" title={t('studio:hostedApps.update.documentsNarrowed.title', 'Some documents open to customers at certain times only')} data-part="update-documents-narrowed">
+      {t(
+        'studio:hostedApps.update.documentsNarrowed.body',
+        'From this version on, customers can open these only while the app offers them, and one they could open before may be closed to them: {documents}. You still see every document.',
+        { documents: [...new Set(documents.map((document) => document.name))].join(', ') },
+      )}
     </Alert>
   );
 }
@@ -558,6 +572,7 @@ export function UpdateReviewDialog(props: UpdateReviewProps) {
           )}
           <EveryCopyFirst rows={addOnRows} />
           <TablesClosedCard rows={plan.tablesClosed ?? []} />
+          <DocumentsNarrowedNote documents={plan.documentsNarrowed ?? []} />
           <PublicWiderCard rows={wideningRows} checked={allowWider} onChange={setAllowWider} disabled={busy || plan.publicAccess?.canGrant === false} />
         </div>
       </ModalBody>

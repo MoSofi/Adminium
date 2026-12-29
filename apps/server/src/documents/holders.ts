@@ -26,6 +26,14 @@
  * name: a key made again asks the same thing, and an entry whose filter an
  * update changed asks another.
  *
+ * ─── A DOCUMENT ONLY IN SOME STATES ────────────────────────────────────────
+ *
+ * An entry may open a kind only while its row stands so (an invoice once it
+ * is paid: `declared.ts`). That is a reading of its own, the entry's with the
+ * condition added, and it is asked of THEN alone: an invoice drawn while the
+ * order was unpaid is not the customer's when it is paid (theirs is drawn
+ * anew), and one drawn while it was paid stays theirs when it is cancelled.
+ *
  * ─── A ROW'S OWN LINK ──────────────────────────────────────────────────────
  *
  * Opened by a code in the row, it names no person. Whose the row was is then
@@ -68,6 +76,7 @@ import { mandatoryAt, type ScopeWhere } from '../public-api/relative-filters.js'
 import type { PublicKeyResolver, ResolvedKey } from '../public-api/resolve.js';
 import { createPublicResolver, createPublicViews } from '../public-api/runtime.js';
 import { readByAnyone } from '../public-api/visible-with.js';
+import { declaredDocuments } from './declared.js';
 import { VISIBLE_WITH_MAX_STEPS, type CompiledResource, type CompiledScope } from '../public-api/scope.js';
 import { dayOf } from './statement.js';
 import type { ProfileMapping } from './subject.js';
@@ -88,6 +97,8 @@ export interface Reading {
   /** The document's own table first, then each parent. */
   rungs: readonly Rung[];
   timezone: string;
+  /** It asks for a state the document opens in: how the row stood then is asked, however it stands now. */
+  inState: boolean;
   /**
    * The last table's column holding the person, and the table of the people
    * (no column: a list anyone reads, whose children are anyone's) — or, for a
@@ -172,8 +183,14 @@ function meets(filter: RecordFilter, row: Row, table: ResolvedTable): boolean {
   }
 }
 
-/** The reading a resource of a key's scope makes of its rows, or null for one that is nobody's own. */
-export function readingOf(scope: CompiledScope, resource: CompiledResource, view: SnapshotView): Reading | null {
+/** A resource's own conditions and the state a document opens in, as one. */
+const inStateToo = (where: ScopeWhere, when: RecordFilter): ScopeWhere => ({ ...where, fixed: where.fixed === null ? when : { and: [where.fixed, when] } });
+
+/**
+ * The reading a resource of a key's scope makes of its rows, or null for one
+ * that is nobody's own; with `when`, only of the rows that stand so.
+ */
+export function readingOf(scope: CompiledScope, resource: CompiledResource, view: SnapshotView, when: RecordFilter | null = null): Reading | null {
   const rungs: Rung[] = [];
   let at = resource;
   const seen = new Set<string>();
@@ -200,7 +217,7 @@ export function readingOf(scope: CompiledScope, resource: CompiledResource, view
       if (next === undefined || foreign === undefined) return null;
       up = { local: column, foreign };
     }
-    rungs.push({ table, where: at.where, up });
+    rungs.push({ table, where: when !== null && rungs.length === 0 ? inStateToo(at.where, when) : at.where, up });
     if (up === null) break;
     if (next === undefined) return null;
     at = next;
@@ -221,7 +238,7 @@ export function readingOf(scope: CompiledScope, resource: CompiledResource, view
   const end: Reading['end'] = code !== undefined ? { code, addresses: claim?.address ?? [] } : { person: column, people };
   const timed = rungs.some((rung) => rung.where.relative.length > 0);
   const asked = JSON.stringify([rungs.map((rung) => [rung.table.id, rung.where.fixed, rung.where.relative, rung.up?.local ?? null, rung.up?.foreign ?? null]), timed ? scope.timezone : null, end]);
-  return { key: createHash('sha256').update(asked).digest('hex').slice(0, 24), rungs, timezone: scope.timezone, end };
+  return { key: createHash('sha256').update(asked).digest('hex').slice(0, 24), rungs, timezone: scope.timezone, inState: when !== null, end };
 }
 
 export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionManager; resolver?: PublicKeyResolver | undefined; views?: { viewFor(connectionId: string): Promise<SnapshotView | null> } | undefined }) {
@@ -240,9 +257,10 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
   }
 
   /** Every reading of a table's rows by its document's owner's keys, and the columns that name a person on each last table. */
-  async function readingsOn(profile: Pick<DocumentProfile, 'connectionId' | 'ownerApp' | 'table'>, view: SnapshotView): Promise<{ readings: Reading[]; people: ReadonlyMap<string, ReadonlySet<string>> }> {
+  async function readingsOn(profile: Pick<DocumentProfile, 'connectionId' | 'ownerApp' | 'table' | 'kind'>, view: SnapshotView): Promise<{ readings: Reading[]; people: ReadonlyMap<string, ReadonlySet<string>> }> {
     const readings = new Map<string, Reading>();
     const people = new Map<string, Set<string>>();
+    const declared = profile.ownerApp === null ? null : await declaredDocuments(deps.meta, profile.ownerApp, profile.connectionId);
     for (const key of await keysOf(profile.connectionId, profile.ownerApp)) {
       for (const resource of key.scope.byRef.values()) {
         if (resource.kind !== 'records' || resource.ofStaff === true || !resource.actions.has('read')) continue;
@@ -252,7 +270,11 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
         if ('person' in reading.end && reading.end.person !== null && !last.table.primaryKey.includes(reading.end.person)) {
           people.set(last.table.id, (people.get(last.table.id) ?? new Set()).add(reading.end.person));
         }
-        if (reading.rungs[0]!.table.id === profile.table) readings.set(reading.key, reading);
+        if (reading.rungs[0]!.table.id !== profile.table) continue;
+        readings.set(reading.key, reading);
+        const when = declared?.get(resource.ref)?.get(profile.kind) ?? null;
+        const inState = when === null ? null : readingOf(key.scope, resource, view, when);
+        if (inState !== null) readings.set(inState.key, inState);
       }
     }
     return { readings: [...readings.values()], people };
@@ -472,7 +494,7 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
       if (changes.some((change) => change.at <= since + READ_MS && watched.some((column) => stood([change], row, column).moved))) return false;
       // Was the row one this reading showed? Only where something it asks about has moved since.
       const filter = mandatoryAt(rung.where, rung.table, reading.timezone, new Date(since));
-      if (rung.where.relative.length > 0 || conditionsOf(rung.where).some((column) => stood(changes, row, column).moved)) {
+      if (reading.inState || rung.where.relative.length > 0 || conditionsOf(rung.where).some((column) => stood(changes, row, column).moved)) {
         const then = Object.fromEntries([...rung.table.columns.keys()].map((column) => [column, stood(changes, row, column).value]));
         if (filter !== null && !meets(filter, then, rung.table)) return false;
       }
@@ -485,6 +507,9 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
       row = above[0]!;
       changes = await changesOf(profile.connectionId, parent, row, since);
     }
+
+    // Which state the row was in, only a whole log can say: what the document prints of the person does not.
+    if (reading.inState && !known) return false;
 
     // Whose was it? Moved from one person to another since: not this one's.
     const end = reading.end;
@@ -549,24 +574,27 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: ConnectionM
 
   /**
    * THE QUESTION, for a row this resource shows this session now: was the
-   * document drawn while it showed the row to this same person?
+   * document drawn while it showed the row to this same person? And, with
+   * `when`, while the row stood so?
    */
-  async function drawnFor(input: { scope: CompiledScope; resource: CompiledResource; holder: unknown; profile: DocumentProfile; document: DocumentRow }): Promise<boolean> {
+  async function drawnFor(input: { scope: CompiledScope; resource: CompiledResource; holder: unknown; profile: DocumentProfile; document: DocumentRow; when?: RecordFilter | null | undefined }): Promise<boolean> {
     const { scope, resource, profile, document } = input;
     if (document.entity === null) return false;
     const view = await views.viewFor(profile.connectionId);
     const reading = view === null ? null : readingOf(scope, resource, view);
     if (reading === null) return false;
     const holders = document.claim?.holders;
-    const then = holders?.by[reading.key];
+    // Asked of how the row stood THEN; whose it is now is asked without it.
+    const drawn = (input.when ?? null) === null ? reading : readingOf(scope, resource, view!, input.when)!;
+    const then = holders?.by[drawn.key];
     if ('person' in reading.end) {
       const holder = reading.end.person === null ? ANYONE : text(input.holder);
       if (holder === '') return false;
       if (then !== undefined) return await isAmong(then, holders!.salt, holder, profile.connectionId, async (source) => await sayings(source, reading, document.entity!.pk, new Map(), new Date()));
-      return await drawnForThen(profile, document, reading, document.entity.pk, holder, new Map());
+      return await drawnForThen(profile, document, drawn, document.entity.pk, holder, new Map());
     }
     const { people } = await readingsOn(profile, view!);
-    if (then === undefined) return await drawnForThen(profile, document, reading, document.entity.pk, null, people);
+    if (then === undefined) return await drawnForThen(profile, document, drawn, document.entity.pk, null, people);
     const source = await sourceOf(profile.connectionId);
     if (source === null) return false;
     return (await sayings(source, reading, document.entity.pk, people, new Date())).some((said) => keeps(then, said, holders!.salt));

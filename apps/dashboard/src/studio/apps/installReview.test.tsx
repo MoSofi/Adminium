@@ -400,6 +400,19 @@ describe('routing by version', () => {
     expect(await screen.findByText('Clinic Desk is on 1.1.0 on every database.')).toBeTruthy();
   });
 
+  it('says which documents customers can open in fewer states from this version on', async () => {
+    uploadReply = { status: 200, body: { ...LOCAL, version: '1.1.0', route: 'update', installs: [copies[0]], databasesFree: 2 } };
+    plan = ownPlan({ version: '1.1.0', tables: [], pageClashes: [], documentsNarrowed: [{ kind: 'invoice', table: 'orders', name: 'Invoice' }, { kind: 'receipt', table: 'orders', name: 'Receipt' }] });
+    const user = userEvent.setup();
+    renderWizard();
+    await upload(user);
+    await user.click(await screen.findByRole('button', { name: 'Update every copy (fernhill)' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/one they could open before may be closed to them: Invoice, Receipt\. You still see every document\./)).toBeTruthy();
+    // Nothing to allow: Update is ready.
+    expect(within(dialog).getByRole('button', { name: 'Update' }).hasAttribute('disabled')).toBe(false);
+  });
+
   it('finishes an update that stopped part way with the same update', async () => {
     uploadReply = { status: 200, body: { ...LOCAL, version: '1.1.0', route: 'update', installs: [copies[0]], databasesFree: 2 } };
     plan = ownPlan({ version: '1.1.0', tables: [], pageClashes: [] });

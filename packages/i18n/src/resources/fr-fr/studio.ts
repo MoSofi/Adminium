@@ -1145,6 +1145,10 @@ export default {
       "reviewSubtitle": "Vérifiez ce qu’apporte cette version.",
       "onlyThis": "Seule {app} sur {database} change dans cette fenêtre. Ses paramètres, rôles et modèles d’e-mail y sont conservés.",
       "finish": "Terminer la mise à jour",
+      "documentsNarrowed": {
+        "title": "Certains documents ne s’ouvrent aux clients qu’à certains moments",
+        "body": "À partir de cette version, les clients ne peuvent ouvrir ces documents que lorsque l’application les propose, et un document qu’ils pouvaient ouvrir avant peut leur être fermé : {documents}. Vous voyez toujours tous les documents."
+      },
       "instanceRestore": {
         "title": "L’apparence du serveur revient en arrière",
         "body": "{count, plural, one {Cette version n’apporte plus l’apparence ni les langues du serveur. # valeur qu’elle a définie revient à ce qu’elle était : l’apparence, les textes et les e-mails système.} other {Cette version n’apporte plus l’apparence ni les langues du serveur. # valeurs qu’elle a définies reviennent à ce qu’elles étaient : l’apparence, les textes et les e-mails système.}}",

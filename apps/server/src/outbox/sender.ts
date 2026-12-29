@@ -153,6 +153,7 @@ import {
   STOP_LINK_VARIABLE,
   RECORDS_EXPIRING_KIND,
   storedReaderRowsSchema,
+  publicDocumentsOf,
   readerRowsOf,
   type AppManifest,
   type Outbox,
@@ -2693,7 +2694,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     }
     if (outcome.status === 'failed') return { error: `The ${wanted.kind} could not be drawn: ${outcome.error}` };
     // A document the app's customers may open is theirs in an email as it is on their page: never another person's, nor a draft's.
-    const theirs = (facts.manifest.publicAccess ?? []).some((entry) => entry.table === ref && entry.documents?.includes(wanted.kind) === true);
+    const theirs = (facts.manifest.publicAccess ?? []).some((entry) => entry.table === ref && publicDocumentsOf(entry).some((one) => one.kind === wanted.kind));
     if (theirs && withhold.reader !== null && pipeline.holders !== undefined && !(await pipeline.holders.mayBeSentTo(profile, outcome.document, withhold.reader))) {
       return { error: `The ${wanted.kind} is not this person's: its row belongs to somebody else now, or is not shown to customers yet` };
     }

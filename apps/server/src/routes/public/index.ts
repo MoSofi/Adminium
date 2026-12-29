@@ -7259,8 +7259,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           if (ok.session === null || !documentAccess.personal(found.resource, ok.session)) {
             return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
           }
-          const profile = await documentAccess.profileForRender(ok.key, found.resource, body);
-          if (profile === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+          const drawable = await documentAccess.profileForRender(ok.key, found.resource, body);
+          if (drawable === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+          const { profile, when } = drawable;
           // A document prints what its author mapped: one that prints a column this session's read masks waits for the code, as that read does.
           if (!(await documentAccess.clearFor(ok.key, found.resource, ok.session, profile))) {
             return fail(reply, 403, 'PUBLIC_CLAIM_LEVEL', 'Confirm the code we emailed you first.');
@@ -7288,8 +7289,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             canReadPii: false,
             dialect: found.dialect,
             mandatory:
+              // In another state than the app opens this kind in, the row has no such document: nothing is drawn or kept.
               combinePredicates(
-                found.predicate,
+                combinePredicates(found.predicate, when),
                 found.table.primaryKey.length === 1
                   ? { column: found.table.primaryKey[0]!, op: 'eq', value: recordId[found.table.primaryKey[0]!] }
                   : { and: found.table.primaryKey.map((c) => ({ column: c, op: 'eq' as const, value: recordId[c] })) },

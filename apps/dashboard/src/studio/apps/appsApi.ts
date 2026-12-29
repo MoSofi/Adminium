@@ -1071,6 +1071,8 @@ export interface AppInstallPlan {
   /** The tables an add-on moved with the app keeps from roles that reach them today, or opens to them, and the mark a yes to this list carries. Absent when none, and from an older server. */
   tablesClosed?: TableClosedRow[];
   tablesClosedMark?: string;
+  /** The documents this version opens to customers in fewer states of their row than the running one. Absent when none, and from an older server. */
+  documentsNarrowed?: { kind: string; table: string; name: string }[];
   /**
    * The add-on settings the app's roles would be given (`addOn:<key>:settings`),
    * shown before anyone agrees: those settings are shared by every app the

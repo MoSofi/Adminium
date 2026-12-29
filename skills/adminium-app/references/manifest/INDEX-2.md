@@ -44,13 +44,14 @@
 | `references/manifest/points-to-check.md` | Points to check | 3065 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
-| `references/manifest/public-access-2.md` | Public access (part 2) | 7331 |
+| `references/manifest/public-access-2.md` | Public access (part 2) | 7542 |
 | `references/manifest/public-access-3.md` | Public access (part 3) | 7590 |
 | `references/manifest/public-access-4.md` | Public access (part 4) | 7126 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
 | `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 6622 |
 | `references/manifest/public-access--a-person-s-own-rows-2.md` | Public access — A person's own rows (part 2) | 1576 |
+| `references/manifest/public-access--a-document-only-in-some-states.md` | Public access — A document only in some states | 1798 |
 | `references/manifest/public-access--rows-visible-with-their-parent.md` | Public access — Rows visible with their parent | 5980 |
 | `references/manifest/public-access--a-create-with-its-child-rows.md` | Public access — A create with its child rows | 5159 |
 | `references/manifest/public-access--dry-runs-price-checks-and-retries.md` | Public access — Dry runs, price checks and retries | 1764 |
@@ -80,6 +81,5 @@
 | `references/manifest/automations--a-notice-in-the-reader-s-language.md` | Automations — A notice in the reader's language | 1558 |
 | `references/manifest/automations--the-lead-of-the-person-on-the-row.md` | Automations — The lead of the person on the row | 1413 |
 | `references/manifest/automations--the-people-listed-on-the-row.md` | Automations — The people listed on the row | 1966 |
-| `references/manifest/automations--the-record-as-it-was.md` | Automations — The record as it was | 1279 |
 
 More: `references/manifest/INDEX-3.md`
