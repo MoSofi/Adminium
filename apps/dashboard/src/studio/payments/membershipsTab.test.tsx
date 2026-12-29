@@ -447,7 +447,7 @@ describe('MembershipsTab', () => {
       {
         'GET /api/v1/payments/memberships/members': {
           status: 200,
-          body: { data: { more: false, memberships: [memberOf({ needsLook: true, needsLookReason: 'discounted' }), memberOf({ id: 'ms_8', memberKey: 'mem_8', status: 'past_due', needsLook: true, needsLookReason: null })] } },
+          body: { data: { more: false, memberships: [memberOf({ needsLook: true, needsLookReason: 'discounted' }), memberOf({ id: 'ms_8', memberKey: 'mem_8', status: 'past_due', needsLook: true, needsLookReason: null }), memberOf({ id: 'ms_9', memberKey: 'mem_9', needsLook: true, needsLookReason: 'secondWaits' }), memberOf({ id: 'ms_10', memberKey: 'mem_10', needsLook: true, needsLookReason: 'secondKept' })] } },
         },
       },
     );
@@ -458,6 +458,9 @@ describe('MembershipsTab', () => {
     expect(first.textContent).toContain('A discount applies at the payment service.');
     expect(within(first).getByTestId('memberships-look-open-ms_7').getAttribute('href')).toBe('/p/members/r/mem_7');
     expect(within(list).getByTestId('memberships-look-row-ms_8').textContent).toContain('The last renewal failed.');
+    // A second subscription's money is called refunded only where it was.
+    expect(within(list).getByTestId('memberships-look-row-ms_9').textContent).toContain('What it took is not refunded yet');
+    expect(within(list).getByTestId('memberships-look-row-ms_10').textContent).toContain('did not refund all it took');
     const asked = calls.find((call) => call.url.startsWith('/api/v1/payments/memberships/members'))!;
     expect(new URL(asked.url, 'http://x').searchParams.toString()).toBe('settingsId=mset_1&needsLook=1');
     await user.click(screen.getByTestId('memberships-look-back'));

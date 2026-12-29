@@ -31579,6 +31579,14 @@
     "status": "mt",
     "srcHash": "72b21805be53"
   },
+  "payments.member.look.secondKept": {
+    "status": "mt",
+    "srcHash": "71c897b72b6e"
+  },
+  "payments.member.look.secondWaits": {
+    "status": "mt",
+    "srcHash": "cc27ad5a29b8"
+  },
   "payments.member.look.selfDeleted": {
     "status": "mt",
     "srcHash": "53da81bd57c1"
@@ -49283,6 +49291,10 @@
     "status": "mt",
     "srcHash": "28e5e1ccb746"
   },
+  "studio.payments.activity.why.checkedBefore": {
+    "status": "mt",
+    "srcHash": "337332a4dadd"
+  },
   "studio.payments.activity.why.notSent": {
     "status": "mt",
     "srcHash": "706fe5c02246"
@@ -49950,6 +49962,14 @@
   "studio.payments.memberships.look.second": {
     "status": "mt",
     "srcHash": "72b21805be53"
+  },
+  "studio.payments.memberships.look.secondKept": {
+    "status": "mt",
+    "srcHash": "71c897b72b6e"
+  },
+  "studio.payments.memberships.look.secondWaits": {
+    "status": "mt",
+    "srcHash": "cc27ad5a29b8"
   },
   "studio.payments.memberships.look.selfDeleted": {
     "status": "mt",

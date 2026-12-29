@@ -218,7 +218,9 @@ export function flagSentence(row: ActivityRow, services: readonly ServiceView[],
             ? t('studio:payments.activity.why.notTaken', '{service} did not say what it took.', { service })
             : reason === 'NOT_SENT'
               ? t('studio:payments.activity.why.notSent', 'The invoice was not sent yet.')
-              : t('studio:payments.activity.why.refused', 'Its table did not take the payment.');
+              : reason === 'CHECKED_BEFORE'
+                ? t('studio:payments.activity.why.checkedBefore', 'The answer came after somebody had marked it as checked. Look whether it was recorded by hand then. If it was, mark this as checked. If not, record it by hand first.')
+                : t('studio:payments.activity.why.refused', 'Its table did not take the payment.');
       return `${head} ${why}`;
     }
     case 'amount-differs': {

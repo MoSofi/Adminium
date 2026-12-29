@@ -438,7 +438,9 @@ export default {
       "other": "Quelque chose dans cette adhésion demande un examen.",
       "periodCount": "Cette formule comporte un nombre fixe de paiements, et le membre a changé de formule en cours de route. Adminium ne peut pas savoir combien ont été payés sur celle-ci et n’a pas mis fin à l’abonnement. Comptez-les, et résiliez-le une fois le dernier payé.",
       "price": "Le service de paiement facture un autre prix que celui que garde cette adhésion.",
-      "second": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement : il a été annulé et ce qu’il avait prélevé remboursé."
+      "second": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement : il a été annulé et ce qu’il avait prélevé remboursé.",
+      "secondWaits": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement et annulé. Ce qu’il avait prélevé n’est pas encore remboursé : le service de paiement ne le fait pas encore, ou un prélèvement est encore en cours. Adminium le redemande chaque jour.",
+      "secondKept": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement et annulé, mais le service de paiement n’a pas remboursé tout ce qu’il avait prélevé. Regardez là-bas ce qui a été rendu, et rendez le reste au membre."
     },
     "more": "Plus",
     "movePrice": {

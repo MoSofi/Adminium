@@ -5467,6 +5467,7 @@ export default {
         "alreadyPaidRecord": "Der Datensatz war bereits vollständig bezahlt.",
         "notTaken": "{service} hat nicht gesagt, welcher Betrag eingezogen wurde.",
         "notSent": "Die Rechnung war noch nicht versendet.",
+        "checkedBefore": "Die Antwort kam, nachdem jemand die Zahlung als geprüft markiert hatte. Sehen Sie nach, ob sie dabei von Hand erfasst wurde. Wenn ja, markieren Sie dies als geprüft. Wenn nicht, erfassen Sie sie zuerst von Hand.",
         "refused": "Ihre Tabelle hat die Zahlung nicht angenommen."
       },
       "story": {
@@ -5733,6 +5734,8 @@ export default {
         "pastDue": "Die letzte Verlängerung ist fehlgeschlagen.",
         "price": "Der Zahlungsdienst berechnet einen anderen Preis als den, den diese Mitgliedschaft behält.",
         "second": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden: Es wurde gekündigt und das Abgebuchte erstattet.",
+        "secondWaits": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden und gekündigt. Das Abgebuchte ist noch nicht erstattet: Der Zahlungsdienst erstattet es noch nicht, oder eine Lastschrift ist noch unterwegs. Adminium fragt jeden Tag erneut danach.",
+        "secondKept": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden und gekündigt, aber der Zahlungsdienst hat nicht alles Abgebuchte erstattet. Sehen Sie dort nach, was zurückging, und geben Sie dem Mitglied den Rest zurück.",
         "selfDeleted": "Die zahlende Person hat ihre Daten selbst gelöscht, und es wird weiter abgebucht. Kündigen Sie, und zahlen Sie zurück, was seitdem abgebucht wurde."
       },
       "lookBack": "Zurück zu Mitgliedschaften",

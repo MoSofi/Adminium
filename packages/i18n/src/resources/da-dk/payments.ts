@@ -438,7 +438,9 @@ export default {
       "other": "Noget ved dette medlemskab skal ses efter.",
       "periodCount": "Denne plan har et fast antal betalinger, og medlemmet har skiftet plan undervejs. Adminium kan ikke se, hvor mange der er betalt på denne plan, og har derfor ikke afsluttet medlemskabet. Tæl dem, og opsig det, når den sidste er betalt.",
       "price": "Betalingstjenesten opkræver en anden pris end den, dette medlemskab beholder.",
-      "second": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten: Det blev opsagt, og det trukne beløb refunderet."
+      "second": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten: Det blev opsagt, og det trukne beløb refunderet.",
+      "secondWaits": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten, og det blev opsagt. Det trukne beløb er ikke refunderet endnu: Betalingstjenesten gør det ikke endnu, eller en opkrævning er stadig på vej. Adminium beder om det igen hver dag.",
+      "secondKept": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten, og det blev opsagt, men betalingstjenesten refunderede ikke alt det trukne. Se efter dér, hvad der gik tilbage, og giv medlemmet resten."
     },
     "more": "Mere",
     "movePrice": {

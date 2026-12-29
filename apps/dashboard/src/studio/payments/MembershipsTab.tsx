@@ -100,6 +100,10 @@ function lookLine(member: MemberView): string {
       return t('studio:payments.memberships.look.noMoney', 'A period is marked paid at the payment service with no payment behind it.');
     case 'second':
       return t('studio:payments.memberships.look.second', 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.');
+    case 'secondWaits':
+      return t('studio:payments.memberships.look.secondWaits', 'A second subscription for this membership was found at the payment service and cancelled. What it took is not refunded yet: the payment service does not do it yet, or a debit is still on its way. Adminium asks for it again every day.');
+    case 'secondKept':
+      return t('studio:payments.memberships.look.secondKept', 'A second subscription for this membership was found at the payment service and cancelled, but the payment service did not refund all it took. Look there what went back, and give the member the rest.');
     case 'selfDeleted':
       return t('studio:payments.memberships.look.selfDeleted', 'The person who pays deleted their own details and is still charged. Cancel it, and give back what was charged since.');
     case 'mapping':

@@ -5467,6 +5467,7 @@ export default {
         "alreadyPaidRecord": "Záznam už byl zaplacen v plné výši.",
         "notTaken": "Služba {service} neuvedla, kolik strhla.",
         "notSent": "Faktura ještě nebyla odeslána.",
+        "checkedBefore": "Odpověď přišla až poté, co platbu někdo označil jako zkontrolovanou. Podívejte se, jestli ji přitom zaznamenal ručně. Pokud ano, označte to jako zkontrolované. Pokud ne, nejdřív ji zaznamenejte ručně.",
         "refused": "Jeho tabulka platbu nepřijala."
       },
       "story": {
@@ -5733,6 +5734,8 @@ export default {
         "pastDue": "Poslední obnovení se nepovedlo.",
         "price": "Platební služba účtuje jinou cenu, než jakou si toto členství drží.",
         "second": "U platební služby se našlo druhé předplatné tohoto členství: bylo zrušeno a strženou částku jsme vrátili.",
+        "secondWaits": "U platební služby se našlo druhé předplatné tohoto členství a bylo zrušeno. Stržená částka ještě není vrácena: platební služba ji zatím nevrací, nebo je inkaso ještě na cestě. Adminium o vrácení žádá znovu každý den.",
+        "secondKept": "U platební služby se našlo druhé předplatné tohoto členství a bylo zrušeno, ale platební služba nevrátila vše, co strhla. Podívejte se tam, co se vrátilo, a zbytek členovi vraťte.",
         "selfDeleted": "Platící osoba si sama smazala své údaje a platby se jí dál strhávají. Zrušte členství a vraťte, co bylo od té doby strženo."
       },
       "lookBack": "Zpět na členství",

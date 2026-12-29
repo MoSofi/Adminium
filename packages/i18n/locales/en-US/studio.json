@@ -5457,6 +5457,7 @@
         "alreadyPaidRecord": "The record was already paid in full.",
         "notTaken": "{service} did not say what it took.",
         "notSent": "The invoice was not sent yet.",
+        "checkedBefore": "The answer came after somebody had marked it as checked. Look whether it was recorded by hand then. If it was, mark this as checked. If not, record it by hand first.",
         "refused": "Its table did not take the payment."
       },
       "story": {
@@ -5723,6 +5724,8 @@
         "pastDue": "The last renewal failed.",
         "price": "The payment service charges another price than the one this membership keeps.",
         "second": "A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.",
+        "secondWaits": "A second subscription for this membership was found at the payment service and cancelled. What it took is not refunded yet: the payment service does not do it yet, or a debit is still on its way. Adminium asks for it again every day.",
+        "secondKept": "A second subscription for this membership was found at the payment service and cancelled, but the payment service did not refund all it took. Look there what went back, and give the member the rest.",
         "selfDeleted": "The person who pays deleted their own details and is still charged. Cancel it, and give back what was charged since."
       },
       "lookBack": "Back to Memberships",

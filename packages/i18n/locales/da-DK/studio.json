@@ -5457,6 +5457,7 @@
         "alreadyPaidRecord": "Posten var allerede betalt fuldt ud.",
         "notTaken": "{service} oplyste ikke, hvad der blev trukket.",
         "notSent": "Fakturaen var ikke sendt endnu.",
+        "checkedBefore": "Svaret kom, efter at nogen havde markeret betalingen som tjekket. Se efter, om den dengang blev registreret i hånden. Hvis ja, så markér dette som tjekket. Hvis ikke, så registrér den først i hånden.",
         "refused": "Dens tabel tog ikke imod betalingen."
       },
       "story": {
@@ -5723,6 +5724,8 @@
         "pastDue": "Den seneste fornyelse mislykkedes.",
         "price": "Betalingstjenesten opkræver en anden pris end den, dette medlemskab beholder.",
         "second": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten: Det blev opsagt, og det trukne beløb refunderet.",
+        "secondWaits": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten, og det blev opsagt. Det trukne beløb er ikke refunderet endnu: Betalingstjenesten gør det ikke endnu, eller en opkrævning er stadig på vej. Adminium beder om det igen hver dag.",
+        "secondKept": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten, og det blev opsagt, men betalingstjenesten refunderede ikke alt det trukne. Se efter dér, hvad der gik tilbage, og giv medlemmet resten.",
         "selfDeleted": "Den, der betaler, har selv slettet sine oplysninger og opkræves stadig. Opsig medlemskabet, og betal det tilbage, der er opkrævet siden."
       },
       "lookBack": "Tilbage til medlemskaber",

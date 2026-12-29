@@ -151,6 +151,13 @@ describe('ActivityTab', () => {
     expect(within(card).getAllByRole('button', { name: /^Refund/ })).toHaveLength(1);
   });
 
+  it('asks whether a payment is written down by hand already where its answer came after somebody had marked it as checked', async () => {
+    stub({ open: [{ ...NOT_RECORDED, flag: { code: 'paid-not-recorded', reason: 'CHECKED_BEFORE', message: 'x' } }], list: [] });
+    show();
+    const card = await screen.findByTestId('activity-needs-look');
+    await waitFor(() => expect(textOf(card)).toContain('The answer came after somebody had marked it as checked. Look whether it was recorded by hand then. If it was, mark this as checked. If not, record it by hand first.'));
+  });
+
   it('never says that nothing was taken where a card reader charge got no answer, and asks what was found', async () => {
     const flag = { code: 'reader-unanswered' as const, reason: 'READER_NO_ANSWER', message: 'x' };
     const left = row({ id: 'pat_68', state: 'failed', group: 'failed', flag, refund: null });
