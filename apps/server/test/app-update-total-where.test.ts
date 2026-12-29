@@ -19,7 +19,7 @@ const id = { ref: 'id', type: 'int', role: 'pk' };
 const money = (ref: string, rules?: Record<string, unknown>) => ({ ref, type: 'money', nullable: true, ...(rules === undefined ? {} : { rules }) });
 const total = (ref: string, column: string, eq: unknown) => money(ref, { rollup: { from: 'lines', via: 'deal_id', sum: 'price', where: { column, eq } } });
 
-function shop(version: string, deals: unknown[] = [], lines: unknown[] = []): Record<string, unknown> {
+function shop(version: string, deals: unknown[] = [], lines: unknown[] = [], more: unknown[] = []): Record<string, unknown> {
   return {
     kind: 'app',
     manifestVersion: 1,
@@ -37,6 +37,7 @@ function shop(version: string, deals: unknown[] = [], lines: unknown[] = []): Re
       tables: [
         { ref: 'deals', columns: [id, { ref: 'name', type: 'text', maxLength: 80 }, ...deals] },
         { ref: 'lines', columns: [id, { ref: 'deal_id', type: 'fk', references: 'deals' }, { ref: 'qty', type: 'int', default: 1 }, money('price'), ...lines] },
+        ...more,
       ],
     },
     pages: [{ ref: 'shop-deals', template: 'page-crud', title: { key: 't.deals', fallback: 'Deals' }, nav: { group: 'sales', icon: 'list', order: 1 }, bindings: { rows: 'deals' } }],
@@ -138,6 +139,29 @@ for (const [dialect, reachable] of LEGS) {
       // From then on a line without a weight is refused, by the column a person can fill in.
       const refused = await s.change('owner', 'lines', 3, { weight: null });
       expect([refused.statusCode, (refused.json() as { error: { details: { fields: unknown } } }).error.details.fields]).toEqual([422, { weight: { code: 'required' } }]);
+    }, 180_000);
+
+    it('goes by a column copied through a link that may be empty: a new line without the link is refused by its name, and stands in no wrong total', async () => {
+      const kinds = [{ ref: 'kinds', columns: [id, { ref: 'name', type: 'text', maxLength: 80 }, { ref: 'level', type: 'int', nullable: true }] }];
+      const wants = [total('large', 'size', 2), total('paid', 'gift', false), total('given', 'gift', true), total('of_five', 'heavy', 5)];
+      const lines = [SIZE, GIFT, WEIGHT, HEAVY, { ref: 'kind_id', type: 'fk', references: 'kinds', nullable: true }];
+      expect((await update(shop('0.1.6', wants, lines, kinds))).statusCode).toBe(200);
+      await s.rows(`INSERT INTO shop_kinds (id, name, level) VALUES (1, 'One', 1), (2, 'None', NULL)`);
+      await s.rows('UPDATE shop_lines SET kind_id = 1');
+      const LEVEL = { ref: 'level', type: 'int', rules: { copy: { via: 'kind_id', from: 'level' } } };
+      const updated = await update(shop('0.1.7', [...wants, total('first', 'level', 1)], [...lines, LEVEL], kinds));
+      expect(updated.statusCode, updated.body).toBe(200);
+      const first = async () => (await deals('first')).map((row) => row[1]);
+      const before = await first();
+      const issue = (reply: { statusCode: number; json: () => unknown }) => [reply.statusCode, (reply.json() as { error: { details?: { fields?: unknown } } }).error.details?.fields];
+      const line = { deal_id: 2, qty: 1, weight: 1, price: '20' };
+      expect(issue(await s.make('owner', 'lines', line))).toEqual([422, { kind_id: { code: 'required' } }]);
+      expect(issue(await s.make('owner', 'lines', { ...line, kind_id: null }))).toEqual([422, { kind_id: { code: 'required' } }]);
+      expect(issue(await s.make('owner', 'lines', { ...line, kind_id: 2 }))).toEqual([422, { level: { code: 'required' } }]);
+      expect(await first()).toEqual(before);
+      expect(said(await s.make('owner', 'lines', { ...line, kind_id: 1 }))).toBe('ok');
+      expect(await first()).toEqual([before[0], before[1]! + 20]);
+      expect(Number((await s.rows('SELECT COUNT(*) AS n FROM shop_lines WHERE level IS NULL'))[0]!['n'])).toBe(0);
     }, 180_000);
   });
 }

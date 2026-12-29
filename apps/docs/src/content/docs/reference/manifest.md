@@ -240,7 +240,7 @@ check refuses the update with `TOTAL_ON_EMPTY`, before anything is changed.
 
 Such a column is never empty from then on, as on a table made with it: a save that would leave it
 empty is refused `422` with `required`, on the column itself or, where Adminium works it out, on the
-empty columns it is worked out from. If a row already there leaves Adminium nothing to work out, the
+empty columns it is worked out from (for a `copy`, the link it is read through). If a row already there leaves Adminium nothing to work out, the
 update stops at `derived-columns` and says which column. A copy that follows (`follow`) a column that
 may be empty, and a formula over a total, do not count as worked out here.
 
@@ -584,10 +584,10 @@ the reader's language, or another of the same first part (`de-AT` reads `de-DE`)
 
 It is judged on a new row, and on a change where the value changes. A value the row holds already is
 no change when it is sent back, as the record form sends every field, so a row stored before the rule
-can still be edited. `min` and `max` are judged whenever the value is sent. A form, the data address,
-an import and a public entry are refused alike: `422` with `refused-range` and `words`, or
-`PUBLIC_WRITE_REFUSED` with `params.reason` and `params.words` for a guest. Only a number column takes
-it, and its fixed `default` may not lie in the range. Needs Adminium 0.4.25.
+can still be edited. `min` and `max` are judged whenever the value is sent. A form, the data address
+and a public entry are refused alike: `422` with `refused-range` and `words`, or
+`PUBLIC_WRITE_REFUSED` with `params.reason` and `params.words` for a guest. An import leaves the row
+out, and its preview and report name the column and `refused-range`. Only a number column takes it, and its fixed `default` may not lie in the range. Needs Adminium 0.4.25.
 
 #### Links to some rows
 

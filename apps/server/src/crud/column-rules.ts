@@ -211,6 +211,8 @@ export interface ColumnCheck {
   validation?: ColumnValidation;
   /** A total goes by this column (`rollup.where`, `capUnless`) and the database would keep it empty: a row with none would drop out of the total unseen. */
   neverEmpty?: true;
+  /** With `neverEmpty`: a copy through a link, and nothing else fills it. A new row with an empty link is sent no value at all, and is refused too. */
+  emptyWithLink?: true;
   /** Days of the week a price by the night reads (`fri,sat`): each word a day's three letters. */
   weekdays?: true;
   /** A time of day a moment reads from the row (`time: {column}`): `HH:MM`, or no moment at all. */
@@ -1109,9 +1111,10 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   for (const name of goneBy) {
     const column = columns.find((candidate) => candidate.name === name);
     if (column === undefined || !column.nullable) continue;
+    const never = { neverEmpty: true as const, ...((column.default ?? null) === null && copies.some((copy) => copy.column === name) ? { emptyWithLink: true as const } : {}) };
     const found = checks.find((check) => check.column === name);
-    if (found !== undefined) found.neverEmpty = true;
-    else checks.push({ column: name, logicalType: column.logicalType, neverEmpty: true });
+    if (found !== undefined) Object.assign(found, never);
+    else checks.push({ column: name, logicalType: column.logicalType, ...never });
   }
   // This table's own totals and balances: settled when one of its rows is
   // created or its `of`/`minus` changes, and written by nothing else.
@@ -1982,7 +1985,8 @@ export function requiredBy(check: Pick<ColumnCheck, 'requiredWhen' | 'requiredWh
  * Only SUPPLIED keys are judged, on a create as much as on an update: what an
  * absent key means is the database's business (a default, a trigger, a NOT
  * NULL refusal), and pre-judging it is the preflight this module refuses to
- * have. The one exception is an admin's own "required" rule, which is asked
+ * have. One exception is a copy a total goes by (`emptyWithLink`). The other
+ * is an admin's own "required" rule, which is asked
  * of the row as the write leaves it — `stored` is the row as it is, on an
  * update; on a create, a `requiredWhen`'s other column the write leaves out
  * is read as its database default.
@@ -2036,11 +2040,12 @@ export function checkRow(
         if (blank(row[check.column]) && requiredBy(check, row[when.column])) add(check.column, { code: 'required' });
       }
     }
-    if (check.neverEmpty === true && supplied && blank(values[check.column])) {
-      // One Adminium works out is mended in what it is worked out from: the empty ones are named.
+    if (check.neverEmpty === true && (supplied || (action === 'create' && check.emptyWithLink === true)) && blank(values[check.column])) {
+      // One Adminium works out is mended in what it is worked out from: the empty ones are named, and for a copy the link it is read through.
+      const row: Row = { ...(ctx.stored ?? {}), ...values };
       const formula = rules.formulas?.find((one) => one.column === check.column);
-      const inputs = formula === undefined ? [check.column] : inputsOf(rules.formulas ?? [], formula).filter((column) => blank(({ ...(ctx.stored ?? {}), ...values } as Row)[column]));
-      for (const column of inputs.length > 0 ? inputs : [check.column]) add(column, { code: 'required' });
+      const inputs = formula === undefined ? [check.column] : inputsOf(rules.formulas ?? [], formula).filter((column) => blank(row[column]));
+      for (const column of inputs.length > 0 ? inputs : [check.column]) add(rules.copies?.find((copy) => copy.column === column && blank(row[copy.via]))?.via ?? column, { code: 'required' });
     }
     if (!supplied) continue;
     // A row SQLite kept with such a value from before can still be changed in its other fields: sent back as it is, to the

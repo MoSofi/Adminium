@@ -46,7 +46,7 @@ check refuses the update with `TOTAL_ON_EMPTY`, before anything is changed.
 
 Such a column is never empty from then on, as on a table made with it: a save that would leave it
 empty is refused `422` with `required`, on the column itself or, where Adminium works it out, on the
-empty columns it is worked out from. If a row already there leaves Adminium nothing to work out, the
+empty columns it is worked out from (for a `copy`, the link it is read through). If a row already there leaves Adminium nothing to work out, the
 update stops at `derived-columns` and says which column. A copy that follows (`follow`) a column that
 may be empty, and a formula over a total, do not count as worked out here.
 
