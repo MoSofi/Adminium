@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createWriteService, type RecordWriteService, type WriteContext } from '../src/crud/write-service.js';
 import { writeStores } from '../src/crud/write-stores.js';
-import { askAppRefund } from '../src/payments/app-refunds.js';
+import { askAppRefund, pickUpAppRefunds } from '../src/payments/app-refunds.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { pickUpRefunds, refundEvent, type RefundDeps } from '../src/payments/refunds.js';
 import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
@@ -204,5 +204,38 @@ describe.each(CASES)('refunds of one payment at once — %s, %s', (dialect, kind
       expect(first.kept).toEqual([said]);
       expect((await h.rows(`select refund_state from ${h.real('order_refunds')} where id = ${String(order)}`))[0]!['refund_state']).toBe(said);
     }
+  });
+
+  it.skipIf(!available || kind !== 'rows')('a row left at "asked" or "pending" by an older version is stamped as its refund stands, once', async () => {
+    const left: { order: number; ref: string; said: string }[] = [];
+    for (const [stuck, after, said] of [['pending', 'succeeded', 'done'], ['asked', 'succeeded', 'done'], ['pending', 'failed', 'not-sent'], ['pending', 'pending', 'pending']] as const) {
+      const { order, attempt } = await paid();
+      answer = 'pending';
+      await w.create('order_refunds', { id: order, payment_id: order, amount: '50.00', method: 'online' }, engine);
+      const row = { connectionId: h.connectionId, table: w.targetOf('order_refunds').table.id, rowKey: String(order) };
+      await askAppRefund(deps, row);
+      const ref = (await refundsRepo(h.meta).forAttempt(attempt.id))[0]!.providerRefundId!;
+      at[ref]!.status = after;
+      await heard(attempt, '50.00', {}, ref).done;
+      await askAppRefund(deps, row);
+      await h.rows(`update ${h.real('order_refunds')} set refund_state = '${stuck}' where id = ${String(order)}`);
+      left.push({ order, ref, said });
+    }
+    // One a person typed: no refund of Adminium's stands behind it.
+    const { order: typed } = await paid();
+    await w.create('order_refunds', { id: typed, payment_id: typed, amount: '50.00', method: 'cash', refund_state: 'pending' }, engine);
+    const sent = Object.keys(at).length;
+    const sweep = async (): Promise<string[]> => {
+      const asked: { payload: { rowKey: string } }[] = [];
+      // Two at a time: the rows that still are on their way keep none of the others from their turn.
+      await pickUpAppRefunds({ ...deps, enqueue: async (input) => void asked.push(input as never) }, 2);
+      for (const one of asked) await askAppRefund(deps, one.payload as never);
+      return asked.map((one) => one.payload.rowKey).sort();
+    };
+    expect(await sweep()).toEqual(left.slice(0, 3).map((one) => String(one.order)).sort());
+    for (const { order, ref, said } of left) expect((await h.rows(`select refund_state, provider_ref from ${h.real('order_refunds')} where id = ${String(order)}`))[0]).toEqual({ refund_state: said, provider_ref: ref });
+    expect((await h.rows(`select refund_state from ${h.real('order_refunds')} where id = ${String(typed)}`))[0]!['refund_state']).toBe('pending');
+    // Once, and no money was sent for it.
+    expect([await sweep(), Object.keys(at).length]).toEqual([[], sent]);
   });
 });

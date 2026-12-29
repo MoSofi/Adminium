@@ -27,7 +27,9 @@
  *
  * Every row is reached by a job (`payments.app-refund`), queued when the row
  * is written and by a sweep every five minutes for a row nothing queued (a
- * write that crashed between its commit and its queue).
+ * write that crashed between its commit and its queue), and for one that still
+ * says `asked` or `pending` while its refund has moved on (a stamp that was
+ * lost, or written over by an older one).
  */
 import { currencyScale } from '@adminium/manifest';
 import { appRefundKeyOf, payableProfilesRepo, paymentAttemptsRepo, refundsRepo, type AppRefundRow, type MetaDb, type PayableMapping, type RefundRow, type RefundRowsMapping } from '@adminium/meta';
@@ -267,7 +269,8 @@ export function createAppRefundWatch(deps: { meta: MetaDb; enqueue: NonNullable<
 
 /**
  * The sweep: refund rows that send money back and carry no stamp yet (the
- * write committed, and its queue never ran). How many it queued.
+ * write committed, and its queue never ran), and those left behind by their
+ * refund (`leftBehind`). How many it queued.
  */
 export async function pickUpAppRefunds(deps: RefundDeps, limit = 100): Promise<number> {
   let queued = 0;
@@ -290,8 +293,43 @@ export async function pickUpAppRefunds(deps: RefundDeps, limit = 100): Promise<n
       await enqueueAppRefund(deps, { connectionId, table: found.table.id, rowKey: rowKeyOf(found.table, one) });
       queued += 1;
     }
+    queued += await leftBehind(deps, { connectionId, rows, found, size: limit });
   }
   return queued;
+}
+
+/**
+ * Rows that still say their refund is asked for or on its way, and it is done,
+ * failed, or further on by now: each is stamped with where it stands. Nothing
+ * is asked of the payment service for it, and a row no refund was made for is
+ * left alone. A refund rests there for days at most, so all of them are read.
+ */
+async function leftBehind(deps: RefundDeps, place: { connectionId: string; rows: RefundRowsMapping; found: NonNullable<Awaited<ReturnType<RefundDeps['sources']['table']>>>; size: number }): Promise<number> {
+  const { connectionId, rows, found, size } = place;
+  const refunds = refundsRepo(deps.meta);
+  const [key] = found.table.primaryKey;
+  if (key === undefined || found.table.primaryKey.length !== 1) return 0;
+  let queued = 0;
+  let after: unknown;
+  for (;;) {
+    const page = (await found.target.db
+      .selectFrom(found.table.id as never)
+      .selectAll()
+      .where(sql.ref(rows.state), 'in', ['asked', 'pending'])
+      .$if(after !== undefined, (query) => query.where(sql.ref(key), '>', after))
+      .orderBy(sql.ref(key))
+      .limit(size)
+      .execute()) as Record<string, unknown>[];
+    for (const one of page) {
+      const row: AppRefundRow = { connectionId, table: found.table.id, rowKey: rowKeyOf(found.table, one) };
+      const refund = await refunds.forAppRow(row);
+      if (refund === null || stampOf(refund) === one[rows.state]) continue;
+      await enqueueAppRefund(deps, row, refund.state);
+      queued += 1;
+    }
+    if (page.length < size) return queued;
+    after = page.at(-1)![key];
+  }
 }
 
 const appRefundPayload = z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(255), rowKey: z.string().min(1).max(512) }).strict();
