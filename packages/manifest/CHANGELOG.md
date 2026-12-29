@@ -1,5 +1,25 @@
 # @adminium/manifest
 
+## 0.4.25
+
+### Patch Changes
+
+- ae9e83e: Accounting: an order can have more than one tax rate. An app names the net, tax and rate of each (`books.takings[].parts`, the same kind once for each rate), and what a refund gave back of each (`parts[].back`). Each rate is a line of its own in the day, so food and drink on one ticket no longer keep a whole day out of the books. Nothing changes for an app with one rate on an order.
+- bd0420a: Accounting: an invoice with a tax rate of 0 % by law, such as Germany's for small solar systems (`solar-zero-rate`), is booked as a sale at 0 % and no longer as an exempt one, so it reaches the account and the tax code of that rate. It can be said for the whole invoice or for one of its lines. What went to the books before stays as it is.
+- 86818eb: An action of an add-on's ledger can take a row that may be left empty (`rowRef?`): material taken for a job, or for none. And an add-on that keeps stock can say that something is blocked, as a reason to refuse a save and as a note; the dashboard says it in the reader's language.
+- a83ed4c: An action of an add-on's ledger can read up to ten times instead of six, and four reads in a chain instead of three. The rows a call may read (3,000), the rows it may write and the time its code may take are as before.
+- 25f9b2d: Payments: a refund that really happened is always written on the payment it belongs to. Until now an app's own rule could refuse it for good, for example a limit on how much may go back, or a till that lets nobody change a payment once its ticket is closed: the refund was then shown as "not written yet" and tried again without end. Such refunds are now written by themselves after the update. The same goes for a refund that fails after it was done: the payment counts as paid again, even if its invoice was voided meanwhile or the client paid another way. Two refunds of one payment that are done in the same moment are both counted, and a refund row of an app never goes back from "done" to "pending". Where more went back than the app allows, because money was already given back by hand, the refund is shown under Payments for a person to look at. Adminium now also asks the app's limit before it sends a refund: where nothing is left, nothing is sent, and it says how much was paid, how much went back already and how much still can. An automatic refund that is kept back this way becomes a refund owed, with the same figures. People and apps stay bound by the same rules as before. The message "That is more than the balance." is now shown in the reader's language, with what is left. The check of an app's manifest advises against mapping `refunded` for a payable whose refunds are rows of the app's own: a new app maps `refundedElsewhere`, which does not count them twice, and one already in use keeps `refunded` and never adds the rows Adminium sent to it.
+  
+  If a refund failed after it was done, and the invoice had been voided or the client had paid again meanwhile, the payment went on saying "refunded". Payments that already stand wrongly are put right by themselves after the update. We found this in Client Portal, Clinic Desk, Hotel Reservations, Online Shop, Online Ordering and Bookings.
+  
+  **Check after the update:** if you typed in a payment by hand to make up for such a wrong figure, void it, or the money counts twice. Open Payments, look for failed refunds, and check the invoice, appointment, order or stay each one belongs to.
+  
+  Known limit: in an app that keeps its own list of refunds, a refund may go on saying "pending" there although it is done. This could happen when two things arrived in the same moment, and no longer does; rows that already say so are not changed by this update. Payments shows how the refund really stands.
+- 5c10243: An app can refuse a range of numbers in a column and say why in its own words, in every language it speaks (`validation.not`): a tax rate kept in hundredths of a percent refuses 1 to 99. A value a row already holds is not judged again, only a new or a changed one.
+- aea4050: An app update can bring a total that goes by a column the same update adds (`where`, `capUnless`), when that column has a fixed default or Adminium works it out. Before, the update stopped at the step "pages" although the check had said nothing. Where rows already there would have no value in the column, the check now refuses the update and names the total and the column, before anything is changed. A save can no longer leave such a column empty, so no row drops out of the total unseen.
+- Updated dependencies [86818eb]
+  - @adminium/add-on-contracts@0.4.25
+
 ## 0.4.24
 
 ### Patch Changes

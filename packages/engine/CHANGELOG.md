@@ -1,5 +1,14 @@
 # @adminium/engine
 
+## 0.4.25
+
+### Patch Changes
+
+- 56bc53f: A column marked hidden, by its app or in the schema settings, stays off the lists Adminium makes, off lists of related rows, off a record's own page and off forms that were not designed. A page that names the column still shows it, and a form asks for it where a new row needs it. Pages that exist already change with the app's next update.
+- Updated dependencies [56bc53f]
+- Updated dependencies [5c10243]
+  - @adminium/widgets@0.4.25
+
 ## 0.4.24
 
 ### Patch Changes

@@ -1,5 +1,52 @@
 # @adminium/server
 
+## 0.4.25
+
+### Patch Changes
+
+- ab31e51: An add-on's page can say what an app is called: the kit names the installed app behind each table that hands rows to the add-on, to people who can open something of the add-on.
+- dd26cc0: Accounting: nothing of a day that did not add up and was left out goes to the books by itself any more, whatever the switch for corrections says. If its figures change later, for example because an app comes to say several tax rates on an order, the change stands in an entry of its own that says what the day came to before and comes to now, and goes only once somebody says yes; whoever looks after the books is told of it once. A change that only moves the same sum to other tax rates is no longer corrected by itself either, for a day that was left out or an order that was entered by hand. A day left out for another reason goes on as before.
+- ae9e83e: Accounting: an order can have more than one tax rate. An app names the net, tax and rate of each (`books.takings[].parts`, the same kind once for each rate), and what a refund gave back of each (`parts[].back`). Each rate is a line of its own in the day, so food and drink on one ticket no longer keep a whole day out of the books. Nothing changes for an app with one rate on an order.
+- bd0420a: Accounting: an invoice with a tax rate of 0 % by law, such as Germany's for small solar systems (`solar-zero-rate`), is booked as a sale at 0 % and no longer as an exempt one, so it reaches the account and the tax code of that rate. It can be said for the whole invoice or for one of its lines. What went to the books before stays as it is.
+- bfca852: A customer's page, a row's own link and an app's emails hand out a document only to the person it was drawn for. A document drawn while its row was a draft, or while the row belonged to somebody else, could be opened by whoever the row belongs to now. Such a document no longer appears in the customer's list and no longer opens; asked for again, the document is drawn anew under the same number. A guest whose mistyped address the office corrected gets a fresh one the same way: they open their link and ask for the document. The office still sees every document. Documents drawn before this release open to the person the log of changes, or the document itself, shows they were for, and to no customer where neither can say. That can be an older receipt once many rows of its table were changed at once, since the log names none of them: the customer asks for it, and has it again under the same number.
+- 56bc53f: A column marked hidden, by its app or in the schema settings, stays off the lists Adminium makes, off lists of related rows, off a record's own page and off forms that were not designed. A page that names the column still shows it, and a form asks for it where a new row needs it. Pages that exist already change with the app's next update.
+- 8b20b9e: A page kept for use without a signal leaves nothing behind when somebody signs out while the browser is still fetching its files. The list of the page's files, and an empty store beside it, could stay on the phone until the next sign-in. They named the page and its program files: no records and no person.
+- 86818eb: An action of an add-on's ledger can take a row that may be left empty (`rowRef?`): material taken for a job, or for none. And an add-on that keeps stock can say that something is blocked, as a reason to refuse a save and as a note; the dashboard says it in the reader's language.
+- a83ed4c: An action of an add-on's ledger can read up to ten times instead of six, and four reads in a chain instead of three. The rows a call may read (3,000), the rows it may write and the time its code may take are as before.
+- 77d227a: Refunds: where an add-on decides an order's price, a refund that could not be sent online no longer counts as given back. The same things can then be given back another way, in cash for example, where this was refused before.
+- 25f9b2d: Payments: a refund that really happened is always written on the payment it belongs to. Until now an app's own rule could refuse it for good, for example a limit on how much may go back, or a till that lets nobody change a payment once its ticket is closed: the refund was then shown as "not written yet" and tried again without end. Such refunds are now written by themselves after the update. The same goes for a refund that fails after it was done: the payment counts as paid again, even if its invoice was voided meanwhile or the client paid another way. Two refunds of one payment that are done in the same moment are both counted, and a refund row of an app never goes back from "done" to "pending". Where more went back than the app allows, because money was already given back by hand, the refund is shown under Payments for a person to look at. Adminium now also asks the app's limit before it sends a refund: where nothing is left, nothing is sent, and it says how much was paid, how much went back already and how much still can. An automatic refund that is kept back this way becomes a refund owed, with the same figures. People and apps stay bound by the same rules as before. The message "That is more than the balance." is now shown in the reader's language, with what is left. The check of an app's manifest advises against mapping `refunded` for a payable whose refunds are rows of the app's own: a new app maps `refundedElsewhere`, which does not count them twice, and one already in use keeps `refunded` and never adds the rows Adminium sent to it.
+  
+  If a refund failed after it was done, and the invoice had been voided or the client had paid again meanwhile, the payment went on saying "refunded". Payments that already stand wrongly are put right by themselves after the update. We found this in Client Portal, Clinic Desk, Hotel Reservations, Online Shop, Online Ordering and Bookings.
+  
+  **Check after the update:** if you typed in a payment by hand to make up for such a wrong figure, void it, or the money counts twice. Open Payments, look for failed refunds, and check the invoice, appointment, order or stay each one belongs to.
+  
+  Known limit: in an app that keeps its own list of refunds, a refund may go on saying "pending" there although it is done. This could happen when two things arrived in the same moment, and no longer does; rows that already say so are not changed by this update. Payments shows how the refund really stands.
+- 5c10243: An app can refuse a range of numbers in a column and say why in its own words, in every language it speaks (`validation.not`): a tax rate kept in hundredths of a percent refuses 1 to 99. A value a row already holds is not judged again, only a new or a changed one.
+- aea4050: An app update can bring a total that goes by a column the same update adds (`where`, `capUnless`), when that column has a fixed default or Adminium works it out. Before, the update stopped at the step "pages" although the check had said nothing. Where rows already there would have no value in the column, the check now refuses the update and names the total and the column, before anything is changed. A save can no longer leave such a column empty, so no row drops out of the total unseen.
+- Updated dependencies [dd26cc0]
+- Updated dependencies [ae9e83e]
+- Updated dependencies [bd0420a]
+- Updated dependencies [bfca852]
+- Updated dependencies [56bc53f]
+- Updated dependencies [86818eb]
+- Updated dependencies [a83ed4c]
+- Updated dependencies [25f9b2d]
+- Updated dependencies [5c10243]
+- Updated dependencies [aea4050]
+  - @adminium/meta@0.4.25
+  - @adminium/i18n@0.4.25
+  - @adminium/manifest@0.4.25
+  - @adminium/engine@0.4.25
+  - @adminium/add-on-contracts@0.4.25
+  - @adminium/legal-kit@0.4.25
+  - @adminium/adapter-mysql@0.4.25
+  - @adminium/adapter-postgres@0.4.25
+  - @adminium/adapter-sqlite@0.4.25
+  - @adminium/llm@0.4.25
+  - @adminium/schema-import@0.4.25
+  - @adminium/site@0.4.25
+  - @adminium/skin-kit@0.4.25
+
 ## 0.4.24
 
 ### Patch Changes

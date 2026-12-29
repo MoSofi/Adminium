@@ -1,5 +1,12 @@
 # @adminium/adapter-postgres
 
+## 0.4.25
+
+### Patch Changes
+
+- Updated dependencies [56bc53f]
+  - @adminium/engine@0.4.25
+
 ## 0.4.24
 
 ### Patch Changes

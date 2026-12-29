@@ -1,5 +1,19 @@
 # @adminium/widgets
 
+## 0.4.25
+
+### Patch Changes
+
+- 56bc53f: A column marked hidden, by its app or in the schema settings, stays off the lists Adminium makes, off lists of related rows, off a record's own page and off forms that were not designed. A page that names the column still shows it, and a form asks for it where a new row needs it. Pages that exist already change with the app's next update.
+- 5c10243: An app can refuse a range of numbers in a column and say why in its own words, in every language it speaks (`validation.not`): a tax rate kept in hundredths of a percent refuses 1 to 99. A value a row already holds is not judged again, only a new or a changed one.
+- Updated dependencies [dd26cc0]
+- Updated dependencies [86818eb]
+- Updated dependencies [25f9b2d]
+  - @adminium/i18n@0.4.25
+  - @adminium/charts@0.4.25
+  - @adminium/tokens@0.4.25
+  - @adminium/ui@0.4.25
+
 ## 0.4.24
 
 ### Patch Changes

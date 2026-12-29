@@ -1,5 +1,35 @@
 # @adminium/dashboard
 
+## 0.4.25
+
+### Patch Changes
+
+- 56bc53f: A column marked hidden, by its app or in the schema settings, stays off the lists Adminium makes, off lists of related rows, off a record's own page and off forms that were not designed. A page that names the column still shows it, and a form asks for it where a new row needs it. Pages that exist already change with the app's next update.
+- 6441b7f: Add-on pages: a number field with a unit beside it is named by its label again. A click on the label reaches the field, and a screen reader hears its name, its hint and its error. Before, all of these stood on the box around the field.
+- 25f9b2d: Payments: a refund that really happened is always written on the payment it belongs to. Until now an app's own rule could refuse it for good, for example a limit on how much may go back, or a till that lets nobody change a payment once its ticket is closed: the refund was then shown as "not written yet" and tried again without end. Such refunds are now written by themselves after the update. The same goes for a refund that fails after it was done: the payment counts as paid again, even if its invoice was voided meanwhile or the client paid another way. Two refunds of one payment that are done in the same moment are both counted, and a refund row of an app never goes back from "done" to "pending". Where more went back than the app allows, because money was already given back by hand, the refund is shown under Payments for a person to look at. Adminium now also asks the app's limit before it sends a refund: where nothing is left, nothing is sent, and it says how much was paid, how much went back already and how much still can. An automatic refund that is kept back this way becomes a refund owed, with the same figures. People and apps stay bound by the same rules as before. The message "That is more than the balance." is now shown in the reader's language, with what is left. The check of an app's manifest advises against mapping `refunded` for a payable whose refunds are rows of the app's own: a new app maps `refundedElsewhere`, which does not count them twice, and one already in use keeps `refunded` and never adds the rows Adminium sent to it.
+  
+  If a refund failed after it was done, and the invoice had been voided or the client had paid again meanwhile, the payment went on saying "refunded". Payments that already stand wrongly are put right by themselves after the update. We found this in Client Portal, Clinic Desk, Hotel Reservations, Online Shop, Online Ordering and Bookings.
+  
+  **Check after the update:** if you typed in a payment by hand to make up for such a wrong figure, void it, or the money counts twice. Open Payments, look for failed refunds, and check the invoice, appointment, order or stay each one belongs to.
+  
+  Known limit: in an app that keeps its own list of refunds, a refund may go on saying "pending" there although it is done. This could happen when two things arrived in the same moment, and no longer does; rows that already say so are not changed by this update. Payments shows how the refund really stands.
+- 5c10243: An app can refuse a range of numbers in a column and say why in its own words, in every language it speaks (`validation.not`): a tax rate kept in hundredths of a percent refuses 1 to 99. A value a row already holds is not judged again, only a new or a changed one.
+- Updated dependencies [dd26cc0]
+- Updated dependencies [56bc53f]
+- Updated dependencies [86818eb]
+- Updated dependencies [25f9b2d]
+- Updated dependencies [5c10243]
+  - @adminium/i18n@0.4.25
+  - @adminium/engine@0.4.25
+  - @adminium/widgets@0.4.25
+  - @adminium/add-on-contracts@0.4.25
+  - @adminium/charts@0.4.25
+  - @adminium/legal-kit@0.4.25
+  - @adminium/app-kit@0.4.25
+  - @adminium/site@0.4.25
+  - @adminium/tokens@0.4.25
+  - @adminium/ui@0.4.25
+
 ## 0.4.24
 
 ### Patch Changes
