@@ -136,7 +136,9 @@ export async function travel(dialect: Dialect, manifest: Doc, options: Parameter
     if (value === null || value === undefined) return 'NULL';
     if (typeof value === 'number') return String(value);
     if (typeof value === 'boolean') return dialect === 'postgres' ? String(value) : value ? '1' : '0';
-    const text = (typeof value === 'string' ? value : JSON.stringify(value)).replaceAll("'", "''");
+    const plain = typeof value === 'string' ? value : JSON.stringify(value);
+    // A moment as MySQL's `datetime` takes it: the same clock, without the zone's letter.
+    const text = (dialect === 'mysql' && /^\d{4}-\d\d-\d\dT[\d:]+Z$/.test(plain) ? plain.replace('T', ' ').replace('Z', '') : plain).replaceAll("'", "''");
     // MySQL reads a backslash in a literal as an escape of its own.
     return `'${dialect === 'mysql' ? text.replaceAll('\\', '\\\\') : text}'`;
   };
