@@ -67,6 +67,25 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.28',
+    date: '2026-12-30',
+    title: 'Two faults in paid memberships',
+    summary:
+      'A member’s own subscription could be taken for a second one made by accident, and be cancelled or refunded. Both faults are mended. They could happen since 0.4.0.',
+    notice: {
+      title: 'Look back if you take paid memberships online',
+      items: [
+        'You erased people who had a paid membership: look at your payment service for one former member whose payments were all refunded within moments of each other.',
+        'You offer free trials without a card: look for a subscription that was cancelled, and refunded if it was paid, right after somebody joined from their trial. Tell them that they did nothing wrong, and invite them to join again.',
+      ],
+    },
+    changes: [
+      { tag: 'Fixed', text: 'Memberships: a former member whose personal data was erased no longer gets every payment back.' },
+      { tag: 'Fixed', text: 'Memberships: joining from a free trial without a card no longer cancels the new subscription, with Stripe or GoCardless. A real second subscription is still stopped and refunded.' },
+      { tag: 'Improved', text: 'Memberships: erasing a person closes the payment page they still have open.' },
+    ],
+  },
+  {
     version: '0.4.27',
     date: '2026-12-30',
     title: 'A product that turns round',
