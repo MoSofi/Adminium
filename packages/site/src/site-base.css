@@ -205,6 +205,8 @@
 .site-picture.s-layer-front > .site-picture-frame,
 .site-picture.s-background-none > .site-picture-frame { background: none; }
 /* A picture behind its section or stack: the rest stands on it, on the shade. */
+/* What lies in front lets the pointer through to the page, but what can be pressed in it can be pressed. */
+.site-mode-visitor .s-layer-front :is(a, button, input, select, textarea, label, summary) { pointer-events: auto; }
 .site-stack:has(> .s-layer-behind, > .s-layer-front) { position: relative; isolation: isolate; overflow: hidden; overflow: clip; }
 .site-section:has(> .site-section-inner > .s-layer-behind, > .site-section-inner > .s-layer-front) { isolation: isolate; overflow: hidden; overflow: clip; }
 .s-layer-behind ~ *,
