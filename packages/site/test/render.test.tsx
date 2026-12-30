@@ -87,16 +87,19 @@ describe('SiteView for a visitor', () => {
 
   it('keeps a price, a time or a size of the words on one line, and leaves a sentence alone', () => {
     const doc = site();
-    doc.words.en = { ...doc.words.en, 'f.price': '€48,000', 'f.size': '4,1\u00a0g', 'f.said': 'From 10' };
+    doc.words.en = { ...doc.words.en, 'f.price': '€48,000', 'f.size': '4,1\u00a0g', 'f.said': 'From 10', 'f.han': '2024年新品上市' };
     doc.pages[0]!.sections[0]!.children.push(
       { id: 'f1', kind: 'text', as: 'paragraph', text: 'f.price' },
       { id: 'f2', kind: 'text', as: 'heading', level: 3, text: 'f.size' },
       { id: 'f3', kind: 'text', as: 'paragraph', text: 'f.said' },
+      { id: 'f4', kind: 'text', as: 'heading', level: 3, text: 'f.han' },
     );
     const html = draw({ document: doc });
     expect(html).toContain('<p class="site-paragraph site-figure">€48,000</p>');
     expect(html).toContain('<h3 class="site-heading site-h3 site-figure">4,1\u00a0g</h3>');
     expect(html).toContain('<p class="site-paragraph">From 10</p>');
+    // Chinese parts no words by a space: a whole heading with a year in it is no figure.
+    expect(html).toContain('<h3 class="site-heading site-h3">2024年新品上市</h3>');
   });
 
   it('makes every address through the one function', () => {
