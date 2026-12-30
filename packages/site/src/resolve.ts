@@ -195,8 +195,9 @@ function films(): string {
  * Where the header stands on one frame. At a side it is a rail as high as the
  * window with the page beside it; at the foot a bar over the page's lower
  * edge. It takes no room of its own in either, so it stays while the page
- * scrolls (a part as high as the window ends above the bar), or with `width: narrow` a card in the lower corner, and a frame that
- * puts it back at the top undoes both.
+ * scrolls (a part as high as the window ends above the bar). With `width: narrow` it lies over the page: a rail
+ * becomes a thing of its own beside which the words start, while pictures behind them run to the window's edge; a bar
+ * becomes a card in the lower corner. A frame that puts it back at the top undoes all of it.
  */
 function places(prefix: string): string {
   const at = (place: string) => `.site-root > header.site-section.${prefix}-place-${place}`;
@@ -206,8 +207,13 @@ function places(prefix: string): string {
     [
       `${at(place)}{${off}}`,
       `${at(place)} > .site-section-inner{${inner};inset:0 auto auto auto;inset-inline-${place}:0;inline-size:var(--site-rail);max-block-size:none;block-size:var(--site-screen, 100svh);translate:none;flex-flow:column nowrap;align-items:stretch;justify-content:space-between;padding:var(--site-rail-pad)}`,
-      `${at(place)} ~ *{--site-foot:0px;margin-inline:0;margin-inline-${place}:var(--site-rail)}`,
+      `${at(place)} ~ *{--site-foot:0px;--site-side-start:0px;--site-side-end:0px;margin-inline:0;margin-inline-${place}:var(--site-rail)}`,
+      `${at(place)} .site-nav-pads ul{flex-flow:column nowrap}`,
       `${at(place)} ~ footer{padding-block-end:calc(1rem * var(--site-density))}`,
+      `${at(place)}.${prefix}-width-narrow{max-width:none;margin-inline:0}`,
+      `${at(place)}.${prefix}-width-narrow > .site-section-inner{inline-size:var(--site-side);justify-content:flex-start;padding:0;overflow:clip;pointer-events:none}`,
+      `${at(place)}.${prefix}-width-narrow > .site-section-inner > *{pointer-events:auto}`,
+      `${at(place)}.${prefix}-width-narrow ~ *{margin-inline:0;--site-side-${place}:var(--site-side)}`,
     ].join('\n');
   return [
     `${at('top')}{position:sticky;top:0;block-size:auto;z-index:30}`,
@@ -219,6 +225,12 @@ function places(prefix: string): string {
     `${at('bottom')} > .site-section-inner{${inner};inset:var(--site-screen, 100svh) 0 auto 0;inline-size:auto;block-size:auto;translate:0 -100%;flex-flow:row nowrap;align-items:center;justify-content:space-between;box-sizing:border-box;min-block-size:5.5rem;padding:0.35rem var(--site-gutter)}`,
     `${at('bottom')} ~ *{--site-foot:5.5rem;margin-inline:0}`,
     `${at('bottom')} ~ footer{padding-block-end:7rem}`,
+    `:is(${at('top')}, ${at('bottom')}) .site-nav-pads ul{flex-flow:row wrap}`,
+    // What a rail over the page set on a wider frame.
+    ...['top', 'bottom'].flatMap((place) => [
+      `${at(place)}.site-section ~ *{--site-side-start:0px;--site-side-end:0px}`,
+      `${at(place)}.site-section > .site-section-inner{overflow:visible;pointer-events:auto}`,
+    ]),
     // As a card of its own in the lower corner, over the page: the page keeps the whole window.
     `${at('bottom')}.${prefix}-width-narrow{max-width:none;margin-inline:0}`,
     `${at('bottom')}.${prefix}-width-narrow > .site-section-inner{inset-inline:var(--site-gutter) auto;inline-size:max-content;min-block-size:0;margin-block-start:calc(-1 * var(--site-gutter));flex-flow:column nowrap;align-items:flex-start;gap:1rem;padding:1.25rem 1.5rem;border-radius:var(--site-radius);box-shadow:var(--site-shadow-lg)}`,
