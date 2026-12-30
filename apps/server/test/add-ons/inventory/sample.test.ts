@@ -192,7 +192,7 @@ describe.each(LEGS)('Inventory\'s sample data — %s', (dialect, available) => {
       return null;
     };
     const layout = findLayout(page.config)!;
-    expect(layout.items.map((item) => item.i)).toEqual(['value', 'low', 'out', 'expiring', 'open-orders', 'to-reorder', 'running-low', 'by-place', 'expiring-soon', 'orders', 'movements', 'used']);
+    expect(layout.items.map((item) => item.i)).toEqual(['value', 'low', 'out', 'expiring', 'open-orders', 'to-reorder', 'to-make', 'running-low', 'by-place', 'expiring-soon', 'orders', 'movements', 'used']);
     const model = parseDatabaseModel((await snapshotsRepo(w.h.meta).latest(w.h.connectionId))!.schema);
     const view = new SnapshotView(w.h.connectionId, applyOverrides(model, await overridesRepo(w.h.meta).listForConnection(w.h.connectionId, { status: 'active' })), new Map());
     const { db, dialect: engine } = await w.h.manager.data(w.h.connectionId);
@@ -213,6 +213,8 @@ describe.each(LEGS)('Inventory\'s sample data — %s', (dialect, available) => {
     const figure = (card: string) => n(cards[card]!['value']);
     expect(money(figure('value'))).toBe('7490.43');
     expect([figure('low'), figure('out'), figure('expiring'), figure('open-orders'), figure('to-reorder')]).toEqual([5, 1, 2, 1, 2]);
+    // Nothing in the sample is made here.
+    expect(figure('to-make')).toBe(0);
     // What went out is a cost, not a negative amount.
     expect(money(figure('used'))).toBe('1490.62');
     const text = (card: string) => JSON.stringify(cards[card]);

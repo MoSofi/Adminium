@@ -3,7 +3,7 @@
  * INVENTORY, INSTALLED.
  *
  * The add-on as it is built in the add-ons repository, installed with no app
- * on each database: its thirty tables under its own name, the rows it starts
+ * on each database: its thirty-two tables under its own name, the rows it starts
  * with, and the role its installer is given.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -29,9 +29,9 @@ describe.each(LEGS)('Inventory installed with no app — %s', (dialect, availabl
     if (run) await world.h.close();
   });
 
-  it.skipIf(!run)('makes thirty tables under its own name, and says nothing was left out', async () => {
+  it.skipIf(!run)('makes thirty-two tables under its own name, and says nothing was left out', async () => {
     const tables = (inventory?.manifest['requiredSchema'] as { tables: { ref: string }[] }).tables.map((table) => table.ref);
-    expect(tables).toHaveLength(30);
+    expect(tables).toHaveLength(32);
     const made = await world.h.tableNames();
     for (const ref of tables) expect(made, ref).toContain(world.real(ref));
     // Nothing of the manifest was skipped or refused on the way in.
@@ -53,24 +53,28 @@ describe.each(LEGS)('Inventory installed with no app — %s', (dialect, availabl
     expect(Number(settings[0]?.['count_stale_days'])).toBe(90);
   });
 
-  it.skipIf(!run)('installs fourteen generated pages with no warning, and ships five screens of its own code', async () => {
+  it.skipIf(!run)('installs fifteen generated pages with no warning, and ships seven screens of its own code', async () => {
     const pages = world.reply['pages'] as { created: string[]; warnings: unknown[] };
-    expect(pages.created).toEqual(['inventory-overview', 'inventory-items', 'inventory-stock-by-place', 'inventory-movements', 'inventory-receipts', 'inventory-transfers', 'inventory-purchase-orders', 'inventory-batches', 'inventory-suppliers', 'inventory-places', 'inventory-categories', 'inventory-reasons', 'inventory-kits', 'inventory-settings']);
+    expect(pages.created).toEqual(['inventory-overview', 'inventory-items', 'inventory-stock-by-place', 'inventory-set-aside', 'inventory-movements', 'inventory-receipts', 'inventory-transfers', 'inventory-purchase-orders', 'inventory-batches', 'inventory-suppliers', 'inventory-places', 'inventory-categories', 'inventory-reasons', 'inventory-kits', 'inventory-settings']);
     // A page bound to no table, or a form naming a column that is not there, would be told here.
     expect(pages.warnings).toEqual([]);
     const code = ((inventory?.manifest['addOn'] as { pages: { ref: string; titles?: Record<string, string> }[] }).pages);
-    expect(code.map((page) => page.ref)).toEqual(['inventory-receive', 'inventory-transfer', 'inventory-counts', 'inventory-opening-stock', 'inventory-stock-rules']);
+    expect(code.map((page) => page.ref)).toEqual(['inventory-receive', 'inventory-transfer', 'inventory-counts', 'inventory-batch', 'inventory-to-make', 'inventory-opening-stock', 'inventory-stock-rules']);
     // Each says its title in eight languages: the sidebar is drawn before the screen's own words are loaded.
     for (const page of code) expect(Object.keys(page.titles ?? {}), page.ref).toHaveLength(8);
   });
 
-  it.skipIf(!run)('installs four automations, two on and two off', async () => {
+  it.skipIf(!run)('installs eight automations, six on and two off', async () => {
     const rows = (await world.h.meta.db.selectFrom('adminium_automations' as never).selectAll().execute()) as { name: string; enabled: unknown }[];
     expect(rows.map((row) => [row.name, row.enabled === true || Number(row.enabled) === 1]).sort()).toEqual([
       ['Expiring within 30 days: tell the stock manager', true],
       ['Low stock: draft an order and tell the stock manager', true],
       ['Send an order 15 minutes after its last line', false],
       ['Send draft orders at 17:00', false],
+      ['Sold-out batches: leave them out of a sale', true],
+      ['Somebody waits for an item new to a place: draft an order and tell the stock manager', true],
+      ['Somebody waits: draft an order and tell the stock manager', true],
+      ['Very many batches of one item: tell the stock manager', true],
     ]);
   });
 
