@@ -21,9 +21,13 @@ interface Reading {
   /** The service's clock minus this one, at the last answer. */
   skewMs: number;
   at: number;
+  /** This process's running time then, which nobody can set. */
+  ranMs: number;
 }
 
 const readings = new Map<string, Reading>();
+/** Who waits for a service's next answer. */
+const waiting = new Map<string, Set<() => void>>();
 
 /** Notes one answer's `Date` header for a service. */
 export function noteServiceDate(key: string, header: string | null, at: number = Date.now()): void {
@@ -31,7 +35,8 @@ export function noteServiceDate(key: string, header: string | null, at: number =
   const theirs = Date.parse(header);
   if (Number.isNaN(theirs)) return;
   const skew = theirs - at;
-  readings.set(key, { skewMs: Math.abs(skew) < 2_000 ? 0 : skew, at });
+  readings.set(key, { skewMs: Math.abs(skew) < 2_000 ? 0 : skew, at, ranMs: performance.now() });
+  for (const heard of waiting.get(key) ?? []) heard();
 }
 
 /** How far a service's clock was from this one at its last answer, or null before any answer. */
@@ -74,6 +79,39 @@ export async function readServiceClock(key: string, service: { checkCredentials?
   if (clockJustRead(key) || typeof service.checkCredentials !== 'function') return true;
   const read = await inTime(service.checkCredentials()).catch(() => null);
   return !(read !== null && isProviderError(read) && read.retryable && !clockJustRead(key));
+}
+
+/** A sale waits this long at most for the service's clock. */
+const SALE_WAITS_MS = 1_000;
+
+/** Whether what a service's clock was last read as still holds: this server's has run on since, and was not set anew. */
+function clockHolds(key: string, now: number): boolean {
+  const reading = readings.get(key);
+  return reading !== undefined && Math.abs(now - reading.at - (performance.now() - reading.ranMs)) <= CLOCK_WARN_MS;
+}
+
+/**
+ * The service's clock before a first send, whose age is counted by it later. A customer stands there: nothing is asked
+ * where the last reading still holds, else the first answer is enough (the check goes on by itself), and a silent
+ * service is not waited for.
+ */
+export async function clockForSale(key: string, service: { checkCredentials?: () => Promise<unknown> }, now: number = Date.now()): Promise<void> {
+  if (clockHolds(key, now) || typeof service.checkCredentials !== 'function') return;
+  const all = waiting.get(key) ?? new Set();
+  waiting.set(key, all);
+  let heard = (): void => {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const first = new Promise<void>((resolve) => {
+    heard = resolve;
+    timer = setTimeout(resolve, SALE_WAITS_MS);
+  });
+  all.add(heard);
+  try {
+    await Promise.race([first, Promise.resolve(service.checkCredentials()).catch(() => null)]);
+  } finally {
+    clearTimeout(timer);
+    all.delete(heard);
+  }
 }
 
 /** For tests: forgets every reading. */

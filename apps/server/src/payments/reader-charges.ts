@@ -56,7 +56,7 @@ import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
 import { newAttemptNonce } from './checkout.js';
-import { readServiceClock, serviceTime } from './clock.js';
+import { clockForSale, readServiceClock, serviceTime } from './clock.js';
 import { exactAmount, resolvePayable, type PayableSources } from './payables.js';
 import { enqueueRecord } from './record.js';
 import { AHEAD_MS, byItsAge } from './refund-again.js';
@@ -75,6 +75,8 @@ const LEFT_ALONE_MS = 2 * 60_000;
 const FIRST_LOOK_MS = 60_000;
 /** A reader or service that says nothing of a charge for this long: a person looks. */
 export const READER_SILENT_MS = 24 * 60 * 60_000;
+/** A look this much later than it was to run: the server was off, and nobody was silent meanwhile. */
+const LATE_LOOK_MS = 10 * 60_000;
 /** One left to a person is still asked about at least this often. */
 const SLOWEST_LATE_MS = 60 * 60_000;
 
@@ -103,12 +105,13 @@ const pollKeys = (attemptId: string): string => `${PAYMENTS_READER_POLL_JOB}:${a
 
 /**
  * One look at a charge. `tick`: its number. `tipping`: how the amount was sent, while it may have to be sent again.
- * `since`: from when on neither the reader nor its service said anything of use.
+ * `since`: from when on neither the reader nor its service said anything of use. `due`: when the look was to run.
  */
 interface Look {
   tick: number;
   tipping?: boolean | undefined;
   since?: number | undefined;
+  due?: number | undefined;
 }
 
 /**
@@ -120,7 +123,7 @@ async function queueNext(deps: Pick<ReaderChargeDeps, 'enqueue' | 'meta'>, attem
 }
 
 async function queueLook(deps: Pick<ReaderChargeDeps, 'enqueue' | 'meta'>, attemptId: string, look: Look, at: number, wait: number = READER_POLL_MS): Promise<void> {
-  const payload = { attemptId, tick: look.tick, ...(look.tipping === undefined ? {} : { tipping: look.tipping }), ...(look.since === undefined ? {} : { since: look.since }) };
+  const payload = { attemptId, tick: look.tick, ...(look.tipping === undefined ? {} : { tipping: look.tipping }), ...(look.since === undefined ? {} : { since: look.since, due: at + wait }) };
   try {
     await deps.enqueue({ kind: PAYMENTS_READER_POLL_JOB, payload, dedupeKey: `${pollKeys(attemptId)}${String(look.tick)}`, maxAttempts: 30, runAt: at + wait });
   } catch (error) {
@@ -194,7 +197,7 @@ export async function startReaderCharge(
   if (!lookup.ok) return { ok: false, reason: 'service', message: lookup.message };
   const attempts = paymentAttemptsRepo(deps.meta);
   // The first send is what its age is counted from: by the service's clock, where this server's is far off.
-  await readServiceClock(reader.provider, lookup.terminal);
+  await clockForSale(reader.provider, lookup.terminal, (deps.now ?? Date.now)());
   // The card may have been charged for this record already: not again before somebody has looked, whatever part of it is asked.
   if ((await attempts.unansweredOn(input.ref, reader.mode)) !== null) {
     return { ok: false, reason: 'unanswered', message: 'An earlier card payment for this record got no answer, so the card may have been charged. Somebody who manages payments has to look and mark it as checked first.' };
@@ -326,6 +329,8 @@ async function cancelThenRead(deps: ReaderChargeDeps, attempt: PaymentAttempt, a
   const unsaid = async (): Promise<void> => (look === null ? undefined : silent(deps, attempt, look, at));
   const lookup = await deps.terminalFor(attempt.provider, attempt.mode);
   if (!lookup.ok || attempt.providerRef === null) return unsaid();
+  // Taken off by another look meanwhile: the next customer's amount may be on the reader, and it would go.
+  if (!ON_THE_WAY.has((await paymentAttemptsRepo(deps.meta).byId(attempt.id))?.state ?? '')) return;
   const cancelled = await lookup.terminal.cancelOnReader(attempt.providerRef);
   const state = isProviderError(cancelled) ? await lookup.terminal.readerStatus(attempt.providerRef) : cancelled;
   // A reader still off the network keeps the charge on it: asked again later, never ended blind.
@@ -367,7 +372,7 @@ async function sendAgain(deps: ReaderChargeDeps, attempt: PaymentAttempt, at: nu
 }
 
 /** The job: one look at the reader. */
-export async function pollReaderCharge(deps: ReaderChargeDeps, attemptId: string, tick = 0, tipping = false, since?: number): Promise<string> {
+export async function pollReaderCharge(deps: ReaderChargeDeps, attemptId: string, tick = 0, tipping = false, since?: number, due?: number): Promise<string> {
   const at = (deps.now ?? Date.now)();
   const attempts = paymentAttemptsRepo(deps.meta);
   const attempt = await attempts.byId(attemptId);
@@ -376,7 +381,7 @@ export async function pollReaderCharge(deps: ReaderChargeDeps, attemptId: string
   if (!late && !ON_THE_WAY.has(attempt.state)) return attempt.state;
   // The look from before the first send: the others go on without it.
   if (tick === 0 && (await jobsRepo(deps.meta).anyActiveOf(pollKeys(attempt.id), `${pollKeys(attempt.id)}0`))) return attempt.state;
-  await lookAt(deps, attempt, at, { tick, tipping, since }, late);
+  await lookAt(deps, attempt, at, { tick, tipping, since: due !== undefined && at - due > LATE_LOOK_MS ? undefined : since }, late);
   return (await attempts.byId(attempt.id))?.state ?? 'gone';
 }
 
@@ -447,8 +452,8 @@ export function chargeView(attempt: PaymentAttempt): { attemptId: string; state:
   return { attemptId: attempt.id, state, amount: attempt.reader?.asked ?? attempt.amount, currency: attempt.currency, tip: attempt.reader?.tip ?? null, brand: typeof brand === 'string' && brand !== '' ? brand : null, last4: attempt.reader?.last4 ?? null, message: attempt.problem?.message ?? null };
 }
 
-const pollPayload = z.object({ attemptId: z.string().min(1).max(64), tick: z.number().int().nonnegative().optional(), tipping: z.boolean().optional(), since: z.number().int().optional() }).strict();
+const pollPayload = z.object({ attemptId: z.string().min(1).max(64), tick: z.number().int().nonnegative().optional(), tipping: z.boolean().optional(), since: z.number().int().optional(), due: z.number().int().optional() }).strict();
 
 export function registerReaderPollHandler(registry: JobRegistry, deps: ReaderChargeDeps): void {
-  registry.registerJobHandler(PAYMENTS_READER_POLL_JOB, pollPayload, async (payload) => ({ state: await pollReaderCharge(deps, payload.attemptId, payload.tick ?? 0, payload.tipping ?? false, payload.since) }), { internal: true });
+  registry.registerJobHandler(PAYMENTS_READER_POLL_JOB, pollPayload, async (payload) => ({ state: await pollReaderCharge(deps, payload.attemptId, payload.tick ?? 0, payload.tipping ?? false, payload.since, payload.due) }), { internal: true });
 }
