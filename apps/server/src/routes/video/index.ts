@@ -146,7 +146,7 @@ export interface VideoRoutesDeps {
   /** Whether the person may read a file where it hangs now (`files/read-rule.ts`). */
   mayReadFile: (request: FastifyRequest, file: StoredFile) => Promise<boolean>;
   /** The address the service reaches this server at (`ADMINIUM_PUBLIC_ORIGIN`); without it a file on this disk cannot be pulled. */
-  publicOrigin?: string | undefined;
+  publicOrigin?: (() => string | undefined) | undefined;
   /** `ADMINIUM_SECRET`: pull links are signed under a key derived from it. */
   secret?: string | undefined;
   now?: () => number;
@@ -228,8 +228,8 @@ export function videoRoutes(deps: VideoRoutesDeps): FastifyPluginAsyncZod {
         let url: string;
         if (presigned !== null) {
           url = presigned.url;
-        } else if (deps.publicOrigin !== undefined && deps.secret !== undefined) {
-          url = `${deps.publicOrigin.replace(/\/+$/, '')}/api/v1/integrations/video/pull/${signVideoPull(videoPullKey(deps.secret), file.id, now() + VIDEO_PULL_SECONDS * 1000)}`;
+        } else if (deps.publicOrigin?.() !== undefined && deps.secret !== undefined) {
+          url = `${deps.publicOrigin()!.replace(/\/+$/, '')}/api/v1/integrations/video/pull/${signVideoPull(videoPullKey(deps.secret), file.id, now() + VIDEO_PULL_SECONDS * 1000)}`;
         } else {
           throw new AppError(409, 'VIDEO_UNREACHABLE', 'The video service cannot reach this file: keep files in a bucket, or set ADMINIUM_PUBLIC_ORIGIN.');
         }

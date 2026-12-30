@@ -172,6 +172,15 @@ export function configureTrialMail(setup: TrialMailSetup | null): void {
   state = setup === null ? null : { setup, now: setup.now ?? Date.now, entries: new Map(), loaded: null, chain: Promise.resolve(), told: new Set() };
 }
 
+/**
+ * A trial handed over while it runs (`operator/hand-over.ts`): the address its footer names and its end, with the
+ * counts kept. Nothing on a server that is not a trial.
+ */
+export function moveTrialMail(to: { origin: string; endsAt: number }): void {
+  if (state === null || !isTrial(state)) return;
+  state.setup = { ...state.setup, endsAt: to.endsAt, relay: state.setup.relay === null ? null : { ...state.setup.relay, origin: to.origin } };
+}
+
 const isTrial = (s: State | null): boolean => s !== null && (s.setup.kind ?? 'trial') === 'trial';
 const isOperator = (s: State | null): boolean => s !== null && s.setup.kind === 'operator';
 

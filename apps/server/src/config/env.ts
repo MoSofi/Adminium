@@ -344,7 +344,7 @@ function checkStartPrompt(text: string): string | { problem: string } {
   return trimmed;
 }
 
-function decodeStartPrompt(value: string): string | { problem: string } {
+export function decodeStartPrompt(value: string): string | { problem: string } {
   const compact = value.trim();
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(compact) || compact.length % 4 !== 0) return { problem: 'must be base64, e.g. `base64 -w0 prompt.txt`' };
   const bytes = Buffer.from(compact, 'base64');
@@ -385,6 +385,7 @@ function readStartPromptFile(path: string): string | { problem: string } {
 export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_TRIAL_MODE',
   'ADMINIUM_TRIAL_ENDS_AT',
+  'ADMINIUM_TRIAL_HAND_OVER',
   'ADMINIUM_TRIAL_DATA_MAX_MB',
   'ADMINIUM_TRIAL_UPLOAD_MAX_MB',
   'ADMINIUM_TRIAL_STORAGE_MAX_MB',
@@ -1358,6 +1359,11 @@ export const envSchema = z.object({
       }),
   ),
   /*
+   * A trial started before anybody asked for it, waiting for its person: the operator endpoint takes the
+   * address, the end date and the start prompt once, while it runs (`operator/hand-over.ts`).
+   */
+  ADMINIUM_TRIAL_HAND_OVER: booleanVar(false),
+  /*
    * The operator's address for this instance (`https://shop.try.example.com`):
    * where links in email point, and the host it answers on. One origin; http
    * only for this machine.
@@ -1873,6 +1879,11 @@ export const envSchema = z.object({
       need(env.ADMINIUM_TRIAL_ENDS_AT === undefined, 'ADMINIUM_TRIAL_ENDS_AT', 'is required in trial mode: when the trial ends, e.g. 2026-12-01T00:00:00Z');
       need(env.ADMINIUM_SETUP_TOKEN === undefined, 'ADMINIUM_SETUP_TOKEN', 'is required in trial mode: the welcome link carries it, so the trial user never reads a log');
       need(
+        env.ADMINIUM_TRIAL_HAND_OVER && env.ADMINIUM_OPERATOR_LISTEN === undefined,
+        'ADMINIUM_TRIAL_HAND_OVER',
+        'is on, but ADMINIUM_OPERATOR_LISTEN is not set: a trial is handed over on the operator endpoint. Set ADMINIUM_OPERATOR_LISTEN and ADMINIUM_OPERATOR_TOKEN as well.',
+      );
+      need(
         env.ADMINIUM_TRIAL_SMTP_URL !== undefined && env.ADMINIUM_TRIAL_MAIL_FROM === undefined,
         'ADMINIUM_TRIAL_MAIL_FROM',
         'is required with ADMINIUM_TRIAL_SMTP_URL: the address the relay pins for this instance, e.g. i-7f3a9c@relay.example.com',
@@ -2230,6 +2241,7 @@ const ENV_HINTS: Record<string, string> = {
     'setting (default: a Super Admin may allow databases on this server in Admin) or off (only ADMINIUM_DATABASE_HOSTS counts)',
   ADMINIUM_TRIAL_MODE: `one of ${BOOLEANISH.join(', ')} (default off; on runs a trial for a stranger: needs ADMINIUM_TRIAL_ENDS_AT, ADMINIUM_SETUP_TOKEN, ADMINIUM_PUBLIC_ORIGIN and ADMINIUM_DATABASE_HOSTS)`,
   ADMINIUM_TRIAL_ENDS_AT: 'when the trial ends, with its zone, e.g. 2026-12-01T00:00:00Z (trial mode only)',
+  ADMINIUM_TRIAL_HAND_OVER: `one of ${BOOLEANISH.join(', ')} (default off; on starts a trial that waits for its person: the operator endpoint gives it its address and end date later; needs ADMINIUM_OPERATOR_LISTEN; trial mode only)`,
   ADMINIUM_PUBLIC_ORIGIN: 'the operator\'s address for this instance, e.g. https://shop.example.com',
   ADMINIUM_TRIAL_DATA_MAX_MB: 'whole megabytes of live data per operator database (default 500; trial mode only)',
   ADMINIUM_TRIAL_UPLOAD_MAX_MB: 'whole megabytes per uploaded file (default 10; trial mode only)',
