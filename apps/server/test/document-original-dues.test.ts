@@ -1127,6 +1127,70 @@ for (const [dialect, reachable, named] of WHERE) {
       expect((await drawn(id)).original).toBeNull();
     });
 
+    it('owes none where the app does not name what the document needs, and an ordinary one is drawn once it does', async () => {
+      const mapping = (await documentProfilesRepo(h.meta).findById(invoice.id))!.mapping as Record<string, unknown>;
+      const rest = Object.fromEntries(Object.entries(mapping).filter(([slot]) => slot !== 'clientName'));
+      const names = async (it: Record<string, unknown>) => await documentProfilesRepo(h.meta).patch(invoice.id, { mapping: it } as never);
+      const client = await customer();
+      const sent = async (away: boolean): Promise<number> => {
+        const id = await draft(client);
+        runtime = away ? null : addOn.now;
+        await send(id);
+        expect(await dues(id)).toHaveLength(away ? 1 : 0);
+        return id;
+      };
+      const before: number[] = [];
+      await names(rest);
+      try {
+        // Its add-on runs, or is away in that moment and says so later: asked meanwhile, or not before the app names it.
+        for (const [away, asked] of [[false, true], [true, true], [false, false], [true, false]] as const) {
+          const id = await sent(away);
+          before.push(id);
+          runtime = asked ? addOn.now : null;
+          if (!asked) continue;
+          await work();
+          expect(await dues(id)).toEqual([]);
+          expect(await ask(id)).toMatchObject({ status: 'failed', error: expect.stringContaining('clientName') });
+          expect(await notices(await numberOf(id))).toEqual([]);
+        }
+      } finally {
+        await names(mapping);
+      }
+
+      // The app was updated and names it now. What was issued before has an ordinary document, for good.
+      runtime = addOn.now;
+      for (const id of before) {
+        for (const more of [{}, { actorKind: 'system', isTheirs: async () => Promise.resolve(false) }] as Partial<RenderRequest>[]) {
+          const document = await drawn(id, more);
+          expect([document.original, document.status]).toEqual([null, 'rendered']);
+          expect(await textOf(document)).toContain(`Cara Makes ${String(client)}`);
+        }
+        clock += 61 * MINUTE;
+        await enqueueDues(deps);
+        await work();
+        expect([await dues(id), await originalsOf(id), await notices(await numberOf(id))]).toEqual([[], [], []]);
+        // Cancelled later, its cancellation is made as any is, and still no original of the invoice.
+        await cancel(id);
+        await work();
+        expect((await drawn(id, {}, cancellation)).original).toMatchObject({ format: 'zugferd' });
+        expect((await originalsOf(id)).map((one) => one.kind)).toEqual(['credit-note']);
+        expect([await dues(id), await notices(await numberOf(id))]).toEqual([[], []]);
+      }
+      expect((await drawn(await issue(client))).original).toMatchObject({ format: 'zugferd' });
+    });
+
+    it('is owed still, and told of, where the app names it and one row has it empty', async () => {
+      const client = await customer({ company: null });
+      const id = await issue(client);
+      expect(await dues(id)).toHaveLength(1);
+      await work();
+      expect(await dues(id)).toMatchObject([{ state: 'failed', error: expect.stringContaining('clientName') }]);
+      expect(await notices(await numberOf(id))).toHaveLength(1);
+      await writer.update('clients', client, { company: 'Named Later' });
+      expect((await drawn(id)).original).toMatchObject({ format: 'zugferd' });
+      expect(await dues(id)).toEqual([]);
+    });
+
     it('holds a message for it a moment, and then sends it with a line about it', async () => {
       const client = await customer();
       const id = await issue(client);

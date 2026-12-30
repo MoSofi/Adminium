@@ -361,6 +361,12 @@ function amountsUnnamed(slots: readonly SubjectSlot[], fields: Readonly<Record<s
 export const printsAmounts = (slots: readonly SubjectSlot[]): boolean =>
   slots.some((slot) => slot.type === 'money' || (slot.columns ?? []).some((column) => column.type === 'money'));
 
+/** Whether a profile leaves out a detail the document cannot be made without, neither mapped nor typed: no row of its table can ever be drawn. */
+export function neverDrawn(slots: readonly SubjectSlot[], profile: { mapping: object; options: object }): boolean {
+  const said: Readonly<Record<string, unknown>> = { ...(profile.options as { literals?: object }).literals, ...profile.mapping };
+  return slots.some((slot) => slot.required === true && slot.default === undefined && (said[slot.id] ?? '') === '');
+}
+
 /**
  * Build the subject, and report what the mapping did not cover.
  *

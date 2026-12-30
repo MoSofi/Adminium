@@ -133,7 +133,7 @@ import {
 import { dayOn, type StatementPeriod, type StatementRead } from './statement.js';
 import { wasAway } from './store-away.js';
 import { picturesFor, recordedPictures, type MadePicture } from './picture.js';
-import { buildSubject, coerceSlot, mappedTables, type BuiltSubject, type ProfileMapping, type SubjectSlot } from './subject.js';
+import { buildSubject, coerceSlot, mappedTables, neverDrawn, type BuiltSubject, type ProfileMapping, type SubjectSlot } from './subject.js';
 import { sameValue } from '../crud/write-values.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { issuedElsewhere, markOf, missingOf, numberTaken, originalKeyOf, originalSeriesOf, printedNumberOf, reasonsOf, saidOf, sameRow, tableSince, tellElsewhere, tellMissing, tellNotMade, type HeldReason, type IssuedAs, type SaidInEach } from './originals.js';
@@ -742,9 +742,13 @@ async function renderCore(
   /*
    * Kept while its add-on did not run and could not say for which rows it
    * makes the kind: of one it makes for others, this row is owed nothing. An
-   * invoice that was voided then is no invoice that was issued then.
+   * invoice that was voided then is no invoice that was issued then. Nor was
+   * it known what the document needs: without a detail the app does not name,
+   * none can be made.
    */
-  const strays = dues.filter((due) => makes.some((one) => one.kind === due.kind && one.when !== (keptAs(due) ?? one.when)));
+  const unnamed = (due: OriginalDue): boolean =>
+    due.kind === profile.kind && neverDrawn(provider.describe(due.kind).slots, (due.frozen === null ? null : unfreeze<SourceRead>(due.frozen)) ?? (profile as { mapping: object; options: object }));
+  const strays = dues.filter((due) => unnamed(due) || makes.some((one) => one.kind === due.kind && one.when !== (keptAs(due) ?? one.when)));
   const owed = dues.filter((due) => !strays.includes(due));
   if (strays.length > 0 && request.check !== true) {
     await originalDuesRepo(deps.meta).remove(strays.map((one) => one.id));

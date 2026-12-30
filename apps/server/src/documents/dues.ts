@@ -61,6 +61,7 @@ import { keptAs } from './frozen.js';
 import { issuedStateOf, issuingTable, movedMark, originalKeyOf, tellNotMade, type IssuingTable } from './originals.js';
 import { DOCUMENT_RENDER_CONTRACT, DOCUMENT_RENDER_VERSION, renderingProviderOf } from './provider.js';
 import { HELD_AGAIN_MS, keepForLater, keepWithoutSource, renderOwed, type RenderDeps } from './render.js';
+import { neverDrawn } from './subject.js';
 
 export const ORIGINALS_JOB_KIND = 'documents.originals';
 export const ORIGINALS_SCHEDULE_NAME = 'documents-originals';
@@ -143,7 +144,9 @@ export function createDuesWatch(deps: DuesDeps): (connectionId: string) => Commi
         const entry = runtime === null ? null : providerByKey(runtime, DOCUMENT_RENDER_CONTRACT, DOCUMENT_RENDER_VERSION, profile.addOnKey);
         const provider = entry === null ? null : renderingProviderOf(entry.module);
         // An add-on that is switched on and not running cannot be asked which kinds it makes for such a row: what it needs to answer later is kept for each.
-        if (provider === null ? await isAway(appKey, profile) : provider.originals?.().some((one) => one.kind === profile.kind && one.when === state) === true) out.set(profile.kind, profile);
+        const makes = provider === null ? await isAway(appKey, profile) : provider.originals?.().some((one) => one.kind === profile.kind && one.when === state) === true;
+        // An app that does not say what the document needs can have none made of it: nothing is owed, and nobody is told of it for ever.
+        if (makes && !(provider !== null && neverDrawn(provider.describe(profile.kind).slots, profile as { mapping: object; options: object }))) out.set(profile.kind, profile);
       }
       return [...out.values()];
     };
