@@ -56,6 +56,7 @@ for (const [engine, reachable] of LEGS) {
     let told: { ids: unknown[]; as: SavedAs }[] = [];
     let kept: unknown[][] = [];
     let refuse = false;
+    let handle: Db | null = null;
 
     /** Beside every note it is told of, a second one whose id is a hundred more. */
     const watch: CommitWatch = {
@@ -63,6 +64,7 @@ for (const [engine, reachable] of LEGS) {
       before: async (within, rows, as) => {
         const ids = rows.map((row) => row.pk['id']);
         told.push({ ids, as });
+        handle = within;
         const found = await within.selectFrom('notes').select(['id', 'bodyText']).where('id', 'in', ids).execute();
         for (const row of found) await within.insertInto('notes').values({ id: Number(row['id']) + 100, bodyText: `beside ${String(row['bodyText'])}` }).execute();
         await sql`select 1`.execute(within);
@@ -118,6 +120,18 @@ for (const [engine, reachable] of LEGS) {
       refuse = false;
       await db.transaction().execute((trx) => write(trx, 4));
       expect(kept).toEqual([[4]]);
+    });
+
+    it('ends with the save: a handle kept longer asks and writes nothing more, whether the save was kept or not', async () => {
+      for (const how of [false, true]) {
+        refuse = how;
+        await db.transaction().execute((trx) => write(trx, 8)).catch(() => undefined);
+        const before = await notes();
+        await expect(handle!.insertInto('notes').values({ id: 900, bodyText: 'too late' }).execute()).rejects.toThrow('This save is over');
+        await expect(sql`select 1`.execute(handle!)).rejects.toThrow('This save is over');
+        expect(await notes()).toEqual(before);
+        await db.deleteFrom('notes').execute();
+      }
     });
 
     it('is not asked about a save that was taken back', async () => {

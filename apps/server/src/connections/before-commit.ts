@@ -18,7 +18,7 @@
  * Only a table the watch names costs anything ({@link CommitWatch.columns}).
  * A row written by a statement of somebody's own SQL is never told of.
  */
-import { DefaultQueryExecutor, SingleConnectionProvider, Transaction, type DatabaseConnection, type Dialect, type Driver, type Kysely, type TransactionSettings } from 'kysely';
+import { DefaultQueryExecutor, SingleConnectionProvider, Transaction, type ConnectionProvider, type DatabaseConnection, type Dialect, type Driver, type Kysely, type TransactionSettings } from 'kysely';
 
 type Row = Record<string, unknown>;
 /** A source database's handle, and a table as the rest of the server resolves it: said here in as few words as are needed, so that nothing this file is used by is read by it. */
@@ -86,11 +86,23 @@ const forget = (connection: DatabaseConnection): void => {
  * through is no good for that: from 0.29.10 on, Kysely takes no more queries
  * through a transaction whose commit was asked for, and that is this moment.
  * The two read alike: the same dialect, the same plugins.
+ *
+ * It ends with that work (`end`): soon after, the connection is in somebody
+ * else's save.
  */
-function lastWords(connection: DatabaseConnection, save: Save, db: Db): Db {
+function lastWords(connection: DatabaseConnection, save: Save, db: Db): { db: Db; end: () => void } {
   const { dialect, driver } = save;
-  const executor = new DefaultQueryExecutor(dialect.createQueryCompiler(), dialect.createAdapter(), new SingleConnectionProvider(connection), [...db.getExecutor().plugins]);
-  return new Transaction({ config: { dialect }, dialect, driver, executor });
+  const only = new SingleConnectionProvider(connection);
+  let ended = false;
+  const provider: ConnectionProvider = {
+    provideConnection: async (consumer) =>
+      await only.provideConnection(async (one) => {
+        if (ended) throw new Error('This save is over: nothing more can be asked or written through its handle.');
+        return await consumer(one);
+      }),
+  };
+  const executor = new DefaultQueryExecutor(dialect.createQueryCompiler(), dialect.createAdapter(), provider, [...db.getExecutor().plugins]);
+  return { db: new Transaction({ config: { dialect }, dialect, driver, executor }), end: () => void (ended = true) };
 }
 
 async function run(connection: DatabaseConnection): Promise<BeforeCommit | null> {
@@ -98,7 +110,12 @@ async function run(connection: DatabaseConnection): Promise<BeforeCommit | null>
   if (save === undefined || save.db === null || save.rows.size === 0) return null;
   const { db, rows, as } = save;
   save.rows = new Map();
-  return await save.watch.before(lastWords(connection, save, db), [...rows.values()], as);
+  const last = lastWords(connection, save, db);
+  try {
+    return await save.watch.before(last.db, [...rows.values()], as);
+  } finally {
+    last.end();
+  }
 }
 
 /** `commit`, with what is to be done before it done, and told once it went through. */
