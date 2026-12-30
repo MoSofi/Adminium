@@ -752,6 +752,8 @@ async function renderCore(
   const owed = dues.filter((due) => !strays.includes(due));
   if (strays.length > 0 && request.check !== true) {
     await originalDuesRepo(deps.meta).remove(strays.map((one) => one.id));
+    // Said, for it may be the add-on's fault: a new version that asks for one more detail ends what was owed before.
+    for (const due of strays.filter(unnamed)) deps.logger?.warn({ connectionId: due.connectionId, kind: due.kind, number: due.number, addOnKey: profile.addOnKey }, 'an original that was owed will not be made: its add-on asks for a detail the app does not name');
     if (request.owedOnly === true && strays.some((one) => one.kind === profile.kind)) return { status: 'skipped', reason: 'no-original' };
   }
   if (!forRow && !(request.owedOnly === true && owed.some((one) => one.kind === profile.kind))) return { status: 'skipped', reason: 'not-for-row' };

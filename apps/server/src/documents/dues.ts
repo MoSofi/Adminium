@@ -144,9 +144,18 @@ export function createDuesWatch(deps: DuesDeps): (connectionId: string) => Commi
         const entry = runtime === null ? null : providerByKey(runtime, DOCUMENT_RENDER_CONTRACT, DOCUMENT_RENDER_VERSION, profile.addOnKey);
         const provider = entry === null ? null : renderingProviderOf(entry.module);
         // An add-on that is switched on and not running cannot be asked which kinds it makes for such a row: what it needs to answer later is kept for each.
-        const makes = provider === null ? await isAway(appKey, profile) : provider.originals?.().some((one) => one.kind === profile.kind && one.when === state) === true;
+        // An add-on that answers with an error is asked again when the original is made. The row is issued all the same.
+        const says = (ask: (of: NonNullable<typeof provider>) => boolean, otherwise: boolean): boolean => {
+          try {
+            return ask(provider!);
+          } catch (cause) {
+            pipeline.logger?.warn({ err: cause, connectionId, addOnKey: profile.addOnKey, kind: profile.kind }, 'an add-on could not say what its document needs; the original is owed');
+            return otherwise;
+          }
+        };
+        const makes = provider === null ? await isAway(appKey, profile) : says((of) => of.originals?.().some((one) => one.kind === profile.kind && one.when === state) === true, true);
         // An app that does not say what the document needs can have none made of it: nothing is owed, and nobody is told of it for ever.
-        if (makes && !(provider !== null && neverDrawn(provider.describe(profile.kind).slots, profile as { mapping: object; options: object }))) out.set(profile.kind, profile);
+        if (makes && !(provider !== null && says((of) => neverDrawn(of.describe(profile.kind).slots, profile as { mapping: object; options: object }), false))) out.set(profile.kind, profile);
       }
       return [...out.values()];
     };

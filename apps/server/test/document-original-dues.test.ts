@@ -25,7 +25,7 @@ import { insertRows, uncheckedForUndo, updateRows } from '../src/crud/write-serv
 import { createDocumentPipeline } from '../src/documents/compose.js';
 import { createDuesWatch, enqueueDues, makeDue, type DuesDeps } from '../src/documents/dues.js';
 import { ORIGINAL_NOTICE_KIND } from '../src/documents/originals.js';
-import { checkOriginal, renderDocument, type RenderDeps, type RenderRequest } from '../src/documents/render.js';
+import { checkOriginal, renderDocument, renderOwed, type RenderDeps, type RenderRequest } from '../src/documents/render.js';
 import { beatStore } from '../src/documents/store-away.js';
 import { emailSecretKey } from '../src/email/config.js';
 import { emailEnvelopeKey } from '../src/email/send.js';
@@ -162,7 +162,7 @@ for (const [dialect, reachable, named] of WHERE) {
 
     beforeEach(() => {
       runtime = addOn.now;
-      Object.assign(addOn.state, { deaf: false, on: true, bySettings: false, held: false, needsAddress: false, needsTown: false, refusesOld: false, fails: false, wait: null, prints: null, inputs: [], checks: [] });
+      Object.assign(addOn.state, { deaf: false, on: true, bySettings: false, held: false, needsAddress: false, needsTown: false, refusesOld: false, fails: false, wait: null, prints: null, asks: null, inputs: [], checks: [] });
       queued = [];
       clock += 1000;
     });
@@ -1177,6 +1177,25 @@ for (const [dialect, reachable, named] of WHERE) {
         expect([await dues(id), await notices(await numberOf(id))]).toEqual([[], []]);
       }
       expect((await drawn(await issue(client))).original).toMatchObject({ format: 'zugferd' });
+    });
+
+    it('an add-on that cannot say what it needs refuses no save, and one that asks for more is written to the log', async () => {
+      const client = await customer();
+      // It answers with an error in the moment the row is issued: the row is issued, and its original owed.
+      addOn.state.asks = () => {
+        throw new Error('no outline today');
+      };
+      const id = await issue(client);
+      expect(await numberOf(id)).toMatch(/\d/);
+      expect(await dues(id)).toHaveLength(1);
+
+      // Its new version asks for a detail nobody names: what was owed is given up, and the log says so.
+      addOn.state.asks = (slots) => [...slots, { id: 'vatOffice', type: 'text', required: true }];
+      const warned: [unknown, string][] = [];
+      const logger = { info: () => undefined, warn: (about: unknown, words: string) => void warned.push([about, words]) };
+      expect(await renderOwed({ ...pipeline, logger } as RenderDeps, { profileId: invoice.id, pk: { id } })).toEqual({ status: 'skipped', reason: 'no-original' });
+      expect(await dues(id)).toEqual([]);
+      expect(warned).toEqual([[expect.objectContaining({ kind: 'invoice', number: await numberOf(id) }), expect.stringContaining('asks for a detail the app does not name')]]);
     });
 
     it('is owed still, and told of, where the app names it and one row has it empty', async () => {

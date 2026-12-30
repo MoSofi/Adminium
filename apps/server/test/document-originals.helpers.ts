@@ -74,7 +74,7 @@ export const REASONS = [{ code: 'NO_ADDRESS', about: 'customer', text: HELD }];
 export const lostOf = (number: string) => ({ 'en-US': `The original of ${number} is not here.`, 'de-DE': `Das Original zu ${number} fehlt.` });
 
 export function drawingAddOn() {
-  const state = { deaf: false, on: true, bySettings: false, held: false, needsAddress: false, needsTown: false, refusesOld: false, fails: false, wait: null as null | (() => Promise<void>), prints: null as null | ((input: Input) => string), inputs: [] as Input[], checks: [] as Input[] };
+  const state = { deaf: false, on: true, bySettings: false, held: false, needsAddress: false, needsTown: false, refusesOld: false, fails: false, wait: null as null | (() => Promise<void>), prints: null as null | ((input: Input) => string), asks: null as null | ((slots: unknown[]) => unknown[]), inputs: [] as Input[], checks: [] as Input[] };
   const slots: Record<string, unknown[]> = {
     invoice: [
       { id: 'number', type: 'text', required: false },
@@ -102,7 +102,7 @@ export function drawingAddOn() {
   const old = {
     key: 'invoices',
     kinds: () => Object.keys(slots).map((id) => ({ id, formats: ['pdf', 'html'] as const, paper: ['a4', 'letter'] })),
-    describe: (kind: string) => ({ slots: slots[kind] ?? [] }),
+    describe: (kind: string) => ({ slots: state.asks === null ? (slots[kind] ?? []) : state.asks(slots[kind] ?? []) }),
     render: async (input: Input) => {
       state.inputs.push(input);
       if (input.original !== undefined) {
