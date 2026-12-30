@@ -4845,7 +4845,9 @@ address or in another language.
   All documents of a table name the same one. Without `issuedTo` it is the `claimedBy` column of the
   public entries that hand out the table's documents, when each of them has the same one: an app whose
   customers sign in and see their own invoices needs nothing more. An app that names nobody, on a table
-  whose rows are issued and have a document, is refused at its install and its update.
+  whose rows are issued and have a document, is refused at its install and its update. One whose
+  `minAdminiumVersion` is below 0.4.28 is not: it installs as before, and nobody but the office opens
+  the originals of such a table.
 - Nothing else on the row counts: not another address (a gift, a colleague), not a name, not who else is
   linked. What the column held when the row was issued is compared with what it holds when somebody asks:
 

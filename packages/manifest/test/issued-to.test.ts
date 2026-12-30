@@ -70,6 +70,8 @@ describe('whom an issued row is for', () => {
     const silent = app(undefined, (m) => (m['publicAccess'] = []));
     expect(conformance(silent)).toContain(`the rows of "invoices" are issued to somebody, and ${NOBODY}`);
     expect(conformance(silent, false)).not.toContain(NOBODY);
+    // One made for an Adminium before the word is not refused for a word it could not say.
+    expect(conformance(app(undefined, (m) => Object.assign(m, { publicAccess: [], compatibility: { minAdminiumVersion: '0.4.15' } })))).not.toContain(NOBODY);
     // Its word on the document is all it takes.
     expect(conformance(app({ column: 'client_id' }, (m) => (m['publicAccess'] = [])))).not.toContain(NOBODY);
   });
