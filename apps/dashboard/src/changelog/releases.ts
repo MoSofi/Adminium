@@ -67,6 +67,32 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.29',
+    date: '2026-12-30',
+    title: 'Refunds that never go out late, invoices that stay as they were',
+    summary:
+      'A refund or a card reader charge whose answer got lost is never repeated a day later. An invoice can have one original, kept as it was when you sent it.',
+    notice: {
+      title: 'What works differently after this update',
+      items: [
+        'A refund that couldn’t be sent, or whose answer got lost, no longer goes out by itself after 20 hours. The payment is marked: look at your payment service first, then press Refund.',
+        'If you use a till with a card reader, update Point of Sale to 0.3.15 as well. Older tills don’t say it when a card may already have been charged.',
+        'A choice left out in a form can now be refused, where a role or a page may use only certain values. A website of your own must send “channel” for Bookings and “state” for Clubs & Associations.',
+        'If you set a keeping time for documents, a document now also loses what it said of a person when the time ends. Older ones are cleared in the first night, and that can’t be undone.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'Documents: with an add-on that supports it, an invoice gets one original when you send it. It is kept as it was, and opens only to the person it was issued to.' },
+      { tag: 'New', text: 'Documents: an app can say when a customer may open one, for example an invoice once the order is paid.' },
+      { tag: 'New', text: 'Memberships: the money of a second subscription can be marked as checked. When the payment service refuses a refund, Adminium says so and asks again every day for ten days.' },
+      { tag: 'Improved', text: 'Payments: a card reader charge without an answer says “No answer”, and nothing more is charged for it until somebody has looked. An amount given up comes off the reader for certain.' },
+      { tag: 'Improved', text: 'A refund, a payment, a sign-in code or an import no longer waits behind a large mailing.' },
+      { tag: 'Improved', text: 'Accounting: a refund whose sums for each tax rate don’t add up to its amount waits for you. A day you leave out keeps its figures of that moment.' },
+      { tag: 'Improved', text: 'Personal data: a person’s download holds the documents made for them, also when the record belongs to somebody else today.' },
+      { tag: 'Fixed', text: 'Payments: a payment written down just after its record was cancelled goes back by itself, and refund rows that stayed at “pending” are put right.' },
+    ],
+  },
+  {
     version: '0.4.28',
     date: '2026-12-30',
     title: 'Two faults in paid memberships',
