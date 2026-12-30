@@ -73,6 +73,7 @@ import { HostLookupFailedError, ValidationFailedError } from '../errors.js';
 import { checkHost, type HostLookup } from '../net/address-guard.js';
 import { operatorRelaySmtp, trialRelaySmtp } from './trial-relay.js';
 import { DEMO_MAIL_FROM } from '../demo/outbox.js';
+import { refuseUnreadable } from './readable.js';
 import type { EmailSendResult, EmailTransport, OutboundEmail, SmtpConfig } from './types.js';
 
 /** HKDF salt scoping the SMTP-password encryption key. */
@@ -311,6 +312,7 @@ export function createSmtpTransport(cfg: SmtpConfig): EmailTransport {
 
   return {
     async send(msg: OutboundEmail): Promise<EmailSendResult> {
+      await refuseUnreadable(msg.to);
       const { createTransport } = await import('nodemailer');
       const transporter = createTransport({
         // The checked address when there is one, the name kept for TLS (the certificate is still checked against it).
@@ -366,6 +368,7 @@ export function createSmtpTransport(cfg: SmtpConfig): EmailTransport {
 function signInTransport(cfg: SmtpConfig, signIn: NonNullable<SmtpConfig['signIn']>): EmailTransport {
   return {
     async send(msg: OutboundEmail): Promise<EmailSendResult> {
+      await refuseUnreadable(msg.to);
       const { createTransport } = await import('nodemailer');
       const builder = createTransport({ streamTransport: true, buffer: true, newline: 'windows', disableFileAccess: true, disableUrlAccess: true });
       const built = await builder.sendMail(mailOptionsOf(msg, cfg.from));

@@ -65,8 +65,8 @@ for (const [dialect, reachable] of LEGS) {
       const [schema, name] = s.t('messages').includes('.') ? s.t('messages').split('.') : [null, s.t('messages')];
       return dialect === 'postgres' ? `"${schema!}"."${name!}"` : name!;
     };
-    const message = async (): Promise<number> => {
-      const res = await s.make('owner', 'messages', { kind: 'notice', to_address: 'ava@hill.dev' });
+    const message = async (to = 'ava@hill.dev'): Promise<number> => {
+      const res = await s.make('owner', 'messages', { kind: 'notice', to_address: to });
       expect(said(res), res.body).toBe('ok');
       return Number((res.json() as { data: { id: unknown } }).data.id);
     };
@@ -101,6 +101,17 @@ for (const [dialect, reachable] of LEGS) {
       expect(await waiting(EMAIL_UNDELIVERED_JOB_KIND)).toHaveLength(1);
       await s.jobs();
       expect(await row(key)).toMatchObject({ status: 'failed', error: 'Not delivered: the email was cancelled before it was sent' });
+    });
+
+    it('an address that no mail server can be given is saved, and its row says at once why nothing went', async () => {
+      // One that reads like an address, and whose domain has no form that mail knows.
+      const key = await message('ava@xn--\u00fc.dev');
+      await s.app.outboxSender.sendApp('staffapp');
+      expect(await row(key)).toMatchObject({ status: 'sent' });
+      await s.handOver();
+      expect(await row(key)).toMatchObject({ status: 'failed', error: 'Not delivered: the recipient is not an e-mail address that mail can be sent to' });
+      // Not tried again: nothing of it would change.
+      expect(await waiting(EMAIL_SEND_JOB_KIND)).toEqual([]);
     });
 
     it('a server that stops between the two leaves a look behind, which says what did not go, and only that', async () => {

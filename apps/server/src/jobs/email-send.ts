@@ -43,6 +43,7 @@ import { createSmtpTransport, emailSecretKey, resolveSmtpConfig } from '../email
 import { createMarketingMail, HARD_BOUNCED_SENTENCE, marketingSkipSentence, saidNoSentence, STOPPED_FOR_PURPOSE_SENTENCE, type MarketingMail } from '../email/marketing.js';
 import { isShippedMark, loadMarkBytes } from '../email/marks.js';
 import { campaignMessageId, campaignSendOfReport, outboxMessageId } from '../email/message-id.js';
+import { UnreadableRecipientError } from '../email/readable.js';
 import type { PermanentRefusal } from '../email/refused.js';
 import { EMAIL_SEND_JOB_KIND, PLAIN_RECIPIENT, REPLY_TO, emailEnvelopeKey, type EmailSendReport } from '../email/send.js';
 import {
@@ -502,6 +503,12 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
         ...(envelope.autoSubmitted === true ? { autoSubmitted: true as const } : {}),
       });
     } catch (error) {
+      // Nobody can be written to at that address, now or later: its row is told now. A mail without a row fails as a job, where it is seen.
+      if (error instanceof UnreadableRecipientError && payload.report !== undefined) {
+        await undelivered(payload.report, new StoppedAtDeliveryError('not-an-address', error.message));
+        ctx.progress(100, { step: 'refused' });
+        return { templateKey: payload.templateKey, locale: payload.locale, skipped: 'not-an-address' };
+      }
       // A contact's address refused for good: on the do-not-email list, the row told now, and never tried again.
       const refused = envelope.mailClass === undefined ? null : await marketing.bounced({ error, smtpHost: config.host, address: envelope.to, origin: payload.report?.app ?? null });
       if (refused === null) throw error;

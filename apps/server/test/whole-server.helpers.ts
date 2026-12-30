@@ -133,6 +133,8 @@ export interface WholeServer {
   scheduler: ComposedServer['jobs']['scheduler'];
   /** One pass of the clock over the rules that run by it, each made due first. Answers the runs started. */
   tick: () => Promise<number>;
+  /** Hands every waiting email to the mail server for real, which `jobs` never does. */
+  handOver: () => Promise<void>;
   /** Every email queued and not yet looked at by this call, oldest first. */
   emails: () => Promise<QueuedEmail[]>;
   /** Runs `fn` with no outgoing mail set up (`MAIL_OFF`), then puts back what was. */
@@ -304,6 +306,9 @@ export async function wholeServer(
     tick: async () => {
       await meta.db.updateTable('adminium_automations').set({ nextRunAt: 1 }).where('nextRunAt', 'is not', null).execute();
       return (await scanDueSchedules({ meta, manager, enqueue: (input) => composed.jobs.enqueue(input) })).runsStarted;
+    },
+    handOver: async () => {
+      while ((await composed.jobs.worker.runOnce()) > 0);
     },
     emails: async () => {
       await shelveEmails();
