@@ -1,5 +1,9 @@
 # @adminium/site
 
+## 0.4.28
+
+No changes in this release.
+
 ## 0.4.27
 
 ### Patch Changes
