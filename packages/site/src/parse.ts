@@ -24,7 +24,9 @@ import {
   SITE_ELEMENT_KINDS,
   SITE_FIELD_AS,
   SITE_FORM_FIELD_KINDS,
+  SITE_FORM_LOOKS,
   SITE_ICONS,
+  SITE_NAV_LOOKS,
   SITE_PART_NAMES,
   SITE_SPACER_SIZES,
   SITE_TEXT_MAX,
@@ -134,13 +136,13 @@ const KIND_KEYS: Record<string, readonly string[]> = {
   divider: [],
   spacer: ['size'],
   quote: ['text', 'who'],
-  nav: ['pages'],
+  nav: ['pages', 'look'],
   rows: ['entry', 'children', 'limit', 'empty'],
   row: ['entry', 'children'],
   groups: ['entry', 'by', 'children', 'empty'],
   board: ['entry', 'by', 'children', 'empty'],
   field: ['column', 'as'],
-  form: ['entry', 'fields', 'submit', 'done', 'addOn', 'form'],
+  form: ['entry', 'fields', 'submit', 'done', 'look', 'addOn', 'form'],
   part: ['part', 'settings'],
 };
 const MOTION_VALUES: Record<string, readonly unknown[]> = {
@@ -414,7 +416,10 @@ function node(w: Walk, path: Path, n: unknown, depth: number, inData: boolean, t
     const style = n[frame];
     if (style === undefined) continue;
     styleProblems(style, join(at(frame)), w.lenient, styles);
-    if (isRecord(style) && style['sticky'] === true && !(tree.header && depth === 1)) problem(w, at(frame, 'sticky'), 'sticky', 'only the header section stays at the top');
+    if (!isRecord(style)) continue;
+    const isHeader = tree.header && depth === 1;
+    if (style['sticky'] === true && !isHeader && kind !== 'stack' && kind !== 'picture') problem(w, at(frame, 'sticky'), 'sticky', 'only the header section, a stack or a picture stays at the top');
+    if (style['place'] !== undefined && !isHeader) problem(w, at(frame, 'place'), 'place', 'only the header section has a place');
   }
   for (const p of styles.problems) w.problems.push({ ...p, code: 'style' });
   w.unknown.push(...styles.unknown);
@@ -478,6 +483,7 @@ function node(w: Walk, path: Path, n: unknown, depth: number, inData: boolean, t
       word(w, at('who'), n['who'], 'heading', false, true);
       return;
     case 'nav': {
+      oneOf(w, at('look'), n['look'], SITE_NAV_LOOKS, 'look', true);
       if (!w.rules.site) problem(w, at('kind'), 'profile', `a ${w.profile} page has no menu of pages`);
       const pages = n['pages'];
       if (pages === undefined) return;
@@ -549,6 +555,7 @@ function form(w: Walk, path: Path, n: Record<string, unknown>): void {
   }
   for (const key of ['addOn', 'form']) if (n[key] !== undefined) problem(w, at(key), 'unknown-key', "a site's form writes through one of the app's forms entries: { entry, fields, submit, done }");
   pattern(w, at('entry'), n['entry'], ENTRY_RE, "entry is the name of one of the app's forms entries");
+  oneOf(w, at('look'), n['look'], SITE_FORM_LOOKS, 'look', true);
   word(w, at('submit'), n['submit'], 'label');
   word(w, at('done'), n['done'], 'short', true);
   const fields = n['fields'];

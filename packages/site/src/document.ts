@@ -150,6 +150,11 @@ export const SITE_FIELD_AS = ['text', 'number', 'money', 'date', 'picture'] as c
 /** What a form field asks for. */
 export const SITE_FORM_FIELD_KINDS = ['text', 'long', 'email', 'tel', 'number', 'date', 'time', 'choice', 'yes-no'] as const;
 
+/** How a menu looks: a line of words, a list under one another, or keys to press. */
+export const SITE_NAV_LOOKS = ['line', 'list', 'keys'] as const;
+/** How a form looks: boxes, lines to write on, a sentence with gaps, or choices laid out as tiles. */
+export const SITE_FORM_LOOKS = ['boxes', 'lines', 'sentence', 'tiles'] as const;
+
 /** How a button looks. */
 export const SITE_BUTTON_LOOKS = ['primary', 'secondary', 'plain'] as const;
 
@@ -244,6 +249,8 @@ export const SITE_SPACES = ['none', 'xs', 's', 'm', 'l', 'xl', '2xl'] as const;
 export type SiteSpace = (typeof SITE_SPACES)[number];
 /** Text sizes, by token. */
 export const SITE_TEXT_SIZES = ['xs', 's', 'm', 'l', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl'] as const;
+/** Where the site's header stands: over the page, at one of its sides as a rail, or as a bar at the foot of the window. */
+export const SITE_PLACES = ['top', 'start', 'end', 'bottom'] as const;
 /** A picture's shapes: `fill` takes the height of the row it stands in. */
 export const SITE_RATIOS = ['auto', 'square', 'wide', 'tall', 'photo', 'portrait', 'panorama', 'fill'] as const;
 /** Two columns of unequal width, by their shares. */
@@ -296,8 +303,10 @@ export interface SiteStyle {
   border?: boolean;
   /** Shown on this frame (false hides it there). */
   visible?: boolean;
-  /** A header section that stays at the top while the page scrolls. */
+  /** A header section, or a part beside a longer one, that stays at the top while the page scrolls. */
   sticky?: boolean;
+  /** Where the header stands (the header section only). At a side or at the foot it always stays in view. */
+  place?: (typeof SITE_PLACES)[number];
   /** A picture's shape. */
   ratio?: (typeof SITE_RATIOS)[number];
   /** How a picture fills its box. */
@@ -331,9 +340,9 @@ export const SITE_POINTERS = ['far', 'near', 'tilt', 'play'] as const;
 /**
  * With the page's scroll: a picture drifts in its frame, grows to its full size, turns, plays its film, or a line moves
  * aside. `hold` keeps a section in the window for a while, the films in it playing meanwhile; `steps` shows a held
- * stack's children one after another in the same place.
+ * stack's children one after another in the same place; `across` lays them side by side and moves them past sideways.
  */
-export const SITE_SCROLLS = ['drift', 'grow', 'turn', 'aside', 'play', 'hold', 'steps'] as const;
+export const SITE_SCROLLS = ['drift', 'grow', 'turn', 'aside', 'play', 'hold', 'steps', 'across'] as const;
 export interface SiteMotion {
   appear?: SiteAppear;
   /** Children appear one after another (a row of cards). */
@@ -451,6 +460,7 @@ export interface QuoteElement extends SiteNodeBase {
 export interface NavElement extends SiteNodeBase {
   kind: 'nav';
   pages?: string[];
+  look?: (typeof SITE_NAV_LOOKS)[number];
 }
 
 /** The rows a site entry reaches, each drawn with the children as its item. */
@@ -504,7 +514,7 @@ export interface SiteFormField {
  * entries; on a Landing page it is one of the forms add-on's forms.
  */
 export type FormElement = SiteNodeBase & { kind: 'form' } & (
-    | { entry: string; fields: SiteFormField[]; submit: WordKey; done: WordKey }
+    | { entry: string; fields: SiteFormField[]; submit: WordKey; done: WordKey; look?: (typeof SITE_FORM_LOOKS)[number] }
     | { addOn: string; form: string }
   );
 

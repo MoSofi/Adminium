@@ -7,7 +7,7 @@
  *
  * Pure.
  */
-import { SITE_APPEARS, SITE_COLOR_TOKENS, SITE_FOCUSES, SITE_RADII, SITE_RATIOS, SITE_SHADES, SITE_SHADOWS, SITE_SPACES, SITE_SPLITS, SITE_TEXT_SIZES, type SiteStyle, type SiteStyleKey } from './document.js';
+import { SITE_APPEARS, SITE_COLOR_TOKENS, SITE_FOCUSES, SITE_PLACES, SITE_RADII, SITE_RATIOS, SITE_SHADES, SITE_SHADOWS, SITE_SPACES, SITE_SPLITS, SITE_TEXT_SIZES, type SiteStyle, type SiteStyleKey } from './document.js';
 
 /** Every value a key takes (a number range for `columns`, booleans for the switches). */
 export const STYLE_VALUES: Readonly<Record<SiteStyleKey, readonly (string | boolean | number)[]>> = {
@@ -39,6 +39,7 @@ export const STYLE_VALUES: Readonly<Record<SiteStyleKey, readonly (string | bool
   border: [true, false],
   visible: [true, false],
   sticky: [true, false],
+  place: SITE_PLACES,
   ratio: SITE_RATIOS,
   fit: ['cover', 'contain'],
   focus: SITE_FOCUSES,

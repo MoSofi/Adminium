@@ -11,7 +11,10 @@
  * way to the site's own "done" words.
  *
  * A choice offers the values the door says its column takes; while the door
- * has not said, or says nothing, the form is not drawn.
+ * has not said, or says nothing, the form is not drawn. In the `tiles` look
+ * the values lie side by side as a group of radio buttons; every other look
+ * draws a select, whose empty choice in a `sentence` is an ellipsis, so the
+ * gap can be seen.
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useT } from '@adminium/i18n/react';
@@ -153,12 +156,24 @@ export function SiteForm({ app, element, words, rowWords, language }: { app: str
         const value = values[field.column];
         const set = (next: Value) => setValues((held) => ({ ...held, [field.column]: next }));
         const common = { id, name: field.column, 'aria-invalid': error === undefined ? undefined : true, 'aria-describedby': described, required: field.required === true };
+        const tiles = field.kind === 'choice' && element.look === 'tiles';
         let control: ReactNode;
         if (field.kind === 'long') control = <textarea {...common} className="site-form-input site-form-input-long" value={typeof value === 'string' ? value : ''} onChange={(e) => set(e.target.value)} />;
+        else if (tiles)
+          control = (
+            <div role="radiogroup" className="site-form-choices" aria-labelledby={`${id}-label`} aria-describedby={described} aria-invalid={error === undefined ? undefined : true} aria-required={field.required === true || undefined}>
+              {(choices[field.column] ?? []).map((choice, at) => (
+                <label key={String(choice)} className="site-form-choice">
+                  <input type="radio" id={at === 0 ? id : `${id}-${at}`} name={field.column} value={String(choice)} checked={value === String(choice)} onChange={() => set(String(choice))} />
+                  <span>{rowWords(String(choice))}</span>
+                </label>
+              ))}
+            </div>
+          );
         else if (field.kind === 'choice')
           control = (
             <select {...common} className="site-form-input" value={typeof value === 'string' ? value : ''} onChange={(e) => set(e.target.value)}>
-              <option value="" />
+              <option value="">{element.look === 'sentence' ? '…' : ''}</option>
               {(choices[field.column] ?? []).map((choice) => (
                 <option key={String(choice)} value={String(choice)}>
                   {rowWords(String(choice))}
@@ -168,12 +183,23 @@ export function SiteForm({ app, element, words, rowWords, language }: { app: str
           );
         else if (field.kind === 'yes-no') control = <input {...common} type="checkbox" className="site-form-tick" checked={value === true} onChange={(e) => set(e.target.checked)} />;
         else control = <input {...common} type={INPUT_TYPES[field.kind] ?? 'text'} className="site-form-input" value={typeof value === 'string' ? value : ''} onChange={(e) => set(e.target.value)} />;
+        const label = (
+          <>
+            {words(field.label)}
+            {field.required === true ? null : <span className="site-form-optional"> ({t('x:optional', 'Optional')})</span>}
+          </>
+        );
         return (
           <div key={field.column} className={field.kind === 'yes-no' ? 'site-form-field site-form-field-tick' : 'site-form-field'}>
-            <label className="site-form-label" htmlFor={id}>
-              {words(field.label)}
-              {field.required === true ? null : <span className="site-form-optional"> ({t('x:optional', 'Optional')})</span>}
-            </label>
+            {tiles ? (
+              <span className="site-form-label" id={`${id}-label`}>
+                {label}
+              </span>
+            ) : (
+              <label className="site-form-label" htmlFor={id}>
+                {label}
+              </label>
+            )}
             {help === '' ? null : (
               <span id={`${id}-help`} className="site-form-help">
                 {help}

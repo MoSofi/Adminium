@@ -184,7 +184,7 @@ function Field({ node, ctx }: { node: SiteElementOf<'field'>; ctx: Ctx }) {
 
 /** A form for a visitor through the host's slot; on the canvas without one, a stand-in of its fields. */
 function Form({ node, ctx }: { node: FormElement; ctx: Ctx }) {
-  const props = nodeProps(node, ctx, 'site-form');
+  const props = nodeProps(node, ctx, 'look' in node && node.look !== undefined ? `site-form site-form-${node.look}` : 'site-form');
   const drawn = ctx.props.slots?.form?.(node, (key) => ctx.text(key), (value) => rowText(ctx.doc, value, ctx.language));
   if (drawn !== undefined && drawn !== null)
     return (
@@ -234,7 +234,7 @@ function Nav({ node, ctx }: { node: SiteElementOf<'nav'>; ctx: Ctx }) {
     })
     .filter((item) => item.drawn !== null);
   return (
-    <nav {...nodeProps(node, ctx, 'site-nav')} aria-label={ctx.text(ctx.doc.name) || undefined}>
+    <nav {...nodeProps(node, ctx, node.look === undefined ? 'site-nav' : `site-nav site-nav-${node.look}`)} aria-label={ctx.text(ctx.doc.name) || undefined}>
       <ul>
         {items.map(({ page, drawn }) => (
           <li key={page.id}>{drawn}</li>

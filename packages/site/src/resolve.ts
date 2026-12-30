@@ -126,7 +126,7 @@ function declarations(key: SiteStyleKey, value: string | number | boolean): stri
     case 'content':
       return v === 'full' ? '--site-content:none;padding-inline:0' : v === 'wide' ? '--site-content:90rem;padding-inline:max(var(--site-gutter), 3cqi)' : '--site-content:72rem;padding-inline:var(--site-gutter)';
     case 'height':
-      return v === 'auto' ? 'min-height:0' : `min-height:calc(var(--site-screen, 100svh) * ${v === 'screen' ? '1' : '0.5'})`;
+      return v === 'auto' ? 'min-height:0' : `min-height:calc((var(--site-screen, 100svh) - var(--site-foot, 0px)) * ${v === 'screen' ? '1' : '0.5'})`;
     case 'textSize':
       if (DISPLAY[v] !== undefined) return `font-size:calc(min(${DISPLAY[v][0]}, ${DISPLAY[v][1]}) * var(--site-scale, 1));line-height:var(--site-display-line, 1);letter-spacing:var(--site-display-track, -0.015em)`;
       return `font-size:calc(${TEXT[v]!} * var(--site-scale, 1))`;
@@ -149,6 +149,9 @@ function declarations(key: SiteStyleKey, value: string | number | boolean): stri
       return value === true ? 'border:1px solid var(--site-border)' : 'border:0';
     case 'sticky':
       return value === true ? 'position:sticky;top:0;z-index:20' : 'position:static';
+    case 'place':
+      // Drawn with the parts of the page beside it: see `places`.
+      return `--site-place:${v}`;
     case 'ratio':
       return v === 'fill' ? 'aspect-ratio:auto;align-self:stretch;width:100%;--site-frame:absolute' : v === 'auto' ? 'aspect-ratio:auto;--site-frame:relative' : `aspect-ratio:${RATIO[v]!};--site-shape:${RATIO[v]!};width:100%;--site-frame:absolute`;
     case 'fit':
@@ -188,16 +191,54 @@ function films(): string {
   return `${upTo('columns', 1, SITE_FILM_COLUMNS_MAX)}\n${upTo('count', 2, SITE_FILM_COUNT_MAX)}\n${upTo('spill', SITE_FILM_SPILL_MIN, SITE_FILM_SPILL_MAX)}`;
 }
 
+/**
+ * Where the header stands on one frame. At a side it is a rail as high as the
+ * window with the page beside it; at the foot a bar over the page's lower
+ * edge. It takes no room of its own in either, so it stays while the page
+ * scrolls (a part as high as the window ends above the bar), or with `width: narrow` a card in the lower corner, and a frame that
+ * puts it back at the top undoes both.
+ */
+function places(prefix: string): string {
+  const at = (place: string) => `.site-root > header.site-section.${prefix}-place-${place}`;
+  const off = 'position:sticky;top:0;block-size:0;min-height:0;padding:0;z-index:30;border:0';
+  const inner = 'position:absolute;margin:0;max-inline-size:none;overflow:auto;background-color:inherit;color:inherit';
+  const rail = (place: 'start' | 'end') =>
+    [
+      `${at(place)}{${off}}`,
+      `${at(place)} > .site-section-inner{${inner};inset:0 auto auto auto;inset-inline-${place}:0;inline-size:var(--site-rail);max-block-size:none;block-size:var(--site-screen, 100svh);translate:none;flex-flow:column nowrap;align-items:stretch;justify-content:space-between;padding:var(--site-rail-pad)}`,
+      `${at(place)} ~ *{--site-foot:0px;margin-inline:0;margin-inline-${place}:var(--site-rail)}`,
+      `${at(place)} ~ footer{padding-block-end:calc(1rem * var(--site-density))}`,
+    ].join('\n');
+  return [
+    `${at('top')}{position:sticky;top:0;block-size:auto;z-index:30}`,
+    `${at('top')} > .site-section-inner{position:static;inline-size:auto;block-size:auto;translate:none;overflow:visible;flex-flow:row wrap;align-items:center;justify-content:space-between;gap:0.5rem 1.75rem;padding:0.75rem var(--site-gutter)}`,
+    `${at('top')} ~ *{--site-foot:0px;margin-inline:0}`,
+    rail('start'),
+    rail('end'),
+    `${at('bottom')}{${off}}`,
+    `${at('bottom')} > .site-section-inner{${inner};inset:var(--site-screen, 100svh) 0 auto 0;inline-size:auto;block-size:auto;translate:0 -100%;flex-flow:row nowrap;align-items:center;justify-content:space-between;box-sizing:border-box;min-block-size:5.5rem;padding:0.35rem var(--site-gutter)}`,
+    `${at('bottom')} ~ *{--site-foot:5.5rem;margin-inline:0}`,
+    `${at('bottom')} ~ footer{padding-block-end:7rem}`,
+    // As a card of its own in the lower corner, over the page: the page keeps the whole window.
+    `${at('bottom')}.${prefix}-width-narrow{max-width:none;margin-inline:0}`,
+    `${at('bottom')}.${prefix}-width-narrow > .site-section-inner{inset-inline:var(--site-gutter) auto;inline-size:max-content;min-block-size:0;margin-block-start:calc(-1 * var(--site-gutter));flex-flow:column nowrap;align-items:flex-start;gap:1rem;padding:1.25rem 1.5rem;border-radius:var(--site-radius);box-shadow:var(--site-shadow-lg)}`,
+    `${at('bottom')}.${prefix}-width-narrow ~ *{--site-foot:0px}`,
+    `${at('bottom')}.${prefix}-width-full > .site-section-inner{inset-inline:0;inline-size:auto;min-block-size:5.5rem;margin-block-start:0;flex-flow:row nowrap;align-items:center;gap:1.75rem;padding:0.35rem var(--site-gutter);border-radius:0}`,
+    `${at('bottom')}.${prefix}-width-full ~ *{--site-foot:5.5rem}`,
+  ].join('\n');
+}
+
 /** The utility rules `site.css` carries: every key's every value, for Desktop, then Tablet, then Phone. */
 export function utilityCss(): string {
   const rules = (prefix: string) =>
     CLASS_KEYS.flatMap((key) => STYLE_VALUES[key].map((value) => `.site-root .${prefix}-${key}-${token(value)}{${declarations(key, value)}}`)).join('\n');
   return [
     rules(PREFIX.style),
+    places(PREFIX.style),
     films(),
     inColumns(),
-    `@container site (max-width: ${String(FRAME_BREAKS.tablet)}px) {\n${rules(PREFIX.tablet)}\n}`,
-    `@container site (max-width: ${String(FRAME_BREAKS.phone)}px) {\n${rules(PREFIX.phone)}\n}`,
+    `@container site (max-width: ${String(FRAME_BREAKS.tablet)}px) {\n${rules(PREFIX.tablet)}\n${places(PREFIX.tablet)}\n}`,
+    `@container site (max-width: ${String(FRAME_BREAKS.phone)}px) {\n${rules(PREFIX.phone)}\n${places(PREFIX.phone)}\n}`,
     `@container site (min-width: ${String(FRAME_BREAKS.tablet + 1)}px) {\n.site-root .s-hide-d{display:none}\n}`,
     `@container site (min-width: ${String(FRAME_BREAKS.phone + 1)}px) and (max-width: ${String(FRAME_BREAKS.tablet)}px) {\n.site-root .s-hide-t{display:none}\n}`,
     `@container site (max-width: ${String(FRAME_BREAKS.phone)}px) {\n.site-root .s-hide-p{display:none}\n}`,

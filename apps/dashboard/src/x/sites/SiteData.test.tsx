@@ -236,6 +236,38 @@ describe('a site\'s form, for a visitor', () => {
     expect([...topic.options].map((one) => [one.value, one.textContent])).toEqual([['', ''], ['order', 'Bestellung'], ['other', 'other']]);
   });
 
+  it('lays the choices of a tiles form side by side, and marks the gap of a sentence', async () => {
+    const element = { id: 'ask', kind: 'form' as const, entry: 'ask', fields: [{ column: 'topic', label: 'ft', kind: 'choice' as const, required: true }], submit: 'fs', done: 'fd' };
+    stubFetch();
+    const i18n = await initXWords(languageOfTag('en-US').id);
+    const show = (look: 'tiles' | 'sentence') =>
+      render(
+        <I18nProvider i18n={i18n}>
+          <SiteForm app="bakery" element={{ ...element, look }} words={(key) => key} rowWords={(value) => value} language="en" />
+        </I18nProvider>,
+      );
+    show('tiles');
+    const group = await screen.findByRole('radiogroup', { name: 'ft' });
+    // Nothing picked: refused, the first tile focused, the group marked.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'fs' }));
+    });
+    const [first, second] = within(group).getAllByRole('radio') as HTMLInputElement[];
+    expect(group.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(first);
+    expect(posts).toEqual([]);
+    fireEvent.click(screen.getByLabelText('other'));
+    expect([first!.checked, second!.checked]).toEqual([false, true]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'fs' }));
+    });
+    expect(await screen.findByText('fd')).toBeTruthy();
+    expect(posts[0]?.body).toEqual({ values: { topic: 'other' }, website: '' });
+    cleanup();
+    show('sentence');
+    expect(((await screen.findByLabelText('ft')) as HTMLSelectElement).options[0]!.textContent).toBe('…');
+  });
+
   it('offers the door\'s choices, checks a required field first, and sends the rest with a solved check', async () => {
     await show('/shop/contact');
     const name = await screen.findByLabelText('Your name');
