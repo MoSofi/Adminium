@@ -512,7 +512,7 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 
 /* A menu under one another, and one of keys. */
 .site-nav-list ul { flex-direction: column; gap: 0.35rem; }
-.site-nav-keys ul { display: grid; grid-template-columns: repeat(var(--site-keys, 2), minmax(0, 1fr)); gap: 0.6rem; }
+.site-nav-keys ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.75rem), 1fr)); gap: 0.6rem; }
 .site-nav.site-nav-keys a { display: flex; align-items: flex-end; block-size: 100%; min-block-size: 4.25rem; padding: 0.6rem 0.7rem; border-radius: calc(var(--site-radius-control) / 2 + 4px); background: var(--site-surface); color: var(--site-fg); box-shadow: 0 4px 0 var(--site-border); line-height: 1.15; text-decoration: none; overflow-wrap: anywhere; transition: translate 0.12s, box-shadow 0.12s, background-color 0.2s; }
 .site-nav.site-nav-keys a:hover { translate: 0 2px; box-shadow: 0 2px 0 var(--site-border); text-decoration: none; }
 .site-nav.site-nav-keys a:active,
