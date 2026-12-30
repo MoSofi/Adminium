@@ -440,10 +440,10 @@ describe('room for thirty-two rules', () => {
     expect(words(rules(classed(), 24))).not.toContain('automations.more');
     expect(issuesOf(rules(crm('0.3.36'), 24))).toBe('');
     expect(issuesOf(rules(crm('0.3.36'), 25))).toContain('automations: "automations.more" is read by Adminium 0.3.38 and later, and compatibility.minAdminiumVersion is 0.3.36: set it to 0.3.38 or later');
-    expect(issuesOf(rules(classed(), 33))).toContain('automations: "automations.upTo64" is read by Adminium 0.4.28 and later');
+    expect(issuesOf(rules(classed(), 33))).toContain('automations: "automations.upTo64" is read by Adminium 0.4.29 and later');
     const later = (count: number): Crm => {
       const doc = rules(classed(), count);
-      doc.compatibility.minAdminiumVersion = '0.4.28';
+      doc.compatibility.minAdminiumVersion = '0.4.29';
       return doc;
     };
     expect(issuesOf(later(64))).toBe('');

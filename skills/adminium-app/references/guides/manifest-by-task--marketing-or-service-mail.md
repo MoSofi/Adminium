@@ -17,6 +17,6 @@ confirmation, a receipt). Say which in `emails.json`, beside `kinds`:
 - Marketing mail is not sent to an address on the do-not-email list. Mark a mail service only when
   the person needs it whatever they said about offers.
 
-`automations.json` holds up to 64 rules; more than 24 also needs `0.3.38`, more than 32 `0.4.28`.
+`automations.json` holds up to 64 rules; more than 24 also needs `0.3.38`, more than 32 `0.4.29`.
 
 Reference: [Marketing or service](https://docs.adminium.dev/reference/manifest/#marketing-or-service).

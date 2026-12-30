@@ -33,7 +33,7 @@ invoice, receipt or statement, drawn by an add-on that renders documents. Up to 
 | `options` | no | How it is drawn: `{ "locale"?, "paper"?, "formats"?, "prefix"?, "literals"? }`: its language tag, paper size, `html` and/or `pdf`, what a document number starts with (`INV-`, up to 20 characters) and up to 32 fixed texts by slot. The operator's to change afterwards. Needs Adminium 0.3.49. |
 | `trigger` | no | `{ "event", "when"? }`: drawn by itself on `record.created` or `record.updated`, and with `when: { "column", "value"? }` (updates only) when that column changes, or changes to that value. Needs Adminium 0.3.49. |
 | `deliver` | no | `{ "store"?, "emailSlot"? }`: a drawn document is kept, and emailed to the address a slot holds. The slot arrives empty, for the owner to choose. Needs Adminium 0.3.49. |
-| `issuedTo` | when the table's rows are issued | `{ "via"?, "column" }`: the column that says whom an issued row is for, a person of the app or an address. Its [original](https://docs.adminium.dev/reference/manifest/#the-one-original-of-an-issued-row) is handed to nobody else. Needs Adminium 0.4.28. |
+| `issuedTo` | when the table's rows are issued | `{ "via"?, "column" }`: the column that says whom an issued row is for, a person of the app or an address. Its [original](https://docs.adminium.dev/reference/manifest/#the-one-original-of-an-issued-row) is handed to nobody else. Needs Adminium 0.4.29. |
 
 The slots are the add-on's words (`number`, `issuedAt`, `items`): a shape's own profiles, in the
 add-on's manifest, show the ones it draws. Each slot reads one of:

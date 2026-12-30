@@ -341,7 +341,7 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
   request; code that runs out of its time three times in a row is left alone for ten seconds, in
   that database and for that question. Only calls a person makes in
   the dashboard count towards that: not those of a guest, a customer, an API key, a payment or an
-  automation. One save by a guest, a customer or a public key may hand your code 800 KB at most (640 before Adminium 0.4.28),
+  automation. One save by a guest, a customer or a public key may hand your code 800 KB at most (640 before Adminium 0.4.29),
   all its calls together: more is refused (`too-much`) before your code runs. A giving back has no
   such limit.
 - **It is checked.** Every row it answers must be for a table and column the ledger's `writes`

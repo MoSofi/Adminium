@@ -264,7 +264,7 @@ the database.
 | `connectedAccounts` | no | Each row may connect its own outside account (a team member's calendar) through the add-ons it names: `{ "from", "address"?, "name"?, "active"? }`. `from` lists add-ons the app requires or suggests, `address` is the column a connect link is sent to, `name` the column naming the person, and `active` a bool whose row, switched off, has its connection ended. A role's `accounts:@:connect`, `send-link` and `disconnect` grants name who may act. Needs Adminium 0.3.71. |
 | `occupies` | no | Rows that take a resource for a time (a room for an hour, a van for a day), never overlapping; see [A resource and a time](#a-resource-and-a-time). A table has one of `capacity`, `booking` and `occupies`. Needs Adminium 0.3.28. |
 | `timetable` | no | Dated rows Adminium makes from a weekly timetable and keeps in step with it (the classes of a studio); see [A weekly timetable](#a-weekly-timetable). |
-| `fromTemplate` | no | A new row made from a template gets the template's own rows (a trip its days, parts and rooms), one list or up to four; see [A row made from a template](#a-row-made-from-a-template). An app's only. Needs Adminium 0.3.80; several lists need 0.4.28. |
+| `fromTemplate` | no | A new row made from a template gets the template's own rows (a trip its days, parts and rooms), one list or up to four; see [A row made from a template](#a-row-made-from-a-template). An app's only. Needs Adminium 0.3.80; several lists need 0.4.29. |
 | `book` | no | Places in a class (a course, a tour), booked by what a person holds: a membership, a pack, a price of its own, or nothing; see [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.9. |
 | `access` | no | `"named"`: only a role that names the table reaches it, never one that may use every table. See [Whose a row is](#whose-a-row-is). On an add-on's table needs Adminium 0.4.17. |
 | `states` | no | The states a row moves through, what is locked in each, and the child tables tied to them; see [States](#states). |
@@ -4425,11 +4425,11 @@ values. The names are the ones [public access](#public-access) uses:
 | `writableFrom` | no | `{ "<column>": [1–32 values] }`: the update reaches a row only while that column of the row holds one of these values. Any column of the table, in `writable` or not. Needs `writable`, and `minAdminiumVersion` 0.3.19 or later. |
 | `readable` | no | The only columns the role's read of the table shows, 1–200, each once. The key is always read; a link to another row is read only when it is listed, as any column (0.3.35; before, every link was read). Needs the role's `table:@<ref>:read`. |
 | `creatable` | no | The only columns a new row the role creates may be given; the rest take their defaults or what Adminium decides. Needs the role's `table:@<ref>:create`. |
-| `creatableValues` | no | For a column in `creatable`, the only values a new row may be given (1–32). Needs `creatable`. A column left out is judged as if its default had been sent (0.4.28): see below. |
+| `creatableValues` | no | For a column in `creatable`, the only values a new row may be given (1–32). Needs `creatable`. A column left out is judged as if its default had been sent (0.4.29): see below. |
 
 A limit names `writable`, `readable`, `creatable`, or any of them.
 
-**A limited column that is left out** (Adminium 0.4.28 and later). A new row that leaves out a
+**A limited column that is left out** (Adminium 0.4.29 and later). A new row that leaves out a
 column of `creatableValues` takes that column's default, so the default is judged as if it had been
 sent. When it is not one of the values, the save is refused `422` `VALIDATION_FAILED`, with
 `details.fields.<column>.code` `choice-needed`, and the form says so at the field. A column with no
@@ -4722,7 +4722,7 @@ invoice, receipt or statement, drawn by an add-on that renders documents. Up to 
 | `options` | no | How it is drawn: `{ "locale"?, "paper"?, "formats"?, "prefix"?, "literals"? }`: its language tag, paper size, `html` and/or `pdf`, what a document number starts with (`INV-`, up to 20 characters) and up to 32 fixed texts by slot. The operator's to change afterwards. Needs Adminium 0.3.49. |
 | `trigger` | no | `{ "event", "when"? }`: drawn by itself on `record.created` or `record.updated`, and with `when: { "column", "value"? }` (updates only) when that column changes, or changes to that value. Needs Adminium 0.3.49. |
 | `deliver` | no | `{ "store"?, "emailSlot"? }`: a drawn document is kept, and emailed to the address a slot holds. The slot arrives empty, for the owner to choose. Needs Adminium 0.3.49. |
-| `issuedTo` | when the table's rows are issued | `{ "via"?, "column" }`: the column that says whom an issued row is for, a person of the app or an address. Its [original](#the-one-original-of-an-issued-row) is handed to nobody else. Needs Adminium 0.4.28. |
+| `issuedTo` | when the table's rows are issued | `{ "via"?, "column" }`: the column that says whom an issued row is for, a person of the app or an address. Its [original](#the-one-original-of-an-issued-row) is handed to nobody else. Needs Adminium 0.4.29. |
 
 The slots are the add-on's words (`number`, `issuedAt`, `items`): a shape's own profiles, in the
 add-on's manifest, show the ones it draws. Each slot reads one of:
@@ -4846,7 +4846,7 @@ address or in another language.
   public entries that hand out the table's documents, when each of them has the same one: an app whose
   customers sign in and see their own invoices needs nothing more. An app that names nobody, on a table
   whose rows are issued and have a document, is refused at its install and its update. One whose
-  `minAdminiumVersion` is below 0.4.28 is not: it installs as before, and nobody but the office opens
+  `minAdminiumVersion` is below 0.4.29 is not: it installs as before, and nobody but the office opens
   the originals of such a table.
 - Nothing else on the row counts: not another address (a gift, a colleague), not a name, not who else is
   linked. What the column held when the row was issued is compared with what it holds when somebody asks:
@@ -6815,7 +6815,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `module` | no | The [part](#parts) of the app the entry belongs to: while that part is off the entry answers as one that is not there. Needs Adminium 0.3.28. |
 | `select` | no | The columns a response carries. Default: every column the app declares for the table. An entry with `claimedBy` must list them. |
 | `writable` | no | The columns a create or change may set. Never a column whose value Adminium decides. An entry with `POST` or `PATCH` lists them: one left with no column a browser may set is refused. |
-| `writableValues` | no | `{ "<column>": [1–32 values] }`: the only values a browser may write into a writable column, on a create or a change. Each value must fit the column. On a create, a column left out is judged as if its default had been sent (0.4.28): one that is not among the values is refused `400` `PUBLIC_WRITE_REFUSED` with `params.column` and `params.reason` `choice-needed`; a dry run is answered. |
+| `writableValues` | no | `{ "<column>": [1–32 values] }`: the only values a browser may write into a writable column, on a create or a change. Each value must fit the column. On a create, a column left out is judged as if its default had been sent (0.4.29): one that is not among the values is refused `400` `PUBLIC_WRITE_REFUSED` with `params.column` and `params.reason` `choice-needed`; a dry run is answered. |
 | `writableWhen` | no | The state a row must be in to be changed, per column: `[1–32 values]`, where `null` stands for "still empty" (on a nullable column); `"from-now"`, a `timestamptz` still ahead; `{ "within": <minutes> }`, a `timestamptz` no more than that many minutes ahead (1–1440; a past time always passes; at most one per entry); `"from-today"`, a `date` of today or later on the venue's calendar; `"before-today"`, a `date` already past; or a window on a moment, `{ "after"?, "before"?, "where"? }`, see [Windows on a moment](#windows-on-a-moment). Needs `PATCH`, except a window keyed by a `visibleWith` link on a create. |
 | `requires` | no | 1–8 `writable` columns every write through the entry must fill: accepting a proposal carries the name typed as its signature. |
 | `requiresWhen` | no | `{ "<column>": { "<other column>": [values] } }`, 1–8 columns: a `writable` column a write must fill when it sets the other column to one of the values, and may write at no other time. See [A value asked for with a choice](#a-value-asked-for-with-a-choice). |
@@ -7135,7 +7135,7 @@ named. A kind is listed once.
 
 When a new version of an app starts to use `when`, a document a customer could open before may close
 to them, and the check before the update names it. Of documents drawn before, only those open whose
-state the log of changes still tells. Needs Adminium 0.4.28.
+state the log of changes still tells. Needs Adminium 0.4.29.
 
 ### Rows visible with their parent
 
@@ -8082,7 +8082,7 @@ claims `by: "token"`, and every entry on it is `GET` only, reaching the rest thr
 
 ## Automations
 
-`automations` lists up to 64 rules (more than 12 needs `minAdminiumVersion` `0.3.28`, more than 24 `0.3.38`, more than 32 `0.4.28`) an app or an add-on brings with it: "when a stock point falls
+`automations` lists up to 64 rules (more than 12 needs `minAdminiumVersion` `0.3.28`, more than 24 `0.3.38`, more than 32 `0.4.29`) an app or an add-on brings with it: "when a stock point falls
 to its reorder level, write a request and tell the managers". A rule is written the way the
 [rules page](/guides/automations/) stores one, a trigger and then a flow of steps. A manifest
 that uses it sets `compatibility.minAdminiumVersion` to `0.3.18` or later.

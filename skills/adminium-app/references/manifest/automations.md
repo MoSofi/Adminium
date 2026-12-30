@@ -2,7 +2,7 @@
 
 # Manifest spec: Automations
 
-`automations` lists up to 64 rules (more than 12 needs `minAdminiumVersion` `0.3.28`, more than 24 `0.3.38`, more than 32 `0.4.28`) an app or an add-on brings with it: "when a stock point falls
+`automations` lists up to 64 rules (more than 12 needs `minAdminiumVersion` `0.3.28`, more than 24 `0.3.38`, more than 32 `0.4.29`) an app or an add-on brings with it: "when a stock point falls
 to its reorder level, write a request and tell the managers". A rule is written the way the
 [rules page](https://docs.adminium.dev/guides/automations/) stores one, a trigger and then a flow of steps. A manifest
 that uses it sets `compatibility.minAdminiumVersion` to `0.3.18` or later.
