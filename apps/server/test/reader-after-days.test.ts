@@ -407,6 +407,31 @@ describe.each(LEGS)('a charge on a card reader whose answer was lost, looked at 
     }
   });
 
+  it.runIf(available)('counts only the hours the server ran: one switched off every night frees a dead reader too', async () => {
+    const one = await counter();
+    const attempt = await one.charge();
+    one.fake.lose('offline');
+    const start = one.world.now;
+    /** The server runs for ten hours of a day, and is off for the rest of it. */
+    const day = async (nr: number): Promise<void> => {
+      one.world.now = Math.max(one.world.now, start + nr * 24 * HOUR);
+      for (;;) {
+        await one.work(attempt.id);
+        const [next] = await one.waiting(attempt.id);
+        if (next === undefined || (await one.now(attempt.id)).state === 'failed' || next.runAt >= start + (nr * 24 + 10) * HOUR) return;
+        one.world.now = Math.max(one.world.now + 1, next.runAt);
+      }
+    };
+    await day(0);
+    await day(1);
+    // Twenty hours of silence that it was there for, in 34.
+    expect((await one.now(attempt.id)).state).toBe('open');
+    await day(2);
+    expect(await one.flag(attempt.id)).toMatchObject(LEFT);
+    expect(one.world.now - start).toBeGreaterThanOrEqual((2 * 24 + 4) * HOUR - 30 * MINUTE);
+    expect((await one.charge()).state).toBe('open');
+  }, 120_000);
+
   it.runIf(available).each(['offline', 'NOT_FOUND'] as const)('asks a reader that never comes back (%s) less and less often, and leaves the charge to a person after a day', async (how) => {
     const one = await counter();
     const attempt = await one.charge();

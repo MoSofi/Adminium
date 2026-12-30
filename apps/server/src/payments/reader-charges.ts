@@ -381,7 +381,9 @@ export async function pollReaderCharge(deps: ReaderChargeDeps, attemptId: string
   if (!late && !ON_THE_WAY.has(attempt.state)) return attempt.state;
   // The look from before the first send: the others go on without it.
   if (tick === 0 && (await jobsRepo(deps.meta).anyActiveOf(pollKeys(attempt.id), `${pollKeys(attempt.id)}0`))) return attempt.state;
-  await lookAt(deps, attempt, at, { tick, tipping, since: due !== undefined && at - due > LATE_LOOK_MS ? undefined : since }, late);
+  // Hours this server was off are no silence of the reader: they are left out, and the ones before them still count.
+  const off = due !== undefined && at - due > LATE_LOOK_MS ? at - due : 0;
+  await lookAt(deps, attempt, at, { tick, tipping, since: since === undefined ? undefined : since + off }, late);
   return (await attempts.byId(attempt.id))?.state ?? 'gone';
 }
 
