@@ -204,6 +204,8 @@
       "byHand": "Zapsali jste to do účetnictví ručně a od té doby se to tady změnilo. Porovnejte obojí a pak zde znovu řekněte, že je to vyřízené.",
       "realSale": "Byla za to jen zkušební platba. V účetnictví to je, protože někdo řekl, že to byl skutečný prodej.",
       "noWay": "U tohoto záznamu dárkové karty není uvedeno, jak se platilo, proto nebyl odeslán. Zapište ho do účetnictví ručně a pak zde potvrďte, že jste se o něj postarali.",
+      "beforeStart": "Nese datum z doby před začátkem účetnictví, proto se samo nikdy nezaúčtuje. Pokud peníze přišly až později, zadejte den, kdy přišly, a odejde to do účetnictví samo. Pokud datum sedí, ujistěte se, že to účetnictví má, a pak zde řekněte, že je to vyřízené.",
+      "notAsThen": "Když účetnictví začalo, už to tu bylo, a od té doby to bylo smazáno nebo změněno. Pokud to někdo zadal znovu s pozdějším datem, může mít účetnictví ty peníze dvakrát. Pokud je to tam špatně, opravte to ručně a pak zde řekněte, že je to vyřízené.",
       "notEntered": "V aplikaci nebyly zadány všechny peníze za tento prodej. Tato část prodeje v účetnictví není, jak jste zvolili.",
       "cardsDiffer": "Na dárkových kartách nezbývá tolik, kolik na nich účetnictví dluží, a žádný jiný řádek zde neříká proč. Porovnejte historii karet se záznamy z těchto dnů, zapište rozdíl ručně a pak zde potvrďte, že jste se o něj postarali."
     },

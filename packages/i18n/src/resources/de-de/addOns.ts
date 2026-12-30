@@ -214,6 +214,8 @@ export default {
       "byHand": "Sie haben es von Hand in die Buchhaltung eingetragen, und seitdem wurde es hier geändert. Vergleichen Sie beides und sagen Sie dann hier noch einmal, dass es erledigt ist.",
       "realSale": "Dafür gab es nur eine Testzahlung. Es steht in der Buchhaltung, weil jemand gesagt hat, dass es ein echter Verkauf war.",
       "noWay": "Bei dieser Gutscheinbuchung steht nicht, wie bezahlt wurde. Deshalb wurde sie nicht gesendet. Tragen Sie sie von Hand in die Bücher ein und bestätigen Sie hier, dass Sie sich darum gekümmert haben.",
+      "beforeStart": "Es trägt ein Datum aus der Zeit vor dem Beginn der Buchhaltung und wird deshalb nie von selbst gebucht. Kam das Geld erst später, tragen Sie den Tag ein, an dem es kam. Dann geht es von selbst in die Buchhaltung. Stimmt das Datum, sorgen Sie dafür, dass es in der Buchhaltung steht, und sagen Sie dann hier, dass es erledigt ist.",
+      "notAsThen": "Es war beim Beginn der Buchhaltung schon da und wurde seitdem hier gelöscht oder geändert. Wurde es mit einem späteren Datum neu eingegeben, steht das Geld vielleicht doppelt in der Buchhaltung. Berichtigen Sie es dort von Hand, wenn es falsch ist, und sagen Sie dann hier, dass es erledigt ist.",
       "notEntered": "In der App wurde nicht das ganze Geld dafür eingetragen. Dieser Teil des Verkaufs steht nicht in den Büchern, so wie Sie es gewählt haben.",
       "cardsDiffer": "Auf den Gutscheinen ist nicht so viel übrig, wie die Bücher darauf schulden, und keine andere Zeile hier sagt, warum. Vergleichen Sie den Verlauf der Gutscheine mit den Einträgen dieser Tage, tragen Sie den Unterschied von Hand ein und bestätigen Sie hier, dass Sie sich darum gekümmert haben."
     },

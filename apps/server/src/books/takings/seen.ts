@@ -31,6 +31,8 @@ const LIST: Record<Exclude<BooksWhy, 'real-sale'>, Exclude<keyof ProofLists, 'se
   'too-old': 'differ',
   incomplete: 'differ',
   changed: 'differ',
+  'before-start': 'differ',
+  'not-as-then': 'differ',
   'no-order': 'differ',
   'not-sent': 'differ',
   'other-currency': 'differ',
@@ -48,13 +50,21 @@ export const canBeSeenTo = (row: Pick<ProvedRow, 'why'>): boolean => row.why !==
 export const COUNTS: ReadonlySet<BooksWhy> = new Set<BooksWhy>(['corrections-off', 'too-old', 'incomplete', 'no-order', 'no-way', 'cards-differ', 'by-hand']);
 
 const sorted = (figures: PartFigures): [string, unknown][] => Object.entries(figures).sort(([a], [b]) => (a < b ? -1 : 1));
-function digestOf(row: Unseen): string {
+function digestOf(row: Pick<Unseen, 'why' | 'entry' | 'currency' | 'figures' | 'byHand'>): string {
   // Which days a difference on gift cards came up on is kept beside it, and says nothing new.
   const parts = (row.why === 'cards-differ' ? [] : (row.byHand?.parts ?? [])).map((part) => [part.row, part.key, part.aspect, sorted(part.figures)]);
   return createHash('sha256').update(JSON.stringify([row.why, row.entry, row.currency, sorted(row.figures), parts])).digest('hex');
 }
 
 export type Unseen = Omit<ProvedRow, 'seen'>;
+
+const AGAIN = 'again';
+/** What a line carries that says: this entry is right as it went, though somebody had put the books right by hand meanwhile. */
+export const againOf = (key: string, entry: string): NonNullable<ProvedRow['byHand']> => ({ owner: null, parts: [{ row: AGAIN, key, aspect: entry, figures: {} }] });
+export const isAgain = (mark: BooksSeen): boolean => mark.parts?.[0]?.row === AGAIN;
+/** What was last said of an entry that went: that it is changed, or that it is right again. */
+export const lastOf = (marks: readonly BooksSeen[], entry: string): BooksSeen | undefined =>
+  marks.findLast((mark) => (isAgain(mark) ? mark.parts![0]!.aspect === entry : mark.why === 'changed' && digestOf({ why: 'changed', entry, currency: mark.currency, figures: mark.figures }) === mark.seen));
 export const seenRow = (mark: BooksSeen, day: string | null = null): SeenRow => ({
   connectionId: mark.connectionId,
   tableName: mark.tableName,

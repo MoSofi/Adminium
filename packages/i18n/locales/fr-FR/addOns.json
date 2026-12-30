@@ -204,6 +204,8 @@
       "byHand": "Vous l’avez saisi à la main dans la comptabilité, et cela a été modifié ici depuis. Comparez les deux, puis indiquez à nouveau ici que c’est réglé.",
       "realSale": "Il n’y a eu qu’un paiement de test. C’est dans la comptabilité parce que quelqu’un a dit que c’était une vraie vente.",
       "noWay": "Cette écriture de carte cadeau n’indique pas comment elle a été payée. Elle n’a donc pas été envoyée. Saisissez-la à la main dans la comptabilité, puis confirmez ici que vous vous en êtes occupé.",
+      "beforeStart": "Sa date est antérieure au début de la comptabilité, donc cela n’est jamais comptabilisé tout seul. Si l’argent est arrivé plus tard, indiquez le jour où il est arrivé, et cela partira tout seul dans la comptabilité. Si la date est juste, assurez-vous que la comptabilité l’a bien, puis indiquez ici que c’est réglé.",
+      "notAsThen": "C’était déjà là au début de la comptabilité, et cela a été supprimé ou modifié ici depuis. Si cela a été saisi à nouveau avec une date plus récente, la comptabilité a peut-être cet argent deux fois. Corrigez-le à la main dans la comptabilité si c’est faux, puis indiquez ici que c’est réglé.",
       "notEntered": "Tout l’argent de cette vente n’a pas été saisi dans l’application. Cette partie de la vente n’est pas dans la comptabilité, comme vous l’avez choisi.",
       "cardsDiffer": "Ce qu’il reste sur les cartes cadeaux n’est pas ce que la comptabilité doit, et aucune autre ligne ici ne dit pourquoi. Comparez l’historique des cartes avec les écritures de ces jours, saisissez l’écart à la main, puis confirmez ici que vous vous en êtes occupé."
     },

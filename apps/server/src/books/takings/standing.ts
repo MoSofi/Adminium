@@ -15,7 +15,7 @@ import type { ResolvedTable } from '../../crud/identifiers.js';
 import type { BooksAnswers } from '../sources.js';
 import type { BookedFigures, ByHand, CountedState, FamilyState } from './day.js';
 import { cardFigures, drawerFigures, minus, plus, type CardWay, type FigureRules, type Figures, type RowKind } from './figures.js';
-import { pastOf, THEN, thenOf, type StartMarks } from './past.js';
+import { pastOf, THEN, thenOf, type OrderIs, type StartMarks } from './past.js';
 import type { AppPlace, TakingsEntry } from './places.js';
 import { breathe, minorOf, moneyLine, shiftDay, tableNameOf, type Clock, type LoadedFamily, type Rows, type Span, type Tables } from './read.js';
 
@@ -29,6 +29,10 @@ export const ONLY_TRIED = 'test-payment';
 export const NOTHING = 'nothing';
 /** The aspect of money that was given back as a figure before the start, in the opening. */
 export const LESS = 'less';
+/** The kind of what holds a month of the list of old payments (`before.ts`): never sent, and nobody has anything to look at. */
+export const LISTED = 'listed';
+/** The aspect of a row in it: no figure of the books. */
+export const HAD = 'had';
 /** How far back a change is still noticed. */
 export const FAR_DAYS = 400;
 const CHUNK = 200;
@@ -149,6 +153,8 @@ export interface Standing extends LoadedFamily {
   others: readonly string[];
   /** What somebody has seen to of it, whose figures count as entered by hand. */
   byHand: readonly BooksSeen[];
+  /** What it was at the start, where that was written down. */
+  then: OrderIs | null;
 }
 
 export interface StandingCounted extends CountedState {
@@ -235,14 +241,14 @@ export function createStandings(meta: MetaDb) {
     const nameOf = (one: LoadedFamily): string => ownerOf(place.place, entry.word.id, one.key);
     const byOwner = new Map<string, { row: RowKind; part: BookedPart }[]>();
     for (const part of await repo.bookedOf(channel.id, loaded.map(nameOf))) {
-      const row = part.connectionId === place.connectionId ? kindOf(entry, part.tableName) : null;
+      const row = part.connectionId === place.connectionId && part.aspect !== HAD ? kindOf(entry, part.tableName) : null;
       if (row !== null) byOwner.set(part.owner!, [...(byOwner.get(part.owner!) ?? []), { row, part }]);
     }
     const keys = new Map<RowKind, Set<string>>();
     for (const one of loaded) for (const { row, key } of partsOfFamily(one)) keys.set(row, (keys.get(row) ?? new Set()).add(key));
     const byRow = new Map<string, BookedPart[]>();
     for (const [row, few] of keys) {
-      for (const part of await repo.booked(channel.id, place.connectionId, tableNameOf(entry, row), [...few])) byRow.set(`${row} ${part.rowKey}`, [...(byRow.get(`${row} ${part.rowKey}`) ?? []), part]);
+      for (const part of await repo.booked(channel.id, place.connectionId, tableNameOf(entry, row), [...few])) if (part.aspect !== HAD) byRow.set(`${row} ${part.rowKey}`, [...(byRow.get(`${row} ${part.rowKey}`) ?? []), part]);
     }
 
     // An order that is not there any more, and its payments are another's by now.
@@ -281,6 +287,7 @@ export function createStandings(meta: MetaDb) {
         apart: others.some(({ part }) => isApart(part)),
         waits: others.some(({ part }) => takesIn(part)),
         noSale: others.filter(({ part }) => isTrial(part)).map(({ part }) => part),
+        then: marks.then,
         others: [...new Set(moved.flatMap(({ part }) => (part.owner === null ? [] : [part.owner])))],
         state: {
           key: one.key,

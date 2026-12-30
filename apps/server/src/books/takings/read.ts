@@ -125,6 +125,17 @@ export interface Span {
   to: string;
 }
 
+/** A row as its table says it. The day stands on it (`on`), or is that of a moment (`at`) on the books' clock. */
+export interface OldRow {
+  table: string;
+  key: string;
+  /** Its order or its invoice. */
+  owner: string;
+  /** In thousandths, or as it is kept: only to be compared. */
+  sum: number;
+  when: { on: string } | { at: number };
+}
+
 /**
  * Lets everything else have a turn. A database that answers at once (SQLite)
  * would otherwise keep the whole server waiting until all days are read.
@@ -676,6 +687,39 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     return out;
   }
 
+  /**
+   * Payments and refunds as their own rows say them, of a time or by their
+   * keys: the order, the sum (only to be compared) and when. Which of them
+   * were only a try, {@link families} knows.
+   */
+  async function asSaid(which: Span | ReadonlyMap<string, readonly string[]>): Promise<(Omit<OldRow, 'owner'> & { order: string })[]> {
+    const find = (table: ResolvedTable, column: string, columns: readonly string[]): Promise<Row[]> => ('from' in which ? within(table, column, which, columns) : tables.byKeys(table, which.get(table.id) ?? [], columns));
+    const said = (table: ResolvedTable, column: string, row: Row, order: unknown, sum: number): (Omit<OldRow, 'owner'> & { order: string })[] => {
+      const at = table.columns.get(column)?.logicalType === 'date' ? null : asInstant(row[column]);
+      const on = at === null ? calendarDay(row[column]) : null;
+      const when = at !== null ? { at } : on !== null ? { on } : null;
+      return when === null || order === null || order === undefined || sum === 0 ? [] : [{ table: table.id, key: rowKeyOf(table, row), order: String(order), sum, when }];
+    };
+    const minus = word.money?.minus;
+    const out = (await find(payments, pay.at, [pay.link, pay.amount, pay.at, ...(minus === undefined ? [] : [minus.column])])).flatMap((row) =>
+      said(payments, pay.at, row, row[pay.link], minorOf(row[pay.amount], 3, pay.minor) * (minus !== undefined && minus.in.includes(text(row[minus.column])) ? -1 : 1)),
+    );
+    if (refunds === null) return out;
+    const { table, payment, order, amount, state, at, done } = refunds;
+    const found = new Map<string, Row>();
+    for (const column of done === null ? [at] : [at, done]) for (const row of await find(table, column, [payment, amount, state, at, ...(order === null ? [] : [order]), ...(done === null ? [] : [done])])) found.set(rowKeyOf(table, row), row);
+    const rows = [...found.values()].filter((row) => ['', 'done'].includes(text(row[state])));
+    const of = new Map((await among(payments, payments.primaryKey[0]!, pks(payments, [...new Set(keysOf(rows, payment))]), [pay.link])).map((row) => [rowKeyOf(payments, row), row[pay.link]]));
+    for (const row of rows) {
+      // Found by the day it was asked for, it may have gone in another month.
+      const day = done !== null && whenOf(table, done, row, clock).day !== null ? done : at;
+      const on = whenOf(table, day, row, clock).day;
+      if ('from' in which && (on === null || on < which.from || on > which.to)) continue;
+      out.push(...said(table, day, row, (order === null ? null : row[order]) ?? of.get(String(row[payment])), minorOf(row[amount], 3)));
+    }
+    return out;
+  }
+
   /** The orders these payments are of now. */
   const claimed = async (paymentKeys: readonly string[]): Promise<string[]> => (paymentKeys.length === 0 ? [] : [...new Set(await linksOf(paymentKeys))]);
 
@@ -684,7 +728,7 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     minor: pay.minor,
     keyOf: tables.keyOf,
     byKeys: tables.byKeys,
-    labels, counted, touched, undated, loose, givenBack, families, openBefore, inUse, saidBefore, claimed, soldIn,
+    labels, counted, touched, undated, loose, givenBack, families, openBefore, inUse, saidBefore, claimed, soldIn, asSaid,
   };
 }
 export type Rows = ReturnType<typeof createRows>;

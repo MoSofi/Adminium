@@ -204,6 +204,8 @@
       "byHand": "You entered it in the books by hand, and it was changed here since. Compare the two, and then say here again that you have seen to it.",
       "realSale": "Only a test payment was made for it. It is in the books because somebody said that it was a real sale.",
       "noWay": "This gift card entry does not say how it was paid, so it was not sent. Enter it in the books by hand, and then say here that you have seen to it.",
+      "beforeStart": "It carries a day from before the books began, so it is never booked by itself. If the money came later, put in the day it came, and it goes to the books by itself. If the day is right, make sure that the books have it, and then say here that you have seen to it.",
+      "notAsThen": "It was here when the books began, and was deleted or changed since. If it was entered anew with a later day, the books may have that money twice. Put it right in the books by hand if it is wrong there, and then say here that you have seen to it.",
       "notEntered": "Not all of its money was entered in the app. That part of the sale is not in the books, as you said it should be.",
       "cardsDiffer": "What is left on the gift cards is not what the books owe on them, and no other line here says why. Compare the history of the cards with the entries of these days, enter the difference by hand, and then say here that you have seen to it."
     },

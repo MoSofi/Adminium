@@ -15,7 +15,7 @@ import { leftOpen } from './figures.js';
 import { createPlaces, hasDays, type AppPlace, type PlacesDeps } from './places.js';
 import { createDaysProof, type CardsApp } from './proof.js';
 import { createRows, createTables, dayAt, minorOf, shiftDay, startOf, type Clock } from './read.js';
-import { daySourceOf, depositTaxStart, enteredBefore, enteredQuestion, FAR_DAYS, isAsked, isTrial, OPENING, openingName, sampleCards, turned, wayOfCard } from './standing.js';
+import { daySourceOf, depositTaxStart, enteredBefore, enteredQuestion, FAR_DAYS, isAsked, isTrial, LISTED, OPENING, openingName, sampleCards, turned, wayOfCard } from './standing.js';
 
 /** The questions are asked before every single create: what they are about is read from an app once in a while. */
 const RATES_KEPT_MS = 60_000;
@@ -133,6 +133,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
 
     ruleOf(ref) {
       if (ref.kind === 'takings' || ref.kind === OPENING) return `days:${ref.source.split('~')[0]!}`;
+      if (ref.kind === LISTED && ref.source.split('~')[1] === 'days') return `days:${ref.source.split('~')[0]!}`;
       return invoiceSourceOf(ref)?.of === 'void' ? 'corrections' : 'invoices';
     },
 
@@ -158,6 +159,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       const place = await open(what.source.split('~')[0]!);
       if (place === null) return { ok: false, why: 'later' };
       if (what.kind === OPENING) return days.opening(channel, place, what.source.split('~')[2] ?? '', answers);
+      if (what.kind === LISTED) return what.source.split('~')[1] === 'days' ? days.listed(channel, place, what.source, answers) : invoices.listed(channel, place, what.source);
       if (what.kind === 'takings') {
         const day = daySourceOf(what.source);
         return day === null ? { ok: false, why: 'gone' } : days.document(channel, place, { ...day, asDay: what.asDay, id: what.id }, answers);
@@ -234,6 +236,8 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       const [of, place] = rule.split(':');
       if (of !== 'days' && of !== 'invoices') return true;
       const done = await repo.forgetUnsent(channel.id, of === 'days' ? { kinds: ['takings', OPENING], prefix: `${place!}~` } : { kinds: ['invoice', 'payment', 'refund', 'credit'], prefix: '' });
+      // What stood there from before the start is written down anew too.
+      if (done) for (const one of of === 'days' ? [`${place!}~days~`] : (await places.names()).map((some) => `${some.place}~invoices~`)) await repo.forgetUnsent(channel.id, { kinds: [LISTED], prefix: one });
       if (done && of === 'days') await store.forgetNotes(channel.id, place!);
       // Nothing went, so nothing keeps what was answered before.
       if (done && of === 'days' && (await store.answers(channel.id)).some((one) => one.question === enteredBefore(place!))) await store.markAsked(channel.id, enteredBefore(place!), null, now());

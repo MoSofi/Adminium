@@ -246,6 +246,7 @@ export interface Shop {
   /** Writes a row and gives its key. */
   put(table: string, values: Record<string, unknown>): Promise<number>;
   set(table: string, key: number, values: Record<string, unknown>): Promise<void>;
+  /** Without the hidden list of old money, one of each month (`listed`). */
   sends(): Promise<OutsideSend[]>;
   /** The one entry of a day, whatever has become of it. */
   day(day: string, nth?: number): Promise<OutsideSend | undefined>;
@@ -309,7 +310,7 @@ export async function openShop(dialect: Dialect, start: string, manifest: Record
   for (const [line, account, bp] of MATCHED) await store.setMatch(channel.id, { line, account, taxCode: bp === null ? null : 'tax-20', rateBp: bp }, 'test', Date.now());
   const place = placeOfApp(key, s.connectionId);
   const partsOf = async (send: OutsideSend) => (await repo.partsOf(send.id)).map((part) => part.figures as Record<string, unknown>);
-  const sends = async () => (await repo.list(channel.id, { states: ['prepared', 'approved', 'looking', 'putting', 'unsure', 'sent', 'needs-you', 'closed-month', 'left-out'], after: null, limit: 500 })).sort((a, b) => (a.source < b.source ? -1 : 1));
+  const sends = async () => (await repo.list(channel.id, { states: ['prepared', 'approved', 'looking', 'putting', 'unsure', 'sent', 'needs-you', 'closed-month', 'left-out'], after: null, limit: 500 })).filter((one) => one.kind !== 'listed').sort((a, b) => (a.source < b.source ? -1 : 1));
   const shop: Shop = {
     s,
     sources,

@@ -12,7 +12,8 @@ import { booksRepo, outsideSendsRepo, type BookedPart, type BooksSeen, type Book
 import type { BooksAnswers, BooksCardsProof, BooksProof, BooksUndated, BooksWhy } from '../sources.js';
 import { idOf, unbookedOf } from './day.js';
 import { CARDS, triedFigures, dayIsOver, lastOver, type Days } from './days.js';
-import { leftOpen, minus, onCards, plus, tidy, type Figures } from './figures.js';
+import { eventsOf, leftOpen, minus, onCards, plus, tidy, type Figures } from './figures.js';
+import { createBefore, oldTakings } from './before.js';
 import type { AppPlace } from './places.js';
 import { breathe, createRows, createTables, dayAt, shiftDay, type Span } from './read.js';
 import { isEqual, noLists, put, seenRow, type ProofLists, type Unseen } from './seen.js';
@@ -141,6 +142,7 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
   const repo = outsideSendsRepo(meta);
   const store = booksRepo(meta);
   const { wishesOf, standings, countedOf, countedKeys, countedTables } = createStandings(meta);
+  const old = createBefore(meta);
 
   /** What of an order the books do not hold, or hold and should not. `undated`: only what no day can be found for. */
   function missingOf(one: Standing, wishes: Wishes, today: string, to: string, undated = false): Missing {
@@ -168,6 +170,8 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
     }
     if (!undated) {
       const other = held.filter((part) => part.part !== null && !part.aspect.startsWith('open') && (daySourceOf(part.part.source)?.currency ?? one.currency) !== one.currency);
+      // Handed over since, with an old day: its money was open at the start, and the books still owe it.
+      if (one.then === 'none' && one.family.order.is === 'sold' && one.family.order.soldDay !== null && one.family.order.soldDay < wishes.start) for (const event of eventsOf(one.family, one.state.rules)) if (event.row === 'order' && event.aspect === 'sale') out.add('before-start', null, event.figures, { day: event.day, part: event });
       out.add('other-currency', null, sumOf(other), { day: dayOf(other[0]?.part ?? null) });
     }
     const joined = one.family.payments.some((row) => row.day !== null && row.day >= wishes.start);
@@ -512,6 +516,7 @@ export function createDaysProof(deps: { meta: MetaDb; now: () => number; days: P
       for (const mark of one.byHand) if (mark.scope === 'month') lists.seen.push(seenRow(mark, one.day));
     }
     await looseOf(place, wishes, real, lists, only);
+    for (const row of await old.named(channel, place, oldTakings(meta, place, wishes), start, today)) if (only === undefined || only.has(row.rowKey)) put(lists, row, marksOf(wishes, row.tableName, row.rowKey));
     if (place.cards?.way != null && (only === undefined || only.has(CARDS))) {
       const found = await cardsProof(channel, place, wishes, real.to, apps, open, answers);
       cards = found?.proof ?? null;

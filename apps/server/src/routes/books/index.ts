@@ -285,7 +285,10 @@ const undatedOut = z.object({ place: z.string(), app: z.string(), of: z.enum(['d
 
 const wholeOf = (rows: readonly ProvedRow[]): z.infer<typeof wholeOut> => {
   const sums = new Map<string, Figures>();
-  for (const one of rows) sums.set(one.currency, plus(sums.get(one.currency) ?? {}, one.figures as Figures));
+  // One name may stand for a sum in one row, and for net and tax in the next: beside a pair, a sum is a net without tax.
+  const pairs = new Set(rows.flatMap((one) => Object.entries(one.figures).flatMap(([name, figure]) => (typeof figure === 'number' ? [] : [name]))));
+  const alike = (figures: ProvedRow['figures']): Figures => Object.fromEntries(Object.entries(figures).map(([name, figure]) => [name, typeof figure === 'number' && pairs.has(name) ? [figure, 0] : figure])) as Figures;
+  for (const one of rows) sums.set(one.currency, plus(sums.get(one.currency) ?? {}, alike(one.figures)));
   return { count: rows.length, sums: [...sums].sort(([a], [b]) => (a < b ? -1 : 1)).map(([currency, figures]) => ({ currency, figures: tidy(figures) })) };
 };
 /** One page, by day and number: the same order each time it is asked for. */

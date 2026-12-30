@@ -112,7 +112,10 @@ export type BooksAnswers = ReadonlyMap<string, string>;
  *  - waits for a person: `needs-yes`, `needs-you`, `closed-month`;
  *  - goes nowhere by itself: `corrections-off`, `row-gone`, `sample` (it went,
  *    and is sample data now), `too-old`, `changed`, `incomplete` (no date or no
- *    currency), `no-order`, `not-sent` (money for an invoice nobody sent),
+ *    currency), `before-start` (a day from before the books began stands on it,
+ *    and it was not there then), `not-as-then` (it was there then, and was
+ *    deleted or changed since), `no-order`, `not-sent` (money for an invoice
+ *    nobody sent),
  *    `other-currency`, `by-hand` (somebody saw to it, and it changed since),
  *    `no-way` (a gift card's row that says neither what was paid with nor whose
  *    it is), `cards-differ` (what is left on gift cards is not what the books
@@ -123,7 +126,7 @@ export type BooksAnswers = ReadonlyMap<string, string>;
  *    the sale is not in the books, as the owner said it should be;
  *  - `real-sale`: in the books because somebody said so.
  */
-export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'incomplete', 'changed', 'no-order', 'not-sent', 'other-currency', 'by-hand', 'left-out', 'test-payment', 'open', 'no-way', 'cards-differ', 'not-entered', 'real-sale'] as const;
+export const BOOKS_WHYS = ['day-not-over', 'next-day', 'next-look', 'on-its-way', 'needs-yes', 'needs-you', 'closed-month', 'corrections-off', 'row-gone', 'sample', 'too-old', 'incomplete', 'changed', 'before-start', 'not-as-then', 'no-order', 'not-sent', 'other-currency', 'by-hand', 'left-out', 'test-payment', 'open', 'no-way', 'cards-differ', 'not-entered', 'real-sale'] as const;
 export type BooksWhy = (typeof BOOKS_WHYS)[number];
 
 /** An order or an invoice the books and its rows do not agree about, with the figures it is about (lines of sales, and of money as `m.cash`). */
@@ -293,8 +296,8 @@ export const collectiveQuestion = (sendId: string): string => `${COLLECTIVE}${se
 
 export const rowRef = (row: Pick<SendRow, 'tableName' | 'rowKey'>): string => `${row.tableName} ${row.rowKey}`;
 
-/** The kinds of source: every document kind, and what was open at the start. */
-export type BooksSourceKind = AccountingDocumentKind | 'opening';
+/** The kinds of source: every document kind, what was open at the start, and the old payments there were then. */
+export type BooksSourceKind = AccountingDocumentKind | 'opening' | 'listed';
 
 /** No app says yet what it has for the books. */
 export const NO_BOOKS_SOURCES: BooksSources = {

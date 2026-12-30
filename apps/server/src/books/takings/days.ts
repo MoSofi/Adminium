@@ -15,6 +15,7 @@ import type { NamedRow, SendRow, SourceRef } from '../../outside-sends/service.j
 import { rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksLine, type BooksOpening } from '../sources.js';
 import { asksOn, bookDay, countedAsks, unbookedOf, type DayBooked, type DayRules, type Unbooked } from './day.js';
 import { cardFigures, eventsOf, leftOpen, notEntered, openSplit, plus, refundsOff, tidy, type Figures, type OrderFigures, type RefundOff, type RowKind } from './figures.js';
+import { createBefore, oldTakings } from './before.js';
 import { asItStood, THEN, thenByRows, thenFigure } from './past.js';
 import { hasDays, type AppPlace, type TakingsEntry } from './places.js';
 import { breathe, createRows, createTables, dayAt, minorOf, moneyLine, shiftDay, startOf, tableNameOf, type LoadedFamily, type Rows, type Span, type Tables } from './read.js';
@@ -92,6 +93,7 @@ export function createDays(deps: DaysDeps) {
   const repo = outsideSendsRepo(meta);
   const store = booksRepo(meta);
   const { wishesOf, rulesOf, standings, countedOf, countedKeys, countedTables } = createStandings(meta);
+  const early = createBefore(meta);
 
   /** The currencies an app's takings come in: the one of its database, and any its orders name. */
   const currenciesOf = (place: AppPlace, found: Iterable<string>): string[] => [...new Set([...(place.currency === null ? [] : [place.currency]), ...found])].filter((one) => /^[A-Z]{3}$/.test(one));
@@ -112,6 +114,8 @@ export function createDays(deps: DaysDeps) {
       for (const currency of currenciesOf(place, await openingCurrencies(channel, place, wishes))) yield { kind: OPENING, source: openingName(place.place, currency) };
       if ((await fresh(OPENING, opening)).length > 0) throw new Error('what was open at the start could not be read');
     }
+
+    yield* early.collect(oldTakings(meta, place, wishes), start, today, fresh);
 
     const over = (day: string): boolean => dayIsOver(day, wishes, now());
     const last = lastOver(wishes, now());
@@ -527,6 +531,11 @@ export function createDays(deps: DaysDeps) {
     return [...new Set((await openAt(channel, place, wishes)).map((one) => one.currency))];
   }
 
+  /** One month of the payments and refunds from before the start, as they are now. */
+  async function listed(channel: OutsideChannel, place: AppPlace, source: string, answers: BooksAnswers): Promise<AppDocumentAnswer> {
+    const wishes = await wishesOf(channel, place, answers);
+    return { ok: true, document: await early.document(channel, place, oldTakings(meta, place, wishes), source, wishes.start) };
+  }
   /** Orders open on the evening before the first day: written down, so the days after count from there. */
   async function opening(channel: OutsideChannel, place: AppPlace, currency: string, answers: BooksAnswers): Promise<AppDocumentAnswer> {
     const wishes = await wishesOf(channel, place, answers);
@@ -817,6 +826,6 @@ export function createDays(deps: DaysDeps) {
     return out;
   }
 
-  return { collect, document, before, opening, openings, openedOf, cardsSince, broughtAtStart, notPaid, refundsNoted, apart, changed, lines, sidesOf, labels };
+  return { collect, document, before, listed, opening, openings, openedOf, cardsSince, broughtAtStart, notPaid, refundsNoted, apart, changed, lines, sidesOf, labels };
 }
 export type Days = ReturnType<typeof createDays>;
