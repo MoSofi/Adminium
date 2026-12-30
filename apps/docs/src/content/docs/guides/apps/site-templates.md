@@ -81,7 +81,7 @@ description and its sections), its theme, and its words.
   shapes a picture (`photo`, `portrait`, `panorama`, or `fill` for the height of its row) and
   `focus` says which part of it stays in view.
 - **A page can move.** `motion` says how a node comes in (`appear`: `fade`, `slide-up`, `scale-in`,
-  `unveil`, or `words` for a heading, word by word), what it does under the pointer (`hover`: `lift`,
+  `unveil`, `drop` for a thing that falls into its place, or `words` for a heading, word by word), what it does under the pointer (`hover`: `lift`,
   `tint`, `grow`, `zoom` for the pictures inside, `pull` for a thing that comes up from behind its
   neighbour), at rest (`idle`: `float`, `breathe`, `sway`, `spin`), as the pointer moves over the page
   (`pointer`: `far`, `near`, `tilt`) and as the page scrolls (`scroll`: `drift`, `grow`, `turn`,
@@ -96,7 +96,8 @@ description and its sections), its theme, and its words.
   A longer or larger film lies on several pictures: `sheets: ["turn-2", "turn-3"]` names the ones after
   the first (11 at most, 144 frames in all). Every sheet is the same size and holds the same number of
   frames; the last may hold fewer. The page glides from frame to frame, so 24 to 36 frames are enough
-  for a small turn and about 60 for one that fills the window.
+  for a small turn and about 60 for one that fills the window. A film with `height: screen`, or on the
+  layer `behind`, is as tall as its section and keeps its `ratio`, over the edge of a narrow column.
 - **A section can wait.** `scroll: hold` keeps a section in the window while about two and a half
   windows' height goes by. A film in it with `scroll: play` runs over that time, and a stack in it with
   `scroll: steps` shows its children, five at most, one after another in the same place. Where the

@@ -186,6 +186,11 @@
 .site-film-screen { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
 .site-film-playing > img { visibility: hidden; }
 .site-root[dir='rtl'] .site-film > .site-picture-frame { direction: ltr; }
+/* As tall as the window or as its section: as wide as its own shape asks for, over the edge of a narrow column, never squeezed. */
+.site-film:is(.s-height-screen, .s-layer-behind) { aspect-ratio: auto !important; }
+.site-film:is(.s-height-screen, .s-layer-behind) > .site-picture-frame {
+  position: absolute; inset: 0 auto; left: 50%; translate: -50% 0; block-size: 100%; inline-size: auto; aspect-ratio: var(--site-shape); pointer-events: none;
+}
 /* As tall as a part of the page's width, and of the window at most; as wide as that asks for, over its neighbours, and never in their pointer's way.
  * On a phone a row of them breaks in two: there it is half as much again. */
 .site-film-spill { --film-tall: min(calc(var(--film-spill) * 1cqi), 64svh); aspect-ratio: auto !important; block-size: var(--film-tall); }
@@ -317,11 +322,19 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 @keyframes site-slide-up { from { opacity: 0; translate: 0 2.5rem; } to { opacity: 1; translate: 0 0; } }
 @keyframes site-scale-in { from { opacity: 0; scale: 0.94; } to { opacity: 1; scale: 1; } }
 @keyframes site-unveil { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* Falls from above, touches the ground, and settles after one small hop. */
+@keyframes site-drop {
+  from { translate: 0 -115%; animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.55); }
+  62% { translate: 0 0; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  78% { translate: 0 -3.2%; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  to { translate: 0 0; }
+}
 @keyframes site-word { from { opacity: 0; translate: 0 0.55em; } to { opacity: 1; translate: 0 0; } }
 .site-root { --site-out: cubic-bezier(0.16, 0.84, 0.3, 1); }
 .site-root .m-appear-fade { animation: site-fade 0.8s ease-out both; }
 .site-root .m-appear-slide-up { animation: site-slide-up 0.9s var(--site-out) both; }
 .site-root .m-appear-scale-in { animation: site-scale-in 0.9s var(--site-out) both; }
+.site-root .m-appear-drop { animation: site-drop 1s linear both; }
 .site-root .m-appear-unveil { animation: site-unveil 1.1s var(--site-out) both; }
 .site-word { display: inline-block; animation: var(--site-word, site-word 0.8s var(--site-out) both); animation-delay: calc(var(--site-nth, 0) * 70ms); }
 .site-word:nth-child(2) { --site-nth: 1; }

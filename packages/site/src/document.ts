@@ -328,8 +328,8 @@ export type SiteStyleKey = keyof SiteStyle;
  * MOTION, from closed lists: drawn as classes, all of it by the stylesheet but
  * the pointer's place (`render/pointer.ts`), and none under "reduce motion".
  */
-/** How a node comes in: `words` is a heading's or a paragraph's, word by word; `unveil` uncovers from below. */
-export const SITE_APPEARS = ['fade', 'slide-up', 'scale-in', 'words', 'unveil'] as const;
+/** How a node comes in: `words` is a heading's or a paragraph's, word by word; `unveil` uncovers from below; `drop` falls into its place from above. */
+export const SITE_APPEARS = ['fade', 'slide-up', 'scale-in', 'words', 'unveil', 'drop'] as const;
 export type SiteAppear = (typeof SITE_APPEARS)[number];
 /** Under the pointer: `zoom` is the pictures inside, `pull` takes a thing up out of its row, `play` runs the films inside. */
 export const SITE_HOVERS = ['lift', 'tint', 'grow', 'zoom', 'pull', 'play'] as const;
