@@ -2065,7 +2065,22 @@
       "ticker": "Défiler sans fin sur une ligne",
       "layerFront": "Devant le reste",
       "overFirst": "Se poser sur la première section",
-      "mirror": "Retourner dans les langues écrites de droite à gauche"
+      "mirror": "Retourner dans les langues écrites de droite à gauche",
+      "keepPlaces": "Garder les places dans les langues écrites de droite à gauche",
+      "place": "Emplacement",
+      "stay": "Rester visible pendant le défilement",
+      "drop": "Tomber en place",
+      "past": "Faire défiler ses éléments sur le côté",
+      "look": "Aspect",
+      "usual": "Selon l’emplacement",
+      "navLine": "Sur une ligne",
+      "navList": "L’un sous l’autre",
+      "navKeys": "Touches",
+      "navPads": "Pastilles douces",
+      "formBoxes": "Cases",
+      "formLines": "Lignes à remplir",
+      "formSentence": "Une phrase à trous",
+      "formTiles": "Choix en tuiles"
     },
     "theme": {
       "system": "Celle du visiteur",

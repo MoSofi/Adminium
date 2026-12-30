@@ -169,6 +169,12 @@
   object-fit: var(--site-fit, cover);
   object-position: var(--site-focus, 50% 50%);
 }
+/* Boxes that keep their places in a language written from the right (`mirror: false`): what stands beside a picture that can't turn over. The words themselves still run their own way. */
+.site-root[dir='rtl'] :is(.site-section, .site-stack, .site-grid).s-mirror-off { direction: ltr; --site-at-start: 0%; --site-at-end: 100%; --site-to-end: 90deg; --site-to-start: 270deg; }
+.site-root[dir='rtl'] .s-mirror-off :is(.site-heading, .site-paragraph, .site-list, .site-quote, .site-button, .site-link, .site-nav, .site-form, .site-part, .site-field, .site-disclosure) { direction: rtl; }
+.site-root[dir='rtl'] .s-mirror-off :is(.site-heading, .site-paragraph):not([class*='-textAlign-']) { inline-size: fit-content; }
+.site-root[dir='rtl'] .s-mirror-off [class*='s-width-'].s-self-start { margin-inline: 0; margin-right: auto; }
+.site-root[dir='rtl'] .s-mirror-off [class*='s-width-'].s-self-end { margin-inline: 0; margin-left: auto; }
 .site-root[dir='rtl'] .site-picture-frame img { transform: scaleX(var(--site-turn, 1)); }
 /* A film: the sheet as large as all its frames together, moved so that one of them is in view. `--site-film` says how far it has run, 0 to 1. */
 @property --site-film { syntax: '<number>'; inherits: true; initial-value: 0; }
@@ -309,8 +315,8 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 .site-prices dl { margin: 0; display: flex; flex-direction: column; }
 .site-price { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1.5rem; padding-block: 0.85rem; border-block-start: 1px solid var(--site-border); }
 .site-price-value { font-weight: 600; font-variant-numeric: tabular-nums; }
-/* An amount stays on one line: half a price reads as another price. */
-.site-money, .site-price-value { white-space: nowrap; }
+/* An amount, a time, a size stays on one line: half a price reads as another price. */
+.site-money, .site-price-value, .site-figure { white-space: nowrap; }
 .site-price dt { font-weight: 600; }
 .site-price dd { margin: 0; }
 .site-price-note { grid-column: 1 / -1; color: var(--site-fg-muted); }
@@ -536,7 +542,7 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 .site-nav.site-nav-keys a:active,
 .site-nav.site-nav-keys a[aria-current='page'] { translate: 0 4px; box-shadow: none; background: var(--site-accent); color: var(--site-accent-fg); text-decoration: none; }
 .site-nav-pads ul { gap: 0.45rem; }
-.site-nav.site-nav-pads a { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-block-size: 2.75rem; padding: 0.4rem 0.9rem; border-radius: calc(var(--site-radius-control) + 0.5rem); background: color-mix(in srgb, currentColor 9%, transparent); line-height: 1.15; text-align: center; text-decoration: none; transition: background-color 0.2s, scale 0.12s; }
+.site-nav.site-nav-pads a { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-block-size: 2.75rem; padding: 0.4rem 0.5rem; border-radius: calc(var(--site-radius-control) + 0.5rem); background: color-mix(in srgb, currentColor 9%, transparent); line-height: 1.15; text-align: center; text-decoration: none; transition: background-color 0.2s, scale 0.12s; }
 .site-nav.site-nav-pads a:hover { background: color-mix(in srgb, currentColor 20%, transparent); text-decoration: none; }
 .site-nav.site-nav-pads a:active { scale: 0.96; }
 .site-nav.site-nav-pads a[aria-current='page'] { background: var(--site-accent); color: var(--site-accent-fg); text-decoration: none; }

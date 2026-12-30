@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
  * STYLE, for the selected element: its name and, for a button or a link,
- * where it goes; then Size, Layout and Box (what holds others), Text (what
+ * where it goes, for a menu or a form, how it looks; then Size, Layout and Box (what holds others), Text (what
  * has words), Position (where it sits in its stack; the site's header can
- * stick to the top), Visibility per frame, Motion, and a picture's
+ * stand at a side or at the foot, or stick to the top), Visibility per frame, Motion, and a picture's
  * Accessibility.
  *
  * Every value is a token or a word from a closed list. On Tablet or Phone a
@@ -120,6 +120,8 @@ export function StylePanel(props: StylePanelProps): ReactNode {
   const sameEverywhere = frame === 'desktop' ? undefined : t('designer:canvas.style.sameEverywhere', 'Same on every frame');
 
   const appearShown = frame === 'desktop' ? (node.motion?.appear ?? 'none') : (valueOn(node, frame, 'appear') ?? node.motion?.appear ?? 'none');
+
+  const headerPlace = valueOn(node, frame, 'place') ?? 'top';
 
   const sections: Record<StyleSection, () => ReactNode> = {
     size: () => (
@@ -289,6 +291,9 @@ export function StylePanel(props: StylePanelProps): ReactNode {
             ]}
           />
         </Prop>
+        {frame === 'desktop' ? (
+          <Switch label={t('designer:canvas.style.keepPlaces', 'Keep the places in languages written from the right')} disabled={dis} on={node.style?.mirror === false} onChange={(on) => set('mirror', on ? false : undefined)} />
+        ) : null}
       </>
     ),
     box: () => (
@@ -423,9 +428,25 @@ export function StylePanel(props: StylePanelProps): ReactNode {
         )}
         {document.header?.id === node.id ? (
           <>
-          <Switch label={t('designer:canvas.style.stick', 'Stick to the top')} disabled={dis} on={valueOn(node, frame, 'sticky') === true} onChange={(on) => set('sticky', frame === 'desktop' && !on ? undefined : on)} over={over('sticky')} onReset={reset('sticky')} />
+          <Prop label={t('designer:canvas.style.place', 'Where it stands')} over={over('place')} onReset={reset('place')} disabled={dis}>
+            <Seg
+              label={t('designer:canvas.style.place', 'Where it stands')}
+              disabled={dis}
+              value={headerPlace}
+              onChange={(value) => set('place', frame === 'desktop' && value === 'top' ? undefined : value)}
+              options={[
+                { value: 'top', text: t('designer:canvas.style.top', 'Top') },
+                { value: 'start', text: start() },
+                { value: 'end', text: end() },
+                { value: 'bottom', text: t('designer:canvas.style.bottom', 'Bottom') },
+              ]}
+            />
+          </Prop>
+          {headerPlace === 'top' ? <Switch label={t('designer:canvas.style.stick', 'Stick to the top')} disabled={dis} on={valueOn(node, frame, 'sticky') === true} onChange={(on) => set('sticky', frame === 'desktop' && !on ? undefined : on)} over={over('sticky')} onReset={reset('sticky')} /> : null}
           <Switch label={t('designer:canvas.style.overFirst', 'Lie over the first section')} disabled={dis} on={valueOn(node, frame, 'layer') === 'front'} onChange={(on) => set('layer', on ? 'front' : frame === 'desktop' ? undefined : 'flow')} over={over('layer')} onReset={reset('layer')} />
           </>
+        ) : node.kind === 'stack' || node.kind === 'picture' ? (
+          <Switch label={t('designer:canvas.style.stay', 'Stay in view while the page scrolls')} disabled={dis} on={valueOn(node, frame, 'sticky') === true} onChange={(on) => set('sticky', frame === 'desktop' && !on ? undefined : on)} over={over('sticky')} onReset={reset('sticky')} />
         ) : null}
       </>
     ),
@@ -480,6 +501,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
               { value: 'slide-up', text: t('designer:canvas.style.slideUp', 'Slide up') },
               { value: 'scale-in', text: t('designer:canvas.style.scaleIn', 'Scale in') },
               { value: 'unveil', text: t('designer:canvas.style.unveil', 'Uncover') },
+              { value: 'drop', text: t('designer:canvas.style.drop', 'Drop in') },
               ...(node.kind === 'text' && node.as === 'heading' ? [{ value: 'words', text: t('designer:canvas.style.byWord', 'Word by word') }] : []),
             ]}
           />
@@ -549,6 +571,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
               { value: 'play', text: t('designer:canvas.style.film', 'Run its film') },
               { value: 'hold', text: t('designer:canvas.style.hold', 'Hold the section still for a while') },
               { value: 'steps', text: t('designer:canvas.style.steps', 'Show its parts one after another') },
+              { value: 'across', text: t('designer:canvas.style.past', 'Move its parts past sideways') },
             ]}
           />
         </Prop>
@@ -665,6 +688,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
             </div>
           </Prop>
         )}
+        {props.profile === 'site' ? <Look node={node} disabled={dis} onChange={(look) => nodeSet('look', look)} /> : null}
         {node.kind === 'link' && props.profile === 'site' ? <LinkLogo logo={node.logo} pictures={props.pictures ?? []} disabled={dis} onChange={(logo) => nodeSet('logo', logo)} /> : null}
         {node.kind === 'button' || node.kind === 'link' ? <CountClicks node={node} document={document} language={props.language} disabled={dis} onChange={(name) => nodeSet('measure', name, `measure-${node.id}`)} /> : null}
       </div>
@@ -686,6 +710,47 @@ export function StylePanel(props: StylePanelProps): ReactNode {
       })}
     </div>
   );
+}
+
+/** How a menu or one of the site's own forms looks, from the format's closed lists. */
+function Look({ node, disabled, onChange }: { node: SiteNode; disabled: boolean; onChange: (look: string | undefined) => void }): ReactNode {
+  const label = t('designer:canvas.style.look', 'Look');
+  if (node.kind === 'nav')
+    return (
+      <Prop label={label}>
+        <Pick
+          label={label}
+          disabled={disabled}
+          none={t('designer:canvas.style.usual', 'What suits its place')}
+          value={node.look}
+          onChange={onChange}
+          options={[
+            { value: 'line', text: t('designer:canvas.style.navLine', 'In one line') },
+            { value: 'list', text: t('designer:canvas.style.navList', 'One under another') },
+            { value: 'keys', text: t('designer:canvas.style.navKeys', 'Keys') },
+            { value: 'pads', text: t('designer:canvas.style.navPads', 'Soft pads') },
+          ]}
+        />
+      </Prop>
+    );
+  if (node.kind === 'form' && 'entry' in node)
+    return (
+      <Prop label={label}>
+        <Pick
+          label={label}
+          disabled={disabled}
+          value={node.look ?? 'boxes'}
+          onChange={(look) => onChange(look === 'boxes' ? undefined : look)}
+          options={[
+            { value: 'boxes', text: t('designer:canvas.style.formBoxes', 'Boxes') },
+            { value: 'lines', text: t('designer:canvas.style.formLines', 'Lines to write on') },
+            { value: 'sentence', text: t('designer:canvas.style.formSentence', 'A sentence with gaps') },
+            { value: 'tiles', text: t('designer:canvas.style.formTiles', 'Choices as tiles') },
+          ]}
+        />
+      </Prop>
+    );
+  return null;
 }
 
 /** A link's logo: one of the site's pictures in place of its words, and another for a dark page. */

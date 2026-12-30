@@ -13,6 +13,7 @@
  *     chosen from the list joins the theme's faces.
  *  4b. Motion: an appear is set, and Play runs the motion once.
  *  5. While the Designer works, nothing can be changed and the panel says so.
+ *  5b. The header's place (top, a side, the foot) per frame, a menu's and a form's look, a stack that stays in view.
  *  6. "Count clicks" on a button: counted under its words to start with, under the name written after.
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -105,6 +106,56 @@ describe('the pure parts', () => {
 });
 
 describe('Style', () => {
+  it('stands the header at a side or at the foot, where it always stays in view', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    act(() => latest!.view.select('hdr'));
+    const where = screen.getByRole('radiogroup', { name: 'Where it stands' });
+    expect(within(where).getByRole('radio', { name: 'Top' }).getAttribute('aria-checked')).toBe('true');
+    screen.getByRole('switch', { name: 'Stick to the top' });
+    await user.click(within(where).getByRole('radio', { name: 'Start' }));
+    expect(node('hdr').style).toEqual({ place: 'start' });
+    expect(screen.queryByRole('switch', { name: 'Stick to the top' })).toBeNull();
+    // A phone may have it at the foot, and goes back with "Reset to Desktop".
+    act(() => latest!.view.setEdited('phone'));
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Where it stands' })).getByRole('radio', { name: 'Bottom' }));
+    expect(node('hdr').phone).toEqual({ place: 'bottom' });
+    act(() => latest!.view.setEdited('desktop'));
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Where it stands' })).getByRole('radio', { name: 'Top' }));
+    expect(node('hdr').style ?? {}).toEqual({});
+  });
+
+  it('gives a menu and a form their look, and keeps a stack in view', async () => {
+    const user = userEvent.setup();
+    const site = sampleSite();
+    site.words['en'] = { ...site.words['en'], 'ask.send': 'Send', 'ask.done': 'Thank you', 'ask.name': 'Name' };
+    site.pages[0]!.sections[0]!.children.push(
+      { id: 'side', kind: 'stack', children: [] },
+      { id: 'ask', kind: 'form', entry: 'asks', fields: [{ column: 'name', kind: 'text', label: 'ask.name' }], submit: 'ask.send', done: 'ask.done' },
+    );
+    render(<Harness start={site} />);
+    act(() => latest!.view.select('hdr-nav'));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Look' }), 'Soft pads');
+    expect(node('hdr-nav')).toMatchObject({ look: 'pads' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Look' }), 'What suits its place');
+    expect(node('hdr-nav')).not.toHaveProperty('look');
+    act(() => latest!.view.select('ask'));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Look' }), 'A sentence with gaps');
+    expect(node('ask')).toMatchObject({ look: 'sentence' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Look' }), 'Boxes');
+    expect(node('ask')).not.toHaveProperty('look');
+    act(() => latest!.view.select('side'));
+    await user.click(screen.getByRole('switch', { name: 'Stay in view while the page scrolls' }));
+    expect(node('side').style).toEqual({ sticky: true });
+    const keep = screen.getByRole('switch', { name: 'Keep the places in languages written from the right' });
+    await user.click(keep);
+    expect(node('side').style).toEqual({ sticky: true, mirror: false });
+    await user.click(keep);
+    expect(node('side').style).toEqual({ sticky: true });
+    act(() => latest!.view.select('hero-h'));
+    expect(screen.queryByRole('combobox', { name: 'Look' })).toBeNull();
+  });
+
   it('changes the heading on Desktop, then overrides it on Phone and resets it', async () => {
     const user = userEvent.setup();
     render(<Harness />);

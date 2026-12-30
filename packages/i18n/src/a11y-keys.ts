@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 5011 entries. */
+/** `namespace:key` — 5016 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:kept.elsewhere.title',
@@ -1161,15 +1161,18 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.style.height',
   'designer:canvas.style.hover',
   'designer:canvas.style.idle',
+  'designer:canvas.style.keepPlaces',
   'designer:canvas.style.layer',
   'designer:canvas.style.level',
   'designer:canvas.style.link',
   'designer:canvas.style.logo',
+  'designer:canvas.style.look',
   'designer:canvas.style.mirror',
   'designer:canvas.style.name',
   'designer:canvas.style.order',
   'designer:canvas.style.overFirst',
   'designer:canvas.style.padding',
+  'designer:canvas.style.place',
   'designer:canvas.style.pointer',
   'designer:canvas.style.press',
   'designer:canvas.style.ratio',
@@ -1181,6 +1184,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'designer:canvas.style.smooth',
   'designer:canvas.style.split',
   'designer:canvas.style.stagger',
+  'designer:canvas.style.stay',
   'designer:canvas.style.stick',
   'designer:canvas.style.textAlign',
   'designer:canvas.style.textStyle',
@@ -4978,6 +4982,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'x:files.remove',
   'x:language.button',
   'x:language.menu',
+  'x:optional',
   'x:pages.tooManyTitle',
   'x:stars.star',
   'xChat:card.email',

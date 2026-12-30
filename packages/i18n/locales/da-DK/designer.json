@@ -2065,7 +2065,22 @@
       "ticker": "Løb forbi på én linje uden ende",
       "layerFront": "Foran resten",
       "overFirst": "Lig over den første sektion",
-      "mirror": "Spejlvend på sprog, der skrives fra højre"
+      "mirror": "Spejlvend på sprog, der skrives fra højre",
+      "keepPlaces": "Behold pladserne på sprog, der skrives fra højre",
+      "place": "Hvor den står",
+      "stay": "Bliv synlig, mens siden ruller",
+      "drop": "Fald på plads",
+      "past": "Lad delene glide forbi sidelæns",
+      "look": "Udseende",
+      "usual": "Det, der passer til pladsen",
+      "navLine": "På én linje",
+      "navList": "Under hinanden",
+      "navKeys": "Taster",
+      "navPads": "Bløde felter",
+      "formBoxes": "Bokse",
+      "formLines": "Linjer at skrive på",
+      "formSentence": "En sætning med huller",
+      "formTiles": "Valg som fliser"
     },
     "theme": {
       "system": "Den besøgendes egen",

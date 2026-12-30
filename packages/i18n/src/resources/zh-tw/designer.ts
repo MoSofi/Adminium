@@ -2075,7 +2075,22 @@ export default {
       "ticker": "排成一行循環捲動",
       "layerFront": "在其餘內容之前",
       "overFirst": "覆蓋在第一個區塊上",
-      "mirror": "在由右至左書寫的語言中左右翻轉"
+      "mirror": "在由右至左書寫的語言中左右翻轉",
+      "keepPlaces": "在由右至左書寫的語言中保持位置",
+      "place": "所在位置",
+      "stay": "頁面捲動時保持可見",
+      "drop": "落下出現",
+      "past": "各部分橫向移過",
+      "look": "樣式",
+      "usual": "適合其位置",
+      "navLine": "排成一行",
+      "navList": "上下排列",
+      "navKeys": "按鍵",
+      "navPads": "柔和按塊",
+      "formBoxes": "方框",
+      "formLines": "書寫橫線",
+      "formSentence": "帶空格的句子",
+      "formTiles": "選項顯示為方塊"
     },
     "theme": {
       "system": "訪客自己的字型",

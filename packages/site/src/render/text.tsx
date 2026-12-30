@@ -7,7 +7,7 @@
 import { Fragment, type ReactNode } from 'react';
 
 import type { Run, Word } from '../document.js';
-import { paragraphsOf, resolveWord } from '../words.js';
+import { paragraphsOf, plainText, resolveWord } from '../words.js';
 import type { Ctx } from './context.js';
 import { hostLink, hrefOf, isExternal } from './href.js';
 
@@ -63,6 +63,21 @@ export function ByWord({ id, ctx }: { id: string; ctx: Ctx }) {
       )}
     </>
   );
+}
+
+/**
+ * The class of a word that is one figure (a price, a time, a size): kept on
+ * one line, as half a figure reads as another. A plain space parts words, so
+ * a figure and its unit are held by the no-break space between them.
+ */
+export function figureClass(id: string, ctx: Ctx): string {
+  const found = resolveWord(ctx.doc, id, ctx.language);
+  return found !== null && isFigure(plainText(found.word)) ? ' site-figure' : '';
+}
+
+/** Whether a text is one figure (see {@link figureClass}). */
+export function isFigure(text: string): boolean {
+  return /^(?=.*\d)[^ \n]{1,10}$/.test(text);
 }
 
 /** A word, drawn in the tree's language (marked on the canvas when it fell back). */

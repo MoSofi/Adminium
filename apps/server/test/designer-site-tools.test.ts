@@ -163,7 +163,7 @@ describe('add_section', () => {
     // A menu with "links", as a model once wrote it: the key is named, with the menu's own.
     await refuses(
       call('add_section', { place: 'header', section: { id: 'site-header', kind: 'section', children: [{ id: 'main-nav', kind: 'nav', links: [{ label: 'nav.home', link: { kind: 'page', page: 'home' } }] }] } }),
-      '- header.children.0.links: a nav has no "links"; its own keys are pages, beside id, kind, name, ai, origin, motion, style, tablet, phone',
+      '- header.children.0.links: a nav has no "links"; its own keys are pages, look, beside id, kind, name, ai, origin, motion, style, tablet, phone',
       before,
     );
     await refuses(
