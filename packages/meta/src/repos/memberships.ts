@@ -798,13 +798,16 @@ export function membershipsRepo(meta: MetaDb) {
       return repo.get(id);
     },
 
-    /** An ended membership of a person who asked to be forgotten: its service refs emptied. False when there were none. */
-    async forgetEnded(id: string, at: number = Date.now()): Promise<boolean> {
+    /**
+     * An ended membership of a person who asked to be forgotten: its service refs emptied. False when there were none.
+     * `keepSignup`: all but its sign-up's, whose page may still be paid.
+     */
+    async forgetEnded(id: string, at: number = Date.now(), keepSignup = false): Promise<boolean> {
       const row = await repo.get(id);
-      if (row === null || row.endedAt === null || (row.customerRef === null && row.subscriptionRef === null && row.signupRef === null)) return false;
+      if (row === null || row.endedAt === null || (row.customerRef === null && row.subscriptionRef === null && (keepSignup ? row.forgottenAt !== null : row.signupRef === null))) return false;
       const result = await db
         .updateTable('adminium_memberships')
-        .set({ customerRef: null, subscriptionRef: null, signupRef: null, startAddress: null, forgottenAt: row.forgottenAt ?? at, version: row.version + 1, updatedAt: at } as never)
+        .set({ customerRef: null, subscriptionRef: null, ...(keepSignup ? {} : { signupRef: null }), startAddress: null, forgottenAt: row.forgottenAt ?? at, version: row.version + 1, updatedAt: at } as never)
         .where('id', '=', id)
         .where('version', '=', row.version)
         .where('endedAt', 'is not', null)

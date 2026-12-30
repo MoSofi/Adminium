@@ -272,8 +272,13 @@ for (const dialect of TEST_DIALECTS) {
 
       // Forgotten: its refs go, once, and never from a live one.
       expect(await repo.forgetEnded(other.membership.id)).toBe(false);
+      const refs = await repo.get(id);
+      expect(refs!.signupRef).not.toBeNull();
+      expect(await repo.forgetEnded(id, 3_900, true)).toBe(true);
+      expect(await repo.get(id)).toMatchObject({ subscriptionRef: null, customerRef: null, signupRef: refs!.signupRef, forgottenAt: 3_900 });
+      expect(await repo.forgetEnded(id, 3_950, true)).toBe(false);
       expect(await repo.forgetEnded(id, 4_000)).toBe(true);
-      expect(await repo.get(id)).toMatchObject({ subscriptionRef: null, signupRef: null, forgottenAt: 4_000 });
+      expect(await repo.get(id)).toMatchObject({ subscriptionRef: null, signupRef: null, forgottenAt: 3_900 });
       expect(await repo.forgetEnded(id)).toBe(false);
       expect(await repo.forgetEnded('mbr_missing')).toBe(false);
     });

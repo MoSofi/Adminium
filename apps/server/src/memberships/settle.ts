@@ -40,7 +40,7 @@ import { z } from 'zod';
 import type { JobRegistry } from '../jobs/registry.js';
 import { enqueueRecord } from '../payments/record.js';
 import type { SubscriptionLookup } from '../payments/subscription-providers.js';
-import { MEMBERSHIPS_SETTLE_JOB } from './settle-job.js';
+import { enqueueStray, MEMBERSHIPS_SETTLE_JOB } from './settle-job.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
 import { declinedResume } from './pause-rows.js';
@@ -237,6 +237,11 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     if (other !== null && other.id !== membership.id) {
       await flag(deps, membership, 'binding', now());
       return await done({ state: 'held' as const });
+    }
+    // Paid on its page after it had ended here: there is nothing to bind, so it is stopped and paid back.
+    if (membership.status === 'ended') {
+      await enqueueStray(deps, membership.provider, membership.mode, { membershipId: membership.id, signupRef: membership.signupRef, subscriptionRef: signup.subscriptionRef });
+      return await done({ state: 'settled' as const, status: 'ended' as const, periods: 0 });
     }
     const bound = await moveWith(deps, membership, () => ({ subscriptionRef: signup.subscriptionRef, customerRef: signup.customerRef ?? membership!.customerRef }), now());
     if (bound === null) throw new Error('The membership moved while it was being bound.');

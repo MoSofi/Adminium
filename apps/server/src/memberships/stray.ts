@@ -11,12 +11,18 @@
  *
  * - A membership still waiting for its first sign-up takes the one the member
  *   finished: its sign-up ref is moved to it, and the settle binds it as usual.
+ * - One that runs and is bound to no subscription yet (a member joining from a
+ *   trial) is asked about its own sign-up first: a service's news of a new
+ *   subscription, or of its first payment, may name no sign-up and come before
+ *   it is bound. Its own is bound; while the service cannot say whose it is,
+ *   nothing is stopped and it is looked at again.
  * - Any other (bound to another subscription, or ended) never has two: the
  *   second is cancelled at once, every charge it took is refunded in full,
  *   and the membership is flagged for a person to look at.
  *
  * A membership whose refs were emptied, because its person was erased, has no
- * second: its own old subscription would look like one.
+ * second: its own old subscription would look like one. One that was never
+ * bound keeps its sign-up's ref until its page has lapsed (`privacy.ts`).
  *
  * Nothing is believed from the event: the sign-up and the subscription are
  * read from the service, and one that does not carry this membership's id is
@@ -28,12 +34,11 @@ import { membershipsRepo, type Membership, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
+import { enqueueMembershipSettle, enqueueStray, MEMBERSHIPS_STRAY_JOB } from './settle-job.js';
 import type { SettleDeps } from './settle.js';
 import { ServiceAway } from './settle.js';
 
-export const MEMBERSHIPS_STRAY_JOB = 'memberships.stray';
-/** As the settle: about a day of tries while the service is away. */
-const STRAY_MAX_ATTEMPTS = 12;
+export { MEMBERSHIPS_STRAY_JOB };
 const PERIOD_PAGES_MAX = 20;
 
 /** The membership an event names by the id it carries, when no ref the engine holds names one. */
@@ -48,11 +53,38 @@ export async function namedMembership(meta: MetaDb, provider: string, mode: Paym
  * Whether a membership's refs were emptied, as erasing its person does once it has ended (`privacy.ts`). Nothing here
  * tells its own subscription from a second one any more: none of them is ever cancelled or refunded for being one.
  */
-const refsEmptied = (one: Membership): boolean => one.subscriptionRef === null && (one.forgottenAt !== null || (one.endedAt !== null && one.signupRef === null));
+const refsEmptied = (one: Membership): boolean => one.subscriptionRef === null && one.signupRef === null;
+
+/**
+ * Whose a subscription is, for a membership that runs and is bound to none:
+ * the membership when it is its own (its sign-up made it, or the member
+ * finished this other page and not the one kept, which is then its sign-up);
+ * `second` when its own sign-up made another; `unsure` while neither can be
+ * told. Throws when the service cannot be asked.
+ */
+async function ownOrSecond(deps: { meta: MetaDb; now?: () => number }, service: SubscriptionProvider, membership: Membership, of: { signupRef: string | null; subscriptionRef: string | null }): Promise<Membership | 'second' | 'unsure'> {
+  const ask = async (signupRef: string | null) => {
+    if (signupRef === null) return null;
+    const signup = await service.signupStatus(signupRef);
+    if (!isProviderError(signup)) return signup;
+    if (signup.code === 'NOT_FOUND') return null;
+    throw new ServiceAway(signup.providerMessage);
+  };
+  const live = membership.mode === 'live';
+  const own = await ask(membership.signupRef);
+  // A sign-up that is not this membership's: the settle reads the same, and marks it for a person.
+  if (own !== null && (own.livemode !== live || (own.membershipId !== null && own.membershipId !== membership.id))) return membership;
+  if (own?.status === 'completed') return of.signupRef === membership.signupRef || of.subscriptionRef === own.subscriptionRef ? membership : 'second';
+  const other = await ask(of.signupRef);
+  if (other === null || other.status !== 'completed' || other.membershipId !== membership.id || other.livemode !== live) return 'unsure';
+  const moved = await membershipsRepo(deps.meta).move(membership.id, membership.version, { signupRef: other.signupRef, signupExpiresAt: null }, (deps.now ?? Date.now)());
+  if (moved === null) throw new Error('The membership moved while a sign-up was taken up.');
+  return moved;
+}
 
 /**
  * A subscription of a membership that holds another ref. Answers the membership to keep the event for when it took
- * the sign-up up, or when its refs were emptied; `queued` when the second is to be stopped; `not-ours` for a page nobody finished.
+ * the sign-up up, when it is bound to none yet, or when its refs were emptied; `queued` when the second is to be stopped; `not-ours` for a page nobody finished.
  * Throws when the service cannot be asked, so the delivery is tried again.
  */
 export async function takeUpSecond(
@@ -79,13 +111,14 @@ export async function takeUpSecond(
   }
   // Kept as any late event of an ended membership: the watch says that the service still sends news of it.
   if (refsEmptied(membership)) return membership;
-  await deps.enqueue({
-    kind: MEMBERSHIPS_STRAY_JOB,
-    payload: { membershipId: membership.id, signupRef, subscriptionRef: event.subscriptionRef },
-    dedupeKey: `${MEMBERSHIPS_STRAY_JOB}:${provider}:${mode}:${signupRef}`,
-    maxAttempts: STRAY_MAX_ATTEMPTS,
-  });
-  return 'queued';
+  const unbound = membership.status !== 'ended' && membership.subscriptionRef === null;
+  if (unbound) {
+    const own = await ownOrSecond(deps, service, membership, event);
+    if (own !== 'second' && own !== 'unsure') return own;
+  }
+  await enqueueStray(deps, provider, mode, { membershipId: membership.id, signupRef, subscriptionRef: event.subscriptionRef });
+  // Its own is still to be bound: the event is kept, and the settle asks for it.
+  return unbound ? membership : 'queued';
 }
 
 export type StrayOutcome = 'gone' | 'bound' | 'waiting' | 'stopped';
@@ -110,6 +143,15 @@ export async function stopSecondSubscription(deps: SettleDeps, input: { membersh
     ref = signup.subscriptionRef;
   }
   if (ref === membership.subscriptionRef) return 'bound';
+  if (membership.status !== 'ended' && membership.subscriptionRef === null) {
+    const own = await ownOrSecond(deps, service, membership, { signupRef: input.signupRef, subscriptionRef: ref });
+    // Never stopped on a guess: thrown, so it is looked at again.
+    if (own === 'unsure') throw new Error('The sign-up of the membership is not finished, so whose this subscription is cannot be told yet.');
+    if (own !== 'second') {
+      await enqueueMembershipSettle(deps, membership.id);
+      return 'bound';
+    }
+  }
   const state = await service.status(ref);
   if (isProviderError(state)) {
     if (state.code === 'NOT_FOUND') return 'gone';

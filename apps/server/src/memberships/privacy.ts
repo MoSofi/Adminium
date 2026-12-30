@@ -10,6 +10,11 @@
  * row's address and the service refs. A membership already ended is emptied
  * at once. Periods and payments stay: they are payment records.
  *
+ * A sign-up still open is closed at the service. One that cannot be (a
+ * wallet's page) ends here, and its ref alone is kept until a week after the
+ * page has lapsed: approved after all, the subscription is stopped and paid
+ * back by it (`settle.ts`, `stray.ts`), not charged with nobody to know.
+ *
  * The export lists a person's memberships and periods without the service's
  * refs (`sub_`, `cus_`, `I-…`), any page address, or a look's text, which can
  * echo a service's message and the address in it.
@@ -30,6 +35,7 @@
  * charging behind it: it is refused while one does (`stillPaying`), and they
  * cancel first. The erasure above, done by staff, cancels for them.
  */
+import { isProviderError } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, type Membership, type MembershipSettings } from '@adminium/meta';
 import { sql } from 'kysely';
@@ -37,7 +43,7 @@ import { sql } from 'kysely';
 import type { ConnectionManager } from '../connections/manager.js';
 import { cancelAtEnd, cancelStands, cancelTakesAt, CANCELLABLE_STATUSES, finishCancel, markCancelled, type ActionDeps } from './actions.js';
 import { readPlan } from './link.js';
-import { mirrorForget } from './mirror.js';
+import { mirrorForget, mirrorMember } from './mirror.js';
 import { entryOf, settleMembership } from './settle.js';
 import { termStart } from './terms.js';
 import { installOnConnection, installsOf } from '../installs/resolve.js';
@@ -66,6 +72,8 @@ export async function membersInDatabase(deps: Pick<MembershipPrivacyDeps, 'sourc
 
 /** How long after its end a forgotten membership's row is still looked at: the daily sweep may miss a few days. */
 const SWEEP_WINDOW_MS = 7 * 86_400_000;
+/** How long after its page has lapsed the ref of a sign-up nobody finished is kept: the news of one paid late comes in days at most. */
+const LATE_PAGE_MS = 7 * 86_400_000;
 
 interface Held {
   membership: Membership;
@@ -278,10 +286,10 @@ export async function forgetMemberships(deps: MembershipPrivacyDeps, address: st
   let emptied = 0;
   kept += (await endPaidByOthers(deps, rows, apps)).ending;
   for (const held of await heldBy(deps, address, apps, who)) {
-    let { membership } = held;
+    let membership = await closeOpenPage(deps, held, at);
     if (membership.status === 'ended') {
       await finishCancel(deps, held.entry, membership);
-      if (await emptyEnded(deps, held, at)) emptied += 1;
+      if (await emptyEnded(deps, { ...held, membership }, at)) emptied += 1;
       continue;
     }
     if (!cancelStands(membership)) {
@@ -300,12 +308,39 @@ export async function forgetMemberships(deps: MembershipPrivacyDeps, address: st
   return { kept, emptied };
 }
 
-/** An ended membership: the member row's address emptied, and the service refs. */
+/**
+ * A sign-up the person left open, closed as they are erased: paid afterwards,
+ * it would start charging somebody nobody knows any more. The service ends the
+ * page, or says it was paid meanwhile, and the settle reads which. A page it
+ * cannot end leaves the membership ended here. With the service away it stays
+ * as it is: a page nobody finishes ends by itself.
+ */
+async function closeOpenPage(deps: MembershipPrivacyDeps, { membership, entry }: Held, at: number): Promise<Membership> {
+  if (membership.status === 'ended' || membership.way !== 'provider' || membership.provider === null || membership.signupRef === null || membership.subscriptionRef !== null) return membership;
+  const repo = membershipsRepo(deps.meta);
+  const lookup = await deps.subscriptionFor(membership.provider, membership.mode);
+  if (!lookup.ok) return membership;
+  const closed = await lookup.provider.endSignup(membership.signupRef);
+  if (isProviderError(closed) && closed.code === 'NOT_SUPPORTED') {
+    for (let one: Membership | null = membership, tries = 0; one !== null && one.status !== 'ended' && one.subscriptionRef === null && tries < 5; tries++) {
+      const ended = await repo.move(one.id, one.version, { status: 'ended' }, at);
+      if (ended !== null && ended.memberKey !== null) await mirrorMember(deps, entry, ended);
+      one = await repo.get(one.id);
+    }
+  } else {
+    await settleMembership(deps, membership.id).catch(() => null);
+  }
+  return (await repo.get(membership.id)) ?? membership;
+}
+
+/** An ended membership: the member row's address emptied, and the service refs; the ref of a page never paid once nobody can pay it. */
 async function emptyEnded(deps: MembershipPrivacyDeps, held: Held, at: number): Promise<boolean> {
   const { membership, entry } = held;
   const repo = membershipsRepo(deps.meta);
   const emptied = await mirrorForget(deps, entry, membership);
-  return (await repo.forgetEnded(membership.id, at)) || emptied;
+  const neverBound = membership.subscriptionRef === null && membership.signupRef !== null;
+  const pageMayBePaid = neverBound && at < Math.max(membership.signupExpiresAt ?? 0, membership.endedAt ?? 0) + LATE_PAGE_MS;
+  return (await repo.forgetEnded(membership.id, at, pageMayBePaid)) || emptied;
 }
 
 /** Once a day: a forgotten membership that has ended loses its address and refs. Answers how many. */
