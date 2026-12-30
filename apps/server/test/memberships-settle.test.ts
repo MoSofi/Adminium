@@ -37,6 +37,7 @@ import { MEMBERSHIPS_SETTLE_JOB } from '../src/memberships/settle-job.js';
 import { MEMBERSHIPS_STRAY_JOB, stopSecondSubscription } from '../src/memberships/stray.js';
 import { periodMoneyMoved } from '../src/memberships/money.js';
 import { linkPeriodPaid } from '../src/memberships/link.js';
+import { sweepForgottenMemberships } from '../src/memberships/privacy.js';
 import { settleMembership, type SettleDeps } from '../src/memberships/settle.js';
 import { DAY_MS, isCurrent } from '../src/memberships/states.js';
 import { MEMBERSHIPS_SWEEP_JOB, planMembershipSweeps, runMembershipSweep } from '../src/memberships/sweep.js';
@@ -346,6 +347,114 @@ for (const engine of META_ENGINES) {
       const held = (await repo().get(membership.id))!;
       expect(held).toMatchObject({ subscriptionRef: null, needsLook: true, status: 'pending' });
       expect(isCurrent(held, clock)).toBe(false);
+    });
+
+    describe('an erased member, whose ended membership holds no ref any more', () => {
+      /** What was asked of the service for money, or to end something. */
+      let asked: string[];
+      const service = (): SettleDeps => ({
+        ...deps(),
+        subscriptionFor: async (key, mode) => {
+          const demo = createDemoSubscriptionProvider({ http: backend.http, credentials, mode });
+          return {
+            ok: true,
+            key,
+            mode,
+            redirectHosts: [],
+            provider: {
+              ...demo,
+              refund: async (input) => (asked.push(`refund ${input.idempotencyKey}`), await demo.refund(input)),
+              cancel: async (ref, how) => (asked.push(`cancel ${ref}`), await demo.cancel(ref, how)),
+            },
+          };
+        },
+      });
+      const strays = () => queued.filter((job) => job.kind === MEMBERSHIPS_STRAY_JOB);
+      const workStrays = async () => {
+        for (const job of strays()) await stopSecondSubscription(service(), job.payload as never);
+      };
+      const heard = async (which: (event: ReturnType<DemoSubscriptionBackend['events']>[number]) => boolean) => {
+        const event = [...backend.events()].reverse().find(which)!;
+        return await claimMembershipEvent(service(), { provider: 'demo', mode: 'test', delivery: await backend.deliveryFor(event.id, credentials.webhookSecret) });
+      };
+
+      beforeEach(() => {
+        asked = [];
+      });
+
+      const paidOf = async (id: string) => (await repo().periodsOf(id)).filter((one) => one.state === 'paid').length;
+      /** At least three periods paid, its person erased while it ran, then ended at the service and here. */
+      const erasedAndEnded = async () => {
+        const { id, signupRef } = await signedUp();
+        await backend.completeSignup(signupRef!, 'succeeds');
+        await settleMembership(deps(), id);
+        const ref = (await repo().get(id))!.subscriptionRef!;
+        for (let n = 0; n < 2; n += 1) {
+          clock += 31 * DAY_MS;
+          await backend.renewNow(ref);
+          await settleMembership(deps(), id);
+        }
+        const running = (await repo().get(id))!;
+        await repo().move(id, running.version, { forgottenAt: clock }, clock);
+        ok(await createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' }).cancel(ref, { at: 'now' }));
+        for (let n = 0; n < 6 && (await repo().get(id))!.status !== 'ended'; n += 1) {
+          clock += 40 * DAY_MS;
+          await settleMembership(deps(), id);
+        }
+        expect(await repo().get(id)).toMatchObject({ status: 'ended', subscriptionRef: ref });
+        const paid = await paidOf(id);
+        expect(paid).toBeGreaterThanOrEqual(3);
+        queued = [];
+        return { id, signupRef: signupRef!, ref, paid };
+      };
+      const emptied = { subscriptionRef: null, signupRef: null, customerRef: null, needsLook: false };
+
+      it('gets nothing back for its own old subscription: the daily emptying, then the sweep, then a webhook', async () => {
+        const { id, ref, paid } = await erasedAndEnded();
+        expect(await sweepForgottenMemberships(service() as never)).toBe(1);
+        expect(await repo().get(id)).toMatchObject(emptied);
+        // The sweep reads every event of it again, from the first page on.
+        expect((await runMembershipSweep(service(), 'demo', 'test')).events).toBeGreaterThan(0);
+        expect(await heard((one) => one.subscriptionRef === ref)).toBe('claimed');
+        await workStrays();
+        expect([strays(), asked]).toEqual([[], []]);
+        // What the events queued finds nothing to do either.
+        for (const job of queued.filter((one) => one.kind === MEMBERSHIPS_SETTLE_JOB)) await settleMembership(service(), job.payload['membershipId'] as string);
+        expect([asked, (await repo().get(id))!.status]).toEqual([[], 'ended']);
+        expect(await paidOf(id)).toBe(paid);
+      });
+
+      it('nor where the sweep comes first, and the emptying after it', async () => {
+        const { id, ref } = await erasedAndEnded();
+        await runMembershipSweep(service(), 'demo', 'test');
+        expect(await sweepForgottenMemberships(service() as never)).toBe(1);
+        await runMembershipSweep(service(), 'demo', 'test');
+        expect(await heard((one) => one.subscriptionRef === ref)).toBe('claimed');
+        await workStrays();
+        expect([strays(), asked, (await repo().get(id))!.subscriptionRef]).toEqual([[], [], null]);
+      });
+
+      it('nor by a job that waited already, by its subscription or by its sign-up', async () => {
+        const { id, signupRef, ref } = await erasedAndEnded();
+        await sweepForgottenMemberships(service() as never);
+        expect(await stopSecondSubscription(service(), { membershipId: id, signupRef, subscriptionRef: ref })).toBe('gone');
+        expect(await stopSecondSubscription(service(), { membershipId: id, signupRef, subscriptionRef: null })).toBe('gone');
+        expect([asked, strays()]).toEqual([[], []]);
+      });
+
+      it('while one that ended with its sign-up never paid still has a page paid later stopped and refunded', async () => {
+        const membership = await signedUp();
+        const demo = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
+        const customer = ok(await demo.ensureCustomer({ membershipId: membership.id, email: 'm@example.test', locale: null, knownRef: null, idempotencyKey: `cus-${membership.id}` }));
+        const later = ok(
+          await demo.startSignup({ priceRef: membership.priceRef!, quantity: 1, customerRef: customer.customerRef, customerEmail: 'm@example.test', locale: null, firstChargeAt: null, joiningFee: null, successUrl: 'https://studio.example.test/m', cancelUrl: 'https://studio.example.test/m', membershipId: membership.id, idempotencyKey: `later-${membership.id}` }),
+        );
+        await repo().move(membership.id, membership.version, { status: 'ended' }, clock);
+        await backend.completeSignup(later.signupRef, 'succeeds');
+        expect(await heard((one) => one.signupRef === later.signupRef)).toBe('claimed');
+        await workStrays();
+        expect(asked.map((one) => one.split(' ')[0])).toEqual(['cancel', 'refund']);
+      });
     });
 
     it('takes up a second sign-up the member finished while waiting, and stops one a bound membership never asked for', async () => {

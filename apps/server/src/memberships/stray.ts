@@ -15,6 +15,9 @@
  *   second is cancelled at once, every charge it took is refunded in full,
  *   and the membership is flagged for a person to look at.
  *
+ * A membership whose refs were emptied, because its person was erased, has no
+ * second: its own old subscription would look like one.
+ *
  * Nothing is believed from the event: the sign-up and the subscription are
  * read from the service, and one that does not carry this membership's id is
  * left alone.
@@ -42,8 +45,14 @@ export async function namedMembership(meta: MetaDb, provider: string, mode: Paym
 }
 
 /**
+ * Whether a membership's refs were emptied, as erasing its person does once it has ended (`privacy.ts`). Nothing here
+ * tells its own subscription from a second one any more: none of them is ever cancelled or refunded for being one.
+ */
+const refsEmptied = (one: Membership): boolean => one.subscriptionRef === null && (one.forgottenAt !== null || (one.endedAt !== null && one.signupRef === null));
+
+/**
  * A subscription of a membership that holds another ref. Answers the membership to keep the event for when it took
- * the sign-up up; `queued` when the second is to be stopped; `not-ours` for a page nobody finished.
+ * the sign-up up, or when its refs were emptied; `queued` when the second is to be stopped; `not-ours` for a page nobody finished.
  * Throws when the service cannot be asked, so the delivery is tried again.
  */
 export async function takeUpSecond(
@@ -68,6 +77,8 @@ export async function takeUpSecond(
     if (moved === null) throw new Error('The membership moved while a sign-up was taken up.');
     return moved;
   }
+  // Kept as any late event of an ended membership: the watch says that the service still sends news of it.
+  if (refsEmptied(membership)) return membership;
   await deps.enqueue({
     kind: MEMBERSHIPS_STRAY_JOB,
     payload: { membershipId: membership.id, signupRef, subscriptionRef: event.subscriptionRef },
@@ -83,7 +94,7 @@ export type StrayOutcome = 'gone' | 'bound' | 'waiting' | 'stopped';
 export async function stopSecondSubscription(deps: SettleDeps, input: { membershipId: string; signupRef: string; subscriptionRef: string | null }): Promise<StrayOutcome> {
   const repo = membershipsRepo(deps.meta);
   const membership = await repo.get(input.membershipId);
-  if (membership === null || membership.provider === null) return 'gone';
+  if (membership === null || membership.provider === null || refsEmptied(membership)) return 'gone';
   const lookup = await deps.subscriptionFor(membership.provider, membership.mode);
   if (!lookup.ok) throw new ServiceAway(lookup.message);
   const service = lookup.provider;
