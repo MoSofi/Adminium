@@ -2201,7 +2201,12 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         look ??= jobsRepo(deps.meta)
           .enqueue({ kind: OUTBOX_UNFINISHED_JOB_KIND, payload: pass, runAt: now + OUTBOX_UNFINISHED_AFTER_MS, dedupeKey: `${OUTBOX_UNFINISHED_JOB_KIND}:${name}` })
           .then((job) => job.id);
-        await look;
+        const asked = look;
+        // One that could not be queued costs the message at hand; the next one asks again.
+        asked.catch(() => {
+          if (look === asked) look = undefined;
+        });
+        await asked;
       });
     } finally {
       passes.delete(name);

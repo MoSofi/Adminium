@@ -114,6 +114,29 @@ for (const [dialect, reachable] of LEGS) {
       expect(await waiting(EMAIL_SEND_JOB_KIND)).toEqual([]);
     });
 
+    it('a look that could not be queued costs one message, and not the whole pass', async () => {
+      const keys = [await message(), await message(), await message()];
+      const waited = (await waiting(EMAIL_SEND_JOB_KIND)).length;
+      // The store fails once, just as the first of them asks for the look.
+      let failed = 0;
+      const real = s.meta.db.insertInto.bind(s.meta.db);
+      const once = vi.spyOn(s.meta.db, 'insertInto').mockImplementation(((table: string) => {
+        if (table === 'adminium_jobs' && failed === 0) {
+          failed += 1;
+          throw new Error('the store is away for a moment');
+        }
+        return real(table as never);
+      }) as never);
+      await s.app.outboxSender.sendApp('staffapp');
+      once.mockRestore();
+      expect(failed).toBe(1);
+      const states = await Promise.all(keys.map(async (key) => (await row(key))['status']));
+      expect(states.sort()).toEqual(['failed', 'sent', 'sent']);
+      expect((await waiting(EMAIL_SEND_JOB_KIND)).length - waited).toBe(2);
+      expect(await waiting(OUTBOX_UNFINISHED_JOB_KIND)).toEqual([]);
+      await sql`delete from adminium_jobs where kind = ${EMAIL_SEND_JOB_KIND}`.execute(s.meta.db);
+    });
+
     it('a server that stops between the two leaves a look behind, which says what did not go, and only that', async () => {
       const [went, lost] = [await message(), await message()];
       const now = Date.now();
