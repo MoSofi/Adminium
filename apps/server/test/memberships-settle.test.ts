@@ -24,9 +24,9 @@
  * behind the engine's back. A bank debit still on its way turns nothing
  * past due.
  */
-import { createDemoSubscriptionBackend, createDemoSubscriptionProvider, isProviderError, type DemoSubscriptionBackend, type PaymentMode } from '@adminium/add-on-contracts';
+import { createDemoSubscriptionBackend, createDemoSubscriptionProvider, isProviderError, type DemoSubscriptionBackend, type PaymentMode, type RefundState } from '@adminium/add-on-contracts';
 import { membershipEntrySchema } from '@adminium/manifest';
-import { connectionsRepo, membershipsRepo, notificationsRepo, paymentAttemptsRepo, rolesRepo, usersRepo, type Membership, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, jobsRepo, membershipsRepo, notificationsRepo, paymentAttemptsRepo, rolesRepo, usersRepo, type Membership, type MetaDb } from '@adminium/meta';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
@@ -34,7 +34,7 @@ import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import type { Row } from '../src/crud/mask.js';
 import { claimMembershipEvent } from '../src/memberships/events.js';
 import { MEMBERSHIPS_SETTLE_JOB } from '../src/memberships/settle-job.js';
-import { MEMBERSHIPS_STRAY_JOB, stopSecondSubscription } from '../src/memberships/stray.js';
+import { checkSecondOff, MEMBERSHIPS_STRAY_JOB, stopSecondSubscription } from '../src/memberships/stray.js';
 import { periodMoneyMoved } from '../src/memberships/money.js';
 import { linkPeriodPaid } from '../src/memberships/link.js';
 import { sweepForgottenMemberships } from '../src/memberships/privacy.js';
@@ -481,6 +481,10 @@ for (const engine of META_ENGINES) {
       expect(await deliver(membership.signupRef!)).toBe('claimed');
       const stray = queued.find((job) => job.kind === MEMBERSHIPS_STRAY_JOB)!;
       expect(stray.payload).toMatchObject({ membershipId: membership.id, signupRef: membership.signupRef });
+      // The refund is made at once, and has arrived a little later.
+      expect(await stopSecondSubscription(deps(), stray.payload as never)).toBe('not-refunded-yet');
+      expect(await repo().get(membership.id)).toMatchObject({ needsLook: true, needsLookReason: 'secondWaits' });
+      clock += DAY_MS;
       expect(await stopSecondSubscription(deps(), stray.payload as never)).toBe('stopped');
       const firstSubscription = ok(await provider.signupStatus(membership.signupRef!)).subscriptionRef!;
       expect(ok(await provider.status(firstSubscription))).toMatchObject({ status: 'ended' });
@@ -494,7 +498,7 @@ for (const engine of META_ENGINES) {
 
     describe('a second subscription whose refund the service refuses', () => {
       /** A bound membership and a second subscription of it, paid; `refuse` says when a refund is refused, `arrived` when its debit counts as paid. */
-      const secondPaid = async (refuse: () => boolean, arrived: () => boolean = () => true) => {
+      const secondPaid = async (refuse: () => boolean, arrived: () => boolean = () => true, refundIs: () => RefundState['status'] = () => 'succeeded') => {
         const membership = await signedUp();
         await backend.completeSignup(membership.signupRef!, 'succeeds');
         await settleMembership(deps(), membership.id);
@@ -506,31 +510,58 @@ for (const engine of META_ENGINES) {
         await backend.completeSignup(again.signupRef, 'succeeds');
         queued = [];
         const asked: string[] = [];
+        let unknown = false;
+        let meanwhile = async (): Promise<void> => {};
         const provider: typeof demo = {
           ...demo,
           refund: async (input) => {
             asked.push(input.idempotencyKey);
             // As GoCardless says it: the released add-ons have one code for "not yet", "no more" and "it has its money back".
-            return refuse() ? { ok: false, code: 'REFUND_REFUSED', providerMessage: 'Try again from 8 December.', retryable: false } : demo.refund(input);
+            if (refuse()) return { ok: false, code: 'REFUND_REFUSED', providerMessage: 'Try again from 8 December.', retryable: false };
+            const made = await demo.refund(input);
+            return isProviderError(made) ? made : { ...made, status: refundIs() };
+          },
+          status: async (ref) => (unknown ? { ok: false, code: 'NOT_FOUND', providerMessage: 'No such subscription.', retryable: false } : demo.status(ref)),
+          refundStatus: async (refundRef) => {
+            const made = await demo.refundStatus(refundRef);
+            return isProviderError(made) ? made : { ...made, status: refundIs() };
           },
           periods: async (ref, query) => {
+            await meanwhile();
             const listed = await demo.periods(ref, query);
             return isProviderError(listed) || arrived() ? listed : { ...listed, periods: listed.periods.map((one) => ({ ...one, state: 'processing' as const, paidAt: null })) };
           },
         };
-        const service: SettleDeps = { ...deps(), subscriptionFor: async (key, mode) => ({ ok: true, key, mode, provider, redirectHosts: [] }) };
+        let away = false;
+        const service: SettleDeps = {
+          ...deps(),
+          subscriptionFor: async (key, mode) => (away ? { ok: false, code: 'NOT_INSTALLED', message: 'off' } : { ok: true, key, mode, provider, redirectHosts: [] }),
+          enqueue: (job) => jobsRepo(meta).enqueue(job, clock),
+        };
+        const waiting = async () => (await jobsRepo(meta).activeOfKind(MEMBERSHIPS_STRAY_JOB)).map((job) => ({ id: job.id, runAt: job.runAt, payload: job.payload }));
         let input = { membershipId: membership.id, signupRef: again.signupRef, subscriptionRef: null as string | null };
         const run = () => stopSecondSubscription(service, input);
         return {
           asked,
           run,
+          waiting,
+          id: membership.id,
+          off: (is: boolean) => (away = is),
+          forget: () => (unknown = true),
+          during: (what: () => Promise<void>) => {
+            meanwhile = what;
+            return run;
+          },
+          status: async () => (await repo().get(membership.id))!,
           reason: async () => (await repo().get(membership.id))!.needsLookReason,
           /** The look it queued for the next day. */
           nextDay: async () => {
-            const job = queued.pop() as (typeof queued)[number] & { runAt: number };
-            expect(job).toMatchObject({ kind: MEMBERSHIPS_STRAY_JOB, payload: { membershipId: membership.id } });
-            expect(job.runAt).toBeGreaterThan(clock + DAY_MS);
+            const jobs = await waiting();
+            expect(jobs).toMatchObject([{ payload: { membershipId: membership.id } }]);
+            const job = jobs[0]!;
+            expect(job.runAt).toBeGreaterThan(clock);
             clock = job.runAt;
+            await meta.db.updateTable('adminium_jobs').set({ status: 'succeeded', dedupeKey: null }).where('id', '=', job.id).execute();
             input = job.payload as typeof input;
             return run();
           },
@@ -549,7 +580,7 @@ for (const engine of META_ENGINES) {
         }
         expect(clock).toBeGreaterThanOrEqual(from);
         expect(days).toBeLessThan(8);
-        expect([await one.reason(), queued]).toEqual(['second', []]);
+        expect([await one.reason(), await one.waiting()]).toEqual(['second', []]);
         // Refunded once, and known: an event that comes later asks nothing.
         const times = one.asked.length;
         expect([await one.run(), one.asked.length, await one.reason()]).toEqual(['stopped', times, 'second']);
@@ -560,7 +591,7 @@ for (const engine of META_ENGINES) {
         const one = await secondPaid(() => refuses);
         expect(await one.run()).toBe('not-refunded-yet');
         while ((await one.nextDay()) === 'not-refunded-yet') expect(clock).toBeLessThan(T0 + 12 * DAY_MS);
-        expect([await one.reason(), queued]).toEqual(['secondKept', []]);
+        expect([await one.reason(), await one.waiting()]).toEqual(['secondKept', []]);
         // They gave it back by bank transfer. The service would take the refund now.
         refuses = false;
         const times = one.asked.length;
@@ -573,6 +604,95 @@ for (const engine of META_ENGINES) {
         expect([one.asked, await one.reason()]).toEqual([[], 'secondWaits']);
         while ((await one.nextDay()) === 'not-refunded-yet') expect(clock).toBeLessThan(T0 + 8 * DAY_MS);
         expect([one.asked.length, await one.reason()]).toEqual([1, 'second']);
+      });
+
+      it('goes on the next day where the service was away for as long as a job tries, from the first time on', async () => {
+        const one = await secondPaid(() => clock < T0 + 3 * DAY_MS);
+        one.off(true);
+        for (let tries = 0; tries < 12; tries += 1) {
+          await expect(one.run()).rejects.toThrow('off');
+          clock += 60_000;
+        }
+        one.off(false);
+        // Nothing was asked yet; the job of the next day does all of it.
+        expect([one.asked.length, (await one.waiting()).length]).toEqual([0, 1]);
+        expect([await one.nextDay(), await one.nextDay()]).toEqual(['not-refunded-yet', 'not-refunded-yet']);
+        one.off(true);
+        for (let tries = 0; tries < 12; tries += 1) await expect(one.run()).rejects.toThrow('off');
+        one.off(false);
+        expect((await one.waiting()).length).toBe(1);
+        while ((await one.nextDay()) === 'not-refunded-yet') expect(clock).toBeLessThan(T0 + 8 * DAY_MS);
+        expect([await one.reason(), await one.waiting()]).toEqual(['second', []]);
+      });
+
+      it('asks no more once a person has checked it off, and does not put the mark back', async () => {
+        const one = await secondPaid(() => clock < T0 + 7 * DAY_MS);
+        await one.run();
+        await one.nextDay();
+        const times = one.asked.length;
+        // Given back by bank transfer.
+        expect(await checkSecondOff(meta, one.id, clock)).toBe(true);
+        expect(await checkSecondOff(meta, one.id, clock)).toBe(false);
+        expect(await one.nextDay()).toBe('stopped');
+        expect([one.asked.length, (await one.status()).needsLook, await one.waiting()]).toEqual([times, false, []]);
+        // Nor when an event of it comes after the seventh day, when the service would refund it.
+        clock = T0 + 9 * DAY_MS;
+        expect([await one.run(), await one.run()]).toEqual(['stopped', 'stopped']);
+        expect([one.asked.length, (await one.status()).needsLook]).toEqual([times, false]);
+      });
+
+      it('hears of a check-off that comes while it is asking', async () => {
+        let checkNow = false;
+        const one = await secondPaid(() => true, () => true);
+        await one.run();
+        const job = (await one.waiting())[0]!;
+        clock = job.runAt;
+        // Checked off between the reading of the subscription and its refund.
+        const at = one.during(async () => {
+          if (!checkNow) await checkSecondOff(meta, one.id, clock);
+          checkNow = true;
+        });
+        expect(await at()).toBe('stopped');
+        expect([(await one.status()).needsLook, one.asked.length]).toEqual([false, 1]);
+      });
+
+      it('calls a refund on its way refunded only when it has arrived, and one that came back a person’s', async () => {
+        let is: RefundState['status'] = 'pending';
+        const one = await secondPaid(() => false, () => true, () => is);
+        expect(await one.run()).toBe('not-refunded-yet');
+        expect(await one.nextDay()).toBe('not-refunded-yet');
+        expect([one.asked.length, await one.reason()]).toEqual([1, 'secondWaits']);
+        is = 'succeeded';
+        expect([await one.nextDay(), one.asked.length, await one.reason()]).toEqual(['stopped', 1, 'second']);
+      });
+
+      it('hands a refund that came back days later to a person, and asks for no other', async () => {
+        let is: RefundState['status'] = 'pending';
+        const one = await secondPaid(() => false, () => true, () => is);
+        await one.run();
+        is = 'failed';
+        expect([await one.nextDay(), one.asked.length, await one.reason()]).toEqual(['stopped', 1, 'secondKept']);
+        expect([await one.run(), one.asked.length]).toEqual(['stopped', 1]);
+      });
+
+      it('hands the money to a person where the service does not know the subscription any more', async () => {
+        const one = await secondPaid(() => true);
+        await one.run();
+        one.forget();
+        expect([await one.nextDay(), await one.reason(), await one.waiting()]).toEqual(['gone', 'secondKept', []]);
+      });
+
+      it('asks once about one an earlier version called refunded, and says plainly that it is not known', async () => {
+        const one = await secondPaid(() => true);
+        await one.run();
+        // As the version before left it: marked as refunded, with nothing kept of the money.
+        await meta.db.deleteFrom('adminium_payment_settings').where('name', 'like', 'membership-second:%').execute();
+        const now = await one.status();
+        await repo().move(one.id, now.version, { needsLookReason: 'second' }, clock);
+        clock = T0 + 40 * DAY_MS;
+        for (const job of await one.waiting()) await jobsRepo(meta).cancel(job.id, clock);
+        const times = one.asked.length;
+        expect([await one.run(), one.asked.length, await one.reason(), await one.waiting()]).toEqual(['stopped', times + 1, 'secondKept', []]);
       });
     });
 

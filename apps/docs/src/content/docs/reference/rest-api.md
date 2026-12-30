@@ -161,7 +161,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/onboarding/*` | 2 | The first-run checklist |
 | `/api/v1/option-lists/*` | 5 | Named sets of answers a column accepts, written once and pointed at by as many columns as need them. Reading one needs only a session — a create dialog has to render the choices to anyone who may add a row — while writing needs the same grant that points a column at a list. The built-in lists live in code and are served with their labels in the caller's locale; editing one makes an ordinary copy rather than changing it. Deleting a list a column still names is refused with 409 and the columns using it. |
 | `/api/v1/pages/*` | 19 | Pages and dashboards — layout, config, nav order, shared views, and what a template needs from a table (with a new table drafted to fit when none does) |
-| `/api/v1/payments/*` | 73 | Admin → Payments: connect a payment service with your own keys, choose the ways to pay and their rules, mark tables payable, set the pay page and make pay links. Setup changes need payments.manage and a signed-in person (never an API key); payments.view reads only. |
+| `/api/v1/payments/*` | 74 | Admin → Payments: connect a payment service with your own keys, choose the ways to pay and their rules, mark tables payable, set the pay page and make pay links. Setup changes need payments.manage and a signed-in person (never an API key); payments.view reads only. |
 | `/api/v1/people` | 1 | Names and ids of staff, for picking somebody (an owner, a hand-over) |
 | `/api/v1/permissions` | 1 | The permission catalog every role is built from |
 | `/api/v1/pin-codes/*` | 4 | Who has a PIN at such a door, a new start code for somebody of your place (shown once), and setting your own PIN |
@@ -1245,6 +1245,7 @@ GET /api/v1/payments/memberships/requests
 GET /api/v1/payments/memberships/requests/count
 GET /api/v1/payments/memberships/price-offers
 POST /api/v1/payments/memberships/request
+POST /api/v1/payments/memberships/checked
 POST /api/v1/payments/memberships/rehearse
 POST /api/v1/payments/memberships/trials-early
 GET /api/v1/payments/activity

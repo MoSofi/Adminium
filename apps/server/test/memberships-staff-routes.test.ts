@@ -197,6 +197,24 @@ describe('membership staff routes', () => {
     expect((await membershipsRepo(meta).get(membership.id))!.status).toBe('ended');
   });
 
+  it('lets a payment manager alone check off what became of a second subscription’s money, and nothing else', async () => {
+    const check = (user: User) => app.inject({ method: 'POST', url: '/api/v1/payments/memberships/checked', headers: as(user), payload: { id: membership.id } });
+    const mark = async (reason: string) => {
+      const now = (await membershipsRepo(meta).get(membership.id))!;
+      await membershipsRepo(meta).move(now.id, now.version, { needsLook: true, needsLookReason: reason }, clock);
+    };
+    await mark('secondWaits');
+    expect([(await check(desk)).statusCode, (await check(stranger)).statusCode]).toEqual([403, 403]);
+    const done = await check(owner);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await membershipsRepo(meta).get(membership.id)).toMatchObject({ needsLook: false, needsLookReason: null });
+    expect((await check(owner)).statusCode).toBe(409);
+    // A mark that holds the access is not taken off here.
+    await mark('binding');
+    expect((await check(owner)).statusCode).toBe(409);
+    expect(await membershipsRepo(meta).get(membership.id)).toMatchObject({ needsLook: true, needsLookReason: 'binding' });
+  });
+
   it('ends every membership with a day to take it back at least three days ahead', async () => {
     const settings = (await membershipsRepo(meta).settingsFor(NAME))!;
     const end = (body: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/v1/payments/memberships/end-every', headers: as(owner), payload: { settingsId: settings.id, ...body } });

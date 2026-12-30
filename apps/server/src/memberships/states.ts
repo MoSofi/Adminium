@@ -48,10 +48,13 @@ export const LOOKS = {
   chargedAfter: 'The payment service went on charging after the member had cancelled. It is cancelled for good now; nothing was refunded.',
   selfDeleted: 'The person who pays deleted their own details before that was refused, and the payment service went on charging them. Nothing was cancelled or refunded.',
   second: 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.',
-  secondWaits: 'A second subscription for this membership was found at the payment service and cancelled. What it took is not refunded yet: the payment service does not do it yet, or a debit is still on its way. Adminium asks for it again every day.',
-  secondKept: 'A second subscription for this membership was found at the payment service and cancelled, but the payment service did not refund all it took. Look there what went back, and give the member the rest.',
+  secondWaits: 'A second subscription for this membership was found at the payment service and cancelled. The refund of what it took is not confirmed yet: the payment service does not make it yet, or a debit or the refund is still on its way. Adminium asks again every day. If you give the money back yourself, look at the payment service first, then mark this as checked under Payments, Memberships: that ends the asking.',
+  secondKept: 'A second subscription for this membership was found at the payment service and cancelled, but no refund of all it took was confirmed. Look there what went back, give the member what is missing, then mark this as checked under Payments, Memberships.',
 } as const;
 export type LookReason = keyof typeof LOOKS;
+/** What became of a second subscription's money. A payment manager checks these off (`stray.ts`). */
+export const SECOND_LOOKS = ['second', 'secondWaits', 'secondKept'] as const satisfies readonly LookReason[];
+export type SecondLook = (typeof SECOND_LOOKS)[number];
 /** The reasons that hold the membership's access until a person looks. */
 export const BLOCKING_LOOKS: readonly LookReason[] = ['binding', 'discounted', 'foreign'];
 const HELD_REASONS: readonly string[] = BLOCKING_LOOKS;

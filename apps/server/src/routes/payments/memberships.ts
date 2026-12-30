@@ -50,7 +50,7 @@ import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { DESK_HAND_WAYS, handWaysNow, receiptOf, requireHandWay } from '../../payments/hand-ways.js';
 import { HAND_REFERENCE_PREFIX } from '../../crud/write-service.js';
-import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { grantKeyOn, installOnConnection } from '../../installs/resolve.js';
 import { roleSlugFor } from '../../apps/manifest-roles.js';
 import { NO_SECRETS } from '../../privacy/sources.js';
@@ -60,6 +60,7 @@ import type { GiveBackDeps } from '../../memberships/give-back.js';
 import { readPlan } from '../../memberships/link.js';
 import { longTermPlans, planOf, type MembershipPlan } from '../../memberships/plans.js';
 import { entryOf } from '../../memberships/settle.js';
+import { checkSecondOff } from '../../memberships/stray.js';
 import { cancelNow, deskPaid, endTrialEarly, movePrice, pauseMembership, resumeMembership, runningPeriod, unusedPart, type RefundFn, type EndRefund } from '../../memberships/staff.js';
 import { decideRequest, recordLetter, refundOf, DECISION_NOTE_MAX } from '../../memberships/requests.js';
 import { endingOf, memberPageOf } from '../../memberships/uk.js';
@@ -1063,6 +1064,16 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       if (!decided.ok) return refusal(decided, true);
       await deps.app.rbac.audit(request, { category: 'payments', action: `payments.membership.request-${body.decision === 'accept' ? 'accepted' : 'refused'}`, changes: { after: { request: one.id, membership: one.membershipId, ...(body.decision === 'accept' ? { end: body.end, refund: body.refund } : {}) } } });
       return { data: { request: await requestViewOf(decided.request, true, now()), ...refundSaid(decided, true) } };
+    });
+
+    app.post('/payments/memberships/checked', { config: { audit: audited('rbac') }, schema: { body: z.object({ id }).strict(), response: { 200: actionReply } } }, async (request) => {
+      signedIn(request);
+      if (!(await request.can(PERMISSIONS.paymentsManage))) throw new ForbiddenError('Marking as checked needs payments.manage.', 'FORBIDDEN', { permission: PERMISSIONS.paymentsManage });
+      const membership = await repo.get(request.body.id);
+      if (membership === null) throw new NotFoundError('No such membership.');
+      if (!(await checkSecondOff(deps.meta, membership.id, now()))) throw new ConflictError('There is nothing to mark as checked on this membership any more.');
+      await deps.app.rbac.audit(request, { category: 'payments', action: 'payments.membership.checked', changes: { before: { membership: membership.id, reason: membership.needsLookReason }, after: { membership: membership.id, reason: null } } });
+      return { data: { done: true as const, refunded: null } };
     });
 
     app.post('/payments/memberships/rehearse', { config: { audit: audited('rbac') }, schema: { body: z.object({ id, step: z.enum(REHEARSE_STEPS) }).strict(), response: { 200: actionReply } } }, async (request) => {

@@ -172587,6 +172587,111 @@
         }
       }
     },
+    "/api/v1/payments/memberships/checked": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "done": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "refunded": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "amount": {
+                          "type": "string"
+                        },
+                        "owed": {
+                          "type": "object",
+                          "properties": {
+                            "amount": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "amount",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "disputed": {
+                          "type": "string"
+                        },
+                        "withdrew": {
+                          "type": "boolean"
+                        },
+                        "offered": {
+                          "type": "boolean"
+                        },
+                        "endsAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "request": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "done",
+                        "refunded"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payments/memberships/rehearse": {
       "post": {
         "requestBody": {
