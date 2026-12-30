@@ -315,6 +315,7 @@ const words: KitWords = {
     "payments:refund.reasons.other": "Other",
     "payments:refund.reasons.requested_by_customer": "Requested by customer",
     "payments:refund.refusal.inApp": "Refund this payment in its app, where its refunds are kept.",
+    "payments:refund.refusal.serviceAway": "The payment service cannot be asked now: its add-on is switched off or not loaded yet. Nothing was sent. Try again once it is there.",
     "payments:refund.submit": "Refund",
     "payments:refund.title": "Refund a payment",
     "payments:refund.upTo": "Up to {amount} can be refunded"

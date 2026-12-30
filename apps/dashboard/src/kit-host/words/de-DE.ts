@@ -315,6 +315,7 @@ const words: KitWords = {
     "payments:refund.reasons.other": "Anderer Grund",
     "payments:refund.reasons.requested_by_customer": "Auf Wunsch des Kunden",
     "payments:refund.refusal.inApp": "Erstatten Sie diese Zahlung in ihrer App, wo ihre Erstattungen geführt werden.",
+    "payments:refund.refusal.serviceAway": "Der Zahlungsdienst ist gerade nicht erreichbar: Sein Add-on ist ausgeschaltet oder noch nicht geladen. Es wurde nichts gesendet. Versuchen Sie es noch einmal, sobald es da ist.",
     "payments:refund.submit": "Erstatten",
     "payments:refund.title": "Zahlung erstatten",
     "payments:refund.upTo": "Bis zu {amount} können erstattet werden"

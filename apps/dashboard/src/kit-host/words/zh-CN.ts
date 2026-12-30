@@ -315,6 +315,7 @@ const words: KitWords = {
     "payments:refund.reasons.other": "其他",
     "payments:refund.reasons.requested_by_customer": "客户要求",
     "payments:refund.refusal.inApp": "请在此付款所属的应用中退款，它的退款记录保存在那里。",
+    "payments:refund.refusal.serviceAway": "现在无法联系支付服务：其附加组件已关闭或尚未加载。没有发送任何款项。请在其可用后重试。",
     "payments:refund.submit": "退款",
     "payments:refund.title": "退款",
     "payments:refund.upTo": "最多可退款 {amount}"

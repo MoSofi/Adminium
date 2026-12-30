@@ -311,6 +311,7 @@
     "payments:refund.reasons.other",
     "payments:refund.reasons.requested_by_customer",
     "payments:refund.refusal.inApp",
+    "payments:refund.refusal.serviceAway",
     "payments:refund.submit",
     "payments:refund.title",
     "payments:refund.upTo"

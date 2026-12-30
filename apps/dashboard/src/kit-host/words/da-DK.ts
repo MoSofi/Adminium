@@ -315,6 +315,7 @@ const words: KitWords = {
     "payments:refund.reasons.other": "Andet",
     "payments:refund.reasons.requested_by_customer": "Kunden har bedt om det",
     "payments:refund.refusal.inApp": "Refundér denne betaling i dens app, hvor dens refunderinger føres.",
+    "payments:refund.refusal.serviceAway": "Betalingstjenesten kan ikke kontaktes nu: dens tilføjelse er slået fra eller ikke indlæst endnu. Der blev ikke sendt noget. Prøv igen, når den er klar.",
     "payments:refund.submit": "Refundér",
     "payments:refund.title": "Refundér en betaling",
     "payments:refund.upTo": "Op til {amount} kan refunderes"

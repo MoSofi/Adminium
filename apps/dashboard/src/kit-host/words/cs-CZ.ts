@@ -315,6 +315,7 @@ const words: KitWords = {
     "payments:refund.reasons.other": "Jiný",
     "payments:refund.reasons.requested_by_customer": "Na žádost zákazníka",
     "payments:refund.refusal.inApp": "Tuto platbu vraťte v její aplikaci, kde se vedou její refundace.",
+    "payments:refund.refusal.serviceAway": "Platební službu teď nelze kontaktovat: její doplněk je vypnutý nebo ještě není načtený. Nic nebylo odesláno. Zkuste to znovu, až bude k dispozici.",
     "payments:refund.submit": "Vrátit",
     "payments:refund.title": "Vrátit platbu",
     "payments:refund.upTo": "Vrátit lze až {amount}"

@@ -315,6 +315,7 @@ const words: KitWords = {
     "payments:refund.reasons.other": "Autre",
     "payments:refund.reasons.requested_by_customer": "Demandé par le client",
     "payments:refund.refusal.inApp": "Remboursez ce paiement dans son application, où ses remboursements sont tenus.",
+    "payments:refund.refusal.serviceAway": "Le service de paiement est injoignable pour le moment : son module est désactivé ou pas encore chargé. Rien n’a été envoyé. Réessayez dès qu’il sera là.",
     "payments:refund.submit": "Rembourser",
     "payments:refund.title": "Rembourser un paiement",
     "payments:refund.upTo": "Jusqu’à {amount} peuvent être remboursés"

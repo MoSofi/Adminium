@@ -315,6 +315,7 @@ const words: KitWords = {
     "payments:refund.reasons.other": "سبب آخر",
     "payments:refund.reasons.requested_by_customer": "بطلب من العميل",
     "payments:refund.refusal.inApp": "استرد هذا الدفع في تطبيقه، حيث تُحفظ استرداداته.",
+    "payments:refund.refusal.serviceAway": "يتعذّر الاتصال بخدمة الدفع الآن: إضافتها متوقفة أو لم تُحمَّل بعد. لم يُرسل أي شيء. حاول مرة أخرى عندما تصبح متاحة.",
     "payments:refund.submit": "استرداد",
     "payments:refund.title": "استرداد دفعة",
     "payments:refund.upTo": "يمكن استرداد ما يصل إلى {amount}"
