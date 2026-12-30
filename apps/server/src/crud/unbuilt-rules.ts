@@ -559,6 +559,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'documents.options',
   'documents.trigger',
   'documents.deliver',
+  // Whom an issued row is for: its original opens to nobody else (documents/holders.ts).
+  'documents.issuedTo',
   // A file's reports, invoice layouts, scheduled reports and payments (apps/saved-parts.ts).
   'reports',
   'invoiceLayouts',
@@ -626,6 +628,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // A public entry's wider methods, address, pages, rate and reply (apps/manifest-public.ts).
   'publicAccess.put',
   'publicAccess.delete',
+  // A document handed out only while its row stands in a state the app names (routes/public/documents.ts, documents/holders.ts).
+  'publicAccess.documents.when',
   'publicAccess.batch',
   'publicAccess.path',
   'publicAccess.pagination',
