@@ -438,6 +438,8 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 @keyframes site-step-over { from { opacity: 0; } 32%, to { opacity: 1; } }
 @keyframes site-across { to { translate: calc((-100% + 100cqi - var(--site-beside, 0px)) * var(--site-way, 1)) 0; } }
 @keyframes site-aside { from { translate: 12% 0; } to { translate: -12% 0; } }
+/* Where a held section does not move, its steps stand one under another on its picture: light words get a shade to stand on. */
+:is(.s-color-bg, .s-color-accent-fg, .s-color-accent-2-fg).m-scroll-hold:has(.s-layer-behind) .m-scroll-steps { text-shadow: 0 0 0.12em rgb(0 0 0 / 0.55), 0 0 0.6em rgb(0 0 0 / 0.6), 0 0 1.4em rgb(0 0 0 / 0.5); }
 @supports (animation-timeline: view()) {
   .site-mode-visitor .m-scroll-drift .site-picture-frame img,
   .site-mode-visitor .m-scroll-drift.site-picture > .site-picture-frame > img { scale: 1.16; animation: site-drift linear both; animation-timeline: view(); }
@@ -455,7 +457,7 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
     .site-mode-visitor .site-section.m-scroll-hold { display: block; view-timeline: --site-hold block; min-block-size: 340svh; padding-block: 0; overflow: visible; overflow: clip visible; }
     .site-mode-visitor .m-scroll-hold > .site-section-inner { position: sticky; inset-block-start: 0; block-size: 100svh; padding-block-end: var(--site-foot, 0px); min-block-size: 0; overflow: hidden; }
     .site-mode-visitor .m-scroll-hold .m-scroll-play { animation-timeline: --site-hold; animation-range: contain 3% contain 94%; }
-    .site-mode-visitor .m-scroll-hold .m-scroll-steps { display: grid; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-steps { display: grid; text-shadow: none; }
     .site-mode-visitor .m-scroll-hold .m-scroll-steps > * {
       --site-from: calc(100% * (var(--site-step, 1) - 1) / var(--site-of, 1));
       grid-area: 1 / 1; animation: site-step linear both; animation-timeline: --site-hold;
