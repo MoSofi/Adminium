@@ -297,6 +297,7 @@ export function jobsRoutes(deps: JobsRoutesDeps): FastifyPluginAsyncZod {
           const cancelled = await jobs.cancel(job.id);
           if (cancelled) {
             hub.publish(jobChannel(job.id), 'cancelled', { jobId: job.id, kind: job.kind });
+            await registry.get(job.kind)?.unrun(job.payload);
           }
         } else if (job.status === 'running') {
           // Cooperative: the in-process worker aborts the run's

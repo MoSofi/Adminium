@@ -420,6 +420,7 @@ export class JobWorker {
       .where('lockedBy', '=', this.workerId)
       .execute();
     this.hub.publish(jobChannel(job.id), 'failed', { jobId: job.id, kind: job.kind, error: words, attempt: job.attempts, maxAttempts: job.maxAttempts, final: true, nextRunAt: null }, at);
+    await this.registry.get(job.kind)?.unrun(job.payload);
     this.logger.info({ jobId: job.id, kind: job.kind }, 'job not run: held');
   }
 

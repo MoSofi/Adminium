@@ -188,7 +188,7 @@ import { anyOwed, settleOwed } from '../documents/dues.js';
 import { isOfIssue, type Paper } from '../documents/holders.js';
 import { whyNot } from '../documents/originals.js';
 import { renderDocument, type DocumentWithhold, type RenderDeps } from '../documents/render.js';
-import { enqueueEmail, emailRuntimeSecret, fromOf, replyToOf, withOverride, type EmailSendReport, type EnqueueEmailInput } from '../email/send.js';
+import { EMAIL_SEND_JOB_KIND, enqueueEmail, emailRuntimeSecret, fromOf, replyToOf, withOverride, type EmailSendReport, type EnqueueEmailInput } from '../email/send.js';
 import type { MailDoorReachFacts } from '../email/door-reach.js';
 import { resolveMailSender } from '../email/workspace-sender.js';
 import {
@@ -246,6 +246,10 @@ import { yesNo } from '../automations/yes-no.js';
 export const OUTBOX_SEND_JOB_KIND = 'app-outbox-send';
 /** The retry of the change a sent message makes (`onSent`), when making it failed for a passing reason. */
 export const OUTBOX_EFFECT_JOB_KIND = 'app-outbox-effect';
+/** The look at a pass that began and never said that it ended: the server stopped in the middle. */
+export const OUTBOX_UNFINISHED_JOB_KIND = 'app-outbox-unfinished';
+/** So long after a pass began it is looked at. */
+export const OUTBOX_UNFINISHED_AFTER_MS = 15 * 60_000;
 /** The once-a-minute sweep over every app's queued rows. */
 export const OUTBOX_SWEEP_SCHEDULE_NAME = 'app-outbox-sweep';
 /** Rows sent per app per pass; the next pass takes the rest. */
@@ -373,6 +377,8 @@ export interface OutboxSender {
   textStillWanted(report: TextSendReport, e164: string): Promise<boolean>;
   /** The retry job of a sent message's change. */
   retryEffect(input: { app: string; pk: string | number; sentAt: number }): Promise<void>;
+  /** The look at the pass of `since` that never ended: a row it marked sent whose email was never queued did not go. */
+  unfinished(input: { app: string; connectionId: string; since: number }): Promise<number>;
 }
 
 declare module 'fastify' {
@@ -1016,6 +1022,8 @@ async function houseReplyTo(box: LiveOutbox, db: Kysely<SourceDatabase>): Promis
 export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
   /** Held rows with no column to write their wait into: left out of each batch until it is up. */
   const heldInMemory = createMemoryHolds();
+  /** The passes under way in this process. */
+  const passes = new Set<string>();
   /** Marketing mail's kit: the composition's, else one of its own, made at the first marketing message. */
   let marketingKit = deps.marketing;
   const marketing = (): MarketingMail => {
@@ -2179,9 +2187,67 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
    * senders never both send one row; and one row that fails (a bad column, a
    * refused write, a broken setting) takes nobody else's status back with it.
    * A crash between the claim and the mail queue loses that one email rather
-   * than sending it twice: the row reads sent.
+   * than sending it twice: the row reads sent until the pass is looked at
+   * (`unfinished`), and then says that it did not go.
    */
   async function sendBox(box: LiveOutbox, now: number): Promise<number> {
+    const pass = { app: box.appKey, connectionId: box.connectionId, since: now };
+    const name = `${pass.app}:${pass.connectionId}:${String(now)}`;
+    let look: Promise<string | null> | undefined;
+    passes.add(name);
+    try {
+      // Queued before the first claim, and taken back once every email of the pass is in the mail queue.
+      return await sendRows(box, now, async () => {
+        look ??= jobsRepo(deps.meta)
+          .enqueue({ kind: OUTBOX_UNFINISHED_JOB_KIND, payload: pass, runAt: now + OUTBOX_UNFINISHED_AFTER_MS, dedupeKey: `${OUTBOX_UNFINISHED_JOB_KIND}:${name}` })
+          .then((job) => job.id);
+        await look;
+      });
+    } finally {
+      passes.delete(name);
+      const id = await look?.catch(() => null);
+      if (id != null) await jobsRepo(deps.meta).cancel(id).catch(() => false);
+    }
+  }
+
+  async function unfinished({ app, connectionId, since }: { app: string; connectionId: string; since: number }): Promise<number> {
+    if (passes.has(`${app}:${connectionId}:${String(since)}`)) throw new Error('this pass is still under way');
+    const box = (await deps.live()).find((candidate) => candidate.appKey === app && candidate.connectionId === connectionId);
+    const view = box === undefined ? null : await deps.viewFor(connectionId);
+    if (box === undefined || view === null) return 0;
+    const cols = box.definition.columns;
+    const { db, dialect } = await deps.manager.data(connectionId);
+    const outbox = view.table(box.definition.table);
+    const key = outbox.primaryKey[0];
+    const sentAt = cols.sentAt === undefined ? undefined : outbox.columns.get(cols.sentAt);
+    // With no moment to tell the pass by, nothing says which rows are its own.
+    if (key === undefined || sentAt === undefined) return 0;
+    const spelled = (ms: number) => bindWriteValue(sentAt, new Date(ms).toISOString(), dialect);
+    const ofPass = (query: AnyUpdateQuery) => query.where(sql.ref(cols.status), '=', 'sent').where(sql.ref(sentAt.name), '>', spelled(since - 1_000)).where(sql.ref(sentAt.name), '<', spelled(since + 1_000));
+    const rows = (await db.selectFrom(outbox.id as never).selectAll().where(cols.status as never, '=', 'sent' as never).where(sql.ref(sentAt.name), '>', spelled(since - 1_000)).where(sql.ref(sentAt.name), '<', spelled(since + 1_000)).execute()) as Row[];
+    const mails = rows.filter((row) => !isTextKind(box.definition, String(row[cols.kind] ?? '')) && (cols.relayAcceptedAt === undefined || row[cols.relayAcceptedAt] == null));
+    if (mails.length === 0) return 0;
+    const queued = new Set<string>();
+    for (const { payload } of await deps.meta.db.selectFrom('adminium_jobs').select('payload').where('kind', '=', EMAIL_SEND_JOB_KIND).where('createdAt', '>=', since - 1_000).execute()) {
+      const report = ((typeof payload === 'string' ? JSON.parse(payload) : payload) as { report?: EmailSendReport }).report;
+      if (report !== undefined && report.app === app && report.connectionId === connectionId && report.table === outbox.id && report.sentAt !== undefined && Math.abs(report.sentAt - since) < 1_000) queued.add(String(report.pk[key]));
+    }
+    let settled = 0;
+    for (const row of mails) {
+      if (queued.has(String(row[key]))) continue;
+      const values: Row = { [cols.status]: 'failed', [sentAt.name]: null };
+      if (cols.error !== undefined) values[cols.error] = 'Not sent: the server stopped before the email was ready';
+      const done = await settle(box, { view, outbox, db, dialect }, { [key]: row[key] }, values, ofPass);
+      if (done === null) continue;
+      settled += 1;
+      deps.logger?.warn({ appKey: app, pk: row[key] }, 'the server stopped before an app email was queued; its row says that it did not go');
+      await deps.tell?.notTold({ box, target: { db, dialect }, view, row }).catch(() => undefined);
+      deps.announce?.(connectionId, outbox, done);
+    }
+    return settled;
+  }
+
+  async function sendRows(box: LiveOutbox, now: number, beforeClaim: () => Promise<void>): Promise<number> {
     await deps.timesRight?.(box, now);
     const view = await deps.viewFor(box.connectionId);
     if (view === null) return 0;
@@ -2300,6 +2366,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     };
     for (const row of rows) {
       const pk = { [key]: row[key] };
+      /** Marked sent, and its email not in the mail queue yet. */
+      let onlyClaimed = false;
       try {
         const verdict = verdicts.get(row);
         if (sentBefore(row)) {
@@ -2401,8 +2469,10 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         if (cols.error !== undefined) claim[cols.error] = ready.note ?? null;
         if (ready.recordTo !== undefined) claim[cols.to] = ready.recordTo;
         if (ready.language !== undefined && cols.language !== undefined) claim[cols.language] = ready.language;
+        await beforeClaim();
         const claimed = await settle(box, target, pk, claim, unchanged(row));
         if (claimed === null) continue;
+        onlyClaimed = true;
         // A named survey's invitation keeps the hash of the link's token, now that the message is this sender's: while
         // it is still unanswered, else the message does not go.
         if (ready.survey !== undefined && !(await keepSurveyToken(target, ready.survey))) {
@@ -2460,6 +2530,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
           await notTold(row);
           continue;
         }
+        onlyClaimed = false;
         settled.push(claimed);
         // A found person's tell mail went: they are told, now.
         if (deps.tell !== undefined) await deps.tell.told({ box, target, view, row }, now).catch((error: unknown) => deps.logger?.warn({ err: error, appKey: box.appKey }, 'a found person could not be marked told'));
@@ -2470,7 +2541,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         deps.logger?.warn({ err: error, appKey: box.appKey, pk: row[key] }, 'an app email could not be prepared');
         const values: Row = { [cols.status]: 'failed' };
         if (cols.error !== undefined) values[cols.error] = 'The email could not be prepared';
-        const failed = await settle(box, target, pk, values, (q) => q.where(sql.ref(cols.status), '=', 'queued')).catch(() => null);
+        if (onlyClaimed && cols.sentAt !== undefined) values[cols.sentAt] = null;
+        const failed = await settle(box, target, pk, values, onlyClaimed ? sentAtWindow : (q) => q.where(sql.ref(cols.status), '=', 'queued')).catch(() => null);
         if (failed !== null) {
           settled.push(failed);
           await notTold(row);
@@ -3118,7 +3190,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     return true;
   }
 
-  return { sendApp, sweep, markUndelivered, markRelayAccepted, markText, textStillWanted, retryEffect };
+  return { sendApp, sweep, markUndelivered, markRelayAccepted, markText, textStillWanted, retryEffect, unfinished };
 }
 
 /**
@@ -3176,5 +3248,12 @@ export function registerOutboxSendHandler(registry: JobRegistry, sender: OutboxS
       return {};
     },
     { internal: true },
+  );
+  // Hidden: one waits beside every pass, and nearly all are taken back unrun.
+  registry.registerJobHandler(
+    OUTBOX_UNFINISHED_JOB_KIND,
+    z.object({ app: z.string().min(1).max(64), connectionId: z.string().min(1).max(64), since: z.number().int() }).strict(),
+    async (payload) => ({ settled: await sender.unfinished(payload) }),
+    { internal: true, hidden: true },
   );
 }

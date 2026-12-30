@@ -58,11 +58,13 @@ export interface RegisteredJobHandler {
   hidden: boolean;
   /** Runs in places of its own, beside the queue's ({@link RegisterJobHandlerOptions.beside}). */
   beside: boolean;
+  /** {@link RegisterJobHandlerOptions.unrun}, with the payload as it is stored. Never throws. */
+  unrun(payload: unknown): Promise<void>;
   /** Run the handler with an already-`schema`-parsed payload. */
   run(parsedPayload: unknown, ctx: JobHandlerContext): Promise<unknown>;
 }
 
-export interface RegisterJobHandlerOptions {
+export interface RegisterJobHandlerOptions<T = never> {
   /** Mark a kind enqueueable only internally — refused by `POST /jobs`. */
   internal?: boolean;
   /** Keep a kind out of the jobs routes altogether (implies nothing about `internal`). */
@@ -73,6 +75,11 @@ export interface RegisterJobHandlerOptions {
    * runs in places of its own, so that it never keeps other work waiting.
    */
   beside?: boolean;
+  /**
+   * A job of this kind ended before it ran: a person cancelled it, or the
+   * server holds such work. For one that somebody was told is on its way.
+   */
+  unrun?: (payload: T) => Promise<void>;
   /**
    * A later registration of this kind takes its place. Only for kinds that are
    * rebuilt while the server runs: an add-on's event halves, on every install,
@@ -91,7 +98,7 @@ export function createJobRegistry() {
       kind: string,
       schema: ZodType<T>,
       handler: JobHandler<T>,
-      opts: RegisterJobHandlerOptions = {},
+      opts: RegisterJobHandlerOptions<T> = {},
     ): void {
       if (kind.length === 0 || kind.length > 60) {
         throw new Error(`job kind must be 1–60 chars, got "${kind}"`);
@@ -106,6 +113,10 @@ export function createJobRegistry() {
         internal: opts.internal ?? false,
         hidden: opts.hidden ?? false,
         beside: opts.beside ?? false,
+        unrun: async (payload) => {
+          const parsed = opts.unrun === undefined ? null : schema.safeParse(payload);
+          if (parsed?.success === true) await opts.unrun!(parsed.data).catch(() => undefined);
+        },
         run: async (parsedPayload, ctx) => await handler(parsedPayload as T, ctx),
       });
     },

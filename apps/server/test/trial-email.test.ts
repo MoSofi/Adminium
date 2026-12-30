@@ -409,6 +409,24 @@ for (const engine of META_ENGINES) {
         expect(sink.messages).toHaveLength(1);
       });
 
+      it('the row a held mail was sent for is told that it did not go', async () => {
+        const told: [Record<string, unknown>, string][] = [];
+        const registry = createJobRegistry();
+        registerEmailSendHandler(registry, { meta, secret: TEST_SECRET, onGiveUp: async (report, error) => Promise.resolve(void told.push([report.pk, String((error as Error).message)])) });
+        const own = new JobWorker({ meta, registry, hub: new RealtimeHub(), workerId: 'trial-email-told', backoffBaseMs: 1, concurrency: 1, now });
+        trial({ ADMINIUM_TRIAL_ENDS_AT: new Date(T0 + HOUR).toISOString() });
+        await enqueueRenderedEmail(
+          { meta, secret: TEST_SECRET },
+          { to: 'pat@customer.example', templateKey: 'order-shipped', locale: 'en_US', rendered: drawn(), report: { app: 'shop', connectionId: 'conn_1', table: 'messages', pk: { id: 7 } } },
+        );
+        clock = T0 + HOUR;
+        while ((await own.runOnce()) > 0) {
+          // until nothing is due
+        }
+        expect(sink.messages).toHaveLength(0);
+        expect(told).toEqual([[{ id: 7 }, 'this trial has ended']]);
+      });
+
       it('on an ordinary server: no hold, and nothing counted', async () => {
         ordinary();
         for (let i = 0; i < 26; i += 1) await userMail('pat@customer.example');

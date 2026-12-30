@@ -28,9 +28,15 @@
  * worker's existing backoff owns the rest until `maxAttempts` lands the row in
  * terminal `failed` — the dead-letter state an operator can see in the jobs UI.
  * Silently completing would lose the mail with no trace.
+ *
+ * THE ROW A MESSAGE WAS SENT FOR SAYS SO. An app's outbox row reads `sent` from
+ * the moment its mail is queued, so whatever ends the mail without its going
+ * tells the row: the last try, a cancelled job, a mail this server holds back.
+ * Where the row cannot be told just then (its database is away), a job of its
+ * own tries again for some hours.
  */
 import { z } from 'zod';
-import { emailRunsRepo, emailSendsRepo, filesRepo, type MetaDb } from '@adminium/meta';
+import { emailRunsRepo, emailSendsRepo, filesRepo, jobsRepo, type MetaDb } from '@adminium/meta';
 
 import { decryptSecret } from '../config/secrets.js';
 import { createSmtpTransport, emailSecretKey, resolveSmtpConfig } from '../email/config.js';
@@ -63,6 +69,8 @@ import { CAMPAIGN_SKIP_DO_NOT_EMAIL, CAMPAIGN_SKIP_NOT_AGREED } from './email-ca
 import type { JobHandlerContext, JobRegistry } from './registry.js';
 
 export { EMAIL_SEND_JOB_KIND };
+/** Tells the row a message was sent for that it did not go, where that failed the first time. */
+export const EMAIL_UNDELIVERED_JOB_KIND = 'email.undelivered';
 
 /** A fixed attachment: the library file whose bytes travel with the message. */
 export const emailSendAttachmentRefSchema: z.ZodType<EmailSendAttachmentRef> = z.object({
@@ -83,6 +91,14 @@ export const emailSendInlineRefSchema: z.ZodType<EmailSendInlineRef> = z.discrim
 ]);
 export type { EmailSendAttachmentRef, EmailSendInlineRef };
 
+const reportSchema = z.object({
+  app: z.string().min(1).max(64),
+  connectionId: z.string().min(1).max(64),
+  table: z.string().min(1).max(200),
+  pk: z.record(z.string(), z.union([z.string(), z.number()])),
+  sentAt: z.number().int().optional(),
+});
+
 /**
  * The stored payload. `envelope` is opaque here — its schema is enforced by
  * {@link envelopeSchema} AFTER decryption, so a tampered row fails on the GCM
@@ -96,15 +112,7 @@ export const emailSendPayloadSchema = z.object({
   envelope: z.string().min(1),
   attachments: z.array(emailSendAttachmentRefSchema).max(20).optional(),
   inline: z.array(emailSendInlineRefSchema).max(60).optional(),
-  report: z
-    .object({
-      app: z.string().min(1).max(64),
-      connectionId: z.string().min(1).max(64),
-      table: z.string().min(1).max(200),
-      pk: z.record(z.string(), z.union([z.string(), z.number()])),
-      sentAt: z.number().int().optional(),
-    })
-    .optional(),
+  report: reportSchema.optional(),
 });
 export type EmailSendJobPayload = z.infer<typeof emailSendPayloadSchema>;
 
@@ -298,12 +306,34 @@ export async function resolveEmailParts(
 
 /** A campaign row's reason, and an outbox row's sentence, when a marketing mail's recipient is not one plain address. */
 const NOT_AN_ADDRESS = 'not-an-address';
+const MARKETING_OFF = 'marketing email needs a mail server of your own';
 const NOT_AN_ADDRESS_SENTENCE = 'Not sent: the recipient is not one plain e-mail address';
 
 /** Registers the `email.send` handler on `registry` (internal kind). */
 export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendHandlerDeps): void {
   const makeTransport = deps.createTransport ?? createSmtpTransport;
   const marketing = deps.marketing ?? createMarketingMail({ meta: deps.meta, secret: deps.secret });
+
+  /** Tells the row a message was sent for that it did not go. Never a throw into the mail's own job. */
+  async function undelivered(report: EmailSendReport | undefined, error: unknown): Promise<void> {
+    if (report === undefined || deps.onGiveUp === undefined) return;
+    try {
+      await deps.onGiveUp(report, error);
+    } catch {
+      await jobsRepo(deps.meta)
+        .enqueue({ kind: EMAIL_UNDELIVERED_JOB_KIND, payload: { report, detail: (error instanceof Error ? error.message : String(error)).slice(0, 500) }, runAt: Date.now() + 60_000, maxAttempts: 10 })
+        .catch(() => undefined);
+    }
+  }
+  registry.registerJobHandler(
+    EMAIL_UNDELIVERED_JOB_KIND,
+    z.object({ report: reportSchema, detail: z.string().max(500) }).strict(),
+    async ({ report, detail }) => {
+      await deps.onGiveUp?.(report, new Error(detail));
+      return {};
+    },
+    { internal: true },
+  );
 
   registry.registerJobHandler(
     EMAIL_SEND_JOB_KIND,
@@ -312,14 +342,12 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
       try {
         return await deliver(payload, ctx);
       } catch (error) {
-        const report = payload.report;
-        if (report !== undefined && ctx.attempt >= ctx.maxAttempts && deps.onGiveUp !== undefined) {
-          await deps.onGiveUp(report, error).catch(() => undefined);
-        }
+        // A cancelled job is not tried again either.
+        if (ctx.attempt >= ctx.maxAttempts || ctx.signal.aborted) await undelivered(payload.report, error);
         throw error;
       }
     },
-    { internal: true },
+    { internal: true, unrun: (payload) => undelivered(payload.report, new Error('the email was cancelled before it was sent')) },
   );
 
   /**
@@ -367,9 +395,9 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
         const row = why === 'do-not-email' ? await sends.markGivenUp(sendId, CAMPAIGN_SKIP_DO_NOT_EMAIL, at, 'skipped-stop') : await sends.markGivenUp(sendId, CAMPAIGN_SKIP_NOT_AGREED, at, 'skipped-consent');
         if (row !== null) await runs.countStoppedAtDelivery(row.runId);
       }
-    } else if (payload.report !== undefined && deps.onGiveUp !== undefined) {
+    } else {
       const sentence = why === 'not-an-address' ? NOT_AN_ADDRESS_SENTENCE : marketingSkipSentence(why);
-      await deps.onGiveUp(payload.report, new StoppedAtDeliveryError(why, sentence)).catch(() => undefined);
+      await undelivered(payload.report, new StoppedAtDeliveryError(why, sentence));
     }
     return why;
   }
@@ -390,10 +418,12 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
     // From is the relay's (`email/trial-relay.ts`). Only an account flow's mail is system mail, whatever the template key.
     const trial = trialMailOn();
     if (trial && envelope.account !== true && (userMailStopped() || envelope.mailClass === 'marketing')) {
+      await undelivered(payload.report, new Error(envelope.mailClass === 'marketing' ? MARKETING_OFF : 'this trial has ended'));
       ctx.progress(100, { step: 'skipped' });
       return { templateKey: payload.templateKey, locale: payload.locale, skipped: envelope.mailClass === 'marketing' ? 'marketing-off' : 'trial-ended' };
     }
     if (trial && ((recipientsOf(envelope.to)?.length ?? Infinity) > TRIAL_RECIPIENTS_PER_MESSAGE)) {
+      await undelivered(payload.report, new Error('too many recipients for one email'));
       ctx.progress(100, { step: 'skipped' });
       return { templateKey: payload.templateKey, locale: payload.locale, skipped: 'not-an-address' };
     }
@@ -401,6 +431,7 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
     // of its own: then its From is pinned and no marketing mail goes; through its own, the operator's From is dropped.
     const relay = trial || (await relayInUse(deps.meta));
     if (!trial && relay && envelope.mailClass === 'marketing') {
+      await undelivered(payload.report, new Error(MARKETING_OFF));
       ctx.progress(100, { step: 'skipped' });
       return { templateKey: payload.templateKey, locale: payload.locale, skipped: 'marketing-off' };
     }
@@ -426,7 +457,7 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
       const stopped = standing.state !== 'no' && (!PLAIN_RECIPIENT.test(address) || (await marketing.consent.stop.has(address)));
       if (standing.state === 'no' || stopped) {
         const why = stopped ? STOPPED_FOR_PURPOSE_SENTENCE : saidNoSentence(envelope.objection.purpose);
-        if (payload.report !== undefined && deps.onGiveUp !== undefined) await deps.onGiveUp(payload.report, new Error(why)).catch(() => undefined);
+        await undelivered(payload.report, new Error(why));
         ctx.progress(100, { step: 'skipped' });
         return { templateKey: payload.templateKey, locale: payload.locale, skipped: stopped ? 'do-not-email' : 'said-no' };
       }
@@ -434,7 +465,7 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
     // A service mail to an address that bounced for good since it was queued (a signed notice, or the relay refusing the
     // mailbox) is not sent: it would only bounce again. A delivery report read from a mailbox never puts one there.
     if (envelope.mailClass === 'service' && (await marketing.consent.stop.hardBounced(envelope.to.trim().toLowerCase()))) {
-      if (payload.report !== undefined && deps.onGiveUp !== undefined) await deps.onGiveUp(payload.report, new StoppedAtDeliveryError('hard-bounce', HARD_BOUNCED_SENTENCE)).catch(() => undefined);
+      await undelivered(payload.report, new StoppedAtDeliveryError('hard-bounce', HARD_BOUNCED_SENTENCE));
       ctx.progress(100, { step: 'skipped' });
       return { templateKey: payload.templateKey, locale: payload.locale, skipped: 'hard-bounce' };
     }
@@ -474,7 +505,7 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
       // A contact's address refused for good: on the do-not-email list, the row told now, and never tried again.
       const refused = envelope.mailClass === undefined ? null : await marketing.bounced({ error, smtpHost: config.host, address: envelope.to, origin: payload.report?.app ?? null });
       if (refused === null) throw error;
-      if (payload.report !== undefined && deps.onGiveUp !== undefined) await deps.onGiveUp(payload.report, new PermanentlyRefusedError(refused)).catch(() => undefined);
+      await undelivered(payload.report, new PermanentlyRefusedError(refused));
       ctx.progress(100, { step: 'refused' });
       return { templateKey: payload.templateKey, locale: payload.locale, refused: refused.code };
     }
