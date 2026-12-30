@@ -19,6 +19,10 @@
  * Nothing at 0 or above waits for ever: after {@link JOBS_BEFORE_A_TURN} jobs
  * taken ahead of others, the worker gives one turn to the job below them that
  * has waited longest (`claim` in `repos/jobs.ts`).
+ *
+ * What comes back every second for as long as somebody takes (the look at a
+ * card reader) has places of its own, or two of them would keep everything
+ * below 0 from ever running (`beside` in the server's `jobs/registry.ts`).
  */
 export const JOB_PRIORITY_MONEY = 3;
 export const JOB_PRIORITY_SCREEN = 2;

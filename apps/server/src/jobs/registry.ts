@@ -56,6 +56,8 @@ export interface RegisteredJobHandler {
    * routes never list, show or cancel them (`operator/events.ts`).
    */
   hidden: boolean;
+  /** Runs in places of its own, beside the queue's ({@link RegisterJobHandlerOptions.beside}). */
+  beside: boolean;
   /** Run the handler with an already-`schema`-parsed payload. */
   run(parsedPayload: unknown, ctx: JobHandlerContext): Promise<unknown>;
 }
@@ -65,6 +67,12 @@ export interface RegisterJobHandlerOptions {
   internal?: boolean;
   /** Keep a kind out of the jobs routes altogether (implies nothing about `internal`). */
   hidden?: boolean;
+  /**
+   * A short look at something outside that comes back every second, for as long
+   * as it takes and for as many as there are: a charge on a card reader. It
+   * runs in places of its own, so that it never keeps other work waiting.
+   */
+  beside?: boolean;
   /**
    * A later registration of this kind takes its place. Only for kinds that are
    * rebuilt while the server runs: an add-on's event halves, on every install,
@@ -97,6 +105,7 @@ export function createJobRegistry() {
         handler: handler as JobHandler<never>,
         internal: opts.internal ?? false,
         hidden: opts.hidden ?? false,
+        beside: opts.beside ?? false,
         run: async (parsedPayload, ctx) => await handler(parsedPayload as T, ctx),
       });
     },
@@ -121,6 +130,11 @@ export function createJobRegistry() {
     /** The kinds the jobs routes never show ({@link RegisterJobHandlerOptions.hidden}). */
     hiddenKinds(): string[] {
       return [...handlers.values()].filter((entry) => entry.hidden).map((entry) => entry.kind);
+    },
+
+    /** The kinds that run beside the others ({@link RegisterJobHandlerOptions.beside}). */
+    besideKinds(): string[] {
+      return [...handlers.values()].filter((entry) => entry.beside).map((entry) => entry.kind);
     },
   };
 }

@@ -73,7 +73,7 @@ describe.each(META_ENGINES.map((engine) => [engine.name, engine] as const))('bes
     const read = async () => (await store.meta.db.selectFrom('adminium_option_lists').select('name').where('key', '=', 'sizes').executeTakeFirst())?.name;
     const jobs: { id: string; kind: string }[] = [];
     const runs: Promise<void>[] = [];
-    const worker = new JobWorker({ meta: store.meta, registry: {}, hub: { publish: () => undefined }, pollIntervalMs: 20 } as never);
+    const worker = new JobWorker({ meta: store.meta, registry: { besideKinds: () => [] }, hub: { publish: () => undefined }, pollIntervalMs: 20 } as never);
     // The queue is a list: what is asked is only in whose memory a job runs.
     Object.assign(worker as unknown as Record<string, unknown>, {
       jobs: { claim: () => Promise.resolve(jobs.shift() ?? null) },

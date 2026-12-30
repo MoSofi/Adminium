@@ -219,12 +219,15 @@ export function jobsRepo(meta: MetaDb) {
      * first this once, the longest waiting of them before the others: their
      * turn after several jobs that went ahead (`job-order.ts`). Where none of
      * them is due, the order is the usual one.
+     *
+     * `kinds`: only jobs of these, or none of these.
      */
     async claim(
       workerId: string,
       at: number = Date.now(),
       staleLockMs: number = JOB_STALE_LOCK_MS,
       turnBelow: number | null = null,
+      kinds: { only?: readonly string[]; not?: readonly string[] } = {},
     ): Promise<Job | null> {
       const priority = sql.ref('priority');
       const theirTurn = sql`${priority} >= 0 and ${priority} < ${sql.lit(turnBelow ?? 0)}`;
@@ -238,6 +241,8 @@ export function jobsRepo(meta: MetaDb) {
             eb.and([eb('status', '=', 'running'), eb('lockedAt', '<', at - staleLockMs)]),
           ]),
         )
+        .$if(kinds.only !== undefined, (query) => query.where('kind', 'in', kinds.only!))
+        .$if((kinds.not?.length ?? 0) > 0, (query) => query.where('kind', 'not in', kinds.not!))
         .$if(turnBelow !== null, (query) => query.orderBy(sql`case when ${theirTurn} then 0 else 1 end`))
         .orderBy(turnBelow === null ? sql`${priority}` : sql`case when ${theirTurn} then 0 else ${priority} end`, 'desc')
         .orderBy('runAt', 'asc')

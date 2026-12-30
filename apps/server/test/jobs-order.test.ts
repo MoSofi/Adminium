@@ -5,7 +5,7 @@
  * others never stop coming.
  */
 import { jobPriorityOf, jobsRepo, MONEY_JOB_KINDS, SCREEN_JOB_KINDS } from '@adminium/meta';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { SAMPLE_ADD_KIND, SAMPLE_REMOVE_KIND } from '../src/apps/sample-data.js';
@@ -26,7 +26,7 @@ import { MEMBERSHIPS_PERIOD_PAID_JOB, MEMBERSHIPS_SETTLE_JOB } from '../src/memb
 import { MEMBERSHIPS_STRAY_JOB } from '../src/memberships/stray.js';
 import { PAYMENTS_APP_REFUND_JOB } from '../src/payments/app-refund-queue.js';
 import { PAYMENTS_SETTLE_JOB } from '../src/payments/events.js';
-import { PAYMENTS_READER_POLL_JOB } from '../src/payments/reader-charges.js';
+import { PAYMENTS_READER_POLL_JOB, registerReaderPollHandler } from '../src/payments/reader-charges.js';
 import { PAYMENTS_RECORD_JOB } from '../src/payments/record.js';
 import { PAYMENTS_AUTO_REFUND_JOB, PAYMENTS_RECORDED_LATE_JOB } from '../src/payments/refund-moves.js';
 import { PAYMENTS_REFUND_JOB } from '../src/payments/refunds.js';
@@ -54,6 +54,12 @@ it('the kinds that go first are kinds there are', () => {
     APP_DOWNLOAD_KIND, ADD_ON_DOWNLOAD_KIND, SAMPLE_ADD_KIND, SAMPLE_REMOVE_KIND, ASSISTANT_TURN_KIND, LLM_RUN_KIND, SIGN_IN_LINK_JOB_KIND,
   ].sort());
   expect([PAYMENTS_REFUND_JOB, IMPORT_RUN_KIND, EMAIL_SEND_JOB_KIND].map(jobPriorityOf)).toEqual([3, 2, 0]);
+});
+
+it('the look at a card reader has places of its own', () => {
+  const registry = createJobRegistry();
+  registerReaderPollHandler(registry, {} as never);
+  expect(registry.besideKinds()).toEqual([PAYMENTS_READER_POLL_JOB]);
 });
 
 for (const engine of META_ENGINES) {
@@ -127,6 +133,51 @@ for (const engine of META_ENGINES) {
         await worker.runOnce();
       }
       expect(ran.filter((one) => one.kind !== PAYMENTS_REFUND_JOB).map((one) => one.kind)).toEqual([...Array.from({ length: 5 }, () => EMAIL_SEND_JOB_KIND), IMPORT_RUN_KIND]);
+    }, 60_000);
+
+    it('charges on card readers, however many, keep nothing else waiting, and each is asked again and again', async () => {
+      const at = { now: T0 + 1_000_000 };
+      const ran: string[] = [];
+      const registry = createJobRegistry();
+      const again = (reader: string, tick: number) => jobsRepo(handle.meta).enqueue({ kind: PAYMENTS_READER_POLL_JOB, payload: { reader, tick }, runAt: at.now + 1_000 }, at.now);
+      registry.registerJobHandler(PAYMENTS_READER_POLL_JOB, z.object({ reader: z.string(), tick: z.number() }), async ({ reader, tick }) => {
+        ran.push(reader);
+        await again(reader, tick + 1);
+      }, { internal: true, beside: true });
+      for (const kind of [PAYMENTS_REFUND_JOB, EMAIL_SEND_JOB_KIND, BACKGROUND]) registry.registerJobHandler(kind, z.object({ n: z.number() }), async () => void ran.push(kind));
+      const worker = new JobWorker({ meta: handle.meta, registry, hub: new RealtimeHub(), now: () => at.now, workerId: 'one:1', concurrency: 2 });
+      const readers = Array.from({ length: 10 }, (_, i) => `reader-${String(i)}`);
+      for (const reader of readers) await again(reader, 0);
+      at.now += 60_000;
+      // Work of the lowest rank (the books, a calendar, mail that comes in) waits, and then a mail and a refund come.
+      await queue(BACKGROUND, 0, at.now - 3, -10);
+      await queue(EMAIL_SEND_JOB_KIND, 0, at.now - 2);
+      await queue(PAYMENTS_REFUND_JOB, 0, at.now - 1);
+      for (let i = 0; i < 5; i += 1) {
+        await worker.runOnce();
+        at.now += 1_000;
+      }
+      expect(ran.filter((one) => !one.startsWith('reader-'))).toEqual([PAYMENTS_REFUND_JOB, EMAIL_SEND_JOB_KIND, BACKGROUND]);
+      // At least eight at a time, each in its turn: 40 looks for the ten in five rounds.
+      expect(Math.min(...readers.map((reader) => ran.filter((one) => one === reader).length))).toBeGreaterThanOrEqual(4);
+    }, 60_000);
+
+    it('a reader that does not answer keeps the others and the queue going', async () => {
+      const ran: string[] = [];
+      let answer = (): void => undefined;
+      const registry = createJobRegistry();
+      registry.registerJobHandler(PAYMENTS_READER_POLL_JOB, z.object({ n: z.number() }), async ({ n }) => {
+        if (n < 2) await new Promise<void>((resolve) => { const before = answer; answer = () => { before(); resolve(); }; });
+        ran.push(`reader-${String(n)}`);
+      }, { internal: true, beside: true });
+      registry.registerJobHandler(BACKGROUND, z.object({ n: z.number() }), async () => void ran.push(BACKGROUND));
+      const worker = new JobWorker({ meta: handle.meta, registry, hub: new RealtimeHub(), now: () => T0 + 1_000_000, workerId: 'one:1', concurrency: 2 });
+      for (let n = 0; n < 3; n += 1) await queue(PAYMENTS_READER_POLL_JOB, n, T0 + n);
+      await queue(BACKGROUND, 0, T0 + 10, -10);
+      const round = worker.runOnce();
+      await vi.waitFor(() => expect([...ran].sort()).toEqual(['reader-2', BACKGROUND].sort()), 10_000);
+      answer();
+      expect(await round).toBe(4);
     }, 60_000);
 
     it('two servers on one queue run each job once, the refunds first', async () => {

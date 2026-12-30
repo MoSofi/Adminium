@@ -10,7 +10,9 @@
  *     (a lost answer, a crash after the send), it is the same charge.
  *  3. A short job asks the reader where the charge stands, every second,
  *     outbound only (no webhook: a server on the shop's own computer works),
- *     and re-queues itself. The till reads the attempt, not the reader, so a
+ *     and re-queues itself. It has places of its own (`beside` in the jobs'
+ *     registry): however many charges stand on readers, the rest of the queue
+ *     goes on. The till reads the attempt, not the reader, so a
  *     reloaded till picks the charge up again.
  *  4. Taken: the attempt says what was asked, the tip, the card's last four
  *     and approval code, and the record job writes the payment into the app's
@@ -463,5 +465,5 @@ export function chargeView(attempt: PaymentAttempt): { attemptId: string; state:
 const pollPayload = z.object({ attemptId: z.string().min(1).max(64), tick: z.number().int().nonnegative().optional(), tipping: z.boolean().optional(), since: z.number().int().optional(), due: z.number().int().optional() }).strict();
 
 export function registerReaderPollHandler(registry: JobRegistry, deps: ReaderChargeDeps): void {
-  registry.registerJobHandler(PAYMENTS_READER_POLL_JOB, pollPayload, async (payload) => ({ state: await pollReaderCharge(deps, payload.attemptId, payload.tick ?? 0, payload.tipping ?? false, payload.since, payload.due) }), { internal: true });
+  registry.registerJobHandler(PAYMENTS_READER_POLL_JOB, pollPayload, async (payload) => ({ state: await pollReaderCharge(deps, payload.attemptId, payload.tick ?? 0, payload.tipping ?? false, payload.since, payload.due) }), { internal: true, beside: true });
 }

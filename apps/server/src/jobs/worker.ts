@@ -35,6 +35,9 @@ export const JOB_BACKOFF_MAX_MS = 3_600_000;
 /** Default number of jobs executing concurrently in one worker. */
 export const JOB_WORKER_CONCURRENCY = 2;
 
+/** Places beside those, for the short looks that come back every second (`beside` in the registry). */
+export const JOB_BESIDE_PLACES = 8;
+
 /** Default idle delay between claim polls. */
 export const JOB_POLL_INTERVAL_MS = 1_000;
 
@@ -76,6 +79,8 @@ export interface JobWorkerOptions {
 }
 
 interface RunningJob {
+  /** Whether it has a place beside the queue's. */
+  beside: boolean;
   controller: AbortController;
   promise: Promise<void>;
 }
@@ -192,12 +197,7 @@ export class JobWorker {
    */
   async runOnce(): Promise<number> {
     const batch: Promise<void>[] = [];
-    while (this.running.size < this.concurrency) {
-      const job = await this.next();
-      if (job === null) break;
-      if (this.alreadyRunning(job)) continue;
-      batch.push(this.launch(job));
-    }
+    await this.fill((promise) => batch.push(promise));
     await Promise.all(batch);
     return batch.length;
   }
@@ -210,15 +210,32 @@ export class JobWorker {
 
   // --- internals -----------------------------------------------------------------
 
+  /** Takes jobs until the places are full or nothing is due: the queue's own first, then those beside them. */
+  private async fill(launched: (promise: Promise<void>) => void, over: () => boolean = () => false): Promise<void> {
+    const kinds = this.registry.besideKinds();
+    for (const beside of kinds.length === 0 ? [false] : [false, true]) {
+      while (!over() && this.busy(beside) < (beside ? JOB_BESIDE_PLACES : this.concurrency)) {
+        const job = beside ? await this.jobs.claim(this.workerId, this.now(), JOB_STALE_LOCK_MS, null, { only: kinds }) : await this.next(kinds);
+        if (job === null) break;
+        if (this.alreadyRunning(job)) continue;
+        launched(this.launch(job, beside));
+      }
+    }
+  }
+
+  private busy(beside: boolean): number {
+    return [...this.running.values()].filter((one) => one.beside === beside).length;
+  }
+
   /**
    * The next job: the highest priority first, and after several of those in a
    * row one of a lower, so that a steady stream of refunds and imports never
    * keeps the mail from going out.
    */
-  private async next(): Promise<Job | null> {
+  private async next(beside: readonly string[]): Promise<Job | null> {
     const { jobs, lowest } = this.ahead;
     const turn = jobs >= JOBS_BEFORE_A_TURN;
-    const job = await this.jobs.claim(this.workerId, this.now(), JOB_STALE_LOCK_MS, turn ? lowest : null);
+    const job = await this.jobs.claim(this.workerId, this.now(), JOB_STALE_LOCK_MS, turn ? lowest : null, { not: beside });
     this.ahead = job === null || job.priority <= 0 || turn ? { jobs: 0, lowest: 0 } : { jobs: jobs + 1, lowest: jobs === 0 ? job.priority : Math.min(lowest, job.priority) };
     return job;
   }
@@ -241,12 +258,7 @@ export class JobWorker {
     this.pollTimer = null;
     if (this.stopped) return;
     try {
-      while (!this.stopped && this.running.size < this.concurrency) {
-        const job = await this.next();
-        if (job === null) break;
-        if (this.alreadyRunning(job)) continue;
-        void this.launch(job);
-      }
+      await this.fill(() => undefined, () => this.stopped);
     } catch (err) {
       // e.g. meta DB briefly unreachable — log and keep polling.
       this.logger.error({ workerId: this.workerId, err }, 'job poll failed');
@@ -289,7 +301,7 @@ export class JobWorker {
   }
 
   /** Registers the job as running and executes it; never rejects. */
-  private launch(job: Job): Promise<void> {
+  private launch(job: Job, beside: boolean): Promise<void> {
     const controller = new AbortController();
     const releaseLock = this.keepLock(job);
     const promise = withPlainReads(() => this.execute(job, controller))
@@ -302,7 +314,7 @@ export class JobWorker {
         releaseLock();
         this.running.delete(job.id);
       });
-    this.running.set(job.id, { controller, promise });
+    this.running.set(job.id, { beside, controller, promise });
     return promise;
   }
 
