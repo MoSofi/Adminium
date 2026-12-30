@@ -2,9 +2,9 @@
   "kind": "add-on",
   "key": "offers",
   "name": "Offers & gift cards",
-  "version": "1.0.57",
+  "version": "1.0.65",
   "compatibility": {
-    "minAdminiumVersion": "0.4.0-rc.14",
+    "minAdminiumVersion": "0.4.17",
     "requires": []
   },
   "addOn": {
@@ -26,6 +26,7 @@
               "source_row",
               "source_label",
               "note",
+              "books_way",
               "at"
             ]
           },
@@ -89,7 +90,9 @@
                 "expires_on",
                 "remind_on",
                 "notify",
-                "void_reason"
+                "void_reason",
+                "refunded_out",
+                "mail_round"
               ]
             }
           },
@@ -353,7 +356,8 @@
               }
             ],
             "writes": [
-              "card_ledger"
+              "card_ledger",
+              "gift_cards"
             ]
           },
           "refund": {
@@ -417,7 +421,8 @@
               }
             ],
             "writes": [
-              "card_ledger"
+              "card_ledger",
+              "gift_cards"
             ]
           },
           "issue": {
@@ -457,6 +462,26 @@
                     "from": "receipt.id"
                   }
                 ]
+              },
+              {
+                "as": "mine",
+                "table": "card_ledger",
+                "by": [
+                  {
+                    "column": "receipt_id",
+                    "from": "receipt.id"
+                  }
+                ]
+              },
+              {
+                "as": "given",
+                "table": "card_ledger",
+                "by": [
+                  {
+                    "column": "against_id",
+                    "from": "mine.id"
+                  }
+                ]
               }
             ],
             "locks": [
@@ -479,11 +504,13 @@
           "recall": {
             "inputs": {
               "sale": "rowRef",
+              "amount": "decimal?",
               "reason": "text?",
               "label": "text?"
             },
             "phases": [
-              "post"
+              "post",
+              "reverse"
             ],
             "reads": [
               {
@@ -502,7 +529,10 @@
                 "where": [
                   {
                     "column": "kind",
-                    "eq": "issue"
+                    "in": [
+                      "issue",
+                      "top_up"
+                    ]
                   }
                 ]
               },
@@ -554,7 +584,8 @@
               "card": "link",
               "action": "text",
               "amount": "decimal",
-              "reason": "text"
+              "reason": "text",
+              "paid_by": "text?"
             },
             "phases": [
               "post"
@@ -957,7 +988,8 @@
             "inputs": {
               "card": "link?",
               "code": "text?",
-              "reason": "text?"
+              "reason": "text?",
+              "paid_by": "text?"
             },
             "phases": [
               "post"
@@ -1033,6 +1065,1045 @@
             ]
           }
         }
+      },
+      {
+        "id": "points",
+        "receipts": "postings",
+        "refusal": "value",
+        "writes": {
+          "points_members": {
+            "insert": [
+              "email",
+              "address_too",
+              "mobile",
+              "name",
+              "language",
+              "joined_at",
+              "joined_in",
+              "joined_by",
+              "terms_version",
+              "old_table",
+              "old_row",
+              "old_number",
+              "level_id",
+              "group_id"
+            ],
+            "update": {
+              "by": [
+                "id"
+              ],
+              "set": [
+                "email",
+                "mobile",
+                "name",
+                "language",
+                "state",
+                "kept_until",
+                "left_owing",
+                "below",
+                "old_table",
+                "old_row",
+                "old_number",
+                "level_id",
+                "group_id",
+                "last_at",
+                "last_app",
+                "day_orders",
+                "many_on",
+                "terms_version",
+                "merged_into",
+                "address_too"
+              ]
+            }
+          },
+          "points_lots": {
+            "insert": [
+              "member_id",
+              "month",
+              "ends_on",
+              "remind_on"
+            ],
+            "update": {
+              "by": [
+                "id"
+              ],
+              "set": [
+                "member_id",
+                "month",
+                "ends_on",
+                "state"
+              ]
+            }
+          },
+          "points_entries": {
+            "insert": [
+              "member_id",
+              "lot_id",
+              "kind",
+              "points",
+              "counts",
+              "base",
+              "rate",
+              "per",
+              "app",
+              "source_table",
+              "source_row",
+              "source_label",
+              "voucher_id",
+              "reason",
+              "said",
+              "at"
+            ],
+            "update": {
+              "by": [
+                "id"
+              ],
+              "set": [
+                "member_id",
+                "lot_id"
+              ]
+            }
+          },
+          "vouchers": {
+            "insert": [
+              "worth",
+              "value",
+              "what",
+              "source_table",
+              "source_row",
+              "units",
+              "public_name",
+              "uses_total",
+              "expires_on",
+              "holder_email",
+              "holder_name",
+              "language",
+              "quiet",
+              "min_spend",
+              "not_alone",
+              "points_member_id",
+              "points_reward_id",
+              "points_spent",
+              "points_lots"
+            ],
+            "update": {
+              "by": [
+                "id"
+              ],
+              "set": [
+                "status",
+                "points_member_id",
+                "holder_email",
+                "holder_name"
+              ]
+            }
+          },
+          "group_members": {
+            "insert": [
+              "group_id",
+              "email",
+              "active",
+              "held"
+            ],
+            "update": {
+              "by": [
+                "id"
+              ],
+              "set": [
+                "active",
+                "held",
+                "email"
+              ]
+            }
+          },
+          "points_actions": {
+            "update": {
+              "by": [
+                "id"
+              ],
+              "set": [
+                "email",
+                "name",
+                "mobile",
+                "proof"
+              ]
+            }
+          },
+          "settings": {
+            "update": {
+              "by": [
+                "id"
+              ],
+              "set": [
+                "points_by",
+                "points_each",
+                "points_from",
+                "points_rates"
+              ]
+            }
+          }
+        },
+        "actions": {
+          "points-earn": {
+            "inputs": {
+              "member": "link?",
+              "email": "text?",
+              "base": "decimal?",
+              "on": "date?",
+              "app": "text?",
+              "label": "text?",
+              "rated_at": "timestamp?",
+              "rate": "decimal?",
+              "rate_by": "text?",
+              "rate_from": "decimal?"
+            },
+            "phases": [
+              "post",
+              "reverse"
+            ],
+            "reads": [
+              {
+                "as": "named",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "email",
+                    "from": "input.email"
+                  }
+                ]
+              },
+              {
+                "as": "mine",
+                "table": "points_entries",
+                "by": [
+                  {
+                    "column": "source_table",
+                    "from": "source.table"
+                  },
+                  {
+                    "column": "source_row",
+                    "from": "source.row"
+                  }
+                ]
+              },
+              {
+                "as": "member",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": [
+                      "input.member",
+                      "named.merged_into",
+                      "mine.member_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "lots",
+                "table": "points_lots",
+                "by": [
+                  {
+                    "column": "member_id",
+                    "from": [
+                      "member.id",
+                      "named.id",
+                      "member.merged_into"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "levels",
+                "table": "points_levels",
+                "by": [
+                  {
+                    "column": "programme",
+                    "from": "setting.points_programme"
+                  }
+                ]
+              },
+              {
+                "as": "people",
+                "table": "group_members",
+                "by": [
+                  {
+                    "column": "email",
+                    "from": [
+                      "member.email",
+                      "named.email"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "named",
+                "column": "id",
+                "table": "points_members"
+              },
+              {
+                "read": "member",
+                "column": "id",
+                "table": "points_members"
+              },
+              {
+                "read": "member",
+                "column": "merged_into",
+                "table": "points_members"
+              },
+              {
+                "read": "levels",
+                "column": "group_id",
+                "table": "groups"
+              }
+            ],
+            "writes": [
+              "points_members",
+              "points_lots",
+              "points_entries",
+              "group_members"
+            ]
+          },
+          "points-return": {
+            "inputs": {
+              "order": "rowRef",
+              "amount": "decimal?",
+              "order_base": "decimal?",
+              "order_total": "decimal?",
+              "app": "text?",
+              "label": "text?",
+              "goods": "decimal?",
+              "order_goods": "decimal?"
+            },
+            "phases": [
+              "post",
+              "reverse"
+            ],
+            "reads": [
+              {
+                "as": "mine",
+                "table": "points_entries",
+                "by": [
+                  {
+                    "column": "source_table",
+                    "from": "input.order.table"
+                  },
+                  {
+                    "column": "source_row",
+                    "from": "input.order.row"
+                  }
+                ]
+              },
+              {
+                "as": "member",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": "mine.member_id"
+                  }
+                ]
+              },
+              {
+                "as": "lots",
+                "table": "points_lots",
+                "by": [
+                  {
+                    "column": "member_id",
+                    "from": "mine.member_id"
+                  }
+                ]
+              },
+              {
+                "as": "vouchers",
+                "table": "vouchers",
+                "by": [
+                  {
+                    "column": "points_member_id",
+                    "from": "mine.member_id"
+                  }
+                ],
+                "where": [
+                  {
+                    "column": "status",
+                    "eq": "issued"
+                  }
+                ]
+              },
+              {
+                "as": "levels",
+                "table": "points_levels",
+                "by": [
+                  {
+                    "column": "programme",
+                    "from": "setting.points_programme"
+                  }
+                ]
+              },
+              {
+                "as": "people",
+                "table": "group_members",
+                "by": [
+                  {
+                    "column": "email",
+                    "from": "member.email"
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "member",
+                "column": "id",
+                "table": "points_members"
+              },
+              {
+                "read": "vouchers",
+                "column": "id",
+                "table": "vouchers"
+              },
+              {
+                "read": "levels",
+                "column": "group_id",
+                "table": "groups"
+              }
+            ],
+            "writes": [
+              "points_members",
+              "points_lots",
+              "points_entries",
+              "vouchers",
+              "group_members"
+            ]
+          },
+          "points-join": {
+            "inputs": {
+              "email": "text?",
+              "mobile": "text?",
+              "name": "text?",
+              "language": "text?",
+              "app": "text?",
+              "by": "text?",
+              "old_number": "text?",
+              "kept": "number?",
+              "ever": "number?"
+            },
+            "phases": [
+              "post"
+            ],
+            "reads": [
+              {
+                "as": "by_email",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "email",
+                    "from": "input.email"
+                  }
+                ]
+              },
+              {
+                "as": "by_mobile",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "mobile",
+                    "from": "input.mobile"
+                  }
+                ]
+              },
+              {
+                "as": "stays",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": [
+                      "by_email.merged_into",
+                      "by_mobile.merged_into"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "lots",
+                "table": "points_lots",
+                "by": [
+                  {
+                    "column": "member_id",
+                    "from": [
+                      "by_email.id",
+                      "by_mobile.id",
+                      "stays.id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "levels",
+                "table": "points_levels",
+                "by": [
+                  {
+                    "column": "programme",
+                    "from": "setting.points_programme"
+                  }
+                ]
+              },
+              {
+                "as": "people",
+                "table": "group_members",
+                "by": [
+                  {
+                    "column": "email",
+                    "from": [
+                      "input.email",
+                      "by_mobile.email",
+                      "stays.email"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "by_email",
+                "column": "id",
+                "table": "points_members"
+              },
+              {
+                "read": "by_mobile",
+                "column": "id",
+                "table": "points_members"
+              },
+              {
+                "read": "stays",
+                "column": "id",
+                "table": "points_members"
+              },
+              {
+                "read": "levels",
+                "column": "group_id",
+                "table": "groups"
+              }
+            ],
+            "writes": [
+              "points_members",
+              "points_lots",
+              "points_entries",
+              "group_members"
+            ]
+          },
+          "points-swap": {
+            "inputs": {
+              "kind": "text",
+              "member": "link?",
+              "email": "text?",
+              "proof": "text?",
+              "reward": "link?",
+              "voucher": "link?",
+              "app": "text?",
+              "label": "text?"
+            },
+            "phases": [
+              "post"
+            ],
+            "proof": {
+              "input": "proof",
+              "of": [
+                "member",
+                "email"
+              ]
+            },
+            "reads": [
+              {
+                "as": "named",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "email",
+                    "from": "input.email"
+                  }
+                ]
+              },
+              {
+                "as": "member",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": [
+                      "input.member",
+                      "named.id",
+                      "named.merged_into"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "lots",
+                "table": "points_lots",
+                "by": [
+                  {
+                    "column": "member_id",
+                    "from": [
+                      "input.member",
+                      "named.id",
+                      "named.merged_into"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "reward",
+                "table": "points_rewards",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": "input.reward"
+                  }
+                ]
+              },
+              {
+                "as": "voucher",
+                "table": "vouchers",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": "input.voucher"
+                  }
+                ]
+              },
+              {
+                "as": "others",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "merged_into",
+                    "from": "member.id"
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "member",
+                "column": "id",
+                "table": "points_members"
+              },
+              {
+                "read": "voucher",
+                "column": "id",
+                "table": "vouchers"
+              }
+            ],
+            "writes": [
+              "points_members",
+              "points_lots",
+              "points_entries",
+              "vouchers"
+            ]
+          },
+          "points-close": {
+            "inputs": {
+              "kind": "text",
+              "member": "link?",
+              "email": "text?",
+              "points": "number?",
+              "reason": "text?",
+              "app": "text?",
+              "said": "text?"
+            },
+            "phases": [
+              "post"
+            ],
+            "reads": [
+              {
+                "as": "named",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "email",
+                    "from": "input.email"
+                  }
+                ]
+              },
+              {
+                "as": "member",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": [
+                      "input.member",
+                      "named.id",
+                      "named.merged_into"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "lots",
+                "table": "points_lots",
+                "by": [
+                  {
+                    "column": "member_id",
+                    "from": [
+                      "input.member",
+                      "named.id",
+                      "named.merged_into"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "vouchers",
+                "table": "vouchers",
+                "by": [
+                  {
+                    "column": "points_member_id",
+                    "from": [
+                      "input.member",
+                      "named.id",
+                      "named.merged_into"
+                    ]
+                  }
+                ],
+                "where": [
+                  {
+                    "column": "status",
+                    "eq": "issued"
+                  }
+                ]
+              },
+              {
+                "as": "people",
+                "table": "group_members",
+                "by": [
+                  {
+                    "column": "email",
+                    "from": "member.email"
+                  }
+                ]
+              },
+              {
+                "as": "others",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "merged_into",
+                    "from": "member.id"
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "member",
+                "column": "id",
+                "table": "points_members"
+              },
+              {
+                "read": "vouchers",
+                "column": "id",
+                "table": "vouchers"
+              },
+              {
+                "read": "member",
+                "column": "group_id",
+                "table": "groups"
+              }
+            ],
+            "writes": [
+              "points_members",
+              "points_lots",
+              "points_entries",
+              "vouchers",
+              "group_members"
+            ]
+          },
+          "points-merge": {
+            "inputs": {
+              "member": "link",
+              "other": "link"
+            },
+            "phases": [
+              "post"
+            ],
+            "reads": [
+              {
+                "as": "member",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": [
+                      "input.member",
+                      "input.other"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "lots",
+                "table": "points_lots",
+                "by": [
+                  {
+                    "column": "member_id",
+                    "from": [
+                      "input.member",
+                      "input.other"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "entries",
+                "table": "points_entries",
+                "by": [
+                  {
+                    "column": "member_id",
+                    "from": "input.other"
+                  }
+                ]
+              },
+              {
+                "as": "vouchers",
+                "table": "vouchers",
+                "by": [
+                  {
+                    "column": "points_member_id",
+                    "from": "input.other"
+                  }
+                ]
+              },
+              {
+                "as": "levels",
+                "table": "points_levels",
+                "by": [
+                  {
+                    "column": "programme",
+                    "from": "setting.points_programme"
+                  }
+                ]
+              },
+              {
+                "as": "people",
+                "table": "group_members",
+                "by": [
+                  {
+                    "column": "email",
+                    "from": "member.email"
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "member",
+                "column": "id",
+                "table": "points_members"
+              },
+              {
+                "read": "vouchers",
+                "column": "id",
+                "table": "vouchers"
+              },
+              {
+                "read": "levels",
+                "column": "group_id",
+                "table": "groups"
+              },
+              {
+                "read": "member",
+                "column": "group_id",
+                "table": "groups"
+              }
+            ],
+            "writes": [
+              "points_members",
+              "points_lots",
+              "points_entries",
+              "vouchers",
+              "group_members"
+            ]
+          },
+          "points-wipe": {
+            "inputs": {
+              "asked": "link?"
+            },
+            "phases": [
+              "post"
+            ],
+            "reads": [
+              {
+                "as": "asked",
+                "table": "points_actions",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": "input.asked"
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "asked",
+                "column": "member_id",
+                "table": "points_members"
+              }
+            ],
+            "writes": [
+              "points_actions"
+            ]
+          },
+          "points-unbring": {
+            "inputs": {
+              "member": "link",
+              "points": "number",
+              "ever": "number?",
+              "reason": "text",
+              "said": "text?",
+              "app": "text?",
+              "label": "text?"
+            },
+            "phases": [
+              "post"
+            ],
+            "reads": [
+              {
+                "as": "member",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": "input.member"
+                  }
+                ]
+              },
+              {
+                "as": "stays",
+                "table": "points_members",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": "member.merged_into"
+                  }
+                ]
+              },
+              {
+                "as": "mine",
+                "table": "points_entries",
+                "by": [
+                  {
+                    "column": "source_table",
+                    "from": "source.table"
+                  },
+                  {
+                    "column": "source_row",
+                    "from": "source.row"
+                  }
+                ]
+              },
+              {
+                "as": "lots",
+                "table": "points_lots",
+                "by": [
+                  {
+                    "column": "member_id",
+                    "from": [
+                      "input.member",
+                      "member.merged_into"
+                    ]
+                  }
+                ]
+              },
+              {
+                "as": "levels",
+                "table": "points_levels",
+                "by": [
+                  {
+                    "column": "programme",
+                    "from": "setting.points_programme"
+                  }
+                ]
+              },
+              {
+                "as": "people",
+                "table": "group_members",
+                "by": [
+                  {
+                    "column": "email",
+                    "from": [
+                      "member.email",
+                      "stays.email"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "member",
+                "column": "id",
+                "table": "points_members"
+              },
+              {
+                "read": "member",
+                "column": "merged_into",
+                "table": "points_members"
+              },
+              {
+                "read": "levels",
+                "column": "group_id",
+                "table": "groups"
+              }
+            ],
+            "writes": [
+              "points_members",
+              "points_lots",
+              "points_entries",
+              "group_members"
+            ]
+          },
+          "points-rate": {
+            "inputs": {
+              "settings": "link",
+              "by": "text?",
+              "each": "decimal?",
+              "from": "decimal?"
+            },
+            "phases": [
+              "post",
+              "reverse"
+            ],
+            "reads": [
+              {
+                "as": "book",
+                "table": "settings",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": "input.settings"
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "book",
+                "column": "id",
+                "table": "settings"
+              }
+            ],
+            "writes": [
+              "settings"
+            ]
+          }
+        }
       }
     ],
     "adjuster": {
@@ -1092,7 +2163,19 @@
           "VC-",
           "PK-"
         ],
-        "held": "holder_key"
+        "held": "holder_key",
+        "unheld": {
+          "where": [
+            {
+              "column": "points_member_id",
+              "set": true
+            },
+            {
+              "column": "holder_forgotten",
+              "eq": false
+            }
+          ]
+        }
       },
       "applied": {
         "table": "applied",
