@@ -75,6 +75,7 @@ describe('loadEnv — valid input', () => {
       // Trial mode and the hosted profile are the operator's to switch on; the caps keep their
       // defaults so a trial reads them without a fallback of its own.
       ADMINIUM_TRIAL_MODE: false,
+      ADMINIUM_TRIAL_HAND_OVER: false,
       // A public demo: off, so its other settings are the defaults it would start with.
       ADMINIUM_DEMO_MODE: false,
       ADMINIUM_DEMO_ACCOUNTS: [],
