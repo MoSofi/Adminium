@@ -151,7 +151,7 @@ export const SITE_FIELD_AS = ['text', 'number', 'money', 'date', 'picture'] as c
 export const SITE_FORM_FIELD_KINDS = ['text', 'long', 'email', 'tel', 'number', 'date', 'time', 'choice', 'yes-no'] as const;
 
 /** How a menu looks: a line of words, a list under one another, or keys to press. */
-export const SITE_NAV_LOOKS = ['line', 'list', 'keys'] as const;
+export const SITE_NAV_LOOKS = ['line', 'list', 'keys', 'pads'] as const;
 /** How a form looks: boxes, lines to write on, a sentence with gaps, or choices laid out as tiles. */
 export const SITE_FORM_LOOKS = ['boxes', 'lines', 'sentence', 'tiles'] as const;
 

@@ -4,6 +4,7 @@ import { prerender } from 'react-dom/static';
 import { describe, expect, it } from 'vitest';
 
 import type { SiteDocument, SiteElement } from '../src/document.js';
+import { utilityCss } from '../src/resolve.js';
 import { SiteView, bookingForm, mapLinkOf, pageToDraw, themeCss, type SiteSlots, type SiteViewProps } from '../src/render/index.js';
 import { site } from './fixtures.js';
 
@@ -58,6 +59,19 @@ describe('SiteView for a visitor', () => {
     expect(html).toContain('<header class="site-section s-place-end sp-place-bottom">');
     expect(html).toContain('<nav class="site-nav site-nav-keys"');
     expect(html).toContain('class="site-form site-form-lines"');
+  });
+
+  it('lays a rail over the page when it is narrow, with a menu of pads', () => {
+    const doc = site();
+    doc.header!.style = { place: 'start', width: 'narrow' };
+    doc.header!.tablet = { place: 'bottom', width: 'full' };
+    Object.assign(doc.header!.children[1]!, { look: 'pads' });
+    const html = draw({ document: doc });
+    expect(html).toContain('<nav class="site-nav site-nav-pads"');
+    const css = utilityCss();
+    // The page keeps the whole window; only its words start beside the rail, and a wider frame's rail ends where a bar begins.
+    expect(css).toMatch(/s-place-start\.s-width-narrow ~ \*\{margin-inline:0;--site-side-start:var\(--site-side\)\}/);
+    expect(css).toMatch(/st-place-bottom\.site-section ~ \*\{--site-side-start:0px;--site-side-end:0px\}/);
   });
 
   it('makes every address through the one function', () => {
