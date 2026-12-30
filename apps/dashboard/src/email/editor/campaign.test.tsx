@@ -94,7 +94,7 @@ interface Call {
   body: unknown;
 }
 
-function stubFetch(current: () => EmailDocumentDetail) {
+function stubFetch(current: () => EmailDocumentDetail, runNow: () => EmailRunView = () => current().run ?? run('running')) {
   const calls: Call[] = [];
   vi.stubGlobal(
     'fetch',
@@ -125,8 +125,7 @@ function stubFetch(current: () => EmailDocumentDetail) {
       }
       if (url === '/api/v1/email-runs/run_1/cancel' && method === 'POST') return Promise.resolve(jsonResponse(200, { run: run('cancelled') }));
       if (url === '/api/v1/email-runs/run_1' && method === 'GET') {
-        const latest = current().run ?? run('running');
-        return Promise.resolve(jsonResponse(200, { run: latest, name: 'Launch', done: 2, total: 5, left: 3, estimateMinutes: null }));
+        return Promise.resolve(jsonResponse(200, { run: runNow(), name: 'Launch', done: 2, total: 5, left: 3, estimateMinutes: null }));
       }
       if (url === '/api/v1/email-runs/run_1/pause' && method === 'POST') return Promise.resolve(jsonResponse(200, { run: run('running', { state: 'paused' }) }));
       if (url === '/api/v1/email-runs/run_1/resume' && method === 'POST') return Promise.resolve(jsonResponse(200, { run: run('running', { state: 'running' }) }));
@@ -139,8 +138,8 @@ function stubFetch(current: () => EmailDocumentDetail) {
   return calls;
 }
 
-async function renderEditor(current: () => EmailDocumentDetail) {
-  const calls = stubFetch(current);
+async function renderEditor(current: () => EmailDocumentDetail, runNow?: () => EmailRunView) {
+  const calls = stubFetch(current, runNow);
   const queryClient = createQueryClient();
   const router = createAppRouter(queryClient, { history: createMemoryHistory({ initialEntries: ['/email-templates/et_c'] }) });
   render(
@@ -266,6 +265,23 @@ describe('Campaigns', () => {
       expect(detailGets()).toBeGreaterThan(before);
     });
   });
+
+  it('a run that started a moment after the document was read wears the strip too; one that waits for its time does not', async () => {
+    let started = false;
+    await renderEditor(
+      () => detail(run('scheduled', { state: 'running' })),
+      () => (started ? run('running', { state: 'running' }) : run('scheduled', { state: 'running' })),
+    );
+    await screen.findByTestId('email-cancel-run');
+    expect(screen.queryByTestId('email-run-strip')).toBeNull();
+    started = true;
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('email-run-strip').textContent).toBe('Changes you make now apply to the next send, not this one.');
+      },
+      { timeout: 6_000 },
+    );
+  }, 15_000);
 
   it('Stop sending asks first, with the focus on Keep sending; Stop sending POSTs /stop and says who won’t get it', async () => {
     const { calls, user } = await renderEditor(() => detail(run('running', { sent: 2, state: 'running' })));

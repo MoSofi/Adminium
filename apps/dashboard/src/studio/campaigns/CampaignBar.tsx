@@ -13,6 +13,7 @@
  *    inspector's tab name, so this one is named after today's view) and
  *    "Send log".
  */
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { CircleAlert, Info, List, PenLine } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -22,7 +23,7 @@ import type { EmailRunView, EmailSenderRefusal } from '../../email/api.js';
 import { docsUrl } from '../../kb/docsLinks.js';
 import { t } from '../../i18n/t.js';
 import { StudioWords, refusalFix, senderRefusalText } from './campaignWords.js';
-import { runIsActive } from './RunControls.js';
+import { runIsActive, runProgressQuery } from './RunControls.js';
 
 export type CampaignView = 'edit' | 'log';
 
@@ -50,7 +51,12 @@ function stoppedBy(run: EmailRunView | undefined): string | null {
 }
 
 function Bar({ run, view, onViewChange }: CampaignBarProps): ReactNode {
-  const active = runIsActive(run) && (run.status === 'running' || run.state === 'paused');
+  // The run as the controls beside it last read it (they ask again and again, this only looks): it often starts a
+  // moment after the document was read.
+  const going = runIsActive(run);
+  const progress = useQuery({ ...runProgressQuery(run?.id ?? '', false), enabled: going });
+  const now = going ? (progress.data?.run ?? run) : undefined;
+  const active = runIsActive(now) && (now.status === 'running' || now.state === 'paused');
   const stopped = stoppedBy(run);
   const tab = (value: CampaignView, label: string, icon: ReactNode) => (
     <button
