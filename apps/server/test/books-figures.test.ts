@@ -282,6 +282,8 @@ describe('more than one tax rate on an order', () => {
       books.day(MON, [one]);
       expect(said(books.day(TUE, [one])).sales).toEqual({ 'sales.1900': [-1000, -190], [line]: [-sum, 0] });
     }
+    // A till that never gives a card's money back: the card explains nothing, so nobody can tell what the rest is.
+    expect(off({ ...card, refunds: [refund('card', 6190, TUE, { ...named, only: ['sales'] })] })).toEqual([['more', 5000, 'held']]);
     // More than those had: held.
     expect(off({ ...delivery, refunds: [refund('card', 1980, TUE, named)] })).toEqual([['more', 790, 'held']]);
   });

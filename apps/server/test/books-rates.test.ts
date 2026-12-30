@@ -16,7 +16,10 @@ for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`an order with more than one tax rate, on ${dialect}`, () => {
     let shop: Shop;
     beforeAll(async () => {
-      shop = await openShop(dialect, '2026-03-02', SEVERAL());
+      const manifest = SEVERAL() as { books: { takings: { id: string; refunds: Record<string, unknown> }[] } } & Record<string, unknown>;
+      // This till gives a gift card's money back too. One that never does (`only` its sales) has its day held instead: books-figures.
+      manifest.books.takings.find((one) => one.id === 'tickets')!.refunds['only'] = ['sales', 'cards'];
+      shop = await openShop(dialect, '2026-03-02', manifest);
       for (const [line, bp] of [['seller:sales.1900', 1900], ['seller:sales.700', 700], ['open.700', 700]] as const) await booksRepo(shop.s.meta).setMatch(shop.channel.id, { line, account: line.startsWith('open') ? 'acc-cards' : 'acc-sales', taxCode: 'tax-20', rateBp: bp }, 'test', Date.now());
     }, 240_000);
     afterAll(async () => {
