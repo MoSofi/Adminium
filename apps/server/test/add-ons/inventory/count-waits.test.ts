@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** A count and the sales that wait: two people counting, a sale kept between typing and posting, some that are never worked out, and an Inventory from before a count could say that it waits. */
-import { jobsRepo } from '@adminium/meta';
+import { jobsRepo, readJson } from '@adminium/meta';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadDecider } from '../../../src/add-ons/decide.js';
 import { normalizeWriteValue } from '../../../src/crud/write-values.js';
@@ -11,16 +11,23 @@ import { BUYER, CLERK, DESK, builtAddOn, installBuilt, writing, type Writing } f
 import { item, levelOf, movementsOf, n, opening, place, pointOf } from './world.js';
 
 const inventory = builtAddOn('inventory');
-/** The same add-on as shops have it before its next version: without the words, and for an older Adminium. */
-const before = ((built) => {
-  if (built === null) return null;
-  const manifest = structuredClone(built.manifest) as { compatibility: { minAdminiumVersion: string }; addOn: { ledgers: { actions: Record<string, Record<string, unknown>> }[] } };
-  delete manifest.addOn.ledgers[0]!.actions['count-mark']!['settledFirst'];
-  delete (manifest as { outbox?: { classes?: unknown } }).outbox!.classes;
-  delete (manifest.addOn.ledgers[0]!.actions['hold']!['unavailable'] as { allow: { unless?: unknown } }).allow.unless;
-  manifest.compatibility.minAdminiumVersion = '0.3.22';
-  return { ...built, manifest } as typeof built;
-})(inventory);
+type Kept = { compatibility: { minAdminiumVersion: string }; requiredSchema: { tables: { postings?: { into: { action: string } }[] }[] }; addOn: { ledgers: { actions: Record<string, Record<string, unknown>> }[] } };
+/** The actions that today read more than an Adminium of then lets them, or that did not exist. Counting and selling need none of them. */
+const NEWER = ['receive', 'send-back', 'make', 'take', 'batch-state'];
+/** The kept manifest as shops had it before: for an older Adminium, and without the words the engine then has to supply. */
+const longAgo = (manifest: Kept): Kept => {
+  const { actions } = manifest.addOn.ledgers[0]!;
+  delete actions['count-mark']!['settledFirst'];
+  delete (actions['hold']!['unavailable'] as { allow: { unless?: unknown } }).allow.unless;
+  for (const name of NEWER) delete actions[name];
+  for (const table of manifest.requiredSchema.tables) {
+    const left = table.postings?.filter((posting) => !NEWER.includes(posting.into.action)) ?? [];
+    if (left.length > 0) table.postings = left;
+    else delete table.postings;
+  }
+  manifest.compatibility.minAdminiumVersion = '0.4.16';
+  return manifest;
+};
 const broken = (test: string) =>
   loadDecider({ key: 'inventory', version: inventory!.version, path: 'dist/server.js', bytes: Buffer.from(`${Object.entries(inventory!.files).find(([path]) => path.endsWith('server.js'))![1]}
 ;(function () { var own = module.exports; module.exports = Object.assign({}, own, { rows: function (input) { if (input.action === 'use-item' && ${test}) throw new Error('no'); return own.rows(input); } }); })();`) });
@@ -29,9 +36,21 @@ describe.each(LEGS)('a count and the sales that wait — %s', (dialect, availabl
   const run = available && inventory !== null;
   let w: Writing;
   let shelf: number;
-  const world = async (built: typeof inventory) => {
-    w = await writing(await installBuilt(dialect, built!));
+  const world = async () => {
+    w = await writing(await installBuilt(dialect, inventory!));
     shelf = await place(w, 'Shelf');
+  };
+  /** From here on the engine finds the Inventory of before, with the tables and the stock it has. */
+  const withTheOldOne = async () => {
+    const { db } = w.h.meta;
+    const row = await db.selectFrom('adminium_manifests').select(['id', 'manifest']).where('manifestKey', '=', 'inventory').executeTakeFirstOrThrow();
+    await db.updateTable('adminium_manifests').set({ manifest: JSON.stringify(longAgo(readJson<Kept>(row.manifest))) } as never).where('id', '=', row.id).execute();
+    w = await writing(w);
+    // It is read and sound: one the engine refuses would leave no ledger, and this test would prove nothing.
+    const { ledgers } = w.answering();
+    await ledgers.refresh?.();
+    const found = ledgers.manifestOf(w.h.connectionId, 'inventory') as unknown as Kept | null;
+    expect(found?.compatibility.minAdminiumVersion).toBe('0.4.16');
   };
   const stocked = async (name: string, qty = 100) => {
     const made = await item(w, name);
@@ -68,7 +87,7 @@ describe.each(LEGS)('a count and the sales that wait — %s', (dialect, availabl
 
   describe('with the new Inventory', () => {
     beforeAll(async () => {
-      if (run) await world(inventory);
+      if (run) await world();
     }, 240_000);
     afterAll(async () => {
       if (run) await w.h.close();
@@ -200,15 +219,16 @@ describe.each(LEGS)('a count and the sales that wait — %s', (dialect, availabl
     }, 120_000);
   });
 
-  describe('with Inventory as released, the engine updated first', () => {
+  describe('with an Inventory of before, the engine updated first', () => {
     beforeAll(async () => {
-      if (run) await world(before);
+      if (run) await world();
     }, 240_000);
     afterAll(async () => {
       if (run) await w.h.close();
     });
     it.skipIf(!run)('30 sold and kept, 70 counted, then the engine works out what waits: 70', async () => {
       const pen = await stocked('Pen');
+      await withTheOldOne();
       await keep(pen, 30);
       const count = await sheet(pen);
       await count.type(70);

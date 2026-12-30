@@ -49,8 +49,8 @@ describe('what the tool reads of Inventory', () => {
     const [line] = ledgersOf(inventory!.manifest);
     expect(line).toContain('stock — ');
     expect(line).toContain('use-item (item: link to items, quantity: number; optional place, batch, kind, reason, note, strict, paper)');
-    expect(line).toContain('use (what: your row, or a link column to one, quantity: number; optional place, batch, kind)');
-    expect(line).toContain('hold (what: your row, or a link column to one, quantity: number; optional place, batch, kind; holds until a time you give)');
+    expect(line).toContain('use (what: your row, or a link column to one, quantity: number; optional place, batch, kind, paper)');
+    expect(line).toContain('hold (what: your row, or a link column to one, quantity: number; optional place, batch, kind, paper; holds until a time you give)');
     // Its own documents are not offered to an app's rows.
     expect(line).not.toContain('receive (');
     expect(line).not.toContain('count (');

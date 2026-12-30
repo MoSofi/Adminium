@@ -58,7 +58,7 @@ describe.each(LEGS)("Offers' sample data — %s", (dialect, available) => {
   });
 
   it.skipIf(!run)('writes every row but the settings row, which the install already made', async () => {
-    expect(counts).toEqual({ groups: 3, group_members: 6, reasons: 4, ceilings: 2, offers: 6, offer_targets: 2, codes: 3, voucher_batches: 1, vouchers: 206, voucher_actions: 9, gift_cards: 12, card_ledger: 21, redemptions: 171, applied: 260 });
+    expect(counts).toEqual({ groups: 4, group_members: 8, reasons: 4, ceilings: 2, offers: 8, offer_targets: 2, codes: 3, voucher_batches: 1, points_rewards: 5, points_levels: 3, points_members: 8, points_lots: 19, vouchers: 210, voucher_actions: 9, gift_cards: 12, card_ledger: 21, redemptions: 174, applied: 263, points_entries: 38 });
     expect(await rows(`select id from ${t('settings')}`)).toHaveLength(1);
     // Nothing was posted and nothing was sent: no receipt, no hand action on a card, no message.
     for (const ref of ['postings', 'card_actions', 'messages']) expect(await rows(`select id from ${t(ref)}`), ref).toHaveLength(0);
@@ -66,7 +66,7 @@ describe.each(LEGS)("Offers' sample data — %s", (dialect, available) => {
 
   it.skipIf(!run)('each discount holds its uses and what it gave, added up from the uses; Launch week is used up and still active', async () => {
     const stored = await rows(`select name, status, uses, given, used_up, max_uses from ${t('offers')} order by id`);
-    expect(stored.map((row) => `${String(row['name'])} ${String(n(row['uses'] ?? 0))} / ${money(row['given'] ?? 0)}`)).toEqual(['Welcome 10 41 / 117.48', 'Monday mugs 9 / 22.50', 'Tote pair 6 / 90.00', 'Autumn 5 20 / 100.00', 'Launch week 50 / 280.20', 'Summer close-out 0 / 0.00']);
+    expect(stored.map((row) => `${String(row['name'])} ${String(n(row['uses'] ?? 0))} / ${money(row['given'] ?? 0)}`)).toEqual(['Welcome 10 41 / 117.48', 'Monday mugs 9 / 22.50', 'Tote pair 6 / 90.00', 'Autumn 5 20 / 100.00', 'Launch week 50 / 280.20', 'Summer close-out 0 / 0.00', 'Regulars, member price 0 / 0.00', 'Friends of the house, member price 0 / 0.00']);
     const launch = stored.find((row) => row['name'] === 'Launch week')!;
     expect(launch['status']).toBe('active');
     expect(yes(launch['used_up'])).toBe(true);
@@ -96,7 +96,7 @@ describe.each(LEGS)("Offers' sample data — %s", (dialect, available) => {
     expect(`${String(batch!['name'])} ${String(n(batch!['made']))} ${String(n(batch!['used']))}`).toBe('Leaflet drop, October 200 23');
     const packs = await rows(`select public_name, uses_total, uses_left, status from ${t('vouchers')} where worth = 'pack' order by id`);
     expect(packs.map((row) => `${String(row['public_name'])} ${String(n(row['uses_left']))} of ${String(n(row['uses_total']))} ${String(row['status'])}`)).toEqual(['10 classes 6 of 10 issued', '5 car washes 0 of 5 used']);
-    expect((await rows(`select name, members from ${t('groups')} order by id`)).map((row) => `${String(row['name'])} ${String(n(row['members'] ?? 0))}`)).toEqual(['Newsletter 3', 'Regulars 2', 'Wholesale 1']);
+    expect((await rows(`select name, members from ${t('groups')} order by id`)).map((row) => `${String(row['name'])} ${String(n(row['members'] ?? 0))}`)).toEqual(['Newsletter 3', 'Regulars 3', 'Wholesale 1', 'Friends of the house 1']);
   });
 
   it.skipIf(!run)('the Overview shows the sample to the cent: every card, asked as the dashboard asks', async () => {
@@ -112,7 +112,7 @@ describe.each(LEGS)("Offers' sample data — %s", (dialect, available) => {
       return null;
     };
     const layout = findLayout(page.config)!;
-    expect(layout.items.map((item) => item.i)).toEqual(['owed', 'given', 'uses', 'issued', 'spent', 'discounts', 'staff', 'cards', 'batches', 'packs', 'activity']);
+    expect(layout.items.map((item) => item.i)).toEqual(['owed', 'given', 'uses', 'issued', 'spent', 'discounts', 'staff', 'cards', 'batches', 'packs', 'activity', 'points-out', 'points-swapped']);
     const model = parseDatabaseModel((await snapshotsRepo(w.h.meta).latest(w.h.connectionId))!.schema);
     const view = new SnapshotView(w.h.connectionId, applyOverrides(model, await overridesRepo(w.h.meta).listForConnection(w.h.connectionId, { status: 'active' })), new Map());
     const { db, dialect: engine } = await w.h.manager.data(w.h.connectionId);
@@ -132,6 +132,8 @@ describe.each(LEGS)("Offers' sample data — %s", (dialect, available) => {
     const figure = (card: string) => n(cards[card]!['value']);
     // The five tiles: owed now; given, used, issued and spent last month.
     expect([money(figure('owed')), money(figure('given')), String(figure('uses')), money(figure('issued')), money(figure('spent'))]).toEqual(['455.25', '667.66', '126', '505.00', '238.05']);
+    // Points out there: 3,757 with six members. A seventh is 20 below nothing, and owes them to nobody; and Grace's latte, not fetched yet.
+    expect([figure('points-out'), figure('points-swapped')]).toEqual([3757, 1]);
     // Discounts last month, most given first; and what staff gave, by the reason they picked.
     const ranked = (card: string) => (cards[card] as unknown as { items: { label: string; value: number }[] }).items.map((item) => `${item.label} ${money(item.value)}`);
     expect(ranked('discounts')).toEqual(['Launch week 280.20', 'Welcome 10 117.48', 'Autumn 5 100.00', 'Tote pair 90.00', 'Monday mugs 22.50']);

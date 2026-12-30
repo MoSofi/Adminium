@@ -26,7 +26,7 @@ const refusal = async (run: Promise<unknown>): Promise<{ code?: string; details?
 
 describe.skipIf(offers === null)('Offers, as it is built', () => {
   it('names one file that decides, for both questions, and it is built', () => {
-    expect(Object.keys(offers?.files ?? {}).sort()).toEqual(['dist/documents.js', 'dist/pages/discounts.js', 'dist/pages/issue.js', 'dist/pages/look-up.js', 'dist/pages/rules.js', 'dist/server.js', 'seeds/offers.sample.json']);
+    expect(Object.keys(offers?.files ?? {}).sort()).toEqual(['dist/documents.js', 'dist/pages/discounts.js', 'dist/pages/issue.js', 'dist/pages/look-up.js', 'dist/pages/members.js', 'dist/pages/points.js', 'dist/pages/rules.js', 'dist/server.js', 'seeds/offers.sample.json']);
     const provides = (offers?.manifest['addOn'] as { provides: { contract: string }[] }).provides;
     // The file that decides answers both questions; what Offers prints is a module of its own.
     expect(provides.map((one) => one.contract)).toEqual(['posting-rows', 'price-adjust', 'document-render']);
@@ -45,9 +45,9 @@ describe.each(LEGS)('Offers installed with no app — %s', (dialect, available) 
     if (run) await w.h.close();
   });
 
-  it.skipIf(!run)('makes twenty-two tables under its own name, and says nothing was left out', async () => {
+  it.skipIf(!run)('makes thirty tables under its own name, and says nothing was left out', async () => {
     const tables = (offers?.manifest['requiredSchema'] as { tables: { ref: string }[] }).tables.map((table) => table.ref);
-    expect(tables).toHaveLength(22);
+    expect(tables).toHaveLength(30);
     const made = await w.h.tableNames();
     for (const ref of tables) expect(made, ref).toContain(w.real(ref));
     expect((w.reply['rules'] as { skipped?: unknown[] } | undefined)?.skipped ?? []).toEqual([]);
