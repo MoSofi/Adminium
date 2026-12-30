@@ -457,7 +457,7 @@ for (const engine of META_ENGINES) {
         get: (id) => packageReviewsRepo(meta).get(id),
         manifestOf: async () => skinManifest('1.1.0'),
         customerMounts: async () => ['/apps/shop/customer/'],
-        previewOrigin: `https://${PREVIEW}`,
+        previewOrigin: () => `https://${PREVIEW}`,
       });
       return { reviews, waiting: waiting!, preview: await packages.preview(waiting!.id) };
     }
@@ -640,7 +640,7 @@ describe('the operator endpoint\'s package routes', () => {
       status: async () => ({}) as never,
       publicContent: async () => ({ at: 0, sides: [], sites: [], forms: [], pages: [], packages: [{ kind: 'add-on', key: 'local-fern-skin', version: '1.0.0', sha512: 'sha512-x', attachedTo: ['shop'], held: true, files: [], truncated: false }] }),
       reinstall: async () => ({ reinstalled: [], present: [], failed: [] }),
-      packages: operatorPackages({ reviews, list: (state) => packageReviewsRepo(meta).list(state === undefined ? {} : { state }), get: (id) => packageReviewsRepo(meta).get(id), manifestOf: async () => skinManifest(), customerMounts: async () => ['/apps/shop/customer/'], previewOrigin: null }),
+      packages: operatorPackages({ reviews, list: (state) => packageReviewsRepo(meta).list(state === undefined ? {} : { state }), get: (id) => packageReviewsRepo(meta).get(id), manifestOf: async () => skinManifest(), customerMounts: async () => ['/apps/shop/customer/'], previewOrigin: () => null }),
       logger,
     });
     const call = (method: 'GET' | 'POST', url: string, payload?: object) => endpoint.inject({ method, url: `/api/v1/operator${url}`, headers: { authorization: `Bearer ${TOKEN}` }, ...(payload === undefined ? {} : { payload }) });

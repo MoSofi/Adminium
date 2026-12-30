@@ -45,7 +45,7 @@ export interface OperatorPackagesDeps {
   /** The customer mounts of an app's installs (`/apps/<key>/[<slug>/]customer/`). */
   customerMounts(appKey: string): Promise<readonly string[]>;
   /** `ADMINIUM_PREVIEW_ORIGIN`, or null without one. */
-  previewOrigin: string | null;
+  previewOrigin: () => string | null;
 }
 
 export function operatorPackages(deps: OperatorPackagesDeps): OperatorPackages {
@@ -56,7 +56,8 @@ export function operatorPackages(deps: OperatorPackagesDeps): OperatorPackages {
       const review = await deps.get(id);
       if (review === null) throw new NotFoundError('No package review has this id.');
       if (review.state !== 'pending') throw new AppError(409, 'CONFLICT', `This package was ${review.state} already: only a package being checked has a preview.`, { reason: 'REVIEW_DECIDED', state: review.state });
-      if (deps.previewOrigin === null) {
+      const previewOrigin = deps.previewOrigin();
+      if (previewOrigin === null) {
         throw new AppError(409, 'CONFLICT', 'This server has no preview address (ADMINIUM_PREVIEW_ORIGIN), so a held package cannot be shown anywhere.', { reason: 'NO_PREVIEW_ORIGIN' });
       }
       const skin = review.kind === 'add-on' ? skinBlockOf(await deps.manifestOf(review.key, review.version).catch(() => null)) : null;
@@ -66,7 +67,7 @@ export function operatorPackages(deps: OperatorPackagesDeps): OperatorPackages {
         throw new AppError(409, 'CONFLICT', 'This package draws no page a visitor opens on this server: read its files instead.', { reason: 'NOTHING_TO_PREVIEW' });
       }
       const { ticket, expiresAt } = deps.reviews.issueTicket(review, skin.of.app, mounts[0]!);
-      const origin = deps.previewOrigin.replace(/\/+$/, '');
+      const origin = previewOrigin.replace(/\/+$/, '');
       return { ticket, expiresAt, open: `${origin}${PACKAGE_PREVIEW_PATH}/${ticket}`, pages: mounts.map((mount) => `${origin}${mount}`) };
     },
   };

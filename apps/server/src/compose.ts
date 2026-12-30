@@ -99,6 +99,7 @@ import type { Env } from './config/env.js';
 import { holdOperatorSecrets, operatorSecret } from './config/operator-secrets.js';
 import { buildOperatorEndpoint, hiddenPageLogoReader, OPERATOR_ACTOR_LABEL, operatorListener } from './operator/endpoint.js';
 import { operatorPackages } from './operator/packages.js';
+import { createHandOver } from './operator/hand-over.js';
 import { addOnReinstallSide, appReinstallSide, createPackageReinstaller } from './operator/reinstall.js';
 import { createOperatorEvents, registerOperatorEventsHandler, turnEndOf } from './operator/events.js';
 import { buildPublicContent, packageFiles, PUBLIC_CONTENT_TEXT_MAX } from './operator/public-content.js';
@@ -1308,7 +1309,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // the operator's preview address where the live Designer is allowed and has one (designer/live-preview.ts).
   const designPort = opts.designer?.port;
   const livePreview = liveAllowed && app.hasDecorator('livePreview') ? app.livePreview : null;
-  const previewOrigin = designPort !== undefined ? `http://localhost:${String(designPort)}` : (livePreview?.origin ?? null);
+  // Asked each time: a hand-over gives the preview its address while the server runs (`operator/hand-over.ts`).
+  const previewOrigin = (): string | null => (designPort !== undefined ? `http://localhost:${String(designPort)}` : (livePreview?.origin ?? null));
   const previewTickets =
     designPort !== undefined
       ? registerPreview(app, { meta, onPreview: (request) => hostRole(request.headers.host, designPort) === 'preview' })
@@ -4596,7 +4598,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             meta,
             storage,
             mayReadFile: fileReadRule({ hiddenFile: hiddenFileCheck(meta, manager), reachesRecord: fileRecordCheck(meta, manager) }).canRead,
-            publicOrigin: env.ADMINIUM_PUBLIC_ORIGIN,
+            publicOrigin: () => env.ADMINIUM_PUBLIC_ORIGIN,
             secret: env.ADMINIUM_SECRET,
             reachesRecord: async (request, record, action) => {
               const view = await factsViewFor(meta, record.connectionId);
@@ -5677,9 +5679,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         if (env.ADMINIUM_DESIGNER_START_TEMPLATE !== undefined && !env.ADMINIUM_EXPERIMENTAL_SITES) {
           app.log.warn('ADMINIUM_DESIGNER_START_TEMPLATE is set, but sites are off (ADMINIUM_EXPERIMENTAL_SITES=off): its Remix card is not offered.');
         }
-        const startPromptText = env.ADMINIUM_DESIGNER_START_PROMPT_B64 ?? env.ADMINIUM_DESIGNER_START_PROMPT_FILE ?? null;
-        if (startPromptText !== null) {
-          const retry = createStartPromptRetry({ meta, designer, connections: aiConnections, prompt: startPromptText, log: (message, error) => app.log.warn({ err: error }, message) });
+        // Read when asked: a hand-over brings the person's prompt or template later (`operator/hand-over.ts`).
+        const startPromptText = (): string | null => env.ADMINIUM_DESIGNER_START_PROMPT_B64 ?? env.ADMINIUM_DESIGNER_START_PROMPT_FILE ?? null;
+        if (startPromptText() !== null || env.ADMINIUM_TRIAL_HAND_OVER) {
+          const retry = createStartPromptRetry({ meta, designer, connections: aiConnections, get prompt() { return startPromptText(); }, log: (message, error) => app.log.warn({ err: error }, message) });
           startPromptRetry = retry;
           // A run that waited for the operator's cap when the server stopped starts again at its time.
           app.addHook('onReady', async () => {
@@ -5697,9 +5700,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             siteRows: createSiteStaffRows({ scopes: siteScopes, viewFor: (connectionId) => publicViews.viewFor(connectionId), data: (connectionId) => manager.data(connectionId) }),
             connections: aiConnections,
             // The operator's first request, run once after the first-run account step (`designer/start-prompt.ts`).
-            startPrompt: { meta, prompt: startPromptText, retry: startPromptRetry },
+            startPrompt: { meta, get prompt() { return startPromptText(); }, retry: startPromptRetry },
             // The catalog template a new instance offers to remix once, at the end of setup (`designer/start-template.ts`).
-            startTemplate: { meta, template: env.ADMINIUM_DESIGNER_START_TEMPLATE ?? null },
+            startTemplate: { meta, get template() { return env.ADMINIUM_DESIGNER_START_TEMPLATE ?? null; } },
             mode: designerOpts.mode,
             ignoredEnv: [...(opts.designer?.ignoredEnv ?? []), ...figmaIgnored],
             attachments: designerAttachments,
@@ -5712,7 +5715,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             root,
             limits,
             // A preview needs a second name for this server: `adminium design` has one, a live server only with ADMINIUM_PREVIEW_ORIGIN.
-            preview: previewTickets === null || previewOrigin === null ? null : { tickets: previewTickets, origin: previewOrigin },
+            preview:
+              previewTickets === null || previewOrigin() === null
+                ? null
+                : {
+                    tickets: previewTickets,
+                    get origin() {
+                      return previewOrigin() ?? '';
+                    },
+                  },
             appCatalog,
             previewRoles: (appKey) => appRoleNames(meta, appKey),
             // The first password of the owner `design` made: offered where the server is that person's own machine only.
@@ -7547,6 +7558,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           status: () => operatorStatus({ meta, dataDir: env.ADMINIUM_DATA_DIR, projectRoot, publicPages: () => app.operatorHolds.publicPages() }),
           publicContent: () => buildPublicContent({ surfaces: () => app.surfaces, forms: formsCatalog, pages: landingPublic, packages: publicPackages, siteHosts }),
           reinstall: () => operatorReinstaller.reinstall(),
+          handOver: createHandOver({ env, meta, hosts: app.operatorHosts, preview: app.livePreview }),
           packages: packageReviews.on
             ? operatorPackages({
                 reviews: packageReviews,
@@ -7554,7 +7566,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                 get: (id) => packageReviewsRepo(meta).get(id),
                 manifestOf: async (key, version) => JSON.parse((await addOnStore.readFile(key, version, 'manifest.json')).toString('utf8')) as unknown,
                 customerMounts,
-                previewOrigin: app.livePreview?.origin ?? null,
+                previewOrigin: () => app.livePreview?.origin ?? null,
               })
             : null,
           logger: app.log.child({ listener: 'operator' }),

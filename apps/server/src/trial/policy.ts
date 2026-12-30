@@ -273,7 +273,7 @@ export interface TrialPolicy {
   /** The trial's clock at `now`. */
   trial(now?: number): TrialState;
   /** The Upgrade button's address with `?instance=<ADMINIUM_PUBLIC_ORIGIN>`; null outside trial mode or unset. */
-  upgradeUrl: string | null;
+  readonly upgradeUrl: string | null;
   /** A trial's size caps; null outside trial mode. */
   limits: TrialLimits | null;
   /**
@@ -319,11 +319,11 @@ function upgradeUrlOf(env: PolicyEnv): string | null {
 
 export function trialPolicy(env: PolicyEnv, clock: () => number = Date.now): TrialPolicy {
   const profile = profileOf(env);
-  const endsAt = profile === 'trial' ? (env.ADMINIUM_TRIAL_ENDS_AT ?? null) : null;
-  const endMs = endsAt === null ? null : Date.parse(endsAt);
-
+  // The end date and the Upgrade address are read when asked: a hand-over changes them while the server runs (`operator/hand-over.ts`).
   const trial = (now: number = clock()): TrialState => {
     if (profile !== 'trial') return { on: false, endsAt: null, daysLeft: null, ended: false };
+    const endsAt = env.ADMINIUM_TRIAL_ENDS_AT ?? null;
+    const endMs = endsAt === null ? null : Date.parse(endsAt);
     // A trial with no end date fails the boot; one built by hand without it has not ended.
     const ended = endMs !== null && now >= endMs;
     return { on: true, endsAt, daysLeft: endMs === null || ended ? null : Math.ceil((endMs - now) / DAY_MS), ended };
@@ -342,7 +342,9 @@ export function trialPolicy(env: PolicyEnv, clock: () => number = Date.now): Tri
       return { allowed: reason === null, reason };
     },
     trial,
-    upgradeUrl: upgradeUrlOf(env),
+    get upgradeUrl() {
+      return upgradeUrlOf(env);
+    },
     limits:
       profile === 'trial'
         ? {

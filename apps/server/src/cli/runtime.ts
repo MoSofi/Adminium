@@ -51,6 +51,7 @@ import { cliTemplateCatalog, cliTemplateSeams, type FetchTemplates, type RemixTe
 import { setupTokenRequired } from '../setup/token.js';
 import { loadAllowedVocabularies } from './allowlist.js';
 import { createDemo, type Demo } from '../demo/index.js';
+import { withHandOver } from '../operator/hand-over.js';
 import { trialPolicy } from '../trial/policy.js';
 import { CliError } from './exit.js';
 import { defaultDataDir } from './data-dir.js';
@@ -94,7 +95,7 @@ export function loadCliEnv(
 ): Env {
   // A secret given as a file (`<NAME>_FILE`) is read as if it had been set in `<NAME>`.
   const files = readSecretFiles(withHeldSecrets(env));
-  const merged: Record<string, string | undefined> = {
+  let merged: Record<string, string | undefined> = {
     // A second boot in this process reads `process.env` with the secrets the first one took out of it.
     ...files.env,
     ...(overrides.port === undefined ? {} : { PORT: String(overrides.port) }),
@@ -126,6 +127,9 @@ export function loadCliEnv(
     const kept = readKeptSecret(merged.ADMINIUM_DATA_DIR);
     if (kept !== null) merged.ADMINIUM_SECRET = kept;
   }
+
+  // A trial handed over while it ran: its address and end date, kept in the data directory (`operator/hand-over.ts`).
+  merged = withHandOver(merged);
 
   const result = envSchema.safeParse(merged);
   const issues = [...secretFileIssues(files.problems, result.success ? [] : result.error.issues), ...problemIssues(profileIssues(merged)), ...testOnlyIssues(merged)];
