@@ -1,6 +1,6 @@
 ---
 title: The operator endpoint
-description: A second listener on your own network, behind a bearer token, where you read an instance's totals, see what it serves to the public, hide every public page at once and put back the catalog apps a restore left Missing.
+description: A second listener on your own network, behind a bearer token, where you read an instance's totals, see what it serves to the public, hide every public page at once, put back the catalog apps a restore left Missing and give a trial started ahead to its person.
 sidebar:
   order: 9
 ---
@@ -253,6 +253,59 @@ Each call is in the audit log (`operator.packages.reinstalled`, by "Server
 operator", with your address), and so is each package it fetched, under the
 same actions Admin's Download writes (`app.staged`, `add-on.staged`, …), also
 by "Server operator".
+
+## `POST /api/v1/operator/hand-over`
+
+A first start takes ten seconds or more. If you start trials for people who
+sign up on your site, you can start one ahead, before anybody asked for it, and
+give it to the next person while it runs:
+
+```bash
+ADMINIUM_TRIAL_HAND_OVER=on
+ADMINIUM_PUBLIC_ORIGIN=https://ready-7c21.try.example.com
+ADMINIUM_TRIAL_ENDS_AT=2098-01-01T00:00:00Z
+```
+
+with everything else as you would set it for a trial: its own database,
+secret, setup token and operator token. The address is one you tell nobody and
+send nowhere, and the end date is far away. When a person signs up:
+
+```bash
+curl -X POST -H "Authorization: Bearer $ADMINIUM_OPERATOR_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"publicOrigin": "https://hollis.try.example.com", "endsAt": "2026-12-15T09:30:00Z"}' \
+  http://10.0.0.2:4601/api/v1/operator/hand-over
+```
+
+| Field | What it replaces |
+|---|---|
+| `publicOrigin` | `ADMINIUM_PUBLIC_ORIGIN`. Required. |
+| `endsAt` | `ADMINIUM_TRIAL_ENDS_AT`. Required, and in the future. |
+| `previewOrigin` | `ADMINIUM_PREVIEW_ORIGIN`. Required when the server was started with one, and refused when it was not. |
+| `upgradeUrl` | `ADMINIUM_TRIAL_UPGRADE_URL`; none without it. |
+| `startPrompt` | The Designer's first request, as plain text; none without it. |
+| `startTemplate` | `ADMINIUM_DESIGNER_START_TEMPLATE`; none without it. |
+
+The reply says what holds now:
+`{ "data": { "at", "publicOrigin", "previewOrigin", "endsAt" } }`. From that
+moment the instance answers on the new address and no longer on the old one,
+its links and emails name the new one, and the trial's clock runs to the new
+end. Nothing restarts.
+
+- **Once.** A second hand-over gets `409 CONFLICT` with `reason: "HANDED_OVER"`,
+  also when two arrive at the same moment.
+- A value that cannot be right gets `422 VALIDATION_FAILED`, by the same rules
+  as its variable, and the trial still waits.
+- A server started without `ADMINIUM_TRIAL_HAND_OVER` answers `404`.
+- The values are kept in `hand-over.json` in the data directory, written before
+  anything changes, so a crash or a restart comes back with them although the
+  container's own environment still says the old ones. When you make the
+  container again, give it the final values and leave
+  `ADMINIUM_TRIAL_HAND_OVER` out: the file is then not read.
+
+It is in the audit log as `operator.handed_over`, with the addresses and the
+end date. The start prompt is the person's words: neither the reply nor the log
+holds it.
 
 ## Signed instance events
 

@@ -54,7 +54,7 @@ import {
   resetEmailRuntime,
 } from '../src/email/send.js';
 import { trialMailSetupOf } from '../src/email/trial-mail-setup.js';
-import { configureTrialMail, onEmailCapReached, safeSenderName, trialMailPanel, waitingEmails, type EmailCapReached } from '../src/email/trial-relay.js';
+import { configureTrialMail, moveTrialMail, onEmailCapReached, safeSenderName, trialMailPanel, userMailStopped, waitingEmails, type EmailCapReached } from '../src/email/trial-relay.js';
 import { registerEmailSendHandler } from '../src/jobs/email-send.js';
 import { createJobRegistry } from '../src/jobs/registry.js';
 import { JobWorker } from '../src/jobs/worker.js';
@@ -270,6 +270,18 @@ for (const engine of META_ENGINES) {
         await userMail('pat@customer.example');
         await drain();
         expect(headersOf(sink.messages[0]!.raw).get('from')).toBe(`"hollis.try.example.com via Example Trials" <${ADDRESS}>`);
+      });
+
+      it('on a trial handed over while it runs: the footer names the new address, and user mail stops at the new end', async () => {
+        trial();
+        moveTrialMail({ origin: 'https://theirs.try.example.com', endsAt: clock + 3_600_000 });
+        await userMail('pat@customer.example');
+        await drain();
+        const body = decodedBody(sink.messages[0]!.raw);
+        expect(body).toContain('theirs.try.example.com');
+        expect(body).not.toContain(new URL(ORIGIN).host);
+        expect(userMailStopped(clock)).toBe(false);
+        expect(userMailStopped(clock + 3_600_000)).toBe(true);
       });
 
       it('on an ordinary server: its own mail server’s From, the Reply-To asked for, no footer', async () => {

@@ -300,6 +300,7 @@ four (or `ADMINIUM_SECRET`, as always), and names the one missing.
 | `ADMINIUM_TRIAL_UPLOAD_MAX_MB` | No | `10` | Per uploaded file. |
 | `ADMINIUM_TRIAL_STORAGE_MAX_MB` | No | `1000` | The whole data folder. |
 | `ADMINIUM_TRIAL_UPGRADE_URL` | No | *(unset)* | Your Upgrade page. Unset, there is no Upgrade button. |
+| `ADMINIUM_TRIAL_HAND_OVER` | No | `off` | `on` for a trial you start before anybody asked for it: [give it to its person](/self-hosting/operator-endpoint/#post-apiv1operatorhand-over) when they sign up. |
 | `ADMINIUM_SOURCE_POOL_MAX`, `ADMINIUM_META_POOL_MAX` | No | `3` | Connections per pool. The first may not go above 3 in a trial. |
 
 The rest are the ones any operator may set, and work the same in a trial:

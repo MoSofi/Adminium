@@ -7,6 +7,7 @@
  *   POST /api/v1/operator/public-pages    hide or show every public page, with a reason
  *   GET  /api/v1/operator/public-content  what the instance serves to anybody (`operator/public-content.ts`)
  *   POST /api/v1/operator/reinstall       download again the catalog apps and add-ons whose files are missing (`operator/reinstall.ts`)
+ *   POST /api/v1/operator/hand-over       give a trial started ahead its address, end date and start prompt, once (`operator/hand-over.ts`)
  *   GET  /api/v1/operator/packages        packages held for the operator's check, and the verdicts (`operator/packages.ts`)
  *   POST /api/v1/operator/packages/<id>/verdict  pass or refuse one, bound to its sha512
  *   POST /api/v1/operator/packages/<id>/preview  a one-use ticket to see a held skin as a visitor would
@@ -50,6 +51,7 @@ import { scrubPathForLog } from '../log-scrub.js';
 import type { HiddenPageLogo, OperatorHolds } from './holds.js';
 import type { OperatorStatus } from './status.js';
 import type { PublicContent } from './public-content.js';
+import type { HandOver } from './hand-over.js';
 import type { ReinstallResult } from './reinstall.js';
 import type { OperatorPackages } from './packages.js';
 
@@ -73,6 +75,8 @@ export interface OperatorEndpointDeps {
   publicContent: () => Promise<PublicContent>;
   /** Put back the packages whose files are gone (`operator/reinstall.ts`). */
   reinstall: () => Promise<ReinstallResult>;
+  /** Hand this trial to its person; absent or null where it was not started to be handed over, and the route answers 404. */
+  handOver?: HandOver | null | undefined;
   /** Packages held for the operator's check; absent or null, the routes answer 404. */
   packages?: OperatorPackages | null | undefined;
   logger: FastifyBaseLogger;
@@ -151,6 +155,18 @@ const publicContentReply = z.object({
       .optional(),
   }),
 });
+
+const handOverBody = z
+  .object({
+    publicOrigin: z.string().min(1).max(500),
+    previewOrigin: z.string().min(1).max(500).nullish(),
+    endsAt: z.string().min(1).max(64),
+    upgradeUrl: z.string().min(1).max(2000).nullish(),
+    startPrompt: z.string().max(8000).nullish(),
+    startTemplate: z.string().min(1).max(120).nullish(),
+  })
+  .strict();
+const handOverReply = z.object({ data: z.object({ at: z.number(), publicOrigin: z.string(), previewOrigin: z.string().nullable(), endsAt: z.string() }) });
 
 const reinstallPackage = z.object({ kind: z.enum(['add-on', 'app']), key: z.string(), version: z.string() });
 const reinstallReply = z.object({
@@ -372,6 +388,22 @@ export async function buildOperatorEndpoint(deps: OperatorEndpointDeps): Promise
           requestId: request.id,
         });
         return { data: result };
+      });
+
+      // A trial started ahead, given to its person. What they asked for is their words: neither the reply nor the audit row holds it.
+      operator.post('/hand-over', { schema: { body: handOverBody, response: { 200: handOverReply } } }, async (request) => {
+        if (deps.handOver == null) throw new AppError(404, 'NOT_FOUND', 'This server was not started to be handed over (ADMINIUM_TRIAL_HAND_OVER is off).');
+        const done = await deps.handOver(request.body);
+        await auditRepo(deps.meta).append({
+          actorKind: 'system',
+          actorLabel: OPERATOR_ACTOR_LABEL,
+          category: 'system',
+          action: 'operator.handed_over',
+          changes: { after: { publicOrigin: done.publicOrigin, previewOrigin: done.previewOrigin, endsAt: done.endsAt } },
+          ip: request.ip,
+          requestId: request.id,
+        });
+        return { data: done };
       });
 
       const packages = (): OperatorPackages => {
