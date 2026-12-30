@@ -161,6 +161,8 @@ for (const engine of META_ENGINES) {
       expect((await server.app.inject({ method: 'POST', url: '/api/v1/error-reports/browser', payload: { stack } })).statusCode).toBeGreaterThanOrEqual(401);
       // The owner's own log has the words, for their Logs page; the report has not.
       expect(lines.filter((line) => line.includes('in the dashboard'))).toEqual([expect.stringContaining(SECRET_WORDS)]);
+      // Named as the browser named it: the Logs page shows it by that.
+      expect((JSON.parse(lines.find((line) => line.includes('in the dashboard'))!) as { err: object }).err).toEqual({ type: 'TypeError', name: 'TypeError', message: SECRET_WORDS, stack: 'at assets/index-Bx3f.js:1:20412' });
 
       await server.app.errorReports!.flush(true);
       await until(() => reportsSent().length === 1, 'the batch');

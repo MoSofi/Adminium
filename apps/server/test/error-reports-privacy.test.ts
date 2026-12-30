@@ -152,7 +152,7 @@ describe('errors full of a customer’s data', () => {
   });
 
   it('name an app only when the public catalogue has its very bytes', async () => {
-    const install = (manifestKey: string, version: string) => manifestsRepo(meta).install({ manifestKey, version, source: 'file', document: {}, kind: 'app' });
+    const install = (manifestKey: string, version: string) => manifestsRepo(meta, { encrypt: (v) => v, decrypt: (v) => v }).install({ manifestKey, version, source: 'file', document: {}, kind: 'app' });
     await install('hollis', '1.0.0');
     await install('bookings', '0.2.15');
     await install('desk', '0.2.1');

@@ -65,8 +65,10 @@ const spaRootOf = (app: FastifyInstance): string | null => (app as unknown as { 
 
 /** One line in this server's own log, with the words the browser gave cut short; no address and no person. */
 function logged(request: FastifyRequest, where: 'dashboard' | 'customer page', error: BrowserError, places: string[], page: string | null): void {
+  // With no class of its own, or the log would call it `Object` and not what the browser did.
+  const err = Object.assign(Object.create(null) as object, { name: (error.name ?? 'Error').slice(0, 100), message: (error.message ?? '').slice(0, 500), stack: places.map((place) => `at ${place}`).join('\n') });
   request.log.error(
-    { err: { type: (error.name ?? 'Error').slice(0, 100), message: (error.message ?? '').slice(0, 500), stack: places.map((place) => `at ${place}`).join('\n') }, page },
+    { err, page },
     where === 'dashboard' ? 'an error in the dashboard, in a browser' : 'an error in a customer page, in a browser',
   );
 }
