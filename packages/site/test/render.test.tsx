@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT
+import { readFileSync } from 'node:fs';
+
 import { renderToStaticMarkup } from 'react-dom/server';
 import { prerender } from 'react-dom/static';
 import { describe, expect, it } from 'vitest';
@@ -72,6 +74,29 @@ describe('SiteView for a visitor', () => {
     // The page keeps the whole window; only its words start beside the rail, and a wider frame's rail ends where a bar begins.
     expect(css).toMatch(/s-place-start\.s-width-narrow ~ \*\{margin-inline:0;--site-side-start:var\(--site-side\)\}/);
     expect(css).toMatch(/st-place-bottom\.site-section ~ \*\{--site-side-start:0px;--site-side-end:0px\}/);
+  });
+
+  it('marks a box that keeps its places in a language written from the right', () => {
+    const doc = site();
+    const box: SiteElement = { id: 'kept', kind: 'stack', style: { mirror: false }, children: [{ id: 'kept-t', kind: 'text', as: 'paragraph', text: 'home.hero.button' }] };
+    doc.pages[0]!.sections[0]!.children.push(box);
+    expect(draw({ document: doc })).toContain('class="site-stack s-mirror-off"');
+    const css = readFileSync(new URL('../src/site-base.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\[dir='rtl'\] :is\(\.site-section, \.site-stack, \.site-grid\)\.s-mirror-off \{ direction: ltr;/);
+  });
+
+  it('keeps a price, a time or a size of the words on one line, and leaves a sentence alone', () => {
+    const doc = site();
+    doc.words.en = { ...doc.words.en, 'f.price': '€48,000', 'f.size': '4,1\u00a0g', 'f.said': 'From 10' };
+    doc.pages[0]!.sections[0]!.children.push(
+      { id: 'f1', kind: 'text', as: 'paragraph', text: 'f.price' },
+      { id: 'f2', kind: 'text', as: 'heading', level: 3, text: 'f.size' },
+      { id: 'f3', kind: 'text', as: 'paragraph', text: 'f.said' },
+    );
+    const html = draw({ document: doc });
+    expect(html).toContain('<p class="site-paragraph site-figure">€48,000</p>');
+    expect(html).toContain('<h3 class="site-heading site-h3 site-figure">4,1\u00a0g</h3>');
+    expect(html).toContain('<p class="site-paragraph">From 10</p>');
   });
 
   it('makes every address through the one function', () => {

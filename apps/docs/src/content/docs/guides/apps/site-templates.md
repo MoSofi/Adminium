@@ -119,6 +119,10 @@ description and its sections), its theme, and its words.
 - **A photograph can turn over for Arabic.** Where the words of a section stand on the empty side of
   its photograph, give the picture `mirror: true`: in a language written from the right it is drawn
   the other way round, and the words stay readable. Leave it out for a picture with letters in it.
+  There, give the section, stack or grid that holds the words `mirror: false` instead: its boxes keep
+  their places, and only the words run from the right.
+- **A figure stays whole.** A price, a time or a size that is a word of its own is never broken over
+  two lines. Put a no-break space between a number and its unit.
 - **The theme is tokens**: colours as `#rrggbb`, corners, shadows, density and text scale from
   closed lists, and faces from its own list. No value of it is CSS.
 

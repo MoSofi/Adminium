@@ -2065,7 +2065,22 @@
       "ticker": "Run past in one line, without end",
       "layerFront": "Before the rest",
       "overFirst": "Lie over the first section",
-      "mirror": "Turn over in languages written from the right"
+      "mirror": "Turn over in languages written from the right",
+      "keepPlaces": "Keep the places in languages written from the right",
+      "place": "Where it stands",
+      "stay": "Stay in view while the page scrolls",
+      "drop": "Drop in",
+      "past": "Move its parts past sideways",
+      "look": "Look",
+      "usual": "What suits its place",
+      "navLine": "In one line",
+      "navList": "One under another",
+      "navKeys": "Keys",
+      "navPads": "Soft pads",
+      "formBoxes": "Boxes",
+      "formLines": "Lines to write on",
+      "formSentence": "A sentence with gaps",
+      "formTiles": "Choices as tiles"
     },
     "theme": {
       "system": "The visitor’s own",

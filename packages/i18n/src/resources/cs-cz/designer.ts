@@ -2075,7 +2075,22 @@ export default {
       "ticker": "Běžet bez konce v jednom řádku",
       "layerFront": "Před ostatním",
       "overFirst": "Ležet přes první sekci",
-      "mirror": "Zrcadlit v jazycích psaných zprava"
+      "mirror": "Zrcadlit v jazycích psaných zprava",
+      "keepPlaces": "Ponechat místa v jazycích psaných zprava",
+      "place": "Kde stojí",
+      "stay": "Zůstat vidět při posouvání stránky",
+      "drop": "Spadnout na místo",
+      "past": "Posouvat části do strany",
+      "look": "Vzhled",
+      "usual": "Podle umístění",
+      "navLine": "V jednom řádku",
+      "navList": "Pod sebou",
+      "navKeys": "Klávesy",
+      "navPads": "Měkká políčka",
+      "formBoxes": "Rámečky",
+      "formLines": "Linky k vyplnění",
+      "formSentence": "Věta s mezerami",
+      "formTiles": "Volby jako dlaždice"
     },
     "theme": {
       "system": "Písmo návštěvníka",

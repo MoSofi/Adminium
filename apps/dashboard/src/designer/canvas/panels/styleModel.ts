@@ -106,7 +106,7 @@ export function sectionsFor(doc: SiteDocument, node: SiteNode): StyleSection[] {
   const out: StyleSection[] = ['size'];
   if (isContainer(node)) out.push('layout', 'box');
   if (WORDY.has(node.kind)) out.push('text');
-  // A page's section isn't in a stack: only the site's header has a Position (it can stick to the top).
+  // A page's section isn't in a stack: only the site's header has a Position (where it stands, and whether it sticks to the top).
   if (node.kind !== 'section' || doc.header?.id === node.id) out.push('position');
   out.push('vis', 'motion');
   if (node.kind === 'picture') out.push('a11y');
@@ -119,7 +119,7 @@ export const SECTION_KEYS: Readonly<Record<StyleSection, readonly SiteStyleKey[]
   layout: ['direction', 'columns', 'split', 'gap', 'padding', 'align'],
   box: ['background', 'shade', 'radius', 'shadow', 'border'],
   text: ['textSize', 'color', 'textAlign'],
-  position: ['self', 'order', 'sticky', 'layer'],
+  position: ['self', 'order', 'place', 'sticky', 'layer'],
   vis: ['visible'],
   motion: ['appear'],
   a11y: [],

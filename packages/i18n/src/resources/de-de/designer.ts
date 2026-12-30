@@ -2075,7 +2075,22 @@ export default {
       "ticker": "Endlos in einer Zeile vorbeilaufen",
       "layerFront": "Vor dem Rest",
       "overFirst": "Über dem ersten Abschnitt liegen",
-      "mirror": "In Sprachen von rechts nach links spiegeln"
+      "mirror": "In Sprachen von rechts nach links spiegeln",
+      "keepPlaces": "Plätze in Sprachen von rechts nach links behalten",
+      "place": "Wo sie steht",
+      "stay": "Beim Scrollen sichtbar bleiben",
+      "drop": "Hereinfallen",
+      "past": "Teile seitwärts vorbeiziehen lassen",
+      "look": "Aussehen",
+      "usual": "Passend zum Platz",
+      "navLine": "In einer Zeile",
+      "navList": "Untereinander",
+      "navKeys": "Tasten",
+      "navPads": "Weiche Felder",
+      "formBoxes": "Kästchen",
+      "formLines": "Linien zum Ausfüllen",
+      "formSentence": "Ein Satz mit Lücken",
+      "formTiles": "Auswahl als Kacheln"
     },
     "theme": {
       "system": "Die der Besucher",

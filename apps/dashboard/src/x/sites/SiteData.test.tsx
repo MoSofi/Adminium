@@ -237,7 +237,7 @@ describe('a site\'s form, for a visitor', () => {
   });
 
   it('lays the choices of a tiles form side by side, and marks the gap of a sentence', async () => {
-    const element = { id: 'ask', kind: 'form' as const, entry: 'ask', fields: [{ column: 'topic', label: 'ft', kind: 'choice' as const, required: true }], submit: 'fs', done: 'fd' };
+    const element = { id: 'ask', kind: 'form' as const, entry: 'ask', fields: [{ column: 'topic', label: 'ft', kind: 'choice' as const, required: true as const }], submit: 'fs', done: 'fd' };
     stubFetch();
     const i18n = await initXWords(languageOfTag('en-US').id);
     const show = (look: 'tiles' | 'sentence') =>

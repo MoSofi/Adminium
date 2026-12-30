@@ -19,7 +19,7 @@ import { rowText } from '../words.js';
 import { formAnchor, type Ctx, type SiteRow } from './context.js';
 import { hostLink, hrefOf, isExternal } from './href.js';
 import { Part } from './parts.js';
-import { ByWord, Paragraphs, Words } from './text.js';
+import { ByWord, figureClass, isFigure, Paragraphs, Words } from './text.js';
 
 /** The attributes every drawn node carries: its classes, and on the canvas its id and marks. */
 export function nodeProps(node: SiteNode, ctx: Ctx, base: string): { className: string; 'data-node-id'?: string; 'data-ai'?: string; 'data-template'?: string } {
@@ -177,8 +177,14 @@ function Field({ node, ctx }: { node: SiteElementOf<'field'>; ctx: Ctx }) {
       return <span {...props} className={`${props.className} site-money`}>{slots.money?.(value, undefined) ?? String(value)}</span>;
     case 'date':
       return <span {...props}>{slots.date?.(value) ?? String(value)}</span>;
-    default:
-      return <span {...props}>{typeof value === 'object' ? '' : rowText(ctx.doc, String(value), ctx.language)}</span>;
+    default: {
+      const text = typeof value === 'object' ? '' : rowText(ctx.doc, String(value), ctx.language);
+      return (
+        <span {...props} className={isFigure(text) ? `${props.className} site-figure` : props.className}>
+          {text}
+        </span>
+      );
+    }
   }
 }
 
@@ -274,12 +280,12 @@ export function Element({ node, ctx }: { node: SiteElement; ctx: Ctx }): ReactNo
       if (node.as === 'heading') {
         const Tag = `h${String(node.level)}` as 'h1';
         return (
-          <Tag {...nodeProps(node, ctx, `site-heading site-h${String(node.level)}`)}>
+          <Tag {...nodeProps(node, ctx, `site-heading site-h${String(node.level)}${figureClass(node.text, ctx)}`)}>
             {node.motion?.appear === 'words' ? <ByWord id={node.text} ctx={ctx} /> : <Words id={node.text} ctx={ctx} />}
           </Tag>
         );
       }
-      if (node.as === 'paragraph') return <Paragraphs id={node.text} ctx={ctx} attrs={nodeProps(node, ctx, 'site-paragraph')} />;
+      if (node.as === 'paragraph') return <Paragraphs id={node.text} ctx={ctx} attrs={nodeProps(node, ctx, `site-paragraph${figureClass(node.text, ctx)}`)} />;
       const List = node.ordered === true ? 'ol' : 'ul';
       return (
         <List {...nodeProps(node, ctx, 'site-list')}>

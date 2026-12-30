@@ -313,7 +313,11 @@ export interface SiteStyle {
   fit?: 'cover' | 'contain';
   /** The part of a picture that stays in view when its box cuts it. */
   focus?: (typeof SITE_FOCUSES)[number];
-  /** A picture turned over in a language written from the right, so its empty side stays under the words. */
+  /**
+   * In a language written from the right: `true` turns a picture over, so its empty side stays under
+   * the words; `false` on a section, stack or grid keeps its boxes where they are drawn, for words
+   * beside a picture that can't turn over (letters in it). The Desktop value alone counts for a box.
+   */
   mirror?: boolean;
   /** A picture behind or before the rest of its section or stack, filling it (one before it is a cut-out: clicks pass through). */
   layer?: 'flow' | 'behind' | 'front';
