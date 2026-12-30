@@ -12,7 +12,7 @@
  * staff screen's key opens to a shared link only when the check said so and
  * the operator allowed it.
  */
-import { auditRepo, overridesRepo, publicEndpointsRepo, publicKeysRepo } from '@adminium/meta';
+import { auditRepo, overridesRepo, publicEndpointsRepo, publicKeysRepo, translationsRepo } from '@adminium/meta';
 import { DOCUMENTS_WHEN_FLOOR } from '@adminium/manifest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -205,6 +205,25 @@ describe.each(LEGS)('an update takes back what its version drops — %s', (diale
     const res = await h.app.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'studio', version: '0.2.1', connectionId: h.connectionId } });
     expect(res.statusCode, res.body).toBe(200);
     expect((res.json() as { plan: { documentsNarrowed?: unknown } }).plan.documentsNarrowed).toEqual([{ kind: 'invoice', table: 'notes', name: 'invoice' }]);
+  }, 120_000);
+
+  it.skipIf(!available)('names such a document as people here renamed it', async () => {
+    const paper = {
+      addOns: { suggests: [{ key: 'invoices', range: '*', reason: { 'en-US': 'Draws the invoice.' } }] },
+      documents: [{ kind: 'invoice', addOn: 'invoices', table: 'notes', name: { 'en-US': 'Invoice', 'de-DE': 'Rechnung' }, mapping: { clientName: { via: 'client_id', column: 'email' } } }],
+    };
+    const theirs = (documents: unknown[]) => ({ ...notes, documents });
+    await install(version('0.2.0', [client, theirs(['invoice'])], undefined, paper));
+    const next = version('0.2.1', [client, theirs([{ kind: 'invoice', when: { body: [null] } }])], undefined, paper);
+    await stage({ ...next, compatibility: { ...(next['compatibility'] as object), minAdminiumVersion: DOCUMENTS_WHEN_FLOOR } });
+    const named = async () => {
+      const res = await h.app.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'studio', version: '0.2.1', connectionId: h.connectionId } });
+      expect(res.statusCode, res.body).toBe(200);
+      return (res.json() as { plan: { documentsNarrowed?: { name: string }[] } }).plan.documentsNarrowed?.map((one) => one.name);
+    };
+    expect(await named()).toEqual(['Invoice']);
+    await translationsRepo(h.meta).upsert({ scope: 'app:studio', locale: 'en_US', namespace: 'manifest', key: 'Invoice', value: 'Bill' });
+    expect(await named()).toEqual(['Bill']);
   }, 120_000);
 
   it.skipIf(!available)('opens a staff screen’s key to a shared link only when the check says so and the operator allows it', async () => {

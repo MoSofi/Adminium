@@ -121,8 +121,7 @@ import { forgetClosedDoors, loadAppParts, roleIsOffered, switchOf } from '../../
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { refuseOwnCode, refuseOwnCodeHook } from '../../trial/own-code.js';
 import { NO_PACKAGE_REVIEWS, reviewDto } from '../../add-ons/package-review.js';
-import { pickLabel } from '../../i18n/bcp47.js';
-import { labelEdits, labelFor, labelIn, packageScope, roleNamesFor } from '../../i18n/label-for.js';
+import { labelEdits, labelFor, labelIn, NO_EDITS, packageScope, roleNamesFor } from '../../i18n/label-for.js';
 import { forgetAppSurfaceSettings, instancesOf, NO_SURFACE_SETTINGS, sideOffOf } from '../../surfaces/settings.js';
 import { publicOriginHostOf, validateDomainEntries, validateInstanceEntries } from '../../surfaces/validate.js';
 import { normalizeHost } from '../../security/csrf.js';
@@ -1323,6 +1322,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         // What customers could open before and, in some states of its row, no longer can.
         const narrowed = documentsNarrowedBy((copyHere?.document as Manifest | null | undefined) ?? null, manifest);
         const readBy = narrowed.length === 0 ? 'en-US' : await readerLocale(request);
+        // A document's name as the app's own lists show it: with the words people changed for this install.
+        const said = narrowed.length === 0 || copyHere === null ? NO_EDITS : await labelEdits(deps.meta, packageScope('app', copyHere.row.manifestKey), grantKeyOf(copyHere.row), readBy);
         // What the add-ons refuse whatever the install says, so `installable` is the install's answer too.
         const addOnProblems = addOnPlanProblems(manifest.name, addOns);
         // An update to a version without the server-wide part puts back what the copy here wrote over the server.
@@ -1338,7 +1339,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             ...(publicAccess === undefined ? {} : { publicAccess }),
             ...(publicWider.length === 0 ? {} : { publicWider }),
             ...(tablesClosed.length === 0 ? {} : { tablesClosed, tablesClosedMark: tablesClosedMark(tablesClosed) }),
-            ...(narrowed.length === 0 ? {} : { documentsNarrowed: narrowed.map(({ kind, table, name }) => ({ kind, table, name: typeof name === 'string' ? name : (pickLabel(name, readBy) ?? kind) })) }),
+            ...(narrowed.length === 0 ? {} : { documentsNarrowed: narrowed.map(({ kind, table, name }) => ({ kind, table, name: (typeof name === 'string' ? labelFor(said, name, name) : labelIn(said, name, readBy)) ?? kind })) }),
             ...(addOns.length === 0 ? {} : { addOns }),
             ...(declared.kind !== 'app' || declared.modules === undefined ? {} : { modules: planModulesOf(declared, leftOut, installed === undefined ? null : readAppModules(installed.row.modules)), whole: planWholeOf(declared) }),
           },
