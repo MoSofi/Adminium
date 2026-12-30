@@ -18,7 +18,7 @@
  * Only a table the watch names costs anything ({@link CommitWatch.columns}).
  * A row written by a statement of somebody's own SQL is never told of.
  */
-import type { DatabaseConnection, Dialect, Driver, Kysely, TransactionSettings } from 'kysely';
+import { DefaultQueryExecutor, SingleConnectionProvider, Transaction, type DatabaseConnection, type Dialect, type Driver, type Kysely, type TransactionSettings } from 'kysely';
 
 type Row = Record<string, unknown>;
 /** A source database's handle, and a table as the rest of the server resolves it: said here in as few words as are needed, so that nothing this file is used by is read by it. */
@@ -55,7 +55,10 @@ export interface CommitWatch {
 
 interface Save {
   watch: CommitWatch;
-  /** The handle the rows were written through, still inside the transaction when it commits. */
+  /** What the save's own connection is spoken to with once its commit is under way ({@link lastWords}). */
+  dialect: Dialect;
+  driver: Driver;
+  /** The handle the rows were written through. */
   db: Db | null;
   rows: Map<string, ToldRow>;
   as: SavedAs;
@@ -77,12 +80,25 @@ const forget = (connection: DatabaseConnection): void => {
   save.as = 'work';
 };
 
+/**
+ * A handle on the save's own connection, still inside its transaction, for
+ * what is done right before the commit. The handle the rows were written
+ * through is no good for that: from 0.29.10 on, Kysely takes no more queries
+ * through a transaction whose commit was asked for, and that is this moment.
+ * The two read alike: the same dialect, the same plugins.
+ */
+function lastWords(connection: DatabaseConnection, save: Save, db: Db): Db {
+  const { dialect, driver } = save;
+  const executor = new DefaultQueryExecutor(dialect.createQueryCompiler(), dialect.createAdapter(), new SingleConnectionProvider(connection), [...db.getExecutor().plugins]);
+  return new Transaction({ config: { dialect }, dialect, driver, executor });
+}
+
 async function run(connection: DatabaseConnection): Promise<BeforeCommit | null> {
   const save = SAVES.get(connection);
   if (save === undefined || save.db === null || save.rows.size === 0) return null;
   const { db, rows, as } = save;
   save.rows = new Map();
-  return await save.watch.before(db, [...rows.values()], as);
+  return await save.watch.before(lastWords(connection, save, db), [...rows.values()], as);
 }
 
 /** `commit`, with what is to be done before it done, and told once it went through. */
@@ -99,16 +115,16 @@ export function committingDialect(dialect: Dialect, watch: CommitWatch): Dialect
     createAdapter: () => dialect.createAdapter(),
     createQueryCompiler: () => dialect.createQueryCompiler(),
     createIntrospector: (db) => dialect.createIntrospector(db),
-    createDriver: () => committingDriver(dialect.createDriver(), watch),
+    createDriver: () => committingDriver(dialect, dialect.createDriver(), watch),
   };
 }
 
-function committingDriver(driver: Driver, watch: CommitWatch): Driver {
+function committingDriver(dialect: Dialect, driver: Driver, watch: CommitWatch): Driver {
   const out: Driver = {
     init: (options) => driver.init(options),
     acquireConnection: async (options) => {
       const connection = await driver.acquireConnection(options);
-      SAVES.set(connection, { watch, db: null, rows: new Map(), as: 'work' });
+      SAVES.set(connection, { watch, dialect, driver, db: null, rows: new Map(), as: 'work' });
       return connection;
     },
     beginTransaction: async (connection, settings: TransactionSettings) => {
