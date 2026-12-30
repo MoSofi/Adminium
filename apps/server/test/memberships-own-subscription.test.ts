@@ -41,6 +41,8 @@ for (const engine of META_ENGINES) {
     /** What was asked of the service that ends something or gives money back. */
     let asked: string[];
     let queued: { kind: string; payload: Record<string, unknown> }[];
+    /** Jobs for another day: the next look at a second subscription. */
+    let later: { kind: string; runAt: number }[];
     /** Laid over the demo's own answers, as another service's would be. */
     let over: Partial<SubscriptionProvider>;
     const demo = () => createDemoSubscriptionProvider({ http: w.backend.http, credentials, mode: 'test' });
@@ -50,7 +52,7 @@ for (const engine of META_ENGINES) {
     };
     const deps = (): SignupDeps & SettleDeps => ({
       ...w.deps(),
-      enqueue: async (input) => void queued.push(input as never),
+      enqueue: async (input) => void (input.runAt === undefined ? queued : later).push(input as never),
       subscriptionFor: async (key, mode) => {
         const real = demo();
         return {
@@ -60,7 +62,8 @@ for (const engine of META_ENGINES) {
           redirectHosts: [],
           provider: {
             ...real,
-            refund: async (input) => (asked.push('refund'), await real.refund(input)),
+            // Arrived at once: how one on its way is followed has tests of its own.
+            refund: async (input) => (asked.push('refund'), { ...(await real.refund(input)), status: 'succeeded' }) as never,
             cancel: async (ref, how) => (asked.push('cancel'), await real.cancel(ref, how)),
             ...over,
           },
@@ -107,6 +110,7 @@ for (const engine of META_ENGINES) {
     beforeEach(async () => {
       asked = [];
       queued = [];
+      later = [];
       over = {};
       // A store of its own: the sweep and an erasure reach every membership in it.
       w = await makeWorld(engine, { at: T0, fresh: true });
@@ -161,6 +165,8 @@ for (const engine of META_ENGINES) {
       over = { signupStatus: async () => providerError('UNAVAILABLE', 'Not now.') };
       for (const event of unnamed(ref)) expect(await tell(event)).toBe('retry');
       await expect(stopSecondSubscription(deps(), waited)).rejects.toThrow('Not now.');
+      // Looked at again the next day too, should the service stay silent until this job gives up.
+      expect(later).toMatchObject([{ kind: MEMBERSHIPS_STRAY_JOB, runAt: expect.any(Number) }]);
       expect(queued).toEqual([]);
       // Its page not closed yet at the service, or not found: the news is kept, and looked at again.
       for (const signupStatus of [async (signupRef: string) => (signupRef === one.signupRef ? { ...ok(await demo().signupStatus(signupRef)), status: 'open' as const, subscriptionRef: null } : demo().signupStatus(signupRef)), async () => providerError('NOT_FOUND', 'Unknown.')]) {
