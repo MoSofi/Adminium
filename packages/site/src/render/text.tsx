@@ -75,9 +75,12 @@ export function figureClass(id: string, ctx: Ctx): string {
   return found !== null && isFigure(plainText(found.word)) ? ' site-figure' : '';
 }
 
+/** The scripts that part no words by a space: without one, a whole heading is no figure yet. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
 /** Whether a text is one figure (see {@link figureClass}). */
 export function isFigure(text: string): boolean {
-  return /^(?=.*\d)[^ \n]{1,10}$/.test(text);
+  return /^(?=.*\d)[^ \n]{1,10}$/.test(text) && !UNSPACED.test(text);
 }
 
 /** A word, drawn in the tree's language (marked on the canvas when it fell back). */
