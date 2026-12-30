@@ -18,6 +18,7 @@ import { createServerI18n } from '@adminium/i18n/server';
 import type { MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
+import { withPageErrors } from '../../error-reports/page-script.js';
 import { strangerBusiness } from '../../forms/view.js';
 import { bcp47 } from '../../i18n/bcp47.js';
 import { loadOverrideMap } from '../../i18n/server-i18n.js';
@@ -94,7 +95,8 @@ export function xPages(app: FastifyInstance, meta: MetaDb, words: XPageWords) {
       // The built sentence stays: the page itself still works.
     }
     const swapped = noscript === null ? html : html.replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>${noscript}</noscript>`);
-    const body = head === undefined ? swapped : withHead(swapped, head);
+    const headed = head === undefined ? swapped : withHead(swapped, head);
+    const body = app.errorReports?.state().visitors === true ? withPageErrors(headed, { screen: request.routeOptions.url }) : headed;
     // Where the visitor came from, for the page's first counted read: a landing page's or a form's.
     if (state === 'live') noteArrivalOn(app, request, ['pages', 'forms']);
     return reply

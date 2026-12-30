@@ -583,6 +583,12 @@ export const bootstrapReply = z.object({
      */
     publicPagesHidden: z.object({ reason: z.string().nullable() }).optional(),
     /**
+     * Only on a server somebody operates for its owner: the dashboard gives this server its own errors
+     * (`POST /error-reports/browser`), and a Super Admin finds Settings → Error reports and, with an address for it,
+     * the operator's help page.
+     */
+    operated: z.object({ helpUrl: z.string().nullable() }).optional(),
+    /**
      * Only on a server with the user's own database (`yours`, an operator project): where it is and how it is doing,
      * for the trial strip ("Using your database at …"). Signed-in only, because it names the host; `/system/info`
      * says the state without it. `editUrl` is where it is changed (adminium.app's account page), or null.

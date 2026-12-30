@@ -4805,6 +4805,21 @@
                           ],
                           "additionalProperties": false
                         },
+                        "operated": {
+                          "type": "object",
+                          "properties": {
+                            "helpUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "helpUrl"
+                          ],
+                          "additionalProperties": false
+                        },
                         "ownDatabase": {
                           "type": "object",
                           "properties": {
@@ -134328,6 +134343,271 @@
                         ],
                         "additionalProperties": false
                       }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/error-reports/browser": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "stack": {
+                    "type": "string",
+                    "maxLength": 16000
+                  },
+                  "screen": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/settings/error-reports": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "visitors": {
+                          "type": "boolean"
+                        },
+                        "changedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "accountUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "sent": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "number"
+                              },
+                              "batch": {
+                                "type": "object",
+                                "properties": {
+                                  "v": {
+                                    "type": "number",
+                                    "enum": [
+                                      1
+                                    ]
+                                  },
+                                  "version": {
+                                    "type": "string",
+                                    "pattern": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,5}(?:-[a-z]{1,8}\\.\\d{1,4})?$"
+                                  },
+                                  "errors": {
+                                    "maxItems": 50,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "where": {
+                                          "type": "string",
+                                          "enum": [
+                                            "server",
+                                            "background job",
+                                            "dashboard",
+                                            "customer page"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "maxLength": 130
+                                        },
+                                        "places": {
+                                          "maxItems": 10,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "pattern": "^(?:@adminium\\/)?[A-Za-z0-9_][A-Za-z0-9_./-]{0,150}\\.(?:js|mjs|ts|tsx):\\d{1,6}(?::\\d{1,8})?$"
+                                          }
+                                        },
+                                        "route": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^[A-Za-z/][A-Za-z0-9_./:*$()|^+?[\\]{}\\\\-]{0,199}$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "version": {
+                                          "type": "string",
+                                          "pattern": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,5}(?:-[a-z]{1,8}\\.\\d{1,4})?$"
+                                        },
+                                        "app": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^(?:private app|[a-z0-9][a-z0-9-]{0,62} \\d{1,4}\\.\\d{1,4}\\.\\d{1,5})$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "browser": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^(?:Chrome|Edge|Firefox|Opera|Safari|Samsung Internet) \\d{1,4}$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "count": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 1000000
+                                        }
+                                      },
+                                      "required": [
+                                        "where",
+                                        "kind",
+                                        "places",
+                                        "route",
+                                        "version",
+                                        "app",
+                                        "browser",
+                                        "count"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "speed": {
+                                    "maxItems": 300,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "route": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z/][A-Za-z0-9_./:*$()|^+?[\\]{}\\\\-]{0,199}$"
+                                        },
+                                        "hour": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "requests": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 100000000
+                                        },
+                                        "typical": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 86400000
+                                        },
+                                        "slow": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 86400000
+                                        },
+                                        "slowest": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 86400000
+                                        }
+                                      },
+                                      "required": [
+                                        "route",
+                                        "hour",
+                                        "requests",
+                                        "typical",
+                                        "slow",
+                                        "slowest"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "v",
+                                  "version",
+                                  "errors",
+                                  "speed"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "batch"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "on",
+                        "visitors",
+                        "changedAt",
+                        "accountUrl",
+                        "total",
+                        "sent"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [

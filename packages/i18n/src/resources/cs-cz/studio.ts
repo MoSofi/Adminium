@@ -3146,6 +3146,11 @@ export default {
       "body": "Ze kterých videoslužeb smí stránka pro zákazníky zobrazit film.",
       "cta": "Otevřít videopřehrávače"
     },
+    "errorReportsCard": {
+      "heading": "Hlášení chyb",
+      "body": "Zda tento server odesílá anonymní hlášení chyb, a všechna, která odeslal.",
+      "cta": "Otevřít hlášení chyb"
+    },
     "paymentsCard": {
       "heading": "Platby",
       "body": "Nechte zákazníky zaplatit, co dluží: platební odkazy, platební stránka, Stripe a PayPal a ruční způsoby platby.",
@@ -4910,6 +4915,45 @@ export default {
     "saveFailed": "Nepodařilo se uložit. Zkuste to znovu.",
     "frames": "Stránky pro zákazníky smějí vkládat {hosts}.",
     "switch": "Povolit videa z {name}"
+  },
+  "errorReports": {
+    "title": "Hlášení chyb",
+    "subtitle": "Co tento server sděluje firmě, která ho provozuje, když se něco pokazí.",
+    "loadFailed": "Hlášení chyb se nepodařilo načíst. Načtěte stránku znovu.",
+    "on": "Hlášení chyb jsou zapnutá",
+    "off": "Hlášení chyb jsou vypnutá",
+    "badgeOn": "Zapnuto",
+    "badgeOff": "Vypnuto",
+    "onBody": "Když se něco pokazí, tento server odešle krátké anonymní hlášení, aby bylo možné problém opravit. Nikdy neobsahuje vaše data.",
+    "offBody": "O chybách se nic neshromažďuje ani neodesílá.",
+    "visitorsOn": "Chyby v prohlížečích návštěvníků vašich veřejných stránek jsou zahrnuty.",
+    "visitorsOff": "Chyby v prohlížečích návštěvníků vašich veřejných stránek zahrnuty nejsou.",
+    "changed": "Naposledy změněno: {date}",
+    "where": "Zapnout nebo vypnout to může jen držitel účtu, a to na stránce účtu.",
+    "openAccount": "Otevřít stránku účtu",
+    "has": {
+      "heading": "Co je v hlášení",
+      "kind": "Druh chyby, například „TypeError“, a jak často nastala",
+      "place": "Kde ve vlastním kódu Adminia nastala",
+      "route": "Která obrazovka nebo část serveru, bez adresy",
+      "version": "Verze Adminia a verze aplikace, pokud je ve veřejném katalogu",
+      "browser": "Který prohlížeč, například „Safari 26“",
+      "speed": "Jak dlouho trvaly požadavky, sečteno po hodinách"
+    },
+    "never": {
+      "heading": "Co v něm nikdy není",
+      "message": "Text chybové zprávy",
+      "people": "Jména, e-mailové adresy, internetové adresy ani nic jiného o osobě",
+      "data": "Co je uloženo nebo napsáno, a názvy vašich tabulek a sloupců",
+      "addresses": "Adresy stránek, hesla, klíče a cookies",
+      "sender": "Ze kterého serveru nebo od kterého zákazníka pochází"
+    },
+    "sent": {
+      "heading": "Vše, co bylo odesláno",
+      "none": "Zatím nebylo nic odesláno.",
+      "body": "Otevřete řádek a přečtěte si přesně, co tento server opustilo. Zobrazeno je nejnovějších {shown} z {total}; uchovávají se 90 dní.",
+      "row": "Chyby: {errors} · Řádky o rychlosti: {speed}"
+    }
   },
   "payments": {
     "service": {

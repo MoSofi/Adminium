@@ -40,6 +40,9 @@ const check = process.argv.includes('--check');
  * how the API is actually namespaced — not by a hoped-for grouping.
  */
 const DESCRIPTIONS = {
+  'error-reports':
+    'An error the dashboard had in your browser, given to its own server: only on an instance somebody operates for ' +
+    'its owner (Settings → Error reports)',
   'calendar-feed':
     'A person’s private calendar link on a booking table: whether you may renew it, the link itself for its own ' +
     'person only, and a new link that ends the old one. Each route asks your reach on that person’s row',

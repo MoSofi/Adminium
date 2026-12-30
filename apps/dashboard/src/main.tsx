@@ -15,6 +15,7 @@ import { createRoot } from 'react-dom/client';
 import { BRIDGE_PARAM } from './studio/connect/bridgeTicket.js';
 import { LiveI18nProvider } from './i18n/LiveI18nProvider.js';
 import { initDashboardI18n } from './i18n/setup.js';
+import { bootstrapQuery } from './app/bootstrap.js';
 import { createQueryClient } from './app/query.js';
 import { createAppRouter } from './app/router.js';
 import { setRefusalLoader } from './app/refusals.js';
@@ -53,7 +54,21 @@ async function start(): Promise<void> {
   const container = document.getElementById('root');
   if (container === null) throw new Error('missing #root container');
 
-  createRoot(container).render(
+  // An error of this page, on a server somebody operates: `app/browserErrors.ts`, downloaded with the first one.
+  const note = (error: unknown): void => {
+    if (queryClient.getQueryData(bootstrapQuery().queryKey)?.operated === undefined) return;
+    void import('./app/browserErrors.js').then((told) => told.tellError(error, router.state.matches.at(-1)?.fullPath)).catch(() => undefined);
+  };
+  window.addEventListener('error', (event) => note(event.error));
+  window.addEventListener('unhandledrejection', (event) => note(event.reason));
+
+  createRoot(container, {
+    // One an error screen took the place of; React's own words for it stay in the console.
+    onCaughtError: (error, info) => {
+      console.error(error, info.componentStack);
+      note(error);
+    },
+  }).render(
     <StrictMode>
       {/* The live instance: an override rebuild replaces the one boot made. */}
       <LiveI18nProvider>

@@ -34,6 +34,7 @@ import type { SqliteSourcePolicy } from '../connections/sqlite-guard.js';
 import { importZip as defaultImportZip, type ImportZip } from '../export/import-service.js';
 import { exportZip as defaultExportZip, type ExportZip } from '../export/zip-service.js';
 import { runGeneration } from '../generate/run.js';
+import { watchCrashes } from '../error-reports/install.js';
 import { watchHeap } from '../heap-watch.js';
 import { createApplyService, type ApplyService } from '../llm/apply-service.js';
 import { createPromptService, type PromptService } from '../llm/prompt-service.js';
@@ -442,6 +443,8 @@ export const startServer: StartServer = async (runtime, opts = {}) => {
   installSignalShutdown(app);
   // A heap near Node's limit is said in the log before it runs out (`heap-watch.ts`).
   watchHeap(app.log);
+  // A crash's report is written as the process ends, where error reports are on (`error-reports/install.ts`).
+  watchCrashes(app.errorReports ?? null);
   return {
     url: displayUrl(env.HOST, env.PORT),
     bridgePairingCode,

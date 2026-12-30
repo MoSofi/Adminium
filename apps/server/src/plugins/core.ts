@@ -489,6 +489,10 @@ export const RATE_BUCKETS = {
   // screen change each, and one measure per page left. 120 a minute leaves room for an office clicking through an
   // app; the signed "yes" is the real gate.
   'x-measure': { max: 120, timeWindowMs: 60_000, keyBy: 'ip' },
+  // An error the dashboard had in somebody's browser (`POST /error-reports/browser`), by that person; and one a customer
+  // page had (`POST /x/errors`), by network address. A page gives five at most.
+  'browser-errors': { max: 20, timeWindowMs: 60_000, keyBy: 'principal' },
+  'page-errors': { max: 30, timeWindowMs: 60_000, keyBy: 'ip' },
   // The Object page (`/m/o/`): a found person's link, by network address. Its own budget, so a campaign's burst of
   // unsubscribes never spends it; the signed link is the gate, and a press twice changes nothing.
   'object-page': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },

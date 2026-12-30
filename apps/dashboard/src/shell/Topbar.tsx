@@ -85,6 +85,9 @@ const NotificationFeed = lazy(async () => ({
    connection-health poll) is never asked for. */
 const RuntimeChipHost = lazy(async () => ({ default: (await import('./RuntimeChipHost.js')).RuntimeChipHost }));
 
+/* Only on a server somebody operates, for its Super Admins. */
+const AskForHelpItem = lazy(() => import('./AskForHelpItem.js'));
+
 /** The spinner the bell shows while its feed, or the feed's module, loads. */
 function NotificationFeedLoading() {
   return (
@@ -472,6 +475,12 @@ export function Topbar({
                 and not gated: a viewer sees Profile/Preferences/theme, then
                 these two, then Sign out. */}
             <DropdownMenuSeparator />
+            {/* A Super Admin of a server somebody operates asks them, on their own site. */}
+            {bootstrap.operated?.helpUrl == null ? null : (
+              <Suspense fallback={null}>
+                <AskForHelpItem url={bootstrap.operated.helpUrl} />
+              </Suspense>
+            )}
             <DropdownMenuItem icon={<CircleHelp />} onSelect={onOpenHelp}>
               {t('topbar.help', 'Help centre')}
             </DropdownMenuItem>

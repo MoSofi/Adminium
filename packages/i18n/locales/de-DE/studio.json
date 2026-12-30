@@ -3136,6 +3136,11 @@
       "body": "Von welchen Videodiensten eine Kundenseite einen Film zeigen darf.",
       "cta": "Videoplayer öffnen"
     },
+    "errorReportsCard": {
+      "heading": "Fehlerberichte",
+      "body": "Ob dieser Server anonyme Fehlerberichte sendet, und jeder, den er gesendet hat.",
+      "cta": "Fehlerberichte öffnen"
+    },
     "paymentsCard": {
       "heading": "Zahlungen",
       "body": "Lassen Sie Kunden bezahlen, was sie schulden: Zahlungslinks, eine Zahlungsseite, Stripe und PayPal und Zahlungswege von Hand.",
@@ -4900,6 +4905,45 @@
     "saveFailed": "Das konnte nicht gespeichert werden. Versuchen Sie es erneut.",
     "frames": "Kundenseiten dürfen {hosts} einbetten.",
     "switch": "Videos von {name} erlauben"
+  },
+  "errorReports": {
+    "title": "Fehlerberichte",
+    "subtitle": "Was dieser Server der Firma, die ihn betreibt, mitteilt, wenn etwas schiefgeht.",
+    "loadFailed": "Die Fehlerberichte konnten nicht gelesen werden. Lade die Seite neu.",
+    "on": "Fehlerberichte sind an",
+    "off": "Fehlerberichte sind aus",
+    "badgeOn": "An",
+    "badgeOff": "Aus",
+    "onBody": "Wenn etwas schiefgeht, sendet dieser Server einen kurzen, anonymen Bericht, damit das Problem behoben werden kann. Er enthält nie deine Daten.",
+    "offBody": "Über Fehler wird nichts gesammelt und nichts gesendet.",
+    "visitorsOn": "Fehler in den Browsern der Besucher deiner öffentlichen Seiten sind dabei.",
+    "visitorsOff": "Fehler in den Browsern der Besucher deiner öffentlichen Seiten sind nicht dabei.",
+    "changed": "Zuletzt geändert: {date}",
+    "where": "Nur wem das Konto gehört, kann das ein- oder ausschalten, und zwar auf der Kontoseite.",
+    "openAccount": "Kontoseite öffnen",
+    "has": {
+      "heading": "Was in einem Bericht steht",
+      "kind": "Die Art des Fehlers, zum Beispiel „TypeError“, und wie oft er auftrat",
+      "place": "Wo im Code von Adminium er auftrat",
+      "route": "Welcher Bildschirm oder Teil des Servers, ohne die Adresse",
+      "version": "Die Version von Adminium, und die der App, wenn sie im öffentlichen Katalog steht",
+      "browser": "Welcher Browser, zum Beispiel „Safari 26“",
+      "speed": "Wie lange Anfragen dauerten, je Stunde zusammengefasst"
+    },
+    "never": {
+      "heading": "Was nie darin steht",
+      "message": "Der Text der Fehlermeldung",
+      "people": "Namen, E-Mail-Adressen, Internetadressen oder sonst etwas über eine Person",
+      "data": "Was gespeichert oder eingegeben wurde, und die Namen deiner Tabellen und Spalten",
+      "addresses": "Seitenadressen, Passwörter, Schlüssel und Cookies",
+      "sender": "Von welchem Server oder Kunden er kommt"
+    },
+    "sent": {
+      "heading": "Alles, was gesendet wurde",
+      "none": "Es wurde noch nichts gesendet.",
+      "body": "Öffne eine Zeile, um genau zu lesen, was diesen Server verlassen hat. Gezeigt werden die neuesten {shown} von {total}; sie bleiben 90 Tage gespeichert.",
+      "row": "Fehler: {errors} · Zeilen zur Geschwindigkeit: {speed}"
+    }
   },
   "payments": {
     "service": {

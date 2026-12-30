@@ -208,6 +208,7 @@ export default {
     "dataConnections": "Connexions de données",
     "workspaceSettings": "Paramètres du serveur",
     "help": "Centre d’aide",
+    "askForHelp": "Demander de l’aide",
     "changelog": "Nouveautés",
     "signOut": "Se déconnecter",
     "toggleSidebar": "Afficher/masquer la barre latérale",

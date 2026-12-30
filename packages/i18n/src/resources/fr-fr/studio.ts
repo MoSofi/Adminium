@@ -3146,6 +3146,11 @@ export default {
       "body": "Les services vidéo depuis lesquels une page client peut afficher un film.",
       "cta": "Ouvrir les lecteurs vidéo"
     },
+    "errorReportsCard": {
+      "heading": "Rapports d’erreurs",
+      "body": "Si ce serveur envoie des rapports d’erreurs anonymes, et tous ceux qu’il a envoyés.",
+      "cta": "Ouvrir les rapports d’erreurs"
+    },
     "paymentsCard": {
       "heading": "Paiements",
       "body": "Laissez vos clients régler ce qu’ils doivent : liens de paiement, page de paiement, Stripe et PayPal, et moyens de paiement manuels.",
@@ -4910,6 +4915,45 @@ export default {
     "saveFailed": "Impossible d’enregistrer. Réessayez.",
     "frames": "Les pages client peuvent intégrer {hosts}.",
     "switch": "Autoriser les vidéos {name}"
+  },
+  "errorReports": {
+    "title": "Rapports d’erreurs",
+    "subtitle": "Ce que ce serveur signale à l’entreprise qui l’exploite quand quelque chose ne fonctionne plus.",
+    "loadFailed": "Les rapports d’erreurs n’ont pas pu être lus. Rechargez la page.",
+    "on": "Les rapports d’erreurs sont activés",
+    "off": "Les rapports d’erreurs sont désactivés",
+    "badgeOn": "Activé",
+    "badgeOff": "Désactivé",
+    "onBody": "Quand quelque chose ne fonctionne plus, ce serveur envoie un court rapport anonyme pour que le problème puisse être corrigé. Il ne contient jamais vos données.",
+    "offBody": "Rien n’est collecté ni envoyé au sujet des erreurs.",
+    "visitorsOn": "Les erreurs dans les navigateurs des visiteurs de vos pages publiques sont incluses.",
+    "visitorsOff": "Les erreurs dans les navigateurs des visiteurs de vos pages publiques ne sont pas incluses.",
+    "changed": "Dernière modification : {date}",
+    "where": "Seul le titulaire du compte peut activer ou désactiver ceci, sur la page du compte.",
+    "openAccount": "Ouvrir la page du compte",
+    "has": {
+      "heading": "Ce que contient un rapport",
+      "kind": "Le type d’erreur, par exemple « TypeError », et le nombre de fois où elle s’est produite",
+      "place": "L’endroit du code d’Adminium où elle s’est produite",
+      "route": "L’écran ou la partie du serveur concernés, sans l’adresse",
+      "version": "La version d’Adminium, et celle de l’app si elle figure dans le catalogue public",
+      "browser": "Le navigateur, par exemple « Safari 26 »",
+      "speed": "La durée des requêtes, additionnée par heure"
+    },
+    "never": {
+      "heading": "Ce qu’il ne contient jamais",
+      "message": "Le message de l’erreur",
+      "people": "Des noms, des adresses e-mail, des adresses internet ou quoi que ce soit sur une personne",
+      "data": "Ce qui est enregistré ou saisi, et les noms de vos tables et colonnes",
+      "addresses": "Des adresses de pages, des mots de passe, des clés et des cookies",
+      "sender": "Le serveur ou le client d’où il provient"
+    },
+    "sent": {
+      "heading": "Tout ce qui a été envoyé",
+      "none": "Rien n’a encore été envoyé.",
+      "body": "Ouvrez une ligne pour lire exactement ce qui a quitté ce serveur. Les {shown} plus récents sur {total} sont affichés ; ils sont conservés 90 jours.",
+      "row": "Erreurs : {errors} · Lignes de vitesse : {speed}"
+    }
   },
   "payments": {
     "service": {

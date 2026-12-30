@@ -208,6 +208,7 @@ export default {
     "dataConnections": "数据连接",
     "workspaceSettings": "服务器设置",
     "help": "帮助中心",
+    "askForHelp": "寻求帮助",
     "changelog": "新功能",
     "signOut": "退出登录",
     "toggleSidebar": "切换侧边栏",

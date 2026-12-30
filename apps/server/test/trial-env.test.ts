@@ -439,7 +439,7 @@ describe('the operator-decided list', () => {
     // the Designer's preview address, the operator's check of uploads (the switch and its daily cap), the
     // operator's own admin page that frames a held package's preview, the template a new instance starts from, and
     // Adminium Studio's address and key, the host's own add-ons, and the video service's address, key and webhook secret,
-    // a public demo's five, and the hand-over of a trial started ahead.
-    expect(fromSchema.length).toBe(58);
+    // a public demo's five, the hand-over of a trial started ahead, and the operator's pages for help and for the account.
+    expect(fromSchema.length).toBe(60);
   });
 });

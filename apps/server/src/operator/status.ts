@@ -13,6 +13,7 @@ import { filesRepo, type MetaDb } from '@adminium/meta';
 
 import { SUPER_ADMIN_SLUG } from '../rbac/resolver.js';
 import { operatorAiTokensUsed, relayMailSent, type RelayMailCount } from './counters.js';
+import type { ErrorReportsSwitch } from '../error-reports/reports.js';
 import type { PublicPagesHold } from './holds.js';
 
 /** How many of the Super Admins' sign-ins are reported. */
@@ -39,6 +40,8 @@ export interface OperatorStatus {
   /** Tokens spent on the operator's AI connection; null where this instance does not count them. */
   operatorAiTokens: number | null;
   publicPages: PublicPagesHold;
+  /** Whether error reports are on (`error-reports/reports.ts`); null where this server can send none. */
+  errorReports: ErrorReportsSwitch | null;
 }
 
 export interface OperatorStatusDeps {
@@ -46,6 +49,7 @@ export interface OperatorStatusDeps {
   dataDir: string;
   projectRoot: string | null;
   publicPages: () => PublicPagesHold;
+  errorReports?: (() => ErrorReportsSwitch | null) | undefined;
   now?: () => number;
 }
 
@@ -109,5 +113,6 @@ export async function operatorStatus(deps: OperatorStatusDeps): Promise<Operator
     lastSignInAt: last?.at === null || last?.at === undefined ? null : Number(last.at),
     operatorAiTokens,
     publicPages: deps.publicPages(),
+    errorReports: deps.errorReports?.() ?? null,
   };
 }

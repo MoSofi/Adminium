@@ -445,6 +445,11 @@ export interface BootstrapData {
   /** While the server's operator has hidden every public page: their reason. Studio says so (`studio/OperatorHiddenStrip.tsx`). */
   publicPagesHidden?: { reason: string | null };
   /**
+   * Only on a server somebody operates for its owner: this browser's own errors are given to it (`app/browserErrors.ts`),
+   * and Settings has Error reports. `helpUrl`, for a Super Admin alone: where they ask the operator for help.
+   */
+  operated?: { helpUrl: string | null };
+  /**
    * The user's own database (an operator project's `yours`): where it is and how it is doing, for the trial strip
    * (`trial/TrialStrips.tsx`). `editUrl` is where it is changed (adminium.app's account page), or null.
    */

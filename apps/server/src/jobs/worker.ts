@@ -76,6 +76,8 @@ export interface JobWorkerOptions {
    * `trial/ended-jobs.ts`).
    */
   held?: ((kind: string) => string | null) | undefined;
+  /** Told of a job that failed for the last time (`error-reports/reports.ts`); it must not throw. */
+  onFailed?: ((kind: string, error: unknown) => void) | undefined;
 }
 
 interface RunningJob {
@@ -105,6 +107,7 @@ export class JobWorker {
   private readonly now: () => number;
   private readonly logger: WorkerLogger;
   private readonly held: (kind: string) => string | null;
+  private readonly onFailed: ((kind: string, error: unknown) => void) | undefined;
   readonly workerId: string;
 
   // A visitor's own in a public demo, whose copies may hold jobs of one id.
@@ -128,6 +131,7 @@ export class JobWorker {
     this.now = opts.now ?? Date.now;
     this.logger = opts.logger ?? noopLogger;
     this.held = opts.held ?? (() => null);
+    this.onFailed = opts.onFailed;
     this.workerId = jobWorkerName(opts.workerId ?? `${hostname()}:${process.pid}`);
   }
 
@@ -387,6 +391,7 @@ export class JobWorker {
       at,
     );
     const logData = { jobId: job.id, kind: job.kind, attempt: job.attempts, err: message };
+    if (dead) this.onFailed?.(job.kind, err);
     if (dead) this.logger.error(logData, 'job dead-lettered');
     else this.logger.warn(logData, 'job failed — will retry');
   }

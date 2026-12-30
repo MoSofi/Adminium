@@ -11,6 +11,7 @@
  *   GET  /api/v1/operator/packages        packages held for the operator's check, and the verdicts (`operator/packages.ts`)
  *   POST /api/v1/operator/packages/<id>/verdict  pass or refuse one, bound to its sha512
  *   POST /api/v1/operator/packages/<id>/preview  a one-use ticket to see a held skin as a visitor would
+ *   POST /api/v1/operator/error-reports  turn the anonymous error reports on or off (`error-reports/reports.ts`)
  *
  * ── A LISTENER OF ITS OWN ──────────────────────────────────────────────────
  * `ADMINIUM_OPERATOR_LISTEN=<address>:<port>`, an address on the operator's
@@ -54,6 +55,7 @@ import type { PublicContent } from './public-content.js';
 import type { HandOver } from './hand-over.js';
 import type { ReinstallResult } from './reinstall.js';
 import type { OperatorPackages } from './packages.js';
+import type { ErrorReports } from '../error-reports/reports.js';
 
 export const OPERATOR_PREFIX = '/api/v1/operator';
 
@@ -79,11 +81,17 @@ export interface OperatorEndpointDeps {
   handOver?: HandOver | null | undefined;
   /** Packages held for the operator's check; absent or null, the routes answer 404. */
   packages?: OperatorPackages | null | undefined;
+  /** The error reports' switch; absent or null (no events address), the route answers 404. */
+  errorReports?: Pick<ErrorReports, 'state' | 'set'> | null | undefined;
   logger: FastifyBaseLogger;
   now?: () => number;
 }
 
 const holdView = z.object({ hidden: z.boolean(), reason: z.string().nullable(), changedAt: z.number().nullable() });
+
+const errorReportsView = z.object({ on: z.boolean(), visitors: z.boolean(), changedAt: z.number().nullable() });
+/** `visitors`: whether the browsers of the customer's own visitors report too; it means nothing while `on` is false. */
+const errorReportsBody = z.object({ on: z.boolean(), visitors: z.boolean().default(false) }).strict();
 
 const statusReply = z.object({
   data: z.object({
@@ -94,6 +102,7 @@ const statusReply = z.object({
     lastSignInAt: z.number().nullable(),
     operatorAiTokens: z.number().nullable(),
     publicPages: holdView,
+    errorReports: errorReportsView.nullable(),
   }),
 });
 
@@ -370,6 +379,26 @@ export async function buildOperatorEndpoint(deps: OperatorEndpointDeps): Promise
           ip: request.ip,
           requestId: request.id,
         });
+        return { data: after };
+      });
+
+      operator.post('/error-reports', { schema: { body: errorReportsBody, response: { 200: z.object({ data: errorReportsView }) } } }, async (request) => {
+        const reports = deps.errorReports;
+        if (reports == null) throw new AppError(404, 'NOT_FOUND', 'This server sends no error reports (ADMINIUM_OPERATOR_EVENTS_URL is not set).');
+        const before = reports.state();
+        const after = await reports.set({ on: request.body.on, visitors: request.body.visitors }, now());
+        // Said again unchanged (the operator repeats it after every wake): not a second row in the audit log.
+        if (before.on !== after.on || before.visitors !== after.visitors) {
+          await auditRepo(deps.meta).append({
+            actorKind: 'system',
+            actorLabel: OPERATOR_ACTOR_LABEL,
+            category: 'system',
+            action: after.on ? 'operator.error_reports.on' : 'operator.error_reports.off',
+            changes: { before: { on: before.on, visitors: before.visitors }, after: { on: after.on, visitors: after.visitors } },
+            ip: request.ip,
+            requestId: request.id,
+          });
+        }
         return { data: after };
       });
 

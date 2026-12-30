@@ -19,6 +19,8 @@
  *   source.status-changed   the user's own database (`yours`) became ready, or could not be reached (a class)
  *   package.uploaded        a package to check before it is served: its key, version, sha512 and files
  *                           (`add-ons/package-review.ts`), uploaded or found installed with no verdict
+ *   errors.reported         what went wrong in these ten minutes, by a fixed list of fields that names nobody
+ *                           and nothing of the instance's (`error-reports/format.ts`); only while it is switched on
  *
  * Only to `ADMINIUM_OPERATOR_EVENTS_URL`, only with `ADMINIUM_OPERATOR_TOKEN`
  * (the boot refuses the one without the other), on any server that has both:
@@ -70,6 +72,8 @@ import { z } from 'zod';
 
 import type { HostedSurface } from '../cli/surfaces-root.js';
 import type { EmailCapReached } from '../email/trial-relay.js';
+import { errorBatchSchema, type ErrorBatch } from '../error-reports/format.js';
+import type { ErrorReports } from '../error-reports/reports.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { checkHost, type HostLookup } from '../net/address-guard.js';
 import { pinnedFetch } from '../net/pinned-fetch.js';
@@ -123,7 +127,8 @@ export type OperatorEventType =
   | 'assist.finished'
   | 'ai.own-key-added'
   | 'source.status-changed'
-  | 'package.uploaded';
+  | 'package.uploaded'
+  | 'errors.reported';
 
 /** Why a Designer turn ended without its work checked: a coarse code, never the model's or the provider's words. */
 export const DESIGNER_STOP_REASONS = ['person', 'used-up', 'scope', 'rate-limit', 'model-error', 'internal'] as const;
@@ -211,6 +216,8 @@ export const operatorEventPayloadSchema = z.discriminatedUnion('type', [
   }),
   /** The package is read when the event is sent: its row says which bytes. */
   z.object({ type: z.literal('package.uploaded'), at: z.number(), reviewId: z.string().max(40) }),
+  /** Whole in the queue, and checked against the strict schema again as it is sent: a field nobody decided on fails the send. */
+  z.object({ type: z.literal('errors.reported'), at: z.number(), batch: errorBatchSchema }),
 ]);
 
 /** A `designer.turn.finished` audit detail read back as a turn's end; null when it is not one. */
@@ -281,6 +288,8 @@ export interface OperatorEventsOptions {
   meta: MetaDb;
   /** The packages the operator checks; absent or null, a `package.uploaded` event says only that it is gone. */
   packages?: ReviewedPackagesSource | null | undefined;
+  /** The error reports' switch, asked again as a batch is sent; absent or null, no batch is sent. */
+  errorReports?: Pick<ErrorReports, 'state' | 'wasSent'> | null | undefined;
   /** `ADMINIUM_OPERATOR_EVENTS_URL`; null: nothing is queued, and a queued event is let go unsent. */
   url: string | null;
   /** `ADMINIUM_OPERATOR_TOKEN`, the signing key. */
@@ -368,6 +377,8 @@ async function eventData(opts: OperatorEventsOptions, payload: OperatorEventPayl
       return { state: payload.state, reason: payload.reason };
     case 'package.uploaded':
       return (await opts.packages?.contentOf(payload.reviewId)) ?? { review: { id: payload.reviewId }, removed: true };
+    case 'errors.reported':
+      return { ...payload.batch };
   }
 }
 
@@ -439,9 +450,15 @@ export function registerOperatorEventsHandler(registry: JobRegistry, opts: Opera
         ctx.log('an operator event was let go unsent: this server has no events address');
         return { sent: false };
       }
+      // Switched off since it was queued: not sent, whatever it holds.
+      if (payload.type === 'errors.reported' && opts.errorReports?.state().on !== true) {
+        ctx.log('an error report was let go unsent: error reports are off');
+        return { sent: false };
+      }
       const now = opts.now ?? Date.now;
       const body = JSON.stringify({ v: OPERATOR_EVENT_VERSION, id: ctx.jobId, type: payload.type, at: payload.at, data: await eventData(opts, payload) });
       await sendSigned({ url: opts.url, token: opts.token, body, id: ctx.jobId, type: payload.type, now, lookup: opts.lookup, timeoutMs: opts.sendTimeoutMs ?? SEND_TIMEOUT_MS, signal: ctx.signal });
+      if (payload.type === 'errors.reported') await opts.errorReports?.wasSent(payload.batch);
       return { sent: true };
     },
     { internal: true, hidden: true },
@@ -478,6 +495,8 @@ export interface OperatorEvents {
   sourceStatusChanged(state: { state: 'connecting' | 'ready' | 'down'; reason: string | null }): void;
   /** A package waits for the operator's check (its review row). */
   packageUploaded(reviewId: string): void;
+  /** What went wrong in these ten minutes; settles once it is queued. */
+  errorsReported(batch: ErrorBatch): Promise<void>;
   /** Read what was told already, look at the public pages, and keep looking. */
   start(): Promise<void>;
   stop(): Promise<void>;
@@ -721,6 +740,8 @@ export function createOperatorEvents(opts: OperatorEventsOptions): OperatorEvent
       if (stopped) return;
       queue(async () => enqueue({ type: 'package.uploaded', at: now(), reviewId }));
     },
+    // Asked for once more as the server closes, after `stop`: what was gathered since the last batch waits in the queue.
+    errorsReported: async (batch) => enqueue({ type: 'errors.reported', at: now(), batch }),
     async start() {
       if (stopped) return;
       await ready();

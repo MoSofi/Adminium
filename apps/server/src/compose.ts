@@ -719,6 +719,7 @@ import { storageRoutes } from './routes/storage/index.js';
 import { instanceLanguages } from './i18n/instance-languages.js';
 import { offeredLanguages } from './i18n/public-words.js';
 import { i18nRoutes } from './routes/i18n/index.js';
+import { errorReportRoutes, pageErrorRoutes } from './routes/error-reports/index.js';
 import { settingsRoutes } from './routes/settings/index.js';
 import { localDatabasesRoutes } from './routes/settings/local-databases.js';
 import { usersRoutes } from './routes/users/index.js';
@@ -4391,6 +4392,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // CLI wrappers that build their own Env.
         settingsRoutes({ meta, emailKey: emailSecretKey(env.ADMINIUM_SECRET), policy: app.trialPolicy }),
       );
+      // Errors of this server's browsers, and what was sent to its operator (`error-reports/reports.ts`).
+      await api.register(errorReportRoutes({ accountUrl: env.ADMINIUM_OPERATOR_ACCOUNT_URL ?? null }));
       // "Allow databases on this server": a Super Admin's switch the operator can lock off. Read
       // now, so the guard counts it from the first request; a store not migrated yet holds nothing on.
       const localDatabases = createLocalDatabases({
@@ -6192,6 +6195,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   await app.register(statusDoorRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers, caps: statusCaps, nudge: () => jobs.nudge(), pictures: statusPictures, startPay: statusStartPay, reach: mailDoorFacts }));
   // A shared tablet people use with a PIN (`/x/pin`).
   await app.register(pinDoorRoutes({ meta, door: pinDoor, reach: mailDoorFacts }));
+  // An error a customer page had in its visitor's browser (`/x/errors`), while the operator's switch allows it.
+  await app.register(pageErrorRoutes());
   // The visitor banner's "Yes" and "Cookie choice" (`/x/consent/visit`).
   await app.register(
     xConsentRoutes({
@@ -7565,7 +7570,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           meta,
           token: operatorToken,
           holds: app.operatorHolds,
-          status: () => operatorStatus({ meta, dataDir: env.ADMINIUM_DATA_DIR, projectRoot, publicPages: () => app.operatorHolds.publicPages() }),
+          status: () => operatorStatus({ meta, dataDir: env.ADMINIUM_DATA_DIR, projectRoot, publicPages: () => app.operatorHolds.publicPages(), errorReports: () => app.errorReports?.state() ?? null }),
           publicContent: () => buildPublicContent({ surfaces: () => app.surfaces, forms: formsCatalog, pages: landingPublic, packages: publicPackages, siteHosts }),
           reinstall: () => operatorReinstaller.reinstall(),
           handOver: createHandOver({ env, meta, hosts: app.operatorHosts, preview: app.livePreview }),
@@ -7579,6 +7584,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                 previewOrigin: () => app.livePreview?.origin ?? null,
               })
             : null,
+          errorReports: app.errorReports ?? null,
           logger: app.log.child({ listener: 'operator' }),
         });
   app.decorate('operatorEndpoint', operatorEndpoint === null || operatorListen === undefined ? null : operatorListener(operatorEndpoint, operatorListen));
@@ -7602,6 +7608,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     landingPagesTable: async (connectionId: string, tableId: string) => landingPagesTable(addOnInstalls.current(), connectionId, tableId),
     // A package to check: its review and its files, read when the event is sent.
     packages: reviewedPackages,
+    // The switch of the error reports, asked again as a batch is sent.
+    errorReports: app.errorReports ?? null,
     log: app.log,
   };
   registerOperatorEventsHandler(jobs.registry, operatorEventsOptions);
@@ -7609,6 +7617,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   app.decorate('operatorEvents', operatorEvents);
   if (operatorEvents !== null) {
     publicSidesChanged = () => operatorEvents.publicMayHaveChanged();
+    app.errorReports?.sendWith((batch) => operatorEvents.errorsReported(batch));
     const stopCaps = onEmailCapReached((event) => operatorEvents.emailCapReached(event));
     const stopReadings = sizeCap?.listen((event) => operatorEvents.storageReading(event)) ?? null;
     // A schema-assistant run's end; the run on the user's own database (`yours`) is the one started from their notes.

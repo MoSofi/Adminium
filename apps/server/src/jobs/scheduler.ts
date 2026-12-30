@@ -48,6 +48,8 @@ export interface JobSchedulerOptions {
   held?: ((name: string) => boolean) | undefined;
   /** Runs a tick once for each visitor of a public demo, as them, without its jitter (`demo/background.ts`). */
   each?: ((tick: () => Promise<unknown>) => Promise<void>) | undefined;
+  /** Told of a tick that threw (`error-reports/reports.ts`); it must not throw. */
+  onFailed?: ((name: string, error: unknown) => void) | undefined;
 }
 
 interface ScheduleEntry {
@@ -74,6 +76,7 @@ export class JobScheduler {
   private readonly random: () => number;
   private readonly held: (name: string) => boolean;
   private readonly each: JobSchedulerOptions['each'];
+  private readonly onFailed: JobSchedulerOptions['onFailed'];
   private readonly schedules = new Map<string, ScheduleEntry>();
   private started = false;
 
@@ -85,6 +88,7 @@ export class JobScheduler {
     this.random = opts.random ?? Math.random;
     this.held = opts.held ?? (() => false);
     this.each = opts.each;
+    this.onFailed = opts.onFailed;
   }
 
   /**
@@ -111,6 +115,7 @@ export class JobScheduler {
         protect: true,
         catch: (err: unknown) => {
           this.logger.error({ schedule: name, err }, 'schedule tick failed');
+          this.onFailed?.(name, err);
         },
       },
       () => {
@@ -118,6 +123,7 @@ export class JobScheduler {
         const fired = this.each === undefined ? this.trigger(name) : this.each(() => this.trigger(name));
         void fired.catch((err: unknown) => {
           this.logger.error({ schedule: name, err }, 'schedule trigger failed');
+          this.onFailed?.(name, err);
         });
       },
     );

@@ -74,6 +74,7 @@ import { registerPublicPages } from './trial/public-pages.js';
 import { createSkinDrafts, skinFrameOfCookies } from './skins/drafts.js';
 import { createComingSoon } from './surfaces/coming-soon.js';
 import { createRouteAudienceRegistry } from './security/route-audience.js';
+import { installErrorReports } from './error-reports/install.js';
 import { createOperatorHolds } from './operator/holds.js';
 import { registerTrialReadOnly } from './trial/read-only.js';
 import { holdOperatorOrigin } from './security/public-origin.js';
@@ -672,6 +673,17 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   app.addHook('onClose', async () => {
     operatorHolds.close();
   });
+  // What went wrong here, told to the server's operator without a word of what was in it (`error-reports/reports.ts`):
+  // off until the operator switches it on, and not there at all on a server nobody operates.
+  app.decorate(
+    'errorReports',
+    installErrorReports(app, {
+      meta: opts.metaDb,
+      dataDir: env.ADMINIUM_DATA_DIR,
+      operated: env.ADMINIUM_OPERATOR_LISTEN !== undefined && env.ADMINIUM_OPERATOR_EVENTS_URL !== undefined,
+      integrityOf: (kind, key, version) => app.packageReviews.integrityOf(kind, key, version),
+    }),
+  );
   // Pages strangers reach: hidden from search engines and without pay pages where the policy says so,
   // and hidden altogether while the operator holds them back or once a trial has ended (`trial/public-pages.ts`).
   // Coming-soon customer addresses and their staff preview (`surfaces/coming-soon.ts`), gated in the same hook.

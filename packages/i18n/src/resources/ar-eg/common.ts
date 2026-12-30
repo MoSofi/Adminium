@@ -208,6 +208,7 @@ export default {
     "dataConnections": "اتصالات البيانات",
     "workspaceSettings": "إعدادات الخادم",
     "help": "مركز المساعدة",
+    "askForHelp": "طلب المساعدة",
     "changelog": "ما الجديد",
     "signOut": "تسجيل الخروج",
     "toggleSidebar": "إظهار/إخفاء الشريط الجانبي",

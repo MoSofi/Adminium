@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import type { HostedSurface } from '../cli/surfaces-root.js';
+import { withPageErrors } from '../error-reports/page-script.js';
 import { escapeHtml } from '../routes/x-door/head.js';
 import { applyXHeaders } from '../routes/x-door/headers.js';
 import { noteArrivalOn } from '../views/arrival.js';
@@ -62,7 +63,8 @@ export function sitePages(app: FastifyInstance) {
     }
     const path = request.url.split('?')[0] ?? '/';
     const metas = `<meta name="${SITE_META.app}" content="${escapeHtml(surface.appKey)}"><meta name="${SITE_META.base}" content="${escapeHtml(siteBaseOf(path, surface))}">`;
-    const page = html.replace(/<\/head>/i, () => `${metas}</head>`);
+    const named = html.replace(/<\/head>/i, () => `${metas}</head>`);
+    const page = app.errorReports?.state().visitors === true ? withPageErrors(named, { app: surface.appKey }) : named;
     const live = (await publishedSite(dirname(surface.root))) !== null;
     // Where the visitor came from, for the site's first counted read.
     if (live) noteArrivalOn(app, request, [siteDoor(surface.appKey)]);

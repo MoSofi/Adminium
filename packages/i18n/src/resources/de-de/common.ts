@@ -208,6 +208,7 @@ export default {
     "dataConnections": "Datenverbindungen",
     "workspaceSettings": "Server-Einstellungen",
     "help": "Hilfe-Center",
+    "askForHelp": "Hilfe anfragen",
     "changelog": "Neuerungen",
     "signOut": "Abmelden",
     "toggleSidebar": "Seitenleiste umschalten",

@@ -208,6 +208,7 @@ export default {
     "dataConnections": "Dataforbindelser",
     "workspaceSettings": "Serverindstillinger",
     "help": "Hjælpecenter",
+    "askForHelp": "Bed om hjælp",
     "changelog": "Nyheder",
     "signOut": "Log ud",
     "toggleSidebar": "Slå sidepanelet til/fra",

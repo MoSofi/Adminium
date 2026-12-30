@@ -182,6 +182,7 @@ export default {
     "dataConnections": "Data connections",
     "workspaceSettings": "Server settings",
     "help": "Help centre",
+    "askForHelp": "Ask for help",
     "changelog": "What’s new",
     "signOut": "Sign out",
     "toggleSidebar": "Toggle sidebar",

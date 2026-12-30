@@ -28,6 +28,7 @@ import {
   Banknote,
   Blocks,
   Building2,
+  Bug,
   Clapperboard,
   Archive,
   Download,
@@ -69,6 +70,7 @@ import {
 } from '@adminium/ui';
 
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
+import { ErrorReportsPage } from './ErrorReportsPage.js';
 import { MapsSettingsPage } from './MapsSettingsPage.js';
 import { MediaSettingsPage } from './MediaSettingsPage.js';
 import { LinkOriginLocked } from './LinkOriginLocked.js';
@@ -1795,6 +1797,7 @@ export interface StudioSettingsPageProps {
   texts?: undefined;
   mailboxes?: undefined;
   media?: undefined;
+  errorReports?: undefined;
 }
 
 /** The privacy page: a chunk of its own, loaded from this one's only when it is opened. */
@@ -1840,22 +1843,25 @@ function MailboxesRoute(): ReactNode {
  * `privacy` — the privacy page (its own chunk, fetched from here), or — for
  * `/studio/texts`, with `texts` — the Texts page (likewise), or — for
  * `/settings/mailboxes`, with `mailboxes` — Settings → Mailboxes (likewise), or — for
- * `/settings/media`, with `media` — Settings → Video players, which
+ * `/settings/media`, with `media` — Settings → Video players, or — for
+ * `/settings/error-reports`, with `errorReports` — Settings → Error reports, which
  * ride in the hub's chunk so that they add no lazy ref of their own to
  * everybody's first load.
  */
 export type StudioSettingsOrMapsProps =
   | StudioSettingsPageProps
-  | { maps: true; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined; media?: undefined }
-  | { doNotEmail: true; maps?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined; media?: undefined }
-  | { privacy: true; maps?: undefined; doNotEmail?: undefined; texts?: undefined; mailboxes?: undefined; media?: undefined }
-  | { texts: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; mailboxes?: undefined; media?: undefined }
-  | { mailboxes: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; media?: undefined }
-  | { media: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined };
+  | { maps: true; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined; media?: undefined; errorReports?: undefined }
+  | { doNotEmail: true; maps?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined; media?: undefined; errorReports?: undefined }
+  | { privacy: true; maps?: undefined; doNotEmail?: undefined; texts?: undefined; mailboxes?: undefined; media?: undefined; errorReports?: undefined }
+  | { texts: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; mailboxes?: undefined; media?: undefined; errorReports?: undefined }
+  | { mailboxes: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; media?: undefined; errorReports?: undefined }
+  | { media: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined; errorReports?: undefined }
+  | { errorReports: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined; media?: undefined };
 
 export function StudioSettingsPage(props: StudioSettingsOrMapsProps): ReactNode {
   if (props.mailboxes === true) return <MailboxesRoute />;
   if (props.media === true) return <MediaSettingsPage />;
+  if (props.errorReports === true) return <ErrorReportsPage />;
   if (props.texts === true) {
     return (
       <Suspense fallback={null}>
@@ -2013,6 +2019,17 @@ function StudioSettingsHub({
             body={t('studio:settingsHub.mediaCard.body', 'Which video services a customer page may show a film from.')}
             cta={t('studio:settingsHub.mediaCard.cta', 'Open video players')}
             onOpen={() => void navigate({ to: '/settings/media' })}
+          />
+        ) : null}
+
+        {/* Error reports (/settings/error-reports): only where somebody operates this server. */}
+        {bootstrap.operated !== undefined && holds('settings.manage') ? (
+          <LinkRow
+            icon={<Bug />}
+            heading={t('studio:settingsHub.errorReportsCard.heading', 'Error reports')}
+            body={t('studio:settingsHub.errorReportsCard.body', 'Whether this server sends anonymous error reports, and every one it sent.')}
+            cta={t('studio:settingsHub.errorReportsCard.cta', 'Open error reports')}
+            onOpen={() => void navigate({ to: '/settings/error-reports' })}
           />
         ) : null}
 

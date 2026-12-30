@@ -51,6 +51,12 @@ const walk = fromCruiser('acorn-walk');
  */
 const LOADED_BY_NAME = [
   {
+    site: 'apps/server/dist/error-reports/places.js',
+    arg: '`@adminium/${name}`',
+    loads: [],
+    why: 'nothing is loaded: where our own packages lie on disk, so that an error report names only files of theirs',
+  },
+  {
     site: 'packages/skin-kit/dist/browser-filter.js',
     arg: 'name',
     loads: [],

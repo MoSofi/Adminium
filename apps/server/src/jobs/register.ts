@@ -320,9 +320,10 @@ export async function registerJobsAndRealtime(
     backoffBaseMs: opts.worker?.backoffBaseMs,
     backoffMaxMs: opts.worker?.backoffMaxMs,
     held: endedHold?.job,
+    onFailed: (kind, error) => app.errorReports?.jobFailed(error, kind, registry.has(kind)),
   });
   const { demo } = opts;
-  const scheduler = new JobScheduler({ jobs, logger: app.log, held: demo?.held ?? endedHold?.schedule, each: demo?.each });
+  const scheduler = new JobScheduler({ jobs, logger: app.log, held: demo?.held ?? endedHold?.schedule, each: demo?.each, onFailed: (name, error) => app.errorReports?.scheduleFailed(error, name) });
 
   const gatewayDeps: RealtimeGatewayDeps = {
     hub,

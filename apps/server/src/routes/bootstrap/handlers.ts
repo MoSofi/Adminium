@@ -49,7 +49,7 @@ import { studioConfig } from '../../ai-studio/config.js';
 import { getPrincipal } from '../../rbac/principal.js';
 import { grantKeyOf, installsOf } from '../../installs/resolve.js';
 import { installReachOf } from '../../installs/reach.js';
-import type { PermissionSet } from '../../rbac/resolver.js';
+import { SUPER_ADMIN_SLUG, type PermissionSet } from '../../rbac/resolver.js';
 import { MAPS_OFF } from '../../geo/map-policy.js';
 import type { AuthContext } from '../../plugins/auth.js';
 import { csrfSigningKey, issueCsrfToken } from '../../security/csrf.js';
@@ -1430,6 +1430,10 @@ export async function bootstrapHandler(
       ...(project === null ? {} : { project }),
       // The server's operator has hidden every public page: Studio says so, with their reason (`operator/holds.ts`).
       ...publicPagesHiddenOf(request),
+      // Who runs this server may be asked for help, by its Super Admins alone.
+      ...(request.server.errorReports == null
+        ? {}
+        : { operated: { helpUrl: roles.some((role) => role.slug === SUPER_ADMIN_SLUG) ? (ctx.env.ADMINIUM_OPERATOR_HELP_URL ?? null) : null } }),
       ...ownDatabaseOf(ctx.env, connectionRows.find((row) => row.projectKey === YOURS_KEY)?.id ?? null),
     },
   };

@@ -58,7 +58,7 @@ function stubFetch() {
   );
 }
 
-function renderTopbar(roles: string[], systemActions?: string[], title = 'Customers') {
+function renderTopbar(roles: string[], systemActions?: string[], title = 'Customers', operated?: { helpUrl: string | null }) {
   stubFetch();
   const onOpenPayments = vi.fn();
   const onOpenStudio = vi.fn();
@@ -71,7 +71,7 @@ function renderTopbar(roles: string[], systemActions?: string[], title = 'Custom
         <TooltipProvider>
           <ShortcutsProvider>
             <Topbar
-              bootstrap={makeBootstrap({ roles, ...(systemActions === undefined ? {} : { systemActions }) })}
+              bootstrap={makeBootstrap({ roles, ...(systemActions === undefined ? {} : { systemActions }), ...(operated === undefined ? {} : { operated }) })}
               title={title}
               onOpenPalette={() => {}}
               onToggleSidebar={() => {}}
@@ -249,5 +249,24 @@ describe('avatar menu theme item', () => {
     await waitFor(() => {
       expect(document.documentElement.getAttribute('data-theme')).not.toBe(before);
     });
+  });
+});
+
+describe('"Ask for help", on a server somebody operates', () => {
+  it('leads to the operator’s own page, and is there only when the server names one', async () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    const user = userEvent.setup();
+    renderTopbar(['super-admin'], undefined, 'Customers', { helpUrl: 'https://operator.example/support?d=42' });
+    await user.click(screen.getByRole('button', { name: 'Account menu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Ask for help' }));
+    expect(opened).toHaveBeenCalledWith('https://operator.example/support?d=42', '_blank', 'noopener');
+    opened.mockRestore();
+  });
+
+  it.each([[undefined], [{ helpUrl: null }]])('is not there otherwise (%j)', async (operated) => {
+    renderTopbar(['admin'], undefined, 'Customers', operated);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Account menu' }));
+    expect(await screen.findByRole('menuitem', { name: 'Help centre' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Ask for help' })).toBeNull();
   });
 });

@@ -208,6 +208,7 @@ export default {
     "dataConnections": "Datová připojení",
     "workspaceSettings": "Nastavení serveru",
     "help": "Centrum nápovědy",
+    "askForHelp": "Požádat o pomoc",
     "changelog": "Novinky",
     "signOut": "Odhlásit se",
     "toggleSidebar": "Přepnout postranní panel",

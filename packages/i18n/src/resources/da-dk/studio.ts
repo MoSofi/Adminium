@@ -3146,6 +3146,11 @@ export default {
       "body": "Hvilke videotjenester en kundeside må vise en film fra.",
       "cta": "Åbn videoafspillere"
     },
+    "errorReportsCard": {
+      "heading": "Fejlrapporter",
+      "body": "Om denne server sender anonyme fejlrapporter, og alle dem, den har sendt.",
+      "cta": "Åbn fejlrapporter"
+    },
     "paymentsCard": {
       "heading": "Betalinger",
       "body": "Lad kunderne betale det, de skylder: betalingslinks, en betalingsside, Stripe og PayPal og manuelle betalingsmåder.",
@@ -4910,6 +4915,45 @@ export default {
     "saveFailed": "Det kunne ikke gemmes. Prøv igen.",
     "frames": "Kundesider må indlejre {hosts}.",
     "switch": "Tillad videoer fra {name}"
+  },
+  "errorReports": {
+    "title": "Fejlrapporter",
+    "subtitle": "Hvad denne server fortæller firmaet, der driver den, når noget går galt.",
+    "loadFailed": "Fejlrapporterne kunne ikke læses. Genindlæs siden.",
+    "on": "Fejlrapporter er slået til",
+    "off": "Fejlrapporter er slået fra",
+    "badgeOn": "Til",
+    "badgeOff": "Fra",
+    "onBody": "Når noget går galt, sender denne server en kort, anonym rapport, så problemet kan rettes. Den indeholder aldrig dine data.",
+    "offBody": "Der indsamles og sendes intet om fejl.",
+    "visitorsOn": "Fejl i browserne hos besøgende på dine offentlige sider er med.",
+    "visitorsOff": "Fejl i browserne hos besøgende på dine offentlige sider er ikke med.",
+    "changed": "Sidst ændret: {date}",
+    "where": "Kun kontoens indehaver kan slå dette til eller fra, på kontosiden.",
+    "openAccount": "Åbn kontosiden",
+    "has": {
+      "heading": "Hvad der er i en rapport",
+      "kind": "Fejlens type, for eksempel “TypeError”, og hvor ofte den skete",
+      "place": "Hvor i Adminiums egen kode den skete",
+      "route": "Hvilken skærm eller del af serveren, uden adressen",
+      "version": "Adminiums version, og appens, hvis den er i det offentlige katalog",
+      "browser": "Hvilken browser, for eksempel “Safari 26”",
+      "speed": "Hvor lang tid forespørgsler tog, lagt sammen for hver time"
+    },
+    "never": {
+      "heading": "Hvad der aldrig er i den",
+      "message": "Fejlens besked",
+      "people": "Navne, e-mailadresser, internetadresser eller andet om en person",
+      "data": "Hvad der er gemt eller skrevet, og navnene på dine tabeller og kolonner",
+      "addresses": "Sideadresser, adgangskoder, nøgler og cookies",
+      "sender": "Hvilken server eller kunde den kom fra"
+    },
+    "sent": {
+      "heading": "Alt, hvad der er sendt",
+      "none": "Der er ikke sendt noget endnu.",
+      "body": "Åbn en linje for at læse præcis, hvad der forlod denne server. De nyeste {shown} af {total} vises; de gemmes i 90 dage.",
+      "row": "Fejl: {errors} · Linjer om hastighed: {speed}"
+    }
   },
   "payments": {
     "service": {

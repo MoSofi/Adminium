@@ -3146,6 +3146,11 @@ export default {
       "body": "客戶頁面可以從哪些影片服務播放影片。",
       "cta": "開啟影片播放器"
     },
+    "errorReportsCard": {
+      "heading": "錯誤報告",
+      "body": "此伺服器是否傳送匿名錯誤報告，以及已傳送的每一份。",
+      "cta": "開啟錯誤報告"
+    },
     "paymentsCard": {
       "heading": "付款",
       "body": "讓客戶支付應付款項：付款連結、付款頁面、Stripe 和 PayPal，以及手動付款方式。",
@@ -4910,6 +4915,45 @@ export default {
     "saveFailed": "無法儲存。請再試一次。",
     "frames": "客戶頁面可以嵌入 {hosts}。",
     "switch": "允許 {name} 影片"
+  },
+  "errorReports": {
+    "title": "錯誤報告",
+    "subtitle": "發生問題時，此伺服器會告訴營運它的公司什麼。",
+    "loadFailed": "無法讀取錯誤報告。請重新載入頁面。",
+    "on": "錯誤報告已開啟",
+    "off": "錯誤報告已關閉",
+    "badgeOn": "開",
+    "badgeOff": "關",
+    "onBody": "發生問題時，此伺服器會傳送一份簡短的匿名報告，以便修正問題。其中絕不包含您的資料。",
+    "offBody": "不會收集或傳送任何與錯誤有關的內容。",
+    "visitorsOn": "包含公開頁面訪客瀏覽器中的錯誤。",
+    "visitorsOff": "不包含公開頁面訪客瀏覽器中的錯誤。",
+    "changed": "上次變更：{date}",
+    "where": "只有帳戶持有人可以在帳戶頁面上開啟或關閉此項。",
+    "openAccount": "開啟帳戶頁面",
+    "has": {
+      "heading": "報告中包含什麼",
+      "kind": "錯誤的類型（例如「TypeError」）以及發生的次數",
+      "place": "錯誤發生在 Adminium 自身程式碼中的位置",
+      "route": "是哪個畫面或伺服器的哪個部分，不含網址",
+      "version": "Adminium 的版本；如果應用程式在公開目錄中，還包括應用程式的版本",
+      "browser": "使用的瀏覽器，例如「Safari 26」",
+      "speed": "請求所花的時間，按小時彙總"
+    },
+    "never": {
+      "heading": "絕不包含什麼",
+      "message": "錯誤訊息的文字",
+      "people": "姓名、電子郵件地址、網際網路位址或任何與個人有關的資訊",
+      "data": "儲存或輸入的內容，以及您的資料表和欄位的名稱",
+      "addresses": "頁面網址、密碼、金鑰和 Cookie",
+      "sender": "報告來自哪個伺服器或客戶"
+    },
+    "sent": {
+      "heading": "已傳送的全部內容",
+      "none": "尚未傳送任何內容。",
+      "body": "展開一行即可查看離開此伺服器的確切內容。顯示共 {total} 份中最新的 {shown} 份；保留 90 天。",
+      "row": "錯誤：{errors} · 速度行：{speed}"
+    }
   },
   "payments": {
     "service": {

@@ -1095,6 +1095,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/geo/places/:id': noRows('One town of the shipped place list.'),
   'POST /api/v1/geo/places/match': noRows('The towns of addresses the caller sends, looked up in the shipped place list.'),
   'POST /api/v1/geo/route': noRows('The way between positions the caller sends; reads no row.'),
+  'GET /api/v1/settings/error-reports': noRows('The error reports this server sent its operator, which hold no row.'),
+  'POST /api/v1/error-reports/browser': noRows('An error in the caller’s own browser; reads no row.'),
   'GET /api/v1/settings/maps': noRows('Server settings.'),
   'PUT /api/v1/settings/maps': noRows('Server settings.'),
   'GET /api/v1/settings/media': noRows('Server settings.'),

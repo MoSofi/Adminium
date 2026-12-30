@@ -204,6 +204,26 @@ export const TRIAL_SOURCE_POOL_MAX = 3;
 /** A trial's meta store pool, unless the operator sets another size. */
 export const TRIAL_META_POOL_MAX = 3;
 
+/** One page of the operator's site, opened by a person from the dashboard: https only. */
+function operatorPageVar() {
+  return z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .max(2000)
+      .optional()
+      .transform((value, ctx) => {
+        if (value === undefined) return undefined;
+        const url = parseOperatorUrl(value, { plainHttp: 'loopback' });
+        if (url === null) {
+          ctx.addIssue({ code: 'custom', message: 'must be one https:// address with no name, password or fragment, e.g. https://example.com/support' });
+          return z.NEVER;
+        }
+        return url;
+      }),
+  );
+}
+
 /** A whole number of megabytes, with its default when unset. */
 function megabytesVar(fallback: number) {
   return z.preprocess(
@@ -422,6 +442,8 @@ export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_OPERATOR_TOKEN',
   'ADMINIUM_OPERATOR_LISTEN',
   'ADMINIUM_OPERATOR_EVENTS_URL',
+  'ADMINIUM_OPERATOR_HELP_URL',
+  'ADMINIUM_OPERATOR_ACCOUNT_URL',
   'ADMINIUM_PACKAGE_REVIEW',
   'ADMINIUM_PACKAGE_UPLOADS_PER_DAY',
   'ADMINIUM_AI_OPERATOR_ONLY',
@@ -1700,6 +1722,9 @@ export const envSchema = z.object({
         return url;
       }),
   ),
+  /* Where a Super Admin of this server asks its operator for help (the dashboard's "Get help"), and where its owner changes what the operator receives. */
+  ADMINIUM_OPERATOR_HELP_URL: operatorPageVar(),
+  ADMINIUM_OPERATOR_ACCOUNT_URL: operatorPageVar(),
   /*
    * Packages uploaded by hand, checked by the server's operator before anybody
    * but the install's admins is served them (`add-ons/package-review.ts`).
@@ -2267,6 +2292,8 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_OPERATOR_ORIGIN: 'the operator\'s own admin page, e.g. https://operator.example.com: it may frame a held package\'s preview, and nothing else (needs ADMINIUM_PREVIEW_ORIGIN)',
   ADMINIUM_OPERATOR_TOKEN: 'the operator endpoint\'s bearer token and the key instance events are signed with, 32 random bytes or more, e.g. `openssl rand -hex 32` (needs ADMINIUM_OPERATOR_LISTEN or ADMINIUM_OPERATOR_EVENTS_URL)',
   ADMINIUM_OPERATOR_LISTEN: 'address:port of the operator listener on the operator network, e.g. 10.0.0.2:4601 (needs ADMINIUM_OPERATOR_TOKEN)',
+  ADMINIUM_OPERATOR_HELP_URL: 'the https:// address where a Super Admin asks the operator for help, e.g. https://example.com/support?server=42 (unset: no such entry in the dashboard)',
+  ADMINIUM_OPERATOR_ACCOUNT_URL: 'the https:// address of this server\'s page on the operator\'s site, e.g. https://example.com/account (unset: no link to it)',
   ADMINIUM_OPERATOR_EVENTS_URL: 'where signed instance events go: https://…, or http:// to a private address (needs ADMINIUM_OPERATOR_TOKEN)',
   ADMINIUM_PACKAGE_REVIEW: 'off (default) or operator: a package uploaded by hand is held until the operator passes its bytes on the operator endpoint (needs ADMINIUM_OPERATOR_LISTEN)',
   ADMINIUM_PACKAGE_UPLOADS_PER_DAY: 'uploads in 24 hours the operator checks, while ADMINIUM_PACKAGE_REVIEW=operator (default 10; 0 refuses every upload)',

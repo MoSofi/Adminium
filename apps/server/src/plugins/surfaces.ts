@@ -128,6 +128,7 @@ import { customerSurfaceForHost, customerSurfaceOf, primaryHostIn, showsPagesToA
 import { devSkinPackage, withDevFolders, wornLookOf } from '../skins/dev-folder.js';
 import { skinFrameOfCookies, type SkinDrafts, type SkinFrame } from '../skins/drafts.js';
 import { withSkinFrameScript } from '../surfaces/preview-mark.js';
+import { withPageErrors } from '../error-reports/page-script.js';
 import type { SkinClaim } from '../skins/claim.js';
 import { pickOf, type DemoChoices, type DemoLook, type DemoPlace } from '../demo/looks.js';
 import { nodesOf, plainText } from '@adminium/site';
@@ -916,7 +917,10 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const frame = surface.side === 'customer' ? skinFrameOf(request) : null;
       // Where a customer came from, for the app's first counted read; never a Designer's framed preview.
       if (surface.side === 'customer' && frame === null) noteArrivalOn(app, request, [appDoor(surface.appKey)]);
-      if (frame === null || frame.appKey !== surface.appKey) return sendSurfaceIndex(request, reply, surface, opts.assistant, headed);
+      // Its visitors' browsers may give their errors: the page goes out with the script for it (`error-reports/page-script.ts`).
+      const givesErrors = surface.side === 'customer' && frame === null && app.errorReports?.state().visitors === true;
+      const rewrite: PageRewrite | null = givesErrors ? (html) => withPageErrors(headed?.(html) ?? html, { app: surface.appKey }) : headed;
+      if (frame === null || frame.appKey !== surface.appKey) return sendSurfaceIndex(request, reply, surface, opts.assistant, rewrite);
       return sendSurfaceIndex(request, reply, surface, opts.assistant, (html) => withSkinFrameScript(headed?.(html) ?? html, frame.parentOrigin));
     });
 

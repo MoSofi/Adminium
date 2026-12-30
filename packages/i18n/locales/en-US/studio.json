@@ -3136,6 +3136,11 @@
       "body": "Which video services a customer page may show a film from.",
       "cta": "Open video players"
     },
+    "errorReportsCard": {
+      "heading": "Error reports",
+      "body": "Whether this server sends anonymous error reports, and every one it sent.",
+      "cta": "Open error reports"
+    },
     "paymentsCard": {
       "heading": "Payments",
       "body": "Let customers pay what they owe: pay links, a pay page, Stripe and PayPal, and ways to pay by hand.",
@@ -4900,6 +4905,45 @@
     "saveFailed": "This could not be saved. Try again.",
     "frames": "Customer pages may frame {hosts}.",
     "switch": "Allow {name} videos"
+  },
+  "errorReports": {
+    "title": "Error reports",
+    "subtitle": "What this server tells the company that runs it when something breaks.",
+    "loadFailed": "The error reports could not be read. Reload the page.",
+    "on": "Error reports are on",
+    "off": "Error reports are off",
+    "badgeOn": "On",
+    "badgeOff": "Off",
+    "onBody": "When something breaks, this server sends a short, anonymous report, so the problem can be fixed. It never contains your data.",
+    "offBody": "Nothing about errors is collected or sent.",
+    "visitorsOn": "Errors in the browsers of people who visit your public pages are included.",
+    "visitorsOff": "Errors in the browsers of people who visit your public pages are not included.",
+    "changed": "Last changed: {date}",
+    "where": "Only the holder of the account can switch this on or off, on the account page.",
+    "openAccount": "Open the account page",
+    "has": {
+      "heading": "What is in a report",
+      "kind": "The kind of error, for example “TypeError”, and how often it happened",
+      "place": "Where in Adminium’s own code it happened",
+      "route": "Which screen or part of the server, without the address",
+      "version": "The Adminium version, and the app’s if it is in the public catalogue",
+      "browser": "Which browser, for example “Safari 26”",
+      "speed": "How long requests took, added up for each hour"
+    },
+    "never": {
+      "heading": "What is never in it",
+      "message": "The error’s message",
+      "people": "Names, email addresses, internet addresses or anything else about a person",
+      "data": "What is stored or typed, and the names of your tables and columns",
+      "addresses": "Page addresses, passwords, keys and cookies",
+      "sender": "Which server or customer it came from"
+    },
+    "sent": {
+      "heading": "Everything that was sent",
+      "none": "Nothing was sent yet.",
+      "body": "Open a line to read exactly what left this server. The newest {shown} of {total} are shown; they are kept for 90 days.",
+      "row": "Errors: {errors} · Speed lines: {speed}"
+    }
   },
   "payments": {
     "service": {

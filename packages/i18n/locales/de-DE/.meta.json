@@ -13219,6 +13219,10 @@
     "srcHash": "f90085feb032",
     "status": "mt"
   },
+  "common.topbar.askForHelp": {
+    "status": "mt",
+    "srcHash": "106b117c62a3"
+  },
   "common.topbar.changelog": {
     "status": "mt",
     "srcHash": "369702420149"
@@ -40427,6 +40431,130 @@
     "srcHash": "684a52e27582",
     "status": "mt"
   },
+  "studio.errorReports.badgeOff": {
+    "status": "mt",
+    "srcHash": "e3de5ab0ca4c"
+  },
+  "studio.errorReports.badgeOn": {
+    "status": "mt",
+    "srcHash": "e0049a66519c"
+  },
+  "studio.errorReports.changed": {
+    "status": "mt",
+    "srcHash": "6d6f3443a6fc"
+  },
+  "studio.errorReports.has.browser": {
+    "status": "mt",
+    "srcHash": "cebeeac510e6"
+  },
+  "studio.errorReports.has.heading": {
+    "status": "mt",
+    "srcHash": "986f5c88243d"
+  },
+  "studio.errorReports.has.kind": {
+    "status": "mt",
+    "srcHash": "5282db1d914a"
+  },
+  "studio.errorReports.has.place": {
+    "status": "mt",
+    "srcHash": "e508ed9aecc7"
+  },
+  "studio.errorReports.has.route": {
+    "status": "mt",
+    "srcHash": "595c62f62d49"
+  },
+  "studio.errorReports.has.speed": {
+    "status": "mt",
+    "srcHash": "48c77e659f6d"
+  },
+  "studio.errorReports.has.version": {
+    "status": "mt",
+    "srcHash": "2ed7c4d581cc"
+  },
+  "studio.errorReports.loadFailed": {
+    "status": "mt",
+    "srcHash": "1ef0860bc8d5"
+  },
+  "studio.errorReports.never.addresses": {
+    "status": "mt",
+    "srcHash": "ef7afbe37291"
+  },
+  "studio.errorReports.never.data": {
+    "status": "mt",
+    "srcHash": "22c64dc39805"
+  },
+  "studio.errorReports.never.heading": {
+    "status": "mt",
+    "srcHash": "18b884ba3ab6"
+  },
+  "studio.errorReports.never.message": {
+    "status": "mt",
+    "srcHash": "8ca124477358"
+  },
+  "studio.errorReports.never.people": {
+    "status": "mt",
+    "srcHash": "577b3d432c3b"
+  },
+  "studio.errorReports.never.sender": {
+    "status": "mt",
+    "srcHash": "76360d4082ad"
+  },
+  "studio.errorReports.off": {
+    "status": "mt",
+    "srcHash": "e13ac649f4f4"
+  },
+  "studio.errorReports.offBody": {
+    "status": "mt",
+    "srcHash": "29ed47b886d6"
+  },
+  "studio.errorReports.on": {
+    "status": "mt",
+    "srcHash": "2a8761c35dc8"
+  },
+  "studio.errorReports.onBody": {
+    "status": "mt",
+    "srcHash": "ae1309d5423c"
+  },
+  "studio.errorReports.openAccount": {
+    "status": "mt",
+    "srcHash": "a78a8d206439"
+  },
+  "studio.errorReports.sent.body": {
+    "status": "mt",
+    "srcHash": "f55269baf06f"
+  },
+  "studio.errorReports.sent.heading": {
+    "status": "mt",
+    "srcHash": "f314aa53cdd3"
+  },
+  "studio.errorReports.sent.none": {
+    "status": "mt",
+    "srcHash": "ea92b075aa55"
+  },
+  "studio.errorReports.sent.row": {
+    "status": "mt",
+    "srcHash": "1a5391229113"
+  },
+  "studio.errorReports.subtitle": {
+    "status": "mt",
+    "srcHash": "878a1477c3a7"
+  },
+  "studio.errorReports.title": {
+    "status": "mt",
+    "srcHash": "3422f100c0d0"
+  },
+  "studio.errorReports.visitorsOff": {
+    "status": "mt",
+    "srcHash": "9920a8b95520"
+  },
+  "studio.errorReports.visitorsOn": {
+    "status": "mt",
+    "srcHash": "50855a1c1a62"
+  },
+  "studio.errorReports.where": {
+    "status": "mt",
+    "srcHash": "885471fa76cd"
+  },
   "studio.exportEverything.copied": {
     "status": "mt",
     "srcHash": "8e3df45a49db"
@@ -59122,6 +59250,18 @@
   "studio.settingsHub.email.user.label": {
     "status": "mt",
     "srcHash": "84c29015de33"
+  },
+  "studio.settingsHub.errorReportsCard.body": {
+    "status": "mt",
+    "srcHash": "9014550bd100"
+  },
+  "studio.settingsHub.errorReportsCard.cta": {
+    "status": "mt",
+    "srcHash": "0465e1a84ef1"
+  },
+  "studio.settingsHub.errorReportsCard.heading": {
+    "status": "mt",
+    "srcHash": "3422f100c0d0"
   },
   "studio.settingsHub.identity.appName.error": {
     "srcHash": "7345c5191aa6",

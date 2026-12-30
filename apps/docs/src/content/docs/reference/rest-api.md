@@ -136,6 +136,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/email-blocks/*` | 3 | Reusable email sections saved from the editor — list, save one, delete one |
 | `/api/v1/email-runs/*` | 7 | Campaign sends — cancel a scheduled or running run |
 | `/api/v1/email-templates/*` | 21 | Email templates and campaigns — the documents, their language variations, the starters, test sends of the on-screen document, and export/import of a bundle |
+| `/api/v1/error-reports` | 1 | An error the dashboard had in your browser, given to its own server: only on an instance somebody operates for its owner (Settings → Error reports) |
 | `/api/v1/events` | 1 | Server-sent events — the fallback when a WebSocket cannot be established |
 | `/api/v1/export/*` | 3 | Export everything: one file with the whole installation, made and downloaded once (Super Admin) |
 | `/api/v1/exports/*` | 7 | Queued exports of a whole result set, and their downloads |
@@ -185,7 +186,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/scheduled-reports/*` | 5 | Recurring exports delivered on a schedule |
 | `/api/v1/schema-import` | 1 | Parse a schema file (SQL, Prisma, Drizzle, the JSON IR, …) into the IR |
 | `/api/v1/search` | 1 | Cross-resource search for the command palette |
-| `/api/v1/settings/*` | 19 | Instance settings — defaults, branding, email, security, telemetry |
+| `/api/v1/settings/*` | 20 | Instance settings — defaults, branding, email, security, telemetry |
 | `/api/v1/setup/*` | 5 | First-boot super-admin creation, whether setup is still open, the one-time setup token, and — in that same window — checking a database for an Adminium store already in it and adopting that store |
 | `/api/v1/sites` | 1 | A site app as Admin shows it: whether it is published and at which revision, the tables and columns anyone may see on it, and the tables its forms write into |
 | `/api/v1/sms/*` | 35 | Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and their numbers, a person’s marketing yes with its double opt-in). Changes need a signed-in person, never an API key |
@@ -834,6 +835,12 @@ POST /api/v1/email-templates/{id}/audience/preview
 POST /api/v1/email-templates/{id}/send
 GET /api/v1/email-templates/{id}/runs
 POST /api/v1/email-templates/import
+```
+
+### `/error-reports`
+
+```http
+POST /api/v1/error-reports/browser
 ```
 
 ### `/events`
@@ -1689,6 +1696,7 @@ PUT /api/v1/settings/media
 GET /api/v1/settings/email
 PUT /api/v1/settings/email
 GET /api/v1/settings/email/waiting
+GET /api/v1/settings/error-reports
 GET /api/v1/settings/local-databases
 PUT /api/v1/settings/local-databases
 POST /api/v1/settings/email/sign-in

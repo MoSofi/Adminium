@@ -307,6 +307,60 @@ It is in the audit log as `operator.handed_over`, with the addresses and the
 end date. The start prompt is the person's words: neither the reply nor the log
 holds it.
 
+## Error reports
+
+An instance can tell you what went wrong in it, without a word of what was in
+it: which kind of error, where in Adminium's own code, on which route, and how
+often. It is **off** until you switch it on, for an instance whose owner you
+have asked where the law or your own promise says so:
+
+```bash
+curl -X POST -H "Authorization: Bearer $ADMINIUM_OPERATOR_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"on": true, "visitors": false}' http://10.0.0.2:4601/api/v1/operator/error-reports
+```
+
+It answers `{ "data": { "on": true, "visitors": false, "changedAt": 1798675200000 } }`,
+as the status's `errorReports` does. It works at once and is kept over a
+restart; no setting, import, export or archive carries it, so say it again
+after a restore. Each change is in the audit log (`operator.error_reports.on`,
+`operator.error_reports.off`). It needs `ADMINIUM_OPERATOR_EVENTS_URL`, and
+answers `404` without it.
+
+`visitors` is a switch of its own: whether the browsers of the people who
+visit the instance's public pages may report too. Off, those pages carry no
+script for it. In some countries it needs each visitor's consent, which this
+switch does not ask for.
+
+While it is on, a [signed event](#signed-instance-events), `errors.reported`,
+comes every ten minutes the instance is awake and something happened. Every
+field there is:
+
+| Field | Example |
+|---|---|
+| `where` | `server`, `background job`, `dashboard` or `customer page` |
+| `kind` | `TypeError`, `DatabaseError 23505`: from closed lists |
+| `places` | up to ten lines of Adminium's own code: `crud/write.js:412` |
+| `route` | the route's pattern, never the address: `/api/v1/data/:connectionId/:table` |
+| `version` | the Adminium version |
+| `app` | `bookings 0.2.15` when those exact bytes are in the public catalog, else `private app` |
+| `browser` | `Safari 26`, for a browser's error |
+| `count` | how often, in these ten minutes |
+
+and `speed`, once an hour is over: for each route pattern its `hour`, how many
+`requests`, and the `typical`, `slow` (19 of 20 were faster) and `slowest` time
+in milliseconds.
+
+**Never in it**: the error's message, which is dropped and not cleaned; a name,
+an email or internet address; an id; what is stored or typed; the name of a
+table, a column or a customer's own file; an address, key or cookie. At most 50
+different errors are reported in an hour. The event says nothing of the
+instance; which one sent it, you know from the address and token you gave it.
+
+The instance's admins read every report that was sent, word for word, under
+Settings → Error reports, for 90 days. An error in the dashboard, and in a
+public page while `visitors` is on, is also a line in the instance's own log,
+with its message, on every instance you operate.
+
 ## Signed instance events
 
 The endpoint answers when you ask, and a sleeping container answers nothing:
@@ -341,6 +395,7 @@ body:
 | `super-admin.signed-in` | A Super Admin signed in (the sign-ins the status lists) | `{ "ip": "203.0.113.7" }` |
 | `email.cap-reached` | A cap of your [mail relay](/self-hosting/env-vars/#email-in-trial-mode) held mail back: once per cap and window | `{ "cap": "day" \| "hour" \| "recipients" \| "bounces" \| "system", "window": <start of the day or hour, ms>, "waiting": <emails waiting> }` |
 | `storage.over-80` | The data folder, or one of your databases, reached 80% of its [trial cap](/self-hosting/env-vars/#size-caps-in-trial-mode). Once per crossing: again only after it went under 75%, a restart included | `{ "target": "files", "usedBytes", "limitBytes" }` or `{ "target": "database", "connectionId", "usedBytes", "limitBytes" }` |
+| `errors.reported` | While [error reports](#error-reports) are on: every ten minutes in which something happened | `{ "v": 1, "version", "errors": [{ "where", "kind", "places", "route", "version", "app", "browser", "count" }], "speed": [{ "route", "hour", "requests", "typical", "slow", "slowest" }] }` |
 | `package.uploaded` | With `ADMINIUM_PACKAGE_REVIEW=operator`: a package [held for your check](#packages-held-for-your-check), uploaded or found installed at start with no verdict | `{ "review": { "id", "kind", "key", "version", "sha512", "source": "upload" \| "installed", "createdAt" }, "skinOf": "<app>" \| null, "pages": ["/apps/<app>/customer/"], "files": [{ "path", "bytes", "sha256", "text"?, "truncated"? }], "truncated" }`, read when sent; `{ "review": { "id" }, "removed": true }` when its bytes are gone |
 
 A page is sent as strangers get it when the event goes out, not when it was
