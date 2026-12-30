@@ -280,6 +280,13 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.forgetEnded(id, 4_000)).toBe(true);
       expect(await repo.get(id)).toMatchObject({ subscriptionRef: null, signupRef: null, forgottenAt: 3_900 });
       expect(await repo.forgetEnded(id)).toBe(false);
+      // Ended and emptied: it is moved no more, and still takes a mark, and lets it go.
+      const emptied = (await repo.get(id))!;
+      expect(await repo.move(id, emptied.version, { needsLook: true, needsLookReason: 'price' })).toBeNull();
+      const marked = await repo.setLook(id, emptied.version, 'secondKept', 5_000);
+      expect(marked).toMatchObject({ status: emptied.status, endedAt: emptied.endedAt, needsLook: true, needsLookReason: 'secondKept', version: emptied.version + 1, updatedAt: 5_000 });
+      expect(await repo.setLook(id, emptied.version, null)).toBeNull();
+      expect(await repo.setLook(id, marked!.version, null, 6_000)).toMatchObject({ needsLook: false, needsLookReason: null });
       expect(await repo.forgetEnded('mbr_missing')).toBe(false);
     });
 

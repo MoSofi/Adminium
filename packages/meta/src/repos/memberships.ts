@@ -799,6 +799,20 @@ export function membershipsRepo(meta: MetaDb) {
     },
 
     /**
+     * Marks a membership as needing a look, or takes the mark off (`reason` null): also one that has ended, which `move`
+     * never changes. Null when another writer moved it first.
+     */
+    async setLook(id: string, version: number, reason: string | null, at: number = Date.now()): Promise<Membership | null> {
+      const result = await db
+        .updateTable('adminium_memberships')
+        .set({ needsLook: writeBool(meta, reason !== null), needsLookReason: reason, version: version + 1, updatedAt: at } as never)
+        .where('id', '=', id)
+        .where('version', '=', version)
+        .executeTakeFirst();
+      return affected(result.numUpdatedRows) === 0 ? null : repo.get(id);
+    },
+
+    /**
      * An ended membership of a person who asked to be forgotten: its service refs emptied. False when there were none.
      * `keepSignup`: all but its sign-up's, whose page may still be paid.
      */

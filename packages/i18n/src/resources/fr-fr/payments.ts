@@ -253,6 +253,7 @@ export default {
       "pauseFeeOwed": "Une pause chez {app} a été annulée avant son début et le service de paiement n’a pas rendu ses frais de {amount}. Remboursez-les autrement, par virement par exemple.",
       "pauseFeeByHand": "Une pause chez {app} a été annulée avant son début. Ses frais de {amount} ont été encaissés à la main : rendez-les de la même façon.",
       "endedTalking": "Une adhésion a pris fin ici, mais son abonnement chez {provider} envoie encore des nouvelles. Vérifiez que {provider} ne le facture plus.",
+      "secondLeft": "{app} : un second abonnement a été annulé, et le remboursement de tout ce qu’il avait prélevé n’est pas confirmé. Regardez chez {provider} l’abonnement {subscription} et rendez ce qui manque.",
       "silent": "Des adhésions ont été renouvelées chez {provider} sans qu’aucune nouvelle n’arrive. Les renouvellements sont retrouvés en interrogeant le service, plus lentement.",
       "putRight": "Lignes de membres de {app} qui ne correspondaient plus à leurs adhésions, désormais corrigées : {n}.",
       "cancelForm": "Une résiliation via le formulaire de {app} ne correspondait d’elle-même à aucun abonnement. Recherchez {name} ({address}) et vérifiez auprès du membre à l’adresse enregistrée avant d’agir.",

@@ -521,7 +521,11 @@ for (const engine of META_ENGINES) {
             const made = await demo.refund(input);
             return isProviderError(made) ? made : { ...made, status: refundIs() };
           },
-          status: async (ref) => (unknown ? { ok: false, code: 'NOT_FOUND', providerMessage: 'No such subscription.', retryable: false } : demo.status(ref)),
+          status: async (ref) => {
+            if (unknown) return { ok: false, code: 'NOT_FOUND', providerMessage: 'No such subscription.', retryable: false };
+            const is = await demo.status(ref);
+            return isProviderError(is) ? is : { ...is, livemode: live };
+          },
           refundStatus: async (refundRef) => {
             const made = await demo.refundStatus(refundRef);
             return isProviderError(made) ? made : { ...made, status: refundIs() };
@@ -533,6 +537,9 @@ for (const engine of META_ENGINES) {
           },
         };
         let away = false;
+        let live = false;
+        const told = async () => (await notificationsRepo(meta).listForUser(mara, { limit: 50 })).map((one) => one.body);
+        let mara = '';
         const service: SettleDeps = {
           ...deps(),
           subscriptionFor: async (key, mode) => (away ? { ok: false, code: 'NOT_INSTALLED', message: 'off' } : { ok: true, key, mode, provider, redirectHosts: [] }),
@@ -548,6 +555,24 @@ for (const engine of META_ENGINES) {
           id: membership.id,
           off: (is: boolean) => (away = is),
           forget: () => (unknown = true),
+          /** Taken for real money, with somebody to tell. */
+          goLive: async () => {
+            const person = await usersRepo(meta).create({ email: 'mara@adminium.test', name: 'Mara', status: 'active' });
+            await rolesRepo(meta).assignToUser(person.id, (await rolesRepo(meta).findBySlug('super-admin'))!.id);
+            mara = person.id;
+            live = true;
+            await meta.db.updateTable('adminium_memberships').set({ mode: 'live' }).where('id', '=', membership.id).execute();
+          },
+          told,
+          end: async () => {
+            const now = (await repo().get(membership.id))!;
+            expect(await repo().move(now.id, now.version, { status: 'ended' }, clock)).toMatchObject({ status: 'ended' });
+          },
+          /** Something else marks it. */
+          alsoFor: async (why: string) => {
+            const now = (await repo().get(membership.id))!;
+            await repo().move(now.id, now.version, { needsLook: true, needsLookReason: why }, clock);
+          },
           during: (what: () => Promise<void>) => {
             meanwhile = what;
             return run;
@@ -680,6 +705,120 @@ for (const engine of META_ENGINES) {
         await one.run();
         one.forget();
         expect([await one.nextDay(), await one.reason(), await one.waiting()]).toEqual(['gone', 'secondKept', []]);
+      });
+
+      it.each(['price', 'chargedAfter'])('asks no more once it was checked off, whatever marks the membership after that (%s)', async (why) => {
+        const one = await secondPaid(() => clock < T0 + 2 * DAY_MS);
+        await one.run();
+        expect(await checkSecondOff(meta, one.id, clock)).toBe(true);
+        await one.alsoFor(why);
+        const times = one.asked.length;
+        expect(await one.nextDay()).toBe('stopped');
+        clock = T0 + 5 * DAY_MS;
+        expect([await one.run(), one.asked.length, await one.reason(), await one.waiting()]).toEqual(['stopped', times, why, []]);
+      });
+
+      it('leaves to a person what was charged before a check-off and nothing is known of, and asks for none of it', async () => {
+        const one = await secondPaid(() => true);
+        await one.run();
+        // As the version before left it, and somebody checked that off.
+        await meta.db.deleteFrom('adminium_payment_settings').where('name', 'like', 'membership-second:%').execute();
+        await one.alsoFor('second');
+        clock += DAY_MS;
+        expect(await checkSecondOff(meta, one.id, clock)).toBe(true);
+        const times = one.asked.length;
+        expect([await one.run(), one.asked.length, await one.reason()]).toEqual(['stopped', times, 'secondKept']);
+      });
+
+      it('goes on following a refund that was on its way when it was checked off: quiet when it arrives', async () => {
+        let is: RefundState['status'] = 'pending';
+        const one = await secondPaid(() => false, () => true, () => is);
+        await one.run();
+        expect(await checkSecondOff(meta, one.id, clock)).toBe(true);
+        expect([await one.nextDay(), await one.nextDay()]).toEqual(['not-refunded-yet', 'not-refunded-yet']);
+        expect((await one.status()).needsLook).toBe(false);
+        is = 'succeeded';
+        expect([await one.nextDay(), (await one.status()).needsLook, one.asked.length, await one.waiting()]).toEqual(['stopped', false, 1, []]);
+      });
+
+      it('and said again when it comes back, to be checked off once more', async () => {
+        let is: RefundState['status'] = 'pending';
+        const one = await secondPaid(() => false, () => true, () => is);
+        await one.goLive();
+        await one.end();
+        await one.run();
+        expect(await checkSecondOff(meta, one.id, clock)).toBe(true);
+        await one.nextDay();
+        expect(await one.told()).toEqual([]);
+        is = 'failed';
+        expect([await one.nextDay(), await one.reason(), one.asked.length, (await one.told()).length]).toEqual(['stopped', 'secondKept', 1, 1]);
+        expect(await checkSecondOff(meta, one.id, clock)).toBe(true);
+        expect([await one.run(), (await one.status()).needsLook, one.asked.length, (await one.told()).length]).toEqual(['stopped', false, 1, 1]);
+      });
+
+      it.each(['before', 'while'])('says it on a membership that ended %s the refund was asked for, tells the managers once, and can be checked off', async (when) => {
+        const one = await secondPaid(() => true);
+        await one.goLive();
+        if (when === 'before') await one.end();
+        await one.run();
+        expect(await one.reason()).toBe('secondWaits');
+        if (when === 'while') await one.end();
+        while ((await one.nextDay()) === 'not-refunded-yet') {
+          expect(clock).toBeLessThan(T0 + 12 * DAY_MS);
+          expect([await one.reason(), await one.told()]).toEqual(['secondWaits', []]);
+        }
+        expect([await one.reason(), await one.waiting()]).toEqual(['secondKept', []]);
+        const told = await one.told();
+        expect(told).toHaveLength(1);
+        expect(told[0]).toMatch(/^studio: a second subscription was cancelled, and not all it took is known to be refunded\. Look at Demo for \S+, and give back what is missing\.$/);
+        await one.run();
+        const times = one.asked.length;
+        expect(await one.told()).toHaveLength(1);
+        expect(await checkSecondOff(meta, one.id, clock)).toBe(true);
+        expect([await one.run(), one.asked.length, await one.status()]).toMatchObject(['stopped', times, { status: 'ended', needsLook: false, needsLookReason: null }]);
+      });
+
+      it('asks no more where one that has ended is checked off while its refund waits', async () => {
+        const one = await secondPaid(() => clock < T0 + 3 * DAY_MS);
+        await one.end();
+        await one.run();
+        expect(await checkSecondOff(meta, one.id, clock)).toBe(true);
+        const times = one.asked.length;
+        clock = T0 + 4 * DAY_MS;
+        expect([await one.run(), one.asked.length, (await one.status()).needsLook]).toEqual(['stopped', times, false]);
+      });
+
+      it('tells the managers where another mark that must stay covers the words', async () => {
+        const one = await secondPaid(() => true);
+        await one.goLive();
+        await one.run();
+        await one.alsoFor('selfDeleted');
+        while ((await one.nextDay()) === 'not-refunded-yet') expect(clock).toBeLessThan(T0 + 12 * DAY_MS);
+        expect([await one.reason(), (await one.told()).length, await one.waiting()]).toEqual(['selfDeleted', 1, []]);
+      });
+
+      it('gives a second its money back after the member was erased, too', async () => {
+        const one = await secondPaid(() => clock < T0 + 7 * DAY_MS);
+        await one.run();
+        await one.end();
+        expect(await repo().forgetEnded(one.id, clock)).toBe(true);
+        while ((await one.nextDay()) === 'not-refunded-yet') expect(clock).toBeLessThan(T0 + 10 * DAY_MS);
+        expect([await one.reason(), await one.waiting()]).toEqual(['second', []]);
+      });
+
+      it.each([false, true])('tells the managers where the membership goes with its database connection while its money waits; checked off before: %s', async (checked) => {
+        const one = await secondPaid(() => true);
+        await one.goLive();
+        await one.run();
+        if (checked) await checkSecondOff(meta, one.id, clock);
+        const times = one.asked.length;
+        await connectionsRepo(meta, dsnCryptoFromSecret(TEST_SECRET)).delete(connectionId);
+        expect(await repo().get(one.id)).toBeNull();
+        expect([await one.nextDay(), one.asked.length, await one.waiting()]).toEqual(['gone', times, []]);
+        await one.run();
+        const told = await one.told();
+        expect(told).toHaveLength(checked ? 0 : 1);
+        if (!checked) expect(told[0]).toContain('studio: a second subscription was cancelled');
       });
 
       it('asks once about one an earlier version called refunded, and says plainly that it is not known', async () => {

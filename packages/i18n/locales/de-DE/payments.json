@@ -243,6 +243,7 @@
       "pauseFeeOwed": "Eine Pause bei {app} wurde vor ihrem Beginn zurückgenommen, und der Zahlungsdienst hat die Gebühr von {amount} nicht zurückgezahlt. Zahlen Sie sie auf anderem Weg zurück, etwa per Überweisung.",
       "pauseFeeByHand": "Eine Pause bei {app} wurde vor ihrem Beginn zurückgenommen. Die Gebühr von {amount} wurde von Hand kassiert: Geben Sie sie auf demselben Weg zurück.",
       "endedTalking": "Eine Mitgliedschaft wurde hier beendet, doch ihr Abonnement bei {provider} meldet sich weiter. Prüfen Sie, ob {provider} keine Zahlungen mehr einzieht.",
+      "secondLeft": "{app}: Ein zweites Abonnement wurde gekündigt, und es steht nicht fest, dass alles Abgebuchte erstattet ist. Sehen Sie bei {provider} nach {subscription} und geben Sie zurück, was fehlt.",
       "silent": "Bei {provider} wurden Mitgliedschaften verlängert, aber es kam keine Nachricht. Verlängerungen werden nun langsamer durch Nachfragen gefunden.",
       "putRight": "Mitgliederzeilen von {app}, die nicht mehr zu ihren Mitgliedschaften passten und korrigiert wurden: {n}.",
       "cancelForm": "Eine Kündigung über das Kündigungsformular von {app} passte von selbst zu keiner Mitgliedschaft. Suchen Sie {name} ({address}) und fragen Sie unter der hinterlegten Adresse beim Mitglied nach, bevor Sie handeln.",

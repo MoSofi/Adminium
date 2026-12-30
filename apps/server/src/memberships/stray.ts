@@ -37,11 +37,20 @@
  *
  * A PERSON ENDS IT. Whoever checks the membership off (`checkSecondOff`) has
  * seen to the money, by a bank transfer perhaps: what was open then is not
- * asked for again, and the mark stays away.
+ * asked for again, and the mark stays away. The check-off is kept itself
+ * (`membership-checked:…`): a mark that is gone, or another one that came
+ * since, says nothing about it. A refund that was on its way then is still
+ * followed, and one that comes back is said again.
+ *
+ * NEVER WITHOUT A WORD. Money left for a person is said on the membership, also
+ * on one that has ended. The payment managers hear daily of the live ones that
+ * need a look; where the membership has ended, is marked for something else, or
+ * is gone with its database connection, they are told here, once.
  *
  * A membership whose refs were emptied, because its person was erased, has no
- * second: its own old subscription would look like one. One that was never
- * bound keeps its sign-up's ref until its page has lapsed (`privacy.ts`).
+ * second: its own old subscription would look like one. One that was known as a
+ * second before the emptying is seen to all the same. One that was never bound
+ * keeps its sign-up's ref until its page has lapsed (`privacy.ts`).
  *
  * Nothing is believed from the event: the sign-up and the subscription are
  * read from the service, and one that does not carry this membership's id is
@@ -55,7 +64,7 @@ import { jobsRepo, membershipsRepo, paymentSettingsRepo, type Membership, type M
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
-import { tellPaymentManagers } from '../payments/notices.js';
+import { providerName, tellPaymentManagers } from '../payments/notices.js';
 import { enqueueMembershipSettle, enqueueStray, MEMBERSHIPS_STRAY_JOB, STRAY_MAX_ATTEMPTS } from './settle-job.js';
 import type { SettleDeps } from './settle.js';
 import { ServiceAway } from './settle.js';
@@ -73,8 +82,9 @@ const ARRIVES_MS = 30 * DAY_MS;
 
 /**
  * What became of each charge of a second subscription: `waits`, to be refunded; `sent`, its refund is on its way; `back`,
- * refunded; `kept`, handed to a person; `seen`, a person has seen to it. `said`: the words last put on the membership, or
- * `checked` once somebody checked them off.
+ * refunded; `kept`, handed to a person; `seen`, a person has seen to it; `watched`, the same while its refund is still on
+ * its way. `said`: the words last put on the membership, or `checked` once somebody checked them off. `checks`: how often
+ * the membership had been checked off when they were put there.
  * `before`: a version that took every refusal for a refund had dealt with it.
  */
 const moneySchema = z
@@ -82,12 +92,17 @@ const moneySchema = z
     since: z.number().int(),
     before: z.boolean(),
     said: z.enum([...SECOND_LOOKS, 'checked']).nullable(),
-    charges: z.record(z.string(), z.object({ state: z.enum(['waits', 'sent', 'back', 'kept', 'seen']), refund: z.string().optional() }).strict()),
+    checks: z.number().int().default(0),
+    charges: z.record(z.string(), z.object({ state: z.enum(['waits', 'sent', 'back', 'kept', 'seen', 'watched']), refund: z.string().optional() }).strict()),
   })
   .strict();
 type Money = z.infer<typeof moneySchema>;
 type Charge = Money['charges'][string];
+/** How often a membership was checked off, and when last. */
+const checksSchema = z.object({ n: z.number().int(), at: z.number().int() }).strict();
+const checksName = (id: string): string => `membership-checked:${id}`;
 const nameOf = (provider: string, mode: string, ref: string): string => createHash('sha256').update(JSON.stringify([provider, mode, ref])).digest('hex').slice(0, 40);
+const moneyName = (provider: string, mode: string, ref: string): string => `membership-second:${nameOf(provider, mode, ref)}`;
 
 /** The membership an event names by the id it carries, when no ref the engine holds names one. */
 export async function namedMembership(meta: MetaDb, provider: string, mode: PaymentMode, event: Pick<SubscriptionEvent, 'membershipId' | 'subscriptionRef' | 'signupRef'>): Promise<Membership | null> {
@@ -194,47 +209,88 @@ async function refundArrived(service: SubscriptionProvider, refundRef: string): 
   return null;
 }
 
+/** Whose subscription it was, as the managers are told of it. In the job too: a membership goes with its database connection. */
+interface Whose {
+  provider: string;
+  mode: PaymentMode;
+  app: string;
+}
+
+const whoseOf = async (deps: SettleDeps, one: Membership): Promise<Whose> => ({ provider: one.provider!, mode: one.mode, app: (await deps.appName?.(one.connectionId, one.appKey).catch(() => undefined)) ?? one.appKey });
+
+/** The payment managers told of money left for a person, once for each time it is. */
+async function tellLeft(deps: SettleDeps, whose: Whose, ref: string, checks: number, at: number): Promise<void> {
+  if (whose.mode !== 'live') return;
+  await tellPaymentManagers(
+    { meta: deps.meta, now: () => at },
+    {
+      kind: 'payments.needs-look',
+      about: `memberships-second:${nameOf(whose.provider, whose.mode, ref)}:${String(checks)}`,
+      urgent: true,
+      words: () => ({
+        title: { key: 'memberships.title', fallback: 'Memberships need a look' },
+        body: { key: 'memberships.secondLeft', fallback: '{app}: a second subscription was cancelled, and not all it took is known to be refunded. Look at {provider} for {subscription}, and give back what is missing.' },
+        values: { app: whose.app, provider: providerName(whose.provider), subscription: ref },
+      }),
+    },
+  );
+}
+
 /** The words on the membership, by what became of the money. One on it for another reason stays, unless money is left for a person. False: not said. */
-async function markSecond(deps: SettleDeps, id: string, reason: SecondLook, at: number): Promise<boolean> {
+async function markSecond(deps: SettleDeps, id: string, ref: string, reason: SecondLook, checks: number, at: number): Promise<boolean> {
   const repo = membershipsRepo(deps.meta);
   for (let tries = 0; tries < 5; tries += 1) {
     const current = await repo.get(id);
     if (current === null) return false;
-    if (current.needsLook && current.needsLookReason === reason) return true;
+    const stands = current.needsLook && current.needsLookReason === reason;
     const ours = current.needsLookReason === 'second' || current.needsLookReason === 'secondWaits';
-    if (current.needsLook && !ours && !(reason === 'secondKept' && takesLook(current, reason))) return false;
-    if ((await repo.move(id, current.version, { needsLook: true, needsLookReason: reason }, at)) === null) continue;
-    // The payment managers hear daily of a membership that runs and needs a look; of one that has ended, here.
-    if (reason === 'secondKept' && current.status === 'ended' && current.mode === 'live') {
-      const app = (await deps.appName?.(current.connectionId, current.appKey).catch(() => undefined)) ?? current.appKey;
-      await tellPaymentManagers(
-        { meta: deps.meta, now: () => at },
-        { kind: 'payments.needs-look', about: `memberships-second:${id}`, urgent: true, words: () => ({ title: { key: 'memberships.title', fallback: 'Memberships need a look' }, body: { key: 'memberships.looks', fallback: 'Memberships of {app} that need a look: {n}.' }, values: { n: '1', app } }) },
-      );
-    }
+    const hidden = !stands && current.needsLook && !ours && !(reason === 'secondKept' && takesLook(current, reason));
+    if (hidden && reason !== 'secondKept') return false;
+    if (!stands && !hidden && (await repo.setLook(id, current.version, reason, at)) === null) continue;
+    // The payment managers hear daily of a membership that runs and needs a look; of any other, here.
+    if (reason === 'secondKept' && (hidden || current.status === 'ended')) await tellLeft(deps, await whoseOf(deps, current), ref, checks, at);
     return true;
   }
   return false;
 }
 
-/** A person has seen to a second subscription's money: the mark goes, and with it the asking (`stopSecondSubscription` reads it). False: no such mark. */
+/** A person has seen to a second subscription's money: the mark goes, and that they did is kept in the same step, which ends the asking. False: no such mark. */
 export async function checkSecondOff(meta: MetaDb, id: string, at: number): Promise<boolean> {
-  const repo = membershipsRepo(meta);
   for (let tries = 0; tries < 5; tries += 1) {
-    const current = await repo.get(id);
+    const current = await membershipsRepo(meta).get(id);
     if (current === null || !current.needsLook || !(SECOND_LOOKS as readonly (string | null)[]).includes(current.needsLookReason)) return false;
-    if ((await repo.move(id, current.version, { needsLook: false, needsLookReason: null }, at)) !== null) return true;
+    const done = await meta.db.transaction().execute(async (trx) => {
+      const within = { ...meta, db: trx } as MetaDb;
+      if ((await membershipsRepo(within).setLook(id, current.version, null, at)) === null) return false;
+      const docs = paymentSettingsRepo(within);
+      await docs.set(checksName(id), checksSchema, { n: ((await docs.get(checksName(id), checksSchema))?.n ?? 0) + 1, at }, at);
+      return true;
+    });
+    if (done) return true;
   }
   throw new Error('The membership moved while it was checked off.');
 }
 
-type StrayInput = { membershipId: string; signupRef: string; subscriptionRef: string | null };
+/** Whether a person has checked it off since its words were said: what is open is theirs then, and none of it is asked for again. */
+async function takeCheckOff(meta: MetaDb, id: string, money: Money): Promise<boolean> {
+  if (money.said === null || money.said === 'checked') return false;
+  const checks = (await paymentSettingsRepo(meta).get(checksName(id), checksSchema))?.n ?? 0;
+  if (checks <= money.checks) return false;
+  for (const charge of Object.values(money.charges)) {
+    if (charge.state === 'sent') charge.state = 'watched';
+    else if (charge.state === 'waits' || charge.state === 'kept') charge.state = 'seen';
+  }
+  money.said = 'checked';
+  return true;
+}
+
+type StrayInput = { membershipId: string; signupRef: string; subscriptionRef: string | null; whose?: Whose | undefined };
 
 /** Queues the next day's look, once a day for a subscription however many events come. Answers its key. */
 async function askTomorrow(deps: SettleDeps, membership: Membership, input: StrayInput, at: number): Promise<string> {
   const runAt = at + ASK_AGAIN_MS;
   const dedupeKey = `${MEMBERSHIPS_STRAY_JOB}:again:${nameOf(membership.provider!, membership.mode, input.subscriptionRef ?? input.signupRef)}:${String(Math.floor(runAt / DAY_MS))}`;
-  await deps.enqueue({ kind: MEMBERSHIPS_STRAY_JOB, payload: { ...input }, dedupeKey, maxAttempts: STRAY_MAX_ATTEMPTS, runAt });
+  await deps.enqueue({ kind: MEMBERSHIPS_STRAY_JOB, payload: { ...input, whose: await whoseOf(deps, membership) }, dedupeKey, maxAttempts: STRAY_MAX_ATTEMPTS, runAt });
   return dedupeKey;
 }
 
@@ -244,11 +300,30 @@ async function callOff(deps: SettleDeps, dedupeKey: string): Promise<void> {
   if (job !== null) await jobs.cancel(job.id);
 }
 
+/** The membership is gone, with its database connection, while money of its second subscription was still to be given back: a person is told. */
+async function leftBehind(deps: SettleDeps, input: StrayInput, at: number): Promise<void> {
+  const { whose, subscriptionRef: ref } = input;
+  if (whose === undefined || ref === null) return;
+  const docs = paymentSettingsRepo(deps.meta);
+  const name = moneyName(whose.provider, whose.mode, ref);
+  const money = await docs.get(name, moneySchema);
+  if (money === null) return;
+  await takeCheckOff(deps.meta, input.membershipId, money);
+  const open = Object.values(money.charges).filter((charge) => charge.state === 'waits' || charge.state === 'sent');
+  if (open.length > 0) await tellLeft(deps, whose, ref, money.checks, at);
+  for (const charge of open) charge.state = 'kept';
+  await docs.set(name, moneySchema, money, at);
+}
+
 /** Stops a second subscription of a membership: cancelled now, every charge refunded in full as soon as the service does it, the membership flagged. */
 export async function stopSecondSubscription(deps: SettleDeps, input: StrayInput): Promise<StrayOutcome> {
-  const membership = await membershipsRepo(deps.meta).get(input.membershipId);
-  if (membership === null || membership.provider === null || refsEmptied(membership)) return 'gone';
   const at = (deps.now ?? Date.now)();
+  const membership = await membershipsRepo(deps.meta).get(input.membershipId);
+  if (membership === null) await leftBehind(deps, input, at);
+  if (membership === null || membership.provider === null) return 'gone';
+  // Money of it was written down while the refs still told the two apart: only then is it a second.
+  const known = input.subscriptionRef === null ? null : await paymentSettingsRepo(deps.meta).get(moneyName(membership.provider, membership.mode, input.subscriptionRef), moneySchema);
+  if (refsEmptied(membership) && known === null) return 'gone';
   // Before anything is asked: a service that stays away until this job gives up must not end it for good.
   let next = await askTomorrow(deps, membership, input, at);
   const lookup = await deps.subscriptionFor(membership.provider, membership.mode);
@@ -268,6 +343,16 @@ export async function stopSecondSubscription(deps: SettleDeps, input: StrayInput
     await callOff(deps, next);
     next = known;
   }
+  if (known === null && membership.status !== 'ended' && membership.subscriptionRef === null) {
+    const own = await ownOrSecond(deps, lookup.provider, membership, { signupRef: input.signupRef, subscriptionRef: ref });
+    // Never stopped on a guess: thrown, so it is looked at again, tomorrow too.
+    if (own === 'unsure') throw new Error('The sign-up of the membership is not finished, so whose this subscription is cannot be told yet.');
+    if (own !== 'second') {
+      await callOff(deps, next);
+      await enqueueMembershipSettle(deps, membership.id);
+      return 'bound';
+    }
+  }
   const outcome = await stopKnown(deps, lookup.provider, membership, ref, at);
   if (outcome !== 'not-refunded-yet') await callOff(deps, next);
   return outcome;
@@ -275,45 +360,63 @@ export async function stopSecondSubscription(deps: SettleDeps, input: StrayInput
 
 async function stopKnown(deps: SettleDeps, service: SubscriptionProvider, membership: Membership, ref: string, at: number): Promise<StrayOutcome> {
   if (ref === membership.subscriptionRef) return 'bound';
-  if (membership.status !== 'ended' && membership.subscriptionRef === null) {
-    const own = await ownOrSecond(deps, service, membership, { signupRef: input.signupRef, subscriptionRef: ref });
-    // Never stopped on a guess: thrown, so it is looked at again.
-    if (own === 'unsure') throw new Error('The sign-up of the membership is not finished, so whose this subscription is cannot be told yet.');
-    if (own !== 'second') {
-      await enqueueMembershipSettle(deps, membership.id);
-      return 'bound';
-    }
-  }
-  const state = await service.status(ref);
-  if (isProviderError(state)) {
-    if (state.code !== 'NOT_FOUND') throw new ServiceAway(state.providerMessage);
-    // Another account's key was saved, say: nobody asks for the money any more, and the words may not go on promising it.
-    if (membership.needsLook && membership.needsLookReason === 'secondWaits') await markSecond(deps, membership.id, 'secondKept', at);
-    return 'gone';
-  }
-  // Only a subscription made for this membership is ever touched.
-  if (state.membershipId !== membership.id || state.livemode !== (membership.mode === 'live')) return 'gone';
-  if (state.status === 'pending') return 'waiting';
-  if (state.status !== 'ended') {
-    const cancelled = await service.cancel(ref, { at: 'now' });
-    if (isProviderError(cancelled) && cancelled.code !== 'SUBSCRIPTION_ENDED') throw new ServiceAway(cancelled.providerMessage);
-  }
   const docs = paymentSettingsRepo(deps.meta);
-  const name = `membership-second:${nameOf(membership.provider!, membership.mode, ref)}`;
+  const name = moneyName(membership.provider!, membership.mode, ref);
+  const kept = await docs.get(name, moneySchema);
+  const state = await service.status(ref);
+  const unknown = isProviderError(state);
+  if (unknown && state.code !== 'NOT_FOUND') throw new ServiceAway(state.providerMessage);
+  // Only a subscription made for this membership is ever touched.
+  if (!unknown && (state.membershipId !== membership.id || state.livemode !== (membership.mode === 'live'))) return 'gone';
+  if (unknown && kept === null) return 'gone';
+  if (!unknown && state.status === 'pending') return 'waiting';
+  const checks = await docs.get(checksName(membership.id), checksSchema);
   // Marked as refunded with nothing kept: dealt with before what became of the money was kept.
-  const before = membership.needsLook && membership.needsLookReason === 'second' && state.status === 'ended';
-  const money: Money = (await docs.get(name, moneySchema)) ?? { since: at, before, said: before ? 'second' : null, charges: {} };
+  const before = !unknown && state.status === 'ended' && membership.needsLook && membership.needsLookReason === 'second';
+  const money: Money = kept ?? { since: at, before, said: before ? 'second' : null, checks: 0, charges: {} };
   const save = (): Promise<unknown> => docs.set(name, moneySchema, money, at);
-  /** Whether a person has checked it off since it was marked: what is open is theirs, and nothing of it is said again. */
   const checkedOff = async (): Promise<boolean> => {
-    if (money.said === null || money.said === 'checked' || (await membershipsRepo(deps.meta).get(membership.id))?.needsLook !== false) return false;
-    for (const charge of Object.values(money.charges)) if (charge.state !== 'back') charge.state = 'seen';
-    money.said = 'checked';
-    await save();
-    return true;
+    const taken = await takeCheckOff(deps.meta, membership.id, money);
+    if (taken) await save();
+    return taken;
   };
   await checkedOff();
+  // Before the cancel: a server that stops right after it would find it ended, and take it for one dealt with.
   await save();
+  if (unknown) {
+    // Another account's key was saved, say: nobody asks for the money any more, and the words may not go on promising it.
+    for (const charge of Object.values(money.charges)) if (isOpen(charge)) charge.state = 'kept';
+  } else {
+    if (state.status !== 'ended') {
+      const cancelled = await service.cancel(ref, { at: 'now' });
+      if (isProviderError(cancelled) && cancelled.code !== 'SUBSCRIPTION_ENDED') throw new ServiceAway(cancelled.providerMessage);
+    }
+    await giveAllBack(service, ref, money, { at, checkedAt: checks?.at ?? null, checkedOff, save });
+    await checkedOff();
+    // One the service does not list any more is a person's too, in the end.
+    if (at >= money.since + ARRIVES_MS) for (const charge of Object.values(money.charges)) if (isOpen(charge)) charge.state = 'kept';
+  }
+  await save();
+  const states = Object.values(money.charges).map((charge) => charge.state);
+  const waits = states.includes('waits') || states.includes('sent');
+  const reason: SecondLook = waits ? 'secondWaits' : states.includes('kept') ? 'secondKept' : 'second';
+  const news = reason !== money.said && !(money.said === 'checked' && reason === 'second');
+  const seenSoFar = (await docs.get(checksName(membership.id), checksSchema))?.n ?? 0;
+  if (news && !(unknown && reason === 'second') && (await markSecond(deps, membership.id, ref, reason, seenSoFar, at))) {
+    money.said = reason;
+    money.checks = seenSoFar;
+    await save();
+  }
+  if (unknown) return 'gone';
+  return waits || states.includes('watched') ? 'not-refunded-yet' : 'stopped';
+}
+
+/** Whether the asking, or the following, of a charge goes on. */
+const isOpen = (charge: Charge): boolean => charge.state === 'waits' || charge.state === 'sent' || charge.state === 'watched';
+
+/** Each charge the subscription took: its refund asked for, or followed until it has arrived. */
+async function giveAllBack(service: SubscriptionProvider, ref: string, money: Money, how: { at: number; checkedAt: number | null; checkedOff: () => Promise<boolean>; save: () => Promise<unknown> }): Promise<void> {
+  const { at, checkedAt, checkedOff, save } = how;
   let cursor: string | null = null;
   for (let page = 0; page < PERIOD_PAGES_MAX; page++) {
     const listed = await service.periods(ref, { since: null, cursor });
@@ -321,41 +424,31 @@ async function stopKnown(deps: SettleDeps, service: SubscriptionProvider, member
     for (const period of listed.periods) {
       const { chargeRef } = period;
       if (chargeRef === null) continue;
-      if (period.state !== 'paid' && period.state !== 'processing' && money.charges[chargeRef]?.state !== 'sent') {
+      const before = money.charges[chargeRef]?.state;
+      if (period.state !== 'paid' && period.state !== 'processing' && before !== 'sent' && before !== 'watched') {
         // A debit that was on its way and failed: nothing was taken.
-        if (money.charges[chargeRef]?.state === 'waits') delete money.charges[chargeRef];
+        if (before === 'waits') delete money.charges[chargeRef];
         continue;
       }
-      const known = (money.charges[chargeRef] ??= { state: 'waits' });
+      // One from before a check-off may have been given back by hand: never asked for. Whoever checked these words off could see it; else a person is told.
+      const older = checkedAt !== null && (period.paidAt ?? 0) <= checkedAt;
+      const known = (money.charges[chargeRef] ??= { state: !older ? 'waits' : money.said === 'checked' ? 'seen' : 'kept' });
       // Read again right before money moves: somebody may have checked it off a moment ago.
-      if ((known.state !== 'waits' && known.state !== 'sent') || (await checkedOff())) continue;
-      const following = known.state === 'sent';
+      if (!isOpen(known) || (await checkedOff())) continue;
+      const following = known.state !== 'waits';
       const arrived = following ? await refundArrived(service, known.refund!) : period.state === 'paid' ? await giveBack(service, ref, period, chargeRef) : null;
       const until = following || period.state !== 'paid' ? money.since + ARRIVES_MS : Math.max(money.before ? 0 : money.since, period.paidAt ?? 0) + ASKED_FOR_MS;
       if (arrived !== null && arrived.state !== 'sent') money.charges[chargeRef] = arrived;
       else if (at >= until) money.charges[chargeRef] = { state: 'kept' };
-      else if (arrived !== null) money.charges[chargeRef] = arrived;
+      else if (arrived !== null && !following) money.charges[chargeRef] = arrived;
       await save();
     }
     if (!listed.more || listed.cursor === null) break;
     cursor = listed.cursor;
   }
-  await checkedOff();
-  // One the service does not list any more is a person's too, in the end.
-  if (at >= money.since + ARRIVES_MS) for (const charge of Object.values(money.charges)) if (charge.state === 'waits' || charge.state === 'sent') charge.state = 'kept';
-  await save();
-  const states = Object.values(money.charges).map((charge) => charge.state);
-  const waits = states.includes('waits') || states.includes('sent');
-  const reason: SecondLook = waits ? 'secondWaits' : states.includes('kept') ? 'secondKept' : 'second';
-  const news = reason !== money.said && !(money.said === 'checked' && reason === 'second');
-  if (news && (await markSecond(deps, membership.id, reason, at))) {
-    money.said = reason;
-    await save();
-  }
-  return waits ? 'not-refunded-yet' : 'stopped';
 }
 
-const strayPayload = z.object({ membershipId: z.string().min(1), signupRef: z.string().min(1), subscriptionRef: z.string().min(1).nullable() });
+const strayPayload = z.object({ membershipId: z.string().min(1), signupRef: z.string().min(1), subscriptionRef: z.string().min(1).nullable(), whose: z.object({ provider: z.string(), mode: z.enum(['test', 'live']), app: z.string() }).optional() });
 
 export function registerMembershipsStrayHandler(registry: JobRegistry, deps: SettleDeps): void {
   registry.registerJobHandler(MEMBERSHIPS_STRAY_JOB, strayPayload, async (payload) => await stopSecondSubscription(deps, payload), { internal: true });

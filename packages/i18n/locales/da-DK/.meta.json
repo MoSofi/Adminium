@@ -32387,6 +32387,10 @@
     "status": "mt",
     "srcHash": "c46e876f3ac4"
   },
+  "payments.notice.memberships.secondLeft": {
+    "status": "mt",
+    "srcHash": "c6a6d634a44b"
+  },
   "payments.notice.memberships.selfDeleted": {
     "status": "mt",
     "srcHash": "b92376b48723"

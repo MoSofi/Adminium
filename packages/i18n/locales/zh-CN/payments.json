@@ -243,6 +243,7 @@
       "pauseFeeOwed": "{app} 的一次暂停在开始前已取消，但支付服务未退还 {amount} 的费用。请通过其他方式退还，例如银行转账。",
       "pauseFeeByHand": "{app} 的一次暂停在开始前已取消。其 {amount} 的费用是人工收取的：请以同样方式退还。",
       "endedTalking": "一个会员资格已在此结束，但它在 {provider} 的订阅仍在发送消息。请确认 {provider} 已停止扣款。",
+      "secondLeft": "{app}：第二个订阅已取消，但未能确认所扣款项已全部退还。请在 {provider} 查看 {subscription}，并退还缺少的部分。",
       "silent": "{provider} 上的会员资格已续订，但没有收到任何消息。续订现在通过查询来发现，速度更慢。",
       "putRight": "{app} 有 {n} 行会员数据与其会员资格不再一致，已被更正。",
       "cancelForm": "通过 {app} 终止表单提交的终止请求未能自动匹配任何会员资格。请查找 {name}（{address}），并在采取行动前通过登记的地址向会员确认。",

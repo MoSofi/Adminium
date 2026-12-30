@@ -253,6 +253,7 @@ export default {
       "pauseFeeOwed": "En pause hos {app} blev taget tilbage, før den begyndte, og betalingstjenesten gav ikke gebyret på {amount} tilbage. Betal det på en anden måde, f.eks. ved bankoverførsel.",
       "pauseFeeByHand": "En pause hos {app} blev taget tilbage, før den begyndte. Gebyret på {amount} blev taget manuelt: giv det tilbage på samme måde.",
       "endedTalking": "Et medlemskab er afsluttet her, men dets abonnement hos {provider} sender stadig nyt. Tjek, at {provider} er holdt op med at trække betaling.",
+      "secondLeft": "{app}: Et andet abonnement blev opsagt, og det er ikke bekræftet, at alt det trukne er refunderet. Se efter {subscription} hos {provider}, og giv det tilbage, der mangler.",
       "silent": "Medlemskaber blev fornyet hos {provider}, men der kom ingen besked. Fornyelser findes nu ved at spørge, langsommere.",
       "putRight": "Medlemsrækker i {app}, der ikke længere svarede til deres medlemskaber, nu rettet: {n}.",
       "cancelForm": "En opsigelse via opsigelsesformularen i {app} passede ikke af sig selv til noget medlemskab. Slå {name} ({address}) op, og tjek med medlemmet på den registrerede adresse, før du handler.",

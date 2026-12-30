@@ -243,6 +243,7 @@
       "pauseFeeOwed": "Pauza v aplikaci {app} byla zrušena před začátkem a platební služba nevrátila její poplatek {amount}. Vraťte ho jinak, například převodem.",
       "pauseFeeByHand": "Pauza v aplikaci {app} byla zrušena před začátkem. Její poplatek {amount} byl přijat ručně: vraťte ho stejným způsobem.",
       "endedTalking": "Členství zde skončilo, ale jeho předplatné u {provider} stále posílá zprávy. Ověřte, že {provider} přestal účtovat platby.",
+      "secondLeft": "{app}: druhé předplatné bylo zrušeno a není jisté, že se vrátila celá stržená částka. Podívejte se u {provider} na {subscription} a vraťte, co chybí.",
       "silent": "U {provider} se obnovila členství, ale nepřišla žádná zpráva. Obnovení se nyní zjišťují dotazováním, pomaleji.",
       "putRight": "Počet řádků členů aplikace {app}, které už neodpovídaly jejich členstvím a byly opraveny: {n}.",
       "cancelForm": "Výpověď přes formulář {app} sama nepasovala k žádnému členství. Vyhledejte {name} ({address}) a před dalším krokem si to ověřte u člena na uložené adrese.",
