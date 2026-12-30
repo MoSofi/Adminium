@@ -123,9 +123,9 @@ function lookWord(reason: string | null): string {
     case 'second':
       return t('payments:member.look.second', 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.');
     case 'secondWaits':
-      return t('payments:member.look.secondWaits', 'A second subscription for this membership was found at the payment service and cancelled. What it took is not refunded yet: the payment service does not do it yet, or a debit is still on its way. Adminium asks for it again every day.');
+      return t('payments:member.look.secondWaits', 'A second subscription for this membership was found at the payment service and cancelled. The refund of what it took is not confirmed yet: the payment service does not make it yet, or a debit or the refund is still on its way. Adminium asks again every day. If you give the money back yourself, look at the payment service first, then mark this as checked under Payments, Memberships: that ends the asking.');
     case 'secondKept':
-      return t('payments:member.look.secondKept', 'A second subscription for this membership was found at the payment service and cancelled, but the payment service did not refund all it took. Look there what went back, and give the member the rest.');
+      return t('payments:member.look.secondKept', 'A second subscription for this membership was found at the payment service and cancelled, but no refund of all it took was confirmed. Look there what went back, give the member what is missing, then mark this as checked under Payments, Memberships.');
     case 'mapping':
       return t('payments:member.look.mapping', "The app's memberships could not be read.");
     default:

@@ -459,12 +459,32 @@ describe('MembershipsTab', () => {
     expect(within(first).getByTestId('memberships-look-open-ms_7').getAttribute('href')).toBe('/p/members/r/mem_7');
     expect(within(list).getByTestId('memberships-look-row-ms_8').textContent).toContain('The last renewal failed.');
     // A second subscription's money is called refunded only where it was.
-    expect(within(list).getByTestId('memberships-look-row-ms_9').textContent).toContain('What it took is not refunded yet');
-    expect(within(list).getByTestId('memberships-look-row-ms_10').textContent).toContain('did not refund all it took');
+    expect(within(list).getByTestId('memberships-look-row-ms_9').textContent).toContain('The refund of what it took is not confirmed yet');
+    expect(within(list).getByTestId('memberships-look-row-ms_10').textContent).toContain('no refund of all it took was confirmed');
     const asked = calls.find((call) => call.url.startsWith('/api/v1/payments/memberships/members'))!;
     expect(new URL(asked.url, 'http://x').searchParams.toString()).toBe('settingsId=mset_1&needsLook=1');
     await user.click(screen.getByTestId('memberships-look-back'));
     expect(await screen.findByTestId('memberships-card-mset_1')).toBeTruthy();
+  });
+
+  it('checks a second subscription’s money off after its sentence is read once more, for payment managers alone', async () => {
+    const members = { status: 200, body: { data: { more: false, memberships: [memberOf({ needsLook: true, needsLookReason: 'price' }), memberOf({ id: 'ms_9', memberKey: 'mem_9', needsLook: true, needsLookReason: 'secondWaits' })] } } };
+    const tables = [tableOf({ failedRule: 'lock' }, { current: 5, needsLook: 2 })];
+    const { user, calls } = renderTab({ canManage: true, tables }, { 'GET /api/v1/payments/memberships/members': members, 'POST /api/v1/payments/memberships/checked': { status: 200, body: { data: { done: true, refunded: null } } } });
+    await user.click(await screen.findByTestId('memberships-needs-look-mset_1'));
+    await user.click(await screen.findByTestId('memberships-look-check-ms_9'));
+    expect(screen.queryByTestId('memberships-look-check-ms_7')).toBeNull();
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('that ends the asking');
+    expect(calls.some((call) => call.url.endsWith('/memberships/checked'))).toBe(false);
+    await user.click(within(dialog).getByTestId('memberships-check-save'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls.find((call) => call.url.endsWith('/memberships/checked'))).toMatchObject({ body: { id: 'ms_9' } });
+    cleanup();
+    const other = renderTab({ canManage: false, tables }, { 'GET /api/v1/payments/memberships/members': members });
+    await other.user.click(await screen.findByTestId('memberships-needs-look-mset_1'));
+    await screen.findByTestId('memberships-look-row-ms_9');
+    expect(screen.queryByTestId('memberships-look-check-ms_9')).toBeNull();
   });
 
   it('ends trials without a card early on a day at least three days out, in two steps', async () => {

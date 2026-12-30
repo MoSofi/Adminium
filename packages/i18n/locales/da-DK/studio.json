@@ -5724,8 +5724,8 @@
         "pastDue": "Den seneste fornyelse mislykkedes.",
         "price": "Betalingstjenesten opkræver en anden pris end den, dette medlemskab beholder.",
         "second": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten: Det blev opsagt, og det trukne beløb refunderet.",
-        "secondWaits": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten, og det blev opsagt. Det trukne beløb er ikke refunderet endnu: Betalingstjenesten gør det ikke endnu, eller en opkrævning er stadig på vej. Adminium beder om det igen hver dag.",
-        "secondKept": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten, og det blev opsagt, men betalingstjenesten refunderede ikke alt det trukne. Se efter dér, hvad der gik tilbage, og giv medlemmet resten.",
+        "secondWaits": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten, og det blev opsagt. Refusionen af det trukne beløb er ikke bekræftet endnu: Betalingstjenesten gør det ikke endnu, eller en opkrævning eller refusionen er stadig på vej. Adminium beder om det igen hver dag. Hvis du selv giver pengene tilbage, så se først efter hos betalingstjenesten, og markér derefter dette som tjekket under Betalinger, Medlemskaber: Så beder Adminium ikke om det mere.",
+        "secondKept": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten, og det blev opsagt, men det blev ikke bekræftet, at alt det trukne er refunderet. Se efter dér, hvad der gik tilbage, giv medlemmet det, der mangler, og markér derefter dette som tjekket under Betalinger, Medlemskaber.",
         "selfDeleted": "Den, der betaler, har selv slettet sine oplysninger og opkræves stadig. Opsig medlemskabet, og betal det tilbage, der er opkrævet siden."
       },
       "lookBack": "Tilbage til medlemskaber",

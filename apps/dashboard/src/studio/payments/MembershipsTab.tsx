@@ -31,7 +31,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, CalendarX, FileText, Flag, FlaskConical, Hourglass, Repeat, RotateCw, TriangleAlert, Undo2 } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, IconTile, Skeleton, Switch } from '@adminium/ui';
+import { Alert, Badge, Button, Card, CardHeader, IconTile, Modal, ModalBody, ModalFooter, ModalHeader, Skeleton, Switch } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
 import { appPagesOf, appSectionsOf, bootstrapQuery, flattenNav, hiddenPagesOf, holdsSystemAction, slugForTable, type BootstrapData } from '../../app/bootstrap.js';
@@ -41,7 +41,7 @@ import { useAppToasts } from '../../pages/toasts.js';
 import { refusalReasonOf, type MemberView } from '../../payments-panel/memberPanelApi.js';
 import { CHIP_TONES, chipOf, dayOf, type MemberChip } from '../../payments-panel/memberText.js';
 import { EndEveryDialog, endEveryErrorText, endEveryUndoneText, followAgain, followUndo, leftToEnd, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
-import { MEMBERSHIPS_QUERY_KEY, membersQuery, membershipsQuery, saveMembershipSettings, tryEndEveryAgain, undoEndEvery, undoTrialsEarly, type MemberTable, type PortalWarning, type PortalWarnings } from './membershipsApi.js';
+import { MEMBERSHIPS_QUERY_KEY, membersQuery, membershipsQuery, saveMembershipSettings, tryEndEveryAgain, undoEndEvery, undoTrialsEarly, markMembershipChecked, type MemberTable, type PortalWarning, type PortalWarnings } from './membershipsApi.js';
 import { SettingsForm, SettingsReadOnly } from './MembershipSettings.js';
 import { MembershipRequests } from './MembershipRequests.js';
 import { REHEARSAL_QUERY_KEY, setRehearsal } from './paymentsApi.js';
@@ -101,9 +101,9 @@ function lookLine(member: MemberView): string {
     case 'second':
       return t('studio:payments.memberships.look.second', 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.');
     case 'secondWaits':
-      return t('studio:payments.memberships.look.secondWaits', 'A second subscription for this membership was found at the payment service and cancelled. What it took is not refunded yet: the payment service does not do it yet, or a debit is still on its way. Adminium asks for it again every day.');
+      return t('studio:payments.memberships.look.secondWaits', 'A second subscription for this membership was found at the payment service and cancelled. The refund of what it took is not confirmed yet: the payment service does not make it yet, or a debit or the refund is still on its way. Adminium asks again every day. If you give the money back yourself, look at the payment service first, then mark this as checked under Payments, Memberships: that ends the asking.');
     case 'secondKept':
-      return t('studio:payments.memberships.look.secondKept', 'A second subscription for this membership was found at the payment service and cancelled, but the payment service did not refund all it took. Look there what went back, and give the member the rest.');
+      return t('studio:payments.memberships.look.secondKept', 'A second subscription for this membership was found at the payment service and cancelled, but no refund of all it took was confirmed. Look there what went back, give the member what is missing, then mark this as checked under Payments, Memberships.');
     case 'selfDeleted':
       return t('studio:payments.memberships.look.selfDeleted', 'The person who pays deleted their own details and is still charged. Cancel it, and give back what was charged since.');
     case 'mapping':
@@ -478,8 +478,51 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
   );
 }
 
+/** The marks a payment manager takes off here: about a second subscription's money. */
+const CHECKED_HERE: ReadonlySet<string | null> = new Set(['second', 'secondWaits', 'secondKept']);
+
+/** Checking one off ends the asking for its refund, so the sentence is read once more first. */
+function CheckOffDialog({ member, onClose }: { member: MemberView | null; onClose: () => void }): ReactNode {
+  const client = useQueryClient();
+  const toasts = useAppToasts();
+  const check = useMutation({
+    mutationFn: async () => (member === null ? undefined : await markMembershipChecked(member.id)),
+    onSuccess: async () => {
+      toasts.push({ variant: 'success', title: t('studio:payments.activity.toast.checked', 'Marked as checked') });
+      await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
+      onClose();
+    },
+  });
+  const close = (): void => {
+    check.reset();
+    onClose();
+  };
+  return (
+    <Modal open={member !== null} onOpenChange={(open) => (open ? undefined : close())}>
+      {member === null ? null : (
+        <>
+          <ModalHeader title={t('studio:payments.activity.markChecked', 'Mark as checked')} closeLabel={t('studio:payments.activity.cancel', 'Cancel')} />
+          <ModalBody className="flex flex-col gap-3.5">
+            <p className="text-[13px] leading-normal">{lookLine(member)}</p>
+            {check.isError ? <Alert tone="danger" role="alert" title={errorText(check.error)} /> : null}
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={close}>
+              {t('studio:payments.activity.cancel', 'Cancel')}
+            </Button>
+            <Button loading={check.isPending} onClick={() => check.mutate()} data-testid="memberships-check-save">
+              {t('studio:payments.activity.markChecked', 'Mark as checked')}
+            </Button>
+          </ModalFooter>
+        </>
+      )}
+    </Modal>
+  );
+}
+
 /** One line per member that needs a look, each opening the member's panel on the app's record page. */
-function NeedsLook({ table, appName, bootstrap, onBack }: { table: MemberTable; appName: string; bootstrap: BootstrapData | undefined; onBack: () => void }): ReactNode {
+function NeedsLook({ table, appName, canManage, bootstrap, onBack }: { table: MemberTable; appName: string; canManage: boolean; bootstrap: BootstrapData | undefined; onBack: () => void }): ReactNode {
+  const [checking, setChecking] = useState<MemberView | null>(null);
   const list = useQuery(membersQuery(table.settings.id, { needsLook: true }));
   const slug = bootstrap === undefined ? null : slugForTable(bootstrap, table.settings.connectionId, table.settings.membersTable);
   const titleId = `memberships-look-${table.settings.id}`;
@@ -526,6 +569,11 @@ function NeedsLook({ table, appName, bootstrap, onBack }: { table: MemberTable; 
                   </div>
                   <span className="text-[12.5px] text-fg">{lookLine(member)}</span>
                 </div>
+                {canManage && CHECKED_HERE.has(member.needsLookReason) ? (
+                  <Button size="sm" variant="secondary" onClick={() => setChecking(member)} data-testid={`memberships-look-check-${member.id}`}>
+                    {t('studio:payments.activity.markChecked', 'Mark as checked')}
+                  </Button>
+                ) : null}
                 {href === null ? null : (
                   <Button asChild size="sm" variant="secondary">
                     <a href={href} data-testid={`memberships-look-open-${member.id}`}>
@@ -539,6 +587,7 @@ function NeedsLook({ table, appName, bootstrap, onBack }: { table: MemberTable; 
           })}
         </ul>
       )}
+      <CheckOffDialog member={checking} onClose={() => setChecking(null)} />
     </Card>
   );
 }
@@ -588,7 +637,7 @@ export function MembershipsTab({ connected, stripe, onOpenSetup }: MembershipsTa
 
   const { canManage, tables } = list.data;
   const lookingAt = looking === null ? null : (tables.find((table) => table.settings.id === looking) ?? null);
-  if (lookingAt !== null) return <NeedsLook table={lookingAt} appName={appNameOf(bootstrap, lookingAt)} bootstrap={bootstrap} onBack={() => setLooking(null)} />;
+  if (lookingAt !== null) return <NeedsLook table={lookingAt} appName={appNameOf(bootstrap, lookingAt)} canManage={canManage} bootstrap={bootstrap} onBack={() => setLooking(null)} />;
   const askingAt = asking === null ? null : (tables.find((table) => table.settings.id === asking) ?? null);
   if (askingAt !== null) return <MembershipRequests table={askingAt} appName={appNameOf(bootstrap, askingAt)} bootstrap={bootstrap} onBack={() => setAsking(null)} />;
 

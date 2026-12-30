@@ -429,8 +429,8 @@
       "periodCount": "Dieser Tarif hat eine feste Zahl an Zahlungen, und das Mitglied hat zwischendurch den Tarif gewechselt. Adminium kann nicht sicher sagen, wie viele davon auf diesen Tarif entfielen, und hat die Mitgliedschaft nicht beendet. Zählen Sie nach und kündigen Sie sie, sobald die letzte bezahlt ist.",
       "price": "Der Zahlungsdienst berechnet einen anderen Preis als den, den diese Mitgliedschaft behält.",
       "second": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden: Es wurde gekündigt und das Abgebuchte erstattet.",
-      "secondWaits": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden und gekündigt. Das Abgebuchte ist noch nicht erstattet: Der Zahlungsdienst erstattet es noch nicht, oder eine Lastschrift ist noch unterwegs. Adminium fragt jeden Tag erneut danach.",
-      "secondKept": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden und gekündigt, aber der Zahlungsdienst hat nicht alles Abgebuchte erstattet. Sehen Sie dort nach, was zurückging, und geben Sie dem Mitglied den Rest zurück."
+      "secondWaits": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden und gekündigt. Die Erstattung des Abgebuchten ist noch nicht bestätigt: Der Zahlungsdienst erstattet es noch nicht, oder eine Lastschrift oder die Erstattung ist noch unterwegs. Adminium fragt jeden Tag erneut danach. Wenn Sie das Geld selbst zurückgeben, sehen Sie zuerst beim Zahlungsdienst nach und markieren Sie dies dann unter „Zahlungen“, „Mitgliedschaften“ als geprüft: Danach fragt Adminium nicht mehr.",
+      "secondKept": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden und gekündigt, aber es wurde nicht bestätigt, dass alles Abgebuchte erstattet ist. Sehen Sie dort nach, was zurückging, geben Sie dem Mitglied zurück, was fehlt, und markieren Sie dies dann unter „Zahlungen“, „Mitgliedschaften“ als geprüft."
     },
     "more": "Mehr",
     "movePrice": {

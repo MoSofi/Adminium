@@ -169,6 +169,11 @@ export async function tryEndEveryAgain(settingsId: string): Promise<void> {
   await api.post('/api/v1/payments/memberships/end-every', { settingsId, again: true });
 }
 
+/** Somebody has seen to a second subscription's money: the mark goes, and Adminium asks for no refund of it any more. */
+export async function markMembershipChecked(id: string): Promise<void> {
+  await api.post('/api/v1/payments/memberships/checked', { id });
+}
+
 /** Every no-card trial running past `endsAt` ends on it; answers how many moved. */
 export async function endTrialsEarly(settingsId: string, endsAt: string): Promise<number> {
   return (await api.post<{ data: { moved: number } }>('/api/v1/payments/memberships/trials-early', { settingsId, endsAt })).data.moved;

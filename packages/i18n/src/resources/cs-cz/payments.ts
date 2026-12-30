@@ -439,8 +439,8 @@ export default {
       "periodCount": "Tento tarif má pevný počet plateb a člen mezitím tarif změnil. Adminium neumí s jistotou určit, kolik jich připadlo na tento tarif, a členství proto neukončilo. Spočítejte je a členství zrušte, až bude zaplacena poslední.",
       "price": "Platební služba účtuje jinou cenu, než jakou si toto členství drží.",
       "second": "U platební služby se našlo druhé předplatné tohoto členství: bylo zrušeno a strženou částku jsme vrátili.",
-      "secondWaits": "U platební služby se našlo druhé předplatné tohoto členství a bylo zrušeno. Stržená částka ještě není vrácena: platební služba ji zatím nevrací, nebo je inkaso ještě na cestě. Adminium o vrácení žádá znovu každý den.",
-      "secondKept": "U platební služby se našlo druhé předplatné tohoto členství a bylo zrušeno, ale platební služba nevrátila vše, co strhla. Podívejte se tam, co se vrátilo, a zbytek členovi vraťte."
+      "secondWaits": "U platební služby se našlo druhé předplatné tohoto členství a bylo zrušeno. Vrácení stržené částky ještě není potvrzeno: platební služba ji zatím nevrací, nebo je inkaso či vrácení ještě na cestě. Adminium o vrácení žádá znovu každý den. Pokud peníze vrátíte sami, podívejte se nejdřív u platební služby a pak to v části Platby, Členství označte jako zkontrolované: Adminium už o vrácení žádat nebude.",
+      "secondKept": "U platební služby se našlo druhé předplatné tohoto členství a bylo zrušeno, ale vrácení celé stržené částky nebylo potvrzeno. Podívejte se tam, co se vrátilo, vraťte členovi, co chybí, a pak to v části Platby, Členství označte jako zkontrolované."
     },
     "more": "Další",
     "movePrice": {

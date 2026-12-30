@@ -5734,8 +5734,8 @@ export default {
         "pastDue": "Le dernier renouvellement a échoué.",
         "price": "Le service de paiement facture un autre prix que celui que garde cette adhésion.",
         "second": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement : il a été annulé et ce qu’il avait prélevé remboursé.",
-        "secondWaits": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement et annulé. Ce qu’il avait prélevé n’est pas encore remboursé : le service de paiement ne le fait pas encore, ou un prélèvement est encore en cours. Adminium le redemande chaque jour.",
-        "secondKept": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement et annulé, mais le service de paiement n’a pas remboursé tout ce qu’il avait prélevé. Regardez là-bas ce qui a été rendu, et rendez le reste au membre.",
+        "secondWaits": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement et annulé. Le remboursement de ce qu’il avait prélevé n’est pas encore confirmé : le service de paiement ne le fait pas encore, ou un prélèvement ou le remboursement est encore en cours. Adminium le redemande chaque jour. Si vous rendez l’argent vous-même, regardez d’abord chez le service de paiement, puis marquez ceci comme vérifié sous Paiements, Adhésions : Adminium ne le demandera plus.",
+        "secondKept": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement et annulé, mais le remboursement de tout ce qu’il avait prélevé n’a pas été confirmé. Regardez là-bas ce qui a été rendu, rendez au membre ce qui manque, puis marquez ceci comme vérifié sous Paiements, Adhésions.",
         "selfDeleted": "La personne qui paie a supprimé ses propres données et est toujours prélevée. Résiliez, et remboursez ce qui a été prélevé depuis."
       },
       "lookBack": "Retour aux adhésions",
