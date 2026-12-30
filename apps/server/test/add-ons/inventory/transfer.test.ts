@@ -38,7 +38,8 @@ describe.each(LEGS)('transfers — %s', (dialect, available) => {
     const line = n((await w.create('transfer_lines', { transfer_id: transfer, item_id: towel, qty: 24 })).row['id']);
     await w.update('transfers', transfer, { status: 'posting' });
     const moved = await w.update('transfer_lines', line, { status: 'posted' });
-    expect(moved.posted.map(said)).toEqual(['stock transfer post planned']);
+    // Whoever waits for the towels where they arrive is served in the same save.
+    expect(moved.posted.map(said)).toEqual(['stock transfer post planned', 'stock serve-waiting post planned']);
     await w.update('transfers', transfer, { status: 'done' });
     expect([n((await pointOf(w, towel, laundry))['on_hand']), n((await pointOf(w, towel, store))['on_hand'])]).toEqual([0, 260]);
     expect(n((await w.one('items', towel))['on_hand'])).toBe(260);
@@ -50,7 +51,7 @@ describe.each(LEGS)('transfers — %s', (dialect, available) => {
     // Undone by a stock manager: the pair is written again the other way round.
     await w.update('transfers', transfer, { status: 'reversing' });
     const back = await w.update('transfer_lines', line, { status: 'reversed' });
-    expect(back.posted.map(said)).toEqual(['stock transfer reverse planned']);
+    expect(back.posted.map(said)).toEqual(['stock transfer reverse planned', 'stock serve-waiting post planned']);
     await w.update('transfers', transfer, { status: 'reversed' });
     expect([n((await pointOf(w, towel, laundry))['on_hand']), n((await pointOf(w, towel, store))['on_hand'])]).toEqual([24, 236]);
     expect(n((await w.one('items', towel))['on_hand'])).toBe(260);
