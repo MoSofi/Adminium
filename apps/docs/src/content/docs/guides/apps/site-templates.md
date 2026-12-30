@@ -101,6 +101,15 @@ description and its sections), its theme, and its words.
   windows' height goes by. A film in it with `scroll: play` runs over that time, and a stack in it with
   `scroll: steps` shows its children, five at most, one after another in the same place. Where the
   browser can't, and for someone who asks for less motion, the parts stand one below the other.
+  With `scroll: across` a stack in it lays its children side by side and moves them past sideways.
+- **The header can stand elsewhere.** `place` on the header section puts it at the start or the end
+  side of the window as a rail, or at the `bottom` as a bar; `bottom` with `width: narrow` is a card
+  in the lower corner. `tablet` and `phone` can give it another place. Its menu has a `look`: a
+  `line` of words, a `list` under one another, or `keys` to press.
+- **A form has a look.** `boxes` is the plain one. `lines` are lines to write on, a `sentence` runs
+  its labels on with the answers as the gaps, and `tiles` lays each choice out side by side.
+- **A part can stay beside a longer one.** `sticky: true` on a stack or a picture keeps it in view
+  while the part next to it goes by.
 - **Something can stand before the words.** A picture with `layer: front` lies over its section or
   stack, and clicks go through it. A header section with `layer: front` lies over the first section
   of a page.

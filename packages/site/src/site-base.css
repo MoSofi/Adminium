@@ -40,6 +40,9 @@
   --site-to-start: 270deg;
   --site-at-start: 0%;
   --site-at-end: 100%;
+  /* A header at a side: its width, and the room inside it. */
+  --site-rail: clamp(13rem, 20cqi, 19rem);
+  --site-rail-pad: 1.5rem;
 }
 .site-root[dir='rtl'] {
   --site-to-end: 270deg;
@@ -194,8 +197,8 @@
 .site-picture.s-layer-front > .site-picture-frame,
 .site-picture.s-background-none > .site-picture-frame { background: none; }
 /* A picture behind its section or stack: the rest stands on it, on the shade. */
-.site-stack:has(> .s-layer-behind, > .s-layer-front) { position: relative; isolation: isolate; overflow: hidden; }
-.site-section:has(> .site-section-inner > .s-layer-behind, > .site-section-inner > .s-layer-front) { isolation: isolate; overflow: hidden; }
+.site-stack:has(> .s-layer-behind, > .s-layer-front) { position: relative; isolation: isolate; overflow: hidden; overflow: clip; }
+.site-section:has(> .site-section-inner > .s-layer-behind, > .site-section-inner > .s-layer-front) { isolation: isolate; overflow: hidden; overflow: clip; }
 .s-layer-behind ~ *,
 :has(~ .s-layer-behind) { position: relative; z-index: 1; }
 .site-picture.s-layer-behind .site-picture-frame::after { content: ''; position: absolute; inset: 0; background-image: var(--site-shade, none); }
@@ -409,6 +412,7 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 @keyframes site-step-first { from, 86% { opacity: 1; visibility: visible; translate: 0 0; } to { opacity: 0; visibility: hidden; translate: 0 -1.5rem; } }
 @keyframes site-step-last { from { opacity: 0; visibility: hidden; translate: 0 1.5rem; } 14%, to { opacity: 1; translate: 0 0; } }
 @keyframes site-step-over { from { opacity: 0; } 32%, to { opacity: 1; } }
+@keyframes site-across { to { translate: calc((-100% + 100cqi - var(--site-beside, 0px)) * var(--site-way, 1)) 0; } }
 @keyframes site-aside { from { translate: 12% 0; } to { translate: -12% 0; } }
 @supports (animation-timeline: view()) {
   .site-mode-visitor .m-scroll-drift .site-picture-frame img,
@@ -425,7 +429,7 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
   /* A section that stays while three windows' height goes by; what is in it runs meanwhile. */
   @media (prefers-reduced-motion: no-preference) {
     .site-mode-visitor .site-section.m-scroll-hold { display: block; view-timeline: --site-hold block; min-block-size: 340svh; padding-block: 0; overflow: visible; overflow: clip visible; }
-    .site-mode-visitor .m-scroll-hold > .site-section-inner { position: sticky; inset-block-start: 0; block-size: 100svh; min-block-size: 0; overflow: hidden; }
+    .site-mode-visitor .m-scroll-hold > .site-section-inner { position: sticky; inset-block-start: 0; block-size: 100svh; padding-block-end: var(--site-foot, 0px); min-block-size: 0; overflow: hidden; }
     .site-mode-visitor .m-scroll-hold .m-scroll-play { animation-timeline: --site-hold; animation-range: contain 3% contain 94%; }
     .site-mode-visitor .m-scroll-hold .m-scroll-steps { display: grid; }
     .site-mode-visitor .m-scroll-hold .m-scroll-steps > * {
@@ -447,6 +451,9 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
     .site-mode-visitor .m-scroll-hold .m-scroll-steps > * > .s-layer-behind { animation-name: site-step-over; pointer-events: none; }
     .site-mode-visitor .m-scroll-hold .m-scroll-steps > :first-child:is(.site-picture),
     .site-mode-visitor .m-scroll-hold .m-scroll-steps > :first-child > .s-layer-behind { animation-name: none; }
+    /* Side by side, moved past as the page goes down: the last one ends where the window does. */
+    .site-mode-visitor .site-section.m-scroll-hold:has(.m-scroll-across) { min-block-size: 560svh; }
+    .site-mode-visitor .m-scroll-hold .m-scroll-across { overflow: visible; inline-size: max-content; max-inline-size: none; animation: site-across linear both; animation-timeline: --site-hold; animation-range: contain 0% contain 100%; }
     .m-scroll-steps > :nth-child(2) { --site-step: 2; }
     .m-scroll-steps > :nth-child(3) { --site-step: 3; }
     .m-scroll-steps > :nth-child(4) { --site-step: 4; }
@@ -489,3 +496,55 @@ textarea.site-form-input { padding-block: 0.5rem; resize: vertical; }
 /* A box with a width of its own stands at the side its Position asks for, not in the middle. */
 .site-root [class*='s-width-'].s-self-start { margin-inline: 0 auto; }
 .site-root [class*='s-width-'].s-self-end { margin-inline: auto 0; }
+
+/* Things side by side in one row: scrolled sideways by hand where the page doesn't move them. */
+.m-scroll-across { display: flex; flex-flow: row nowrap; align-items: stretch; overflow-x: auto; overscroll-behavior-x: contain; }
+.m-scroll-across > * { flex: none; }
+.site-root .m-scroll-across > .s-width-narrow { inline-size: min(40rem, 100cqi); max-inline-size: none; margin-inline: 0; }
+.site-root .m-scroll-across > .s-width-medium { inline-size: min(60rem, 100cqi); max-inline-size: none; margin-inline: 0; }
+.site-root .m-scroll-across > .s-width-wide { inline-size: min(80rem, 100cqi); max-inline-size: none; margin-inline: 0; }
+.site-root .m-scroll-across > .s-width-full { inline-size: 100cqi; max-inline-size: none; margin-inline: 0; }
+.site-root[dir='rtl'] { --site-way: -1; }
+
+/* A menu's words spread over the whole line it stands on. */
+.site-nav.s-justify-between ul { justify-content: space-between; }
+.site-nav.s-width-full { inline-size: 100%; }
+
+/* A menu under one another, and one of keys. */
+.site-nav-list ul { flex-direction: column; gap: 0.35rem; }
+.site-nav-keys ul { display: grid; grid-template-columns: repeat(var(--site-keys, 2), minmax(0, 1fr)); gap: 0.6rem; }
+.site-nav.site-nav-keys a { display: flex; align-items: flex-end; block-size: 100%; min-block-size: 4.25rem; padding: 0.6rem 0.7rem; border-radius: calc(var(--site-radius-control) / 2 + 4px); background: var(--site-surface); color: var(--site-fg); box-shadow: 0 4px 0 var(--site-border); line-height: 1.15; text-decoration: none; overflow-wrap: anywhere; transition: translate 0.12s, box-shadow 0.12s, background-color 0.2s; }
+.site-nav.site-nav-keys a:hover { translate: 0 2px; box-shadow: 0 2px 0 var(--site-border); text-decoration: none; }
+.site-nav.site-nav-keys a:active,
+.site-nav.site-nav-keys a[aria-current='page'] { translate: 0 4px; box-shadow: none; background: var(--site-accent); color: var(--site-accent-fg); text-decoration: none; }
+
+/* A form of lines to write on: the question small, the answer large. */
+.site-form-lines { max-inline-size: none; }
+.site-form-lines .site-form-body { gap: 1.75rem; }
+.site-form-lines .site-form-input { border: 0; border-block-end: 1.5px solid currentColor; border-radius: 0; background: transparent; padding-inline: 0; block-size: auto; min-block-size: 3.25rem; font-family: var(--site-font-heading); font-size: 1.6em; color: inherit; }
+.site-form-lines select.site-form-input { appearance: none; }
+/* A form that is a sentence: the words run on, the answers are its gaps. */
+.site-form-sentence { max-inline-size: none; }
+.site-form-sentence .site-form-body { display: block; font-family: var(--site-font-heading); font-size: clamp(1.5rem, 3.4cqi, 3rem); line-height: 1.75; }
+.site-form-sentence .site-form-field { display: inline; }
+.site-form-sentence .site-form-field::after { content: ' '; }
+.site-form-sentence .site-form-label { font-weight: inherit; margin-inline-end: 0.3em; }
+.site-form-sentence .site-form-input { display: inline-block; inline-size: auto; min-inline-size: 5em; max-inline-size: 100%; field-sizing: content; block-size: auto; min-block-size: 1.5em; padding: 0 0.15em; border: 0; border-block-end: 2px dashed currentColor; border-radius: 0; background: transparent; line-height: 1.3; color: var(--site-accent); resize: none; vertical-align: baseline; }
+.site-form-sentence .site-button { display: inline-flex; margin-block-start: 1rem; font-family: var(--site-font-body); font-size: 1.125rem; }
+/* Choices as tiles to pick from. */
+.site-form-tiles { max-inline-size: none; }
+.site-form-tiles .site-form-body { gap: 2rem; }
+.site-form-choices { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.site-form-choice { position: relative; display: inline-flex; }
+.site-form-choice input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.site-form-choice span { display: inline-flex; align-items: center; min-block-size: 3.25rem; padding: 0.5rem 1.1rem; border: 1.5px solid var(--site-border); border-radius: var(--site-radius-control); background: var(--site-bg); color: var(--site-fg); transition: background-color 0.2s, color 0.2s, scale 0.15s; }
+.site-form-choice input:hover + span { background: var(--site-surface); }
+.site-form-choice input:checked + span { background: var(--site-accent); color: var(--site-accent-fg); border-color: var(--site-accent); }
+.site-form-choice input:focus-visible + span { outline: 2px solid var(--site-accent); outline-offset: 2px; }
+
+/* A logo as wide as the part it stands in: a picture to press. */
+.site-link.s-width-full:has(> .site-logo) { display: block; }
+.site-link.s-width-full > .site-logo { display: block; }
+.site-link.s-width-full > .site-logo img { inline-size: 100%; block-size: auto; }
+/* Rows without a ground of their own: plain lines instead of cards. */
+.site-rows.s-background-none > .site-items > .site-item { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }

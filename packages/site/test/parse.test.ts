@@ -287,10 +287,35 @@ describe('parseSite: the tree', () => {
     expect(codes(doc)).toEqual(['pages.0.sections.1.children.0.children.3.kind data-nested']);
   });
 
-  it('allows sticky only on the header section', () => {
+  it('allows sticky on the header section, a stack or a picture, and nothing else', () => {
     const doc = site();
     kids(doc)[0]!.style = { sticky: true };
     expect(codes(doc)).toEqual(['pages.0.sections.0.children.0.style.sticky sticky']);
+    const beside = site();
+    kids(beside).push({ id: 'beside', kind: 'stack', style: { sticky: true }, phone: { sticky: false }, children: [] });
+    expect(codes(beside)).toEqual([]);
+  });
+
+  it('gives only the header section a place', () => {
+    const doc = site();
+    for (const place of ['top', 'start', 'end', 'bottom'] as const) {
+      doc.header!.style = { place };
+      expect(codes(doc)).toEqual([]);
+    }
+    doc.pages[0]!.sections[0]!.style = { place: 'end' };
+    expect(codes(doc)).toEqual(['pages.0.sections.0.style.place place']);
+  });
+
+  it('knows the looks of a menu and of a form', () => {
+    const doc = site();
+    const menu = (doc.header!.children as SiteElement[]).find((one) => one.kind === 'nav') as unknown as Record<string, unknown>;
+    const form = doc.pages[0]!.sections[3]!.children[0] as unknown as Record<string, unknown>;
+    menu['look'] = 'keys';
+    form['look'] = 'sentence';
+    expect(codes(doc)).toEqual([]);
+    menu['look'] = 'wheel';
+    form['look'] = 'maze';
+    expect(codes(doc)).toEqual(['header.children.1.look value', 'pages.0.sections.3.children.0.look value']);
   });
 
   it('checks a site form', () => {

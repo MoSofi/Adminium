@@ -48,6 +48,18 @@ describe('SiteView for a visitor', () => {
     expect(html).toContain('<br/>');
   });
 
+  it('marks where the header stands, and how the menu and the form look', () => {
+    const doc = site();
+    doc.header!.style = { place: 'end' };
+    doc.header!.phone = { place: 'bottom' };
+    Object.assign(doc.header!.children[1]!, { look: 'keys' });
+    Object.assign(doc.pages[0]!.sections[3]!.children[0]!, { look: 'lines' });
+    const html = draw({ document: doc });
+    expect(html).toContain('<header class="site-section s-place-end sp-place-bottom">');
+    expect(html).toContain('<nav class="site-nav site-nav-keys"');
+    expect(html).toContain('class="site-form site-form-lines"');
+  });
+
   it('makes every address through the one function', () => {
     const html = draw();
     expect(html).toContain('href="mailto:hello@forno.example"');

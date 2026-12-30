@@ -166,7 +166,7 @@ describe('the save', () => {
     };
     expect(named([{ op: 'insert', into: { node: 'faq' }, index: 0, item: { id: 'c', kind: 'carousel' } }])).toEqual([`pages.0.sections.2.children.0.kind: kind "carousel" is not an element; the kinds are ${SITE_ELEMENT_KINDS.join(', ')}`]);
     expect(named([{ op: 'set', target: { site: true }, key: 'header', value: { id: 'hdr', kind: 'section', children: [{ id: 'n', kind: 'nav', links: [{ page: 'home' }] }] } }])).toEqual([
-      'header.children.0.links: a nav has no "links"; its own keys are pages, beside id, kind, name, ai, origin, motion, style, tablet, phone',
+      'header.children.0.links: a nav has no "links"; its own keys are pages, look, beside id, kind, name, ai, origin, motion, style, tablet, phone',
     ]);
     expect(named([{ op: 'insert', into: { node: 'faq' }, index: 0, item: { id: 'd', kind: 'divider', size: 3 } }])).toEqual([
       'pages.0.sections.2.children.0.size: a divider has no "size"; its own keys are none, beside id, kind, name, ai, origin, motion, style, tablet, phone',
