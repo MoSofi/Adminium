@@ -35,6 +35,7 @@ import { walkRule, type RunnerDeps } from '../automations/runner.js';
 import { tablesReadBy } from '../automations/validate.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { AUTOMATION_RUN_KIND } from '../automations/kinds.js';
+import { giveTurnBack } from '../automations/schedule.js';
 import { authorMayTell, HISTORY_NOT_READ } from '../automations/told-changes.js';
 import type { JobHandlerContext, JobRegistry } from './registry.js';
 import type { EnqueueJobInput, Job } from '@adminium/meta';
@@ -147,6 +148,8 @@ export function registerAutomationRunHandler(registry: JobRegistry, deps: Automa
         return { runId: run.id, status: 'waiting', wakeAt: outcome.wakeAt };
       }
 
+      // Before the run ends: ended first and cut off here, the row would never have its turn again.
+      if (outcome.moved !== undefined) await giveTurnBack(deps.meta, rule, run, outcome.moved);
       await runs.finish(
         run.id,
         {

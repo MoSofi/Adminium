@@ -88,6 +88,17 @@ export function automationSpellsRepo(meta: MetaDb) {
         .execute();
     },
 
+    /** The spell a row is in, or null for a row not held. */
+    async heldSpell(automationId: string, rowKey: string): Promise<number | null> {
+      const row = await db.selectFrom('adminium_automation_spells').select('spell').where('automationId', '=', automationId).where('rowKey', '=', rowKey).where('spell', '>', ANSWER).executeTakeFirst();
+      return row?.spell ?? null;
+    },
+
+    /** Ends this spell of a row, as the tick that no longer finds the row would: matching again is the next one. A later spell stays as it is. */
+    async close(automationId: string, spell: SpellStart): Promise<void> {
+      await db.updateTable('adminium_automation_spells').set({ open: writeBool(meta, false) }).where('automationId', '=', automationId).where('rowKey', '=', spell.rowKey).where('spell', '=', spell.spell).execute();
+    },
+
     async listFor(automationId: string): Promise<{ rowKey: string; spell: number; open: boolean; lastTick: number }[]> {
       const rows = await db.selectFrom('adminium_automation_spells').selectAll().where('automationId', '=', automationId).where('spell', '>', ANSWER).orderBy('rowKey', 'asc').execute();
       return rows.map((row) => ({ rowKey: row.rowKey, spell: row.spell, open: readBool(row.open), lastTick: row.lastTick }));

@@ -115,6 +115,8 @@ export interface TraceText {
   stop(): string;
   undone(): string;
   gone(): string;
+  /** A row the clock found, changed before its run began: the rule no longer asks for it. */
+  moved(): string;
   ruleOff(): string;
 }
 
@@ -160,6 +162,7 @@ export const TRACE_EN: TraceText = {
   stop: () => 'Stopped here',
   undone: () => 'Undone before it ran',
   gone: () => 'Record no longer exists',
+  moved: () => 'Record changed since the rule found it, and no longer matches',
   ownerOff: () => 'Its add-on is switched off.',
   partOff: () => 'Its part of the app is switched off.',
   staffNobody: (column, why) =>

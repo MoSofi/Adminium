@@ -68,6 +68,26 @@ for (const dialect of TEST_DIALECTS) {
       expect((await spells.listFor(rule.id)).map((row) => [row.rowKey, row.spell, row.open])).toEqual([['7', 1, false]]);
     });
 
+    it('ends one spell of a row, and never the one after it', async () => {
+      const rule = await automationsRepo(t.meta).create({ connectionId: null, name: 'Rule', trigger: TRIGGER as never, graph: GRAPH as never });
+      const spells = automationSpellsRepo(t.meta);
+      expect(await spells.heldSpell(rule.id, '7')).toBeNull();
+      await spells.settle(rule.id, ['7', '8'], { at: 1000, complete: true });
+      expect(await spells.heldSpell(rule.id, '7')).toBe(1);
+      await spells.close(rule.id, { rowKey: '7', spell: 1 });
+      expect((await spells.listFor(rule.id)).map((row) => [row.rowKey, row.spell, row.open])).toEqual([
+        ['7', 1, false],
+        ['8', 1, true],
+      ]);
+      // It matches again: the next spell, which a late word of the first leaves open.
+      expect(await spells.settle(rule.id, ['7', '8'], { at: 2000, complete: true })).toEqual([{ rowKey: '7', spell: 2 }]);
+      await spells.close(rule.id, { rowKey: '7', spell: 1 });
+      expect((await spells.listFor(rule.id)).map((row) => [row.rowKey, row.spell, row.open])).toEqual([
+        ['7', 2, true],
+        ['8', 1, true],
+      ]);
+    });
+
     it('keeps when a person is told, with both switches, and keeps no row with nothing set', async () => {
       const userId = (await usersRepo(t.meta).create({ email: 'ann@example.test', name: 'Ann', passwordHash: 'x' })).id;
       const schedules = notificationSchedulesRepo(t.meta);

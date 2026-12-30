@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** WHICH ROWS A RULE ON THE CLOCK ASKS FOR, page by page: read by its tick (`schedule.ts`) and by what takes old rows as seen (`old-matches.ts`). */
+/** WHICH ROWS A RULE ON THE CLOCK ASKS FOR, page by page: read by its tick (`schedule.ts`) and by what takes old rows as seen (`old-matches.ts`); and whether one row is still among them (`runner.ts`). */
 import type { Kysely } from 'kysely';
-import type { Automation, EnqueueJobInput, Job, MetaDb } from '@adminium/meta';
+import type { Automation, AutomationTriggerEvent, EnqueueJobInput, Job, MetaDb } from '@adminium/meta';
 
 import { closedToOthers } from '../connections/closed-to-others.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
@@ -84,4 +84,30 @@ export async function readPage(input: {
     query = query.where((eb) => eb.or(keys.map((key, at) => eb.and([...keys.slice(0, at).map((same) => eb(db.dynamic.ref(same), '=', after[same] as never)), eb(db.dynamic.ref(key), '>', after[key] as never)]))));
   }
   return (await query.execute()) as Row[];
+}
+
+/**
+ * Whether the row a tick found is still one the rule asks for, as its run
+ * begins. The run is a job of its own and acts later than the tick: a second as
+ * a rule, longer behind others. Whoever changed the row in between has the last
+ * word, and is not overruled by a rule that looked before they did.
+ *
+ * The scan's own filter is asked, in the database: a condition step compares a
+ * little differently (`is not` minds upper case here and not there), and a row
+ * the scan finds and this refused would never be acted on. The row is read as
+ * it is now, the time as it was at the tick: "within the last 15 minutes" asked
+ * again a moment later would lose the rows at its edge.
+ *
+ * A rule that was given another table since the tick is not judged by it.
+ */
+export async function stillAskedFor(deps: Pick<ScheduleScanDeps, 'meta' | 'manager'>, rule: Automation, event: AutomationTriggerEvent): Promise<boolean> {
+  const record = event.record;
+  if (record === null || event.event !== 'schedule.tick') return true;
+  const scan = await ruleScan(deps, rule, event.occurredAt);
+  if (scan === null || scan.filter === null || scan.connectionId !== record.connectionId || scan.table.id !== record.table) return true;
+  const { db, view, dialect, table, filter } = scan;
+  let query = db.selectFrom(table.id).select(table.primaryKey.map((key) => db.dynamic.ref(key)) as never).limit(1);
+  for (const key of table.primaryKey) query = query.where(db.dynamic.ref(key), '=', record.pk[key] as never);
+  query = query.where((eb) => compileFilter(eb as never, { view, table, canReadPii: true, dynamic: db.dynamic, dialect }, filter));
+  return (await query.executeTakeFirst()) !== undefined;
 }

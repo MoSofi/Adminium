@@ -37,6 +37,14 @@ record" on, the reminder goes exactly once. With it off, every tick is its own
 run — which is what a rule like "every hour, for each overdue invoice, post to
 Slack" actually wants.
 
+**A row is looked at twice.** The schedule finds its rows and starts a run for each; a run begins a
+moment later, or a good while later when many wait. As it begins it asks the rule's conditions of the
+row once more. If somebody changed the row in between and it no longer matches, the run does nothing
+and the workflow log says **skipped**. That does not use up the row's one time under "once per
+record": when it matches again, it gets its run. Times are still counted from the tick, so "within the
+last 15 minutes" misses nothing. It is asked once, as the run begins: not after a **Wait**, and not
+between steps. After a wait, add a condition step of your own.
+
 ## Watching a table
 
 This is the part worth reading twice.

@@ -12,6 +12,14 @@
  * customer was deleted while the reminder was pending" is a normal thing to
  * happen and a red run would train people to ignore red runs.
  *
+ * --- A row the clock found is asked for again -----------------------------
+ *
+ * A schedule's tick finds its rows and queues a run for each. As such a run
+ * begins, the rule's own conditions are asked once more of the row
+ * (`stillAskedFor`): one that somebody changed in between ends the run
+ * `skipped`, before any step. Asked once, at the start, never after a wait and
+ * never between steps: a first step often changes the very column they ask of.
+ *
  * --- A wait SUSPENDS; it does not sleep -----------------------------------
  *
  * `Wait 2 days` persists the trace so far, the wake instant and the resume
@@ -80,6 +88,7 @@ import { ActionFailure, type ActionContext, type ActionSource } from './actions/
 import type { ConditionContext } from './conditions.js';
 import { spellRowKey } from './events.js';
 import { answerOf } from './old-matches.js';
+import { stillAskedFor } from './rule-scan.js';
 import { askWords } from './words-condition.js';
 import type { LedgerRuntime } from '../ledgers/registry.js';
 import { connectionTenantConfig } from '@adminium/meta';
@@ -133,7 +142,7 @@ export interface RunnerDeps {
 }
 
 export type RunOutcome =
-  | { kind: 'finished'; status: 'succeeded' | 'failed' | 'skipped' | 'cancelled'; trace: AutomationTrace; workMs: number; error: string | null }
+  | { kind: 'finished'; status: 'succeeded' | 'failed' | 'skipped' | 'cancelled'; trace: AutomationTrace; workMs: number; error: string | null; /** The row had left the rule's conditions, and is of this table: nothing was done for it, so its turn is not used up (`giveTurnBack`). */ moved?: ResolvedTable }
   | { kind: 'waiting'; wakeAt: number; trace: AutomationTrace };
 
 export interface WalkInput {
@@ -237,6 +246,12 @@ export async function walkRule(deps: RunnerDeps, input: WalkInput): Promise<RunO
     });
     trace.setResume(null);
     return { kind: 'finished', status: 'skipped', trace: trace.snapshot(), workMs: 0, error: null };
+  }
+
+  if (source !== null && !dryRun && (input.resume ?? null) === null && !(await stillAskedFor(deps, input.rule, input.event))) {
+    trace.add({ nodeId: 'record', name: input.rule.name, kind: 'trigger', status: 'skip', startedAt: now, log: text.moved() });
+    trace.setResume(null);
+    return { kind: 'finished', status: 'skipped', trace: trace.snapshot(), workMs: 0, error: null, moved: source.table };
   }
 
   const ctx: ActionContext = {

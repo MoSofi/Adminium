@@ -47,6 +47,7 @@ import {
   automationSpellsRepo,
   automationsRepo,
   type Automation,
+  type AutomationRun,
   type AutomationSchedule,
   type AutomationTrigger,
   type MetaDb,
@@ -307,6 +308,22 @@ async function claim(input: {
   });
   await automationRunsRepo(deps.meta).attachJob(run.id, job.id);
   return true;
+}
+
+/**
+ * A run that did nothing, because its row had left the rule's conditions before
+ * it began, used up no turn: the row is told of when it matches again. A "once"
+ * row is let go of by its key; a row's spell is ended, as the tick that no
+ * longer found it would have, unless a later tick already began the next one.
+ */
+export async function giveTurnBack(meta: MetaDb, rule: Automation, run: AutomationRun, table: ResolvedTable): Promise<void> {
+  const pk = run.triggerEvent.record?.pk;
+  if (pk === undefined || run.dedupeKey === null) return;
+  const spells = automationSpellsRepo(meta);
+  const rowKey = spellRowKey(table, pk);
+  const spell = await spells.heldSpell(rule.id, rowKey);
+  if (spell !== null && scheduleOccurrenceKey({ ruleId: rule.id, table, pk, spell }) === run.dedupeKey) await spells.close(rule.id, { rowKey, spell });
+  await automationRunsRepo(meta).releaseClaims([run.dedupeKey]);
 }
 
 /**
