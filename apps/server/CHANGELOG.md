@@ -1,5 +1,75 @@
 # @adminium/server
 
+## 0.4.29
+
+### Patch Changes
+
+- 508db9a: Retention: when the keeping time you set for documents (`retention.documentsDays`) ends, what a document printed (name, address, e-mail and every other text) is deleted from the register with its file. The register keeps its number, kind, day, currency and amounts, the record it was made of, and says when it was deleted. Documents whose file went earlier are cleared at the next nightly sweep.
+- 7816fcf: Add-ons: when a server started on a computer that was very busy, an add-on such as Offers could fail to load and was missing until the next start. Adminium now loads it again by itself, a few seconds later at first, and the log says so. The other add-ons are left alone meanwhile, and an update or a removal that happens at the same time always counts.
+- e1a7e12: Refunds: a record cancelled in the moment its online payment was still being written down now gives the money back by itself, as any other cancellation does. Before, it waited and was marked "Refund owed" minutes later. If the payment is written down more than a minute after the cancellation, a person still decides. Two sums a person is told are right now: the second of two payments of the same amount, and the part that was paid by hand.
+- 0c4c9bc: Accounting: a day that was left out is put back in the same moment somebody says yes to its change. The day goes with the change in it, and the change no longer stays in the list as one that needs you.
+- 6da7951: Apps: an app can say in which states of a record a customer may open its document, such as an invoice once the order is paid (`documents: [{ "kind": "invoice", "when": { "status": ["paid"] } }]`). Until now a customer could get a document of their own record that the app's pages did not offer yet, by a request made by hand. Asked for in another state, it is not there and nothing is drawn; one the office drew in another state stays with the office; and one the customer had while the record stood right stays theirs, also after a refund or a cancellation. When an app starts to use it, the update's check names the documents, since one a customer could open before may close. The manifest then asks for Adminium 0.4.29. An app that names its documents as before works as before.
+- 4e08feb: A customer's save, price question or design check may hand add-ons up to 800 KB to work out, instead of 640. A stock add-on with more columns filled the old limit with a large menu order from several batches, and long names of ingredients could have it refused. How many rows are read at most is unchanged, and so is the time it takes.
+- 400f347: Accounting: a day that is left out is written down with its figures of that moment. A day that had changed before you left it out no longer asks the same night whether to send that change.
+- e8ea6fb: An app can say which values a role, or a visitor's page, may give a column of a new row. Such a column that is left out is now judged as if its default had been sent: when the default is not one of the allowed values, the save is refused, and the form says at the field that a choice is needed. Until now the default was taken, although it could not have been sent. A column without a default, and a record's first state, are left out as before. A price can still be asked for before every choice is made: only the save asks for it. Forms you have published go on taking answers: one that has no question for such a column writes the default as before, and the form's page says that a question is missing.
+  
+  If you built a website of your own on an app's public access, check that it sends these columns. Two apps have one that a page could leave out until now, and is refused without it from this release on: Bookings, where a new booking must say its `channel` (`page` or `embed`), and Clubs & Associations, where somebody who puts their name down for a duty must send `state` (`coming`). The apps' own pages send both already.
+  
+  An import into a table is refused before it starts when the person's role may not give the default of a column it cannot bring in. And a new app that limits the values of a column Adminium works out itself is refused when it is installed or updated, because that limit would not be kept; apps installed already go on running.
+- 63d9144: Apps: a row made from a template can be given up to four lists at once (`fromTemplate` as a list), such as the days, the parts and the rooms of a trip. They are written with the row in one save, all of them or none: up to 100 rows a list and 200 together. The manifest then asks for Adminium 0.4.29; an app with one list keeps its manifest as it is. A date copied from a template no longer becomes the day before on a PostgreSQL or MySQL database when the server's time zone is ahead of UTC.
+- f9c0abc: The log's entry of a bulk edit, its undo and an import names the columns the change moved. An older receipt then stays in a customer's list after many rows were changed at once in columns that say nothing of whose it is, and after an import that only added rows.
+- 508db9a: Documents: an add-on can make the document of an issued row once as its original, of what the records say at the moment the row is issued, whichever way it is issued. Whether a row has one is decided at that moment, by the add-on's settings as they stand: switching originals on or off later changes nothing for a row already issued. That file is handed out from then on, also after a payment or a changed address, to the person the row was issued to, whom the app names (`documents[].issuedTo`, or the one `claimedBy` column its customers are found by); nobody else gets it or a copy, on their page, by a link or by email, and what cancels the original names whom that one named; `copy: true` draws the row as it stands today beside it. An original that is held back says why, is made once the missing detail is filled in, and is kept for the years the law asks for. An add-on can say which number a document prints, and the register then says the same one. The number of an original is never given to another record, also once its record was deleted; sample documents give theirs back with the sample. When an older backup of Adminium's own database was put back, a document whose original went with that says so, and the owners get a notice.
+- 080d05b: Where an app opens a document to customers only in a state Adminium works out itself, such as a paid sum, a document drawn before the update no longer opens on its own: the customer asks for it, and it is drawn anew under the same number.
+- d9a54b9: A person's data download holds the documents that were drawn for them, whoever the record belongs to now. An invoice drawn for one client and then moved to another was in the second one's download, and missing in the first one's. Where neither the document, the log of changes nor what it prints says whose it is, it is named for you to look at, and in nobody's download.
+- 01f787a: While many e-mails wait to go out, a refund, a payment being recorded, an import, an export or a paper no longer waits behind them: money goes first, then what somebody is waiting for on the screen, then the rest. The e-mails still go out steadily in between.
+- 738c1cb: An amount sent to a card reader whose answer was lost is no longer sent again after more than 20 hours, for example when the server was off for days: the payment service remembers a request for about a day only, so the amount could have appeared on the reader a second time. The charge is then closed as "No answer", never as if nothing had been taken. The reader is free again, and the people who manage payments are asked to look at the payment service first, because the card may have been charged. Until one of them has marked it as checked, no other charge for that record goes to a card reader. If the answer still comes later, a card that was charged is recorded once, and the mark goes; otherwise the amount is taken off the reader. If somebody had marked it as checked by then, a late payment is not recorded by itself, because it may be written down by hand already: it is shown as "not recorded" for a person to look at.
+  
+  Within the 20 hours the same request is repeated less and less often, up to once a minute, and it keeps its tip setting, also when the server stopped in the middle of the first one. An amount that was cancelled at the till, or that the record no longer asks for because it was paid another way, no longer waits on the reader for the next customer: it is taken off as soon as the payment service answers, and a card charged before that is recorded.
+  
+  A charge that the payment service refuses for good, for example because of its currency, ends at once and frees the reader. A charge on a reader that never comes back is asked about less and less often, and after a day it is handed to a person in the same way, so it no longer blocks its reader for good. Only the hours the server ran count for that day, so this also works where the server is switched off every night.
+  
+  A till reads two more things from a charge without an answer (`GET /payments/terminal/charges/:id`): `checked: true` stands beside `unanswered` once somebody has marked it as checked, and a late answer that the amount was taken off the reader comes back as `cancelled`, no longer as `failed`.
+- 600547c: A refund whose answer from the payment service was lost is no longer simply sent again when the server comes back after more than 20 hours: payment services remember a request for about a day only, so the money could have gone back twice. Adminium asks the service first what it gave back of the payment. If that says the refund was made, it is recorded; if it clearly was not, it is sent once. In every other case the payment is marked "Refund owed", with the advice to look at the payment service first. The payment's page says "No answer" on such a refund, in the reader's language.
+  
+  The same limit holds for a refund that could not be sent at all, because the payment add-on was switched off or not loaded yet: nothing goes out by itself more than 20 hours after it was asked for, unless the payment service says that nothing was given back. The payment is then marked too, also while the add-on is still away, and says that nothing was sent yet. Whoever presses Refund while the add-on is away is told so, and nothing is kept to go out later.
+  
+  Before a refund Adminium sends by itself, it also asks the payment service what was given back already, and waits at most ten seconds for the answer. A service that can say and does not answer now is asked again a little later, and nothing is sent on a guess.
+- 3f9821c: Refunds: in an app that keeps its own list of refunds, a refund that went on saying "pending" or "asked" although it was done or had failed is put right by itself after the update. No money is sent for it, and a refund that somebody has changed since stays as they left it. If the refund ended more than 24 hours ago, no email goes out for it and no rule starts.
+- 6969eec: Accounting: a refund that says how much came back at each tax rate, and hands out more than that with nothing to explain it, is now held for you to look at. Before, the difference was booked at one of the rates without a word. What rounding, a tip or a part without a sum of its own that the app gives back (a delivery, a gift card) explains goes on, and every other difference is said with the entry.
+- 1272037: When a member ends up with a second subscription for one membership, Adminium cancels it and refunds what it took. If the payment service refused that refund, the membership still said that the money was refunded. GoCardless, for example, makes no refund in the first days after a debit. Now the membership says that the refund is not confirmed yet, and Adminium asks for it again every day, also for a debit that is still on its way and after days on which the payment service could not be reached. A refund that was made is followed until it has arrived. What is refused for ten days, or comes back, is handed to a person, with a sentence that says so.
+  
+  People who manage payments can now mark such a membership as checked, under Payments, Memberships. That ends the asking for good, for example because the money was given back by bank transfer, whatever else happens to the membership afterwards. A refund that was on its way by then is still followed: if it comes back, the membership is marked again.
+  
+  This also works on a membership that has ended. The people who manage payments get a notification when money of such a second subscription is left for them on an ended membership, or when the membership was removed together with its database connection.
+- 9e2cac6: Automations: an app may bring up to 64 rules instead of 32 (the manifest then asks for Adminium 0.4.29). On the Automations page the rules of an app that is cut into parts stand under each part's name, in the reader's language, and a part that is switched off says that its rules do not run.
+- Updated dependencies [508db9a]
+- Updated dependencies [e1a7e12]
+- Updated dependencies [6da7951]
+- Updated dependencies [400f347]
+- Updated dependencies [e8ea6fb]
+- Updated dependencies [63d9144]
+- Updated dependencies [508db9a]
+- Updated dependencies [01f787a]
+- Updated dependencies [738c1cb]
+- Updated dependencies [600547c]
+- Updated dependencies [3f9821c]
+- Updated dependencies [6969eec]
+- Updated dependencies [1272037]
+- Updated dependencies [9e2cac6]
+  - @adminium/meta@0.4.29
+  - @adminium/i18n@0.4.29
+  - @adminium/manifest@0.4.29
+  - @adminium/add-on-contracts@0.4.29
+  - @adminium/legal-kit@0.4.29
+  - @adminium/engine@0.4.29
+  - @adminium/llm@0.4.29
+  - @adminium/adapter-mysql@0.4.29
+  - @adminium/adapter-postgres@0.4.29
+  - @adminium/adapter-sqlite@0.4.29
+  - @adminium/schema-import@0.4.29
+  - @adminium/site@0.4.29
+  - @adminium/skin-kit@0.4.29
+
 ## 0.4.28
 
 ### Patch Changes
