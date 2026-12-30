@@ -399,6 +399,9 @@ the end of its period, and the member is told, as for any cancel. Its record kee
 until then, and is emptied once it ends. Periods and payments stay as payment records. A person's
 data export lists their memberships and periods, without the service's references.
 
+A payment page they left open is closed at the payment service. PayPal cannot close one: if it is
+approved afterwards all the same, Adminium stops the subscription and gives the payment back.
+
 ## Test memberships
 
 Walk the whole thing as a customer before you go live. In **Admin → Payments**, **Try {app} as a
