@@ -157,8 +157,12 @@ describe.each(LEGS)('orders of any size, by every way in — %s', (dialect, avai
     const mine = await order('shop', ['extra1']);
     const guests = orders.map((id) => said(w.update('shop_orders', id, { status: 'paying' }, BUYER)));
     const staff = said(w.update('shop_orders', mine, { status: 'paying' }, DESK));
-    for (const one of await Promise.all(guests)) expect(one).toMatch(/^saved planned|too-much|planner-failed/);
+    // They want the same goods, so they are worked out one after another. On a slow computer the last ones wait for longer than a save waits, and are told to try again.
+    const told = await Promise.all(guests);
+    for (const one of told) expect(one).toMatch(/^saved planned|too-much|planner-failed|^refused CAPACITY_BUSY/);
     expect(await staff).toMatch(/^saved planned/);
+    // Told so, nothing of theirs was taken: the same order goes through once it is quiet.
+    for (const [i, one] of told.entries()) if (one.startsWith('refused CAPACITY_BUSY')) expect(await said(w.update('shop_orders', orders[i], { status: 'paying' }, BUYER))).toMatch(/^saved planned/);
   }, 240_000);
 
   it.skipIf(!run)('three large orders of guests, taken by their payments or by an automation: the next ones are still judged', async () => {
