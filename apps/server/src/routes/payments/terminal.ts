@@ -62,7 +62,7 @@ const chargeBody = z
   .strict();
 const chargeView_ = z.object({
   attemptId: z.string(),
-  /** `on_reader`: waiting for the card; `processing`: the card was presented and the service is deciding; `unanswered`: the service never answered, and the card may have been charged. */
+  /** `on_reader`: waiting for the card; `processing`: the card was presented and the service is deciding; `unanswered`: the service never answered, and the card may have been charged; `cancelled` or `declined` once it says after all that nothing was taken. */
   state: z.enum(['sending', 'on_reader', 'processing', 'paid', 'declined', 'cancelled', 'failed', 'unanswered']),
   amount: z.string(),
   currency: z.string(),
@@ -71,6 +71,8 @@ const chargeView_ = z.object({
   brand: z.string().nullable(),
   last4: z.string().nullable(),
   message: z.string().nullable(),
+  /** Only with `unanswered`: somebody who manages payments has looked at it and marked it as checked. */
+  checked: z.literal(true).optional(),
 });
 const chargeReply = z.object({ data: chargeView_ });
 const idParams = z.object({ id: z.string().min(1).max(64) });

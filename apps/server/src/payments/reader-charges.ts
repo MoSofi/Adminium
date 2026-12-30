@@ -150,6 +150,9 @@ function firstSentAt(provider: string, at: number): number {
 /** What may be done now with a send whose answer was lost: the rule of a lost refund. */
 const sendAge = (attempt: PaymentAttempt, at: number): ReturnType<typeof byItsAge> => byItsAge({ sentAt: null, createdAt: attempt.createdAt, unsent: false }, serviceTime(attempt.provider, at));
 
+/** What an unanswered charge holds once the reader said after all that no card was charged. */
+const TAKEN_OFF = 'CANCELLED';
+
 /** A charge a person was told of as unanswered. */
 const wasLeft = (attempt: PaymentAttempt): boolean => attempt.state === 'failed' && attempt.problem?.code === READER_NO_ANSWER;
 
@@ -313,7 +316,7 @@ async function follow(deps: ReaderChargeDeps, attempt: PaymentAttempt, state: Re
       return;
     }
     case 'cancelled':
-      if (wasLeft(attempt)) await attempts.nothingTaken(attempt.id, { code: 'CANCELLED', message: 'The amount was taken off the reader. No card was charged.' }, at);
+      if (wasLeft(attempt)) await attempts.nothingTaken(attempt.id, { code: TAKEN_OFF, message: 'The amount was taken off the reader. No card was charged.' }, at);
       else await attempts.move(attempt.id, 'cancelled', {}, at);
       return;
     case 'offline':
@@ -431,9 +434,12 @@ export async function pickUpReaderCharges(deps: Pick<ReaderChargeDeps, 'meta' | 
  * `on_reader` waiting for the card ("On the reader…"), `processing` once the
  * card was presented and the service is deciding, then `paid`, `declined`,
  * `cancelled` or `failed`. `unanswered`: the service never answered, and the
- * card may have been charged. The card's brand and last four once it is paid.
+ * card may have been charged; `checked` with it once somebody who manages
+ * payments has looked and marked it so, and never otherwise. An answer that
+ * still comes makes it `paid`, `declined` or, taken off the reader with no card
+ * charged, `cancelled`. The card's brand and last four once it is paid.
  */
-export function chargeView(attempt: PaymentAttempt): { attemptId: string; state: 'sending' | 'on_reader' | 'processing' | 'paid' | 'declined' | 'cancelled' | 'failed' | 'unanswered'; amount: string; currency: string; tip: string | null; brand: string | null; last4: string | null; message: string | null } {
+export function chargeView(attempt: PaymentAttempt): { attemptId: string; state: 'sending' | 'on_reader' | 'processing' | 'paid' | 'declined' | 'cancelled' | 'failed' | 'unanswered'; amount: string; currency: string; tip: string | null; brand: string | null; last4: string | null; message: string | null; checked?: true } {
   const brand = (attempt.paidWith as { brand?: unknown } | null)?.brand;
   const state =
     attempt.state === 'creating'
@@ -444,14 +450,14 @@ export function chargeView(attempt: PaymentAttempt): { attemptId: string; state:
           ? 'processing'
           : attempt.state === 'succeeded' || attempt.state === 'recording' || attempt.state === 'recorded'
           ? 'paid'
-          : attempt.state === 'cancelled' || attempt.state === 'expired' || attempt.state === 'abandoned'
+          : attempt.state === 'cancelled' || attempt.state === 'expired' || attempt.state === 'abandoned' || (attempt.state === 'failed' && attempt.problem?.code === TAKEN_OFF)
             ? 'cancelled'
             : attempt.problem?.code === 'DECLINED'
               ? 'declined'
               : wasLeft(attempt)
                 ? 'unanswered'
                 : 'failed';
-  return { attemptId: attempt.id, state, amount: attempt.reader?.asked ?? attempt.amount, currency: attempt.currency, tip: attempt.reader?.tip ?? null, brand: typeof brand === 'string' && brand !== '' ? brand : null, last4: attempt.reader?.last4 ?? null, message: attempt.problem?.message ?? null };
+  return { attemptId: attempt.id, state, amount: attempt.reader?.asked ?? attempt.amount, currency: attempt.currency, tip: attempt.reader?.tip ?? null, brand: typeof brand === 'string' && brand !== '' ? brand : null, last4: attempt.reader?.last4 ?? null, message: attempt.problem?.message ?? null, ...(state === 'unanswered' && attempt.check !== null ? { checked: true as const } : {}) };
 }
 
 const pollPayload = z.object({ attemptId: z.string().min(1).max(64), tick: z.number().int().nonnegative().optional(), tipping: z.boolean().optional(), since: z.number().int().optional(), due: z.number().int().optional() }).strict();

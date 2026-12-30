@@ -12,7 +12,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createDemoTerminalBackend, type DemoTerminalBackend } from '@adminium/add-on-contracts';
-import { permissionsRepo, rolesRepo, usersRepo, type User } from '@adminium/meta';
+import { paymentAttemptsRepo, permissionsRepo, rolesRepo, usersRepo, type User } from '@adminium/meta';
 
 import { errorEnvelope } from '../src/errors.js';
 import { createPayableSources } from '../src/payments/payables.js';
@@ -176,6 +176,11 @@ describe.each(LEGS)('the card reader routes — %s', (dialect, available) => {
       const held = await as(cashier, 'POST', '/payments/terminal/charge', { connectionId: h.connectionId, table: ticketsId, recordId: '1', readerId: reader.id, amount });
       expect([held.statusCode, held.json().error]).toMatchObject([409, { message: expect.stringContaining('may have been charged'), details: { reason: 'reader-busy', unanswered: true } }]);
     }
+
+    // Marked as checked in Payments: the till is told, and stops its warning.
+    expect(unanswered.json().data).not.toHaveProperty('checked');
+    expect(await paymentAttemptsRepo(h.meta).check(attemptId, null, 'Not charged.')).toBe(true);
+    expect((await as(cashier, 'GET', `/payments/terminal/charges/${attemptId}`)).json().data).toMatchObject({ state: 'unanswered', checked: true });
 
     expect((await as(owner, 'DELETE', `/payments/readers/${reader.id}`)).statusCode).toBe(204);
     expect((await as(owner, 'GET', '/payments/readers')).json().data.readers).toEqual([]);

@@ -459,11 +459,18 @@ describe.each(LEGS)('a charge on a card reader whose answer was lost, looked at 
     expect(next.state).toBe('open');
     one.fake.lose(null);
     expect((await cancelReaderCharge(one.deps, next.id))?.state).toBe('cancelled');
+    // Somebody looked and marked it so: the till may stop its warning. Before that, the view does not speak of it.
+    expect(chargeView(await one.now(attempt.id))).not.toHaveProperty('checked');
+    expect(await one.attempts.check(attempt.id, null, 'Not charged.', one.world.now)).toBe(true);
+    expect(chargeView(await one.now(attempt.id))).toMatchObject({ state: 'unanswered', checked: true });
     // It is back with the amount still on it: that comes off, and nothing was taken.
     one.fake.charges[0]!.status = 'on_reader';
     one.world.now += 3 * HOUR;
     await one.work(attempt.id);
     expect([one.fake.charges[0]!.status, await one.flag(attempt.id), (await one.now(attempt.id)).problem?.code]).toEqual(['cancelled', null, 'CANCELLED']);
+    // As the till reads it: over, with nothing taken. Not `failed`, and no check to speak of.
+    const view = chargeView(await one.now(attempt.id));
+    expect([view.state, view.message, 'checked' in view]).toEqual(['cancelled', 'The amount was taken off the reader. No card was charged.', false]);
   });
 
   it.runIf(available)('does not take the time the server was off for a silence', async () => {

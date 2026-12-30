@@ -179435,6 +179435,12 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "checked": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         }
                       },
                       "required": [
@@ -179531,6 +179537,12 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "checked": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         }
                       },
                       "required": [
@@ -179626,6 +179638,12 @@
                           "type": [
                             "string",
                             "null"
+                          ]
+                        },
+                        "checked": {
+                          "type": "boolean",
+                          "enum": [
+                            true
                           ]
                         }
                       },
