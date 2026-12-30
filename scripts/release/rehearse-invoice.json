@@ -1,0 +1,13 @@
+{
+  "comment": "What rehearse-npx.mjs --invoice installs to issue one invoice: an app and the add-on that draws its papers, as they were released. Exact versions with the hashes of their release ledgers. Any version will do that has originals: raise them only when the engine no longer takes these.",
+  "addOn": {
+    "key": "invoices",
+    "version": "1.0.67",
+    "integrity": "sha512-i/AQb22w8v9doLLo+NDzU5IVZD+LzvxnJnwMIjTwWeAsox7bYg1mx7GOqRz6CzVxKZRaIPxIa3vKbSGt45WeMQ=="
+  },
+  "app": {
+    "key": "clients",
+    "version": "0.2.13",
+    "integrity": "sha512-bFVklcqGmmcTIEVUzdArh56JoVxe++Tmf1EsGIUTGSg8idrrVTyip10r2P6k8cMpc3CIwE9i/IHBSPLA9eo0hA=="
+  }
+}

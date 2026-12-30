@@ -28,11 +28,13 @@
  *   - no dashboard-only library (React, Radix, MapLibre, …) was installed;
  *   - every dependency the flagship declares loads from inside the installed
  *     package, where the server loads it from, and React does not;
- * and it prints the installed size.
+ * and it prints the installed size, and every library whose version is not the
+ * lockfile's: npm takes the newest the ranges allow, which no test ran on.
  *
  * Usage:
  *   node scripts/release/rehearse-npx.mjs            # pack, install, check, print how to run
  *   node scripts/release/rehearse-npx.mjs --smoke    # …then boot it, probe it, stop it
+ *   node scripts/release/rehearse-npx.mjs --invoice  # …then boot it, issue an invoice with its original, stop it
  *   node scripts/release/rehearse-npx.mjs --wizard   # …then run the setup wizard
  *   node scripts/release/rehearse-npx.mjs --start    # …then run `adminium start`
  *   node scripts/release/rehearse-npx.mjs --skip-pack --wizard   # reuse the tarballs
@@ -43,7 +45,10 @@
  * `--smoke` runs `adminium start` on 127.0.0.1 (port 4697 unless `--port` says
  * otherwise, because an owner's own instance usually holds 4600), waits for
  * `/api/v1/healthz` to answer `ok: true`, checks that `/` serves the dashboard,
- * stops the process and checks the port is free again.
+ * stops the process and checks the port is free again. `--invoice` does the
+ * same and, before it stops, signs in, installs an app with the add-on that
+ * draws its papers (rehearse-invoice.mjs; the two files are fetched from
+ * downloads.adminium.dev) and issues an invoice.
  *
  * Run it from anywhere — every path it uses is derived from this file's own
  * location, so `node /path/to/adminium/scripts/release/rehearse-npx.mjs` works
@@ -74,6 +79,8 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { issueInvoice, REHEARSED_ADD_ONS, versionsApart } from './rehearse-invoice.mjs';
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT_DIR = join(ROOT, 'scripts/release/out');
 const REHEARSAL = join(OUT_DIR, 'rehearsal');
@@ -94,7 +101,8 @@ const has = (flag) => argv.includes(flag);
 const SKIP_PACK = has('--skip-pack');
 const RUN_WIZARD = has('--wizard');
 const RUN_START = has('--start');
-const RUN_SMOKE = has('--smoke');
+const RUN_INVOICE = has('--invoice');
+const RUN_SMOKE = has('--smoke') || RUN_INVOICE;
 const KEEP_HOME = has('--keep-home');
 
 const log = (message) => void console.log(message);
@@ -130,7 +138,7 @@ const MANAGED_RUN_DIR = RUN_DIR_FLAG === null;
 const MANAGED_HOME = HOME_FLAG === null;
 
 if ([RUN_WIZARD, RUN_START, RUN_SMOKE].filter(Boolean).length > 1) {
-  die('--wizard, --start and --smoke are alternatives; pick one.');
+  die('--wizard, --start and --smoke (or --invoice) are alternatives; pick one.');
 }
 
 /** Read `name` + `version` out of a packed tarball, without unpacking it to disk. */
@@ -355,6 +363,12 @@ log(
     `(${megabytes(diskBytes(flagshipDir))} MB of it is ${FLAGSHIP_NAME} itself)`,
 );
 
+// 3e. Not a gate: npm resolves the ranges on its own day. It is the first thing
+// to read when a fresh install does what the repository does not.
+const apart = versionsApart(installed, readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8'));
+log(apart.length === 0 ? '✓ every library has the version of the lockfile' : `  ! ${String(apart.length)} libraries are not of the lockfile's version:`);
+for (const { name, version, locked } of apart) log(`      ${name} ${locked.join(', ') || '(not in the lockfile)'} → ${version}`);
+
 // ── 4. Hand it over ──────────────────────────────────────────────────────────
 
 const bin = join(PREFIX, 'node_modules/.bin/adminium');
@@ -421,13 +435,20 @@ function portIsFree(port) {
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
+/** An empty database to install the app into, and the add-on's file taken without a catalogue, as a developer's own server does. */
+function invoiceEnv() {
+  const shop = join(RUN_DIR, 'shop.sqlite');
+  writeFileSync(shop, '');
+  return { NODE_ENV: 'development', ADMINIUM_ADD_ON_DEV_TRUST: REHEARSED_ADD_ONS, ADMINIUM_SOURCE_URL: `sqlite:${shop}` };
+}
+
 async function smoke() {
   if (!(await portIsFree(PORT))) die(`port ${PORT} is already in use — pass --port <free port>.`);
   const base = `http://127.0.0.1:${PORT}`;
   log(`▸ ${bin} start  (HOST=127.0.0.1 PORT=${PORT})`);
   const child = spawn(bin, ['start'], {
     cwd: RUN_DIR,
-    env: { ...childEnv, HOST: '127.0.0.1' },
+    env: { ...childEnv, HOST: '127.0.0.1', ...(RUN_INVOICE ? invoiceEnv() : {}) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let output = '';
@@ -455,6 +476,7 @@ async function smoke() {
       throw new Error(`GET / did not serve the dashboard (HTTP ${String(page.status)})`);
     }
     log(`✓ smoke: /api/v1/healthz answered ok and / served the dashboard on ${base}`);
+    if (RUN_INVOICE) await issueInvoice({ base, setupToken: /Setup token: (\S+)/.exec(output)?.[1], log });
   } catch (error) {
     failure = error;
   } finally {

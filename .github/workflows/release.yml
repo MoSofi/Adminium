@@ -188,9 +188,42 @@ jobs:
           TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
           TEST_MYSQL_URL: mysql://root:root@127.0.0.1:3306
 
+  # The npm package as a user gets it: packed, installed with plain npm, started,
+  # and one invoice issued on it, with its original. npm takes the newest version
+  # of every library the ranges allow, and every other test here runs on the
+  # lockfile's: a new kysely, out for hours, broke each invoice on a fresh
+  # install of 0.4.28 while all of them were green. It names the libraries that
+  # are not the lockfile's, and both publish jobs need it.
+  packed-cli:
+    name: packed CLI issues an invoice
+    needs: release-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm turbo build
+
+      - name: Pack it, install it with npm, and issue an invoice
+        run: node scripts/release/rehearse-npx.mjs --invoice
+
   docker:
     name: docker
-    needs: [release-gate, bundled-add-ons]
+    needs: [release-gate, bundled-add-ons, packed-cli]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -557,7 +590,7 @@ jobs:
 
   npm:
     name: npm
-    needs: [release-gate, bundled-add-ons]
+    needs: [release-gate, bundled-add-ons, packed-cli]
     runs-on: ubuntu-latest
     # The wait for the registry below may take 45 of them.
     timeout-minutes: 80
