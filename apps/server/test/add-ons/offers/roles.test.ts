@@ -84,9 +84,9 @@ describe.each(LEGS)("Offers' three roles — %s", (dialect, available) => {
         lists: ['overview', 'codes', 'vouchers', 'voucher-batches', 'gift-cards', 'activity', 'uses', 'groups', 'reasons', 'staff-limits', 'messages', 'settings'].filter((ref) => listed.includes(`offers-${ref}"`)),
       };
     };
-    expect(await shown('max')).toEqual({ code: ['discounts', 'issue', 'look-up', 'rules'], lists: ['overview', 'codes', 'vouchers', 'voucher-batches', 'gift-cards', 'activity', 'uses', 'groups', 'reasons', 'staff-limits', 'messages', 'settings'] });
-    expect(await shown('dee')).toEqual({ code: ['issue', 'look-up'], lists: ['overview', 'vouchers', 'gift-cards', 'activity', 'uses'] });
-    expect(await shown('vera')).toEqual({ code: ['discounts', 'look-up'], lists: ['overview', 'codes', 'vouchers', 'voucher-batches', 'gift-cards', 'activity', 'uses'] });
+    expect(await shown('max')).toEqual({ code: ['discounts', 'issue', 'look-up', 'members', 'points', 'rules'], lists: ['overview', 'codes', 'vouchers', 'voucher-batches', 'gift-cards', 'activity', 'uses', 'groups', 'reasons', 'staff-limits', 'messages', 'settings'] });
+    expect(await shown('dee')).toEqual({ code: ['issue', 'look-up', 'members'], lists: ['overview', 'vouchers', 'gift-cards', 'activity', 'uses'] });
+    expect(await shown('vera')).toEqual({ code: ['discounts', 'look-up', 'members', 'points'], lists: ['overview', 'codes', 'vouchers', 'voucher-batches', 'gift-cards', 'activity', 'uses'] });
     // The gate hides a screen and the route is the boundary: the desk is not handed the rules screen's code.
     const kitOf = await kit('dee');
     expect(kitOf.has['page:offers-look-up:view']).toBe(true);
