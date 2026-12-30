@@ -45,10 +45,10 @@ describe('what the tool reads of Inventory', () => {
 
   it.skipIf(!run)('the ledger is listed with the actions an app\'s rows use, in the add-on\'s own names', () => {
     const ledger = declaredLedgers(inventory!.manifest).find((one) => one.id === 'stock')!;
-    expect([...hostActions(inventory!.manifest, ledger)].sort()).toEqual(['adopt', 'hold', 'return', 'use', 'use-item']);
+    expect([...hostActions(inventory!.manifest, ledger)].sort()).toEqual(['adopt', 'hold', 'return', 'take', 'use', 'use-item']);
     const [line] = ledgersOf(inventory!.manifest);
     expect(line).toContain('stock — ');
-    expect(line).toContain('use-item (item: link to items, quantity: number; optional place, batch, kind, reason, note, strict)');
+    expect(line).toContain('use-item (item: link to items, quantity: number; optional place, batch, kind, reason, note, strict, paper)');
     expect(line).toContain('use (what: your row, or a link column to one, quantity: number; optional place, batch, kind)');
     expect(line).toContain('hold (what: your row, or a link column to one, quantity: number; optional place, batch, kind; holds until a time you give)');
     // Its own documents are not offered to an app's rows.
@@ -82,9 +82,9 @@ describe('what the tool reads of Inventory', () => {
   it.skipIf(!run)('a rule edited by hand is held to Inventory\'s own inputs', () => {
     if (posting === null) throw new Error('no rule was made');
     expect(hostPostingIssue({ ...posting, map: { item: 'item_id', amount: 'qty' } }, inventory!.manifest)).toBe(
-      '"amount" is not an input of inventory/stock/use-item. Its inputs are item, quantity, place (optional), batch (optional), kind (optional), reason (optional), note (optional), strict (optional). Call post_to_ledger for this table again; do not edit the rule by hand.',
+      '"amount" is not an input of inventory/stock/use-item. Its inputs are item, quantity, place (optional), batch (optional), kind (optional), reason (optional), note (optional), strict (optional), paper (optional). Call post_to_ledger for this table again; do not edit the rule by hand.',
     );
-    expect(hostPostingIssue({ ...posting, into: { ...posting.into, action: 'take' } }, inventory!.manifest)).toContain('inventory/stock has no action "take".');
+    expect(hostPostingIssue({ ...posting, into: { ...posting.into, action: 'lend' } }, inventory!.manifest)).toContain('inventory/stock has no action "lend".');
   });
 });
 
