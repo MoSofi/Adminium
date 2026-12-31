@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { MetaDb } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { runTrustedKeys } from '../src/add-ons/dev-trust.js';
@@ -104,9 +105,16 @@ describe("skin preview's server, on the shared helper", () => {
     const review = await reviewTemplate(pkg, { profile: 'private' });
     const packed = await templateAppPackage(pkg, review.app!);
     const app = { ...packed, tarball: Buffer.from(packed.tarball), from: 'test' };
-    const preview = await startSkinPreview({ app, look: 'plain', openRuntime });
+    let meta: MetaDb | undefined;
+    const kept: typeof openRuntime = async (...args) => {
+      const runtime = await openRuntime(...args);
+      meta = runtime.metaStore.meta;
+      return runtime;
+    };
+    const preview = await startSkinPreview({ app, look: 'plain', currency: 'GBP', openRuntime: kept });
     expect(runTrustedKeys()).toContain('pizza-place');
     expect((await fetch(`${preview.origin}/api/v1/healthz`)).status).toBe(200);
+    expect(await meta!.db.selectFrom('adminium_connections').select('currency').execute()).toEqual([{ currency: 'GBP' }]);
     await preview.close();
     expect(runTrustedKeys()).not.toContain('pizza-place');
     expect(existsSync(preview.dir)).toBe(false);

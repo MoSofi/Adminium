@@ -52,6 +52,8 @@ export interface ThrowawayAppOptions {
    * settings, which go with its folder.
    */
   standInNotice?: { businessName: string; noticeUrl: string } | undefined;
+  /** The currency its database sells in (`GBP`): prices are shown without one when omitted, unless the app's sample says its own. */
+  currency?: string | undefined;
   /** The loopback port; 0 picks a free one. */
   port?: number | undefined;
   /** Keep the temp folder when closed. */
@@ -164,6 +166,10 @@ export async function startThrowawayApp(opts: ThrowawayAppOptions): Promise<Thro
     const created = await call('POST', '/api/v1/connections', { payload: { name: 'Preview', engine: 'sqlite', dsn: `sqlite:${sourceFile}` } });
     const connectionId = record(created.json)['id'];
     if (created.status !== 201 || typeof connectionId !== 'string') throw new Error(`A fresh Adminium would not take its database: ${why(created)}`);
+    if (opts.currency !== undefined) {
+      const set = await call('PATCH', `/api/v1/connections/${connectionId}`, { payload: { currency: opts.currency } });
+      if (set.status !== 200) throw new Error(`The preview would not take the currency ${opts.currency}: ${why(set)}`);
+    }
     await call('POST', `/api/v1/connections/${connectionId}/introspect`);
 
     for (const name of opts.addOnsDir === undefined ? [] : readdirSync(opts.addOnsDir).filter((n) => n.endsWith('.tgz')).sort()) {

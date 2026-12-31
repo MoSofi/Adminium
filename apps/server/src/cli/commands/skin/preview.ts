@@ -20,6 +20,7 @@ const flags: FlagSpecs = {
   version: { type: 'string', placeholder: '<x.y.z>', describe: 'The released version to preview on (default: the one the marketplace offers)' },
   package: { type: 'string', placeholder: '<file.tgz>', describe: 'A released app package already on disk, in place of a download' },
   'add-ons': { type: 'string', placeholder: '<dir>', describe: 'A folder of add-on packages the app needs (<key>-<version>.tgz with .tgz.integrity)' },
+  currency: { type: 'string', placeholder: '<code>', describe: 'The currency the shop shows its prices in, GBP for example', defaultDescription: "the sample data's own, or none" },
   port: { type: 'string', placeholder: '<n>', describe: 'The loopback port', defaultDescription: 'a free one' },
   path: { type: 'string', multiple: true, placeholder: '<path>', describe: 'A customer page to review or shoot, under the customer side (repeat it)', defaultDescription: '/' },
   review: { type: 'boolean', describe: "Open each page in Chromium and run the kit's rendered review, then stop" },
@@ -30,7 +31,7 @@ const flags: FlagSpecs = {
 export const skinPreviewCommand: Command = {
   name: 'preview',
   summary: 'Show a skin folder on the released app, in your browser',
-  usage: 'adminium skin preview [folder] [--app <key>] [--package <file>] [--port <n>] [--review] [--shots <dir>] [--path <p>…]',
+  usage: 'adminium skin preview [folder] [--app <key>] [--package <file>] [--currency <code>] [--port <n>] [--review] [--shots <dir>] [--path <p>…]',
   describe:
     'Starts a throwaway Adminium on 127.0.0.1 with an empty SQLite database,\n' +
     "installs the app's released package (downloaded from downloads.adminium.dev\n" +
@@ -64,10 +65,12 @@ export const skinPreviewCommand: Command = {
     if (app.key !== key) throw new CliUsageError(`The package is ${app.key}, the skin is for ${key}.`, 'skin preview');
     const port = typeof values['port'] === 'string' ? Number(values['port']) : 0;
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new CliUsageError('--port is a port number.', 'skin preview');
+    const currency = typeof values['currency'] === 'string' ? values['currency'].toUpperCase() : undefined;
+    if (currency !== undefined && !/^[A-Z]{3}$/.test(currency)) throw new CliUsageError('--currency is a code of three letters, such as GBP.', 'skin preview');
     io.out(`Starting ${key} ${app.version} (${app.from})…`);
     let preview: Awaited<ReturnType<typeof startSkinPreview>>;
     try {
-      preview = await startSkinPreview({ app, folder, port, ...(addOnsDir === undefined ? {} : { addOnsDir }), onStep: (text) => io.out(`✓ ${text}`) });
+      preview = await startSkinPreview({ app, folder, port, ...(currency === undefined ? {} : { currency }), ...(addOnsDir === undefined ? {} : { addOnsDir }), onStep: (text) => io.out(`✓ ${text}`) });
     } catch (error) {
       throw new CliError(error instanceof Error ? error.message : String(error));
     }

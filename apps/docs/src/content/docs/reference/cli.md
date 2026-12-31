@@ -623,7 +623,7 @@ form at adminium.dev, packed without a manifest.
 ### `skin preview`
 
 ```
-adminium skin preview [folder] [--app <key>] [--version <x.y.z>] [--package <file>] [--add-ons <dir>] [--port <n>] [--review] [--shots <dir>] [--path <p>]…
+adminium skin preview [folder] [--app <key>] [--version <x.y.z>] [--package <file>] [--add-ons <dir>] [--currency <code>] [--port <n>] [--review] [--shots <dir>] [--path <p>]…
 ```
 
 Starts a throwaway Adminium on `127.0.0.1` with an empty SQLite database,
@@ -640,6 +640,7 @@ Nothing of yours is changed, and Ctrl-C ends it.
 | `--version <x.y.z>` | The released version to show it on. Default: the one the marketplace offers |
 | `--package <file>` | An app package already on disk (`<key>-<version>.tgz`), in place of a download |
 | `--add-ons <dir>` | A folder of add-on packages the app needs (`<key>-<version>.tgz` with `.tgz.integrity`), in place of a download |
+| `--currency <code>` | The currency the shop shows its prices in, `GBP` for example. Default: the one its sample data says, or none |
 | `--port <n>` | The loopback port. Default: a free one |
 | `--review` | Open each page in Chromium and run the kit's drawn review (hosts readable and uncovered, every word shown and readable, axe), print what to fix, and stop. Exits `2` when something must be fixed |
 | `--shots <dir>` | Write a phone and a desktop shot of each page, light and dark, and stop |

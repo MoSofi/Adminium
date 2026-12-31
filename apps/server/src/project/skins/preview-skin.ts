@@ -33,6 +33,8 @@ export interface SkinPreviewOptions {
   look?: string;
   /** A folder of add-on packages the app needs (`<key>-<version>.tgz` + `.tgz.integrity`). */
   addOnsDir?: string;
+  /** The currency the shop sells in (`GBP`). */
+  currency?: string;
   /** The loopback port; 0 picks a free one. */
   port?: number;
   /** Keep the temp folder when closed. */
@@ -63,6 +65,7 @@ export async function startSkinPreview(opts: SkinPreviewOptions): Promise<SkinPr
     app: opts.app,
     label: 'skin',
     addOnsDir: opts.addOnsDir,
+    currency: opts.currency,
     port: opts.port,
     keep: opts.keep,
     openRuntime: opts.openRuntime,
