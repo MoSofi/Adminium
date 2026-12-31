@@ -161,7 +161,9 @@ export async function studioWorld(dialect: Dialect, opts: { logger?: Logger; cha
     { id: 3, name: 'Max', user_id: staff['max']!.id },
   ]);
   await put('location_staff', [{ id: 1, location: 'Ottensen', user_id: staff['max']!.id }, { id: 2, location: 'Ottensen', user_id: staff['mia']!.id }]);
-  const years = (n: number) => `${String(new Date().getUTCFullYear() - n)}-01-01`;
+  // The year of the studio's own day: in the first hour of a year there, the UTC year is still the last one, and Tom would be of age.
+  const year = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric' }).format(new Date()));
+  const years = (n: number) => `${String(year - n)}-01-01`;
   await put('people', [
     { id: 1, name: 'Lena', email: 'lena@mail.example', born_on: years(35) },
     { id: 2, name: 'Jana', email: 'jana@mail.example', born_on: years(40) },
