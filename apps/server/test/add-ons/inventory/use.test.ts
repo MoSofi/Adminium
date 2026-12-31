@@ -59,6 +59,18 @@ describe.each(LEGS)('taking stock from batches — %s', (dialect, available) => 
     expect(await qtyOf('LD201')).toBe(0);
   });
 
+  it.skipIf(!run)('an item that has an unnamed batch with no stock line yet, as the sample data makes them, is used short all the same, and once more', async () => {
+    const swab = await item(w, 'Swab', { tracks_batches: true });
+    await w.create('batches', { item_id: swab, code: '-', unassigned: true });
+    await opening(w, room, [{ item_id: swab, qty_typed: 4, unit_cost: 1, batch_code: 'SW1', expires_on: inDays(90) }]);
+    for (const [qty, left] of [[5, -1], [2, -3]] as const) {
+      expect(notes(await w.create('uses', { item_id: swab, qty, place_id: room }))).toContain('short');
+      expect(n((await pointOf(w, swab, room))['on_hand'])).toBe(left);
+    }
+    const levels = await w.rowsOf('levels', `item_id = ${String(swab)}`);
+    expect(levels.map((one) => n(one['qty'])).sort((a, b) => a - b)).toEqual([-3, 0]);
+  });
+
   it.skipIf(!run)('an expired batch is passed over for a use, refused when named, and taken for a write-off', async () => {
     // An opening load takes a batch that has already expired: it is on the shelf, whatever its date.
     await opening(w, room, [

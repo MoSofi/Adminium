@@ -106,6 +106,34 @@ describe.each(LEGS)('the three roles — %s', (dialect, available) => {
     expect(Number((counted.json() as { result: { value: unknown } }).result.value)).toBe(1);
   });
 
+  it.skipIf(!run)('no cost and no sum of money of any table reaches the clerk: not in a row, not as an order, a filter or a total', async () => {
+    const at = await kit('cal');
+    const tables = (inventory!.manifest['requiredSchema'] as { tables: { ref: string; columns: { ref: string; type: string }[] }[] }).tables;
+    const leaks: string[] = [];
+    let asked = 0;
+    for (const table of tables) {
+      const own = at.tables[table.ref];
+      if (own === undefined || own.can['read'] !== true) continue;
+      const money = table.columns.filter((column) => column.type === 'money' || (column.type === 'decimal' && /cost|price|value|amount/.test(column.ref)));
+      if (money.length === 0) continue;
+      const rows = ((await as('cal', 'GET', data(at, table.ref))).json() as { data?: Doc[] }).data ?? [];
+      for (const { ref } of money) {
+        const doors = {
+          'the kit': own.unreadable.includes(ref),
+          'a row': rows.every((row) => !(ref in row)),
+          select: (await as('cal', 'GET', `${data(at, table.ref)}?select=id,${ref}`)).statusCode >= 400,
+          order: (await as('cal', 'GET', `${data(at, table.ref)}?order=${ref}.asc`)).statusCode >= 400,
+          filter: (await as('cal', 'GET', `${data(at, table.ref)}?where=${encodeURIComponent(JSON.stringify({ column: ref, op: 'gt', value: 1 }))}`)).statusCode >= 400,
+          total: (await as('cal', 'POST', '/api/v1/widget-data/query', { descriptor: { kind: 'table-query', connectionId: at.connectionId, source: { name: own.id, type: 'table' }, shape: 'metric+delta', aggregations: [{ fn: 'sum', column: ref, alias: 'x' }] } })).statusCode >= 400,
+        };
+        asked += 1;
+        for (const [door, shut] of Object.entries(doors)) if (!shut) leaks.push(`${table.ref}.${ref} by ${door}`);
+      }
+    }
+    expect(leaks).toEqual([]);
+    expect(asked).toBeGreaterThan(10);
+  }, 120_000);
+
   it.skipIf(!run)('a clerk may receive and count, and may not set things up; a viewer changes nothing', async () => {
     const clerk = await kit('cal');
     expect(clerk.tables['receipts']!.can).toMatchObject({ read: true, create: true });

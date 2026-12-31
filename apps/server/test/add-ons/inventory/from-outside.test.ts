@@ -183,6 +183,7 @@ describe.each(LEGS)('orders of any size, by every way in — %s', (dialect, avai
     const id = await order('shop', Array.from({ length: 20 }, (_, k) => `dish${String(k)}`), Array.from({ length: 20 }, (_, k) => `extra${String(k)}`));
     handed.length = 0;
     expect(await said(w.update('shop_orders', id, { status: 'paying' }, BUYER))).toBe('saved planned,planned');
-    expect(handed.reduce((sum, one) => sum + one, 0)).toBeGreaterThan(600 * 1024);
+    // Large on purpose: less than this and the names were not in it. (It was 600 KiB while whole rows were read, not the columns that are used.)
+    expect(handed.reduce((sum, one) => sum + one, 0)).toBeGreaterThan(400 * 1024);
   }, 300_000);
 });

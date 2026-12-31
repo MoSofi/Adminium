@@ -14,7 +14,7 @@ import { normalizeWriteValue } from '../../../src/crud/write-values.js';
 import { CATCH_UP_JOB, HOLDS_TRIES, runCatchUp, type Wait } from '../../../src/ledgers/catch-up.js';
 import { LEGS } from '../../invoicing-install.helpers.js';
 import { BUYER, DESK, builtAddOn, installBuilt, writing, type Writing } from '../harness.js';
-import { item, levelOf, movementsOf, n, opening, place, pointOf } from './world.js';
+import { item, levelOf, n, opening, place, pointOf } from './world.js';
 
 /** The add-on as it is built, its counts needing what waits first (a build from before that word is given it here). */
 const inventory = ((built) => {

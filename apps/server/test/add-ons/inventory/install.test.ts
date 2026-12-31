@@ -3,7 +3,7 @@
  * INVENTORY, INSTALLED.
  *
  * The add-on as it is built in the add-ons repository, installed with no app
- * on each database: its thirty-two tables under its own name, the rows it starts
+ * on each database: its forty tables under its own name, the rows it starts
  * with, and the role its installer is given.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -29,9 +29,9 @@ describe.each(LEGS)('Inventory installed with no app — %s', (dialect, availabl
     if (run) await world.h.close();
   });
 
-  it.skipIf(!run)('makes thirty-two tables under its own name, and says nothing was left out', async () => {
+  it.skipIf(!run)('makes forty tables under its own name, and says nothing was left out', async () => {
     const tables = (inventory?.manifest['requiredSchema'] as { tables: { ref: string }[] }).tables.map((table) => table.ref);
-    expect(tables).toHaveLength(32);
+    expect(tables).toHaveLength(40);
     const made = await world.h.tableNames();
     for (const ref of tables) expect(made, ref).toContain(world.real(ref));
     // Nothing of the manifest was skipped or refused on the way in.
@@ -53,13 +53,13 @@ describe.each(LEGS)('Inventory installed with no app — %s', (dialect, availabl
     expect(Number(settings[0]?.['count_stale_days'])).toBe(90);
   });
 
-  it.skipIf(!run)('installs fifteen generated pages with no warning, and ships seven screens of its own code', async () => {
+  it.skipIf(!run)('installs seventeen generated pages with no warning, and ships ten screens of its own code', async () => {
     const pages = world.reply['pages'] as { created: string[]; warnings: unknown[] };
-    expect(pages.created).toEqual(['inventory-overview', 'inventory-items', 'inventory-stock-by-place', 'inventory-set-aside', 'inventory-movements', 'inventory-receipts', 'inventory-transfers', 'inventory-purchase-orders', 'inventory-batches', 'inventory-suppliers', 'inventory-places', 'inventory-categories', 'inventory-reasons', 'inventory-kits', 'inventory-settings']);
+    expect(pages.created).toEqual(['inventory-overview', 'inventory-items', 'inventory-stock-by-place', 'inventory-set-aside', 'inventory-movements', 'inventory-receipts', 'inventory-transfers', 'inventory-purchase-orders', 'inventory-batches', 'inventory-numbered-pieces', 'inventory-owners', 'inventory-suppliers', 'inventory-places', 'inventory-categories', 'inventory-reasons', 'inventory-kits', 'inventory-settings']);
     // A page bound to no table, or a form naming a column that is not there, would be told here.
     expect(pages.warnings).toEqual([]);
     const code = ((inventory?.manifest['addOn'] as { pages: { ref: string; titles?: Record<string, string> }[] }).pages);
-    expect(code.map((page) => page.ref)).toEqual(['inventory-receive', 'inventory-transfer', 'inventory-counts', 'inventory-batch', 'inventory-to-make', 'inventory-opening-stock', 'inventory-stock-rules']);
+    expect(code.map((page) => page.ref)).toEqual(['inventory-receive', 'inventory-transfer', 'inventory-counts', 'inventory-batch', 'inventory-shelves', 'inventory-put-away', 'inventory-numbers', 'inventory-to-make', 'inventory-opening-stock', 'inventory-stock-rules']);
     // Each says its title in eight languages: the sidebar is drawn before the screen's own words are loaded.
     for (const page of code) expect(Object.keys(page.titles ?? {}), page.ref).toHaveLength(8);
   });

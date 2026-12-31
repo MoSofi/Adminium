@@ -8,20 +8,33 @@ import { CATCH_UP_JOB, catchUpOne, runCatchUp, waitingReceipts, type Wait } from
 import { closeReceipts } from '../../../src/ledgers/close-receipts.js';
 import { LEGS } from '../../invoicing-install.helpers.js';
 import { BUYER, CLERK, DESK, builtAddOn, installBuilt, writing, type Writing } from '../harness.js';
-import { item, levelOf, movementsOf, n, opening, place, pointOf } from './world.js';
+import { item, levelOf, n, opening, place, pointOf } from './world.js';
 
 const inventory = builtAddOn('inventory');
-type Kept = { compatibility: { minAdminiumVersion: string }; requiredSchema: { tables: { postings?: { into: { action: string } }[] }[] }; addOn: { ledgers: { actions: Record<string, Record<string, unknown>> }[] } };
+type Kept = { compatibility: { minAdminiumVersion: string }; requiredSchema: { tables: { columns: { rules?: Record<string, unknown> }[]; postings?: { into: { ledger?: string; action: string } }[] }[] }; addOn: { ledgers: { actions: Record<string, Record<string, unknown>> }[] } };
 /** The actions that today read more than an Adminium of then lets them, or that did not exist. Counting and selling need none of them. */
-const NEWER = ['receive', 'send-back', 'make', 'take', 'batch-state'];
+const NEWER = ['receive', 'send-back', 'make', 'take', 'batch-state', 'transfer', 'adopt', 'count-item'];
+/** How many rows a read took then, and how many reads an action had: shelves and reasons are what it can do without here. */
+const ROWS_THEN = 1000;
+const READS_THEN = 6;
 /** The kept manifest as shops had it before: for an older Adminium, and without the words the engine then has to supply. */
 const longAgo = (manifest: Kept): Kept => {
   const { actions } = manifest.addOn.ledgers[0]!;
   delete actions['count-mark']!['settledFirst'];
   delete (actions['hold']!['unavailable'] as { allow: { unless?: unknown } }).allow.unless;
   for (const name of NEWER) delete actions[name];
+  for (const action of Object.values(actions) as { reads?: { as: string; limit?: number; columns?: unknown }[] }[]) {
+    for (const read of action.reads ?? []) {
+      delete read.columns;
+      if (read.limit !== undefined) read.limit = Math.min(read.limit, ROWS_THEN);
+    }
+    if ((action.reads?.length ?? 0) > READS_THEN) action.reads = action.reads!.filter((read) => !['spots', 'reasons'].includes(read.as));
+  }
+  // The books of numbered pieces came later altogether.
+  manifest.addOn.ledgers.splice(1);
   for (const table of manifest.requiredSchema.tables) {
-    const left = table.postings?.filter((posting) => !NEWER.includes(posting.into.action)) ?? [];
+    for (const column of table.columns) delete column.rules?.['ledgerOnly'];
+    const left = table.postings?.filter((posting) => (posting.into.ledger ?? 'stock') === 'stock' && !NEWER.includes(posting.into.action)) ?? [];
     if (left.length > 0) table.postings = left;
     else delete table.postings;
   }
