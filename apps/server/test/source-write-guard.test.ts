@@ -77,6 +77,8 @@ const ALLOWED: Record<string, string> = {
     "a removed row's mail (`outbox.onDelete: release`): inside the delete's own write, the outbox rows that link to it lose the link, as a foreign key's ON DELETE SET NULL would, and its messages that had not gone are skipped as removed — put back as they were when the delete removes nothing; the delete's audit and live frame carry it",
   'apps/derived-fill.ts':
     "an app update's fill of the derived columns it adds or changes (copies, formulas, rollups, balances) on the rows already there: Adminium's own columns, by key, in one transaction with the write path's own pieces, as a settle writes them — no rule of the table decides them and no hook or live frame is owed for a value nobody typed",
+  'apps/worked-out-later.ts':
+    "an add-on update's fill of the columns its new version works out (copies, formulas, totals, balances) on the rows already there: Adminium's own columns, by key, a page at a time under the rows' lock, for the reasons `apps/derived-fill.ts` gives",
   'apps/people-carry.ts':
     "an app update's one-time carry of each person's newest old answer into their declared consent column, as a yes (or no) with no record: by key, in one transaction, never through a save, which would stamp the update's runner as the one who ticked it and tell the consent log a change nobody made",
   'apps/manifest-seeds.ts':
