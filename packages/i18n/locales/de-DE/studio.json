@@ -4911,6 +4911,8 @@
     "title": "Fehlerberichte",
     "subtitle": "Was dieser Server der Firma, die ihn betreibt, mitteilt, wenn etwas schiefgeht.",
     "loadFailed": "Die Fehlerberichte konnten nicht gelesen werden. Lade die Seite neu.",
+    "none": "Dieser Server sendet keine Fehlerberichte",
+    "noneBody": "Du betreibst ihn selbst, deshalb erfährt niemand sonst, wenn etwas schiefgeht. Fehler stehen nur im eigenen Protokoll dieses Servers.",
     "on": "Fehlerberichte sind an",
     "off": "Fehlerberichte sind aus",
     "badgeOn": "An",

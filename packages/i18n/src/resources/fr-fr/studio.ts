@@ -4921,6 +4921,8 @@ export default {
     "title": "Rapports d’erreurs",
     "subtitle": "Ce que ce serveur signale à l’entreprise qui l’exploite quand quelque chose ne fonctionne plus.",
     "loadFailed": "Les rapports d’erreurs n’ont pas pu être lus. Rechargez la page.",
+    "none": "Ce serveur n’envoie aucun rapport d’erreur",
+    "noneBody": "Vous l’exploitez vous-même : personne d’autre n’est informé en cas de problème. Les erreurs sont seulement notées dans le journal de ce serveur.",
     "on": "Les rapports d’erreurs sont activés",
     "off": "Les rapports d’erreurs sont désactivés",
     "badgeOn": "Activé",

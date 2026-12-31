@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 5020 entries. */
+/** `namespace:key` — 5021 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:kept.elsewhere.title',
@@ -2586,6 +2586,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:enrich.skip.title',
   'studio:enrich.title',
   'studio:errorReports.loadFailed',
+  'studio:errorReports.none',
   'studio:errorReports.subtitle',
   'studio:errorReports.title',
   'studio:exportEverything.copyLabel',

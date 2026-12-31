@@ -15,8 +15,8 @@ import type { ErrorReportsSettings } from './errorReportsApi.js';
 
 const BATCH = { v: 1, version: '0.4.30', errors: [{ where: 'server', kind: 'TypeError', count: 2 }, { where: 'dashboard', kind: 'Error', count: 1 }], speed: [{ route: '/api/v1/bootstrap' }] };
 
-function open(data: ErrorReportsSettings | null) {
-  vi.stubGlobal('fetch', vi.fn(async () => (data === null ? jsonResponse(404, { error: { code: 'NOT_FOUND', message: 'no' } }) : jsonResponse(200, { data }))));
+function open(data: ErrorReportsSettings | number) {
+  vi.stubGlobal('fetch', vi.fn(async () => (typeof data === 'number' ? jsonResponse(data, { error: { code: 'NO', message: 'no' } }) : jsonResponse(200, { data }))));
   show();
 }
 function show() {
@@ -75,7 +75,13 @@ describe('Settings → Error reports', () => {
   });
 
   it('says so when it cannot be read', async () => {
-    open(null);
+    open(500);
     expect(await screen.findByText('The error reports could not be read. Reload the page.')).toBeTruthy();
+  });
+
+  it('says that a server nobody operates for its owner sends none', async () => {
+    open(404);
+    expect(await screen.findByText('This server sends no error reports')).toBeTruthy();
+    expect(screen.queryByText(/could not be read/)).toBeNull();
   });
 });

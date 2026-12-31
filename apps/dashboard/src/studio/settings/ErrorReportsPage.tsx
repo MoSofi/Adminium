@@ -13,6 +13,7 @@ import { ChevronRight, ExternalLink, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Alert, Badge, Button, Card, IconTile } from '@adminium/ui';
 
+import { ApiError } from '../../app/api.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
@@ -55,6 +56,17 @@ export function ErrorReportsPage(): ReactNode {
   const query = useInfiniteQuery(errorReportsQuery());
   const title = <PageActions title={t('studio:errorReports.title', 'Error reports')} subtitle={t('studio:errorReports.subtitle', 'What this server tells the company that runs it when something breaks.')} />;
 
+  // Nobody operates this server for its owner: there is nobody it could tell.
+  if (query.error instanceof ApiError && query.error.status === 404) {
+    return (
+      <PageSurface width="page" className="flex flex-col gap-4">
+        {title}
+        <Alert tone="info" title={t('studio:errorReports.none', 'This server sends no error reports')}>
+          {t('studio:errorReports.noneBody', 'You run it yourself, so nobody else is told when something breaks. Errors are only written to this server’s own log.')}
+        </Alert>
+      </PageSurface>
+    );
+  }
   if (query.data === undefined) {
     return (
       <PageSurface width="page" className="flex flex-col gap-4">

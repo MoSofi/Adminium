@@ -40499,6 +40499,14 @@
     "status": "mt",
     "srcHash": "76360d4082ad"
   },
+  "studio.errorReports.none": {
+    "status": "mt",
+    "srcHash": "1af40ccd4bc1"
+  },
+  "studio.errorReports.noneBody": {
+    "status": "mt",
+    "srcHash": "f23119084d2a"
+  },
   "studio.errorReports.off": {
     "status": "mt",
     "srcHash": "e13ac649f4f4"

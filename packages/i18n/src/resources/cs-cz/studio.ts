@@ -4921,6 +4921,8 @@ export default {
     "title": "Hlášení chyb",
     "subtitle": "Co tento server sděluje firmě, která ho provozuje, když se něco pokazí.",
     "loadFailed": "Hlášení chyb se nepodařilo načíst. Načtěte stránku znovu.",
+    "none": "Tento server neposílá žádná hlášení chyb",
+    "noneBody": "Provozujete ho sami, takže se nikdo jiný nedozví, že se něco pokazilo. Chyby se zapisují jen do vlastního protokolu tohoto serveru.",
     "on": "Hlášení chyb jsou zapnutá",
     "off": "Hlášení chyb jsou vypnutá",
     "badgeOn": "Zapnuto",

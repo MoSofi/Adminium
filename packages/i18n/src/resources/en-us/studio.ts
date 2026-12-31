@@ -4921,6 +4921,8 @@ export default {
     "title": "Error reports",
     "subtitle": "What this server tells the company that runs it when something breaks.",
     "loadFailed": "The error reports could not be read. Reload the page.",
+    "none": "This server sends no error reports",
+    "noneBody": "You run it yourself, so nobody else is told when something breaks. Errors are only written to this server’s own log.",
     "on": "Error reports are on",
     "off": "Error reports are off",
     "badgeOn": "On",

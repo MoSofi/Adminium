@@ -4921,6 +4921,8 @@ export default {
     "title": "Fejlrapporter",
     "subtitle": "Hvad denne server fortæller firmaet, der driver den, når noget går galt.",
     "loadFailed": "Fejlrapporterne kunne ikke læses. Genindlæs siden.",
+    "none": "Denne server sender ingen fejlrapporter",
+    "noneBody": "Du driver den selv, så ingen andre får besked, når noget går galt. Fejl skrives kun i serverens egen log.",
     "on": "Fejlrapporter er slået til",
     "off": "Fejlrapporter er slået fra",
     "badgeOn": "Til",
