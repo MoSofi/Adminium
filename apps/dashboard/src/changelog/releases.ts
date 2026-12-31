@@ -67,6 +67,23 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.31',
+    date: '2026-12-31',
+    title: 'A site with a shape of its own',
+    summary:
+      'The menu of a site can stand at any side of the window and look like a label, a keypad or a remote control. Forms, pictures and rows of parts have new ways to stand on the page.',
+    changes: [
+      { tag: 'New', text: 'Sites: the menu can stand at the top, at either side or at the foot of the window, as a line, a list, keys or soft pads.' },
+      { tag: 'New', text: 'Sites: a form can be boxes, lines to write on, one sentence with gaps, or tiles to pick from.' },
+      { tag: 'New', text: 'Sites: a part can stay in view while the longer part beside it goes by, a row of parts can move past sideways, and a thing can drop into its place.' },
+      { tag: 'New', text: 'Sites in languages written from the right: a section can keep its places beside a picture that can’t be turned over.' },
+      { tag: 'Improved', text: 'Designer: the Style panel has all of it.' },
+      { tag: 'Improved', text: 'Sites: a price, a time or a size that is a word of its own never breaks over two lines.' },
+      { tag: 'Fixed', text: 'Sites: light words on a picture that is held while the page scrolls stay readable for visitors whose device asks for less motion.' },
+      { tag: 'Fixed', text: 'Sites: a film with full height, or behind its section, keeps its shape. A site that has one can look a little different after the update.' },
+    ],
+  },
+  {
     version: '0.4.30',
     date: '2026-12-31',
     title: 'Money with an old day is named, and “sent” means sent',
