@@ -1050,7 +1050,8 @@ export async function writeManifestRules(input: {
         desired.push({ ref: table.ref, table: real.id, column: column.ref, op: 'column.default', value: stamp });
       } else if (column.default === 'now' && column.type === 'timestamptz' && column.rules?.default === undefined) {
         desired.push({ ref: table.ref, table: real.id, column: column.ref, op: 'column.default', value: { kind: 'now' } });
-      } else if (column.rules?.default === undefined && paidIn.has(`${table.ref}.${column.ref}`)) {
+      } else if (paidIn.has(`${table.ref}.${column.ref}`) && column.rules?.default === undefined && column.rules?.options === undefined && column.rules?.validation === undefined) {
+        // Not where the column takes some values only: the connection's may be none of them, and the row would be refused.
         desired.push({ ref: table.ref, table: real.id, column: column.ref, op: 'column.default', value: { kind: 'from', from: 'connection.currency' } });
       }
       // What the column IS, which SQLite's `integer` does not say: a yes or a no, on every engine.

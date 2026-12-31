@@ -28,7 +28,7 @@ const id = { ref: 'id', type: 'int', role: 'pk' };
 const money = (ref: string) => ({ ref, type: 'decimal', scale: 2, default: 0 });
 
 /** A shop whose orders are paid in the currency of its settings row, "USD" by the column's own default. */
-function shop(version: string, currency: Doc = { setting: { table: 'settings', column: 'currency' } }, seeds: Doc[] = [{ table: 'settings', rows: [{ name: 'Shop' }] }]): Doc {
+function shop(version: string, currency: Doc = { setting: { table: 'settings', column: 'currency' } }, seeds: Doc[] = [{ table: 'settings', rows: [{ name: 'Shop' }] }], rules: Doc = {}): Doc {
   return appManifest('shop', {
     name: 'Shop',
     version,
@@ -37,7 +37,7 @@ function shop(version: string, currency: Doc = { setting: { table: 'settings', c
       prefixed: true,
       tables: [
         // `shown_in` is a currency too, and nothing is paid in it: its default stands.
-        { ref: 'settings', columns: [id, { ref: 'name', type: 'text', maxLength: 80 }, { ref: 'currency', type: 'text', maxLength: 3, default: 'USD' }, { ref: 'shown_in', type: 'text', maxLength: 3, default: 'USD' }] },
+        { ref: 'settings', columns: [id, { ref: 'name', type: 'text', maxLength: 80 }, { ref: 'currency', type: 'text', maxLength: 3, default: 'USD', ...rules }, { ref: 'shown_in', type: 'text', maxLength: 3, default: 'USD' }] },
         { ref: 'orders', columns: [id, { ref: 'number', type: 'text', maxLength: 40 }, money('total'), money('balance')] },
         { ref: 'order_payments', columns: [id, { ref: 'order_id', type: 'fk', references: 'orders' }, money('amount'), { ref: 'paid_on', type: 'date', nullable: true }, { ref: 'method', type: 'enum', enum: ['cash', 'online'], default: 'cash' }, { ref: 'payment_ref', type: 'text', maxLength: 64, nullable: true, unique: true }] },
       ],
@@ -107,6 +107,11 @@ for (const [dialect, available] of ENGINES) {
       expect(await rows()).toEqual([['Shop', 'USD', 'USD']]);
       await h!.close();
       await open('GBP', shop('1.0.0', { fixed: 'USD' }));
+      expect(await rows()).toEqual([['Shop', 'USD', 'USD']]);
+    }, 240_000);
+
+    it('a column that takes some currencies only keeps its own default: the connection’s may be none of them', async () => {
+      await open('GBP', shop('1.0.0', undefined, undefined, { rules: { options: { values: [{ value: 'USD' }, { value: 'EUR' }] } } }));
       expect(await rows()).toEqual([['Shop', 'USD', 'USD']]);
     }, 240_000);
 
