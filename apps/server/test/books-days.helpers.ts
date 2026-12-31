@@ -4,7 +4,7 @@
  * kitchen whose guests pay the rest at the door, and visits with a deposit.
  * And books it is connected to, on a clock the test moves.
  */
-import { BOOKS_FLOOR, BOOKS_RATES_FLOOR } from '@adminium/manifest';
+import { BOOKS_FLOOR, BOOKS_RATES_FLOOR, CREDIT_NOTES_FLOOR } from '@adminium/manifest';
 import { booksRepo, manifestsRepo, outsideSendsRepo, paymentAttemptsRepo, type OutsideChannel, type OutsideSend } from '@adminium/meta';
 import { sql } from 'kysely';
 import { expect, vi } from 'vitest';
@@ -162,15 +162,16 @@ export const SEVERAL = (): Record<string, unknown> => {
 
 /** An invoice as an add-on's shape has it, with what the books need of it said once. */
 const SHAPE = {
-  document: [text('number'), state('draft', 'sent', 'void'), { ref: 'issued_on', type: 'date', nullable: true }, { ref: 'due_on', type: 'date', nullable: true }, text('currency', 3), text('tax_note'), ...['net', 'tax', 'total', 'paid', 'balance'].map(money)],
+  document: [text('number'), state('draft', 'sent', 'void'), { ref: 'issued_on', type: 'date', nullable: true }, { ref: 'due_on', type: 'date', nullable: true }, text('currency', 3), text('tax_note'), text('tax_by'), ...['net', 'tax', 'total', 'paid', 'balance'].map(money)],
   lines: [{ ref: 'document_id', type: 'fk', references: 'document' }, ...['net', 'tax'].map(money), rate('tax_rate'), text('exempt_reason')],
   payments: [{ ref: 'document_id', type: 'fk', references: 'document' }, ...['amount', 'given_back'].map(money), { ref: 'method', type: 'enum', enum: ['bank-transfer', 'cash', 'online'], default: 'cash' }, text('provider'), { ref: 'paid_on', type: 'date', nullable: true }, { ref: 'voided', type: 'bool', default: false }],
-  credits: [{ ref: 'document_id', type: 'fk', references: 'document' }, text('number'), { ref: 'issued_on', type: 'date', nullable: true }, money('amount')],
+  credits: [{ ref: 'document_id', type: 'fk', references: 'document' }, text('number'), { ref: 'issued_on', type: 'date', nullable: true }, money('amount'), { ...rate('tax_rate'), default: undefined, nullable: true }],
 } as Record<string, Record<string, unknown>[]>;
 
-export const INVOICES_ADD_ON = (): Record<string, unknown> =>
+/** `newer`: with what the books read since CREDIT_NOTES_FLOOR, a credit note's own rate and a tax worked out by rate. */
+export const INVOICES_ADD_ON = (newer = false): Record<string, unknown> =>
   addOnManifest('invoices', {
-    compatibility: { minAdminiumVersion: BOOKS_FLOOR, requires: [] },
+    compatibility: { minAdminiumVersion: newer ? CREDIT_NOTES_FLOOR : BOOKS_FLOOR, requires: [] },
     addOn: {
       slots: [],
       shapes: [
@@ -179,9 +180,9 @@ export const INVOICES_ADD_ON = (): Record<string, unknown> =>
           version: 3,
           parts: Object.fromEntries(Object.entries(SHAPE).map(([part, columns]) => [part, { columns: [id, ...columns] }])),
           books: {
-            document: { number: 'number', day: 'issued_on', due: 'due_on', currency: 'currency', when: { column: 'status', in: ['sent'] }, void: { column: 'status', in: ['void'] }, net: 'net', tax: 'tax', total: 'total', lines: { part: 'lines', net: 'net', tax: 'tax', rate: 'tax_rate', exempt: 'exempt_reason' }, note: 'tax_note' },
+            document: { number: 'number', day: 'issued_on', due: 'due_on', currency: 'currency', when: { column: 'status', in: ['sent'] }, void: { column: 'status', in: ['void'] }, net: 'net', tax: 'tax', total: 'total', lines: { part: 'lines', net: 'net', tax: 'tax', rate: 'tax_rate', exempt: 'exempt_reason', ...(newer ? { taxBy: 'tax_by' } : {}) }, note: 'tax_note' },
             payments: { part: 'payments', day: 'paid_on', amount: 'amount', less: ['given_back'], method: 'method', provider: 'provider', unless: 'voided' },
-            credits: { part: 'credits', number: 'number', day: 'issued_on', amount: 'amount' },
+            credits: { part: 'credits', number: 'number', day: 'issued_on', amount: 'amount', ...(newer ? { rate: 'tax_rate' } : {}) },
           },
         },
       ],

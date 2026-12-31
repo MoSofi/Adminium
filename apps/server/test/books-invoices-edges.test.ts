@@ -59,6 +59,65 @@ for (const [dialect, available] of LEGS) {
       expect({ held: await held(shop), shown: await changed(shop) }).not.toEqual({ held: 11900 - 1190, shown: [] });
     }));
 
+    it('an invoice taken out of tax as a whole goes without any, whatever rate its lines still say', using(false, async (shop) => {
+      const client = await shop.put('clients', { company: 'Nordlicht GmbH', address: 'Hafenstr. 1', tax_number: 'DE1' });
+      const bill = async (number: string, doc: Record<string, unknown>, line: Record<string, unknown>) => {
+        const key = await shop.put('bills', { number, status: 'draft', issued_on: '2026-03-02', due_on: '2026-03-02', currency: 'EUR', client_id: client, net: '100.00', tax: '0.00', total: '100.00', ...doc });
+        await shop.put('bill_lines', { document_id: key, net: '100.00', tax: '19.00', tax_rate: '19', ...line });
+        await shop.set('bills', key, { status: 'sent' });
+      };
+      await bill('A-1', { tax_note: 'reverse-charge' }, {});
+      await bill('A-2', {}, { tax: '0.00', exempt_reason: 'Reverse charge, § 13b' });
+      for (const at of ['2026-03-03T10:00:00Z', '2026-03-03T11:00:00Z']) await shop.at(at);
+      const sent = await shop.sends();
+      expect(sent.map((one) => [one.number, one.total, one.tax, one.state])).toEqual([['A-1', 10_000, 0, 'sent'], ['A-2', 10_000, 0, 'sent']]);
+      const lines = [];
+      for (const one of sent) {
+        const answer = await shop.sources.document(shop.channel, { kind: one.kind, source: one.source, asDay: null, id: one.id }, new Map());
+        lines.push(answer.ok ? answer.document.lines.map((line) => line.line) : answer);
+      }
+      expect(lines).toEqual([['biller:reverse-charge'], ['biller:reverse-charge']]);
+    }));
+
+    it('an invoice whose tax is worked out by rate has the tax of each rate that stands on it', async () => {
+      const shop = await openShop(dialect, '2026-03-02', BILLER(), { key: 'biller', addOns: [INVOICES_ADD_ON(true)] });
+      try {
+        const client = await shop.put('clients', { company: 'Nordlicht GmbH', address: 'Hafenstr. 1', tax_number: 'DE1' });
+        await shop.gear('invoices', 'self');
+        // Three of 33.33 at 19 % come to 19.00 and three of 3.50 at 7 % to 0.74: added up by line, 18.99 and 0.75.
+        const key = await shop.put('bills', { number: 'A-1', status: 'draft', issued_on: '2026-03-02', due_on: '2026-03-02', currency: 'EUR', client_id: client, tax_by: 'rate', net: '110.49', tax: '19.74', total: '130.23' });
+        for (const [net, tax, tax_rate] of [['33.33', '6.33', '19'], ['3.50', '0.25', '7']]) for (let n = 0; n < 3; n += 1) await shop.put('bill_lines', { document_id: key, net, tax, tax_rate });
+        await shop.set('bills', key, { status: 'sent' });
+        for (const at of ['2026-03-03T10:00:00Z', '2026-03-03T11:00:00Z']) await shop.at(at);
+        const [sent] = await shop.sends();
+        expect(sent).toMatchObject({ state: 'sent', tax: 1974 });
+        const answer = await shop.sources.document(shop.channel, { kind: 'invoice', source: sent!.source, asDay: null, id: sent!.id }, new Map());
+        expect(answer.ok && answer.document.lines.map((one) => [one.line, one.net, one.tax])).toEqual([['biller:sales.1900', 9999, 1900], ['biller:sales.700', 1050, 74]]);
+      } finally {
+        await shop.close();
+      }
+    });
+
+    it('a credit note that says its rate is taken from what was sold at that rate', async () => {
+      const shop = await openShop(dialect, '2026-03-02', BILLER(), { key: 'biller', addOns: [INVOICES_ADD_ON(true)] });
+      try {
+        const client = await shop.put('clients', { company: 'Nordlicht GmbH', address: 'Hafenstr. 1', tax_number: 'DE1' });
+        for (const gear of ['invoices', 'corrections']) await shop.gear(gear, 'self');
+        const key = await shop.put('bills', { number: 'A-1', status: 'draft', issued_on: '2026-03-02', due_on: '2026-03-02', currency: 'EUR', client_id: client, net: '200.00', tax: '26.00', total: '226.00' });
+        await shop.put('bill_lines', { document_id: key, net: '100.00', tax: '19.00', tax_rate: '19' });
+        await shop.put('bill_lines', { document_id: key, net: '100.00', tax: '7.00', tax_rate: '7' });
+        await shop.set('bills', key, { status: 'sent' });
+        // Ten and its 7 %; then one that says no rate, a tenth of the 215.30 left.
+        await shop.put('bill_credits', { document_id: key, number: 'C-1', issued_on: '2026-03-03', amount: '10.70', tax_rate: '7' });
+        await shop.put('bill_credits', { document_id: key, number: 'C-2', issued_on: '2026-03-04', amount: '21.53' });
+        for (const at of ['2026-03-05T10:00:00Z', '2026-03-05T11:00:00Z', '2026-03-05T12:00:00Z']) await shop.at(at);
+        const credits = (await shop.sends()).filter((one) => one.kind === 'credit').map((one) => [one.number, one.total, one.tax, one.state]);
+        expect(credits).toEqual([['C-1', 1070, 70, 'sent'], ['C-2', 2153, 190 + 63, 'sent']]);
+      } finally {
+        await shop.close();
+      }
+    });
+
     it('an invoice voided and brought back by Undo is in the books again, or shown', using(false, async (shop, bill) => {
       const key = await bill('A-1', '2026-03-02');
       for (const at of ['2026-03-03T10:00:00Z', '2026-03-03T11:00:00Z']) await shop.at(at);

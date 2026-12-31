@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 
 import type { AccountingParty } from '@adminium/add-on-contracts';
 import { BUILTIN_LOCALE_IDS } from '@adminium/i18n';
-import { currencyScale } from '@adminium/manifest';
+import { currencyScale, rollupValue } from '@adminium/manifest';
 import { booksRepo, outsideSendsRepo, paymentAttemptsRepo, refundsRepo, type BooksSeen, type MetaDb, type OutsideChannel, type OutsidePart, type OutsideSend, type PartFigures } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
@@ -24,7 +24,8 @@ import type { SourceRef } from '../../outside-sends/service.js';
 import { movedBack, realMoney } from '../moved.js';
 import { collectiveQuestion, rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksCheck, type BooksLine, type BooksProof, type BooksUndated, type BooksWhy, type NamedCustomer } from '../sources.js';
 import { createBefore, type OldRows } from './before.js';
-import { rateBp, share } from './figures.js';
+import { creditedLines } from './credits.js';
+import { rateBp } from './figures.js';
 import type { AppPlace, InvoicesEntry } from './places.js';
 import { whyOfEntry } from './proof.js';
 import { breathe, dayAt, minorOf, moneyLine, rateOf, shiftDay, type Clock, type OldRow, type Span } from './read.js';
@@ -291,14 +292,21 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     const part = said.lines === undefined ? undefined : entry.parts.get(said.lines.part);
     let wrong: BooksCheck | null = null;
     if (said.lines !== undefined && part !== undefined) {
-      const { net: n, tax: t, rate, exempt } = said.lines;
+      const { net: n, tax: t, rate, exempt, taxBy } = said.lines;
+      // A note that takes the whole invoice out of tax takes every line out, whatever rate and tax the line itself still says.
+      const whole = note !== '' && tax === 0;
+      const byRate = taxBy !== undefined && text(doc[taxBy]) === 'rate';
+      const taxedAt = new Map<string, Row[]>();
       const rows = await among(place, part.table, part.link, [doc[entry.document.primaryKey[0]!]]);
       for (const row of rows) {
         const reason = exempt === undefined ? '' : text(row[exempt]);
-        const taxed = minorOf(row[t], scale);
+        const taxed = whole || (byRate && reason !== '') ? 0 : minorOf(row[t], scale);
         const at = rateOf(row[rate]);
-        add(taxed === 0 && at === 0 && (note !== '' || reason !== '') ? without(note === '' ? reason : note) : `sales.${String(rateBp(at))}`, minorOf(row[n], scale), taxed);
+        const line = whole || (taxed === 0 && (reason !== '' || (at === 0 && note !== ''))) ? without(note === '' ? reason : note) : `sales.${String(rateBp(at))}`;
+        add(line, minorOf(row[n], scale), byRate ? 0 : taxed);
+        if (byRate && !whole && reason === '') taxedAt.set(line, [...(taxedAt.get(line) ?? []), row]);
       }
+      for (const [line, those] of taxedAt) add(line, 0, minorOf(rollupValue(those, { sum: n, percentBy: rate }, scale), scale));
       // Tax worked out on the whole and tax worked out line by line may differ by a coin a line, never by more.
       const [byNet, byTax] = [...lines.values()].reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0]);
       const most = [...lines].filter(([line]) => line.startsWith('sales.')).sort(([, a], [, b]) => b[1] - a[1])[0];
@@ -308,7 +316,7 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
       else if (byNet !== net) wrong = 'invoice-lines';
     } else {
       const at = said.rate === undefined ? 0 : rateOf(doc[said.rate]);
-      add(tax === 0 && at === 0 && note !== '' ? without(note) : `sales.${String(rateBp(at))}`, net, tax);
+      add(tax === 0 && note !== '' ? without(note) : `sales.${String(rateBp(at))}`, net, tax);
     }
     if (net + tax !== total) wrong = 'invoice-total';
     const name = (line: string): string => (line === 'rounding' ? line : `${place.appKey}:${line}`);
@@ -470,38 +478,21 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
   }
 
   /**
-   * A credit note split as its invoice is, the last one taking all that is
-   * left; or, for no note, what every note left of the invoice.
+   * A credit note split as its invoice is, or of the one rate it names, the
+   * last one taking all that is left; or, for no note, what every note left
+   * of the invoice.
    */
   async function uncredited(place: AppPlace, entry: InvoicesEntry, doc: Row, said: Said, key: string | null): Promise<Pick<Said, 'lines' | 'net' | 'tax' | 'total'>> {
     const credits = creditParts(entry);
     const rows = credits === null ? [] : await among(place, credits.table, credits.link, [doc[entry.document.primaryKey[0]!]]);
-    const inTime = rows
-      .map((row) => ({ key: rowKeyOf(credits!.table, row), day: calendarDay(row[credits!.said.day]) ?? '', amount: minorOf(row[credits!.said.amount], said.decimals) }))
+    const { rate } = credits?.said ?? {};
+    const notes = rows
+      .map((row) => {
+        const only = rate === undefined ? '' : text(row[rate]);
+        return { key: rowKeyOf(credits!.table, row), day: calendarDay(row[credits!.said.day]) ?? '', amount: minorOf(row[credits!.said.amount], said.decimals), rate: only === '' ? null : rateBp(rateOf(only)) };
+      })
       .sort((a, b) => (a.day === b.day ? a.key.localeCompare(b.key, 'en', { numeric: true }) : a.day < b.day ? -1 : 1));
-    let before = 0;
-    let upTo = said.total;
-    if (key !== null) {
-      for (const one of inTime) {
-        upTo = before + one.amount;
-        if (one.key === key) break;
-        before = upTo;
-      }
-    } else before = inTime.reduce((sum, one) => sum + one.amount, 0);
-    const slice = (of: { net: number; tax: number }, to: number): [number, number] => {
-      const gross = share(of.net + of.tax, to, said.total);
-      const tax = share(of.tax, to, said.total);
-      return [gross - tax, tax];
-    };
-    const lines = said.lines.map((one) => {
-      const [a, b] = [slice(one, upTo), slice(one, before)];
-      return { ...one, net: a[0] - b[0], tax: a[1] - b[1] };
-    });
-    // Rounding each line by itself may leave a coin: the largest line takes it.
-    const off = upTo - before - lines.reduce((sum, one) => sum + one.net + one.tax, 0);
-    const largest = [...lines].sort((a, b) => Math.abs(b.net) - Math.abs(a.net))[0];
-    if (largest !== undefined) largest.net += off;
-    const kept = lines.filter((one) => one.net !== 0 || one.tax !== 0);
+    const kept = creditedLines(said.lines, said.total, notes, key).filter((one) => one.net !== 0 || one.tax !== 0);
     const [net, tax] = [kept.reduce((sum, one) => sum + one.net, 0), kept.reduce((sum, one) => sum + one.tax, 0)];
     return { lines: kept, net, tax, total: net + tax };
   }

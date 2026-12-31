@@ -842,6 +842,12 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'rollup.within',
   // A tax added up by rate (crud/settle-many.ts sumsByPercent).
   'rollup.percentBy',
+  // A credit note of one rate goes to the books at it (books/takings/invoices.ts uncredited).
+  'addOn.shapes.books.credits.rate',
+  // An invoice's tax worked out once for each rate (books/takings/invoices.ts read).
+  'addOn.shapes.books.lines.taxBy',
+  // The rows of what the document's row hangs on (documents/compose.ts linesOf).
+  'documents.of',
   // An add-on's ledger action an app's sample rows post into once the app's rows for it are in
   // (apps/sample-data.ts postSampleRows).
   'ledger.sample',
