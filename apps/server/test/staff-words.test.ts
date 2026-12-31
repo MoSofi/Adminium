@@ -26,7 +26,8 @@ type Doc = Record<string, unknown>;
 
 /**
  * The kit, with a second word whose figure is a column of two tables, the accounts and the holds, and a third
- * whose action locks a hold only where a line names one, or where an earlier round of it wrote one.
+ * whose action locks a hold only where a line names one, or where an earlier round of it wrote one. The fourth
+ * locks it the same way, and reads the account's holds beside that.
  */
 function manifest(): Doc {
   const kit = ledgerKitManifest() as Doc & { addOn: Doc & { ledgers: (Doc & { actions: Record<string, Doc & { locks: Doc[] }> })[]; words: Doc[] } };
@@ -43,7 +44,9 @@ function manifest(): Doc {
     reads: [...use.reads, { as: 'wrote', table: 'entries', by: [{ column: 'receipt_id', from: 'receipt.id' }] }, { as: 'kept', table: 'holds', by: [{ column: 'id', from: ['input.hold', 'wrote.id'] }] }],
     locks: [...use.locks, { read: 'kept', column: 'id', table: 'holds' }],
   };
-  kit.addOn.words = [...kit.addOn.words, { id: 'units-weighed', ledger: 'units', action: 'weigh', input: 'account', showLeftBelow: { setting: 'show_left_below' } }, { id: 'units-shelved', ledger: 'units', action: 'shelve', input: 'account', showLeftBelow: { setting: 'show_left_below' } }];
+  const shelve = structuredClone(units!.actions['shelve']!) as unknown as { reads: Doc[] };
+  units!.actions['count-out'] = { ...units!.actions['shelve']!, reads: [...shelve.reads, { as: 'promised', table: 'holds', by: [{ column: 'account_id', from: 'input.account' }] }] };
+  kit.addOn.words = [...kit.addOn.words, { id: 'units-counted', ledger: 'units', action: 'count-out', input: 'account', showLeftBelow: { setting: 'show_left_below' } }, { id: 'units-weighed', ledger: 'units', action: 'weigh', input: 'account', showLeftBelow: { setting: 'show_left_below' } }, { id: 'units-shelved', ledger: 'units', action: 'shelve', input: 'account', showLeftBelow: { setting: 'show_left_below' } }];
   return kit;
 }
 
@@ -135,6 +138,9 @@ describe.each(LEGS)('stock words for staff — %s', (dialect, available) => {
       expect(res.statusCode, res.body).toBe(200);
       expect((res.json() as { data: unknown }).data).toEqual([{ id: '3', state: 'in' }, { id: '5', state: 'low', left: 4 }, { id: '4', state: 'out' }]);
       expect(res.body).not.toMatch(/Flour|LOT-7|exact|soon|cause|40\.000/);
+      // The same where the holds are locked by a read that brings nothing, and another read brings them.
+      expect(await lines('floor', '3,5,4', 'units-counted')).toEqual([{ id: '3', state: 'in' }, { id: '5', state: 'low', left: 4 }, { id: '4', state: 'out' }]);
+      expect(JSON.stringify(await lines('stock', '3', 'units-counted'))).toContain('LOT-7');
     } finally {
       await note(null);
     }
