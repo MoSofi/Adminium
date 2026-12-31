@@ -1131,6 +1131,8 @@ export interface AdminiumOriginalNumbersTable {
   claimKey: string;
   /** The digest of the row it is made of. */
   holder: string;
+  /** This one hold: another each time the number is taken up anew. */
+  token: string;
   madeAt: Ts;
 }
 

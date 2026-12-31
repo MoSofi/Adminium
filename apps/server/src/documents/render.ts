@@ -1414,7 +1414,8 @@ async function holdNumber(deps: RenderDeps, base: DrawBase, entity: RecordRef, n
   for (let asked = 0; asked < HOLD_TRIES; asked += 1) {
     if (asked > 0) await new Promise((resolve) => setTimeout(resolve, HOLD_WAIT_MS));
     const at = now();
-    if (await originalNumbersRepo(deps.meta).hold({ key, holder }, at, at - HOLD_STALE_MS)) return { key, holder };
+    const hold = await originalNumbersRepo(deps.meta).hold({ key, holder }, at, at - HOLD_STALE_MS);
+    if (hold !== null) return hold;
   }
   throw new Error(`another document of the number ${number} is being made at this moment`);
 }

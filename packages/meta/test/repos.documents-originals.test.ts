@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { applyMigrations, connectionsRepo, documentProfilesRepo, documentsRepo, entityKeyOf, filesRepo, originalKeptUntil, originalNumbersRepo, type DsnCrypto, type MetaDb } from '../src/index.js';
+import { applyMigrations, connectionsRepo, documentProfilesRepo, documentsRepo, entityKeyOf, filesRepo, originalKeptUntil, originalNumbersRepo, type DsnCrypto, type MetaDb, type NumberHold } from '../src/index.js';
 import { TEST_DIALECTS, useMetaDb } from './helpers/db.js';
 
 const crypto: DsnCrypto = {
@@ -69,24 +69,29 @@ for (const dialect of TEST_DIALECTS) {
       const numbers = originalNumbersRepo(meta);
       const one = { key: 'n1', holder: 'row 1' };
       const two = { key: 'n1', holder: 'row 2' };
-      const write = async (id: string, key: string, hold: typeof one) => await register.markOriginal(id, { number: 'N-1', fileId: null, htmlFileId: null, format: 'pdf', subject: {}, original: { key, format: 'pdf', profile: null, row: null }, hold }, T0);
-      expect([await numbers.hold(one, T0, T0 - 10), await numbers.hold(two, T0, T0 - 10), await numbers.hold(one, T0 + 1, T0 - 9)]).toEqual([true, false, true]);
+      const write = async (id: string, key: string, hold: NumberHold) => await register.markOriginal(id, { number: 'N-1', fileId: null, htmlFileId: null, format: 'pdf', subject: {}, original: { key, format: 'pdf', profile: null, row: null }, hold }, T0);
+      const own = (await numbers.hold(one, T0, T0 - 10))!;
+      expect(await numbers.hold(two, T0, T0 - 10)).toBeNull();
+      // The same row shares the hold it has.
+      expect(await numbers.hold(one, T0 + 1, T0 - 9)).toEqual(own);
       const [first, late, cleared] = [await start(1, T0), await start(1, T0), await start(1, T0)];
-      expect(await write(first, 'k1', one)).not.toBeNull();
+      expect(await write(first, 'k1', own)).not.toBeNull();
       // The others drew the same row: one finds the original, one that its own beginning was cleared away with it. Neither is a number taken over.
-      expect(await write(late, 'k1', one)).toBeNull();
+      expect(await write(late, 'k1', own)).toBeNull();
       await register.takeBack(cleared);
-      expect(await write(cleared, 'k1', one)).toBeNull();
+      expect(await write(cleared, 'k1', own)).toBeNull();
       // Given back, it is anybody's; left behind, it is taken over, and whoever had it writes nothing.
-      expect(await numbers.hold(two, T0 + 2, T0 - 8)).toBe(true);
-      expect(await numbers.hold(one, T0 + 20, T0 + 10)).toBe(true);
+      const theirs = (await numbers.hold(two, T0 + 2, T0 - 8))!;
+      const over = (await numbers.hold(one, T0 + 20, T0 + 10))!;
+      expect(new Set([own.token, theirs.token, over.token]).size).toBe(3);
       const other = await start(2, T0);
-      await expect(write(other, 'k2', two)).rejects.toThrow('taken over');
+      // Neither whoever lost it, nor whoever began under a hold of the same row that was given back since.
+      for (const before of [theirs, own]) await expect(write(other, 'k2', before)).rejects.toThrow('taken over');
       expect((await register.findById(other))?.original).toBeNull();
-      await numbers.release(two);
-      expect(await numbers.hold(two, T0 + 21, T0)).toBe(false);
-      await numbers.release(one);
-      expect(await numbers.hold(two, T0 + 22, T0)).toBe(true);
+      for (const before of [theirs, own]) await numbers.release(before);
+      expect(await numbers.hold(two, T0 + 21, T0)).toBeNull();
+      await numbers.release(over);
+      expect(await numbers.hold(two, T0 + 22, T0)).not.toBeNull();
     });
 
     it('stands in its row’s place, however many copies come after it', async () => {

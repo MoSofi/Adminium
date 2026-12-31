@@ -595,7 +595,7 @@ export function documentsRepo(meta: MetaDb) {
             const rows = await writeOn(trx);
             // Its row is gone: the one that was first has cleared away what the others had begun.
             if (affected(rows.numUpdatedRows) === 0) return rows;
-            const held = await trx.deleteFrom('adminium_original_numbers').where('claimKey', '=', hold.key).where('holder', '=', hold.holder).executeTakeFirst();
+            const held = await trx.deleteFrom('adminium_original_numbers').where('claimKey', '=', hold.key).where('token', '=', hold.token).executeTakeFirst();
             if (affected(held.numDeletedRows) === 0) throw new Error('the number of this original was taken over by another document while it was made');
             return rows;
           });

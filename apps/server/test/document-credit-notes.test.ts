@@ -383,6 +383,67 @@ describe.each(LEGS)('the original of a credit note, on %s', (dialect, reachable)
     }
   });
 
+  it.skipIf(!reachable)('one that is still being written, under a hold its row gave back and took up again, is not a second one of a number that went to another row', async () => {
+    const [one, two] = [await bill(), await bill()];
+    await original(invoice!, one);
+    await original(invoice!, two);
+    const number = `CN-AGAIN-${String(one)}`;
+    const [mine, theirs] = [await credit(one, '5', { number }), await credit(two, '5', { number })];
+    const gate = () => {
+      let open = (): void => undefined;
+      const done = new Promise<void>((resolve) => (open = resolve));
+      return { open, done };
+    };
+    const [firstIn, firstOut, secondIn, secondOut] = [gate(), gate(), gate(), gate()];
+    const writing = (write: RenderDeps['storage']['write']): RenderDeps => ({ ...pipeline, storage: { ...h.storage, write } as RenderDeps['storage'] });
+    const draw = async (server: RenderDeps, id: number) => await renderDocument(server, { profileId: note!.id, pk: { id }, reuse: true });
+    // The first one of the row cannot keep its file, and gives the hold back that the second one still writes under.
+    const first = draw(
+      writing(async () => {
+        firstIn.open();
+        await firstOut.done;
+        throw new Error('no storage');
+      }),
+      mine,
+    );
+    await firstIn.done;
+    let waits = true;
+    const second = draw(
+      writing(async (...given) => {
+        if (waits) {
+          waits = false;
+          secondIn.open();
+          await secondOut.done;
+        }
+        return await h.storage.write(...given);
+      }),
+      mine,
+    );
+    await secondIn.done;
+    firstOut.open();
+    expect(await first).toMatchObject({ status: 'failed' });
+    // The number goes to the other row; a third one of the first row takes the hold up again, and the second ends while that asks whose the number is.
+    expect(await draw(pipeline, theirs)).toMatchObject({ status: 'rendered' });
+    let ended: Awaited<typeof second> | undefined;
+    const third = await draw(
+      {
+        ...pipeline,
+        readSource: async (input) => {
+          if (input.profile.table === note!.table && Number(input.pk['id']) === theirs && ended === undefined) {
+            secondOut.open();
+            ended = await second;
+          }
+          return await pipeline.readSource(input);
+        },
+      },
+      mine,
+    );
+    expect(ended, 'the second one ended while the third one asked').toMatchObject({ status: 'failed' });
+    expect(third).toMatchObject({ status: 'failed', error: `Another record’s document has the number ${number} already.` });
+    expect([await originals(note!, mine), await originals(note!, theirs)]).toMatchObject([[], [{ number }]]);
+    expect(await h.meta.db.selectFrom('adminium_original_numbers').selectAll().execute()).toEqual([]);
+  });
+
   it.skipIf(!reachable)('gives its number back when it could not be made, and takes one over that a stopped server left', async () => {
     const id = await bill();
     await original(invoice!, id);
@@ -392,12 +453,14 @@ describe.each(LEGS)('the original of a credit note, on %s', (dialect, reachable)
     const numbers = originalNumbersRepo(h.meta);
     expect(await h.meta.db.selectFrom('adminium_original_numbers').selectAll().execute()).toEqual([]);
     const [mine, theirs] = [{ key: 'k'.repeat(64), holder: 'row_1' }, { key: 'k'.repeat(64), holder: 'row_2' }];
-    expect([await numbers.hold(mine, 1000, 0), await numbers.hold(mine, 1000, 0), await numbers.hold(theirs, 1100, 1000), await numbers.hold(theirs, 9000, 1001)]).toEqual([true, true, false, true]);
+    const own = (await numbers.hold(mine, 1000, 0))!;
+    expect([await numbers.hold(mine, 1000, 0), await numbers.hold(theirs, 1100, 1000)]).toEqual([own, null]);
+    const over = (await numbers.hold(theirs, 9000, 1001))!;
     // It is the other's by now: neither given back nor written under by the first.
-    await numbers.release(mine);
+    await numbers.release(own);
     const [document] = await originals(invoice!, id);
-    await expect(documentsRepo(h.meta).markOriginal(document!.id, { number: 'X', fileId: null, htmlFileId: null, format: 'pdf', subject: {}, original: { key: 'x', format: 'pdf', profile: null }, hold: mine })).rejects.toThrow('taken over');
-    await numbers.release(theirs);
+    await expect(documentsRepo(h.meta).markOriginal(document!.id, { number: 'X', fileId: null, htmlFileId: null, format: 'pdf', subject: {}, original: { key: 'x', format: 'pdf', profile: null }, hold: own })).rejects.toThrow('taken over');
+    await numbers.release(over);
     expect(await h.meta.db.selectFrom('adminium_original_numbers').selectAll().execute()).toEqual([]);
     expect((await original(note!, first)).number).toBe(`CN-${String(first)}`);
   });

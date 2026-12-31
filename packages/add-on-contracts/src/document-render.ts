@@ -703,8 +703,8 @@ export interface DocumentOriginalKind {
   /**
    * Nobody issues a row whose original would be held back: where a person
    * issues it, the host asks `check` first, of the row as that save leaves
-   * it, and refuses the save with the reasons. A number that save
-   * would give is not used. A row issued by a payment, a customer or a rule
+   * it, and refuses the save with the reasons. A number without
+   * gaps that save would give is not used. A row issued by a payment, a customer or a rule
    * is issued all the same, and held. Known to a host from 0.4.33 on; so is
    * `fill`.
    */
