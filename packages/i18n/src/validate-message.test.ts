@@ -80,6 +80,15 @@ describe('validateMessage', () => {
     );
   });
 
+  // `#` is written in the language's own digits, `{count}` as the caller gives it.
+  it('takes a plural that names its own argument in a branch', () => {
+    const source = '{count, plural, one {# table} other {# tables}}';
+    expect(codes('{count, plural, one {{count} Tabelle} other {{count} Tabellen}}', source)).toEqual([]);
+    expect(codes('{count} von {count, plural, one {einer} other {{count}}}', source)).toEqual([]);
+    expect(codes('{count, plural, one {x} other {{count, number} y}}', source)).toContain('ARG_TYPE_MISMATCH');
+    expect(codes('{count, plural, one {{count} x} other {{count} y}}', '{count} items')).toContain('ARG_TYPE_MISMATCH');
+  });
+
   it('rejects plural categories the language does not have', () => {
     // German has one/other; `few` is Czech/Arabic vocabulary.
     const source = '{count, plural, one {# item} other {# items}}';

@@ -61,7 +61,9 @@ interface MessageShape {
 function walk(nodes: IcuNode[], shape: MessageShape): void {
   for (const node of nodes) {
     if (node.type >= 1 && node.type <= 6 && typeof node.value === 'string') {
-      shape.args.set(node.value, node.type);
+      // A plural or select may name its own argument again inside a branch
+      // (`other {{count} items}`): that mention does not make it a plain one.
+      if (node.type !== 1 || !shape.args.has(node.value)) shape.args.set(node.value, node.type);
     }
     if ((node.type === 5 || node.type === 6) && node.options !== undefined) {
       if (node.type === 6 && typeof node.value === 'string') {
