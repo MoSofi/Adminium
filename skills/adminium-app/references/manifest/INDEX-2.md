@@ -4,8 +4,8 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
-| `references/manifest/documents--the-one-original-of-an-issued-row-2.md` | Documents — The one original of an issued row (part 2) | 7482 |
-| `references/manifest/documents--the-one-original-of-an-issued-row-3.md` | Documents — The one original of an issued row (part 3) | 2107 |
+| `references/manifest/documents--the-one-original-of-an-issued-row-2.md` | Documents — The one original of an issued row (part 2) | 7640 |
+| `references/manifest/documents--the-one-original-of-an-issued-row-3.md` | Documents — The one original of an issued row (part 3) | 2420 |
 | `references/manifest/documents--a-picture-in-a-document.md` | Documents — A picture in a document | 2690 |
 | `references/manifest/documents--a-kind-the-add-on-does-not-draw-yet.md` | Documents — A kind the add-on does not draw yet | 1187 |
 | `references/manifest/documents--a-list-of-an-add-on-s-rows.md` | Documents — A list of an add-on's rows | 1524 |
@@ -42,10 +42,11 @@
 | `references/manifest/health-questions.md` | Health questions | 4247 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
-| `references/manifest/books.md` | Books | 7689 |
-| `references/manifest/books-2.md` | Books (part 2) | 684 |
+| `references/manifest/books.md` | Books | 7393 |
+| `references/manifest/books-2.md` | Books (part 2) | 1128 |
 | `references/manifest/books--gift-cards-an-add-on-sells.md` | Books — Gift cards an add-on sells | 1798 |
 | `references/manifest/books--books-in-a-shape.md` | Books — Books in a shape | 2052 |
+| `references/manifest/books--an-app-s-own-invoices.md` | Books — An app's own invoices | 1884 |
 | `references/manifest/points-to-check.md` | Points to check | 3065 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
@@ -79,6 +80,5 @@
 | `references/manifest/public-access--media.md` | Public access — Media | 4573 |
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
 | `references/manifest/public-access--limits-on-what-one-person-makes.md` | Public access — Limits on what one person makes | 1578 |
-| `references/manifest/public-access--limits-on-a-stranger-s-create.md` | Public access — Limits on a stranger's create | 4808 |
 
 More: `references/manifest/INDEX-3.md`

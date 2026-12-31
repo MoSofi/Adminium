@@ -84,6 +84,6 @@
 | `references/manifest/add-ons.md` | Add-ons | 5899 |
 | `references/manifest/documents.md` | Documents | 7621 |
 | `references/manifest/documents-2.md` | Documents (part 2) | 3728 |
-| `references/manifest/documents--the-one-original-of-an-issued-row.md` | Documents — The one original of an issued row | 4021 |
+| `references/manifest/documents--the-one-original-of-an-issued-row.md` | Documents — The one original of an issued row | 4156 |
 
 More: `references/manifest/INDEX-2.md`

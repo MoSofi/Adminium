@@ -8,7 +8,8 @@ names columns and nothing else: which account and which tax code a line goes to 
 is sent before the owner switches it on. In an app folder it is its own part, `books.json`. Needs Adminium 0.4.22 (the
 word `books`).
 
-An app whose invoices are built on an add-on's shape says nothing for them: [the shape does](https://docs.adminium.dev/reference/manifest/#books-in-a-shape).
+An app whose invoices are built on an add-on's shape says nothing for them: [the shape does](https://docs.adminium.dev/reference/manifest/#books-in-a-shape). One that
+keeps them in tables of its own can say what they are in [`invoices`](https://docs.adminium.dev/reference/manifest/#an-apps-own-invoices).
 
 ```json
 "books": {
@@ -88,8 +89,3 @@ keeps money (`kept`) is the same with the word and without.
 
 **What stops a day.** An order that does not add up to its `total`, or whose payments are not what `paid` says, stops the
 day it is in, with the order named. It is never corrected by a guess. Name no column with personal data: the check refuses it.
-
-**A test payment is never booked,** and takes no real order with it: an order with real money in it, or money taken at the
-door, is a sale. An order whose only money is a test payment is none, whatever state it is moved to. It stands among what
-was left out, as `test-payment`, with its sum. Real money makes it a sale by itself; else the owner can say that it was a
-real sale, and the books keep who said so and when. That can be taken back.

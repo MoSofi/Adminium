@@ -2,6 +2,10 @@
 
 # Manifest spec: Documents — The one original of an issued row
 
+**A credit note on a part of an invoice** (needs 0.4.33) is a row of its own, in the table built on the part the shape's
+`books` names in `credits`. An add-on that makes originals of such rows says `{ "kind": "credit-note", "when": "credited" }`
+in `originals()`. The row is issued as soon as it has its number:
+
 - The original has the number of its own row. Two rows never share one, not even when two servers make them at the same moment: a credit note that says the number of a
   cancellation, or of another record's document, is held with that reason.
 - Whom it names, and whom it belongs to, is whom **the invoice's original** was issued to, not whom the invoice's row

@@ -4828,8 +4828,8 @@ address or in another language.
   `PUBLIC_DOCUMENT_BEING_MADE`: ask again in a few seconds. An email about the row waits for it up to
   five minutes, then goes and says that the document will follow behind the link.
 
-- Which rows: those of a table [built on a shape](#tables-built-on-an-add-ons-shape) with `books`, in
-  the state the shape calls sent (or void, for a cancellation) and with a number. A document that reads
+- Which rows: those of a table [built on a shape](#tables-built-on-an-add-ons-shape) with `books`, or of a table
+  the app itself says it of ([`books.invoices`](#an-apps-own-invoices)), in the state that is called sent there (or void, for a cancellation) and with a number. A document that reads
   a table with a [`withhold`](#withheld-columns) rule has no original, and neither has one drawn with `values`.
 - It is drawn whole and in the language the app's outbox writes to the customer in. The office
   may open it as any document.
@@ -4902,6 +4902,10 @@ address or in another language.
   beforehand, also on a draft, and draws nothing. The answer also has `hints` (needs 0.4.33), of the same form:
   they hold nothing back and are worth showing to whoever is about to issue it, such as a customer's name in
   letters the PDF does not have.
+  For a row that is not saved yet, send its `values` in place of `pk`, and the rows below it as `children`, both as a
+  create takes them (needs 0.4.33). Adminium tries the save with the caller's own rights, asks the add-on about the row
+  as the save would leave it, and takes all of it back: nothing is stored, no number is used, no rule or hook runs.
+  Whoever may not create the row gets the same `403`, and what a create refuses is refused here with the same words.
 - **Nothing is issued before its document can be made** (needs 0.4.33). Where the add-on says `askFirst` of the kind in
   `originals()`, it is asked while the row is being issued. If something would hold the original back, the save
   is refused with `422` `DOCUMENT_HELD_BACK`: the message says why in the language of whoever saves, `reasons`
@@ -6551,7 +6555,8 @@ names columns and nothing else: which account and which tax code a line goes to 
 is sent before the owner switches it on. In an app folder it is its own part, `books.json`. Needs Adminium 0.4.22 (the
 word `books`).
 
-An app whose invoices are built on an add-on's shape says nothing for them: [the shape does](#books-in-a-shape).
+An app whose invoices are built on an add-on's shape says nothing for them: [the shape does](#books-in-a-shape). One that
+keeps them in tables of its own can say what they are in [`invoices`](#an-apps-own-invoices).
 
 ```json
 "books": {
@@ -6698,6 +6703,35 @@ for each rate, from all its lines together ([`percentBy`](#totals-and-balances))
 A credit note can say which tax rate it takes back: `rate` in `credits`, a percentage column of that part (needs 0.4.33).
 It is then booked against the invoice's sales of that rate, and what is more than those come to is taken from the others.
 Without `rate`, or where the column is empty, it takes its part of every rate, in proportion.
+
+### An app's own invoices
+
+An app that cannot build its invoices on an add-on's shape names its own tables in `invoices` (needs 0.4.33, the word
+`books.invoices`). Its rows are then issued as a shape's are: [one original each](#the-one-original-of-an-issued-row),
+no number before the document can be made, credit notes with an original of their own.
+
+```json
+"books": {
+  "invoices": {
+    "table": "bills",
+    "document": {
+      "number": "number", "day": "issued_on", "due": "due_on", "currency": "currency",
+      "when": { "column": "status", "in": ["sent"] }, "void": { "column": "status", "in": ["void"] },
+      "net": "net", "tax": "tax", "total": "total",
+      "lines": { "part": "bill_lines", "net": "net", "tax": "tax", "rate": "tax_rate" }
+    },
+    "credits": { "part": "bill_credits", "number": "number", "day": "issued_on", "amount": "amount" }
+  }
+}
+```
+
+- `document` and `credits` are the words of [a shape](#books-in-a-shape), and each `part` is a table of the app: it has one
+  link to `table`. There is no `payments`: `payments.payables` says which payment is of which invoice.
+- None of the tables may be built on a shape: the shape says it already, and there is only one answer to what an invoice is.
+- The app draws them with its own [`documents`](#documents), and one of those on `table` says in `issuedTo` whom a row
+  is for.
+- An invoice that was sent before the app said so stays as it is: it has no original and gets none.
+- The books do not read `invoices` yet: only `takings`, and invoices built on a shape, are sent to the business's books.
 
 ## Points to check
 

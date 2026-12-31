@@ -46,6 +46,10 @@ A link that is kept without an address opens it as long as it has the code the r
   beforehand, also on a draft, and draws nothing. The answer also has `hints` (needs 0.4.33), of the same form:
   they hold nothing back and are worth showing to whoever is about to issue it, such as a customer's name in
   letters the PDF does not have.
+  For a row that is not saved yet, send its `values` in place of `pk`, and the rows below it as `children`, both as a
+  create takes them (needs 0.4.33). Adminium tries the save with the caller's own rights, asks the add-on about the row
+  as the save would leave it, and takes all of it back: nothing is stored, no number is used, no rule or hook runs.
+  Whoever may not create the row gets the same `403`, and what a create refuses is refused here with the same words.
 - **Nothing is issued before its document can be made** (needs 0.4.33). Where the add-on says `askFirst` of the kind in
   `originals()`, it is asked while the row is being issued. If something would hold the original back, the save
   is refused with `422` `DOCUMENT_HELD_BACK`: the message says why in the language of whoever saves, `reasons`
@@ -75,7 +79,3 @@ A link that is kept without an address opens it as long as it has the code the r
 
 To cancel an issued invoice, move its row to the void state; declare the cancellation as an entry of its
 own with a `where` on that state. The original of the invoice stays what it was.
-
-**A credit note on a part of an invoice** (needs 0.4.33) is a row of its own, in the table built on the part the shape's
-`books` names in `credits`. An add-on that makes originals of such rows says `{ "kind": "credit-note", "when": "credited" }`
-in `originals()`. The row is issued as soon as it has its number:

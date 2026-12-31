@@ -22,8 +22,8 @@ address or in another language.
   `PUBLIC_DOCUMENT_BEING_MADE`: ask again in a few seconds. An email about the row waits for it up to
   five minutes, then goes and says that the document will follow behind the link.
 
-- Which rows: those of a table [built on a shape](https://docs.adminium.dev/reference/manifest/#tables-built-on-an-add-ons-shape) with `books`, in
-  the state the shape calls sent (or void, for a cancellation) and with a number. A document that reads
+- Which rows: those of a table [built on a shape](https://docs.adminium.dev/reference/manifest/#tables-built-on-an-add-ons-shape) with `books`, or of a table
+  the app itself says it of ([`books.invoices`](https://docs.adminium.dev/reference/manifest/#an-apps-own-invoices)), in the state that is called sent there (or void, for a cancellation) and with a number. A document that reads
   a table with a [`withhold`](https://docs.adminium.dev/reference/manifest/#withheld-columns) rule has no original, and neither has one drawn with `values`.
 - It is drawn whole and in the language the app's outbox writes to the customer in. The office
   may open it as any document.
