@@ -1,5 +1,30 @@
 # @adminium/server
 
+## 0.4.32
+
+### Patch Changes
+
+- 264a826: For servers somebody operates for others: an instance can send its operator anonymous error reports. They are off until the operator switches them on, hold the kind of error and the place in the code but never its message, and every one that was sent can be read word for word under Settings → Error reports.
+- 88ac3ca: The books check shows the amount of a payment, refund or credit note with a day from before the books began. An invoice or payment that was changed after it went to the books now says what it went with and what it is now, so a second change is no longer read as a new difference. "You entered it in the books by hand" now reads "You put the books right by hand", which also fits somebody who took an entry out.
+- ec52add: Help desk on MySQL: a ticket that was marked as spam in the last half second of a minute and then marked "Not spam" gets its answer clocks back. Until now it came back without them, about one time in 120.
+- f97aa30: An app's update dialog says what stops for visitors when its public access is not allowed, a booking form for example. When a new version replaces everything visitors use, the box is ticked from the start. Somebody who may not manage API keys can no longer close such a form by updating the app: the dialog asks for a person who may.
+- Updated dependencies [264a826]
+- Updated dependencies [88ac3ca]
+- Updated dependencies [f97aa30]
+  - @adminium/i18n@0.4.32
+  - @adminium/engine@0.4.32
+  - @adminium/llm@0.4.32
+  - @adminium/adapter-mysql@0.4.32
+  - @adminium/adapter-postgres@0.4.32
+  - @adminium/adapter-sqlite@0.4.32
+  - @adminium/schema-import@0.4.32
+  - @adminium/add-on-contracts@0.4.32
+  - @adminium/legal-kit@0.4.32
+  - @adminium/manifest@0.4.32
+  - @adminium/meta@0.4.32
+  - @adminium/site@0.4.32
+  - @adminium/skin-kit@0.4.32
+
 ## 0.4.31
 
 ### Patch Changes

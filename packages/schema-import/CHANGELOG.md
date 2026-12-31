@@ -1,5 +1,11 @@
 # @adminium/schema-import
 
+## 0.4.32
+
+### Patch Changes
+
+- @adminium/engine@0.4.32
+
 ## 0.4.31
 
 ### Patch Changes
