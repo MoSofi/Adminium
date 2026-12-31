@@ -108,12 +108,12 @@ describe.each(LEGS)('an item with a thousand batches, nearly all sold out — %s
     if (run) await i.h.close();
   });
 
-  it.skipIf(!run)('the earlier build refuses the sale; it sells from the update on, and a while later the empty ones are out of the way', async () => {
+  it.skipIf(!run)('the earlier build refuses the sale; it sells from the update on, and the empty ones are out of the way', async () => {
     expect(early).toMatchObject({ code: 'POSTING_REFUSED', details: { reason: 'too-large' } });
     if (still instanceof Error) throw still;
     expect(notes(still as Parameters<typeof notes>[0])).toContain('short');
-    // Each once, and never again.
-    expect(looked).toEqual([ALL, 0]);
+    // The update worked them all out itself: the add-on's own look finds none left to do.
+    expect(looked).toEqual([0, 0]);
     const levels = await w.rowsOf('levels', `item_id = ${String(loaf)} and unassigned = false`);
     expect(levels).toHaveLength(ALL);
     expect(levels.filter((level) => n(level['in_use']) === 1)).toEqual([]);
