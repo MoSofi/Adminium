@@ -111,6 +111,7 @@ import { dsnCryptoFromSecret } from './connections/crypto.js';
 import { openPublishableKey, storedPhoneKey } from './public-api/keys.js';
 import { createBridgeStore, createPairingCode } from './bridge/store.js';
 import { registerIntrospectJob } from './connections/introspect.js';
+import { readMisreadAgain } from './connections/misread.js';
 import { createLocalDatabases, localDatabasesMode } from './connections/local-databases.js';
 import type { ConnectionManager } from './connections/manager.js';
 import { privilegesOf } from './connections/privileges.js';
@@ -2532,6 +2533,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // dev/test path (30s request-thread budget) in every deployment and the
   // wizard's job-polling branch never runs.
   registerIntrospectJob(jobs.registry, { manager, meta });
+  // A schema an earlier version misread is read again, once the server runs: a save goes by the kept one.
+  app.addHook('onReady', async () => {
+    try {
+      const asked = await readMisreadAgain({ meta, manager, enqueue: (job) => jobs.enqueue(job) });
+      if (asked.length > 0) app.log.info({ connections: asked }, 'the kept schema was misread by an earlier version; reading it again');
+    } catch (error) {
+      app.log.warn({ err: error }, 'the kept schemas could not be looked through; trying again at the next start');
+    }
+  });
 
   /*
    * THE RULE ENGINE.
