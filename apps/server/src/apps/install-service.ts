@@ -143,6 +143,7 @@ import {
   type SampleDataDeps,
 } from './sample-data.js';
 import { ownWrite, type OwnWriter } from './sample-ledger.js';
+import { createWorkedOutLater } from './worked-out-later.js';
 import { tableOfReal } from '../installs/table-id.js';
 import { removeManifestRules, rulesKeptBack, writeManifestRules, type RulesResult } from './manifest-rules.js';
 import { pagePlanProblems } from './manifest-page-config.js';
@@ -275,6 +276,8 @@ export interface AppRoutesDeps {
    * that does is refused with a reason rather than half-applied.
    */
   schemaTarget?: AppSchemaTarget | undefined;
+  /** Where what goes on after an add-on's update is said (`worked-out-later.ts`). */
+  log?: { info(obj: object, msg: string): void; warn(obj: object, msg: string): void } | undefined;
   /** Asks, once an app's tables stand, for an index on each link its totals go over (`retention/total-links.ts`): made afterwards, nobody waits for it. */
   indexTotalLinks?: ((connectionId: string) => Promise<unknown>) | undefined;
   /** Tables an uninstall is about to delete: their shipping labels, and the notes of who else is on a row, let go of them. */
@@ -5306,6 +5309,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       const { plan, existing, shapeRecords } = await checkedPlan(key, manifest, connectionId, verb, expectedChecksum, {}, undefined, updating);
       return { plan, existing, shapeRecords };
     },
+    workedOut: createWorkedOutLater({ meta: deps.meta, credentialCrypto: deps.credentialCrypto, data: deps.schemaTarget?.data, log: deps.log }),
     recordTables,
     applyTables: (checked, manifest, connectionId, opts, hooks) => {
       // `checkedPlan` answered these tables, so the target is there: it refuses without one.

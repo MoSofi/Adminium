@@ -52,10 +52,10 @@ function namedFiles(manifest: Doc): string[] {
   return [...new Set(named.filter((path): path is string => typeof path === 'string'))];
 }
 
-/** An add-on of the checkout as it is built, or null when the checkout or the build is not there. */
-export function builtAddOn(key: string): BuiltAddOn | null {
-  if (ADD_ONS_REPO === undefined || ADD_ONS_REPO === '') return null;
-  const root = join(ADD_ONS_REPO, 'packages', key);
+/** An add-on of the checkout as it is built (or of another checkout), or null when the checkout or the build is not there. */
+export function builtAddOn(key: string, repo = ADD_ONS_REPO): BuiltAddOn | null {
+  if (repo === undefined || repo === '') return null;
+  const root = join(repo, 'packages', key);
   if (!existsSync(join(root, 'manifest.json'))) return null;
   const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')) as Doc;
   const files: Record<string, string> = {};

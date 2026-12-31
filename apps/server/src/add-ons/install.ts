@@ -1441,6 +1441,8 @@ export async function updateAddOn(deps: AddOnInstallerDeps, input: UpdateAddOnIn
     // Its stored pages move to the format this version writes, before the version does: a stop is taken up again.
     stage = 'data';
     await deps.movePages?.({ id: installed.row.id, key, connectionId, manifest }, { id: input.actor.id, label: input.actor.label, kind: input.actor.kind });
+    // What it works out that the version before did not, written down while the version before is still known.
+    await core.workedOut.due({ installId: installed.row.id, key, before: installed.document, after: manifest });
     // The version moves last: everything it needs is there, and until now a stop could be taken up from the top.
     stage = 'finish';
     await manifests.setVersion(installed.row.id, { version: to, document: manifest });
@@ -1490,6 +1492,8 @@ export async function updateAddOn(deps: AddOnInstallerDeps, input: UpdateAddOnIn
     );
   }
 
+  // For the rows already there, with the saves let back in: each works out its own row, and the fill the others.
+  await core.workedOut.fill(installed.row.id);
   await auditRepo(deps.meta).append({
     actorKind: input.actor.kind ?? 'user',
     actorId: input.actor.id,

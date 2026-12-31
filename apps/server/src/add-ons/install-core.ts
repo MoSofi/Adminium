@@ -115,6 +115,21 @@ export interface InstallCore<List extends CoreUninstallList = CoreUninstallList>
   /** `updating`: the install an update moves, which is no other copy of the key. */
   planFor(manifest: Manifest, connectionId: string, updating?: string): Promise<{ plan: InstallPlan; dto: CoreCheck; existing: ExistingTable[] }>;
   checkedPlan(key: string, manifest: Manifest, connectionId: string, verb: 'installed' | 'updated', expectedChecksum?: string, updating?: string): Promise<CheckedTables>;
+  /**
+   * What an update leaves empty on the rows already there: the columns this
+   * version works out that the one before did not. `due` writes them down
+   * before the version moves; `fill` works them out afterwards, a page of rows
+   * at a time, and answers once done or after a few seconds, whichever comes
+   * first (the rest goes on by itself). `fill` never throws.
+   */
+  workedOut: {
+    due(input: { installId: string; key: string; before: unknown; after: Manifest }): Promise<void>;
+    fill(installId: string): Promise<void>;
+    /** Every installed add-on's, once at the server's start: what an earlier update left. */
+    atStart(): Promise<void>;
+    /** The server is closing: no further page is begun. */
+    stop(): void;
+  };
   /** Records the planned tables before any is made; answers the record id of each table still to make, by ref. */
   recordTables(input: { key: string; manifest: Manifest; rowId: string; connectionId: string; checked: CheckedTables; prefix: string | null }): Promise<ReadonlyMap<string, string>>;
   applyTables(

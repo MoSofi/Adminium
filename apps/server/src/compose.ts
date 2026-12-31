@@ -4955,6 +4955,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       });
       const appDeps: AppRoutesDeps = {
         meta,
+        log: app.log,
         packageReviews: app.packageReviews,
         retireShippingTables: async (connectionId, tableNames) => {
           await forgetNotesOnTables({ meta, manager, viewFor: (id) => factsViewFor(meta, id), warn: (fields, message) => app.log.warn(fields, message) }, connectionId, tableNames);
@@ -5119,6 +5120,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // One service for the folder's apps, the Designer and the add-on installer: it keeps no state between calls.
       const appService = createAppInstallService(appDeps);
       installCore = appService.core;
+      const { workedOut } = appService.core;
+      app.addHook('onClose', async () => workedOut.stop());
+      // What an add-on's update left empty on the rows from before it. After start-up and never holding it up; a copy told to run nothing fills nothing.
+      if (env.ADMINIUM_SCHEDULER) app.addHook('onReady', async () => void addOnSeed.then(() => workedOut.atStart()));
       onADatabaseReady({ core: () => installCore, schemaTarget: addOnInstaller.schemaTarget });
       /*
        * The apps the project folder carries are installed and re-applied by

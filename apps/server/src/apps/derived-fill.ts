@@ -84,6 +84,8 @@ interface Derivation {
   rule: string;
   /** What it reads, as `table.column` by the manifest's short names. */
   reads: string[];
+  /** A copy that does not follow its parent: what the parent said when the row was written. */
+  snapshot?: true;
 }
 
 const at = (table: string, column: string): string => `${table}.${column}`;
@@ -122,6 +124,7 @@ function derivations(manifest: unknown): Map<string, Derivation> {
           kind: 'copy',
           rule: canonicalJson({ copy: rules.copy }),
           reads: [at(table.ref, rules.copy.via), ...(parent === undefined ? [] : [at(parent, rules.copy.from)])],
+          ...(rules.copy.follow === true ? {} : { snapshot: true as const }),
         });
       }
       if (rules.formula !== undefined) {
@@ -161,18 +164,38 @@ function derivations(manifest: unknown): Map<string, Derivation> {
  * way, and every one of `after` that reads one of them.
  */
 export function addedDerivedColumns(before: unknown, after: Manifest): DerivedColumn[] {
+  return workedOutOver(derivations(after), derivedAnew(before, after));
+}
+
+/** The columns `after` works out that `before` did not, or worked out another way, as `table.column`. */
+export function derivedAnew(before: unknown, after: unknown): Set<string> {
   const was = derivations(before);
   const now = derivations(after);
   const due = new Set<string>();
   // A number is given to every row still without one at EVERY update, the rule changed or not: rows a person added
   // while an earlier version ran without numbering them (or before the rule) are numbered whenever the app moves on.
   for (const [id, derivation] of now) if (derivation.kind === 'number' || was.get(id)?.rule !== derivation.rule) due.add(id);
+  return due;
+}
+
+/**
+ * These columns of a manifest (`table.column`, by its short names) and every
+ * one that reads one of them, each after what it reads. One the manifest does
+ * not work out is left out. `snapshotsStay`: a copy that does not follow its
+ * parent is not made again because the parent's column was.
+ */
+export function workedOutAgain(manifest: unknown, columns: Iterable<string>, opts: { snapshotsStay?: boolean } = {}): DerivedColumn[] {
+  const now = derivations(manifest);
+  return workedOutOver(now, new Set([...columns].filter((id) => now.has(id))), opts.snapshotsStay === true);
+}
+
+function workedOutOver(now: ReadonlyMap<string, Derivation>, due: Set<string>, snapshotsStay = false): DerivedColumn[] {
   if (due.size === 0) return [];
   // Whatever reads a column worked out again is worked out again too.
   for (let grew = true; grew; ) {
     grew = false;
     for (const [id, derivation] of now) {
-      if (due.has(id) || !derivation.reads.some((read) => due.has(read))) continue;
+      if (due.has(id) || (snapshotsStay && derivation.snapshot === true) || !derivation.reads.some((read) => due.has(read))) continue;
       due.add(id);
       grew = true;
     }

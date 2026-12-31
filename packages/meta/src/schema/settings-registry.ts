@@ -1388,6 +1388,14 @@ export const SETTINGS_REGISTRY = {
    */
   'apps.followedMomentsRight': def<string[]>(z.array(z.string()), [], 'The connections whose times worked out from a followed column were put right'),
   /**
+   * What each installed add-on's updates left to be worked out for the rows
+   * already there, as `table.column`, by the install's id: empty once it is
+   * all done, and absent until a server of 0.4.33 or later has looked at the
+   * install (`apps/worked-out-later.ts`). Instance state: not portable, and
+   * never archived.
+   */
+  'addOns.workedOutDue': def<Record<string, string[]>>(z.record(z.string(), z.array(z.string())), {}, 'The columns still to be worked out for the rows an add-on had before its update'),
+  /**
    * The rules on the clock whose rows SQLite did not find before 0.4.17, for
    * a `_`, `%` or backslash in what they ask (`automations/old-matches.ts`),
    * and whose old rows are still to be taken as seen. Null until a server of

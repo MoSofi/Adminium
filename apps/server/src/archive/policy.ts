@@ -101,7 +101,7 @@ const EXPORT_SKIPPED_TABLES: readonly string[] = ['adminium_jobs', 'adminium_ref
  */
 export const NEVER_ARCHIVED_JOB_KINDS: readonly string[] = ['operator.event', 'shipping.apply', 'shipping.track'];
 
-export const NEVER_ARCHIVED_SETTINGS: readonly string[] = ['addOns.deciderTrust', 'designer.live', 'designer.liveId', 'connections.allowLocalDatabases', 'email.builtinsSeededFor', 'addOns.keptCopyTrust', 'addOns.trustCarriedOver', 'apps.followedMomentsRight'];
+export const NEVER_ARCHIVED_SETTINGS: readonly string[] = ['addOns.deciderTrust', 'designer.live', 'designer.liveId', 'connections.allowLocalDatabases', 'email.builtinsSeededFor', 'addOns.keptCopyTrust', 'addOns.trustCarriedOver', 'apps.followedMomentsRight', 'addOns.workedOutDue'];
 
 /**
  * This instance's own identity: an export does not clone it onto another server. Nor does it say who a

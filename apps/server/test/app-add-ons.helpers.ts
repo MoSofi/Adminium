@@ -172,12 +172,16 @@ export interface Harness {
   pipeline: RenderDeps | null;
   /** The public keys the resolver was told to forget, in order. */
   invalidatedKeys: string[];
+  /** What an add-on's updates left to be worked out, as the server's start and close reach it. */
+  workedOut: InstallCore['workedOut'];
   /** The connections whose waiting rows were asked for again. */
   askedAgain: string[];
   close: () => Promise<void>;
 }
 
 export interface HarnessOptions {
+  /** Where the app install service says what goes on after a call was answered. */
+  log?: AppRoutesDeps['log'];
   /** The server's own store, past its first run; whoever made it takes it down. One in memory when absent. */
   metaStore?: MetaDb | undefined;
   /** Serve the documents routes too, drawing with this add-on runtime. */
@@ -345,6 +349,7 @@ export async function addOnHarness(dialect: Dialect, opts: HarnessOptions = {}):
     directoryKeys: () => [],
     serverVersion: APP_VERSION,
     schemaTarget,
+    log: opts.log,
     addOns: { installer, catalog, bundledDir, ...(opts.seeded === undefined ? {} : { seeded: opts.seeded }) },
     // As a real server: an app's sample data is asked for through the app's own routes.
     sampleData,
@@ -359,7 +364,8 @@ export async function addOnHarness(dialect: Dialect, opts: HarnessOptions = {}):
     },
   };
   await app.register(appRoutes(appDeps));
-  installCore = createAppInstallService(appDeps).core;
+  const appService = createAppInstallService(appDeps);
+  installCore = appService.core;
   let pipeline: RenderDeps | null = null;
   if (runtime !== undefined) {
     // Imported here: that module imports this one.
@@ -464,6 +470,7 @@ export async function addOnHarness(dialect: Dialect, opts: HarnessOptions = {}):
     pipeline,
     invalidatedKeys: invalidated,
     askedAgain,
+    workedOut: appService.core.workedOut,
     close: async () => {
       await app.close();
       await manager.disposeAll().catch(() => undefined);
