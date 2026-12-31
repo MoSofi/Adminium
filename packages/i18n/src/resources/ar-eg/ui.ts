@@ -2317,6 +2317,7 @@ export default {
       "failed": "تعذّر رسمه",
       "redacted": "ليس من حقك قراءة هذا",
       "download": "تنزيل",
+      "downloadXml": "تنزيل الفاتورة الإلكترونية بصيغة XML",
       "print": "طباعة",
       "original": "الأصل",
       "copy": "نسخة",

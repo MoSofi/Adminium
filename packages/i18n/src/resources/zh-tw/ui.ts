@@ -2317,6 +2317,7 @@ export default {
       "failed": "無法繪製",
       "redacted": "你無權閱讀這一份",
       "download": "下載",
+      "downloadXml": "下載 XML 格式的電子發票",
       "print": "列印",
       "original": "正本",
       "copy": "副本",

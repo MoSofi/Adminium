@@ -1065,6 +1065,8 @@ export interface AdminiumDocumentsTable {
   number: string | null;
   fileId: Id | null;
   htmlFileId: Id | null;
+  /** The file for programs beside an original: an e-invoice's XML (0296). */
+  xmlFileId: ColumnType<Id | null, Id | null | undefined, Id | null>;
   locale: string;
   format: string;
   /** rendered | failed | voided | skipped */

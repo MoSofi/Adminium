@@ -819,6 +819,8 @@ export type PublicErrorCode = (typeof PUBLIC_ERROR_CODES)[number];
 // --- documents --------------------------
 
 export const publicDocumentParams = z.object({ id: z.string().min(1).max(40) });
+/** Of a document's files, the one a program reads: an e-invoice's XML. Left out: the document itself. */
+export const publicDocumentContentQuery = z.object({ format: z.literal('xml').optional() });
 
 /**
  * What a claimed caller may see of their own document.
@@ -839,6 +841,8 @@ export const publicDocumentReply = z.object({
     locale: z.string(),
     createdAt: z.number(),
     hasContent: z.boolean(),
+    /** Whether its content can be asked for as XML too (`?format=xml`): the data of an e-invoice, for a program. */
+    hasXml: z.boolean(),
     /** The one original of its row: the same file for ever, and what kind of file. */
     original: z.object({ format: z.string(), profile: z.string().nullable(), madeAt: z.number() }).nullable(),
     /** Drawn beside an original, as the row stood then. */

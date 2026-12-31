@@ -27,7 +27,7 @@
  */
 
 import { LOCALES } from '@adminium/i18n';
-import { documentsRepo, type DocumentProfile, type DocumentRow, type MetaDb } from '@adminium/meta';
+import { documentsRepo, filesRepo, type DocumentProfile, type DocumentRow, type MetaDb } from '@adminium/meta';
 
 import { providersFor, type AddOnRuntimeState } from '../add-ons/runtime.js';
 import {
@@ -37,6 +37,7 @@ import {
 } from '../email/send.js';
 import { documentRevisedLine, translatorForLocale } from '../email/builtins.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
+import { mailedFilesOf } from './files.js';
 import {
   DOCUMENT_RENDER_CONTRACT,
   DOCUMENT_RENDER_VERSION,
@@ -200,12 +201,15 @@ export async function emailDocument(
     return await record(documents, document.id, 'not-sent:not-told');
   }
 
-  // The PDF when there is one, else the HTML — the same preference the
-  // register's own `format` column records.
-  const fileId = document.fileId ?? document.htmlFileId;
-  if (fileId === null || fileId === undefined) {
+  // The PDF when there is one, else the HTML, and an e-invoice's XML beside
+  // it or in its place, as its add-on said for this customer.
+  const [fileId, ...besides] = mailedFilesOf(document);
+  if (fileId === undefined) {
     return await record(documents, document.id, 'not-sent:no-file');
   }
+  const files = await Promise.all(besides.map(async (id) => await filesRepo(deps.meta).findById(id)));
+  // Never a mail without a file it was to carry.
+  if (files.some((file) => file === null || file.deletedAt !== null)) return await record(documents, document.id, 'not-sent:no-file');
 
   const subject = document.subject as { business?: { name?: string } } | null;
   const job = await enqueueEmail(
@@ -224,6 +228,7 @@ export async function emailDocument(
       ...(localeIdFor(document.locale) === undefined
         ? {}
         : { locale: localeIdFor(document.locale)! }),
+      ...(files.length === 0 ? {} : { attachments: files.map((file) => ({ fileId: file!.id, filename: file!.filename })) }),
       vars: {
         kind: kindLabel(deps, document),
         number: document.number ?? '',

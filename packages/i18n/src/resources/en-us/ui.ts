@@ -226,6 +226,7 @@ export default {
       "failed": "could not be drawn",
       "redacted": "you may not read this one",
       "download": "Download",
+      "downloadXml": "Download the e-invoice as XML",
       "print": "Print",
       "original": "original",
       "copy": "copy",

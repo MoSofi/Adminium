@@ -22,6 +22,8 @@ import { z } from 'zod';
 import { STATEMENT_PERIODS } from '../../documents/statement.js';
 
 export const documentIdParams = z.object({ id: z.string().min(1).max(36) }).strict();
+/** Of a document's files, the one a program reads: an e-invoice's XML, always as a download. Left out: the document itself. */
+export const documentContentQuery = z.object({ format: z.literal('xml').optional() });
 
 /** A `RecordRef` as a query string: `<connectionId>|<table>|<pkJson>`. */
 export const documentsListQuery = z
@@ -61,6 +63,8 @@ export const documentReply = z.object({
   redacted: z.boolean(),
   /** Whether bytes exist to download. */
   hasContent: z.boolean(),
+  /** Whether its content can be asked for as XML too (`?format=xml`): the data of an e-invoice, for a program. */
+  hasXml: z.boolean(),
   /** When its keeping time ended, and its files and what it printed were deleted; null otherwise. */
   clearedAt: z.number().nullable(),
   /** It has amounts without a currency (or was not made for want of one), and its connection still has none. */

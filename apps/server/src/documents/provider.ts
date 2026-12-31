@@ -46,6 +46,8 @@ export interface DocumentProviderKind {
   formats: readonly string[];
   paper: readonly string[];
   coverage: string;
+  /** What an original of it can carry for a program to read: `xml`. */
+  data?: readonly string[];
 }
 
 export interface DocumentProviderModule {

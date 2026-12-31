@@ -391,6 +391,7 @@ import {
   publicChangeQuoteReply,
   publicUpdateBody,
   type PublicTreeChildren,
+  publicDocumentContentQuery,
   publicDocumentParams,
   publicDocumentReply,
   publicDocumentsReply,
@@ -7222,6 +7223,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       locale: row.locale,
       createdAt: row.createdAt,
       hasContent: row.fileId !== null || row.htmlFileId !== null,
+      hasXml: row.xmlFileId !== null,
       original: originalView(row),
       copy: row.copy,
     });
@@ -7488,6 +7490,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         config: { rateLimitBucket: 'public' },
         schema: {
           params: publicDocumentParams,
+          querystring: publicDocumentContentQuery,
           response: {
             401: publicErrorReply,
             404: publicErrorReply,
@@ -7500,7 +7503,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const ok = await gate(request, reply, 'public-read');
         if (ok === null) return reply;
         const row = await visibleDocument(ok, request.params.id);
-        const fileId = row === null ? null : (row.fileId ?? row.htmlFileId);
+        const fileId = row === null ? null : request.query.format === 'xml' ? row.xmlFileId : (row.fileId ?? row.htmlFileId);
         if (row === null || fileId === null || deps.storage === undefined) {
           return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         }

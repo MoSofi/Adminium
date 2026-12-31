@@ -49,6 +49,7 @@
 import { sql, type RawBuilder } from 'kysely';
 import { SHIPPING_LABEL_FILE_KIND, escapeLikeBang, originalDuesRepo, readJson, type DocumentClaim, type MetaDb } from '@adminium/meta';
 
+import { filesOf } from '../documents/files.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import type { Others } from './others.js';
 import type { Papers } from './papers.js';
@@ -365,7 +366,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   if (byAddress || paperTables.length > 0) for await (const batch of batches((after) => {
     let query = db
       .selectFrom('adminium_documents')
-      .select(['id', 'profileId', 'claim', 'addOnKey', 'kind', 'connectionId', 'entity', 'entityTable', 'entityId', 'subject', 'number', 'fileId', 'htmlFileId', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt', 'originalFormat', 'clearedAt'])
+      .select(['id', 'profileId', 'claim', 'addOnKey', 'kind', 'connectionId', 'entity', 'entityTable', 'entityId', 'subject', 'number', 'fileId', 'htmlFileId', 'xmlFileId', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt', 'originalFormat', 'clearedAt'])
       .where((eb) => eb.or([...(byAddress ? [holdsAny(meta, 'subject', [address])] : []), ...(paperTables.length === 0 ? [] : [eb('entityTable', 'in', paperTables)])]));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
@@ -390,7 +391,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       const byPrint = documentIsTheirs(subject, person, on === undefined ? 'none' : isShared(on, row.connectionId, row.entityTable, key) ? 'shared' : 'alone', isElses(row.connectionId, row.entityTable, key), on === undefined ? [] : [...on.elses]);
       const theirs = was === null ? byPrint : drawnForThem(subject, person, on === undefined ? 'none' : 'alone', was, byPrint);
       on?.documents.push(theirs);
-      for (const file of [row.fileId, row.htmlFileId]) if (file !== null) fileOf.set(file, theirs);
+      for (const file of filesOf(row)) fileOf.set(file, theirs);
       if (theirs === null) {
         // One whose keeping time is over names nobody: only the payments of it are still somebody's.
         if (row.clearedAt === null) doubt('documents', 'held', row.id, row.number, row.connectionId, row.entityTable, key, row.originalFormat !== null);
@@ -400,7 +401,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       documentIds.push(row.id);
       // Its keeping time is over: the register says nothing of a person any more.
       if (row.clearedAt !== null) continue;
-      const { subject: _subject, entity: _entity, claim: _claim, profileId: _profile, fileId: _file, htmlFileId: _html, originalFormat, clearedAt: _clearedAt, ...kept } = row;
+      const { subject: _subject, entity: _entity, claim: _claim, profileId: _profile, fileId: _file, htmlFileId: _html, xmlFileId: _xml, originalFormat, clearedAt: _clearedAt, ...kept } = row;
       if (originalFormat !== null) documents.originals = (documents.originals ?? 0) + 1;
       add(documents, row.id, plainRow({ ...kept, fields: (subject as { fields?: unknown } | null)?.fields ?? null }));
     }

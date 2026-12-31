@@ -2317,6 +2317,7 @@ export default {
       "failed": "无法绘制",
       "redacted": "你无权阅读这一份",
       "download": "下载",
+      "downloadXml": "下载 XML 格式的电子发票",
       "print": "打印",
       "original": "原件",
       "copy": "副本",

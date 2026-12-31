@@ -2317,6 +2317,7 @@ export default {
       "failed": "n’a pas pu être établi",
       "redacted": "vous n’avez pas le droit de le lire",
       "download": "Télécharger",
+      "downloadXml": "Télécharger la facture électronique en XML",
       "print": "Imprimer",
       "original": "original",
       "copy": "copie",

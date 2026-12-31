@@ -1906,6 +1906,8 @@ export interface PublicDocument {
   locale: string;
   createdAt: number;
   hasContent: boolean;
+  /** Its data can be downloaded as XML too (`contentUrl(id, 'xml')`): an e-invoice, for a program to read. Absent from a server that keeps none. */
+  hasXml?: boolean;
   /**
    * The one original of its row — an issued invoice's, say: the same file for
    * ever, however the row changes. Null for any other document; absent from a
@@ -1988,8 +1990,8 @@ export interface PublicDocuments {
    * else's document anywhere.
    */
   email: (id: string) => Promise<PublicDocument>;
-  /** The same-origin bytes URL — an `<a download>`, never an `<iframe>`. */
-  contentUrl: (id: string) => string;
+  /** The same-origin bytes URL — an `<a download>`, never an `<iframe>`. With `'xml'`: the data of an e-invoice, where the document says `hasXml`. */
+  contentUrl: (id: string, format?: 'xml') => string;
 }
 
 /* --------------------------------------------------------------- client */
@@ -3907,7 +3909,7 @@ export function createPublicClient(
         return out.data;
       },
 
-      contentUrl(id: string) {
+      contentUrl(id: string, format?: 'xml') {
         /*
          * A URL rather than the bytes, because the browser fetches this one:
          * the response is `attachment` + `nosniff` and belongs in a link, not
@@ -3915,7 +3917,7 @@ export function createPublicClient(
          * which a plain navigation does NOT send, so this is for a fetch or a
          * download the app makes itself.
          */
-        return `${baseUrl}/api/v1/public/documents/${encodeURIComponent(id)}/content`;
+        return `${baseUrl}/api/v1/public/documents/${encodeURIComponent(id)}/content${format === undefined ? '' : `?format=${format}`}`;
       },
     },
   };

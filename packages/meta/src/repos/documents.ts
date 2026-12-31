@@ -69,6 +69,8 @@ export interface DocumentRow {
   number: string | null;
   fileId: string | null;
   htmlFileId: string | null;
+  /** The file for programs beside an original (an e-invoice's XML); null for every other document. */
+  xmlFileId: string | null;
   locale: string;
   format: string;
   status: DocumentStatus;
@@ -223,6 +225,7 @@ function hydrate(row: Selectable<AdminiumDocumentsTable>, redacted: boolean): Do
     number: row.number,
     fileId: row.fileId,
     htmlFileId: row.htmlFileId,
+    xmlFileId: row.xmlFileId ?? null,
     locale: row.locale,
     format: row.format,
     status: row.status as DocumentStatus,
@@ -577,7 +580,7 @@ export function documentsRepo(meta: MetaDb) {
    */
   async function markOriginal(
     id: string,
-    input: { number: string | null; fileId: string | null; htmlFileId: string | null; format: string; subject: Record<string, unknown>; original: { key: string; format: string; profile: string | null; row?: string | null | undefined } },
+    input: { number: string | null; fileId: string | null; htmlFileId: string | null; xmlFileId?: string | null | undefined; format: string; subject: Record<string, unknown>; original: { key: string; format: string; profile: string | null; row?: string | null | undefined } },
     at = Date.now(),
   ): Promise<DocumentRow | null> {
     const write = () =>
@@ -589,6 +592,7 @@ export function documentsRepo(meta: MetaDb) {
           number: input.number,
           fileId: input.fileId,
           htmlFileId: input.htmlFileId,
+          xmlFileId: input.xmlFileId ?? null,
           format: input.format,
           subject: packJson(input.subject),
           renderedAt: at,
@@ -733,13 +737,13 @@ export function documentsRepo(meta: MetaDb) {
       const some = ids.slice(from, from + 200);
       const rows = await db
         .selectFrom('adminium_documents')
-        .select(['fileId', 'htmlFileId', 'renderedAt', 'createdAt'])
+        .select(['fileId', 'htmlFileId', 'xmlFileId', 'renderedAt', 'createdAt'])
         .where('originalFormat', 'is not', null)
-        .where((eb) => eb.or([eb('fileId', 'in', some), eb('htmlFileId', 'in', some)]))
+        .where((eb) => eb.or([eb('fileId', 'in', some), eb('htmlFileId', 'in', some), eb('xmlFileId', 'in', some)]))
         .execute();
       for (const row of rows) {
         if (originalKeptUntil(row.renderedAt ?? row.createdAt) <= at) continue;
-        for (const id of [row.fileId, row.htmlFileId]) if (id !== null && some.includes(id)) kept.add(id);
+        for (const id of [row.fileId, row.htmlFileId, row.xmlFileId]) if (id !== null && some.includes(id)) kept.add(id);
       }
     }
     return kept;
@@ -990,6 +994,7 @@ export function documentsRepo(meta: MetaDb) {
         voidReason: null,
         fileId: null,
         htmlFileId: null,
+        xmlFileId: null,
         clearedAt: at,
       })
       .where('id', '=', id)

@@ -68639,6 +68639,10 @@
     "status": "mt",
     "srcHash": "a479c9c34e87"
   },
+  "ui.documents.panel.downloadXml": {
+    "status": "mt",
+    "srcHash": "7f43331d8036"
+  },
   "ui.documents.panel.empty": {
     "status": "mt",
     "srcHash": "dc62f655552c"

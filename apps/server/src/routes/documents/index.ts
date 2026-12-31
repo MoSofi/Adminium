@@ -97,6 +97,7 @@ import {
   appDocumentParams,
   appDocumentRenderBody,
   appDocumentRenderReply,
+  documentContentQuery,
   documentIdParams,
   documentKindsReply,
   documentProfileCreateBody,
@@ -360,6 +361,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
       createdAt: row.createdAt,
       redacted: row.redacted,
       hasContent: row.fileId !== null || row.htmlFileId !== null,
+      hasXml: row.xmlFileId !== null,
       clearedAt: row.clearedAt,
       original: originalView(row),
       copy: row.copy,
@@ -676,7 +678,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
 
     app.get(
       '/documents/:id/content',
-      { preHandler: app.requireAuth, schema: { params: documentIdParams } },
+      { preHandler: app.requireAuth, schema: { params: documentIdParams, querystring: documentContentQuery } },
       async (request, reply) => {
         const row = await load(request.params.id);
         const verdict = await readable(request, row);
@@ -691,7 +693,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
               : `This document is built from ${verdict.table}, which you may not read.`,
           );
         }
-        return await serveBytes(reply, row, { inline: row.fileId !== null });
+        return await serveBytes(reply, row, { inline: row.fileId !== null, xml: request.query.format === 'xml' });
       },
     );
 
@@ -1086,9 +1088,9 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
   async function serveBytes(
     reply: FastifyReply,
     row: DocumentRow,
-    opts: { inline: boolean; print?: boolean },
+    opts: { inline: boolean; print?: boolean; xml?: boolean },
   ) {
-    const fileId = opts.print === true ? (row.htmlFileId ?? row.fileId) : (row.fileId ?? row.htmlFileId);
+    const fileId = opts.xml === true ? row.xmlFileId : opts.print === true ? (row.htmlFileId ?? row.fileId) : (row.fileId ?? row.htmlFileId);
     if (fileId === null) throw new NotFoundError('This document has no bytes.');
     const file = await filesRepo(deps.meta).findById(fileId);
     if (file === null) throw new NotFoundError('This document has no bytes.');
@@ -1126,7 +1128,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
       // route, because HTML served same-origin from a document an add-on drew
       // is a stored-XSS primitive. `/print` is the one place it renders, and
       // only under the sandbox above.
-      .header('content-disposition', documentDisposition((opts.inline && pdf) || rendered ? 'inline' : 'attachment', file.filename, pdf))
+      .header('content-disposition', documentDisposition(opts.xml !== true && ((opts.inline && pdf) || rendered) ? 'inline' : 'attachment', file.filename, opts.xml === true ? 'xml' : pdf ? 'pdf' : 'html'))
       .header('x-content-type-options', 'nosniff')
       // sha256 is the content's identity — a free, exact ETag.
       .header('etag', `"${file.sha256}"`)
@@ -1145,10 +1147,10 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
  * in ASCII (`_` for the rest) for old clients; `filename*` carries it whole,
  * percent-encoded (RFC 5987), for every browser that reads it.
  */
-function documentDisposition(disposition: 'inline' | 'attachment', filename: string, pdf: boolean): string {
+function documentDisposition(disposition: 'inline' | 'attachment', filename: string, extension: 'pdf' | 'html' | 'xml'): string {
   // eslint-disable-next-line no-control-regex -- the control characters are what this removes
   const cleaned = filename.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '').replace(/["\\]/g, '_').trim();
-  const name = cleaned.replace(/^[.\s]+$/, '') === '' ? `document.${pdf ? 'pdf' : 'html'}` : cleaned;
+  const name = cleaned.replace(/^[.\s]+$/, '') === '' ? `document.${extension}` : cleaned;
   const ascii = name.replace(/[^\x20-\x7e]/g, '_');
   return `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 }

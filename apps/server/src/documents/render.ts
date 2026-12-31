@@ -119,6 +119,7 @@ import { withholdsOn } from '../public-api/withholds-on.js';
 import { owedPaper, stillNames, type DocumentHoldersAsk, type Holding, type Paper } from './holders.js';
 import { ownedDocumentOff } from './app-documents.js';
 import { drawnWith, NO_CURRENCY, refusedWithout } from './currency.js';
+import { filesOf, notMailedOf, XML_MIME, type DocumentFileFormat } from './files.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import { moneyCodeOf } from './money-code.js';
@@ -149,7 +150,8 @@ export { DOCUMENT_RENDER_CONTRACT, DOCUMENT_RENDER_VERSION };
 
 /** A rendered document as the contract returns it. */
 interface RenderedDocument {
-  format: 'html' | 'pdf';
+  /** `xml` beside an original only, and only where it was asked for. */
+  format: DocumentFileFormat;
   filename: string;
   mediaType: string;
   bytes: Uint8Array;
@@ -159,6 +161,8 @@ interface RenderedDocument {
   original?: unknown;
   /** The number it prints, where that is not the one it was handed (`originals.ts`). */
   number?: unknown;
+  /** `false`: a mail that carries the document leaves this file out (`files.ts`). */
+  mailed?: unknown;
 }
 
 
@@ -450,7 +454,7 @@ export interface Held {
 /** A document drawn and kept nowhere: the bytes, for whoever asked, this once — or why there are none. */
 export type EphemeralOutcome = { status: 'drawn'; rendered: RenderedDocument[]; paper: string } | { status: 'skipped'; reason: string } | { status: 'failed'; error: string };
 
-const MIME = { html: 'text/html; charset=utf-8', pdf: 'application/pdf' } as const;
+const MIME = { html: 'text/html; charset=utf-8', pdf: 'application/pdf', xml: XML_MIME } as const;
 
 /**
  * The language a document is drawn in: one of the languages documents are
@@ -541,12 +545,15 @@ async function storeRendered(
   entity: RecordRef | null,
   uploadedBy: string | null,
   at: number,
-): Promise<Partial<Record<'html' | 'pdf', string>>> {
+  data: readonly string[] = [],
+): Promise<Partial<Record<DocumentFileFormat, string>>> {
   const files = filesRepo(deps.meta);
-  const stored: Partial<Record<'html' | 'pdf', string>> = {};
+  const stored: Partial<Record<DocumentFileFormat, string>> = {};
   for (const rendered of produced) {
+    // What nobody asked for has no place in the register: kept, it would be a file nobody finds.
+    if (rendered.format === 'xml' && !data.includes('xml')) continue;
     const fileId = newId('file');
-    const mime = rendered.mediaType || MIME[rendered.format];
+    const mime = rendered.format === 'xml' ? MIME.xml : rendered.mediaType || MIME[rendered.format];
     const written = await deps.storage.write({
       id: fileId,
       kind: 'document',
@@ -816,7 +823,7 @@ async function renderCore(
     if (request.owedOnly === true) return { status: 'rendered', document: own, reused: true };
     if ((await request.isTheirs?.(own)) === false) return await notTheirs(own);
     // Its bytes went after the years the law asks for: what is drawn now says that it is a copy.
-    if (request.copy === true || (own.fileId === null && own.htmlFileId === null)) return await drawRow(deps, base, request, source, { as: 'copy', of: own, series });
+    if (request.copy === true || filesOf(own).length === 0) return await drawRow(deps, base, request, source, { as: 'copy', of: own, series });
     return await handOut(deps, base, request, own);
   }
   if (kept.some((one) => one.kind === profile.kind && one.original!.key === key)) {
@@ -1236,6 +1243,8 @@ async function drawRow(
   if (request.paper !== undefined && !((kind?.paper ?? []) as readonly string[]).includes(request.paper)) {
     throw new DocumentValueError('paper', `A ${profile.kind} is not drawn on "${request.paper}".`);
   }
+  // The files for programs its add-on can make beside an original, of those there is a place for.
+  const data = mode.as === 'original' || mode.as === 'check' ? (kind?.data ?? []).filter((one) => one === 'xml') : [];
   const paper = (request.paper ?? options.paper ?? kind?.paper[0] ?? 'a4') as string;
   const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId };
   const settings = base.given?.settings ?? (await deps.settingsFor(profile.addOnKey, where));
@@ -1407,7 +1416,7 @@ async function drawRow(
       at,
     );
   if (mode.as === 'check') {
-    const input = { kind: profile.kind, subject: built.subject, formats, paper, settings, ...(await wordsIn(locale)), original: originalWord(mode) };
+    const input = { kind: profile.kind, subject: built.subject, formats, paper, settings, ...(await wordsIn(locale)), original: originalWord(mode), ...(data.length === 0 ? {} : { data }) };
     return { status: 'checked', reasons: reasonsOf(await provider.check!(input)) };
   }
   if (isUnnamed) {
@@ -1431,7 +1440,7 @@ async function drawRow(
   }
 
   // 5 — render. A refusal is DATA and lands on the row.
-  const word = mode.as === 'original' ? { original: originalWord(mode) } : mode.as === 'copy' && provider.originals !== undefined ? { copy: true as const } : {};
+  const word = mode.as === 'original' ? { original: originalWord(mode), ...(data.length === 0 ? {} : { data }) } : mode.as === 'copy' && provider.originals !== undefined ? { copy: true as const } : {};
   const draw = async (subject: typeof built.subject): Promise<{ produced: RenderedDocument[] } | { error: string; held?: Held }> => {
     let produced: unknown;
     try {
@@ -1492,25 +1501,25 @@ async function drawRow(
     }
   }
 
-  const stored = await storeRendered(deps, drawn.produced, source.entity, request.requestedBy ?? null, at);
+  const stored = await storeRendered(deps, drawn.produced, source.entity, request.requestedBy ?? null, at, data);
 
   const drawnAs = {
     number,
     fileId: stored.pdf ?? null,
     htmlFileId: stored.html ?? null,
     format: stored.pdf !== undefined ? 'pdf' : 'html',
-    subject: printed === undefined ? recorded(built.subject) : { ...recorded(built.subject), number },
+    subject: { ...recorded(built.subject), ...(printed === undefined ? {} : { number }), ...notMailedOf(drawn.produced) },
   };
   const { id: drawnId } = document;
   /** The register could not be told: its files go, unless it was told all the same and only the answer was lost. */
   const untold = async (error: unknown): Promise<never> => {
     const told = await documents.findById(drawnId).catch(() => undefined);
-    if (told === null || (told !== undefined && told.fileId === null && told.htmlFileId === null)) await dropFiles(deps, Object.values(stored));
+    if (told === null || (told !== undefined && filesOf(told).length === 0)) await dropFiles(deps, Object.values(stored));
     throw error;
   };
   let done: DocumentRow | null;
   if (mode.as === 'original' && mark !== null) {
-    done = await documents.markOriginal(drawnId, { ...drawnAs, original: { key: mode.key, row: mode.row, ...mark } }, at).catch(untold);
+    done = await documents.markOriginal(drawnId, { ...drawnAs, xmlFileId: stored.xml ?? null, original: { key: mode.key, row: mode.row, ...mark } }, at).catch(untold);
     if (done === null) {
       // Another draw of this row was first: this one never was a document, and its answer is the other's.
       await dropFiles(deps, Object.values(stored));

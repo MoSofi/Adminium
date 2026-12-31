@@ -24,13 +24,14 @@
 
 import { Button, Spinner } from '@adminium/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileText, Printer } from 'lucide-react';
+import { Download, FileCode, FileText, Printer } from 'lucide-react';
 
 import { getI18nInstance, t } from '../i18n/t.js';
 import { NoCurrencyNote } from './NoCurrencyNote.js';
 import {
   documentContentPath,
   documentPrintPath,
+  documentXmlPath,
   fetchDocumentProviders,
   fetchDocumentsForEntity,
   fetchProfilesForTable,
@@ -134,6 +135,16 @@ export function DocumentsPanel({
                 >
                   <Download className="size-3.5" aria-hidden />
                 </a>
+                {row.hasXml === true && (
+                  <a
+                    href={documentXmlPath(row.id)}
+                    aria-label={t('ui:documents.panel.downloadXml', 'Download the e-invoice as XML')}
+                    title={t('ui:documents.panel.downloadXml', 'Download the e-invoice as XML')}
+                    className="rounded p-1.5 text-fg-muted hover:bg-surface-3 hover:text-fg"
+                  >
+                    <FileCode className="size-3.5" aria-hidden />
+                  </a>
+                )}
                 <a
                   href={documentPrintPath(row.id)}
                   target="_blank"

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Waves 0293 to 0295 on a store that is in use: a document and a refund from
+ * Waves 0293 to 0296 on a store that is in use: a document and a refund from
  * before them are what they were, an ordinary document and a refund of which
  * nothing more is known — on every available dialect.
  */
@@ -9,12 +9,12 @@ import { describe, expect, it } from 'vitest';
 import { ALL_MIGRATIONS, applyMigrations, documentsRepo, originalDuesRepo, refundsRepo } from '../src/index.js';
 import { TEST_DIALECTS } from './helpers/db.js';
 
-const WAVES = ['0293_document_originals', '0294_original_dues', '0295_refund_sent'];
-const ADDED = ['originalKey', 'originalFormat', 'originalProfile', 'originalRow', 'clearedAt', 'sentAt', 'sentAs', 'unsent', 'failedAs'];
+const WAVES = ['0293_document_originals', '0294_original_dues', '0295_refund_sent', '0296_document_xml'];
+const ADDED = ['xmlFileId', 'originalKey', 'originalFormat', 'originalProfile', 'originalRow', 'clearedAt', 'sentAt', 'sentAs', 'unsent', 'failedAs'];
 const T0 = 1_750_000_000_000;
 
 for (const dialect of TEST_DIALECTS) {
-  describe.skipIf(!dialect.available)(`0293 to 0295 on a store in use [${dialect.name}]`, () => {
+  describe.skipIf(!dialect.available)(`0293 to 0296 on a store in use [${dialect.name}]`, () => {
     it('keep a document and a refund of before as they were', async () => {
       const [now, before] = [await dialect.make(), await dialect.make()];
       try {

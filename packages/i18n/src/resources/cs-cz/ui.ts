@@ -2317,6 +2317,7 @@ export default {
       "failed": "nepodařilo se nakreslit",
       "redacted": "tento nesmíte číst",
       "download": "Stáhnout",
+      "downloadXml": "Stáhnout e-fakturu jako XML",
       "print": "Tisk",
       "original": "originál",
       "copy": "kopie",

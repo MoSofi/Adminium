@@ -43,6 +43,8 @@ export interface DocumentRow {
   createdAt: number;
   redacted: boolean;
   hasContent: boolean;
+  /** An e-invoice's XML can be downloaded beside it. */
+  hasXml?: boolean;
   /** When its keeping time ended, and its files and what it printed were deleted. */
   clearedAt?: number | null;
   /** It has amounts without a currency, and its connection still has none. */
@@ -136,6 +138,11 @@ export function entityKey(pk: Readonly<Record<string, unknown>>): string {
 /** Same-origin content path — never a storage destination's own URL. */
 export function documentContentPath(id: string): string {
   return `${BASE}/${encodeURIComponent(id)}/content`;
+}
+
+/** The data of an e-invoice, for a program: always a download. */
+export function documentXmlPath(id: string): string {
+  return `${documentContentPath(id)}?format=xml`;
 }
 
 /** The sandboxed print view. Opened in a new tab, never embedded. */

@@ -185,6 +185,7 @@ import { addOnTablesFor } from '../apps/add-on-tables.js';
 import { listedReductions, type ListedColumns } from '../crud/adjust/listed.js';
 import { storedTableRef, tableRefIndex } from '../apps/table-ref.js';
 import { anyOwed, settleOwed } from '../documents/dues.js';
+import { mailedFilesOf } from '../documents/files.js';
 import { isOfIssue, type Paper } from '../documents/holders.js';
 import { whyNot } from '../documents/originals.js';
 import { renderDocument, type DocumentWithhold, type RenderDeps } from '../documents/render.js';
@@ -2507,7 +2508,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
             settled.push((await settle(box, target, pk, values, sentAtWindow)) ?? claimed);
             continue;
           }
-          else attachments = [drawn.attachment];
+          else attachments = drawn.attachments;
         }
         let job: unknown = null;
         let why = 'Email is not set up on this server';
@@ -2786,7 +2787,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     toOffice: boolean,
     /** The address the message goes to. */
     to: string,
-  ): Promise<{ attachment: EmailSendAttachmentRef } | { error: string; absent?: true; notForRow?: true }> {
+  ): Promise<{ attachments: EmailSendAttachmentRef[] } | { error: string; absent?: true; notForRow?: true }> {
     const pipeline = deps.documents?.();
     // `absent`: no add-on that draws the kind is attached to the app and on — never an attached one that is late or failing.
     if (pipeline === undefined) return { error: 'Documents cannot be drawn on this server' };
@@ -2837,12 +2838,18 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     if ((await isTheirs?.(outcome.document)) === false) {
       return { error: `The ${wanted.kind} is not this person's: its row belongs to somebody else now, or is not shown to customers yet` };
     }
-    const fileId = outcome.document.fileId ?? outcome.document.htmlFileId;
-    const file = fileId === null ? null : await filesRepo(deps.meta).findById(fileId);
-    if (file === null || file.deletedAt !== null) return { error: `The ${wanted.kind} was drawn, but its file is gone` };
+    const attachments: EmailSendAttachmentRef[] = [];
+    let bytes = 0;
+    for (const fileId of mailedFilesOf(outcome.document)) {
+      const file = await filesRepo(deps.meta).findById(fileId);
+      if (file === null || file.deletedAt !== null) return { error: `The ${wanted.kind} was drawn, but its file is gone` };
+      attachments.push({ fileId: file.id, filename: file.filename });
+      bytes += file.sizeBytes;
+    }
+    if (attachments.length === 0) return { error: `The ${wanted.kind} was drawn, but its file is gone` };
     const cap = await settingsRepo(deps.meta).get('email.maxAttachmentBytes');
-    if (typeof cap === 'number' && file.sizeBytes > cap) return { error: `The ${wanted.kind} is larger than an email may carry` };
-    return { attachment: { fileId: file.id, filename: file.filename } };
+    if (typeof cap === 'number' && bytes > cap) return { error: `The ${wanted.kind} is larger than an email may carry` };
+    return { attachments };
   }
 
   /** Make one message's change and write what became of it; throws only when it should be tried again. */

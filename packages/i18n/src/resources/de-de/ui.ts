@@ -2317,6 +2317,7 @@ export default {
       "failed": "konnte nicht gezeichnet werden",
       "redacted": "diesen dürfen Sie nicht lesen",
       "download": "Herunterladen",
+      "downloadXml": "E-Rechnung als XML herunterladen",
       "print": "Drucken",
       "original": "Original",
       "copy": "Kopie",

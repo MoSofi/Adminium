@@ -16,6 +16,7 @@
  */
 import { documentsRepo, filesRepo, originalDuesRepo, originalKeptUntil, refIsHeld, type HeldKeys, type MetaDb } from '@adminium/meta';
 
+import { filesOf } from '../documents/files.js';
 import type { FileStore } from '../files/store.js';
 
 const DAY_MS = 86_400_000;
@@ -48,8 +49,7 @@ export async function sweepDocuments(deps: { meta: MetaDb; storage: Pick<FileSto
         continue;
       }
       try {
-        for (const id of [document.fileId, document.htmlFileId]) {
-          if (id === null) continue;
+        for (const id of filesOf(document)) {
           const file = await files.findById(id);
           if (file === null) continue;
           await deps.storage.remove(file);

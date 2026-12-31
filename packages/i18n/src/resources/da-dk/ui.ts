@@ -2317,6 +2317,7 @@ export default {
       "failed": "kunne ikke tegnes",
       "redacted": "dette må I ikke læse",
       "download": "Hent",
+      "downloadXml": "Hent e-fakturaen som XML",
       "print": "Udskriv",
       "original": "original",
       "copy": "kopi",
