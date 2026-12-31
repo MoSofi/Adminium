@@ -26,7 +26,7 @@ description and its sections), its theme, and its words.
   shapes a picture (`photo`, `portrait`, `panorama`, or `fill` for the height of its row) and
   `focus` says which part of it stays in view.
 - **A page can move.** `motion` says how a node comes in (`appear`: `fade`, `slide-up`, `scale-in`,
-  `unveil`, or `words` for a heading, word by word), what it does under the pointer (`hover`: `lift`,
+  `unveil`, `drop` for a thing that falls into its place, or `words` for a heading, word by word), what it does under the pointer (`hover`: `lift`,
   `tint`, `grow`, `zoom` for the pictures inside, `pull` for a thing that comes up from behind its
   neighbour), at rest (`idle`: `float`, `breathe`, `sway`, `spin`), as the pointer moves over the page
   (`pointer`: `far`, `near`, `tilt`) and as the page scrolls (`scroll`: `drift`, `grow`, `turn`,
@@ -41,17 +41,33 @@ description and its sections), its theme, and its words.
   A longer or larger film lies on several pictures: `sheets: ["turn-2", "turn-3"]` names the ones after
   the first (11 at most, 144 frames in all). Every sheet is the same size and holds the same number of
   frames; the last may hold fewer. The page glides from frame to frame, so 24 to 36 frames are enough
-  for a small turn and about 60 for one that fills the window.
+  for a small turn and about 60 for one that fills the window. A film with `height: screen`, or on the
+  layer `behind`, is as tall as its section and keeps its `ratio`, over the edge of a narrow column.
 - **A section can wait.** `scroll: hold` keeps a section in the window while about two and a half
   windows' height goes by. A film in it with `scroll: play` runs over that time, and a stack in it with
   `scroll: steps` shows its children, five at most, one after another in the same place. Where the
   browser can't, and for someone who asks for less motion, the parts stand one below the other.
+  With `scroll: across` a stack in it lays its children side by side and moves them past sideways.
+- **The header can stand elsewhere.** `place` on the header section puts it at the start or the end
+  side of the window as a rail, or at the `bottom` as a bar. With `width: narrow` it lies over the
+  page: a bar becomes a card in the lower corner, and a rail a thing of its own, with the words of
+  the page starting beside it and the pictures running on behind it. `tablet` and `phone` can give
+  it another place. Its menu has a `look`: a `line` of words, a `list` under one another, `keys` to
+  press, or soft `pads` in the colour of its words.
+- **A form has a look.** `boxes` is the plain one. `lines` are lines to write on, a `sentence` runs
+  its labels on with the answers as the gaps, and `tiles` lays each choice out side by side.
+- **A part can stay beside a longer one.** `sticky: true` on a stack or a picture keeps it in view
+  while the part next to it goes by.
 - **Something can stand before the words.** A picture with `layer: front` lies over its section or
   stack, and clicks go through it. A header section with `layer: front` lies over the first section
   of a page.
 - **A photograph can turn over for Arabic.** Where the words of a section stand on the empty side of
   its photograph, give the picture `mirror: true`: in a language written from the right it is drawn
   the other way round, and the words stay readable. Leave it out for a picture with letters in it.
+  There, give the section, stack or grid that holds the words `mirror: false` instead: its boxes keep
+  their places, and only the words run from the right.
+- **A figure stays whole.** A price, a time or a size that is a word of its own is never broken over
+  two lines. Put a no-break space between a number and its unit.
 - **The theme is tokens**: colours as `#rrggbb`, corners, shadows, density and text scale from
   closed lists, and faces from its own list. No value of it is CSS.
 
