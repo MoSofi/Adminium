@@ -8,7 +8,7 @@
  * the operator's own page, where the question and its exact words are kept
  * with the answer; a settings admin of the server may be somebody else.
  */
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { ChevronRight, ExternalLink, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Alert, Badge, Button, Card, IconTile } from '@adminium/ui';
@@ -52,7 +52,7 @@ function Sent({ row }: { row: SentBatch }): ReactNode {
 }
 
 export function ErrorReportsPage(): ReactNode {
-  const query = useQuery(errorReportsQuery());
+  const query = useInfiniteQuery(errorReportsQuery());
   const title = <PageActions title={t('studio:errorReports.title', 'Error reports')} subtitle={t('studio:errorReports.subtitle', 'What this server tells the company that runs it when something breaks.')} />;
 
   if (query.data === undefined) {
@@ -64,7 +64,9 @@ export function ErrorReportsPage(): ReactNode {
     );
   }
 
-  const { on, visitors, changedAt, accountUrl, total, sent } = query.data;
+  // The newest part says how things stand now; the older ones only add to the list.
+  const { on, visitors, changedAt, accountUrl, total } = query.data.pages[0]!;
+  const sent = query.data.pages.flatMap((page) => page.sent);
   return (
     <PageSurface width="page" className="flex flex-col gap-4">
       {title}
@@ -80,7 +82,7 @@ export function ErrorReportsPage(): ReactNode {
             <p>
               {on
                 ? t('studio:errorReports.onBody', 'When something breaks, this server sends a short, anonymous report, so the problem can be fixed. It never contains your data.')
-                : t('studio:errorReports.offBody', 'Nothing about errors is collected or sent.')}
+                : t('studio:errorReports.offBody', 'No error reports are sent. Errors in the dashboard are only written to this server’s own log.')}
             </p>
             {on ? (
               <p data-part="error-reports-visitors">
@@ -112,7 +114,7 @@ export function ErrorReportsPage(): ReactNode {
             t('studio:errorReports.has.route', 'Which screen or part of the server, without the address'),
             t('studio:errorReports.has.version', 'The Adminium version, and the app’s if it is in the public catalogue'),
             t('studio:errorReports.has.browser', 'Which browser, for example “Safari 26”'),
-            t('studio:errorReports.has.speed', 'How long requests took, added up for each hour'),
+            t('studio:errorReports.has.speed', 'How many requests the server answered in an hour, and how long it took'),
           ]}
         />
         <List
@@ -143,6 +145,13 @@ export function ErrorReportsPage(): ReactNode {
             ))}
           </div>
         )}
+        {query.hasNextPage ? (
+          <div className="flex justify-center border-t border-border px-[var(--card-pad)] py-3">
+            <Button variant="secondary" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+              {t('studio:errorReports.sent.more', 'Show more')}
+            </Button>
+          </div>
+        ) : null}
       </Card>
     </PageSurface>
   );

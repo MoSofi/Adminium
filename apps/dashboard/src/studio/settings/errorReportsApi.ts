@@ -5,7 +5,7 @@
  * `apps/server/src/routes/error-reports/index.ts`, and a batch the one in
  * `apps/server/src/error-reports/format.ts` (change both together).
  */
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions } from '@tanstack/react-query';
 
 import { api } from '../../app/api.js';
 
@@ -23,13 +23,17 @@ export interface ErrorReportsSettings {
   /** Where the account's owner changes it; null where the operator gave no address. */
   accountUrl: string | null;
   total: number;
-  /** The newest first. */
+  /** One part of them, the newest first. */
   sent: SentBatch[];
+  /** Where the part after it begins; null after the last. */
+  next: number | null;
 }
 
 export function errorReportsQuery() {
-  return queryOptions({
+  return infiniteQueryOptions({
     queryKey: ['settings', 'error-reports'] as const,
-    queryFn: async () => (await api.get<{ data: ErrorReportsSettings }>('/api/v1/settings/error-reports')).data,
+    queryFn: async ({ pageParam }) => (await api.get<{ data: ErrorReportsSettings }>(`/api/v1/settings/error-reports${pageParam === null ? '' : `?before=${String(pageParam)}`}`)).data,
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) => page.next,
   });
 }

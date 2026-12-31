@@ -4925,7 +4925,7 @@ export default {
     "badgeOn": "Til",
     "badgeOff": "Fra",
     "onBody": "Når noget går galt, sender denne server en kort, anonym rapport, så problemet kan rettes. Den indeholder aldrig dine data.",
-    "offBody": "Der indsamles og sendes intet om fejl.",
+    "offBody": "Der sendes ingen fejlrapporter. Fejl i dashboardet skrives kun i denne servers egen log.",
     "visitorsOn": "Fejl i browserne hos besøgende på dine offentlige sider er med.",
     "visitorsOff": "Fejl i browserne hos besøgende på dine offentlige sider er ikke med.",
     "changed": "Sidst ændret: {date}",
@@ -4938,7 +4938,7 @@ export default {
       "route": "Hvilken skærm eller del af serveren, uden adressen",
       "version": "Adminiums version, og appens, hvis den er i det offentlige katalog",
       "browser": "Hvilken browser, for eksempel “Safari 26”",
-      "speed": "Hvor lang tid forespørgsler tog, lagt sammen for hver time"
+      "speed": "Hvor mange forespørgsler serveren besvarede på en time, og hvor lang tid det tog"
     },
     "never": {
       "heading": "Hvad der aldrig er i den",
@@ -4952,6 +4952,7 @@ export default {
       "heading": "Alt, hvad der er sendt",
       "none": "Der er ikke sendt noget endnu.",
       "body": "Åbn en linje for at læse præcis, hvad der forlod denne server. De nyeste {shown} af {total} vises; de gemmes i 90 dage.",
+      "more": "Vis flere",
       "row": "Fejl: {errors} · Linjer om hastighed: {speed}"
     }
   },

@@ -31,6 +31,7 @@ export function installErrorReports(app: FastifyInstance, opts: InstallErrorRepo
   const { meta } = opts;
   if (!opts.operated || meta == null) return null;
   const files = errorReportFiles(opts.dataDir);
+  const apps = createAppStore({ dataDir: opts.dataDir });
   const reports = createErrorReports({
     meta,
     version: APP_VERSION,
@@ -41,9 +42,11 @@ export function installErrorReports(app: FastifyInstance, opts: InstallErrorRepo
       integrityOf: opts.integrityOf,
       published: {
         'add-on': publishedReleases(createAddOnStore({ dataDir: opts.dataDir })),
-        app: publishedReleases(createAppStore({ dataDir: opts.dataDir }), 'apps'),
+        app: publishedReleases(apps, 'apps'),
       },
       folders: { 'add-on': resolve(opts.dataDir, ADD_ONS_DIR), app: resolve(opts.dataDir, APPS_DIR) },
+      // Read and hashed against the pin written as it was unpacked; it throws for any other file.
+      isAsPacked: async (key, version, path) => (await apps.readVerifiedFile(key, version, path)) !== null,
     }),
     log: app.log,
   });

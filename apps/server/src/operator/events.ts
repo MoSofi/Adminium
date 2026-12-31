@@ -450,10 +450,13 @@ export function registerOperatorEventsHandler(registry: JobRegistry, opts: Opera
         ctx.log('an operator event was let go unsent: this server has no events address');
         return { sent: false };
       }
-      // Switched off since it was queued: not sent, whatever it holds.
-      if (payload.type === 'errors.reported' && opts.errorReports?.state().on !== true) {
-        ctx.log('an error report was let go unsent: error reports are off');
-        return { sent: false };
+      // Switched off since it was queued, or changed at all: it was gathered under an earlier answer, and is not sent, whatever it holds.
+      if (payload.type === 'errors.reported') {
+        const now = opts.errorReports?.state();
+        if (now?.on !== true || payload.at < (now.changedAt ?? 0)) {
+          ctx.log('an error report was let go unsent: error reports are off, or were changed since');
+          return { sent: false };
+        }
       }
       const now = opts.now ?? Date.now;
       const body = JSON.stringify({ v: OPERATOR_EVENT_VERSION, id: ctx.jobId, type: payload.type, at: payload.at, data: await eventData(opts, payload) });

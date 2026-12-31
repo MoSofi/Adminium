@@ -4,7 +4,7 @@
  * browser's family, a page's lines against the files really served, and the
  * patterns a route, a job and a schedule are called by.
  */
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -112,14 +112,42 @@ describe('a route, a job and a schedule', () => {
 });
 
 describe('what is kept', () => {
-  it('is cut back after ninety days', async () => {
+  const batch = { v: 1 as const, version: '0.4.30', errors: [], speed: [] };
+  const line = (at: number): string => `${JSON.stringify({ at, batch })}\n`;
+
+  it('is every batch of ninety days, and none that is older', async () => {
     const files = errorReportFiles(join(root, 'data'));
-    const batch = { v: 1 as const, version: '0.4.30', errors: [], speed: [] };
-    await files.keepSent(batch, NOON - SENT_KEPT_MS - 1);
-    for (let i = 0; i < 50; i += 1) await files.keepSent(batch, NOON + i);
-    const kept = await files.sent(3);
-    expect(kept.total).toBe(50);
-    expect(kept.rows.map((row) => row.at)).toEqual([NOON + 49, NOON + 48, NOON + 47]);
+    // One every ten minutes for a hundred days.
+    const every = 600_000;
+    const all = Array.from({ length: 100 * 144 }, (_, i) => NOON - i * every).reverse();
+    await mkdir(files.dir, { recursive: true });
+    await writeFile(join(files.dir, 'sent.jsonl'), `${all.map(line).join('')}{"at":17,"ba`);
+    // Before anything cuts the list back, the page already has the ninety days alone.
+    expect(await files.sent(1, null, NOON)).toMatchObject({ total: 90 * 144, rows: [{ at: NOON }], next: NOON });
+    await files.trim(NOON);
+    const lines = (await readFile(join(files.dir, 'sent.jsonl'), 'utf8')).trim().split('\n');
+    expect([lines.length, lines[0]]).toEqual([90 * 144, line(NOON - SENT_KEPT_MS + every).trim()]);
+    // Cut back as reports are sent, too.
+    for (let i = 1; i <= 51; i += 1) await files.keepSent(batch, NOON + i * every);
+    expect((await readFile(join(files.dir, 'sent.jsonl'), 'utf8')).trim().split('\n')).toHaveLength(90 * 144);
+  });
+
+  it('is given a part at a time, with none left out and none twice', async () => {
+    const files = errorReportFiles(join(root, 'parts'));
+    // Two of them in one millisecond, where a part would end.
+    const days = [1, 2, 3, 4, 4, 5, 6].map((one) => NOON + one);
+    await mkdir(files.dir, { recursive: true });
+    await writeFile(join(files.dir, 'sent.jsonl'), days.map(line).join(''));
+    const seen: number[][] = [];
+    for (let before: number | null = null, more = true; more; ) {
+      const part = await files.sent(3, before, NOON + 10);
+      expect(part.total).toBe(7);
+      seen.push(part.rows.map((row) => row.at - NOON));
+      before = part.next;
+      more = before !== null;
+    }
+    expect(seen).toEqual([[6, 5, 4, 4], [3, 2, 1]]);
+    expect(await errorReportFiles(join(root, 'none')).sent(3, null, NOON)).toEqual({ total: 0, rows: [], next: null });
   });
 });
 

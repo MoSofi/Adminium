@@ -21,7 +21,8 @@ import type { AdminiumServer } from '../src/app.js';
 import { createCatalogue } from '../src/error-reports/catalogue.js';
 import { errorReportFiles, ERROR_REPORTS_DIR } from '../src/error-reports/files.js';
 import { errorBatchSchema, type ErrorBatch } from '../src/error-reports/format.js';
-import type { ErrorReports } from '../src/error-reports/reports.js';
+import { createErrorReports, type ErrorReports } from '../src/error-reports/reports.js';
+import { OPERATOR_EVENT_JOB_KIND } from '../src/operator/events.js';
 import { buildAuthApp, type AuthTestApp } from './auth-helpers.js';
 import { makeEnv } from './helpers.js';
 
@@ -159,7 +160,7 @@ describe('errors full of a customer’s data', () => {
     const folders = { app: join(dataDir, 'apps'), 'add-on': join(dataDir, 'add-ons') };
     const bytes: Record<string, string> = { hollis: 'sha512-own', bookings: 'sha512-published', desk: 'sha512-changed' };
     let listed = new Map([['bookings@0.2.15', 'sha512-published'], ['desk@0.2.1', 'sha512-as-published']]);
-    const made = () => createCatalogue({ meta, file: join(dataDir, 'public.json'), integrityOf: async (_kind, key) => bytes[key] ?? null, published: { app: async () => listed, 'add-on': async () => new Map() }, folders });
+    const made = () => createCatalogue({ meta, file: join(dataDir, 'public.json'), integrityOf: async (_kind, key) => bytes[key] ?? null, published: { app: async () => listed, 'add-on': async () => new Map() }, folders, isAsPacked: async () => false });
     const first = made();
     await first.refresh();
     // The public one by name; the customer's own, and a changed copy of a public one, by none.
@@ -195,12 +196,68 @@ describe('errors full of a customer’s data', () => {
     await reports.flush(true);
     expect(batches).toEqual([]);
 
+    // The visitors' yes taken back alone: what their browsers gave until then goes with it, and nothing else does.
+    await reports.set({ on: true, visitors: true });
+    reports.browserFailed({ where: 'customer page', error: { name: 'TypeError' }, userAgent: '', root: null });
+    reports.requestFailed(new RangeError('x'), '/api/v1/kept');
+    await reports.set({ on: true, visitors: false });
+    await reports.flush(true);
+    expect(batches.flatMap((batch) => batch.errors)).toEqual([expect.objectContaining({ where: 'server', route: '/api/v1/kept' })]);
+    batches.length = 0;
+
     // Turned off with something gathered: it is forgotten, not sent later.
     await app.inject({ method: 'GET', url: '/api/v1/orders/1' });
     await reports.set({ on: false, visitors: true });
     await reports.set({ on: true, visitors: false });
     await reports.flush(true);
     expect(batches).toEqual([]);
+  });
+
+  it('are not sent when the switch goes off and on again while they are being put together', async () => {
+    let held: Promise<void> = Promise.resolve();
+    const slow = createErrorReports({ meta, version: '0.4.32', files: errorReportFiles(dataDir), catalogue: { refresh: () => held, nameOf: () => 'private app', nameOfPage: async () => 'private app', ownerOf: () => null } });
+    slow.sendWith(async (batch) => void batches.push(batch));
+    await slow.set({ on: true, visitors: true });
+    slow.requestFailed(new TypeError('x'), '/api/v1/orders');
+    let go!: () => void;
+    held = new Promise((resolve) => (go = resolve));
+    const flushed = slow.flush(true);
+    // It waits for the installed packages; the switch goes off and on meanwhile.
+    await new Promise((resolve) => setImmediate(resolve));
+    held = Promise.resolve();
+    await slow.set({ on: false, visitors: false });
+    await slow.set({ on: true, visitors: false });
+    go();
+    await flushed;
+    await slow.stop();
+    expect(batches).toEqual([]);
+  });
+
+  it('keep the day of the switch when it is only said again', async () => {
+    const { changedAt } = await reports.set({ on: true, visitors: false }, 1_000);
+    expect((await reports.set({ on: true, visitors: false }, 2_000)).changedAt).toBe(changedAt);
+    expect((await reports.set({ on: true, visitors: true }, 3_000)).changedAt).toBe(3_000);
+  });
+
+  it('say nothing of a report that could not be sent', async () => {
+    await reports.set({ on: true, visitors: false });
+    reports.jobFailed(new Error('The events address answered 500.'), OPERATOR_EVENT_JOB_KIND, true);
+    await reports.flush(true);
+    expect(batches).toEqual([]);
+  });
+
+  it('all go out when two hours gathered more than one batch holds', async () => {
+    let clock = Math.floor(Date.now() / 3_600_000) * 3_600_000 + 3_590_000;
+    const two = createErrorReports({ meta, version: '0.4.32', files: errorReportFiles(dataDir), catalogue: createCatalogue({ meta, file: join(dataDir, 'public.json'), integrityOf: async () => null, published: { app: async () => new Map(), 'add-on': async () => new Map() }, folders: { app: 'x', 'add-on': 'y' }, isAsPacked: async () => false }), now: () => clock });
+    two.sendWith(async (batch) => void batches.push(batch));
+    await two.set({ on: true, visitors: false });
+    for (let i = 0; i < 50; i += 1) two.requestFailed(new TypeError('x'), `/api/v1/one/k${String(i)}`);
+    clock += 20_000;
+    for (let i = 0; i < 5; i += 1) two.requestFailed(new TypeError('x'), `/api/v1/two/k${String(i)}`);
+    two.requestAnswered('/api/v1/one', 5);
+    await two.flush(true);
+    await two.stop();
+    expect(batches.map((batch) => [batch.errors.length, batch.speed.length])).toEqual([[50, 1], [5, 0]]);
   });
 
   it('stop at fifty different ones an hour', async () => {

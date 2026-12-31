@@ -4925,7 +4925,7 @@ export default {
     "badgeOn": "An",
     "badgeOff": "Aus",
     "onBody": "Wenn etwas schiefgeht, sendet dieser Server einen kurzen, anonymen Bericht, damit das Problem behoben werden kann. Er enthält nie deine Daten.",
-    "offBody": "Über Fehler wird nichts gesammelt und nichts gesendet.",
+    "offBody": "Es werden keine Fehlerberichte gesendet. Fehler im Dashboard stehen nur im eigenen Protokoll dieses Servers.",
     "visitorsOn": "Fehler in den Browsern der Besucher deiner öffentlichen Seiten sind dabei.",
     "visitorsOff": "Fehler in den Browsern der Besucher deiner öffentlichen Seiten sind nicht dabei.",
     "changed": "Zuletzt geändert: {date}",
@@ -4938,7 +4938,7 @@ export default {
       "route": "Welcher Bildschirm oder Teil des Servers, ohne die Adresse",
       "version": "Die Version von Adminium, und die der App, wenn sie im öffentlichen Katalog steht",
       "browser": "Welcher Browser, zum Beispiel „Safari 26“",
-      "speed": "Wie lange Anfragen dauerten, je Stunde zusammengefasst"
+      "speed": "Wie viele Anfragen der Server in einer Stunde beantwortet hat und wie lange das dauerte"
     },
     "never": {
       "heading": "Was nie darin steht",
@@ -4952,6 +4952,7 @@ export default {
       "heading": "Alles, was gesendet wurde",
       "none": "Es wurde noch nichts gesendet.",
       "body": "Öffne eine Zeile, um genau zu lesen, was diesen Server verlassen hat. Gezeigt werden die neuesten {shown} von {total}; sie bleiben 90 Tage gespeichert.",
+      "more": "Mehr anzeigen",
       "row": "Fehler: {errors} · Zeilen zur Geschwindigkeit: {speed}"
     }
   },

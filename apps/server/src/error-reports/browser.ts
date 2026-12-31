@@ -49,6 +49,9 @@ export const BROWSER_BODY_MAX = 32 * 1024;
 /** A file a build of ours emits: `assets/index-Bx3f_9.js`. */
 const ASSET = /\/(assets\/(?:[A-Za-z0-9_-]+\/)?[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}\.(?:js|mjs)):(\d{1,6}):(\d{1,8})\)?$/;
 
+/** Where a skin's files are served, inside its app's address (`plugins/surfaces.ts`). */
+const SKIN = '/_skin/';
+
 /** The files of the served build a browser's stack names, nearest first; `root` is the folder the page came from. */
 export function browserPlaces(input: { stack?: string | undefined; message?: string | undefined }, root: string | null): string[] {
   if (root === null || input.stack === undefined) return [];
@@ -58,7 +61,8 @@ export function browserPlaces(input: { stack?: string | undefined; message?: str
   const places: string[] = [];
   for (const line of below.split('\n').slice(0, 60)) {
     const found = ASSET.exec(line.trimEnd());
-    if (found === null || found[1]!.includes('..') || !existsSync(join(root, found[1]!))) continue;
+    // A shop's own skin lies under the app's address: its files are not the app's, whatever they are called.
+    if (found === null || line.includes(SKIN) || found[1]!.includes('..') || !existsSync(join(root, found[1]!))) continue;
     const place = `${found[1]!}:${found[2]!}:${found[3]!}`;
     if (places.at(-1) !== place) places.push(place);
     if (places.length === PLACES_MAX) break;

@@ -4925,7 +4925,7 @@ export default {
     "badgeOn": "Zapnuto",
     "badgeOff": "Vypnuto",
     "onBody": "Když se něco pokazí, tento server odešle krátké anonymní hlášení, aby bylo možné problém opravit. Nikdy neobsahuje vaše data.",
-    "offBody": "O chybách se nic neshromažďuje ani neodesílá.",
+    "offBody": "Žádná hlášení chyb se neodesílají. Chyby v dashboardu se zapisují jen do vlastního protokolu tohoto serveru.",
     "visitorsOn": "Chyby v prohlížečích návštěvníků vašich veřejných stránek jsou zahrnuty.",
     "visitorsOff": "Chyby v prohlížečích návštěvníků vašich veřejných stránek zahrnuty nejsou.",
     "changed": "Naposledy změněno: {date}",
@@ -4938,7 +4938,7 @@ export default {
       "route": "Která obrazovka nebo část serveru, bez adresy",
       "version": "Verze Adminia a verze aplikace, pokud je ve veřejném katalogu",
       "browser": "Který prohlížeč, například „Safari 26“",
-      "speed": "Jak dlouho trvaly požadavky, sečteno po hodinách"
+      "speed": "Kolik požadavků server za hodinu vyřídil a jak dlouho to trvalo"
     },
     "never": {
       "heading": "Co v něm nikdy není",
@@ -4952,6 +4952,7 @@ export default {
       "heading": "Vše, co bylo odesláno",
       "none": "Zatím nebylo nic odesláno.",
       "body": "Otevřete řádek a přečtěte si přesně, co tento server opustilo. Zobrazeno je nejnovějších {shown} z {total}; uchovávají se 90 dní.",
+      "more": "Zobrazit další",
       "row": "Chyby: {errors} · Řádky o rychlosti: {speed}"
     }
   },

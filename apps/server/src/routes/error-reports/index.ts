@@ -38,7 +38,7 @@ import { sameOriginOf } from '../x-consent/index.js';
 import { xDoorHeaders } from '../x-door/headers.js';
 import { strangerDoor } from '../x-door/stranger.js';
 
-/** How many batches the settings page lists: a day and a half of them, one every ten minutes. */
+/** How many batches the settings page is given at a time: a day and a half of them, one every ten minutes. */
 const LISTED = 200;
 
 export const settingsErrorReportsReply = z.object({
@@ -48,9 +48,11 @@ export const settingsErrorReportsReply = z.object({
     changedAt: z.number().nullable(),
     /** Where the account's owner changes it; null where the operator gave no address. */
     accountUrl: z.string().nullable(),
-    /** Every batch kept, and the newest of them as they were sent. */
+    /** Every batch kept (90 days of them), and one part of them as they were sent, newest first. */
     total: z.number().int(),
     sent: z.array(z.object({ at: z.number(), batch: errorBatchSchema })),
+    /** `before` of the part that follows; null after the last one. */
+    next: z.number().nullable(),
   }),
 });
 
@@ -97,11 +99,11 @@ export function errorReportRoutes(opts: { accountUrl: string | null }): FastifyP
 
     app.get(
       '/settings/error-reports',
-      { preHandler: app.rbac.require(PERMISSIONS.settingsManage), schema: { response: { 200: settingsErrorReportsReply } } },
-      async () => {
+      { preHandler: app.rbac.require(PERMISSIONS.settingsManage), schema: { querystring: z.object({ before: z.coerce.number().int().positive().optional() }), response: { 200: settingsErrorReportsReply } } },
+      async (request) => {
         const reports = reportsOf(app);
-        const { total, rows } = await reports.sent(LISTED);
-        return { data: { ...reports.state(), accountUrl: opts.accountUrl, total, sent: rows } };
+        const { total, rows, next } = await reports.sent(LISTED, request.query.before ?? null);
+        return { data: { ...reports.state(), accountUrl: opts.accountUrl, total, sent: rows, next } };
       },
     );
   };
@@ -135,12 +137,13 @@ export function pageErrorRoutes(): FastifyPluginAsyncZod {
       const surface = key === undefined ? undefined : app.surfaces.find((one) => one.appKey === key && one.side === 'customer');
       const spa = spaRootOf(app);
       // An app's page is drawn from its own files; a site's, and this server's own pages, from the `x` bundle.
-      const root = surface !== undefined && surface.site !== true ? surface.root : spa === null ? null : join(spa, 'x');
+      const site = surface?.site === true;
+      const root = surface !== undefined && !site ? surface.root : spa === null ? null : join(spa, 'x');
       const places = browserPlaces(error, root);
       const route = surface !== undefined ? '/apps/:app/customer/*' : error.screen !== undefined && isDrawnPage(error.screen) ? error.screen : null;
       if (places.length > 0 && isWorthTelling(error)) {
         logged(request, 'customer page', error, places, route);
-        reports.browserFailed({ where: 'customer page', error, userAgent: request.headers['user-agent'], root, appKey: surface?.appKey ?? null, route });
+        reports.browserFailed({ where: 'customer page', error, userAgent: request.headers['user-agent'], root, appKey: surface?.appKey ?? null, site, route });
       }
       return reply.status(204).send();
     });

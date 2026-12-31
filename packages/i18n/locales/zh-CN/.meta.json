@@ -40527,6 +40527,10 @@
     "status": "mt",
     "srcHash": "f314aa53cdd3"
   },
+  "studio.errorReports.sent.more": {
+    "status": "mt",
+    "srcHash": "25911d48e023"
+  },
   "studio.errorReports.sent.none": {
     "status": "mt",
     "srcHash": "ea92b075aa55"

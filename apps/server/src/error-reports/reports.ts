@@ -9,7 +9,7 @@
  * once and is kept in the operator's own table, so a restart keeps it and no
  * setting, import, export or archive carries it. While it is off nothing is
  * collected, a crash writes nothing, and a batch that was already waiting is
- * let go unsent. A server nobody operates (`ADMINIUM_OPERATOR_LISTEN` and
+ * let go unsent, also when it is on again by then. A server nobody operates (`ADMINIUM_OPERATOR_LISTEN` and
  * `ADMINIUM_OPERATOR_EVENTS_URL` unset) has no error reports at all: this
  * module is never made there.
  *
@@ -49,6 +49,9 @@ export const ERROR_REPORTS_HOLD = 'error-reports';
 /** What its reason says while visitors' browsers may report too. */
 const WITH_VISITORS = 'visitors';
 
+/** The job that sends a batch (`operator/events.ts`, which reads this folder and so isn't read from here). */
+const SENDING_JOB = 'operator.event';
+
 /** How often what was gathered is sent. */
 export const FLUSH_EVERY_MS = 10 * 60_000;
 /** How long a boot that could not read the switch waits before it asks again. */
@@ -70,6 +73,8 @@ interface Held {
   route: string | null;
   version: string;
   appKey: string | null;
+  /** The folder an app's customer page was served from; its places are files in it, and may be the owner's own. */
+  pageRoot: string | null;
   /** A name already worked out (a crash's, read back from disk). */
   app: string | null;
   browser: string | null;
@@ -101,14 +106,16 @@ export interface ErrorReports {
   /** `known`: this server has a handler for the kind, so its name is one our code wrote. */
   jobFailed(error: unknown, kind: string, known: boolean): void;
   scheduleFailed(error: unknown, name: string): void;
-  browserFailed(input: { where: 'dashboard' | 'customer page'; error: BrowserError; userAgent: unknown; root: string | null; appKey?: string | null; route?: string | null }): void;
+  /** `site`: the app's page is a site, drawn by this server's own bundle (`root`) from the owner's document. */
+  browserFailed(input: { where: 'dashboard' | 'customer page'; error: BrowserError; userAgent: unknown; root: string | null; appKey?: string | null; site?: boolean; route?: string | null }): void;
   /** The process is ending on this error: write its report now. */
   crashed(error: unknown): void;
   /** One batch of what is gathered; also what the timer does. */
   flush(all?: boolean): Promise<void>;
   /** A batch was taken by the receiver. */
   wasSent(batch: ErrorBatch): Promise<void>;
-  sent(limit: number): Promise<{ total: number; rows: SentBatch[] }>;
+  /** What was sent, newest first, in parts (`files.ts`). */
+  sent(limit: number, before?: number | null): Promise<{ total: number; rows: SentBatch[]; next: number | null }>;
 }
 
 const OFF: ErrorReportsSwitch = { on: false, visitors: false, changedAt: null };
@@ -125,6 +132,8 @@ export function createErrorReports(deps: ErrorReportsDeps): ErrorReports {
   let timer: NodeJS.Timeout | null = null;
   let retry: NodeJS.Timeout | null = null;
   let flushing: Promise<void> = Promise.resolve();
+  /** Counts the operator's changes: what was gathered before one is not sent after it. */
+  let changes = 0;
 
   const placesNow = (): Places => (places ??= createPlaces());
 
@@ -151,19 +160,26 @@ export function createErrorReports(deps: ErrorReportsDeps): ErrorReports {
       route,
       version: deps.version,
       appKey: appKey ?? deps.catalogue.ownerOf(read.paths(error)),
+      pageRoot: null,
       app: null,
       browser: null,
     };
   }
 
+  /** What the app of a report is called: by its key, or by the very files its page was served from. */
+  async function appNameOf(one: Held): Promise<string | null> {
+    if (one.app !== null || one.appKey === null) return one.app;
+    if (one.pageRoot === null) return deps.catalogue.nameOf(one.appKey);
+    return deps.catalogue.nameOfPage(one.appKey, one.pageRoot, one.places.map((place) => place.replace(/(?::\d+){1,2}$/, '')));
+  }
+
   /** THE REPORT: every field by its name, and no other. */
-  function build(one: Held, count: number): ErrorReport {
-    const app = one.app ?? (one.appKey === null ? null : deps.catalogue.nameOf(one.appKey));
+  function build(one: Held, app: string | null, count: number): ErrorReport {
     return {
       where: one.where,
       kind: one.kind,
-      // The files of a private app are the customer's own.
-      places: one.where === 'customer page' && app === PRIVATE_APP ? [] : one.places,
+      // The files of a private app, and of an owner's own build of a public one, are the owner's: their names may name them.
+      places: one.pageRoot !== null && app === PRIVATE_APP ? [] : one.places,
       route: one.route,
       version: one.version,
       app,
@@ -189,6 +205,7 @@ export function createErrorReports(deps: ErrorReportsDeps): ErrorReports {
 
   async function flushNow(all: boolean): Promise<void> {
     if (!current.on || send === null) return;
+    const before = changes;
     const rows = speed.take(now(), all);
     if (held.size === 0 && rows.length === 0) return;
     const waiting = [...held.values()];
@@ -198,16 +215,19 @@ export function createErrorReports(deps: ErrorReportsDeps): ErrorReports {
     // Two private apps' errors may be one report once neither has a name.
     const merged = new Map<string, ErrorReport>();
     for (const one of waiting) {
-      const report = build(one.report, one.count);
+      const report = build(one.report, await appNameOf(one.report), one.count);
       const key = JSON.stringify({ ...report, count: 0 });
       const same = merged.get(key);
       if (same === undefined) merged.set(key, report);
       else same.count += report.count;
     }
     const checked = [...merged.values()].filter((report) => errorReportSchema.safeParse(report).success);
-    const batch = errorBatchSchema.parse({ v: ERROR_REPORTS_VERSION, version: deps.version, errors: checked, speed: rows });
-    if (!current.on || (batch.errors.length === 0 && batch.speed.length === 0)) return;
-    await send(batch);
+    // What was gathered over the turn of an hour may be more than one batch holds.
+    for (let from = 0; from === 0 || from < checked.length; from += KINDS_PER_HOUR) {
+      const batch = errorBatchSchema.parse({ v: ERROR_REPORTS_VERSION, version: deps.version, errors: checked.slice(from, from + KINDS_PER_HOUR), speed: from === 0 ? rows : [] });
+      if (!current.on || changes !== before || (batch.errors.length === 0 && batch.speed.length === 0)) return;
+      await send(batch);
+    }
   }
 
   /** One at a time; a batch that cannot be queued is let go with a line in the log. */
@@ -232,7 +252,7 @@ export function createErrorReports(deps: ErrorReportsDeps): ErrorReports {
     await deps.catalogue.refresh().catch((err: unknown) => deps.log?.warn({ err }, 'the installed packages could not be read for the error reports'));
     const crashes = await deps.files.takeCrashes();
     for (const crash of crashes) {
-      add({ where: crash.where, kind: crash.kind, places: crash.places, route: crash.route, version: crash.version, appKey: null, app: crash.app, browser: crash.browser }, crash.count);
+      add({ where: crash.where, kind: crash.kind, places: crash.places, route: crash.route, version: crash.version, appKey: null, pageRoot: null, app: crash.app, browser: crash.browser }, crash.count);
     }
     if (crashes.length > 0) await flush();
   }
@@ -250,18 +270,24 @@ export function createErrorReports(deps: ErrorReportsDeps): ErrorReports {
 
     async set(input, at = now()) {
       const visitors = input.on && input.visitors;
+      // Said again unchanged (an operator repeats it after every wake): the day it was changed stays, and what waits goes.
+      if (current.changedAt !== null && current.on === input.on && current.visitors === visitors) return current;
       const row = await operatorHoldsRepo(deps.meta).set({ name: ERROR_REPORTS_HOLD, held: input.on, reason: visitors ? WITH_VISITORS : null }, at);
       const before = current.on;
+      changes += 1;
       current = { on: row.held, visitors, changedAt: row.changedAt };
       if (!row.held) {
         stopTicking();
         forget();
         await deps.files.takeCrashes();
       } else if (!before) await begin();
+      // The visitors' part taken back alone: what their browsers gave until now goes with it.
+      else if (!visitors) for (const [key, one] of held) if (one.report.where === 'customer page') held.delete(key);
       return current;
     },
 
     async start() {
+      await deps.files.trim(now()).catch((err: unknown) => deps.log?.warn({ err }, 'the list of sent error reports could not be cut back'));
       try {
         await readSwitch();
       } catch (err) {
@@ -303,6 +329,8 @@ export function createErrorReports(deps: ErrorReportsDeps): ErrorReports {
     },
 
     jobFailed(error, kind, known) {
+      // The report that a report could not be sent: it says nothing of this server.
+      if (kind === SENDING_JOB) return;
       quietly(() => {
         add(ofServer('background job', error, known ? jobRoute(kind) : null, known ? addOnOfJob(kind) : null));
       });
@@ -324,7 +352,9 @@ export function createErrorReports(deps: ErrorReportsDeps): ErrorReports {
           route: input.where === 'dashboard' ? (DASHBOARD_SCREENS.has(input.error.screen ?? '') ? input.error.screen! : null) : (input.route ?? null),
           version: deps.version,
           appKey: input.appKey ?? null,
-          app: null,
+          pageRoot: input.appKey == null || input.site === true ? null : (input.root ?? ''),
+          // A site is the owner's own, whichever template it began as; the files are this server's.
+          app: input.site === true ? PRIVATE_APP : null,
           browser: browserOf(input.userAgent),
         });
       });
@@ -332,7 +362,8 @@ export function createErrorReports(deps: ErrorReportsDeps): ErrorReports {
 
     crashed(error) {
       quietly(() => {
-        const report = errorReportSchema.safeParse(build(ofServer('server', error, null, null), 1));
+        const one = ofServer('server', error, null, null);
+        const report = errorReportSchema.safeParse(build(one, one.appKey === null ? null : deps.catalogue.nameOf(one.appKey), 1));
         if (report.success) deps.files.keepCrash(report.data, now());
       });
     },
@@ -343,7 +374,7 @@ export function createErrorReports(deps: ErrorReportsDeps): ErrorReports {
       await deps.files.keepSent(batch, now()).catch((err: unknown) => deps.log?.warn({ err }, 'a sent error report could not be noted'));
     },
 
-    sent: (limit) => deps.files.sent(limit),
+    sent: (limit, before = null) => deps.files.sent(limit, before, now()),
   };
 }
 

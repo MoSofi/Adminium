@@ -4925,7 +4925,7 @@ export default {
     "badgeOn": "Activé",
     "badgeOff": "Désactivé",
     "onBody": "Quand quelque chose ne fonctionne plus, ce serveur envoie un court rapport anonyme pour que le problème puisse être corrigé. Il ne contient jamais vos données.",
-    "offBody": "Rien n’est collecté ni envoyé au sujet des erreurs.",
+    "offBody": "Aucun rapport d’erreur n’est envoyé. Les erreurs du tableau de bord sont seulement écrites dans le journal de ce serveur.",
     "visitorsOn": "Les erreurs dans les navigateurs des visiteurs de vos pages publiques sont incluses.",
     "visitorsOff": "Les erreurs dans les navigateurs des visiteurs de vos pages publiques ne sont pas incluses.",
     "changed": "Dernière modification : {date}",
@@ -4938,7 +4938,7 @@ export default {
       "route": "L’écran ou la partie du serveur concernés, sans l’adresse",
       "version": "La version d’Adminium, et celle de l’app si elle figure dans le catalogue public",
       "browser": "Le navigateur, par exemple « Safari 26 »",
-      "speed": "La durée des requêtes, additionnée par heure"
+      "speed": "Le nombre de requêtes auxquelles le serveur a répondu en une heure, et le temps qu’il lui a fallu"
     },
     "never": {
       "heading": "Ce qu’il ne contient jamais",
@@ -4952,6 +4952,7 @@ export default {
       "heading": "Tout ce qui a été envoyé",
       "none": "Rien n’a encore été envoyé.",
       "body": "Ouvrez une ligne pour lire exactement ce qui a quitté ce serveur. Les {shown} plus récents sur {total} sont affichés ; ils sont conservés 90 jours.",
+      "more": "Afficher plus",
       "row": "Erreurs : {errors} · Lignes de vitesse : {speed}"
     }
   },

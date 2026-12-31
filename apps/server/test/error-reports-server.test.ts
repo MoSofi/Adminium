@@ -193,6 +193,28 @@ for (const engine of META_ENGINES) {
         return state !== '' && state !== 'queued' && state !== 'running';
       }, 'the queued batch to be let go');
       expect(reportsSent()).toHaveLength(1);
+
+      // Queued under the earlier yes and still waiting when reports are on again: it isn't sent under the new one either.
+      const { changedAt } = (await operator(server, 'POST', 'error-reports', { on: true })).json<{ data: { changedAt: number } }>().data;
+      const settled = async (at: number): Promise<string> => {
+        const job = await jobsRepo(meta).enqueue({ kind: OPERATOR_EVENT_JOB_KIND, payload: { type: 'errors.reported', at, batch: event.data } });
+        server.jobs.worker.nudge();
+        for (const deadline = Date.now() + 20_000; Date.now() < deadline; await new Promise((resolve) => setTimeout(resolve, 25))) {
+          const now = (await jobsRepo(meta).findById(job.id))?.status ?? '';
+          if (now === 'succeeded' || now === 'failed') return now;
+        }
+        return 'still waiting';
+      };
+      expect(await settled(changedAt - 1)).toBe('succeeded');
+      expect(reportsSent()).toHaveLength(1);
+      // The operator says it again after every wake: that takes nothing back.
+      await operator(server, 'POST', 'error-reports', { on: true });
+      expect(await settled(changedAt)).toBe('succeeded');
+      expect(reportsSent()).toHaveLength(2);
+      // The page's older part, by the day the newest one ended with.
+      const [newest] = (await listed()).sent as unknown as { at: number }[];
+      const older = await server.app.inject({ method: 'GET', url: `/api/v1/settings/error-reports?before=${String(newest!.at)}`, headers });
+      expect(older.json()).toMatchObject({ data: { total: 2, next: null, sent: [{ batch: event.data }] } });
     });
 
     it('keeps the switch over a restart, and gives customer pages the script only while visitors may report', async () => {

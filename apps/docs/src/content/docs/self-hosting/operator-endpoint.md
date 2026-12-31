@@ -322,7 +322,9 @@ curl -X POST -H "Authorization: Bearer $ADMINIUM_OPERATOR_TOKEN" -H 'Content-Typ
 It answers `{ "data": { "on": true, "visitors": false, "changedAt": 1798675200000 } }`,
 as the status's `errorReports` does. It works at once and is kept over a
 restart; no setting, import, export or archive carries it, so say it again
-after a restore. Each change is in the audit log (`operator.error_reports.on`,
+after a restore. Turned off, what was gathered or still waits to be sent is let
+go, and it isn't sent either when you turn it on again; with `visitors` alone
+turned off, what the pages' browsers gave goes the same way. Each change is in the audit log (`operator.error_reports.on`,
 `operator.error_reports.off`). It needs `ADMINIUM_OPERATOR_EVENTS_URL`, and
 answers `404` without it.
 
@@ -342,7 +344,7 @@ field there is:
 | `places` | up to ten lines of Adminium's own code: `crud/write.js:412` |
 | `route` | the route's pattern, never the address: `/api/v1/data/:connectionId/:table` |
 | `version` | the Adminium version |
-| `app` | `bookings 0.2.15` when those exact bytes are in the public catalog, else `private app` |
+| `app` | `bookings 0.2.15` when those exact bytes are in the public catalog, else `private app`: also for an app the owner changed, or serves their own customer screens for |
 | `browser` | `Safari 26`, for a browser's error |
 | `count` | how often, in these ten minutes |
 
