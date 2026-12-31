@@ -392,6 +392,91 @@ describe('the offline queue', () => {
     expect(queue.busy()).toBe(false);
   });
 
+  /** A phone that takes its time to write: each new line waits for `go`, everything else is quick. */
+  function slowPhone() {
+    const server = fakeServer();
+    const store = memoryStore();
+    const waiting: (() => void)[] = [];
+    const slow = { ...store, put: (line: QueueLine) => (line.tries > 0 ? store.put(line) : new Promise<void>((done) => waiting.push(() => void store.put(line).then(done)))) };
+    const queue = openQueue({ session: server.session, store: slow, online: () => server.state.signal, makeKey, today: () => '2026-08-05' });
+    server.state.signal = false;
+    return { server, store, queue, waiting, go: () => waiting.shift()?.() };
+  }
+
+  it('says that a save waits only once the phone holds it, so whoever leaves then loses nothing', async () => {
+    const { store, queue, waiting, go } = slowPhone();
+    const drawn: number[] = [];
+    queue.subscribe(() => drawn.push(queueView(queue.lines()).waiting));
+    const one = queue.add(tick(7));
+    await until(async () => waiting.length === 1);
+    expect(queue.lines()).toEqual([]);
+    expect(drawn.filter((n) => n > 0)).toEqual([]);
+    // …but a sign-out, or a newer version of the page, hears of it already.
+    expect([queue.busy(), queue.waits()]).toEqual([true, true]);
+    // What is on the phone the first time it is said to wait.
+    let held: number | null = null;
+    const stop = queue.subscribe(() => {
+      if (held === null && queue.lines().length > 0) void store.lines().then((lines) => (held = lines.length));
+    });
+    go();
+    expect((await one).state).toBe('kept');
+    await until(async () => held !== null);
+    stop();
+    expect(held).toBe(1);
+    expect(queueView(queue.lines()).pill).toEqual({ kind: 'waiting', n: 1, sending: false });
+  });
+
+  it('keeps two quick saves in the order made, however long the first takes to write', async () => {
+    const { server, queue, waiting, go } = slowPhone();
+    server.table('job_visits').set(7, { id: 7, tick_arrived: false, tick_done: false });
+    const both = [queue.add(tick(7)), queue.add(tick(7, false))];
+    await until(async () => waiting.length === 1);
+    // The second is not written before the first.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(waiting.length).toBe(1);
+    go();
+    await until(async () => waiting.length === 1);
+    go();
+    await Promise.all(both);
+    expect(queue.lines().map((line) => [line.seq, (line.op as { values: Row }).values['tick_done']])).toEqual([[1, true], [2, false]]);
+    server.state.signal = true;
+    await queue.send();
+    expect(server.table('job_visits').get(7)?.['tick_done']).toBe(false);
+  });
+
+  it('never throws away a file that a save being written names', async () => {
+    const { store, queue, waiting, go } = slowPhone();
+    const id = await queue.hold(new Blob(['ink']), { table: 'reports', column: 'signature', name: 'ink.png' });
+    const one = queue.add({ kind: 'report', op: { type: 'create', table: 'reports', values: { signature: id }, key: 'ReportKey00000000000000000000001' } });
+    await until(async () => waiting.length === 1);
+    expect(await queue.drop(id)).toBe('held');
+    go();
+    await one;
+    expect(await store.fileIds()).toEqual([id]);
+  });
+
+  it('a save being written at a sign-out goes with the rest', async () => {
+    const { store, queue, waiting, go } = slowPhone();
+    const one = queue.add(tick(7));
+    await until(async () => waiting.length === 1);
+    const out = queue.clear();
+    go();
+    await Promise.all([one, out]);
+    expect([queue.lines(), await store.lines(), queue.busy()]).toEqual([[], [], false]);
+  });
+
+  it('a save the phone cannot write is not said to wait, and the next one goes on', async () => {
+    const server = fakeServer();
+    const store = memoryStore();
+    let full = true;
+    const queue = openQueue({ session: server.session, store: { ...store, put: async (line) => (full ? Promise.reject(new Error('full')) : store.put(line)) }, online: () => false, makeKey, today: () => '2026-08-05' });
+    await expect(queue.add(tick(7))).rejects.toThrow('full');
+    expect([queue.lines(), queue.busy()]).toEqual([[], false]);
+    full = false;
+    expect((await queue.add(tick(8))).state).toBe('kept');
+    expect(queue.lines().length).toBe(1);
+  });
+
   it('forgets sent lines from an earlier day and files no line names when it opens', async () => {
     const server = fakeServer();
     const store = memoryStore();

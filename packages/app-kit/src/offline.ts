@@ -487,6 +487,7 @@ export function openQueue(options: QueueOptions): Queue {
   let lost = false;
   let running: Promise<void> | null = null;
   let stopping = false;
+  let ended = false;
   const listeners = new Set<() => void>();
   const rounds = new Set<(round: Round) => void>();
   const order = (): QueueLine[] => [...lines].sort((a, b) => a.seq - b.seq);
@@ -501,7 +502,32 @@ export function openQueue(options: QueueOptions): Queue {
     notify();
     await store.put(line);
   };
-  const named = (except: string | null = null): Set<string> => new Set(lines.filter((line) => line.id !== except).flatMap(filesOf));
+  /**
+   * A new line is drawn once the phone holds it, never before: a person who sees "waits" may close the page in that
+   * moment. New lines are written one after the other, so that a quick second one never comes before the first.
+   */
+  let adding: Promise<unknown> = Promise.resolve();
+  /** The new line being written: not drawn and not sent yet, but its files are named and a sign-out would lose it. */
+  let storing: QueueLine | null = null;
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const turn = adding.then(work);
+    adding = turn.catch(() => undefined);
+    return turn;
+  };
+  const keepNew = async (line: QueueLine): Promise<void> => {
+    const open = !ended;
+    storing = line;
+    try {
+      await store.put(line);
+    } finally {
+      storing = null;
+    }
+    // Thrown away from another tab meanwhile: it went with the rest.
+    if (open && ended) return;
+    lines = [...lines, line];
+    notify();
+  };
+  const named = (except: string | null = null): Set<string> => new Set([...lines, ...(storing === null ? [] : [storing])].filter((line) => line.id !== except).flatMap(filesOf));
   const forget = async (ids: readonly string[], except: string | null): Promise<void> => {
     const still = named(except);
     for (const id of ids) if (!still.has(id)) await store.removeFile(id).catch(() => undefined);
@@ -509,7 +535,6 @@ export function openQueue(options: QueueOptions): Queue {
   const nowIso = (): string => session.now().toISOString();
 
   // Thrown away from another tab (a sign-out there): nothing it held goes, from here or later.
-  let ended = false;
   store.onGone?.(() => {
     ended = true;
     stopping = true;
@@ -760,11 +785,14 @@ export function openQueue(options: QueueOptions): Queue {
 
     async add(input) {
       await ready;
-      const ahead = lines.some((line) => line.state === 'waiting' || line.state === 'sending');
-      const seq = Math.floor(lines.reduce((top, line) => Math.max(top, line.seq), 0)) + 1;
-      const now = !ahead && online() && !stopping;
-      const line = fresh(input, seq, !now);
-      await save(line);
+      const { line, now } = await inTurn(async () => {
+        const ahead = lines.some((one) => one.state === 'waiting' || one.state === 'sending');
+        const seq = Math.floor(lines.reduce((top, one) => Math.max(top, one.seq), 0)) + 1;
+        const first = !ahead && online() && !stopping;
+        const made = fresh(input, seq, !first);
+        await keepNew(made);
+        return { line: made, now: first };
+      });
       if (!now) {
         void pump();
         return { state: 'kept', line };
@@ -774,6 +802,8 @@ export function openQueue(options: QueueOptions): Queue {
       const after = lines.find((one) => one.id === line.id) ?? line;
       if (after.state === 'sent') return { state: 'sent', line: after };
       if (after.state === 'refused') return { state: 'refused', line: after };
+      // Being thrown away (a sign-out): it is not written again.
+      if (stopping) return { state: 'kept', line: after };
       // No signal after all: it waits, and counts when the signal comes back.
       const keptLine = { ...after, kept: true };
       await save(keptLine);
@@ -842,14 +872,15 @@ export function openQueue(options: QueueOptions): Queue {
     },
 
     // A hidden line still to send counts too (the record of a refused sign-off): signing out would throw it away.
-    busy: () => lines.some((line) => line.state !== 'sent' && (!line.quiet || line.state === 'waiting' || line.state === 'sending')),
+    busy: () => storing !== null || lines.some((line) => line.state !== 'sent' && (!line.quiet || line.state === 'waiting' || line.state === 'sending')),
 
-    waits: () => lines.some((line) => line.state === 'waiting' || line.state === 'sending'),
+    waits: () => storing !== null || lines.some((line) => line.state === 'waiting' || line.state === 'sending'),
 
     async clear() {
       stopping = true;
       try {
         await running;
+        await adding;
         await store.clear();
         lines = [];
         notify();
