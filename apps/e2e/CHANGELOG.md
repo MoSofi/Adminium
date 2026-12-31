@@ -1,5 +1,9 @@
 # @adminium/e2e
 
+## 0.4.31
+
+No changes in this release.
+
 ## 0.4.30
 
 No changes in this release.

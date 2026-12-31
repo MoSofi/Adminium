@@ -1,5 +1,12 @@
 # @adminium/add-on-contracts
 
+## 0.4.31
+
+### Patch Changes
+
+- Updated dependencies [fba2eb4]
+  - @adminium/site@0.4.31
+
 ## 0.4.30
 
 ### Patch Changes

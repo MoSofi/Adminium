@@ -1,5 +1,28 @@
 # @adminium/server
 
+## 0.4.31
+
+### Patch Changes
+
+- 036177d: For an operator who starts trials for other people: a trial can be started before anybody asked for it and given to its person while it runs, so a sign-up no longer waits for a first start. Start it with `ADMINIUM_TRIAL_HAND_OVER=on`, then `POST /api/v1/operator/hand-over` on the operator endpoint gives it its address, end date and the Designer's first request, once. Nothing restarts, and the values survive a restart.
+- ef3f83d: MySQL: a choice with a letter beyond English ("A café", "Größe") can be saved. MySQL spells such a letter wrongly in its list of checks, so Adminium took a garbled word for the allowed one and refused the right one, in the dashboard, in forms and with an app's sample data. A choice with a bracket ("Small (30 cm)"), and each one after it in the list, can be saved too, as can one with an apostrophe on MySQL. A server that is updated reads its tables once more at its first start, so nothing has to be done; no table is changed.
+- fba2eb4: Sites: a site's menu can stand at the top, at either side or at the foot of the window, narrow over the page or as wide as it, and be a line, a list, keys or soft pads. A phone never takes over a menu at a side: without a place of its own it has the menu at the top. A form can be boxes, lines to write on, one sentence or tiles to pick from. A picture or a stack can stay in view while the longer part beside it goes by, a row of parts can move past sideways as the page scrolls, and a thing can drop into its place. In a language written from the right, a section, stack or grid can keep its places beside a picture that can't be turned over (`mirror: false`). A price, a time or a size that is a word of its own never breaks over two lines. The Designer's Style panel has all of it.
+- Updated dependencies [ef3f83d]
+- Updated dependencies [fba2eb4]
+  - @adminium/adapter-mysql@0.4.31
+  - @adminium/adapter-postgres@0.4.31
+  - @adminium/adapter-sqlite@0.4.31
+  - @adminium/site@0.4.31
+  - @adminium/i18n@0.4.31
+  - @adminium/add-on-contracts@0.4.31
+  - @adminium/skin-kit@0.4.31
+  - @adminium/manifest@0.4.31
+  - @adminium/engine@0.4.31
+  - @adminium/llm@0.4.31
+  - @adminium/legal-kit@0.4.31
+  - @adminium/schema-import@0.4.31
+  - @adminium/meta@0.4.31
+
 ## 0.4.30
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @adminium/widgets
 
+## 0.4.31
+
+### Patch Changes
+
+- Updated dependencies [fba2eb4]
+  - @adminium/i18n@0.4.31
+  - @adminium/charts@0.4.31
+  - @adminium/tokens@0.4.31
+  - @adminium/ui@0.4.31
+
 ## 0.4.30
 
 ### Patch Changes

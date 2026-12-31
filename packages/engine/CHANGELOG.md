@@ -1,5 +1,11 @@
 # @adminium/engine
 
+## 0.4.31
+
+### Patch Changes
+
+- @adminium/widgets@0.4.31
+
 ## 0.4.30
 
 ### Patch Changes
