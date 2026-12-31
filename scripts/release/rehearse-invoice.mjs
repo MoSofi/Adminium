@@ -106,19 +106,32 @@ export async function issueInvoice({ base, setupToken, log }) {
     await send('POST', `/api/v1/${folder}/upload?expectedSha512=${encodeURIComponent(pin.integrity)}`, await fetchPinned(folder, pin));
   }
   const app = { key: PINS.app.key, version: PINS.app.version, connectionId };
+  let version = PINS.addOn.version;
+  let asked;
+  let drifts = 0;
   for (let attempt = 0; ; attempt += 1) {
     const { plan } = await send('POST', '/api/v1/apps/plan', { ...app, addOns: [PINS.addOn.key] });
+    // Once the server has read the list of add-ons, it installs the newest one released, and asks for its file first.
+    const offered = plan.addOns?.find((one) => one.key === PINS.addOn.key)?.offeredVersion;
+    if (typeof offered === 'string') version = offered;
+    if (attempt < 30 && plan.problems?.some((one) => one.code === 'ADD_ON_DOWNLOAD_REQUIRED')) {
+      if (asked !== version) await send('POST', '/api/v1/add-ons/download', { key: PINS.addOn.key, version });
+      asked = version;
+      await sleep(2_000);
+      continue;
+    }
     if (!plan.installable) throw new Error(`the app cannot be installed: ${JSON.stringify(plan.problems)}`);
     try {
-      await send('POST', '/api/v1/apps/install', { ...app, planChecksum: plan.checksum, publicAccess: true, addOns: [{ key: PINS.addOn.key, version: PINS.addOn.version }] });
+      await send('POST', '/api/v1/apps/install', { ...app, planChecksum: plan.checksum, publicAccess: true, addOns: [{ key: PINS.addOn.key, version }] });
       break;
     } catch (error) {
       // A new server reads the list of add-ons in its first seconds, and then asks for a new check.
-      if (attempt === 5 || !String(error.message).includes('SCHEMA_DRIFT')) throw error;
+      drifts += 1;
+      if (drifts > 5 || !String(error.message).includes('SCHEMA_DRIFT')) throw error;
       await sleep(2_000);
     }
   }
-  log(`✓ invoice: ${PINS.app.key} ${PINS.app.version} is installed, with ${PINS.addOn.key} ${PINS.addOn.version}`);
+  log(`✓ invoice: ${PINS.app.key} ${PINS.app.version} is installed, with ${PINS.addOn.key} ${version}`);
 
   const today = new Date().toISOString().slice(0, 10);
   await send('PUT', '/api/v1/add-ons/invoices/settings', {
