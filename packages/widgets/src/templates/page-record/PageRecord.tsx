@@ -1052,6 +1052,18 @@ function ActivityTab({ feed, locale }: { feed: RecordActivityFeed; locale?: stri
 
 // --- the page ----------------------------------------------------------------
 
+/**
+ * The row of tabs, one for each related table: more than fit scroll in the row, never the page. A tab keeps its width,
+ * and one reached by keyboard is brought into view (a browser leaves one that shows in part). The line under the row is drawn inside it, so that the active tab's
+ * own line covers it without reaching out of a box that scrolls; the focus ring is drawn inside a tab for the same reason.
+ */
+const TAB_ROW =
+  'nb-scroll max-w-full overflow-x-auto overflow-y-hidden border-b-0 shadow-[inset_0_-1px_0_var(--border)] ' +
+  '[&>*]:mb-0 [&>*]:shrink-0 [&>*]:whitespace-nowrap [&>*]:focus-visible:-outline-offset-2';
+
+// A test's page has no layout and nothing to scroll.
+const intoView = (event: { target: Element }): void => (event.target as Partial<Element>).scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+
 /** A record page: its write controls follow the locks of its own database. */
 export function PageRecord(props: PageRecordProps) {
   return (
@@ -1539,7 +1551,7 @@ function PageRecordPage({
       {/* Related-record tabs + Activity. */}
       {(hasTabs || hasHostTabs || hasActivity || hasAttachments) && (
         <Tabs defaultValue={hasTabs ? `tab-0` : hasHostTabs ? `host-${ownTabs[0]!.id}` : hasAttachments ? '__attachments' : '__activity'}>
-          <TabsList>
+          <TabsList className={TAB_ROW} onFocus={intoView}>
             {hasTabs &&
               tabs.map((tab, index) => (
                 <TabsTrigger
