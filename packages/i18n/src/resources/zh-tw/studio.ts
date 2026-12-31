@@ -2543,6 +2543,7 @@ export default {
         "remove": "移除此規則",
         "rollup": "{from} 中其各列 {sum} 的合計",
         "rollupTimes": "{from} 中其各列 {sum} × {times} 的合計",
+        "rollupPercent": "{from} 中其各列 {sum} 的 {percent} 百分比，每個百分比只捨入一次",
         "stampCreate": "建立該列時設為{what}",
         "stampChange": "當 {column} 變為 {values} 時設為{what}",
         "stampNow": "當前時間",

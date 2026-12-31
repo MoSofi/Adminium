@@ -150,7 +150,7 @@ import { claimsNumbers, insertNumbered, numberLockName, prepareNumbers, seriesOf
 import { defaultOfColumn, fillFromElsewhere, fillLinksFromElsewhere, settingsReaderOn, type RuleSettingsStore } from './rule-settings.js';
 import { attachInSave, inSaveOf, nothingInSave, type InSave } from './in-save.js';
 import { attachSeals, sealRows, sealsOf, type WriteSeals } from './seal.js';
-import { balanceSet, balancesTogether, maySettleApart, overBalances, roundedSql, settleBalancesOf, settleParents, settlesTogether } from './settle-many.js';
+import { balanceSet, balancesTogether, maySettleApart, overBalances, roundedSql, settleBalancesOf, settleParents, settlesTogether, sumsByPercent } from './settle-many.js';
 import { attachExpect, attachGuard, createdBy, dayAtVenue, deleteRefusal, expectOf, guardOf, guardedDelete, holdLinkedFirst, holdParentsFirst, instantOf, guardedInsert, guardedUpdate, movesParentsOnCreate, rowMoved, StateMoveRefused, supersedesOnCreate, tiedToStates, type ClearColumns, type EffectWriter, type EffectWritten, type GivingWriter, type StateGuard } from './states.js';
 import { attachWindows, holds, statesReadClock, waitVias, type StateWindow } from './state-conditions.js';
 import { momentVias } from './moments.js';
@@ -899,6 +899,16 @@ async function rollupStatement(
     await latestStatement(db, dialect, rollup, rollup.latest, parentKey, where, read);
     return;
   }
+  if (rollup.percentBy !== undefined) {
+    // Each rate's sum by the database, exactly; its share, and the rounding, here (`rollupValue`).
+    const rows = await sumsByPercent(db, dialect, { ...rollup, percentBy: rollup.percentBy }, where, read);
+    await db
+      .updateTable(rollup.parent)
+      .set({ [rollup.column]: rollupValue(rows, { sum: rollup.sum, percentBy: rollup.percentBy }, places) } as never)
+      .where((eb) => eb(db.dynamic.ref(rollup.parentKey), '=', parentKey))
+      .execute();
+    return;
+  }
   /*
    * SQLite adds decimals as floats: a line of 1.500 × 0.33 is a hair under
    * 0.495 there and rounds to 0.49, where Postgres and MySQL, adding exact
@@ -1038,6 +1048,7 @@ async function rollupOverlaid(db: Db, rollup: RollupInto, parentKey: unknown, pl
       ...(rollup.count === true || rollup.latest !== undefined ? [] : [rollup.sum]),
       ...(rollup.latest === undefined ? [] : [rollup.latest.of, rollup.latest.by, ...(rollup.latest.key === '' ? [] : [rollup.latest.key])]),
       ...(rollup.times === undefined ? [] : [rollup.times]),
+      ...(rollup.percentBy === undefined ? [] : [rollup.percentBy]),
       ...(rollup.unlessSet === undefined ? [] : [rollup.unlessSet]),
       ...(rollup.where === undefined ? [] : [rollup.where.column]),
       ...(rollup.within === undefined ? [] : [rollup.within.column]),
@@ -1067,7 +1078,7 @@ async function rollupOverlaid(db: Db, rollup: RollupInto, parentKey: unknown, pl
   }
   await db
     .updateTable(rollup.parent)
-    .set({ [rollup.column]: rollupValue(rows, { sum: rollup.sum, times: rollup.times, count: rollup.count }, places) } as never)
+    .set({ [rollup.column]: rollupValue(rows, { sum: rollup.sum, times: rollup.times, count: rollup.count, percentBy: rollup.percentBy }, places) } as never)
     .where((eb) => eb(db.dynamic.ref(rollup.parentKey), '=', parentKey))
     .execute();
 }
@@ -5349,7 +5360,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const written = new Set(Object.keys(row));
     for (const formula of touchedFormulas(rules?.formulas ?? [], written)) written.add(formula.column);
     return rollups.some((rollup) =>
-      [rollup.sum, rollup.times, rollup.via, rollup.unlessSet, rollup.where?.column, rollup.within?.column, rollup.latest?.of, rollup.latest?.by].some((column) => column !== undefined && written.has(column)),
+      [rollup.sum, rollup.times, rollup.percentBy, rollup.via, rollup.unlessSet, rollup.where?.column, rollup.within?.column, rollup.latest?.of, rollup.latest?.by].some((column) => column !== undefined && written.has(column)),
     );
   }
 

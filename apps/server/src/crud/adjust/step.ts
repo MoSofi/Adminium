@@ -1406,7 +1406,7 @@ export function createAdjuster(kit: AdjustKit) {
       const paid = view.model.relations.find((r) => r.through === null && r.from.tableId === table.id && r.from.columns.length === 1 && r.from.columns[0] === rule.against && r.to.columns.length === 1);
       // What a payment took is the column the order adds its payments up by.
       // …the total a balance of the order is taken from (what is paid), before any other total over the same rows (tips).
-      const totals = paid === undefined ? [] : (rules?.ownRollups ?? []).filter((rollup) => rollup.child === paid.to.tableId && rollup.count !== true && rollup.times === undefined);
+      const totals = paid === undefined ? [] : (rules?.ownRollups ?? []).filter((rollup) => rollup.child === paid.to.tableId && rollup.count !== true && rollup.times === undefined && rollup.percentBy === undefined);
       const total = totals.find((rollup) => (rules?.balances ?? []).some((balance) => balance.total === rollup.column)) ?? totals[0];
       if (paid !== undefined && total !== undefined) {
         known = true;

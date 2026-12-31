@@ -838,6 +838,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'issues.per',
   'issues.monthOf',
   'rollup.within',
+  // A tax added up by rate (crud/settle-many.ts sumsByPercent).
+  'rollup.percentBy',
   // An add-on's ledger action an app's sample rows post into once the app's rows for it are in
   // (apps/sample-data.ts postSampleRows).
   'ledger.sample',

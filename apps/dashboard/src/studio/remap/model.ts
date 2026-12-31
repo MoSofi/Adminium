@@ -57,6 +57,7 @@ export interface EffectiveColumn extends ColumnModel {
     /** Not a total: the newest child row's value, and the column that holds that row's key. */
     latest?: { of: string; by: string; row?: string };
     times?: string;
+    percentBy?: string;
     unlessSet?: string;
     where?: { column: string; eq: string | number | boolean };
     balance?: { column: string; of: string; minus?: string[] };

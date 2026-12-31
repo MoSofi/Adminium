@@ -2543,6 +2543,7 @@ export default {
         "remove": "Fjern denne regel",
         "rollup": "Summen af {sum} over dens rækker i {from}",
         "rollupTimes": "Summen af {sum} × {times} over dens rækker i {from}",
+        "rollupPercent": "{percent} procent af {sum} over dens rækker i {from}, afrundet én gang for hver procentsats",
         "stampCreate": "Sættes til {what}, når rækken oprettes",
         "stampChange": "Sættes til {what}, når {column} bliver {values}",
         "stampNow": "tidspunktet",

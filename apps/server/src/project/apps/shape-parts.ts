@@ -611,7 +611,7 @@ export function adoptParts(input: AdoptPartsInput): AdoptPartsResult {
         const rollup = (column.rules as Json)['rollup'] as Json | undefined;
         if (rollup !== undefined) {
           const from = String(rollup['from']);
-          rules['rollup'] = { ...rollup, from: mapTable(from), via: at(from, rollup['via']), ...(rollup['sum'] === undefined ? {} : { sum: at(from, rollup['sum']) }) };
+          rules['rollup'] = { ...rollup, from: mapTable(from), via: at(from, rollup['via']), ...(rollup['sum'] === undefined ? {} : { sum: at(from, rollup['sum']) }), ...(rollup['percentBy'] === undefined ? {} : { percentBy: at(from, rollup['percentBy']) }) };
         }
         if ((column.rules as Json)['formula'] !== undefined) rules['formula'] = deep(name, (column.rules as Json)['formula']);
         const lookup = (column.rules as Json)['lookup'] as Json | undefined;

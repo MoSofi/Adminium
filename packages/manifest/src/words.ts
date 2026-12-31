@@ -294,6 +294,8 @@ export const BOOKS_CARDS_FLOOR = '0.4.23';
 export const BOOKS_EARLY_FLOOR = '0.4.24';
 /** The first Adminium that books an order with more than one tax rate: a kind of part once for each (`books.takings[].parts`), and what a refund gave back of each (`parts[].back`). The release round sets the real version here, in this one edit. */
 export const BOOKS_RATES_FLOOR = '0.4.25';
+/** The first Adminium that adds a tax up by rate, each rate rounded once (`rollup.percentBy`). The release round sets the real version here, in this one edit. */
+export const PERCENT_BY_FLOOR = '0.4.33';
 /** The first Adminium that books an order at the tax rate its own row says, without asking for one (`books.takings[].ownRate`). The release round sets the real version here, in this one edit. */
 export const BOOKS_OWN_RATE_FLOOR = '0.4.33';
 /** The first Adminium that refuses a range of numbers in the app's own words (`rules.validation.not`). The release round sets the real version here, in this one edit. */
@@ -1239,6 +1241,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // More than one tax rate on an order, and what a refund gave back of each (BOOKS_RATES_FLOOR).
   'books.takings.parts.again',
   'books.takings.parts.back',
+  // A tax added up by rate (PERCENT_BY_FLOOR).
+  'rollup.percentBy',
   // An order that says its own tax rate (BOOKS_OWN_RATE_FLOOR).
   'books.takings.ownRate',
   // A range of numbers a column refuses, in the app's own words (REFUSED_RANGE_FLOOR).
@@ -1863,6 +1867,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'books.cards.way.brought': BOOKS_EARLY_FLOOR,
   'books.takings.parts.again': BOOKS_RATES_FLOOR,
   'books.takings.parts.back': BOOKS_RATES_FLOOR,
+  'rollup.percentBy': PERCENT_BY_FLOOR,
   'books.takings.ownRate': BOOKS_OWN_RATE_FLOOR,
   'column.validation.not': REFUSED_RANGE_FLOOR,
   'ledger.manyReads': LEDGER_READS_FLOOR,
@@ -2311,6 +2316,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (isDoc(rules['sequence']) && rules['sequence']['sample'] !== undefined) out.push({ word: 'sequence.sample', path: `${here}.sequence.sample` });
       if (isDoc(rules['rollup']) && rules['rollup']['latest'] !== undefined) out.push({ word: 'rollup.latest', path: `${here}.rollup.latest` });
       // A total between two of its row's dates (plan 92 LA56, LEARNING_041_FLOOR).
+      if (isDoc(rules['rollup']) && rules['rollup']['percentBy'] !== undefined) out.push({ word: 'rollup.percentBy', path: `${here}.rollup.percentBy` });
       if (isDoc(rules['rollup']) && rules['rollup']['within'] !== undefined) out.push({ word: 'rollup.within', path: `${here}.rollup.within` });
       if (isDoc(rules['lookup']) && isDoc(rules['lookup']['table'])) out.push({ word: 'column.addOnLink', path: `${here}.lookup.table` });
       // A bound on a column that is no date, or a span of days: only dates were kept within dates before.

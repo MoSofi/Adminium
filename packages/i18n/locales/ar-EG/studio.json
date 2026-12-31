@@ -2533,6 +2533,7 @@
         "remove": "إزالة هذه القاعدة",
         "rollup": "مجموع {sum} عبر صفوفه في {from}",
         "rollupTimes": "مجموع {sum} × {times} عبر صفوفه في {from}",
+        "rollupPercent": "نسبة {percent} بالمئة من {sum} عبر صفوفه في {from}، مقربة مرة واحدة لكل نسبة",
         "stampCreate": "يُضبط على {what} عند إنشاء الصف",
         "stampChange": "يُضبط على {what} عندما يصبح {column} {values}",
         "stampNow": "الوقت",

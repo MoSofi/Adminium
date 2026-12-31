@@ -864,6 +864,12 @@ export function ColumnInspector({ model, table, column, buffer, fieldError, shap
                             by: rollup.latest.by,
                             from: tableName(rollup.from),
                           })
+                        : rollup.percentBy !== undefined
+                        ? t('studio:remap.rules.decided.rollupPercent', 'The {percent} percent of {sum} over its rows in {from}, rounded once for each percentage', {
+                            percent: rollup.percentBy,
+                            sum: rollup.sum,
+                            from: tableName(rollup.from),
+                          })
                         : rollup.times === undefined
                         ? t('studio:remap.rules.decided.rollup', 'The total of {sum} over its rows in {from}', {
                             sum: rollup.sum,

@@ -2533,6 +2533,7 @@
         "remove": "Diese Regel entfernen",
         "rollup": "Die Summe von {sum} über seine Zeilen in {from}",
         "rollupTimes": "Die Summe von {sum} × {times} über seine Zeilen in {from}",
+        "rollupPercent": "{percent} Prozent von {sum} über seine Zeilen in {from}, für jeden Prozentsatz einmal gerundet",
         "stampCreate": "Wird beim Anlegen der Zeile auf {what} gesetzt",
         "stampChange": "Wird auf {what} gesetzt, wenn {column} zu {values} wird",
         "stampNow": "die Uhrzeit",

@@ -81,7 +81,7 @@ export function orderFigures(input: { order: Row; orderRules: TableRules | null;
     if (!input.rows.some((one) => of(rollup, one))) continue;
     const under = rows.filter((row, index) => of(rollup, input.rows[index]!) && counted(rollup, row));
     const places = placesFor(rollup.scale, order, orderRules?.currencyColumn, currency);
-    order[rollup.column] = rollupValue(under, { sum: rollup.sum, times: rollup.times, count: rollup.count }, places);
+    order[rollup.column] = rollupValue(under, { sum: rollup.sum, times: rollup.times, count: rollup.count, percentBy: rollup.percentBy }, places);
     moved.add(rollup.column);
   }
   order = { ...order, ...evaluateAll(touchedFormulas(orderRules?.formulas ?? [], moved), order, orderRules?.currencyColumn, currency) };

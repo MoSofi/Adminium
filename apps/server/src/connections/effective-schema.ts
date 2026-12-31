@@ -155,6 +155,8 @@ export interface ColumnRollupRule {
   /** Or the newest child row's value: `of` of the row whose `by` is greatest; `row`, a column of this table, holds that row's key. */
   latest?: { of: string; by: string; row?: string };
   times?: string;
+  /** The child's percentage: each one's sum times it is rounded once, and those are added up (a tax by rate). */
+  percentBy?: string;
   /** A child row whose column holds a value is left out (a voided line). */
   unlessSet?: string;
   /** Only child rows whose column equals the value are added up (`voided = false`). */

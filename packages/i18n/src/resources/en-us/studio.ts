@@ -2543,6 +2543,7 @@ export default {
         "remove": "Remove this rule",
         "rollup": "The total of {sum} over its rows in {from}",
         "rollupTimes": "The total of {sum} × {times} over its rows in {from}",
+        "rollupPercent": "The {percent} percent of {sum} over its rows in {from}, rounded once for each percentage",
         "stampCreate": "Set to {what} when the row is created",
         "stampChange": "Set to {what} when {column} becomes {values}",
         "stampNow": "the time",

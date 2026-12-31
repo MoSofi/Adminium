@@ -465,6 +465,8 @@ export interface RollupInto {
    */
   latest?: { of: string; by: string; key: string; row?: string };
   times?: string;
+  /** The child's percentage column: each one's sum times it is rounded once, and those are added up. */
+  percentBy?: string;
   /** Child rows whose column holds a value are left out of the total. */
   unlessSet?: string;
   /** Only child rows whose column equals the value are added up. */
@@ -1441,7 +1443,7 @@ function modelRollups(model: { tables: readonly EffectiveTable[]; relations?: re
       (above) =>
         above !== rollup &&
         above.child === rollup.parent &&
-        [above.sum, above.times, above.unlessSet, above.where?.column, above.within?.column, above.latest?.of, above.latest?.by].some((column) => column !== undefined && column !== '' && moved.has(column)),
+        [above.sum, above.times, above.percentBy, above.unlessSet, above.where?.column, above.within?.column, above.latest?.of, above.latest?.by].some((column) => column !== undefined && column !== '' && moved.has(column)),
     );
   }
   ROLLUPS.set(model, out);
@@ -1541,6 +1543,7 @@ function rollupOf(
     ...(rollup.count === true ? { count: true as const } : {}),
     ...(rollup.latest === undefined ? {} : { latest: { of: rollup.latest.of, by: rollup.latest.by, key: childKey ?? '', ...(rollup.latest.row === undefined ? {} : { row: rollup.latest.row }) } }),
     ...(rollup.times === undefined ? {} : { times: rollup.times }),
+    ...(rollup.percentBy === undefined ? {} : { percentBy: rollup.percentBy }),
     ...(rollup.unlessSet === undefined ? {} : { unlessSet: rollup.unlessSet }),
     ...(rollup.where === undefined ? {} : { where: rollup.where }),
     ...(rollup.within === undefined ? {} : { within: { column: rollup.within.column, from: rollup.within.from, to: rollup.within.to } }),

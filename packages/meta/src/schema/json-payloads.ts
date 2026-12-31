@@ -1632,6 +1632,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
         .optional(),
       /** Multiplied into `sum` per child row, e.g. a quantity. */
       times: z.string().min(1).max(128).optional(),
+      /** The child's percentage: each one's sum times it is rounded once, and those are added up (a tax by rate). */
+      percentBy: z.string().min(1).max(128).optional(),
       /** A child row whose column holds a value is left out, e.g. a voided line. */
       unlessSet: z.string().min(1).max(128).optional(),
       /** Only child rows whose column equals the value are added up (`voided = false`). */

@@ -55971,6 +55971,10 @@
     "status": "mt",
     "srcHash": "7a850c25eaa1"
   },
+  "studio.remap.rules.decided.rollupPercent": {
+    "status": "mt",
+    "srcHash": "98c22a4d020f"
+  },
   "studio.remap.rules.decided.rollupTimes": {
     "status": "mt",
     "srcHash": "841a3e7a51f2"

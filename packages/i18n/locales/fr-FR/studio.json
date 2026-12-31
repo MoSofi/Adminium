@@ -2533,6 +2533,7 @@
         "remove": "Supprimer cette règle",
         "rollup": "Le total de {sum} sur ses lignes dans {from}",
         "rollupTimes": "Le total de {sum} × {times} sur ses lignes dans {from}",
+        "rollupPercent": "{percent} pour cent de {sum} sur ses lignes dans {from}, arrondi une fois par pourcentage",
         "stampCreate": "Réglé sur {what} à la création de la ligne",
         "stampChange": "Réglé sur {what} quand {column} devient {values}",
         "stampNow": "l’heure",

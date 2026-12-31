@@ -260,6 +260,28 @@ function ofKey<T>(rows: ManyRows, known: ReadonlyMap<string, T>, key: unknown): 
   return one;
 }
 
+/**
+ * What each percentage of a parent's rows (or of several parents', with
+ * `via`) comes to, under the columns' own names: exact on Postgres and MySQL.
+ * SQLite adds decimals as floats, so it hands its rows over as they are. On
+ * MySQL the rows are read with shared locks, unless `plain` (see
+ * `rollupStatement`); whoever settles holds the parent.
+ */
+export async function sumsByPercent(
+  db: Db,
+  dialect: Dialect,
+  rollup: Pick<RollupInto, 'child' | 'via' | 'sum'> & { percentBy: string },
+  where: Expression,
+  read: 'locking' | 'plain',
+  many: { via?: boolean; from?: Expression } = {},
+): Promise<Row[]> {
+  const by = sql.join([...(many.via === true ? [rollup.via] : []), rollup.percentBy].map((column) => sql.ref(column)));
+  const from = many.from ?? sql.table(rollup.child);
+  if (dialect === 'sqlite') return (await sql<Row>`select ${by}, ${sql.ref(rollup.sum)} from ${from} where ${where}`.execute(db)).rows;
+  const held = dialect === 'mysql' && read === 'locking' ? sql` lock in share mode` : sql``;
+  return (await sql<Row>`select ${by}, sum(${sql.ref(rollup.sum)}) as ${sql.id(rollup.sum)} from ${from} where ${where} group by ${by}${held}`.execute(db)).rows;
+}
+
 /** Every total of every row, in one statement: each reads the rows below its own row, as `rollupStatement` reads one's. */
 async function totalsStatement(rows: ManyRows, rollups: readonly RollupInto[], keys: readonly unknown[], places: (scale: Scale) => number, read: 'locking' | 'plain'): Promise<void> {
   const { db, dialect } = rows;
@@ -284,8 +306,8 @@ async function totalsStatement(rows: ManyRows, rollups: readonly RollupInto[], k
       if (latest.row !== undefined && latest.key !== '') set[latest.row] = newest(latest.key);
     } else if (rollup.count === true) {
       set[rollup.column] = sql`(select count(*) from ${below(rollup)} where ${conditions})`;
-    } else if (dialect === 'sqlite') {
-      // SQLite adds decimals as floats: its rows are read, and added up exactly here (see `rollupStatement`).
+    } else if (dialect === 'sqlite' || rollup.percentBy !== undefined) {
+      // A tax by rate is rounded for each rate, and added up here on every engine. SQLite adds decimals as floats: its rows are read, and added up exactly here (see `rollupStatement`).
       exact.push(rollup);
     } else {
       const amount = rollup.times === undefined ? sql`${sql.ref(rollup.sum)}` : sql`${sql.ref(rollup.sum)} * ${sql.ref(rollup.times)}`;
@@ -295,27 +317,29 @@ async function totalsStatement(rows: ManyRows, rollups: readonly RollupInto[], k
   // A catch-up on MySQL adds up with a plain read and writes the figures (see `rollupStatement`).
   if (read === 'plain' && dialect === 'mysql') {
     const columns = Object.entries(set);
-    if (columns.length === 0) return;
-    const found = (await db
+    const found = columns.length === 0 ? null : ((await db
       .selectFrom(rows.table)
       .select([sql<unknown>`${sql.ref(`${rows.table}.${rows.keyColumn}`)}`.as('adm_key'), ...columns.map(([, value], index) => value.as(`adm_${String(index)}`))])
       .where((eb) => eb(db.dynamic.ref(rows.keyColumn), 'in', keys as never))
-      .execute()) as Row[];
-    await writeWorked(rows, new Map(found.map((row) => [String(row['adm_key']), Object.fromEntries(columns.map(([column], index) => [column, row[`adm_${String(index)}`]]))])), keys);
-    return;
+      .execute()) as Row[]);
+    if (found !== null) await writeWorked(rows, new Map(found.map((row) => [String(row['adm_key']), Object.fromEntries(columns.map(([column], index) => [column, row[`adm_${String(index)}`]]))])), keys);
+  } else {
+    await updateRows(rows, set, keys);
   }
-  await updateRows(rows, set, keys);
   if (exact.length === 0) return;
   const worked = new Map<string, Row>(keys.map((key) => [String(key), {}]));
   for (const rollup of exact) {
-    const columns = [...new Set([rollup.via, rollup.sum, ...(rollup.times === undefined ? [] : [rollup.times])])];
+    const columns = [...new Set([rollup.via, rollup.sum, ...(rollup.percentBy === undefined ? [] : [rollup.percentBy]), ...(rollup.times === undefined ? [] : [rollup.times])])];
     const conditions = sql.join([sql`${sql.ref(rollup.via)} in (${sql.join(keys)})`, ...conditionsOf(dialect, rollup)], sql` and `);
-    const found = (await sql<Row>`select ${sql.join(columns.map((column) => sql.ref(column)))} from ${sql.table(rollup.child)} where ${conditions}`.execute(db)).rows;
+    const found =
+      rollup.percentBy === undefined
+        ? (await sql<Row>`select ${sql.join(columns.map((column) => sql.ref(column)))} from ${sql.table(rollup.child)} where ${conditions}`.execute(db)).rows
+        : await sumsByPercent(db, dialect, { ...rollup, percentBy: rollup.percentBy }, conditions, read, { via: true, from: below(rollup) });
     const lists = new Map<string, Row[]>(keys.map((key) => [String(key), []]));
     for (const row of found) {
       ofKey(rows, lists, row[rollup.via]).push(row);
     }
-    for (const [key, list] of lists) worked.get(key)![rollup.column] = rollupValue(list, { sum: rollup.sum, times: rollup.times }, places(rollup.scale));
+    for (const [key, list] of lists) worked.get(key)![rollup.column] = rollupValue(list, { sum: rollup.sum, times: rollup.times, percentBy: rollup.percentBy }, places(rollup.scale));
   }
   await writeWorked(rows, worked, keys);
 }

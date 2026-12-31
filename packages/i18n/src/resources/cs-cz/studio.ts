@@ -2543,6 +2543,7 @@ export default {
         "remove": "Odebrat toto pravidlo",
         "rollup": "Součet {sum} přes jeho řádky v {from}",
         "rollupTimes": "Součet {sum} × {times} přes jeho řádky v {from}",
+        "rollupPercent": "{percent} procent z {sum} přes jeho řádky v {from}, zaokrouhleno jednou pro každou sazbu",
         "stampCreate": "Při vytvoření řádku se nastaví na {what}",
         "stampChange": "Nastaví se na {what}, když {column} přejde na {values}",
         "stampNow": "čas",

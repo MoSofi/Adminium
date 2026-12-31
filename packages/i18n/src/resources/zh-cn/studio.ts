@@ -2543,6 +2543,7 @@ export default {
         "remove": "移除此规则",
         "rollup": "{from} 中其各行 {sum} 的合计",
         "rollupTimes": "{from} 中其各行 {sum} × {times} 的合计",
+        "rollupPercent": "{from} 中其各行 {sum} 的 {percent} 百分比，每个百分比只舍入一次",
         "stampCreate": "创建该行时设为{what}",
         "stampChange": "当 {column} 变为 {values} 时设为{what}",
         "stampNow": "当前时间",

@@ -985,7 +985,11 @@ export function columnRuleIssue(
         if (flag === undefined) return `${parent?.name ?? 'This table'} has no column ${JSON.stringify(capUnless['column'])} to lift the cap by.`;
         if (flag.nullable || !(flag.logicalType === 'boolean' || flag.logicalType === 'integer')) return `${parent?.name}.${flag.name} must say yes or no for every row to lift a cap.`;
       }
-      for (const part of [value['sum'], value['times']]) {
+      if (value['percentBy'] !== undefined) {
+        if (value['sum'] === undefined || value['times'] !== undefined || value['balance'] !== undefined || value['cap'] !== undefined || value['capUnless'] !== undefined) return 'A share by rate is of a column added up, with nothing to multiply, no balance and no cap.';
+        if (column.logicalType === 'integer' || column.logicalType === 'bigint') return `A share by rate needs a column with decimals; ${name} is ${column.logicalType}.`;
+      }
+      for (const part of [value['sum'], value['times'], value['percentBy']]) {
         if (part === undefined) continue;
         const counted = child.columns.find((c) => c.name === String(part));
         if (counted === undefined) return `${child.name} has no column ${JSON.stringify(part)}.`;
