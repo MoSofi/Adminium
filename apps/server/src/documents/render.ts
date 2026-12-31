@@ -1459,7 +1459,8 @@ async function drawRow(
         ),
       };
     }
-    return { produced: produced as RenderedDocument[] };
+    // An XML nobody asked for is no part of the answer: neither its mark nor its number counts.
+    return { produced: (produced as RenderedDocument[]).filter((one) => one.format !== 'xml' || data.includes('xml')) };
   };
 
   let drawn = await draw(built.subject);

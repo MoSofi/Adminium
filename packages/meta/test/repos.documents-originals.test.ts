@@ -91,6 +91,19 @@ for (const dialect of TEST_DIALECTS) {
       expect(await others(9, T0 + 11)).toEqual([]);
     });
 
+    it('keeps the file for programs beside it as long as its own, and clears it with it', async () => {
+      const { meta, register, start, file } = await world();
+      const [paper, xml] = [await file(), await file()];
+      const id = await start(1, T0);
+      const made = await register.markOriginal(id, { number: 'N-1', fileId: paper, htmlFileId: null, xmlFileId: xml, format: 'pdf', subject: {}, original: { key: 'k1', format: 'xrechnung', profile: null, row: null } }, T0);
+      expect(made).toMatchObject({ fileId: paper, xmlFileId: xml });
+      expect(await register.keptFiles([xml], T0)).toEqual(new Set([xml]));
+      expect(await filesRepo(meta).markDeleted(xml, T0)).toBe(false);
+      const until = originalKeptUntil(T0);
+      expect(await register.keptFiles([paper, xml], until)).toEqual(new Set());
+      expect(await filesRepo(meta).markDeleted(xml, until)).toBe(true);
+    });
+
     it('keeps its file for its years, and lets go of its key with its table', async () => {
       const { meta, a, register, start, file, mark } = await world();
       const files = filesRepo(meta);
