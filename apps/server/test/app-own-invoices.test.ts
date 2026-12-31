@@ -6,7 +6,7 @@
  * saved, what would hold the original of such a row back.
  */
 import { BOOKS_INVOICES_FLOOR } from '@adminium/manifest';
-import { documentProfilesRepo, documentsRepo, manifestsRepo, originalDuesRepo, permissionsRepo, rolesRepo, usersRepo, type DocumentProfile, type EnqueueJobInput } from '@adminium/meta';
+import { addOnSettingsRepo, documentProfilesRepo, documentsRepo, manifestsRepo, originalDuesRepo, permissionsRepo, rolesRepo, settingsRepo, usersRepo, type DocumentProfile, type EnqueueJobInput } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildServer, type AdminiumServer } from '../src/app.js';
@@ -16,6 +16,7 @@ import { createDocumentPipeline } from '../src/documents/compose.js';
 import { createDuesWatch, makeDue, type DuesDeps } from '../src/documents/dues.js';
 import { issuingTable } from '../src/documents/originals.js';
 import { renderDocument, type RenderDeps } from '../src/documents/render.js';
+import { installsOf } from '../src/installs/resolve.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
 import { dataRoutes } from '../src/routes/data/index.js';
 import type { UnsavedRows } from '../src/routes/data/unsaved.js';
@@ -62,6 +63,8 @@ function manifest(says = true): Values {
   for (const entry of made['publicAccess'] as Values[]) if (entry['table'] === 'payments') delete entry['documents'];
   made['compatibility'] = { minAdminiumVersion: BOOKS_INVOICES_FLOOR };
   Object.assign(made['outbox'] as Values, { classes: { 'invoice-sent': 'service', note: 'service', 'invoice-maybe': 'service' } });
+  tables.find((table) => table.ref === 'settings')!.columns.push({ ref: 'studio_name', type: 'text', maxLength: 80, nullable: true }, { ref: 'studio_address', type: 'text', maxLength: 200, nullable: true });
+  made['legal'] = { kinds: ['legal_notice'], identity: { table: 'settings', name: 'studio_name', address: ['studio_address'] } };
   if (says) made['books'] = { invoices: WORDS };
   return made;
 }
@@ -128,6 +131,7 @@ describe.each(LEGS)('an app that keeps its invoices in tables of its own, on %s'
     const of = (kind: string, ref: string) => profiles.find((one) => one.kind === kind && one.table === writer.targetOf(ref).table.id)!;
     [invoice, note] = [of('invoice', 'invoices'), of('credit-note', 'credit_notes')];
     await h.sql(`insert into ${h.real('clients')} (id, email, name, company) values (1, 'ann@north-studio.dev', 'Ann', 'Ann Ltd')`);
+    if ((await h.rows(`select id from ${h.real('settings')}`)).length === 0) await writer.create('settings', {});
 
     // The staff routes as the server registers them, and people with rights of their own.
     await withoutDefaultDataGrants(h.meta);
@@ -235,6 +239,51 @@ describe.each(LEGS)('an app that keeps its invoices in tables of its own, on %s'
     const next = await draft({ billed_town: 'Annville' });
     await send(next);
     expect(await owed(next)).toHaveLength(1);
+  });
+
+  describe('who sells, on a document whose add-on was told no name', () => {
+    const sellerOf = async (id: number) => (await originals(id))[0]!.subject as { business: Values };
+    const sent = async (): Promise<number> => {
+      const id = await draft({ billed_town: 'Annville' });
+      await send(id);
+      return id;
+    };
+    const typed = async (values: Values): Promise<void> => {
+      const install = (await installsOf(h.meta).listByKey('invoices'))[0]!;
+      await addOnSettingsRepo(h.meta).patch({ manifestId: install.row.id, addOnKey: 'invoices' }, values, [{ key: 'business_name', type: 'string' }, { key: 'business_lines', type: 'string[]' }] as never);
+    };
+
+    it.skipIf(!reachable)('the app’s own name and address, as they were when it was issued', async () => {
+      await h.sql(`update ${h.real('settings')} set studio_name = 'North Studio', studio_address = 'Hill Road 4'`);
+      const id = await sent();
+      await h.sql(`update ${h.real('settings')} set studio_name = 'South Studio', studio_address = null`);
+      await work();
+      expect((await sellerOf(id)).business).toEqual({ name: 'North Studio', lines: ['Hill Road 4'] });
+      // One that is made stays as it is.
+      const again = await renderDocument(pipeline, { profileId: invoice!.id, pk: { id }, actorKind: 'user', reuse: true });
+      expect(again).toMatchObject({ status: 'rendered', reused: true });
+      expect((await sellerOf(id)).business['name']).toBe('North Studio');
+    });
+
+    it.skipIf(!reachable)('what was typed for the add-on comes before it', async () => {
+      await h.sql(`update ${h.real('settings')} set studio_name = 'North Studio', studio_address = 'Hill Road 4'`);
+      await typed({ business_name: 'North Studio Ltd', business_lines: ['Office 9'] });
+      const id = await sent();
+      await work();
+      await typed({ business_name: '', business_lines: [] });
+      expect((await sellerOf(id)).business).toEqual({ name: 'North Studio Ltd', lines: ['Office 9'] });
+    });
+
+    it.skipIf(!reachable)('the workspace’s name where the app has none, and nobody rather than Adminium', async () => {
+      await h.sql(`update ${h.real('settings')} set studio_name = null, studio_address = null`);
+      const nobody = await sent();
+      await settingsRepo(h.meta).set('branding.appName', 'Northside');
+      const workspace = await sent();
+      await settingsRepo(h.meta).set('branding.appName', 'Adminium');
+      await work();
+      expect((await sellerOf(nobody)).business['name']).toBe('');
+      expect((await sellerOf(workspace)).business['name']).toBe('Northside');
+    });
   });
 
   describe('asked about before it is saved', () => {

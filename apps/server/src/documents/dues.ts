@@ -230,7 +230,7 @@ export function createDuesWatch(deps: DuesDeps): (connectionId: string) => Commi
             } catch (cause) {
               // It cannot be read now, and could not have been before: no reason not to issue the row, and the owner is told by whoever makes it.
               pipeline.logger?.warn({ err: cause, connectionId, table: written.table.id }, 'what an issued row says could not be read for its original');
-              kept = { frozen: await keepWithoutSource(pipeline, { profile, at, as: state, ownLanguage }), row: null };
+              kept = { frozen: await keepWithoutSource(pipeline, { profile, at, as: state, db, ownLanguage }), row: null };
               error = cause instanceof Error ? cause.message : String(cause);
             }
             // Whoever issues it can put it right now, and not once it is locked under a number.

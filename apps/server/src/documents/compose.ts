@@ -32,7 +32,7 @@ import { storedTableRef, tableRefIndex } from '../apps/table-ref.js';
 import type { Dialect } from '@adminium/engine';
 import type { Kysely } from 'kysely';
 
-import { addOnSettingsRepo, settingsRepo, type DocumentProfile, type MetaDb, type PayableProfile, type RecordRef } from '@adminium/meta';
+import { addOnSettingsRepo, BARE_SLUG, settingsRepo, type DocumentProfile, type MetaDb, type PayableProfile, type RecordRef } from '@adminium/meta';
 
 import type { AddOnRuntimeState } from '../add-ons/runtime.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
@@ -56,6 +56,9 @@ import { outboundKey } from './outbound-key.js';
 import { documentCurrency, paidCurrency, payablesOf, paymentsInto } from './currency.js';
 import { DocumentReadError, type DocumentInstall, type DocumentWithhold, type ReadFilter, type RenderDeps, type SourceRead } from './render.js';
 import { installOfRecord, installOnConnection, installsOf } from '../installs/resolve.js';
+import { identityOf, named } from '../legal/identity.js';
+import { legalInstallOf } from '../legal/store.js';
+import { SOFTWARE_NAME } from '../privacy/business.js';
 import { blankWithheld, holderColumnsOf, linkedRowsOf, withholdRulesOf, type TableWithholds } from '../public-api/withhold.js';
 import { dayOf, dayOn, keptBy, readStatement, scaled, unscaled, type BalanceAfter, type Narrowing, type StatementPeriod, type StatementSources } from './statement.js';
 import { LIST_KEY, mappedTables, type CollectionSource, type NightlySource, type ProfileMapping, type SlotMapping } from './subject.js';
@@ -519,6 +522,17 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
     if (where.connectionId !== null) return (await installOnConnection(installs, addOnKey, where.connectionId))?.row.id ?? null;
     return (await installOfRecord(installs, addOnKey, null))?.row.id ?? null;
   };
+  /** Who sells, for an app's document whose add-on was told no name; null for a document that is no app's. Read through the save it is asked within. */
+  const appSeller = async (where: DocumentInstall | undefined): Promise<{ name: string; address: string[] } | null> => {
+    if (where?.ownerApp == null || where.connectionId === null) return null;
+    const app = await installOnConnection(installsOf(deps.meta), where.ownerApp, where.connectionId);
+    if (app === null) return null;
+    const said = (await identityOf({ meta: deps.meta, dataFor: async (connectionId) => where.db ?? (await deps.manager.data(connectionId)).db }, legalInstallOf(app)))?.identity;
+    if (named(said)) return { name: said.name.trim(), address: (said.address ?? '').split('\n').map((line) => line.trim()).filter((line) => line !== '') };
+    // The workspace's name is the server's own business: a second shop on it is another one.
+    const workspace = app.row.instanceSlug === BARE_SLUG ? await settingsRepo(deps.meta).get('branding.appName').catch(() => null) : null;
+    return { name: typeof workspace === 'string' && workspace.trim() !== SOFTWARE_NAME ? workspace.trim() : '', address: [] };
+  };
   return {
     meta: deps.meta,
     untold: deps.untold,
@@ -549,19 +563,21 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
     },
 
     /**
-     * The letterhead, in three layers.
+     * The letterhead, the first of these that names somebody.
      *
      *   1. THE ADD-ON'S OWN `business_name` / `business_lines` / `logo_data_url`
      *      — what somebody typed into the settings panel FOR DOCUMENTS. It
-     *      wins because it is the only one of the three chosen for this
-     *      purpose.
-     *   2. The workspace's own name, so a deployment that never opened that
-     *      panel still produces a document with a name on it rather than a
-     *      blank header.
-     *   3. The product name, which is a placeholder and looks like one — that
-     *      is better than an empty letterhead, which looks like a bug.
+     *      wins because it is the only one chosen for this purpose.
+     *   2. For an app's document, who its customers deal with: the owner's
+     *      words under Legal texts, else the name and address in the app's
+     *      own settings (`legal.identity`).
+     *   3. The workspace's own name, so a deployment that never opened that
+     *      panel still produces a document with a name on it.
+     *   4. The product name, a placeholder that looks like one. NEVER on an
+     *      app's document: an invoice names no seller rather than a wrong
+     *      one, and an add-on that needs one holds it back.
      *
-     * A DOCUMENT'S OWN AUTHORED VALUES BEAT ALL THREE and never reach here:
+     * A DOCUMENT'S OWN AUTHORED VALUES BEAT THEM ALL and never reach here:
      * they are in the body, and the renderer prefers them (an invoice made in
      * March keeps March's letterhead however this panel is edited afterwards).
      */
@@ -589,6 +605,8 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
       if (typed !== '') {
         return { name: typed, lines, ...(logo === '' ? {} : { logoDataUrl: logo }), ...extras };
       }
+      const seller = await appSeller(where);
+      if (seller !== null) return { name: seller.name, lines: lines.length > 0 ? lines : seller.address, ...(logo === '' ? {} : { logoDataUrl: logo }), ...extras };
       const workspace = await settingsRepo(deps.meta)
         .get('branding.appName')
         .catch(() => null);

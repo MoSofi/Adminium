@@ -27,7 +27,7 @@
  */
 
 import { LOCALES } from '@adminium/i18n';
-import { documentsRepo, filesRepo, type DocumentProfile, type DocumentRow, type MetaDb } from '@adminium/meta';
+import { documentsRepo, filesRepo, settingsRepo, type DocumentProfile, type DocumentRow, type MetaDb } from '@adminium/meta';
 
 import { providersFor, type AddOnRuntimeState } from '../add-ons/runtime.js';
 import {
@@ -232,7 +232,7 @@ export async function emailDocument(
       vars: {
         kind: kindLabel(deps, document),
         number: document.number ?? '',
-        business: subject?.business?.name ?? '',
+        business: subject?.business?.name || (await settingsRepo(deps.meta).get('branding.appName')),
         // Absent is not empty-string-safe by accident: `renderButton` drops a
         // block whose url is nothing, which is what makes the link optional
         // without making the template conditional.

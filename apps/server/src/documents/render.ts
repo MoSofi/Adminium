@@ -173,6 +173,10 @@ interface RenderedDocument {
 export interface DocumentInstall {
   installId: string | null;
   connectionId: string | null;
+  /** The app the document is of: its own name for the business heads a document whose add-on was told none. */
+  ownerApp?: string | null | undefined;
+  /** The save it is asked within: everything is read through its connection. */
+  db?: Kysely<SourceDatabase> | undefined;
 }
 
 export interface RenderDeps {
@@ -761,7 +765,7 @@ async function renderCore(
       ? undefined
       : await customerOf(deps, { profile, credited, at }, request, provider.describe(profile.kind).slots, {
           locale: documentLocale(request.locale, options.locale),
-          business: await deps.business(profile.addOnKey, { installId: profile.installId, connectionId: profile.connectionId }),
+          business: await deps.business(profile.addOnKey, { installId: profile.installId, connectionId: profile.connectionId, ownerApp: profile.ownerApp }),
         });
   const holding = before === null ? null : await whose();
   // What it is owed since it was issued. An invoice is made also once its row is void, for the register: nobody is handed it by that.
@@ -1213,7 +1217,7 @@ async function completedBy(deps: RenderDeps, base: DrawBase, kept: Frozen<Source
   const { source, parted: ofSource } = completedSource(then.source, now, kept.mapping, together?.slots);
   if (what === 'records') return { base: then.base, source, parted: ofSource };
   const { profile } = base;
-  const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId };
+  const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId, ownerApp: profile.ownerApp };
   const { value: settings, parted: ofSettings } = completed(kept.settings, await deps.settingsFor(profile.addOnKey, where), together?.settings);
   const business = completedLetterhead(kept.business, await deps.business(profile.addOnKey, where)) as Awaited<ReturnType<RenderDeps['business']>>;
   return { base: { ...then.base, given: { ...then.base.given!, settings, business } }, source, parted: [...ofSource, ...ofSettings] };
@@ -1241,19 +1245,19 @@ export async function keepForLater(
   const cancelled =
     as === 'void' && issued.number !== null ? await issuedHolders(deps, profile, source.entity, issued.number) : as === 'credited' && issued.on != null ? await creditHolders(deps, profile, issued.on, pk, db) : null;
   const whose = cancelled === null ? await deps.holders?.issuedFor(profile, pk, db) : undefined;
-  return { frozen: await frozenAs(deps, { profile, at, as, locale, source, holders: cancelled ?? (whose === undefined ? null : deps.holders!.stampIssued(whose)) }), row: issued.row };
+  return { frozen: await frozenAs(deps, { profile, at, as, locale, source, db, holders: cancelled ?? (whose === undefined ? null : deps.holders!.stampIssued(whose)) }), row: issued.row };
 }
 
-async function frozenAs(deps: RenderDeps, input: { profile: DocumentProfile; at: number; as: IssuedState; locale: string; source: SourceRead | null; holders: DocumentHolders | null }): Promise<string> {
-  const { profile, at, as, locale, source, holders } = input;
-  const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId };
+async function frozenAs(deps: RenderDeps, input: { profile: DocumentProfile; at: number; as: IssuedState; locale: string; source: SourceRead | null; holders: DocumentHolders | null; db: Kysely<SourceDatabase> }): Promise<string> {
+  const { profile, at, as, locale, source, holders, db } = input;
+  const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId, ownerApp: profile.ownerApp, db };
   const { words } = await wordsFor(deps.meta, profile.addOnKey, locale);
   return freeze<SourceRead>({ v: 1, at, as, locale, source, mapping: profile.mapping as Record<string, unknown>, options: profile.options as Record<string, unknown>, settings: await deps.settingsFor(profile.addOnKey, where), business: await deps.business(profile.addOnKey, where), words: words ?? null, holders });
 }
 
 /** Of a row whose records cannot be read: what it was issued under, which decides whether it has an original. */
-export async function keepWithoutSource(deps: RenderDeps, input: { profile: DocumentProfile; at: number; as: IssuedState; ownLanguage: string }): Promise<string> {
-  return await frozenAs(deps, { profile: input.profile, at: input.at, as: input.as, locale: documentLocale((input.profile.options as { locale?: string }).locale, input.ownLanguage), source: null, holders: null });
+export async function keepWithoutSource(deps: RenderDeps, input: { profile: DocumentProfile; at: number; as: IssuedState; db: Kysely<SourceDatabase>; ownLanguage: string }): Promise<string> {
+  return await frozenAs(deps, { profile: input.profile, at: input.at, as: input.as, locale: documentLocale((input.profile.options as { locale?: string }).locale, input.ownLanguage), source: null, holders: null, db: input.db });
 }
 
 /** The columns of the row that its add-on lets be filled in while the original is held back: those a slot reads of the row itself, and that are empty. What cannot help any more (`parted`) stays closed. */
@@ -1487,7 +1491,7 @@ async function drawRow(
   // The files for programs its add-on can make beside an original, of those there is a place for.
   const data = mode.as === 'original' || mode.as === 'check' ? (kind?.data ?? []).filter((one) => one === 'xml') : [];
   const paper = (request.paper ?? options.paper ?? kind?.paper[0] ?? 'a4') as string;
-  const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId };
+  const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId, ownerApp: profile.ownerApp };
   const settings = base.given?.settings ?? (await deps.settingsFor(profile.addOnKey, where));
   const business = base.given?.business ?? (await deps.business(profile.addOnKey, where));
   const wordsIn = async (of: string): Promise<{ words?: Record<string, string> }> => (base.given === undefined ? await wordsFor(deps.meta, profile.addOnKey, of) : base.given.words === null ? {} : { words: base.given.words });
