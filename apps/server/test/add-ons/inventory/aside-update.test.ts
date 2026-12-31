@@ -50,6 +50,8 @@ describe.each(LEGS)('Inventory updated with holds open — %s', (dialect, availa
   let tea: number;
   let sheet: { count: number; line: number };
   const points = async (from: Writing) => (await from.rowsOf('stock_points', '1 = 1 order by id')).map((row) => FIGURES.map((name) => n(row[name])));
+  let cancelled: number;
+  let cups: number;
   let stood: number[][];
 
   beforeAll(async () => {
@@ -77,6 +79,14 @@ describe.each(LEGS)('Inventory updated with holds open — %s', (dialect, availa
     const counted = n((await old.create('count_lines', { count_id: count, level_id: (await levelOf(old, mugs, back, null))?.['id'] })).row['id']);
     await old.create('count_marks', { count_line_id: counted, counted: 7 });
     sheet = { count, line: counted };
+    // The same shelf was counted once before, and that count cancelled: its line stands there still, counted.
+    const dropped = n((await old.create('counts', { place_id: back, scope: 'all' })).row['id']);
+    cancelled = n((await old.create('count_lines', { count_id: dropped, level_id: (await levelOf(old, mugs, back, null))?.['id'] })).row['id']);
+    await old.create('count_marks', { count_line_id: cancelled, counted: 8 });
+    await old.update('counts', dropped, { status: 'cancelled' });
+    cups = await item(old, 'Cup');
+    await opening(old, back, [{ item_id: cups, qty_typed: 9, unit_cost: 1 }]);
+    await old.update('stock_points', (await pointOf(old, cups, back))['id'], { reorder_level: 5, reorder_qty: 5 });
     stood = await points(old);
     const manifest = { ...inventory!.manifest, version: NEXT };
     await i.h.stageAddOn(manifest, { bundled: true, files: inventory!.files });
@@ -93,6 +103,19 @@ describe.each(LEGS)('Inventory updated with holds open — %s', (dialect, availa
     expect(stood[0]?.slice(0, 4)).toEqual([10, 4, 6, 5]);
     const at = await pointOf(w, tote, back);
     expect(['set_aside', 'waiting', 'coming', 'to_order', 'not_covered'].map((name) => n(at[name] ?? 0))).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it.skipIf(!run || !JSON.stringify(inventory?.manifest).includes('"places_held"'))('what lies here from before the update stays its owner\'s', async () => {
+    // What a new version works out stays empty on the rows of an add-on that were there: the answer must not hang on it.
+    await expect(w.update('items', mugs, { source: 'theirs' })).rejects.toThrow();
+    expect((await w.one('items', mugs))['source']).toBe('bought');
+  });
+
+  it.skipIf(!run)('an item from before the update still says that it is time to order', async () => {
+    expect(n((await pointOf(w, cups, back))['to_reorder'])).toBe(0);
+    await w.create('uses', { item_id: cups, qty: 5, place_id: back });
+    const at = await pointOf(w, cups, back);
+    expect([n(at['on_hand']), n(at['low']), n(at['to_reorder'])]).toEqual([4, 1, 1]);
   });
 
   it.skipIf(!run)('what is added up at every sale has an index, in a shop that was there before', async () => {
@@ -123,6 +146,8 @@ describe.each(LEGS)('Inventory updated with holds open — %s', (dialect, availa
     await w.update('counts', sheet.count, { status: 'posting' });
     await w.update('count_lines', sheet.line, { status: 'posted' });
     expect(n((await pointOf(w, mugs, back))['on_hand'])).toBe(7);
+    // A count cancelled before the update stands in nobody's way, and stays as it was.
+    expect([n((await w.one('count_lines', cancelled))['qty_when_counted']), n((await w.one('count_lines', sheet.line))['difference'])]).toEqual([9, -2]);
   });
 
   it.skipIf(!run)('the order on its way arrives, and what an earlier version received is still undone', async () => {

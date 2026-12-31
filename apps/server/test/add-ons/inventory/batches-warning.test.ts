@@ -2,7 +2,7 @@
 /**
  * A WORD BEFORE AN ITEM HAS TOO MANY BATCHES.
  *
- * A sale reads 1,000 batches of an item that hold stock, and no more. The
+ * A sale reads 3,000 batches of an item that hold stock, and no more. The
  * item counts them, and the morning after it has reached 800 the stock manager
  * is told, once.
  */

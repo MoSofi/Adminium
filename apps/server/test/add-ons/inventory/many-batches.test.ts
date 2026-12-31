@@ -10,8 +10,9 @@
  *
  * An update works out nothing for the rows already there, so the levels of the
  * earlier build (`ADMINIUM_ADD_ONS_REPO_OLD`) come over as if each still held
- * something, and the sale is refused as before; a rule of the add-on's looks
- * at each sold-out one once, within a quarter of an hour, and it sells again.
+ * something; this build reads three times as many of them, so the item sells
+ * from the update on, and a rule of the add-on's looks at each sold-out one
+ * once, within a quarter of an hour, and takes them out of the way.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -107,17 +108,19 @@ describe.each(LEGS)('an item with a thousand batches, nearly all sold out — %s
     if (run) await i.h.close();
   });
 
-  it.skipIf(!run)('the earlier build refuses the sale; a while after the update the empty ones are out of the way', async () => {
-    const refused = { code: 'POSTING_REFUSED', details: { reason: 'too-large' } };
-    expect([early, still]).toMatchObject([refused, refused]);
+  it.skipIf(!run)('the earlier build refuses the sale; it sells from the update on, and a while later the empty ones are out of the way', async () => {
+    expect(early).toMatchObject({ code: 'POSTING_REFUSED', details: { reason: 'too-large' } });
+    if (still instanceof Error) throw still;
+    expect(notes(still as Parameters<typeof notes>[0])).toContain('short');
     // Each once, and never again.
     expect(looked).toEqual([ALL, 0]);
-    const levels = await w.rowsOf('levels', `item_id = ${String(loaf)}`);
+    const levels = await w.rowsOf('levels', `item_id = ${String(loaf)} and unassigned = false`);
     expect(levels).toHaveLength(ALL);
     expect(levels.filter((level) => n(level['in_use']) === 1)).toEqual([]);
     const sold = await sell(1);
     expect(notes(sold)).toContain('short');
-    expect(await holds(null)).toBe(-1);
+    // Sold twice, with nothing on the shelf.
+    expect(await holds(null)).toBe(-2);
   }, 120_000);
 
   it.skipIf(!run)('goods come in on batches that were empty, and the till takes the oldest that holds some', async () => {

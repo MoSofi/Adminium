@@ -62,6 +62,7 @@ describe.each(LEGS)('Inventory\'s sample data — %s', (dialect, available) => {
     expect(counts).toEqual({
       categories: 8,
       places: 6,
+      spots: 6,
       suppliers: 3,
       items: 40,
       item_suppliers: 40,
@@ -85,7 +86,7 @@ describe.each(LEGS)('Inventory\'s sample data — %s', (dialect, available) => {
       movements: 707,
       on_order_moves: 9,
     });
-    expect(Object.values(counts).reduce((sum, count) => sum + count, 0)).toBe(2454);
+    expect(Object.values(counts).reduce((sum, count) => sum + count, 0)).toBe(2460);
     // The units and reasons are the install's own rows: named by the sample, never added again.
     expect([n((await one(`select count(*) as c from ${t('units')}`))['c']), n((await one(`select count(*) as c from ${t('reasons')}`))['c']), n((await one(`select count(*) as c from ${t('settings')}`))['c'])]).toEqual([12, 7, 1]);
     const units = await w.h.rows(`select i.unit as unit, count(*) as c from ${t('items')} i group by i.unit order by i.unit`);
@@ -302,10 +303,10 @@ describe.each(LEGS)('Inventory\'s sample data, taken out and put in again — %s
     const rowsIn = async (ref: string) => n((await w.h.rows(`select count(*) as c from ${w.real(ref)}`))[0]!['c']);
     await service.add(owner, told);
     expect(await value()).toBe('7490.43');
-    expect((await service.status(owner)).total).toBe(2454);
+    expect((await service.status(owner)).total).toBe(2460);
 
     const removed = await service.remove(owner, { keepChanged: true, userId: w.h.owner.id, userLabel: 'owner@test' });
-    expect(removed).toMatchObject({ removed: 2454, kept: 0 });
+    expect(removed).toMatchObject({ removed: 2460, kept: 0 });
     const tables = (inventory!.manifest['requiredSchema'] as { tables: { ref: string }[] }).tables.map((table) => table.ref);
     const left: Record<string, number> = {};
     for (const ref of tables) {
