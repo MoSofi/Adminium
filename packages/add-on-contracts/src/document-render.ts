@@ -514,6 +514,12 @@ export interface RenderInput {
      * `YYYY-MM-DD`.
      */
     missing?: { notBefore: string };
+    /**
+     * Only to `check`: the save that asks is the one that issues the row
+     * (`DocumentOriginalKind.askFirst`). It looks issued already, and is not:
+     * whatever is wrong can still be put right on it. From 0.4.33 on.
+     */
+    first?: true;
   };
   /**
    * The row HAS an original, and somebody asked for the document as it stands
@@ -618,10 +624,12 @@ export interface DocumentReason {
   code: string;
   about: 'customer' | 'invoice' | 'settings';
   text: LocalizedText;
+  /** Only from `check`: it holds nothing back, and is worth a look before the document is issued (a name the PDF can't print in its own letters). Known to a host from 0.4.33 on. */
+  hint?: true;
 }
 
 export const documentReasonSchema = z
-  .object({ code: z.string().regex(/^[a-z][a-z0-9-]*$/).max(60), about: z.enum(['customer', 'invoice', 'settings']), text: localizedTextSchema })
+  .object({ code: z.string().regex(/^[a-z][a-z0-9-]*$/).max(60), about: z.enum(['customer', 'invoice', 'settings']), text: localizedTextSchema, hint: z.literal(true).optional() })
   .strict();
 
 export interface DocumentError {
@@ -692,4 +700,19 @@ export interface DocumentOriginalKind {
    * One that is part of a single whole says so with a whole of its own.
    */
   together?: { slots?: readonly (readonly string[])[]; settings?: readonly (readonly string[])[] };
+  /**
+   * Nobody issues a row whose original would be held back: where a person
+   * issues it, the host asks `check` first, of the row as that save leaves
+   * it, and refuses the save with the reasons. No number is used by that. A
+   * row issued by a payment, a customer or a rule is issued all the same, and
+   * held. Known to a host from 0.4.33 on; so is `fill`.
+   */
+  askFirst?: true;
+  /**
+   * While an original is held back: the slots whose column may still be
+   * filled in on the row itself where it is empty, although the row is locked
+   * since it was issued. Only what the document reads of its own row, and
+   * only what is empty; once the original is made, nothing.
+   */
+  fill?: readonly string[];
 }

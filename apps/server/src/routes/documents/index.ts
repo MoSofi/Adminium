@@ -934,10 +934,10 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
       async (request) => {
         const { pipeline, profile, pk } = await appDocumentOf(request, request.params.key, request.body);
         const outcome = await checkOriginal(pipeline, { profileId: profile.id, pk, requestedBy: request.user?.id ?? null, actorKind: 'user' });
-        if (outcome.status === 'checked') return { reasons: outcome.reasons };
+        if (outcome.status === 'checked') return { reasons: outcome.reasons, hints: outcome.hints };
         if (outcome.status === 'skipped') {
           if (outcome.reason === 'row-gone') notFound();
-          return { reasons: [] };
+          return { reasons: [], hints: [] };
         }
         throw new AppError(422, 'DOCUMENT_NOT_DRAWN', await whyNot(deps.meta, outcome, request.user?.id ?? null), { documentId: null });
       },

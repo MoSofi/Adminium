@@ -157,6 +157,7 @@ export default {
       "title": "{number} a été émis pour quelqu’un d’autre ou à une autre adresse",
       "body": "Sa fiche indique maintenant une autre personne ou une autre adresse, ou son lien correspond à une autre adresse ou à aucune : qui a demandé le document n’en a donc reçu aucun. S’il s’agit de la même personne, ouvrez le document et envoyez-le-lui vous-même. Sinon, rattachez de nouveau la fiche à la personne pour qui il a été émis, ou annulez-le et émettez-en un nouveau.",
       "says": "Le document {number} a été émis pour une autre personne que celle indiquée maintenant sur sa fiche. Rattachez d’abord la fiche à cette première personne."
-    }
+    },
+    "notIssued": "Pas encore émis, et aucun numéro n’a été utilisé."
   }
 } as const;

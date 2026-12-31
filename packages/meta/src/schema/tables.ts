@@ -1125,6 +1125,15 @@ export interface AdminiumOriginalDuesTable {
   createdAt: Ts;
 }
 
+/** The number an original is being made under: one row at a time (wave 0297). */
+export interface AdminiumOriginalNumbersTable {
+  /** The digest of the number and of the tables that share its series. */
+  claimKey: string;
+  /** The digest of the row it is made of. */
+  holder: string;
+  madeAt: Ts;
+}
+
 /**
  * The number source, claimed by compare-and-set. `key` is a profile id, or
  * `<addOnKey>:<kind>:<connectionId>` for a profile-less intent.
@@ -4535,6 +4544,7 @@ export interface MetaDB {
   adminium_document_profiles: AdminiumDocumentProfilesTable;
   adminium_documents: AdminiumDocumentsTable;
   adminium_original_dues: AdminiumOriginalDuesTable;
+  adminium_original_numbers: AdminiumOriginalNumbersTable;
   adminium_document_sequences: AdminiumDocumentSequencesTable;
   adminium_add_on_settings: AdminiumAddOnSettingsTable;
   adminium_webhooks: AdminiumWebhooksTable;
@@ -4759,6 +4769,7 @@ export const META_TABLE_NAMES = [
   'adminium_document_profiles',
   'adminium_documents',
   'adminium_original_dues',
+  'adminium_original_numbers',
   'adminium_document_sequences',
   'adminium_add_on_settings',
   'adminium_webhooks',

@@ -22,6 +22,9 @@ describe('a document’s states, read by the record page', () => {
     const locked = lockedFields(invoices, { status: 'sent' })!;
     expect([locked('total'), locked('status'), locked('due_on')]).toEqual([true, false, false]);
     expect(lockedFields(invoices, { status: 'draft' })).toBeNull();
+    // What its document waits for: only while it is empty.
+    const waits = lockedFields(invoices, { status: 'sent', buyer_postcode: null, buyer_city: 'Berlin' }, ['buyer_postcode', 'buyer_city'])!;
+    expect(['buyer_postcode', 'buyer_city', 'buyer_street'].map(waits)).toEqual([false, true, true]);
     expect(lockedIn(invoices, { status: null })).toBeNull();
     expect(lockedIn(invoices, { status: 'void' })).toBe('void');
   });

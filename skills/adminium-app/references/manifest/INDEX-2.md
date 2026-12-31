@@ -4,7 +4,8 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
-| `references/manifest/documents--the-one-original-of-an-issued-row-2.md` | Documents — The one original of an issued row (part 2) | 7851 |
+| `references/manifest/documents--the-one-original-of-an-issued-row-2.md` | Documents — The one original of an issued row (part 2) | 7406 |
+| `references/manifest/documents--the-one-original-of-an-issued-row-3.md` | Documents — The one original of an issued row (part 3) | 2107 |
 | `references/manifest/documents--a-picture-in-a-document.md` | Documents — A picture in a document | 2690 |
 | `references/manifest/documents--a-kind-the-add-on-does-not-draw-yet.md` | Documents — A kind the add-on does not draw yet | 1187 |
 | `references/manifest/documents--a-list-of-an-add-on-s-rows.md` | Documents — A list of an add-on's rows | 1524 |
@@ -79,7 +80,5 @@
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
 | `references/manifest/public-access--limits-on-what-one-person-makes.md` | Public access — Limits on what one person makes | 1578 |
 | `references/manifest/public-access--limits-on-a-stranger-s-create.md` | Public access — Limits on a stranger's create | 4808 |
-| `references/manifest/public-access--publickeys.md` | Public access — publicKeys | 3463 |
-| `references/manifest/automations.md` | Automations | 7692 |
 
 More: `references/manifest/INDEX-3.md`

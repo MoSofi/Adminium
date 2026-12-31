@@ -135,7 +135,7 @@ for (const [dialect, reachable, named] of WHERE) {
         database.pragma('journal_mode = WAL');
         const meta = createSqliteMetaDb({ database });
         await firstRun(meta);
-        store = { meta, destroy: async () => meta.db.destroy().catch(() => undefined), again: async () => ({ meta: createSqliteMetaDb({ database }), close: async () => Promise.resolve() }) };
+        store = { meta, destroy: async () => meta.db.destroy().catch(() => undefined), again: async () => Promise.resolve({ meta, close: async () => Promise.resolve() }) };
       } else store = await META_ENGINES.find((one) => one.name === dialect)!.make();
       h = await installStudio(dialect, originalsManifest({ workedOut: true }), async (meta) => {
         await manifestsRepo(meta, { encrypt: (v) => v, decrypt: (v) => v }).install({ manifestKey: 'invoices', version: '1.0.0', kind: 'add-on', source: 'file', document: addOnManifest('invoices', { compatibility: { minAdminiumVersion: '0.4.22', requires: [] }, addOn: { attaches: [{ app: 'studio' }], slots: [], shapes: [booksShape()] } }) });
@@ -338,6 +338,8 @@ for (const [dialect, reachable, named] of WHERE) {
       const db = new Proxy(h.meta.db, {
         get: (target, key) => {
           if (key === 'updateTable') return (table: string) => { if (table === 'adminium_documents') throw new Error('the register is away'); return target.updateTable(table as never); };
+          // Its original is written in one transaction with the end of its number's hold.
+          if (key === 'transaction') return () => { throw new Error('the register is away'); };
           const value = Reflect.get(target, key) as unknown;
           return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
         },
@@ -730,7 +732,7 @@ for (const [dialect, reachable, named] of WHERE) {
         await work();
         expect((await drawn(id)).original).toBeNull();
         expect([await dues(id), await originalsOf(id)]).toEqual([[], []]);
-        expect(await checkOriginal(pipeline, { profileId: invoice.id, pk: { id } })).toEqual({ status: 'checked', reasons: [] });
+        expect(await checkOriginal(pipeline, { profileId: invoice.id, pk: { id } })).toEqual({ status: 'checked', reasons: [], hints: [] });
       };
 
       it('starts from today or an earlier day with the next row that is issued', async () => {
@@ -904,7 +906,7 @@ for (const [dialect, reachable, named] of WHERE) {
             runtime = addOn.now;
             if (day === '') {
               // An ordinary invoice, voided meanwhile, is not asked about again.
-              for (const id of [made, plain, unmade]) expect(await checkOriginal(pipeline, { profileId: invoice.id, pk: { id } })).toEqual({ status: 'checked', reasons: [] });
+              for (const id of [made, plain, unmade]) expect(await checkOriginal(pipeline, { profileId: invoice.id, pk: { id } })).toEqual({ status: 'checked', reasons: [], hints: [] });
               await work();
               for (const id of [made, plain, unmade]) {
                 expect((await drawn(id)).original).toBeNull();
@@ -1015,7 +1017,7 @@ for (const [dialect, reachable, named] of WHERE) {
         clock += DAY;
         await drawn(second);
         expect(await news()).toHaveLength(2);
-        expect(await checkOriginal(pipeline, { profileId: invoice.id, pk: { id } })).toEqual({ status: 'checked', reasons: [] });
+        expect(await checkOriginal(pipeline, { profileId: invoice.id, pk: { id } })).toEqual({ status: 'checked', reasons: [], hints: [] });
       });
 
       it('is said of a cancellation too, by the moment it was voided', async () => {

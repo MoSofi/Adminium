@@ -58,9 +58,9 @@ import { recipientLocale } from '../i18n/server-i18n.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { appDocumentDetached } from './app-documents.js';
 import { keptAs } from './frozen.js';
-import { issuedColumns, issuedStateOf, issuingTable, movedMark, originalKeyOf, tellNotMade, type IssuingTable } from './originals.js';
+import { issuedColumns, issuedStateOf, issuingTable, movedMark, notIssued, originalKeyOf, tellNotMade, type IssuingTable } from './originals.js';
 import { DOCUMENT_RENDER_CONTRACT, DOCUMENT_RENDER_VERSION, renderingProviderOf, type IssuedState } from './provider.js';
-import { HELD_AGAIN_MS, keepForLater, keepWithoutSource, renderOwed, type RenderDeps } from './render.js';
+import { HELD_AGAIN_MS, keepForLater, keepWithoutSource, heldAtOnce, renderOwed, type RenderDeps } from './render.js';
 import { neverDrawn } from './subject.js';
 
 export const ORIGINALS_JOB_KIND = 'documents.originals';
@@ -231,6 +231,15 @@ export function createDuesWatch(deps: DuesDeps): (connectionId: string) => Commi
               pipeline.logger?.warn({ err: cause, connectionId, table: written.table.id }, 'what an issued row says could not be read for its original');
               kept = { frozen: await keepWithoutSource(pipeline, { profile, at, as: state, ownLanguage }), row: null };
               error = cause instanceof Error ? cause.message : String(cause);
+            }
+            // Whoever issues it can put it right now, and not once it is locked under a number.
+            if (written.by !== undefined && error === null) {
+              const { frozen } = kept;
+              const reasons = await reading(db, dialect, () => heldAtOnce(pipeline, { profile, pk: written.pk, as: state, frozen, db })).catch((cause: unknown) => {
+                pipeline.logger?.warn({ err: cause, connectionId, table: written.table.id }, 'an add-on could not say whether the document of a row can be made; the row is issued');
+                return [];
+              });
+              if (reasons.length > 0) throw await notIssued(meta, reasons, written.by.userId);
             }
             ids.push(await dues.write({ key, profileId: profile.id, kind: profile.kind, connectionId, entity, entityRow: kept.row, number: is.number, frozen: kept.frozen, error }, at));
           }

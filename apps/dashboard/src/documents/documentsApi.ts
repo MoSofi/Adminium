@@ -53,8 +53,8 @@ export interface DocumentRow {
   original?: { format: string; profile: string | null; madeAt: number } | null;
   /** Drawn beside an original, as the record stood then. */
   copy?: boolean;
-  /** Why no original was made yet, in every language. */
-  held?: { says: Record<string, string> } | null;
+  /** Why no original was made yet, in every language; `open`: the empty fields of its record that may be filled in for it, although the record is locked. */
+  held?: { says: Record<string, string>; open?: string[] } | null;
   /** Its record should have an original, and it is gone (an older backup was put back): what is said of that, in every language. */
   originalMissing?: Record<string, string> | null;
 }

@@ -31,6 +31,8 @@ export interface Frozen<Source> {
   words: Record<string, string> | null;
   /** Whose the row was then (`holders.ts`), as hashes; null where the row could not be read. */
   holders: DocumentHolders | null;
+  /** Of one that is held back: the columns of its row that may be filled in all the same, though the row is locked (`held-open.ts`). */
+  open?: readonly string[] | undefined;
 }
 
 /** The marks of values JSON has no word for. */
@@ -81,7 +83,7 @@ export function unfreeze<Source>(text: string): Frozen<Source> | null {
   }
 }
 
-const empty = (value: unknown): boolean => value === null || value === undefined || (typeof value === 'string' && value.trim() === '') || (Array.isArray(value) && value.length === 0);
+export const empty = (value: unknown): boolean => value === null || value === undefined || (typeof value === 'string' && value.trim() === '') || (Array.isArray(value) && value.length === 0);
 
 /** What makes sense only as a whole (an address, a bank account), as the add-on names it: the slots of the document, and its own settings. */
 export interface Together {

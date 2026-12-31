@@ -138477,11 +138477,18 @@
                                       ],
                                       "additionalProperties": false
                                     }
+                                  },
+                                  "open": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
                                   }
                                 },
                                 "required": [
                                   "says",
-                                  "reasons"
+                                  "reasons",
+                                  "open"
                                 ],
                                 "additionalProperties": false
                               },
@@ -138764,11 +138771,18 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "open": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
                             "says",
-                            "reasons"
+                            "reasons",
+                            "open"
                           ],
                           "additionalProperties": false
                         },
@@ -139284,11 +139298,18 @@
                                     ],
                                     "additionalProperties": false
                                   }
+                                },
+                                "open": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
                                 }
                               },
                               "required": [
                                 "says",
-                                "reasons"
+                                "reasons",
+                                "open"
                               ],
                               "additionalProperties": false
                             },
@@ -139571,11 +139592,18 @@
                                     ],
                                     "additionalProperties": false
                                   }
+                                },
+                                "open": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
                                 }
                               },
                               "required": [
                                 "says",
-                                "reasons"
+                                "reasons",
+                                "open"
                               ],
                               "additionalProperties": false
                             },
@@ -139750,10 +139778,45 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "hints": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "about": {
+                            "type": "string",
+                            "enum": [
+                              "customer",
+                              "invoice",
+                              "settings"
+                            ]
+                          },
+                          "text": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "about",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
-                    "reasons"
+                    "reasons",
+                    "hints"
                   ],
                   "additionalProperties": false
                 }
@@ -140067,11 +140130,18 @@
                                         ],
                                         "additionalProperties": false
                                       }
+                                    },
+                                    "open": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
                                     }
                                   },
                                   "required": [
                                     "says",
-                                    "reasons"
+                                    "reasons",
+                                    "open"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -140375,11 +140445,18 @@
                                     ],
                                     "additionalProperties": false
                                   }
+                                },
+                                "open": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
                                 }
                               },
                               "required": [
                                 "says",
-                                "reasons"
+                                "reasons",
+                                "open"
                               ],
                               "additionalProperties": false
                             },
@@ -140705,11 +140782,18 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "open": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
                             "says",
-                            "reasons"
+                            "reasons",
+                            "open"
                           ],
                           "additionalProperties": false
                         },

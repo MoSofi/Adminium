@@ -154,10 +154,10 @@ export function originalDuesRepo(meta: Pick<MetaDb, 'db'>) {
     },
 
     /** It was tried and nothing was made: why, and when it is tried again. Only while it is owed. */
-    async tried(id: string, input: { state: OriginalDueState; attempts: number; nextAt: number; error: string | null }): Promise<boolean> {
+    async tried(id: string, input: { state: OriginalDueState; attempts: number; nextAt: number; error: string | null; frozen?: string }): Promise<boolean> {
       const rows = await db
         .updateTable('adminium_original_dues')
-        .set({ state: input.state, attempts: input.attempts, nextAt: input.nextAt, error: input.error === null ? null : input.error.slice(0, 2000) })
+        .set({ state: input.state, attempts: input.attempts, nextAt: input.nextAt, error: input.error === null ? null : input.error.slice(0, 2000), ...(input.frozen === undefined ? {} : { frozen: input.frozen }) })
         .where('id', '=', id)
         .executeTakeFirst();
       return affected(rows.numUpdatedRows) > 0;

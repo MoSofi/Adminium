@@ -42,6 +42,7 @@ import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { AUDIT_ENTITY_KEY_MAX, type RecordRef } from '../schema/json-payloads.js';
 import type { AdminiumDocumentsTable, MetaDB } from '../schema/tables.js';
+import type { NumberHold } from './original-numbers.js';
 import { affected, inIdOrder, isDuplicateKeyError, packJson, readJson, readJsonOrNull } from './util.js';
 
 export type DocumentStatus = 'rendered' | 'failed' | 'voided' | 'skipped';
@@ -581,11 +582,25 @@ export function documentsRepo(meta: MetaDb) {
    */
   async function markOriginal(
     id: string,
-    input: { number: string | null; fileId: string | null; htmlFileId: string | null; xmlFileId?: string | null | undefined; format: string; subject: Record<string, unknown>; original: { key: string; format: string; profile: string | null; row?: string | null | undefined } },
+    input: { number: string | null; fileId: string | null; htmlFileId: string | null; xmlFileId?: string | null | undefined; format: string; subject: Record<string, unknown>; original: { key: string; format: string; profile: string | null; row?: string | null | undefined }; hold?: NumberHold | undefined },
     at = Date.now(),
   ): Promise<DocumentRow | null> {
-    const write = () =>
-      db
+    const { hold } = input;
+    const write = async () =>
+      hold === undefined
+        ? await writeOn(db)
+        : await db.transaction().execute(async (trx) => {
+            // The number is given back by the very commit that writes the original. Taken over in between, this one is not written.
+            // Written first: another server that made it of the same row finds that, and not the end of a hold they shared.
+            const rows = await writeOn(trx);
+            // Its row is gone: the one that was first has cleared away what the others had begun.
+            if (affected(rows.numUpdatedRows) === 0) return rows;
+            const held = await trx.deleteFrom('adminium_original_numbers').where('claimKey', '=', hold.key).where('holder', '=', hold.holder).executeTakeFirst();
+            if (affected(held.numDeletedRows) === 0) throw new Error('the number of this original was taken over by another document while it was made');
+            return rows;
+          });
+    const writeOn = (on: Kysely<MetaDB>) =>
+      on
         .updateTable('adminium_documents')
         .set({
           status: 'rendered',

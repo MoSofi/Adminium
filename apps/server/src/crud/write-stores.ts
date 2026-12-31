@@ -21,6 +21,7 @@ import { assertListedCanOpen } from './row-writes.js';
 import { sampleWritesOf } from '../apps/sample-ledger.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { paymentRowsOf } from './payment-rows.js';
+import { heldOpen } from '../documents/held-open.js';
 import { paymentInFlight } from '../payments/in-flight.js';
 import { refundNoteOf } from '../payments/refund-notes.js';
 import { assertPublishable } from '../reviews/publish.js';
@@ -56,7 +57,7 @@ function defaultIn(document: unknown, setting: string): unknown {
 
 export function writeStores(
   meta: MetaDb,
-): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'moverMayChange' | 'personReads' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'refundNote' | 'samples' | 'paymentInFlight' | 'reviewPublish' | 'secondFactorOf'> {
+): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'moverMayChange' | 'personReads' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'refundNote' | 'samples' | 'paymentInFlight' | 'heldOpen' | 'reviewPublish' | 'secondFactorOf'> {
   return {
     // Whether a staff member has a second factor: yes or no, read from their account (`crud/second-factor.ts`).
     secondFactorOf: async (userId) => (await usersRepo(meta).findById(userId))?.totpEnabled === true,
@@ -68,6 +69,8 @@ export function writeStores(
       if (key === undefined || key === null) return false;
       return paymentInFlight(meta, target.connectionId, target.table.id, String(key), Date.now());
     },
+    // What a held document waits for may be filled in on its locked row, whoever writes (`documents/held-open.ts`).
+    heldOpen: (target, row) => heldOpen(meta, target.connectionId, target.table, row),
     // A payment taken online is written by the payment alone and changed only by a refund, whoever writes (`payment-rows.ts`).
     paymentRows: paymentRowsOf(meta),
     // A move that gives a payment back is written down in its own save, so a server that stops right after it leaves the refund to be found (`payments/refund-notes.ts`).

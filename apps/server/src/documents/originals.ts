@@ -30,6 +30,7 @@ import { BUILTIN_LOCALE_IDS } from '@adminium/i18n';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 
+import { AppError } from '../errors.js';
 import { recordPagePath } from '../pages/record-page.js';
 import type { EffectiveColumn } from '../connections/effective-schema.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
@@ -95,12 +96,17 @@ export interface HeldReason {
 
 const said = z.record(z.string().max(35), z.string().min(1).max(4000)).refine((text) => typeof text['en-US'] === 'string');
 const printed = z.string().min(1).max(60).refine((number) => number === number.trim());
-const reason = z.object({ code: z.string().min(1).max(60), about: z.enum(['customer', 'invoice', 'settings']), text: said });
+const reason = z.object({ code: z.string().min(1).max(60), about: z.enum(['customer', 'invoice', 'settings']), text: said, hint: z.literal(true).optional() });
 const reasons = z.array(reason).max(20);
+const opened = z.array(z.string().max(120)).max(60);
 const mark = z.object({ format: z.string().regex(/^[a-z0-9][a-z0-9.-]*$/).max(40), profile: z.string().min(1).max(80).nullish() });
 
-/** What an add-on says holds a document back: read, never trusted to be whole. */
-export const reasonsOf = (value: unknown): HeldReason[] => reasons.safeParse(value).data ?? [];
+/** What an add-on says of a document: read, never trusted to be whole. */
+const listed = (value: unknown, hints: boolean): HeldReason[] => (reasons.safeParse(value).data ?? []).filter(({ hint }) => (hint === true) === hints).map(({ code, about, text }) => ({ code, about, text }));
+/** What of it holds the document back. */
+export const reasonsOf = (value: unknown): HeldReason[] => listed(value, false);
+/** What of it is only worth a look before the document is issued. */
+export const hintsOf = (value: unknown): HeldReason[] => listed(value, true);
 
 export const saidOf = (value: unknown): SaidInEach | null => said.safeParse(value).data ?? null;
 
@@ -170,6 +176,13 @@ export async function documentFirst(meta: MetaDb, number: string): Promise<SaidI
   return says;
 }
 
+/** A row is not issued: its document could not be made. In the words of whoever issues it; every language is beside them, for a screen that has its own. */
+export async function notIssued(meta: MetaDb, why: readonly HeldReason[], userId: string | null): Promise<AppError> {
+  const locale = await recipientLocale(meta, userId);
+  const opening = (await translatorFor(meta, userId)).t('files:originals.notIssued', { defaultValue: 'Not issued yet, and no number was used.' });
+  return new AppError(422, 'DOCUMENT_HELD_BACK', [opening, ...why.map((one) => inLanguage(one.text, locale))].join(locale.toLowerCase().startsWith('zh') ? '' : ' '), { reasons: [...why] });
+}
+
 /** The one reason an add-on answers `check` with for a row whose original is gone. */
 const MISSING = 'original-missing';
 
@@ -177,10 +190,10 @@ const MISSING = 'original-missing';
 export const missingOf = (value: unknown): SaidInEach | null => reasonsOf(value).find((one) => one.code === MISSING)?.text ?? null;
 
 /** What the register keeps of a refusal (`subject.held`), or null. */
-export function heldOf(subject: Readonly<Record<string, unknown>> | null): { says: SaidInEach; reasons: HeldReason[] } | null {
-  const kept = subject?.['held'] as { says?: unknown; reasons?: unknown } | null | undefined;
+export function heldOf(subject: Readonly<Record<string, unknown>> | null): { says: SaidInEach; reasons: HeldReason[]; open: string[] } | null {
+  const kept = subject?.['held'] as { says?: unknown; reasons?: unknown; open?: unknown } | null | undefined;
   const says = saidOf(kept?.says);
-  return says === null ? null : { says, reasons: reasonsOf(kept?.reasons) };
+  return says === null ? null : { says, reasons: reasonsOf(kept?.reasons), open: opened.safeParse(kept?.open).data ?? [] };
 }
 
 /** Why a document was not drawn, for one reader (null: the server's own language): the add-on's words where it gave some. */

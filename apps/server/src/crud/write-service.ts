@@ -208,7 +208,7 @@ import { LockMoved, beginOn, heldNames, withNamedLocks, type NamedLock } from '.
 import { figureFrom, refusedOn } from './refusal-table.js';
 import type { JudgedRow, LockNameRow, MovedAside, PoolState } from './capacity/types.js';
 import { bindWriteValue, booleanOf, dayWriteValue, textWriteValue, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
-import type { BalancePassed, WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
+import { atTheDesk, type BalancePassed, type WriteAction, type WriteActor, type WriteContext, type WriteOrigin, type WriteTarget } from './write-context.js';
 import { setsListing } from './row-writes.js';
 import { refuseHeldWrite } from '../connections/write-hold.js';
 import { fileColumnsOf, NO_NEW_FILES, type FileColumnJudge } from '../files/column-judge.js';
@@ -462,7 +462,7 @@ export async function insertRow(
     if (!inside) return db.transaction().execute((tx) => insertRow(tx, dialect, table, checked));
     const made = await insertJudged(db, dialect, table, checked);
     if (table.primaryKey.every((column) => made[column] !== null && made[column] !== undefined)) {
-      await noteWritten(db, { table, pk: Object.fromEntries(table.primaryKey.map((column) => [column, made[column]])), was: null });
+      await noteWritten(db, { table, pk: Object.fromEntries(table.primaryKey.map((column) => [column, made[column]])), was: null, by: guardOf(checked)?.by });
     }
     return made;
   }
@@ -657,7 +657,7 @@ export async function updateRows(
   if (!inside) return db.transaction().execute((tx) => updateRows(tx, dialect, table, values, match, refine));
   const stood = await rowsMatching(db, table, match, watched);
   const count = await updateJudged(db, dialect, table, values, match, refine);
-  if (count > 0) for (const row of stood) await noteWritten(db, row);
+  if (count > 0) for (const row of stood) await noteWritten(db, { ...row, by: guardOf(values)?.by });
   return count;
 }
 
@@ -2821,6 +2821,8 @@ export interface WriteServiceOptions {
    * that says `requires.noPaymentInFlight` is refused by, whoever writes.
    * Without it, no payment is known of and no move is refused for one.
    */
+  /** The empty columns of a locked row its held document waits for (`documents/held-open.ts`). */
+  heldOpen?: ((target: Pick<WriteTarget, 'connectionId' | 'table'>, row: Row) => Promise<ReadonlySet<string>>) | undefined;
   paymentInFlight?: ((target: Pick<WriteTarget, 'connectionId' | 'table'>, row: Row) => Promise<boolean>) | undefined;
   /**
    * The leave rules (`leave/save.ts`), late-bound: they need the outbox. A
@@ -4009,6 +4011,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         ...(target.table.table?.book === undefined && target.table.table?.bookList === undefined ? {} : { booked: throughBookDoor(context) }),
         zone: await zoneFor(rules, target),
         origin: context.origin,
+        ...(atTheDesk(context) ? { by: { userId: context.actor?.kind === 'user' ? context.actor.id : null } } : {}),
+        ...(action === 'update' && !history && opts.heldOpen !== undefined && rules.states?.lock !== undefined ? { heldOpen: (row: Row) => opts.heldOpen!(target, row) } : {}),
         declared: context.declared,
         // A move's or a changed link's effects; a new row's move of its parent (`moveOnCreate`) or of the earlier rows it supersedes, made the same way.
         effect:

@@ -145,6 +145,10 @@ export interface StateGuard {
   booked?: boolean | undefined;
   /** The venue's time zone: where a moment's wall time and its days are read. */
   zone?: string | undefined;
+  /** A person at the desk writes, or the business's own key: whoever is asked before a row is issued whose document cannot be made (`documents/dues.ts`). */
+  by?: { userId: string | null } | undefined;
+  /** The empty columns of a locked row that may be filled in, as its document waits for them (`documents/held-open.ts`). */
+  heldOpen?: ((row: Row) => Promise<ReadonlySet<string>>) | undefined;
   /** Where the write came from: a late move turns away a guest, or everyone. */
   origin?: WriteOrigin | undefined;
   /**
@@ -776,7 +780,10 @@ async function judgeOwnUpdate(
     // What the payment's own move to paid writes beside the state (`status.set`): the move's own, as a timed move's `set` is.
     const paidSets = guard.declared !== undefined && guard.origin === 'payment' && guard.declared.to === to && (guard.declared.from === undefined || guard.declared.from === from) ? (guard.declared.sets ?? []) : [];
     const open = new Set([states.column, ...(states.lock?.except ?? []), ...guard.decided, ...lateFlags, ...timedSets, ...emptied, ...paidSets]);
-    const column = changed.find((name) => !open.has(name));
+    const closed = changed.filter((name) => !open.has(name));
+    // What was empty when the row was issued and holds its document back: it may be filled, never changed.
+    const fills = closed.length > 0 && guard.heldOpen !== undefined && closed.every((name) => emptyValue(stored[name]) && !emptyValue(values[name])) ? await guard.heldOpen(stored) : null;
+    const column = closed.find((name) => fills?.has(name) !== true);
     if (column !== undefined) {
       throw new RecordLocked(`This ${table.name} row is ${from}: ${column} can no longer change.`, { column, state: from });
     }

@@ -123,6 +123,7 @@ export { MEMBERSHIP_APP_WIDTH, MEMBERSHIP_KEY_WIDTH, MEMBERSHIP_REF_WIDTH, MEMBE
 export * from './studio-runs.js';
 export * from './timetable-runs.js';
 export * from './original-dues.js';
+export * from './original-numbers.js';
 export * from './point-marks.js';
 export * from './outside-sends.js';
 export * from './books.js';

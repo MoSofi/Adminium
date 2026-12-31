@@ -93,11 +93,15 @@ export function lockedIn(table: Pick<TableStateFacts, 'states'>, row: Row): stri
   return state !== null && (table.states?.lock?.when ?? []).includes(state) ? state : null;
 }
 
-/** Whether each field of the row is locked, or null when nothing is. */
-export function lockedFields(table: Pick<TableStateFacts, 'states'>, row: Row): ((column: string) => boolean) | null {
+/**
+ * Whether each field of the row is locked, or null when nothing is. `waited`:
+ * the fields its document waits for, held back since the row was issued: an
+ * empty one may be filled in.
+ */
+export function lockedFields(table: Pick<TableStateFacts, 'states'>, row: Row, waited: readonly string[] = []): ((column: string) => boolean) | null {
   const states = table.states;
   if (states === undefined || lockedIn(table, row) === null) return null;
-  const open = new Set([states.column, ...(states.lock?.except ?? [])]);
+  const open = new Set([states.column, ...(states.lock?.except ?? []), ...waited.filter((column) => row[column] === null || row[column] === undefined || row[column] === '')]);
   return (column) => !open.has(column);
 }
 

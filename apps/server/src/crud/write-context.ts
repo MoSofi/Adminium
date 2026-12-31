@@ -63,6 +63,10 @@ export type WriteOrigin =
 export const madeByHand = (context: { origin: WriteOrigin; actor: { kind: string } | null }): boolean =>
   context.actor?.kind === 'user' && ['dashboard', 'bulk', 'action', 'undo'].includes(context.origin);
 
+/** Whether somebody of the business makes this write now, and can put right what it is refused for: by hand, or with the business's own key. Money that moved already is only written down. */
+export const atTheDesk = (context: { origin: WriteOrigin; actor: { kind: string } | null; moneyMoved?: unknown }): boolean =>
+  context.moneyMoved === undefined && (madeByHand(context) || (context.actor?.kind === 'api-key' && ['dashboard', 'bulk', 'action'].includes(context.origin)));
+
 /** Who a write is attributed to. */
 export interface WriteActor {
   kind: 'user' | 'api-key' | 'public' | 'automation' | 'system';

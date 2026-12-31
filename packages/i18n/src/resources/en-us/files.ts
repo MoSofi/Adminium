@@ -157,6 +157,7 @@ export default {
       "title": "{number} was issued to somebody else, or to another address",
       "body": "Its record names somebody else or another address now, or its link belongs to another address or to none, so whoever asked for the document got none. If it is the same person, open the document and send it to them yourself. If not, give the record back to the person it was issued to, or cancel it and issue a new one.",
       "says": "The document {number} was issued to somebody else than its record names now. Give the record back to them first."
-    }
+    },
+    "notIssued": "Not issued yet, and no number was used."
   }
 } as const;

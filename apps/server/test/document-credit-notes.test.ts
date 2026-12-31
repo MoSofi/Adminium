@@ -7,7 +7,7 @@
  * invoice's lines, the notes before it, and whom it is for. That is whom the
  * invoice was issued to, wherever the invoice's row went since.
  */
-import { documentProfilesRepo, documentsRepo, manifestsRepo, originalDuesRepo, type DocumentProfile, type DocumentRow, type EnqueueJobInput } from '@adminium/meta';
+import { documentProfilesRepo, documentsRepo, manifestsRepo, originalDuesRepo, originalNumbersRepo, type DocumentProfile, type DocumentRow, type EnqueueJobInput } from '@adminium/meta';
 import { CREDIT_NOTES_FLOOR } from '@adminium/manifest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -239,6 +239,167 @@ describe.each(LEGS)('the original of a credit note, on %s', (dialect, reachable)
       addOn.state.asks = null;
       await profiles.patch(note!.id, { mapping: { ...unnamed, clientName } });
     }
+  });
+
+  describe('after the invoice went from Ann to Ben', () => {
+    const named = { clientName: { via: 'invoice_id', column: 'billed_to' }, clientAddress: { via: 'invoice_id', column: 'billed_to' } };
+    /** Drawn by a mapping of the test's own; a name is asked for, and not insisted on. */
+    const mapped = async (mapping: Values, run: () => Promise<void>): Promise<void> => {
+      const profiles = documentProfilesRepo(h.meta);
+      const { clientName: _name, ...rest } = note!.mapping as Values;
+      await profiles.patch(note!.id, { mapping: { ...rest, ...mapping } });
+      addOn.state.asks = (slots) => (slots as Values[]).map((slot) => (slot['id'] === 'clientName' ? { ...slot, required: false } : slot));
+      try {
+        await run();
+      } finally {
+        addOn.state.asks = null;
+        await profiles.patch(note!.id, { mapping: note!.mapping as never });
+      }
+    };
+    const without = async (): Promise<number> => {
+      addOn.state.on = false;
+      const id = await bill();
+      await work();
+      addOn.state.on = true;
+      return id;
+    };
+    const toBen = async (id: number): Promise<void> => await save('invoices', id, { client_id: BEN, billed_to: 'Ben Co' });
+
+    it.skipIf(!reachable)('a copy of her credit note names her, as its original does, also where only the invoice’s mapping says who she is', async () => {
+      await mapped({}, async () => {
+        const id = await without();
+        const first = await credit(id, '20');
+        expect(fieldsOf(await original(note!, first))['clientName']).toBe('Ann Ltd');
+        await toBen(id);
+        const copy = await ask(note!, first, { copy: true });
+        expect(copy).toMatchObject({ status: 'rendered', document: { copy: true } });
+        expect(fieldsOf((copy as { document: DocumentRow }).document)['clientName']).toBe('Ann Ltd');
+        expect(JSON.stringify((copy as { document: DocumentRow }).document.subject)).not.toContain('Ben Co');
+      });
+    });
+
+    it.skipIf(!reachable)('one that was held is not made of his row: it waits until the row is given back', async () => {
+      await mapped(named, async () => {
+        const id = await without();
+        const first = await credit(id, '20');
+        addOn.state.held = true;
+        await work();
+        expect(await owed(note!, first)).toMatchObject([{ state: 'held' }]);
+        await toBen(id);
+        expect(await ask(note!, first)).toMatchObject({ status: 'failed', held: { says: { 'en-US': expect.stringContaining('was issued to somebody else than its record names now') } } });
+        addOn.state.held = false;
+        // Of what was kept it can be made by now, and names her.
+        const made = await ask(note!, first);
+        expect(made).toMatchObject({ status: 'rendered', document: { original: { format: 'zugferd' } } });
+        expect(JSON.stringify((made as { document: DocumentRow }).document.subject)).not.toContain('Ben Co');
+      });
+    });
+
+    it.skipIf(!reachable)('what only the credit note’s own mapping reads of him is left out, where her invoice’s original did not say it', async () => {
+      await mapped(named, async () => {
+        const id = await bill();
+        await original(invoice!, id);
+        await toBen(id);
+        const made = await original(note!, await credit(id, '20'));
+        expect(fieldsOf(made)).toMatchObject({ clientName: 'Ann Ltd', invoiceNumber: `INV-${String(id)}` });
+        expect(fieldsOf(made)['clientAddress']).toBe('');
+        expect(JSON.stringify(made.subject)).not.toContain('Ben Co');
+      });
+    });
+
+    it.skipIf(!reachable)('the ways his row leads to people are no ways to her credit note', async () => {
+      const id = await bill();
+      const { claim } = await original(invoice!, id);
+      const before = await original(note!, await credit(id, '20'));
+      expect(Object.keys(before.claim!.holders!.by)).not.toEqual([]);
+      await toBen(id);
+      const late = await original(note!, await credit(id, '10'));
+      expect(late.claim!.holders).toMatchObject({ salt: claim!.holders!.salt, by: {}, issued: { to: { is: claim!.holders!.issued!.to!.is } } });
+    });
+
+    it.skipIf(!reachable)('one drawn while the row goes to him is nobody’s to open again', async () => {
+      await mapped({}, async () => {
+        addOn.state.on = false;
+        const id = await bill();
+        const first = await credit(id, '20');
+        // Neither has an original: what is drawn from now on is an ordinary document.
+        await work();
+        // The row goes on once the credit note's own row was read, and before the name on the invoice is.
+        const { readSource } = pipeline;
+        let reads = 0;
+        pipeline.readSource = async (input) => {
+          if (input.profile.table === invoice!.table && (reads += 1) === 1) await toBen(id);
+          return await readSource(input);
+        };
+        try {
+          const drawn = await ask(note!, first);
+          expect(reads).toBeGreaterThan(0);
+          expect(drawn).toMatchObject({ status: 'rendered', document: { original: null } });
+          const { document } = drawn as { document: DocumentRow };
+          expect(fieldsOf(document)['clientName']).toBe('Ben Co');
+          // It names Ben, and the row was Ann's when it was begun: kept as neither's.
+          expect(Object.values(document.claim?.holders?.by ?? {}).flat()).toEqual([]);
+        } finally {
+          pipeline.readSource = readSource;
+        }
+      });
+    });
+  });
+
+  it.skipIf(!reachable)('two of one number, made at the same moment by two servers, are one original and one that says why not', async () => {
+    const [one, two] = [await bill(), await bill()];
+    await original(invoice!, one);
+    await original(invoice!, two);
+    const number = `CN-TWICE-${String(one)}`;
+    const notes = [await credit(one, '5', { number }), await credit(two, '5', { number })];
+    // Both have looked for the number, on two pools of one store, before either writes its files.
+    let here = 0;
+    let free = (): void => undefined;
+    const both = new Promise<void>((resolve) => (free = resolve));
+    const { meta: other, close } = await store.again();
+    try {
+      const server = (meta: MetaHandle['meta']): RenderDeps => ({
+        ...pipeline,
+        meta,
+        storage: {
+          ...h.storage,
+          write: async (...given: Parameters<RenderDeps['storage']['write']>) => {
+            here += 1;
+            if (here > 1) free();
+            // The other one waits for the number, and never gets here while this one writes.
+            await Promise.race([both, new Promise((resolve) => setTimeout(resolve, 700))]);
+            return await h.storage.write(...given);
+          },
+        } as RenderDeps['storage'],
+      });
+      const outcomes = await Promise.all(notes.map(async (id, at) => await renderDocument(server(at === 0 ? h.meta : other), { profileId: note!.id, pk: { id }, reuse: true })));
+      expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['failed', 'rendered']);
+      expect(outcomes.find((outcome) => outcome.status === 'failed')).toMatchObject({ error: `Another record’s document has the number ${number} already.` });
+      expect((await Promise.all(notes.map(async (id) => await originals(note!, id)))).flat()).toHaveLength(1);
+      // Nothing is held any more.
+      expect(await h.meta.db.selectFrom('adminium_original_numbers').selectAll().execute()).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it.skipIf(!reachable)('gives its number back when it could not be made, and takes one over that a stopped server left', async () => {
+    const id = await bill();
+    await original(invoice!, id);
+    const first = await credit(id, '20');
+    const broken: RenderDeps = { ...pipeline, storage: { ...h.storage, write: async () => Promise.reject(new Error('no storage')) } as RenderDeps['storage'] };
+    expect(await renderDocument(broken, { profileId: note!.id, pk: { id: first }, reuse: true })).toMatchObject({ status: 'failed' });
+    const numbers = originalNumbersRepo(h.meta);
+    expect(await h.meta.db.selectFrom('adminium_original_numbers').selectAll().execute()).toEqual([]);
+    const [mine, theirs] = [{ key: 'k'.repeat(64), holder: 'row_1' }, { key: 'k'.repeat(64), holder: 'row_2' }];
+    expect([await numbers.hold(mine, 1000, 0), await numbers.hold(mine, 1000, 0), await numbers.hold(theirs, 1100, 1000), await numbers.hold(theirs, 9000, 1001)]).toEqual([true, true, false, true]);
+    // It is the other's by now: neither given back nor written under by the first.
+    await numbers.release(mine);
+    const [document] = await originals(invoice!, id);
+    await expect(documentsRepo(h.meta).markOriginal(document!.id, { number: 'X', fileId: null, htmlFileId: null, format: 'pdf', subject: {}, original: { key: 'x', format: 'pdf', profile: null }, hold: mine })).rejects.toThrow('taken over');
+    await numbers.release(theirs);
+    expect(await h.meta.db.selectFrom('adminium_original_numbers').selectAll().execute()).toEqual([]);
+    expect((await original(note!, first)).number).toBe(`CN-${String(first)}`);
   });
 
   it.skipIf(!reachable)('stands beside the cancellation of the rest, and never shares a number with it', async () => {

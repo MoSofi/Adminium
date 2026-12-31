@@ -226,6 +226,7 @@ import { up as up0293 } from './0293_document_originals.js';
 import { up as up0294 } from './0294_original_dues.js';
 import { up as up0295 } from './0295_refund_sent.js';
 import { up as up0296 } from './0296_document_xml.js';
+import { up as up0297 } from './0297_original_numbers.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -439,4 +440,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0294_original_dues', up: up0294 },
   { name: '0295_refund_sent', up: up0295 },
   { name: '0296_document_xml', up: up0296 },
+  { name: '0297_original_numbers', up: up0297 },
 ];

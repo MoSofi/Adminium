@@ -420,14 +420,14 @@ for (const [dialect, reachable] of LEGS) {
     it('answers what would hold a draft back, and draws and keeps nothing', async () => {
       const id = await issue('draft');
       const check = async () => await staff.inject({ method: 'POST', url: '/api/v1/apps/studio/documents/check', payload: { kind: 'invoice', ref: 'invoices', pk: { id } } });
-      expect((await check()).json()).toEqual({ reasons: [] });
+      expect((await check()).json()).toEqual({ reasons: [], hints: [] });
       addOn.state.held = true;
-      expect((await check()).json()).toEqual({ reasons: REASONS });
+      expect((await check()).json()).toEqual({ reasons: REASONS, hints: [] });
       expect(addOn.state.checks).toHaveLength(2);
       expect(addOn.state.inputs).toHaveLength(0);
       expect(await registerOf(id)).toEqual([]);
       runtime = addOn.before;
-      expect((await check()).json()).toEqual({ reasons: [] });
+      expect((await check()).json()).toEqual({ reasons: [], hints: [] });
     });
 
     it('keeps the file for the law’s years, whatever would delete it', async () => {

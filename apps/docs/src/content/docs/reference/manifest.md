@@ -4899,7 +4899,18 @@ address or in another language.
   answers `422` `DOCUMENT_NOT_DRAWN` in the caller's language with the `reasons`, the email that was to
   carry it fails with the same words, and the owners get a notice when nobody of the staff was asking.
   `POST /api/v1/apps/<key>/documents/check` with `{ "kind", "ref", "pk" }` asks for those `reasons`
-  beforehand, also on a draft, and draws nothing. The row stays issued. Once the missing detail is filled
+  beforehand, also on a draft, and draws nothing. The answer also has `hints` (needs 0.4.33), of the same form:
+  they hold nothing back and are worth showing to whoever is about to issue it, such as a customer's name in
+  letters the PDF does not have.
+- **No number before the document can be made** (needs 0.4.33). Where the add-on says `askFirst` of the kind in
+  `originals()`, it is asked while the row is being issued. If something would hold the original back, the save
+  is refused with `422` `DOCUMENT_HELD_BACK`: the message says why in the language of whoever saves, `reasons`
+  carries it in every language, the row stays a draft and its number is not used. This is for a person in the
+  dashboard or in the app's staff pages, and for an API key, on a table with `states`. A payment, a customer, an
+  automation or an import issues the row all the same, and the original is held back.
+- While an original is held back, the row stays issued. The empty columns that the add-on names in `fill` may be
+  filled in on the row itself, although it is locked; `held.open` on the failed document lists them. A column that has a value
+  stays locked, and once the original is made they all are. Once the missing detail is filled
   in, the original is made within the hour, or as soon as somebody asks: only what was empty when the
   row was issued is taken from the records as they are then. What was filled stays as it was; if that
   was wrong, cancel the invoice and issue another. An add-on can say what belongs together (`together` in
@@ -4924,10 +4935,11 @@ own with a `where` on that state. The original of the invoice stays what it was.
 `books` names in `credits`. An add-on that makes originals of such rows says `{ "kind": "credit-note", "when": "credited" }`
 in `originals()`. The row is issued as soon as it has its number:
 
-- The original has the number of its own row. Two rows never share one: a credit note that says the number of a
+- The original has the number of its own row. Two rows never share one, not even when two servers make them at the same moment: a credit note that says the number of a
   cancellation, or of another record's document, is held with that reason.
 - Whom it names, and whom it belongs to, is whom **the invoice's original** was issued to, not whom the invoice's row
-  names today. Its own mapping need not read them. Where the invoice has no original, only the mapping says whom the credit
+  names today. Its own mapping need not read them; what it reads of the customer besides, and the invoice's original does
+  not say, is left out. Where the invoice has no original, only the mapping says whom the credit
   note is for: map the customer's details for it as well, by the same names as for the invoice.
 - The invoice's original is made first. While that one is held, for an address that is missing for example, the credit
   note waits too, and says so.
@@ -4935,7 +4947,8 @@ in `originals()`. The row is issued as soon as it has its number:
 - `of` (above) lists the invoice's lines, and the other credit notes on it.
 - Map the customer's name on the credit note too. Where the invoice has no original and the credit note maps nobody,
   Adminium prints whom the invoice names now. A customer who asks for it is not given that: such a credit note is not drawn
-  for them, and the refusal says which detail to map.
+  for them, and the refusal says which detail to map. A copy of a credit note names whom its own original names.
+  If the invoice's row went to somebody else before a held credit note could be made, it waits until the row is given back.
 
 ```json
 { "kind": "credit-note", "addOn": "invoices", "table": "credit_notes", "name": "Credit note",

@@ -147,6 +147,7 @@
       "title": "{number} wurde für jemand anderen oder an eine andere Adresse ausgestellt",
       "body": "Der Datensatz nennt jetzt eine andere Person oder eine andere Adresse, oder sein Link gehört zu einer anderen oder zu keiner Adresse. Wer nach dem Dokument gefragt hat, hat deshalb keines erhalten. Ist es dieselbe Person, öffnen Sie das Dokument und senden Sie es ihr selbst. Wenn nicht, ordnen Sie den Datensatz wieder der Person zu, für die es ausgestellt wurde, oder stornieren Sie es und stellen Sie ein neues aus.",
       "says": "Das Dokument {number} wurde für jemand anderen ausgestellt, als der Datensatz jetzt nennt. Ordnen Sie den Datensatz zuerst wieder dieser Person zu."
-    }
+    },
+    "notIssued": "Noch nicht ausgestellt, und es wurde keine Nummer vergeben."
   }
 }

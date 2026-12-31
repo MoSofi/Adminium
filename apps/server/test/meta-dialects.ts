@@ -32,7 +32,7 @@ import { afterAll, beforeAll } from 'vitest';
 export interface MetaHandle {
   meta: MetaDb;
   destroy: () => Promise<void>;
-  /** Another server's own way in to the same store. Whoever opens it closes it, before `destroy`; SQLite's is the one connection, never closed apart. */
+  /** Another server's own way in to the same store. Whoever opens it closes it, before `destroy`; SQLite's is the one connection with its one queue of transactions, never closed apart. */
   again: () => Promise<{ meta: MetaDb; close: () => Promise<void> }>;
 }
 
@@ -135,7 +135,7 @@ export const META_ENGINES: MetaEngine[] = [
       // On a copy it applies nothing: it is what turns the links between tables on for this connection.
       await firstRun(meta);
       sqliteImage ??= database.serialize();
-      return { meta, destroy: async () => meta.db.destroy(), again: async () => ({ meta: createSqliteMetaDb({ database }), close: async () => Promise.resolve() }) };
+      return { meta, destroy: async () => meta.db.destroy(), again: async () => Promise.resolve({ meta, close: async () => Promise.resolve() }) };
     },
   },
   {

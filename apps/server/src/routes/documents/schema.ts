@@ -79,8 +79,8 @@ export const documentReply = z.object({
   original: z.object({ format: z.string(), profile: z.string().nullable(), madeAt: z.number() }).nullable(),
   /** Drawn beside an original, as the row stood then. */
   copy: z.boolean(),
-  /** Why its add-on made no original yet, in every language; null otherwise. */
-  held: z.object({ says: z.record(z.string(), z.string()), reasons: z.array(documentReason) }).nullable(),
+  /** Why its add-on made no original yet, in every language, and the empty columns of its record that may be filled in for it although the record is locked; null otherwise. */
+  held: z.object({ says: z.record(z.string(), z.string()), reasons: z.array(documentReason), open: z.array(z.string()) }).nullable(),
   /** Drawn for a row whose original should be here and is not (an older backup was put back): what its add-on says, in every language. */
   originalMissing: z.record(z.string(), z.string()).nullable(),
 });
@@ -155,9 +155,9 @@ export const appDocumentRenderBody = z
   })
   .strict();
 
-/** What would hold a row's original back: asked before the row is issued, nothing is drawn. */
+/** What would hold a row's original back, and what is only worth a look: asked before the row is issued, nothing is drawn. */
 export const appDocumentCheckBody = appDocumentRenderBody.pick({ kind: true, ref: true, pk: true }).strict();
-export const appDocumentCheckReply = z.object({ reasons: z.array(documentReason) });
+export const appDocumentCheckReply = z.object({ reasons: z.array(documentReason), hints: z.array(documentReason) });
 
 export const appDocumentRenderReply = z.object({
   id: z.string(),

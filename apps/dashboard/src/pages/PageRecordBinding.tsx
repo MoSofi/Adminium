@@ -72,8 +72,9 @@ import {
   MakeDocumentButton,
   useDocumentProviders,
   useProfilesForTable,
+  documentsQueryKey,
 } from '../documents/DocumentsPanel.js';
-import { entityKey } from '../documents/documentsApi.js';
+import { entityKey, fetchDocumentsForEntity } from '../documents/documentsApi.js';
 import { fetchPaymentPanel, panelQueryKey, type PanelRecord } from '../payments-panel/paymentPanelApi.js';
 import { fetchMemberPanel, memberQueryKey, type MemberRecord } from '../payments-panel/memberPanelApi.js';
 import { consentQueryKey, dashboardConsentClient } from '../consent/consentApi.js';
@@ -710,7 +711,16 @@ export function PageRecordBinding({
       }),
   });
   const kept = linkKept.data;
-  const locked = facts === null || row === null ? null : lockedFields(facts, row);
+  // What an issued row's document waits for may still be filled in, as the documents panel says it.
+  const isLocked = facts !== null && row !== null && lockedIn(facts, row) !== null;
+  const documentsKey = recordId === undefined || crud === null ? null : { entityTable: sourceTable ?? crud.table, entityId: entityKey({ id: recordId }) };
+  const ownDocuments = useQuery({
+    queryKey: [...documentsQueryKey, 'entity', documentsKey?.entityTable, documentsKey?.entityId],
+    enabled: isLocked && hasProvider && documentsKey !== null,
+    queryFn: () => fetchDocumentsForEntity(documentsKey!),
+  });
+  const waited = (ownDocuments.data ?? []).flatMap((document) => document.held?.open ?? []);
+  const locked = facts === null || row === null ? null : lockedFields(facts, row, waited);
   const lockedState = facts === null || row === null ? null : lockedIn(facts, row);
   const selfMove = facts === null || row === null ? null : timedMove(facts, row);
   const selfMoveAt = selfMove === null || selfMove.at === null ? null : formatStamp(Date.parse(selfMove.at), getI18nInstance()?.language ?? 'en-US');

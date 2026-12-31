@@ -36,6 +36,8 @@ export interface ToldRow {
   pk: Row;
   /** The watched columns as the save found them; null for a row it made. */
   was: Row | null;
+  /** The person at the desk (or with the business's own key) who writes it, by user where there is one; absent for a payment, a customer, a rule or a job. */
+  by?: { userId: string | null } | undefined;
 }
 
 /** What was done before a commit, told once the commit went through. It may not throw. */
@@ -196,7 +198,10 @@ export async function noteWritten(db: Db, row: ToldRow): Promise<void> {
   if (save === undefined) return;
   save.db ??= db;
   const key = JSON.stringify([row.table.id, row.table.primaryKey.map((column) => String(row.pk[column]))]);
-  if (!save.rows.has(key)) save.rows.set(key, row);
+  const known = save.rows.get(key);
+  if (known === undefined) save.rows.set(key, row);
+  // One save, one hand: a rule of the row that writes it once more is still that person's save.
+  else if (known.by === undefined && row.by !== undefined) known.by = row.by;
 }
 
 /** What the transaction `db` is in writes, where that is no ordinary work. */

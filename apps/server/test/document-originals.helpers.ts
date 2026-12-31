@@ -66,7 +66,7 @@ export const SAMPLE = {
   ],
 };
 
-export type Input = { kind: string; subject: Record<string, unknown> & { number?: string | null; locale?: string }; formats: string[]; paper: string; settings?: Record<string, unknown>; data?: string[]; original?: { others: unknown[]; parted?: string[]; missing?: { notBefore: string } }; copy?: boolean };
+export type Input = { kind: string; subject: Record<string, unknown> & { number?: string | null; locale?: string }; formats: string[]; paper: string; settings?: Record<string, unknown>; data?: string[]; original?: { others: unknown[]; parted?: string[]; missing?: { notBefore: string }; first?: true }; copy?: boolean };
 
 /** How the stand-in answers with an e-invoice's XML: which files a mail leaves out, and whether the XML is the original itself, or comes unasked. */
 export interface XmlAnswer {
@@ -79,6 +79,8 @@ export interface XmlAnswer {
 }
 
 export const HELD = { 'en-US': 'The customer has no address.', 'de-DE': 'Dem Kunden fehlt die Anschrift.' };
+/** What holds nothing back. */
+export const HINTS = [{ code: 'odd-letters', about: 'customer', text: { 'en-US': 'The name prints as “?”.' }, hint: true }];
 export const REASONS = [{ code: 'NO_ADDRESS', about: 'customer', text: HELD }];
 
 export const lostOf = (number: string) => ({ 'en-US': `The original of ${number} is not here.`, 'de-DE': `Das Original zu ${number} fehlt.` });
@@ -133,7 +135,7 @@ export function creditsManifest(): Record<string, unknown> {
 }
 
 export function drawingAddOn() {
-  const state = { deaf: false, credits: false, on: true, bySettings: false, held: false, needsAddress: false, needsTown: false, refusesOld: false, fails: false, wait: null as null | (() => Promise<void>), prints: null as null | ((input: Input) => string), asks: null as null | ((slots: unknown[]) => unknown[]), xml: null as null | XmlAnswer, inputs: [] as Input[], checks: [] as Input[] };
+  const state = { deaf: false, first: false, hints: false, credits: false, on: true, bySettings: false, held: false, needsAddress: false, needsTown: false, refusesOld: false, fails: false, wait: null as null | (() => Promise<void>), prints: null as null | ((input: Input) => string), asks: null as null | ((slots: unknown[]) => unknown[]), xml: null as null | XmlAnswer, inputs: [] as Input[], checks: [] as Input[] };
   const slots: Record<string, unknown[]> = {
     invoice: [
       { id: 'number', type: 'text', required: false },
@@ -203,9 +205,9 @@ export function drawingAddOn() {
   const module = {
     ...old,
     originals: () => [
-      { kind: 'invoice', when: 'issued', together: { slots: [[...(state.credits ? ['clientName'] : []), 'clientAddress', 'clientTown']] } },
+      { kind: 'invoice', when: 'issued', together: { slots: [[...(state.credits ? ['clientName'] : []), 'clientAddress', 'clientTown']] }, ...(state.first ? { askFirst: true, fill: ['clientName', 'clientTown', 'total', 'lines'] } : {}) },
       { kind: 'credit-note', when: 'void' },
-      ...(state.credits ? [{ kind: 'credit-note', when: 'credited' }] : []),
+      ...(state.credits ? [{ kind: 'credit-note', when: 'credited', ...(state.first ? { askFirst: true } : {}) }] : []),
     ],
     check: (input: Input) => {
       state.checks.push(input);
@@ -216,7 +218,9 @@ export function drawingAddOn() {
         const lost = from !== '' && missing.notBefore > from && (issuedAt === undefined || String(issuedAt) > from);
         return Promise.resolve(lost ? [{ code: 'original-missing', about: 'invoice', text: lostOf(String(input.subject.number)) }] : []);
       }
-      return Promise.resolve(state.held ? REASONS : []);
+      const lacks = input.kind === 'invoice' && ((state.needsAddress && !JSON.stringify(input.subject).includes('Road')) || (state.needsTown && !JSON.stringify(input.subject).includes('ville')));
+      if (state.fails) return Promise.reject(new Error('the font could not be read'));
+      return Promise.resolve([...(state.held || (state.first && lacks) ? REASONS : []), ...(state.hints ? HINTS : [])]);
     },
   };
   const runtimeOf = (one: unknown) => ({ providers: new Map([['document-render@1', [{ addOnKey: 'invoices', contract: 'document-render', version: 1, module: one }]]]), slots: new Map(), conflicts: [], problems: [] }) as unknown as AddOnRuntimeState;

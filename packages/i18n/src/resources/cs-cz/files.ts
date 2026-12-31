@@ -157,6 +157,7 @@ export default {
       "title": "{number} byl vystaven někomu jinému nebo na jinou adresu",
       "body": "Jeho záznam teď uvádí jinou osobu nebo jinou adresu, nebo jeho odkaz patří k jiné či žádné adrese, takže kdo o dokument požádal, žádný nedostal. Jde-li o tutéž osobu, otevřete dokument a pošlete jí ho sami. Pokud ne, přiřaďte záznam zpět osobě, které byl vystaven, nebo ho stornujte a vystavte nový.",
       "says": "Dokument {number} byl vystaven někomu jinému, než koho teď uvádí jeho záznam. Nejprve záznam přiřaďte zpět této osobě."
-    }
+    },
+    "notIssued": "Zatím nevystaveno a žádné číslo nebylo použito."
   }
 } as const;
