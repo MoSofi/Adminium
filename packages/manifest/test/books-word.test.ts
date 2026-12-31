@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { BOOKS_CARDS_FLOOR, BOOKS_EARLY_FLOOR, BOOKS_FLOOR, BOOKS_RATES_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
+import { BOOKS_CARDS_FLOOR, BOOKS_EARLY_FLOOR, BOOKS_FLOOR, BOOKS_OWN_RATE_FLOOR, BOOKS_RATES_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
 import { shapeBooksIssues } from '../src/books.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -295,6 +295,19 @@ describe('what a second look at the word brought', () => {
     expect(judged((first) => [{ ...first, back: { amount: 'gone' } }])).toContain('"ticket_refunds.gone" is not a column');
     expect(judged((first) => [first, { as: 'cards', amount: 'cards_sold', back: { amount: 'amount' } }], { at: 'made_at', only: ['sales'] })).toContain('"refunds.only" says that "cards" is never given back');
     expect(said((entry, doc) => (delete doc['payments'].payables[0].refunds, delete entry['refunds'], (entry['parts'][0].back = back)))).toContain('keeps no refunds as rows');
+  });
+
+  it('knows an order that says its own tax rate', () => {
+    const own = (change: (entry: Record<string, any>, doc: Record<string, any>) => void = () => undefined) =>
+      said((entry, doc) => {
+        doc['compatibility'].minAdminiumVersion = BOOKS_OWN_RATE_FLOOR;
+        entry['ownRate'] = true;
+        change(entry, doc);
+      });
+    expect(own()).toBe('accepted');
+    expect(own((_entry, doc) => (doc['compatibility'].minAdminiumVersion = BOOKS_RATES_FLOOR))).toContain(`"books.takings.ownRate" is read by Adminium ${BOOKS_OWN_RATE_FLOOR} and later`);
+    expect(own((entry) => (entry['ownRate'] = false))).not.toBe('accepted');
+    expect(own((entry) => ((entry['parts'] = [{ as: 'sales', amount: 'total', tax: 'inside' }]), delete entry['refunds'].tax, delete entry['refunds'].only))).toContain('has a part with "net", "tax" and "rate"');
   });
 
   it('knows value that was only brought over to a gift card', () => {

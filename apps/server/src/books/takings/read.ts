@@ -104,7 +104,7 @@ export interface LoadedFamily {
   /** The day it was once sold on, also where it was given up since. Null: never, or its rows do not say. */
   soldOnce: string | null;
   /** Its own rows say something that cannot be booked: another currency, a state the app does not name. */
-  trouble: 'currency' | 'order-state' | null;
+  trouble: 'currency' | 'order-state' | 'order-rate' | null;
 }
 
 /** A question to an app's table, whose columns nobody knows before. */
@@ -451,6 +451,12 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
 
       const parts = word.parts.map((part): OrderPart => {
         if (part.net !== undefined) {
+          if (word.ownRate === true && part.rate !== undefined && text(row[part.rate]) === '') {
+            const [net, tax] = [minorOf(row[part.net], scale), part.tax === undefined ? 0 : minorOf(row[part.tax], scale)];
+            // A tax and no rate: nobody but its shop can say what it was.
+            if (tax === 0) return { as: part.as, mode: 'inside', net, tax: 0, rate: 0, place: null };
+            if (is !== 'none') trouble ??= 'order-rate';
+          }
           const where = part.place === undefined ? '' : slug(row[part.place], 12);
           return { as: part.as, mode: 'split', net: minorOf(row[part.net], scale), tax: part.tax === undefined ? 0 : minorOf(row[part.tax], scale), rate: part.rate === undefined ? 0 : rateOf(row[part.rate]), place: where === '' ? null : where };
         }
@@ -631,13 +637,13 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     return [...out];
   }
 
-  /** The rates and places in use, and the ways of paying, since a day: what has to be matched. */
-  async function inUse(since: string): Promise<{ split: { as: string; rate: number; place: string | null }[]; ways: string[] }> {
+  /** The rates and places in use, and the ways of paying, since a day: what has to be matched. A rate of null: orders that say none, booked at the rate their line is matched with. */
+  async function inUse(since: string): Promise<{ split: { as: string; rate: number | null; place: string | null }[]; ways: string[] }> {
     const bound = (table: ResolvedTable, column: string): unknown => {
       const resolved = table.columns.get(column);
       return resolved === undefined || resolved.logicalType === 'date' ? since : bindWriteValue(resolved, new Date(startOf(since, clock)).toISOString(), dialect);
     };
-    const split = new Map<string, { as: string; rate: number; place: string | null }>();
+    const split = new Map<string, { as: string; rate: number | null; place: string | null }>();
     for (const part of word.parts) {
       if (part.net === undefined || part.rate === undefined || !orders.columns.has(part.rate)) continue;
       const columns = [part.rate, ...(part.place === undefined ? [] : [part.place])];
@@ -645,7 +651,8 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
       if (word.sold.at !== 'paid') query = query.where(ref(word.sold.at) as never, '>=', bound(orders, word.sold.at) as never);
       for (const row of (await query.limit(400).execute()) as Row[]) {
         const where = part.place === undefined ? '' : slug(row[part.place], 12);
-        const one = { as: part.as, rate: rateOf(row[part.rate]), place: where === '' ? null : where };
+        const none = word.ownRate === true && text(row[part.rate]) === '';
+        const one = { as: part.as, rate: none ? null : rateOf(row[part.rate]), place: none || where === '' ? null : where };
         split.set(JSON.stringify(one), one);
       }
     }

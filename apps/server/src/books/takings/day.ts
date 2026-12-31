@@ -110,6 +110,8 @@ export function unbookedOf(state: Pick<FamilyState, 'family' | 'rules' | 'booked
   const before = new Map<string, Figures>();
   for (const one of live) before.set(idOf(one), plus(before.get(idOf(one)) ?? {}, one.figures));
   const events = state.family === null ? [] : eventsOf(state.family, state.rules);
+  // A row that IS money given back takes its part of the sale on the day of the sale, whatever day its money was booked on.
+  const back = new Set((state.family?.payments ?? []).flatMap((one) => (one.minus ? [one.key] : [])));
   const seen = new Set(events.map(idOf));
   // What was booked for a row that says nothing now (an order opened again, a payment taken away) is taken back.
   // An order that is gone whole may have been cleaned up: that is a person's to say, and is only shown.
@@ -118,7 +120,7 @@ export function unbookedOf(state: Pick<FamilyState, 'family' | 'rules' | 'booked
     const had = before.get(idOf(event));
     // A figure on a payment that says money went back is a change of that payment.
     const money = idOf({ ...event, aspect: 'money' });
-    const changes = event.row === 'payment' && event.aspect === 'sale' && before.has(money);
+    const changes = event.row === 'payment' && event.aspect === 'sale' && !back.has(event.key) && before.has(money);
     const again = had !== undefined || changes || state.moved?.has(`${event.row} ${event.key}`) === true;
     const figures = minus(event.figures, had ?? {});
     const hands = state.booked.flatMap((one) => (one.hand !== undefined && (idOf(one) === idOf(event) || (changes && idOf(one) === money)) ? [one.hand] : []));

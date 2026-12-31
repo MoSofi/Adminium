@@ -902,6 +902,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'books.cards.way.brought',
   'books.takings.parts.again',
   'books.takings.parts.back',
+  'books.takings.ownRate',
   // `crud/column-rules.ts` judges it: a new row, and a value that changes.
   'column.validation.not',
   // `crud/ledger-reads.ts` runs them, however many and however deep, within the same rows a call.

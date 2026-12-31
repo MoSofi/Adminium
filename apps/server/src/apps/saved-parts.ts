@@ -458,9 +458,10 @@ function storedMapping(payable: SavedPayable, realId: (ref: string) => string | 
 
 /**
  * What of a mapping switches the payments off when an update changes it. Who may write a payment down by hand
- * (`recordBy`) is not among it: that moves no money anywhere else, and customers would find the pay page shut for it.
+ * (`recordBy`) and which mail is the receipt (`receipt`) are not among it: they move no money anywhere else, and
+ * customers would find the pay page shut for them.
  */
-const whereMoneyGoes = ({ recordBy: _recordBy, ...rest }: Pick<PayableMapping | ShapePayableMapping, 'recordBy'>): unknown => rest;
+const whereMoneyGoes = ({ recordBy: _recordBy, receipt: _receipt, ...rest }: Pick<PayableMapping | ShapePayableMapping, 'recordBy' | 'receipt'>): unknown => rest;
 
 async function installPayments(payments: SavedPayments | undefined, input: InstallSavedPartsInput, result: SavedPartsResult): Promise<void> {
   const { meta, connectionId } = input;

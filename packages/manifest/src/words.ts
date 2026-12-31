@@ -294,6 +294,8 @@ export const BOOKS_CARDS_FLOOR = '0.4.23';
 export const BOOKS_EARLY_FLOOR = '0.4.24';
 /** The first Adminium that books an order with more than one tax rate: a kind of part once for each (`books.takings[].parts`), and what a refund gave back of each (`parts[].back`). The release round sets the real version here, in this one edit. */
 export const BOOKS_RATES_FLOOR = '0.4.25';
+/** The first Adminium that books an order at the tax rate its own row says, without asking for one (`books.takings[].ownRate`). The release round sets the real version here, in this one edit. */
+export const BOOKS_OWN_RATE_FLOOR = '0.4.33';
 /** The first Adminium that refuses a range of numbers in the app's own words (`rules.validation.not`). The release round sets the real version here, in this one edit. */
 export const REFUSED_RANGE_FLOOR = '0.4.25';
 /** The first Adminium that takes up to ten reads an action of an add-on's ledger, and a chain of four. The release round sets the real version here, in this one edit. */
@@ -1237,6 +1239,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // More than one tax rate on an order, and what a refund gave back of each (BOOKS_RATES_FLOOR).
   'books.takings.parts.again',
   'books.takings.parts.back',
+  // An order that says its own tax rate (BOOKS_OWN_RATE_FLOOR).
+  'books.takings.ownRate',
   // A range of numbers a column refuses, in the app's own words (REFUSED_RANGE_FLOOR).
   'column.validation.not',
   // More than six reads an action of a ledger, and a chain of four (LEDGER_READS_FLOOR).
@@ -1859,6 +1863,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'books.cards.way.brought': BOOKS_EARLY_FLOOR,
   'books.takings.parts.again': BOOKS_RATES_FLOOR,
   'books.takings.parts.back': BOOKS_RATES_FLOOR,
+  'books.takings.ownRate': BOOKS_OWN_RATE_FLOOR,
   'column.validation.not': REFUSED_RANGE_FLOOR,
   'ledger.manyReads': LEDGER_READS_FLOOR,
   'ledger.deepReads': LEDGER_READS_FLOOR,
@@ -2704,6 +2709,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (entry['unentered'] !== undefined) out.push({ word: 'books.takings.unentered', path: `books.takings.${String(e)}.unentered` });
       if (isDoc(entry['refunds']) && entry['refunds']['done'] !== undefined) out.push({ word: 'books.takings.refunds.done', path: `books.takings.${String(e)}.refunds.done` });
       if (isDoc(entry['refunds']) && entry['refunds']['beforeSale'] !== undefined) out.push({ word: 'books.takings.refunds.beforeSale', path: `books.takings.${String(e)}.refunds.beforeSale` });
+      if (entry['ownRate'] !== undefined) out.push({ word: 'books.takings.ownRate', path: `books.takings.${String(e)}.ownRate` });
       const kinds = new Set<unknown>();
       list(entry['parts']).forEach((part, p) => {
         if (!isDoc(part)) return;

@@ -109,6 +109,12 @@ export const booksTakingsSchema = z
     none: states.optional(),
     total: refSchema,
     parts: z.array(partSchema).min(1).max(6),
+    /**
+     * Each order says its own tax rate, in the `rate` beside its `net` and `tax`, so the owner is not asked whether all
+     * have one. An empty rate with no tax beside it: the sum has its tax inside, at the rate its line is matched with.
+     * An empty rate beside a tax stops the day, with the order named. Not said where `rate` is the shop's one rate.
+     */
+    ownRate: z.literal(true).optional(),
     money: moneySchema.optional(),
     /** The order's own sum of its payments, and whether what was given back is still in it. */
     paid: z.object({ column: refSchema, refunds: z.enum(['left-in', 'taken-off']) }).strict().optional(),
@@ -320,6 +326,7 @@ function takingsIssues(m: BooksManifest, entry: BooksTakings, e: number, tables:
     if (missing.length > 0) issue(at('sold', 'when'), `"${column.ref}" may also be ${missing.map((value) => `"${value}"`).join(', ')}: say it in "sold", "kept" or "none"`);
   }
   partIssues(entry, at, check, issue);
+  if (entry.ownRate !== undefined && entry.parts.every((part) => part.rate === undefined)) issue(at('ownRate'), 'an order that says its own tax rate has a part with "net", "tax" and "rate"');
   if (entry.unentered !== undefined && entry.sold.at === BOOKS_AT_PAID) issue(at('unentered'), 'a sale dated by its payment is always paid, so there is nothing to ask');
   if (entry.paid !== undefined) check(entry.table, entry.paid.column, at('paid', 'column'), money, 'a sum of money');
   if (entry.rest !== undefined) {

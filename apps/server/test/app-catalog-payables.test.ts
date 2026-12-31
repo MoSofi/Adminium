@@ -230,10 +230,16 @@ for (const [dialect, available] of ENGINES) {
         expect(log).toHaveLength(loggedBefore + (tells === null ? 0 : 1));
         if (tells !== null) expect(log.some((one) => JSON.stringify(one).includes(version) && JSON.stringify(one).includes(tells['roles'] === undefined ? '"by":"anyone"' : 'counter-floor'))).toBe(true);
       }
+      // Which mail is the receipt moves no money either.
+      const receipt = by('1.0.6', undefined);
+      receipt['payments'].payables[0].receipt = 'engine';
+      await h.stageApp(receipt);
+      expect((await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} })).statusCode).toBe(200);
+      expect((await profile())[0]).toMatchObject({ id: made!.id, enabled: true, mapping: { receipt: 'engine' } });
       expect(await told()).not.toContain('Counter was switched off for payments');
 
       // Money now marks the order paid from a second state: off until someone looks.
-      await h.stageApp(by('1.0.6', { roles: ['counter-till'] }, ['paying', 'cancelled']));
+      await h.stageApp(by('1.0.7', { roles: ['counter-till'] }, ['paying', 'cancelled']));
       const updated = await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} });
       expect(updated.statusCode, updated.body).toBe(200);
       const [after] = await profile();
@@ -243,7 +249,7 @@ for (const [dialect, available] of ENGINES) {
 
       // A version whose payable no longer checks out: the table stays guarded, and its switch goes off.
       await payableProfilesRepo(h.meta).update(made!.id, { enabled: true });
-      await h.stageApp(counter('1.0.7', { card: 'card' }));
+      await h.stageApp(counter('1.0.8', { card: 'card' }));
       expect((await h.inject({ method: 'POST', url: '/apps/counter/update', payload: {} })).statusCode).toBe(200);
       expect((await profile())[0]).toMatchObject({ id: made!.id, enabled: false });
     });

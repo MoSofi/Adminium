@@ -53,7 +53,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
       const rates = new Set<number>();
       for (const entry of place?.takings ?? []) {
         // One with a place has a rate for each: that is no second rate in an order.
-        for (const { rate, place: where } of (await createRows(meta, place!, entry, clock).inUse(since < shiftDay(today, -FAR_DAYS) ? shiftDay(today, -FAR_DAYS) : since)).split) if (where === null) rates.add(Math.round(rate / 10));
+        for (const { rate, place: where } of (await createRows(meta, place!, entry, clock).inUse(since < shiftDay(today, -FAR_DAYS) ? shiftDay(today, -FAR_DAYS) : since)).split) if (where === null && rate !== null) rates.add(Math.round(rate / 10));
       }
       const sorted = [...rates].sort((a, b) => a - b).slice(0, 20);
       inUse.set(one.place, { at: now(), since, rates: sorted });
@@ -64,8 +64,8 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
     }
   }
 
-  /** Whether an order of this kind can have more than one tax rate, each with its own sums. */
-  const saysItsRates = ({ parts }: { parts: readonly { as: string }[] }): boolean => new Set(parts.map((part) => part.as)).size < parts.length;
+  /** Whether an order of this kind says its tax rate itself: each its own, or more than one, each with its own sums. */
+  const saysItsRates = ({ parts, ownRate }: { parts: readonly { as: string }[]; ownRate?: true | undefined }): boolean => ownRate === true || new Set(parts.map((part) => part.as)).size < parts.length;
 
   type Named = Awaited<ReturnType<typeof places.names>>[number];
   const sellsCards = (one: Named): boolean => one.said.books?.cards?.way != null;

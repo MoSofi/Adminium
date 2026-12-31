@@ -6529,6 +6529,7 @@ An app whose invoices are built on an add-on's shape says nothing for them: [the
 | `none` | States in which nothing is booked. **Every state stands in one of the three lists, and in one only.** |
 | `total` | What the order costs. Its parts add up to it. |
 | `parts` | 1 to 6 parts: `sales`, `delivery`, `packs`, `memberships` or `cards` (gift cards sold). Each once, or once for each tax rate, see below (needs 0.4.25). |
+| `ownRate` | `true`, where each order says its own tax rate in the `rate` beside its `net` and `tax`, see below (needs 0.4.33). |
 | `money` | Only where the payable does not say enough: `amount`, `tips` and `less` (money given back that a payment keeps as a figure) of the payment, `tipNow` of the order, `minus` for payment rows that are money given back, and `undone` for payments that went back by themselves. |
 | `paid` | The order's own sum of its payments, and whether money given back is still in it (`left-in`) or not (`taken-off`). It is checked against the payment rows. |
 | `rest` | Money taken with no payment row: its `amount`, the `way` it was paid, and `at`. |
@@ -6559,6 +6560,12 @@ each order has one rate.
 ],
 "refunds": { "at": "made_at", "way": "method", "only": ["sales"] }
 ```
+
+**Each order at its own rate** (needs 0.4.33). An app names the shop's one rate in `rate`, or the rate of the very order,
+and only the app knows which. With `"ownRate": true` it is the order's own: the owner is not asked whether all orders have
+one rate, and each rate in use is a line of its own. Where `rate` is empty and there is no tax beside it, the sum in `net`
+has its tax inside, at the rate the owner matches the part's line with (older orders, say). An empty rate beside a tax stops
+the day, with the order named.
 
 **Money given back before the sale.** An order is paid in part, some of it goes back, and only then it is picked up. Does
 the customer owe that money again? Then say `"beforeSale": "money"` in `refunds`: the order's `total` stands, and a refund

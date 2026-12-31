@@ -753,16 +753,25 @@ export function createDays(deps: DaysDeps) {
     for (const entry of place.takings) {
       const rows = createRows(meta, place, entry, clock);
       const used = await rows.inUse(since);
+      /** At the rate its line is matched with, and what is paid before such a sale at the same. */
+      const inside = (as: string): void => {
+        add(as, 'sales', true, null, as, true);
+        const rate = rates.get(lineName(place.appKey, as));
+        if (deposits && rate !== undefined) add(`open.${String(Math.round(rate / 10))}`, 'debts', true, Math.round(rate / 10), 'open', false);
+      };
       for (const { as, rate, place: where } of used.split) {
+        if (rate === null) {
+          inside(as);
+          continue;
+        }
         const bp = Math.round(rate / 10);
         add(`${as}.${String(bp)}${where === null ? '' : `.${where}`}`, 'sales', true, bp, as, true);
         if (deposits) add(`open.${String(bp)}`, 'debts', true, bp, 'open', false);
       }
       for (const part of entry.word.parts) {
         if (part.as === 'cards') money('cards');
-        else if (part.net === undefined) add(part.as, 'sales', part.tax === 'inside', null, part.as, true);
-        const rate = part.tax === 'inside' ? rates.get(lineName(place.appKey, part.as)) : undefined;
-        if (deposits && rate !== undefined) add(`open.${String(Math.round(rate / 10))}`, 'debts', true, Math.round(rate / 10), 'open', false);
+        else if (part.net === undefined && part.tax === 'inside') inside(part.as);
+        else if (part.net === undefined) add(part.as, 'sales', false, null, part.as, true);
       }
       for (const way of used.ways) money(way);
       if (entry.word.money?.tips !== undefined || entry.word.money?.tipNow !== undefined) add('tips', 'sales', false, null, 'tips', false);
