@@ -212,9 +212,11 @@ describe.skipIf(!liveReady)('enums, checks, generated columns (extras database)'
          created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
          updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
          score decimal(6,2),
+         place varchar(20),
          PRIMARY KEY (id),
          UNIQUE KEY tickets_code_key (code),
-         CONSTRAINT tickets_priority_check CHECK (priority IN ('low', 'medium', 'high'))
+         CONSTRAINT tickets_priority_check CHECK (priority IN ('low', 'medium', 'high')),
+         CONSTRAINT tickets_place_check CHECK (place IN ('Home', 'A café', 'Größe – “L” €', '大阪'))
        ) COMMENT = 'Support tickets';
        CREATE VIEW open_tickets AS SELECT id, title FROM tickets WHERE status = 'open';`,
       db,
@@ -252,6 +254,12 @@ describe.skipIf(!liveReady)('enums, checks, generated columns (extras database)'
     const def = model.enums.find((e) => e.id === `${db}.tickets.priority`);
     expect(def).toMatchObject({ values: ['low', 'medium', 'high'], source: 'check' });
     expect(model.tables.find((t) => t.name === 'tickets')?.comment).toBe('Support tickets');
+  });
+
+  it('reads a check with letters beyond English as the words the table takes', () => {
+    const def = model.enums.find((e) => e.id === `${db}.tickets.place`);
+    expect(def).toMatchObject({ values: ['Home', 'A café', 'Größe – “L” €', '大阪'], source: 'check' });
+    expect(model.tables.find((t) => t.name === 'tickets')?.checks.find((c) => c.name === 'tickets_place_check')?.expression).toBe("`place` in ('Home','A café','Größe – “L” €','大阪')");
   });
 
   it('maps set(...) to text with a warning, tinyint(1) to boolean', () => {

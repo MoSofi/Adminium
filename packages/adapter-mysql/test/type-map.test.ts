@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  checkClauseText,
   detectServerFlavor,
   interpretGrants,
   interpretProbe,
@@ -160,6 +161,22 @@ describe('classifyMysqlDefault', () => {
   it('no default / NULL default → null', () => {
     expect(classifyMysqlDefault(null, '')).toBeNull();
     expect(classifyMysqlDefault('NULL', '')).toBeNull();
+  });
+});
+
+describe('checkClauseText — a check of MySQL with letters beyond English', () => {
+  // As MySQL 8.4 answers it: each byte a letter of its own.
+  const asMysql = (clause: string): string => Buffer.from(clause, 'utf8').toString('latin1');
+
+  it('reads the words back, so the choices are those the table takes', () => {
+    const clause = "(`place` in (_utf8mb4\\'Home\\',_utf8mb4\\'A café\\',_utf8mb4\\'Größe – “L” €\\',_utf8mb4\\'大阪\\',_utf8mb4\\'Šíp\\',_utf8mb4\\'😀\\'))";
+    expect(asMysql(clause)).not.toBe(clause);
+    expect(checkClauseText(asMysql(clause))).toBe(clause);
+    expect(parseCheckEnum(checkClauseText(asMysql(clause)))).toEqual({ column: 'place', values: ['Home', 'A café', 'Größe – “L” €', '大阪', 'Šíp', '😀'] });
+  });
+
+  it('leaves a clause that has its words already, as MariaDB answers it', () => {
+    for (const clause of ["`place` in ('A café','Größe')", "`place` in ('大阪','é')", "`place` in ('Home','An office')"]) expect(checkClauseText(clause)).toBe(clause);
   });
 });
 

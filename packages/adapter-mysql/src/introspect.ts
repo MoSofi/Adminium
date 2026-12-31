@@ -292,6 +292,23 @@ function str(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
+/**
+ * MySQL's catalog answers a check's clause with each byte of its UTF-8 as a
+ * letter of its own (`café` as `cafÃ©`), whatever the connection's charset.
+ * Such a clause is read back into its words; one that is no UTF-8 when its
+ * letters are taken as bytes (MariaDB answers the words themselves) stays.
+ */
+export function checkClauseText(clause: string): string {
+  const bytes = Buffer.from(clause, 'latin1');
+  // A letter past one byte: these are the words.
+  if (bytes.toString('latin1') !== clause) return clause;
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return clause;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // CHECK (col IN (...)) → EnumDef synthesis — same approach as the postgres
 // adapter's parseCheckEnum, duplicated by design (adapters never import each
@@ -787,7 +804,7 @@ export async function introspectMysql(
   for (const row of ccRows) {
     const name = str(row['constraint_name']);
     const clause = str(row['check_clause']);
-    if (name !== null && clause !== null) clauseByConstraint.set(name, clause);
+    if (name !== null && clause !== null) clauseByConstraint.set(name, checkClauseText(clause));
   }
   for (const row of tcRows) {
     if (str(row['constraint_type']) !== 'CHECK') continue;
