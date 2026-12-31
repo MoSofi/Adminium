@@ -221,6 +221,22 @@ describe.each(LEGS)('an app that keeps its invoices in tables of its own, on %s'
     expect([await originals(early), await owed(early)]).toEqual([[], []]);
   });
 
+  it.skipIf(!reachable)('with the add-on switched off for the app it is owed nothing, so no mail waits for a document', async () => {
+    const off = async (at: number | null) => await h.meta.db.updateTable('adminium_manifest_attachments').set({ disabledAt: at }).where('attachedTo', '=', 'studio').execute();
+    await off(clock);
+    // Not asked either: what it lacks for a document nobody draws holds nothing back.
+    const id = await draft();
+    try {
+      await send(id);
+    } finally {
+      await off(null);
+    }
+    expect([await row(id), await owed(id), queued]).toMatchObject([{ status: 'sent' }, [], []]);
+    const next = await draft({ billed_town: 'Annville' });
+    await send(next);
+    expect(await owed(next)).toHaveLength(1);
+  });
+
   describe('asked about before it is saved', () => {
     const values = { client_id: 1, billed_to: 'Ann Ltd', total: '100', currency: 'EUR' };
     const relation = () => writer.view.model.relations.find((one) => one.from.tableId === writer.targetOf('invoice_lines').table.id && one.to.tableId === writer.targetOf('invoices').table.id)!.id;

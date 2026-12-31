@@ -128,8 +128,8 @@ export function createDuesWatch(deps: DuesDeps): (connectionId: string) => Commi
       return (await shares) ? { db: db.withPlugin(new CamelCasePlugin({ maintainNestedObjectKeys: true })) as unknown as MetaDb['db'] } : meta;
     };
 
-    /** The add-on a document is drawn by is the app's and switched on, and does not run: it starts, or failed to. */
-    const isAway = async (appKey: string, profile: DocumentProfile): Promise<boolean> => {
+    /** The add-on a document is drawn by is the app's and switched on. One that does not run then starts, or failed to. */
+    const isOn = async (appKey: string, profile: DocumentProfile): Promise<boolean> => {
       const app = await manifestsRepo(meta, NO_SECRETS).findInScope(appKey, connectionId);
       return app !== null && !(await appDocumentDetached(meta, app.document as AppManifest, undefined, profile.kind, profile.addOnKey, undefined, connectionId));
     };
@@ -153,7 +153,8 @@ export function createDuesWatch(deps: DuesDeps): (connectionId: string) => Commi
             return otherwise;
           }
         };
-        const makes = provider === null ? await isAway(appKey, profile) : says((of) => of.originals?.().some((one) => one.kind === profile.kind && one.when === state) === true, true);
+        // Switched off for the app, it draws nothing: nothing is owed, and no mail waits for it.
+        const makes = (await isOn(appKey, profile)) && (provider === null || says((of) => of.originals?.().some((one) => one.kind === profile.kind && one.when === state) === true, true));
         // An app that does not say what the document needs can have none made of it: nothing is owed, and nobody is told of it for ever.
         if (makes && !(provider !== null && says((of) => neverDrawn(of.describe(profile.kind).slots, profile as { mapping: object; options: object }), false))) out.set(profile.kind, profile);
       }
