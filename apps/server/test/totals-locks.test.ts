@@ -4,10 +4,12 @@
  * Neither may be refused, also in a new shop, whose tables are so small that
  * a database left to choose reads (and on MySQL locks) all of their rows.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { manyRowsManifest } from './many-rows.fixture.js';
 import { LEGS, said, wholeServer, type Dialect, type WholeServer } from './whole-server.helpers.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).PERCENT_BY_FLOOR }));
 
 const PAIRS = 6;
 

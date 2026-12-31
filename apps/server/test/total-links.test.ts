@@ -7,7 +7,7 @@
 import { DefaultQueryExecutor } from 'kysely';
 import type { DatabaseModel } from '@adminium/engine';
 import { snapshotsRepo } from '@adminium/meta';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { runIntrospection } from '../src/connections/introspect.js';
 import { linkIndex } from '../src/crud/column-rules.js';
@@ -15,6 +15,8 @@ import { TOTAL_LINKS_AGAIN_MS, TOTAL_LINKS_JOB, indexTotalLinks, totalLinksJob }
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { manyRowsManifest } from './many-rows.fixture.js';
 import { LEGS, said, wholeServer, type Dialect, type WholeServer } from './whole-server.helpers.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).PERCENT_BY_FLOOR }));
 
 /** The child tables of the fixture's totals, with the links they are added up over. */
 const LINKS = [
