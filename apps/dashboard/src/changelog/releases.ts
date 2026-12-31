@@ -67,6 +67,37 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.33',
+    date: '2027-01-01',
+    title: 'Credit notes with an original, and nothing issued that can’t be made',
+    summary:
+      'A credit note on a part of an invoice gets one original of its own, and an e-invoice’s XML is a file of its own. An invoice or credit note is not issued while its document can’t be made: you read what is missing first.',
+    notice: {
+      title: 'Look at this in your books',
+      items: [
+        'Since 0.4.22, an invoice marked “Reverse charge” or “Exempt” as a whole could be held back from the books. If you entered one by hand, leave it out in Accounting before you update. The others are looked at again within about an hour.',
+        'If you keep corrections switched off in Accounting and have entered by hand what a customer got back between a deposit and the sale, mark it there as seen to before you update. Otherwise it goes to the books by itself, a second time.',
+        'An invoice with a line that has a reason for no tax and still shows a tax rate may stand in your books with that line as a taxed sale without tax. The update does not change it: move the net amount of that line to the tax-free sales, and do the same in a credit note for that invoice.',
+        'If you use Invoices & Receipts, look whether your business name stands in its settings. Without it, and with a workspace that is still called “Adminium”, papers may have gone out with “Adminium” as the seller. Type your name there, and look at the papers you have sent.',
+        'An app you already have keeps its currency. If it differs from your database’s, look at it in the app’s settings.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'Credit notes on a part of an invoice: one original with its own number, for whom the invoice was issued to, and kept as long. The books take it from the sales of the right tax rate. Your invoice add-on and your app each need a version that can do it.' },
+      { tag: 'New', text: 'E-invoices: the XML is a file of its own. You can download it on the record, your customer can too, and it goes with the email. Originals made before this update have none.' },
+      { tag: 'Improved', text: 'Issuing an invoice or a credit note is refused while its document can’t be made, with a list of what is missing. For one that was issued before and is held back, the empty fields it waits for can be filled in on the record.' },
+      { tag: 'Improved', text: 'A total can work out the tax once for each rate, so three lines of 33.33 at 19 % come to a tax of 19.00 and not 18.99. An app gets this with its own next version.' },
+      { tag: 'Improved', text: 'A new app that takes payments starts with your database’s currency instead of its own.' },
+      { tag: 'Improved', text: 'The add-ons page shows each add-on’s logo.' },
+      { tag: 'Fixed', text: 'An app’s invoice or receipt never names “Adminium” as the seller any more. Without a name in the add-on’s settings it carries the name and address from the app’s own settings or your Legal texts.' },
+      { tag: 'Fixed', text: 'After an add-on’s update, the columns it newly works out were empty on older rows, “To order” in Inventory for example. They are filled right after an update now, and what earlier updates left empty is put right once, by itself.' },
+      { tag: 'Fixed', text: 'Books: money given back between a deposit and the sale takes its part of the sale on the day of the sale, also with corrections switched off.' },
+      { tag: 'Fixed', text: 'A save that is refused on a record’s page says why in its window.' },
+      { tag: 'Fixed', text: 'A record with many related tables no longer makes the page wider than the screen.' },
+      { tag: 'Fixed', text: 'Stock: somebody who may read it is told the exact figure and the batch again, also where Inventory keeps shelves they may not see.' },
+    ],
+  },
+  {
     version: '0.4.32',
     date: '2026-12-31',
     title: 'Updates that say what they close, books that say the sums',
