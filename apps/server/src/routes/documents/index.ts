@@ -877,7 +877,7 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
         values: body.values,
         children: body.children,
         look: {
-          standIn: number === undefined ? {} : { [number]: randomBytes(6).toString('hex').slice(0, table.columns.get(number)?.maxLength ?? 12) },
+          standIn: number === undefined ? {} : { [number]: randomBytes(6).toString('hex').slice(0, table.table?.columns.find((column) => column.name === number)?.maxLength ?? 12) },
           at: async (db, root) => {
             if (found === null) return;
             const forRows = (profile.options as { where?: { column: string; in: unknown[] } }).where;
