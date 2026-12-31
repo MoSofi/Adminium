@@ -35,7 +35,8 @@ import {
 } from '@adminium/ui';
 
 import { t } from '../../i18n/t.js';
-import { CatalogTile, catalogDate } from '../marketplace-card.js';
+import { catalogDate } from '../marketplace-card.js';
+import { AddOnTile } from './AddOnTile.js';
 import type { CatalogBrowse, CatalogEntry } from './addOnsApi.js';
 
 /**
@@ -96,9 +97,8 @@ function ConnectLine({ kind }: { kind: CatalogEntry['connectKind'] }) {
  * One add-on card.
  *
  * The comp draws a brand monogram on a per-add-on hex (`mark`, `c`). Departure
- * 1: 02-design-system forbids raw hex, so the monogram the catalogue carries
- * sits on the token `IconTile` the rest of Studio uses (`CatalogTile`); a row
- * only the disk knows keeps the generic glyph. Everything else on it is the
+ * 1: the tile is the add-on's own logo (`AddOnTile`), or the catalogue's letters
+ * on the token `IconTile` while it has none. Everything else on it is the
  * comp's: name, category, one line of what it does, and a full-width action —
  * which, for an add-on the site lists as coming soon, is the words "Not
  * available yet".
@@ -133,7 +133,7 @@ function AddOnCard({
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border p-4">
       <div className="flex items-start gap-3">
-        <CatalogTile monogram={entry.monogram} fallback={<Blocks />} />
+        <AddOnTile addOnKey={entry.key} monogram={entry.monogram} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <strong className="text-section text-fg">{entry.name}</strong>

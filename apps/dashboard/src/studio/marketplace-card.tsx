@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * What an add-on card and an app card share about a catalogue row: its tile,
+ * What an add-on card and an app card share about a catalogue row: its tile
+ * (an add-on's is its logo when it has one, `add-ons/AddOnTile.tsx`),
  * and when it last changed.
  *
  * THE TILE draws the catalogue's own icon when the row has one — an app's
@@ -19,14 +20,16 @@ export function CatalogTile({
   iconPaths,
   monogram,
   fallback,
+  size,
 }: {
   iconPaths?: string[] | null | undefined;
   monogram?: string | null | undefined;
   fallback: ReactNode;
+  size?: 'md' | 'lg';
 }) {
   if (iconPaths !== undefined && iconPaths !== null && iconPaths.length > 0) {
     return (
-      <IconTile>
+      <IconTile size={size}>
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -46,14 +49,14 @@ export function CatalogTile({
   }
   if (monogram !== undefined && monogram !== null && monogram !== '') {
     return (
-      <IconTile>
+      <IconTile size={size}>
         <span className="text-caption font-bold" aria-hidden>
           {monogram}
         </span>
       </IconTile>
     );
   }
-  return <IconTile>{fallback}</IconTile>;
+  return <IconTile size={size}>{fallback}</IconTile>;
 }
 
 /** "20 Sept 2026", in the reader's language, or null when the row has no date. */

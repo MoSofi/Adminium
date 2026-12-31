@@ -821,21 +821,23 @@ describe('AddOnsPage', () => {
    * tagline or a category the API layer dropped.
    */
   describe('the catalogue’s card', () => {
-    it('shows its monogram, publisher and date, and a coming-soon add-on it cannot download', async () => {
+    it('shows its logo or its monogram, publisher and date, and a coming-soon add-on it cannot download', async () => {
       await renderPage({
         onlineEnabled: true,
         entries: [
           makeEntry({ source: 'catalog', state: 'available', author: 'Adminium', monogram: 'Hc', lastUpdatedAt: '2026-09-20T00:00:00.000Z' }),
-          makeEntry({ key: 'add-on-payroll', name: 'Payroll', version: '', source: 'catalog', state: 'available', availability: 'coming-soon' }),
+          makeEntry({ key: 'add-on-payroll', name: 'Payroll', version: '', source: 'catalog', state: 'available', availability: 'coming-soon', monogram: 'Pr' }),
         ],
       });
       const holidays = (await screen.findByText('Holiday Calendars')).closest('li') as HTMLElement;
-      expect(within(holidays).getByText('Hc')).toBeTruthy();
+      expect(holidays.querySelector('img')?.getAttribute('src')).toContain('holiday-calendars');
+      expect(within(holidays).queryByText('Hc')).toBeNull();
       expect(within(holidays).getByText('by Adminium')).toBeTruthy();
       expect(within(holidays).getByText(/^Updated .*2026/)).toBeTruthy();
       expect(within(holidays).getByRole('button', { name: 'Install' })).toBeTruthy();
 
       const payroll = screen.getByText('Payroll').closest('li') as HTMLElement;
+      expect(within(payroll).getByText('Pr')).toBeTruthy();
       expect(within(payroll).getByText('Coming soon')).toBeTruthy();
       expect(within(payroll).getByText('Not available yet')).toBeTruthy();
       expect(within(payroll).queryByRole('button', { name: 'Download' })).toBeNull();

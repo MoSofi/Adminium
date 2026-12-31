@@ -75,6 +75,7 @@ import { PublicWiderCard, publicWiderHold } from '../apps/PublicWiderCard.js';
 import { TablesClosedCard } from '../apps/TablesClosedCard.js';
 import { AddOnNeededDialog, type AddOnNeeded } from './AddOnNeededDialog.js';
 import { AddOnBrowser } from './AddOnBrowser.js';
+import { AddOnTile } from './AddOnTile.js';
 import { MakesSummary, PlanSummary, PublicAccessChoice } from './PlanSummary.js';
 import { UninstallSummary, uninstallAllowed } from './UninstallSummary.js';
 import { PageSurface } from '../../shell/PageSurface.js';
@@ -1275,7 +1276,8 @@ export function AddOnsPage() {
             <ul className="flex flex-col gap-4">
               {installed.map((addOn) => (
                 <li key={addOn.installId ?? addOn.key} id={`add-on-${addOn.key}${addOn.slug === undefined || addOn.slug === '' ? '' : `~${addOn.slug}`}`} className="flex flex-col gap-2">
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <AddOnTile addOnKey={addOn.key} />
                     <strong>{addOn.name}</strong>
                     <Badge tone="neutral">{addOn.version}</Badge>
                     {addOn.providedByHost === true && (
