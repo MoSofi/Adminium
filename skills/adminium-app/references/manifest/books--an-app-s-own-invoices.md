@@ -25,8 +25,9 @@ refused while its document can't be made, credit notes with an original of their
 
 - `document` and `credits` are the words of [a shape](https://docs.adminium.dev/reference/manifest/#books-in-a-shape), and each `part` is a table of the app: it has one
   link to `table`. There is no `payments`: `payments.payables` says which payment is of which invoice.
-- Give `table` its [`states`](https://docs.adminium.dev/reference/manifest/#states): only then is the add-on asked before a row is issued. Without them an invoice is
-  issued all the same, and its original is held back until what is missing is there.
+- Give `table` and the `part` of `credits` their [`states`](https://docs.adminium.dev/reference/manifest/#states): only then is the add-on asked before a row is
+  issued. Without them an invoice or a credit note is issued all the same, and its original is held back until what is
+  missing is there.
 - None of the tables may be built on a shape: the shape says it already, and there is only one answer to what an invoice is.
 - The app draws them with its own [`documents`](https://docs.adminium.dev/reference/manifest/#documents), and one of those on `table` says in `issuedTo` whom a row
   is for.
