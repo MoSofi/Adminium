@@ -4938,7 +4938,7 @@ export default {
       "heading": "Ce que contient un rapport",
       "kind": "Le type d’erreur, par exemple « TypeError », et le nombre de fois où elle s’est produite",
       "place": "L’endroit du code d’Adminium où elle s’est produite",
-      "route": "L’écran ou la partie du serveur concernés, sans l’adresse",
+      "route": "Sur quel écran ou dans quelle partie de notre serveur, sans les noms ni les numéros de son adresse",
       "version": "La version d’Adminium, et celle de l’app si elle figure dans le catalogue public",
       "browser": "Le navigateur, par exemple « Safari 26 »",
       "speed": "Le nombre de requêtes auxquelles le serveur a répondu en une heure, et le temps qu’il lui a fallu"

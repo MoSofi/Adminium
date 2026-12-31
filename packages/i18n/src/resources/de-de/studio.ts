@@ -4938,7 +4938,7 @@ export default {
       "heading": "Was in einem Bericht steht",
       "kind": "Die Art des Fehlers, zum Beispiel „TypeError“, und wie oft er auftrat",
       "place": "Wo im Code von Adminium er auftrat",
-      "route": "Welcher Bildschirm oder Teil des Servers, ohne die Adresse",
+      "route": "Auf welchem Bildschirm oder in welchem Teil unseres Servers, ohne Namen oder Nummern aus der Adresse",
       "version": "Die Version von Adminium, und die der App, wenn sie im öffentlichen Katalog steht",
       "browser": "Welcher Browser, zum Beispiel „Safari 26“",
       "speed": "Wie viele Anfragen der Server in einer Stunde beantwortet hat und wie lange das dauerte"

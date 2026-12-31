@@ -123,7 +123,7 @@ export function ErrorReportsPage(): ReactNode {
           items={[
             t('studio:errorReports.has.kind', 'The kind of error, for example “TypeError”, and how often it happened'),
             t('studio:errorReports.has.place', 'Where in Adminium’s own code it happened'),
-            t('studio:errorReports.has.route', 'Which screen or part of the server, without the address'),
+            t('studio:errorReports.has.route', 'On which screen or in which part of our server, without names or numbers from its address'),
             t('studio:errorReports.has.version', 'The Adminium version, and the app’s if it is in the public catalogue'),
             t('studio:errorReports.has.browser', 'Which browser, for example “Safari 26”'),
             t('studio:errorReports.has.speed', 'How many requests the server answered in an hour, and how long it took'),

@@ -4938,7 +4938,7 @@ export default {
       "heading": "Hvad der er i en rapport",
       "kind": "Fejlens type, for eksempel “TypeError”, og hvor ofte den skete",
       "place": "Hvor i Adminiums egen kode den skete",
-      "route": "Hvilken skærm eller del af serveren, uden adressen",
+      "route": "På hvilken skærm eller i hvilken del af vores server, uden navne eller numre fra adressen",
       "version": "Adminiums version, og appens, hvis den er i det offentlige katalog",
       "browser": "Hvilken browser, for eksempel “Safari 26”",
       "speed": "Hvor mange forespørgsler serveren besvarede på en time, og hvor lang tid det tog"

@@ -4928,7 +4928,7 @@
       "heading": "What is in a report",
       "kind": "The kind of error, for example “TypeError”, and how often it happened",
       "place": "Where in Adminium’s own code it happened",
-      "route": "Which screen or part of the server, without the address",
+      "route": "On which screen or in which part of our server, without names or numbers from its address",
       "version": "The Adminium version, and the app’s if it is in the public catalogue",
       "browser": "Which browser, for example “Safari 26”",
       "speed": "How many requests the server answered in an hour, and how long it took"
