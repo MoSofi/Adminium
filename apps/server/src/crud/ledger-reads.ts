@@ -348,6 +348,27 @@ export async function runReads(db: Db, context: ReadContext): Promise<Record<str
 }
 
 /**
+ * The tables a stock word's question can have looked at, of those its action
+ * locks: the figure behind the word is a column of these and of no other. A
+ * question gives the row asked about and a quantity of one, leaves every
+ * other input empty and has no receipt, so a read that goes by one of those
+ * (the shelf a line names, what an earlier round wrote) brings nothing.
+ */
+export function tablesAsked(action: Pick<ManifestAction, 'inputs' | 'reads' | 'locks'>, input: string): Set<string> {
+  const brings = new Set<string>();
+  const given = (from: string): boolean => {
+    const [head, name] = from.split('.') as [string, string];
+    if (head === 'input') return name === input || ['number', 'decimal'].includes(action.inputs[name] ?? '');
+    if (head === 'receipt') return false;
+    return action.reads.some((read) => read.as === head) ? brings.has(head) : true;
+  };
+  for (const read of action.reads) if (read.by.every((by) => (Array.isArray(by.from) ? by.from : [by.from]).some(given))) brings.add(read.as);
+  const asked = action.locks.filter((lock) => brings.has(lock.read));
+  // One that looks at none of them says nothing of where its figure is from: then it takes them all, as ever.
+  return new Set((asked.length > 0 ? asked : action.locks).map((lock) => lock.table));
+}
+
+/**
  * The names a save takes before it writes: one for every row a lock of the
  * action stands for — the add-on's item, its card — so two saves that touch
  * the same one wait for each other, and two that do not never do. Sorted, so

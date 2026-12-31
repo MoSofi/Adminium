@@ -24,12 +24,26 @@ import { servePublic, type Served } from './public-lane.helpers.js';
 
 type Doc = Record<string, unknown>;
 
-/** The kit, with a second word whose figure is a column of two tables: the accounts and the holds. */
+/**
+ * The kit, with a second word whose figure is a column of two tables, the accounts and the holds, and a third
+ * whose action locks a hold only where a line names one, or where an earlier round of it wrote one.
+ */
 function manifest(): Doc {
   const kit = ledgerKitManifest() as Doc & { addOn: Doc & { ledgers: (Doc & { actions: Record<string, Doc & { locks: Doc[] }> })[]; words: Doc[] } };
   const [units] = kit.addOn.ledgers;
-  units!.actions['weigh'] = { ...structuredClone(units!.actions['use']!), locks: [...units!.actions['use']!.locks, { read: 'mine', column: 'id', table: 'holds' }] };
-  kit.addOn.words = [...kit.addOn.words, { id: 'units-weighed', ledger: 'units', action: 'weigh', input: 'account', showLeftBelow: { setting: 'show_left_below' } }];
+  const use = structuredClone(units!.actions['use']!) as Doc & { inputs: Doc; reads: Doc[]; locks: Doc[] };
+  units!.actions['weigh'] = {
+    ...use,
+    reads: [...use.reads, { as: 'promised', table: 'holds', by: [{ column: 'account_id', from: 'input.account' }] }],
+    locks: [...use.locks, { read: 'promised', column: 'id', table: 'holds' }],
+  };
+  units!.actions['shelve'] = {
+    ...use,
+    inputs: { ...use.inputs, hold: 'link?' },
+    reads: [...use.reads, { as: 'wrote', table: 'entries', by: [{ column: 'receipt_id', from: 'receipt.id' }] }, { as: 'kept', table: 'holds', by: [{ column: 'id', from: ['input.hold', 'wrote.id'] }] }],
+    locks: [...use.locks, { read: 'kept', column: 'id', table: 'holds' }],
+  };
+  kit.addOn.words = [...kit.addOn.words, { id: 'units-weighed', ledger: 'units', action: 'weigh', input: 'account', showLeftBelow: { setting: 'show_left_below' } }, { id: 'units-shelved', ledger: 'units', action: 'shelve', input: 'account', showLeftBelow: { setting: 'show_left_below' } }];
   return kit;
 }
 
@@ -106,6 +120,8 @@ describe.each(LEGS)('stock words for staff — %s', (dialect, available) => {
       // The same for a role that reads every stock table of the word.
       expect(await lines('floor', '3,5')).toEqual(told);
       expect(await lines('stock', '3,5', 'units-weighed')).toEqual(told);
+      // A question names no hold and has no round before it, so none is read: the floor is told the figure without them.
+      expect(await lines('floor', '3,5', 'units-shelved')).toEqual(told);
     } finally {
       await note(null);
     }

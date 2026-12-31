@@ -30,7 +30,7 @@ import { parentAnswer } from '../../crud/capacity/availability.js';
 import { rulesFor, type ParentRule } from '../../crud/capacity/rules.js';
 import { tableRulesFor } from '../../crud/column-rules.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
-import { ledgerSettings } from '../../crud/ledger-reads.js';
+import { ledgerSettings, tablesAsked } from '../../crud/ledger-reads.js';
 import { planWords, publicLeft, WORDS_IDS_MAX, WordsUnavailable, type WordsLine } from '../../crud/ledger-write.js';
 import { venueClock } from '../../crud/venue-time.js';
 import type { WriteTarget } from '../../crud/write-context.js';
@@ -181,8 +181,8 @@ export function wordsRoutes(deps: WordsRoutesDeps): FastifyPluginAsyncZod {
         // some of the rows is told what a customer is.
         const reads = wholeTableReader(meta, request);
         let full = action !== undefined && ledger !== null;
-        for (const lock of action?.locks ?? []) {
-          const stock = ledger?.table(lock.table) ?? null;
+        for (const name of action === undefined ? [] : tablesAsked(action, words.input)) {
+          const stock = ledger?.table(name) ?? null;
           if (stock === null || !(await reads(connectionId, stock.id))) full = false;
         }
         const settings = ledger === null || words.showLeftBelow === undefined ? {} : await ledgerSettings(ledger, db);
