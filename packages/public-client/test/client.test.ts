@@ -427,6 +427,7 @@ describe('documents', () => {
     const url = client.documents.contentUrl('doc_1');
     expect(url).toBe('https://api.test/api/v1/public/documents/doc_1/content');
     expect(url).not.toContain('adm_pub_');
+    expect(client.documents.contentUrl('doc_1', 'xml')).toBe(`${url}?format=xml`);
   });
 
   it('carries a refusal through as a code, like every other verb', async () => {

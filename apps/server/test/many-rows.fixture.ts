@@ -3,12 +3,15 @@
  * A club's fee rounds, made to hold every kind of figure a save of many rows
  * settles: totals over totals three rows high (a line into its bill, the bill
  * into its round, the round into its year), counts, a quantity times a price,
- * a total that leaves rows out by a value and by a mark, the newest row's
+ * a total that leaves rows out by a value and by a mark, a tax added up by its
+ * rates, the newest row's
  * value, a total between two dates, balances with a cap and without, formulas
  * over all of them, places by the row's own currency; copies that follow, a
  * running number, a moment stamped, a mail for each new bill and each one
  * announced, and a rule that writes a row of its own.
  */
+import { PERCENT_BY_FLOOR } from '@adminium/manifest';
+
 const id = { ref: 'id', type: 'int', role: 'pk' };
 const text = (ref: string, maxLength = 120, more: Record<string, unknown> = {}) => ({ ref, type: 'text', maxLength, nullable: true, ...more });
 const fk = (ref: string, references: string, more: Record<string, unknown> = {}) => ({ ref, type: 'fk', references, nullable: true, ...more });
@@ -51,8 +54,9 @@ export function manyRowsTables(): Record<string, unknown>[] {
         { ref: 'announced_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: 'now', on: { column: 'state', values: ['announced'] } } } },
         money('total', total('dues', 'bill_id', 'amount', { unlessSet: 'left_out' })),
         whole('lines', count('dues', 'bill_id')),
+        money('tax', total('dues', 'bill_id', 'amount', { unlessSet: 'left_out', percentBy: 'rate' })),
         money('fee'),
-        money('owed', { formula: { add: [{ coalesce: ['total', 0] }, { coalesce: ['fee', 0] }] } }),
+        money('owed', { formula: { add: [{ coalesce: ['total', 0] }, { coalesce: ['tax', 0] }, { coalesce: ['fee', 0] }] } }),
         money('debited', total('payments', 'bill_id', 'amount', { where: { column: 'way', eq: 'debit' } })),
         money('paid', total('payments', 'bill_id', 'amount', { where: { column: 'way', eq: 'cash' }, balance: { column: 'balance', of: 'owed', minus: ['debited'] } })),
         money('balance'),
@@ -72,6 +76,7 @@ export function manyRowsTables(): Record<string, unknown>[] {
         { ref: 'qty', type: 'decimal', scale: 3, default: 1 },
         { ref: 'price', type: 'decimal', scale: 4, default: 0, rules: { validation: { min: -5000 } } },
         money('amount', { formula: { round: { mul: ['qty', 'price'] } } }),
+        { ref: 'rate', type: 'decimal', scale: 3, nullable: true },
         { ref: 'on_day', type: 'date', nullable: true },
         text('left_out', 40),
       ],
@@ -105,7 +110,7 @@ export function manyRowsManifest(): Record<string, unknown> {
     license: 'MIT',
     description: { key: 'd', fallback: 'Fee rounds.' },
     categories: ['crm'],
-    compatibility: { minAdminiumVersion: '0.4.15' },
+    compatibility: { minAdminiumVersion: PERCENT_BY_FLOOR },
     requiredSchema: { prefixed: true, tables: manyRowsTables() },
     pages: [{ ref: 'rounds-bills', template: 'page-crud', title: { key: 't', fallback: 'Bills' }, nav: { group: 'library', icon: 'list', order: 1 }, bindings: { rows: 'bills' } }],
     frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html' }],

@@ -132,7 +132,7 @@ for (const [dialect, reachable] of LEGS) {
     }, 180_000);
 
     beforeEach(() => {
-      Object.assign(addOn.state, { on: true, held: false, needsAddress: false, fails: false, wait: null, prints: null, inputs: [], checks: [] });
+      Object.assign(addOn.state, { on: true, held: false, needsAddress: false, fails: false, wait: null, prints: null, xml: null, inputs: [], checks: [] });
       runtime = addOn.now;
     });
 
@@ -448,6 +448,97 @@ for (const [dialect, reachable] of LEGS) {
       // What is drawn after that says that it is a copy, on the same number.
       const later = await drawn(id);
       expect([later.copy, later.original, later.number]).toEqual([true, null, made.number]);
+    });
+
+    it('keeps an e-invoice’s XML beside the original, asked for with it and with nothing else', async () => {
+      addOn.state.xml = {};
+      const id = await issue();
+      const made = await drawn(id);
+      expect(addOn.state.inputs.at(-1)).toMatchObject({ formats: ['pdf', 'html'], data: ['xml'] });
+      expect([made.fileId, made.htmlFileId, made.xmlFileId].every((one) => typeof one === 'string')).toBe(true);
+      expect(await bytesOf(made.xmlFileId)).toMatch(/^<Invoice>\d+<\/Invoice>$/);
+      expect(await filesRepo(h.meta).findById(made.xmlFileId!)).toMatchObject({ mime: 'application/xml', filename: 'invoice.xml' });
+      expect((await drawn(id)).xmlFileId).toBe(made.xmlFileId);
+
+      const reply = (await staff.inject({ method: 'GET', url: `/api/v1/documents/${made.id}` })).json() as { hasContent: boolean; hasXml: boolean };
+      expect([reply.hasContent, reply.hasXml]).toEqual([true, true]);
+      const file = await staff.inject({ method: 'GET', url: `/api/v1/documents/${made.id}/content?format=xml` });
+      expect([file.statusCode, file.headers['content-type'], file.headers['x-content-type-options']]).toEqual([200, 'application/xml', 'nosniff']);
+      expect(file.headers['content-disposition']).toMatch(/^attachment; filename="invoice\.xml"/);
+      expect(file.body).toBe(await bytesOf(made.xmlFileId));
+      expect((await staff.inject({ method: 'GET', url: `/api/v1/documents/${made.id}/content` })).headers['content-type']).toBe('application/pdf');
+
+      // A copy has none, also of an add-on that hands one over unasked; nor has a draft.
+      addOn.state.xml = { unasked: true };
+      const copy = await drawn(id, { copy: true });
+      expect(addOn.state.inputs.at(-1)!.data).toBeUndefined();
+      expect(copy.xmlFileId).toBeNull();
+      expect((await drawn(await issue('draft'))).xmlFileId).toBeNull();
+      expect((await staff.inject({ method: 'GET', url: `/api/v1/documents/${copy.id}/content?format=xml` })).statusCode).toBe(404);
+    });
+
+    it('hands the XML to the signed-in customer it is of, as a download, and to nobody else', async () => {
+      addOn.state.xml = {};
+      const id = await issue();
+      const session = await served.claim('cara@x.test', '203.0.113.41');
+      const made = (await served.call('POST', '/documents/render', { session, payload: { kind: 'invoice', ref: 'studio_invoices_claimed', id } })).json() as { data: { id: string; hasXml: boolean } };
+      expect(made.data.hasXml).toBe(true);
+      const file = await served.call('GET', `/documents/${made.data.id}/content?format=xml`, { session });
+      expect([file.statusCode, file.headers['content-type'], file.headers['content-disposition'], file.headers['x-content-type-options']]).toEqual([200, 'application/xml', 'attachment; filename="invoice.xml"', 'nosniff']);
+      expect(file.body).toMatch(/^<Invoice>/);
+      expect((await served.call('GET', `/documents/${made.data.id}/content?format=xml`)).statusCode).toBeGreaterThanOrEqual(401);
+      addOn.state.xml = null;
+      const plain = (await served.call('POST', '/documents/render', { session, payload: { kind: 'invoice', ref: 'studio_invoices_claimed', id: await issue() } })).json() as { data: { id: string; hasXml: boolean } };
+      expect(plain.data.hasXml).toBe(false);
+      expect((await served.call('GET', `/documents/${plain.data.id}/content?format=xml`, { session })).statusCode).toBe(404);
+    });
+
+    it('takes the XML itself as the original, and an answer without one', async () => {
+      addOn.state.xml = { isOriginal: true };
+      const made = await drawn(await issue());
+      expect(made.original).toMatchObject({ format: 'xrechnung' });
+      expect(made.xmlFileId).not.toBeNull();
+      addOn.state.xml = { none: true };
+      const without = await drawn(await issue());
+      expect([without.original === null, without.xmlFileId]).toEqual([false, null]);
+    });
+
+    it('mails both files, the XML alone or the PDF alone, as the add-on says for the customer', async () => {
+      await h.sql(`insert into ${t('clients')} (id, email, name, company, language) values (5, 'emil@north-studio.dev', 'Emil', 'Emil Makes', 'de-DE')`);
+      const mailed = async (xml: NonNullable<typeof addOn.state.xml>): Promise<{ made: DocumentRow; files: string[] }> => {
+        addOn.state.xml = xml;
+        const id = await issue('sent', 5);
+        await h.sql(`insert into ${t('messages')} (kind, status, client_id, invoice_id) values ('invoice-sent', 'queued', 5, ${String(id)})`);
+        await sender.sendApp('studio', Date.parse('2026-10-02T12:00:00Z'));
+        const made = await drawn(id);
+        const jobs = (await h.meta.db.selectFrom('adminium_jobs').select('payload').where('kind', '=', 'email.send').execute()).map((job) => JSON.stringify(job.payload));
+        const of = [made.fileId!, made.htmlFileId!, made.xmlFileId!];
+        const job = jobs.find((payload) => of.some((file) => payload.includes(file)))!;
+        return { made, files: of.filter((file) => job.includes(file)) };
+      };
+      const both = await mailed({});
+      expect(both.files).toEqual([both.made.fileId, both.made.xmlFileId]);
+      const alone = await mailed({ leftOut: ['pdf'], isOriginal: true });
+      expect(alone.files).toEqual([alone.made.xmlFileId]);
+      const pdf = await mailed({ leftOut: ['xml'] });
+      expect(pdf.files).toEqual([pdf.made.fileId]);
+      // Everything left out: never a mail with nothing in it.
+      const none = await mailed({ leftOut: ['pdf', 'xml'] });
+      expect(none.files).toEqual([none.made.fileId]);
+    });
+
+    it('holds the XML for the law’s years with the original, and lets it go with it', async () => {
+      addOn.state.xml = {};
+      const made = await drawn(await issue());
+      const files = filesRepo(h.meta);
+      const kept = originalKeptUntil(made.renderedAt!);
+      expect(await files.markDeleted(made.xmlFileId!, kept - 1)).toBe(false);
+      expect(await purgeRowFiles(h.meta, h.storage, [made.xmlFileId!], kept - 1)).toEqual({ purged: 0, failed: 0 });
+      await sweepDocuments({ meta: h.meta, storage: h.storage }, kept - 1, 30, NO_HELD_KEYS);
+      expect((await documentsRepo(h.meta).findById(made.id))!.xmlFileId).toBe(made.xmlFileId);
+      await sweepDocuments({ meta: h.meta, storage: h.storage }, kept, 30, NO_HELD_KEYS);
+      expect((await documentsRepo(h.meta).findById(made.id))!.xmlFileId).toBeNull();
+      expect((await files.findById(made.xmlFileId!))?.deletedAt ?? 'gone').not.toBeNull();
     });
 
     it('is no row’s of a table made again', async () => {

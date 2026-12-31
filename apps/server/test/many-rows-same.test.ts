@@ -14,12 +14,14 @@ import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 
 import { DefaultQueryExecutor } from 'kysely';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MANY_ROWS } from '../src/crud/one-save.js';
 import { manyRowsManifest, manyRowsTables } from './many-rows.fixture.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { LEGS, wholeServer, type Dialect, type Reply, type WholeServer } from './whole-server.helpers.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).PERCENT_BY_FLOOR }));
 
 const SEEDS = [11, 77_003];
 
@@ -146,7 +148,7 @@ async function liveTheDay(s: WholeServer, seed: number): Promise<Left> {
 
   let once = 0;
   const day = () => `2027-0${String(1 + any(3))}-1${String(any(9))}`;
-  const due = () => ({ values: { name: `Fee ${String(any(5))}`, once_as: `k${String((once += 1))}`, qty: ['1', '2', '0.333', '1.5', '12.125'][any(5)], price: ['10', '3.3333', '0.005', '19.99', '-2.5'][any(5)], on_day: any(4) === 0 ? null : day(), left_out: any(6) === 0 ? 'mistake' : null } });
+  const due = () => ({ values: { name: `Fee ${String(any(5))}`, once_as: `k${String((once += 1))}`, rate: ['19', '7', '0.333', null][once % 4], qty: ['1', '2', '0.333', '1.5', '12.125'][any(5)], price: ['10', '3.3333', '0.005', '19.99', '-2.5'][any(5)], on_day: any(4) === 0 ? null : day(), left_out: any(6) === 0 ? 'mistake' : null } });
   const paid = () => ({ values: { way: any(3) === 0 ? 'debit' : 'cash', amount: ['5', '0.015', '44.44', '100'][any(4)], paid_on: any(5) === 0 ? null : day() } });
   const several = <T>(most: number, one: () => T): T[] => Array.from({ length: any(most + 1) }, one);
   const bill = () => ({ values: { payer_id: people[any(people.length)], fee: any(2) === 0 ? null : '1.255' }, children: { dues: several(4, due), payments: several(2, paid) } });
@@ -189,6 +191,7 @@ async function liveTheDay(s: WholeServer, seed: number): Promise<Left> {
   heard('a person with another address', await s.change('owner', 'people', people[1], { email: 'new@fee-rounds.dev' }));
   heard('a line taken out', await s.send('owner', 'DELETE', `/api/v1/data/${s.connectionId}/${s.t('dues')}/${String(lines[any(lines.length)])}`));
   await bulk('many lines changed', 'dues', (await idsOf('dues')).filter((_, index) => index % 3 !== 0), { qty: '2.5' });
+  await bulk('many lines at another rate', 'dues', (await idsOf('dues')).filter((_, index) => index % 4 === 1), { rate: '7' });
   await bulk('many lines moved to one bill', 'dues', (await idsOf('dues')).slice(0, 15), { bill_id: bills[3] });
   await bulk('many bills announced', 'bills', bills.slice(0, 30), { state: 'announced' });
   await bulk('many payments taken out', 'payments', (await idsOf('payments')).filter((_, index) => index % 4 === 0), {}, 'delete');

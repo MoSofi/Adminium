@@ -84,6 +84,13 @@ describe('the documents panel', () => {
     expect(await screen.findByText(/no documents have been drawn/i)).toBeTruthy();
   });
 
+  it('hands out an e-invoice’s XML beside the document, where there is one', async () => {
+    fetchDocumentsForEntity.mockResolvedValue([row({ hasXml: true }), row({ id: 'doc_2', number: 'INV-1043', hasXml: false })]);
+    renderPanel();
+    const links = await screen.findAllByRole('link', { name: 'Download the e-invoice as XML' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/api/v1/documents/doc_1/content?format=xml']);
+  });
+
   it('marks the original and a copy, and says why one was held back', async () => {
     fetchDocumentsForEntity.mockResolvedValue([
       row({ original: { format: 'zugferd', profile: 'en16931', madeAt: 1 } }),

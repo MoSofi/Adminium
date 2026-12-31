@@ -66,7 +66,15 @@ export const SAMPLE = {
   ],
 };
 
-export type Input = { kind: string; subject: Record<string, unknown> & { number?: string | null; locale?: string }; formats: string[]; paper: string; settings?: Record<string, unknown>; original?: { others: unknown[]; parted?: string[]; missing?: { notBefore: string } }; copy?: boolean };
+export type Input = { kind: string; subject: Record<string, unknown> & { number?: string | null; locale?: string }; formats: string[]; paper: string; settings?: Record<string, unknown>; data?: string[]; original?: { others: unknown[]; parted?: string[]; missing?: { notBefore: string } }; copy?: boolean };
+
+/** How the stand-in answers with an e-invoice's XML: which files a mail leaves out, and whether the XML is the original itself, or comes unasked. */
+export interface XmlAnswer {
+  leftOut?: readonly ('pdf' | 'xml')[];
+  isOriginal?: boolean;
+  unasked?: boolean;
+  none?: boolean;
+}
 
 export const HELD = { 'en-US': 'The customer has no address.', 'de-DE': 'Dem Kunden fehlt die Anschrift.' };
 export const REASONS = [{ code: 'NO_ADDRESS', about: 'customer', text: HELD }];
@@ -74,7 +82,7 @@ export const REASONS = [{ code: 'NO_ADDRESS', about: 'customer', text: HELD }];
 export const lostOf = (number: string) => ({ 'en-US': `The original of ${number} is not here.`, 'de-DE': `Das Original zu ${number} fehlt.` });
 
 export function drawingAddOn() {
-  const state = { deaf: false, on: true, bySettings: false, held: false, needsAddress: false, needsTown: false, refusesOld: false, fails: false, wait: null as null | (() => Promise<void>), prints: null as null | ((input: Input) => string), asks: null as null | ((slots: unknown[]) => unknown[]), inputs: [] as Input[], checks: [] as Input[] };
+  const state = { deaf: false, on: true, bySettings: false, held: false, needsAddress: false, needsTown: false, refusesOld: false, fails: false, wait: null as null | (() => Promise<void>), prints: null as null | ((input: Input) => string), asks: null as null | ((slots: unknown[]) => unknown[]), xml: null as null | XmlAnswer, inputs: [] as Input[], checks: [] as Input[] };
   const slots: Record<string, unknown[]> = {
     invoice: [
       { id: 'number', type: 'text', required: false },
@@ -101,7 +109,7 @@ export function drawingAddOn() {
   };
   const old = {
     key: 'invoices',
-    kinds: () => Object.keys(slots).map((id) => ({ id, formats: ['pdf', 'html'] as const, paper: ['a4', 'letter'] })),
+    kinds: () => Object.keys(slots).map((id) => ({ id, formats: ['pdf', 'html'] as const, paper: ['a4', 'letter'], ...(state.xml === null ? {} : { data: ['xml'] as const }) })),
     describe: (kind: string) => ({ slots: state.asks === null ? (slots[kind] ?? []) : state.asks(slots[kind] ?? []) }),
     render: async (input: Input) => {
       state.inputs.push(input);
@@ -119,10 +127,23 @@ export function drawingAddOn() {
         bytes: new TextEncoder().encode(JSON.stringify({ printed, format, copy: input.copy === true, subject: input.subject })),
         locale: input.subject.locale ?? 'en-US',
         warnings: [],
-        ...(format === 'pdf' && input.original !== undefined ? { original: { format: 'zugferd', profile: 'en16931' } } : {}),
+        ...(format === 'pdf' && input.original !== undefined && state.xml?.isOriginal !== true ? { original: { format: 'zugferd', profile: 'en16931' } } : {}),
+        ...(state.xml?.leftOut?.includes('pdf') === true ? { mailed: false as const } : {}),
         ...(state.prints === null ? {} : { number: state.prints(input) }),
       });
-      return [page('pdf'), page('html')];
+      const xml = state.xml !== null && state.xml.none !== true && (input.data?.includes('xml') === true || state.xml.unasked === true);
+      const data = {
+        format: 'xml' as const,
+        filename: `${input.kind}.xml`,
+        // What an add-on calls it decides nothing: a browser must never open it as a page.
+        mediaType: 'text/html',
+        bytes: new TextEncoder().encode(`<Invoice>${String(printed)}</Invoice>`),
+        locale: input.subject.locale ?? 'en-US',
+        warnings: [],
+        ...(state.xml?.isOriginal === true ? { original: { format: 'xrechnung', profile: 'xrechnung' } } : {}),
+        ...(state.xml?.leftOut?.includes('xml') === true ? { mailed: false as const } : {}),
+      };
+      return [page('pdf'), page('html'), ...(xml ? [data] : [])];
     },
   };
   const module = {

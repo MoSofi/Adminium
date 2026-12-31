@@ -11,7 +11,7 @@
  */
 import { KEPT_READS_MS, withKeptReads } from '@adminium/meta';
 import { sql } from 'kysely';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { sha512Integrity } from '../src/add-ons/store.js';
 import { runIntrospection } from '../src/connections/introspect.js';
@@ -20,6 +20,8 @@ import { packageTarball } from './app-bundle-helpers.js';
 import { manyRowsManifest } from './many-rows.fixture.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { LEGS, said, wholeServer, type Dialect, type Reply, type WholeServer } from './whole-server.helpers.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).PERCENT_BY_FLOOR }));
 
 type Rule = { op: string; tableName: string; columnName?: string; value: unknown; status?: string };
 
