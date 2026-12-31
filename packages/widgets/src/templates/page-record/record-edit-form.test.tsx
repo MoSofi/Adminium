@@ -176,3 +176,17 @@ describe("the record page's edit dialog", () => {
     expect(children[relation]).toEqual([{ key: { id: 41 }, values: {} }]);
   });
 });
+
+describe('a save the server refused', () => {
+  const refusing = (fieldIssues: object): CrudApi => ({ ...makeApi(), update: vi.fn(async () => Promise.reject(Object.assign(new Error('The row was refused.'), { fieldIssues }))) });
+
+  it('is said in the dialog: under its field, and in the app’s own words where the form has no such field', async () => {
+    const words = { 'en-US': 'The buyer was changed. Send it from Fees.' };
+    const { dialog, user } = await openEdit({ fieldFacts: FACTS, formColumns: FORM_COLUMNS, form: DESIGNED }, refusing({ title: { code: 'duplicate' }, moved: { code: 'refused-range', words } }));
+    await user.type(within(dialog).getByLabelText(/Title/), ' 2');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('The buyer was changed. Send it from Fees.'));
+    expect(within(dialog).getByText('Already added.')).toBeTruthy();
+    expect(screen.queryByText('The row was refused.')).toBeNull();
+  });
+});

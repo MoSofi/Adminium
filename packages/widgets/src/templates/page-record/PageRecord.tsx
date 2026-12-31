@@ -21,6 +21,7 @@ import { ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { RecordFormDialog } from '../page-crud/RecordFormDialog.js';
+import { fieldMessagesOf } from '../page-crud/field-issues.js';
 import type { ColumnFacts, ListOptionsResolver } from '../page-crud/field-mapping.js';
 import type { CrudFormConfig, FormColumnFact, FormRelationFact } from '../../page-config/index.js';
 import { editableColumnsOf, editFormDocumentOf, listedChildFacts, readRecordLinks, readChildFacts, readRelations, useEditChildren, type RecordLinks } from '../page-crud/edit-form.js';
@@ -587,10 +588,7 @@ function RelatedRecordsTab({
         onCreated?.();
       })
       .catch((reason: unknown) => {
-        const fieldErrors =
-          typeof reason === 'object' && reason !== null && 'fieldErrors' in reason
-            ? (reason as { fieldErrors: Record<string, string> }).fieldErrors
-            : null;
+        const fieldErrors = fieldMessagesOf(t, reason);
         if (fieldErrors !== null) {
           setCreateErrors(fieldErrors);
           return;
@@ -1294,10 +1292,7 @@ function PageRecordPage({
         setReloadTick((tick) => tick + 1);
       })
       .catch((reason: unknown) => {
-        const fieldErrors =
-          typeof reason === 'object' && reason !== null && 'fieldErrors' in reason
-            ? (reason as { fieldErrors: Record<string, string> }).fieldErrors
-            : null;
+        const fieldErrors = fieldMessagesOf(t, reason);
         if (fieldErrors !== null) {
           setEditErrors(fieldErrors);
           return;

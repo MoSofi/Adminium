@@ -839,6 +839,7 @@ export function RecordForm({
    * as props; nothing about the form's state, its layout or its section reaches
    * it, which is what keeps twenty-odd controls a lookup rather than a switch.
    */
+  const drawn = new Set<string>();
   const renderField = (column: GridColumnSpec, overrides: FieldOverrides = {}): ReactNode => {
     /*
      * A RELATION field: its value is a list of target keys held beside the
@@ -870,6 +871,7 @@ export function RecordForm({
     if (relationId !== null && relationField?.control === 'child-rows') {
       const fact = childFacts?.[relationId];
       if (fact === undefined) return null;
+      drawn.add(relationId);
       const error = errors?.[relationId] ?? issues[relationId];
       return (
         <div key={column.name} className="flex flex-col gap-1.5">
@@ -900,6 +902,7 @@ export function RecordForm({
     // link refusal arrives under the RELATION id, which is what the write path
     // names it (`details.fields["<relationId>"]`).
     const errorKey = relationId ?? column.name;
+    drawn.add(errorKey);
     const error = errors?.[errorKey] ?? issues[errorKey];
     const value = relationId === null ? values[column.name] : (links[relationId] ?? []);
 
@@ -1094,6 +1097,25 @@ export function RecordForm({
     );
   };
 
+  /**
+   * What the server refused in columns this form does not show: a formula an
+   * app keeps a rule on, a field the page leaves out. There is no field to
+   * mark, and saying nothing would leave a Save that does nothing. Called
+   * once every field is drawn.
+   */
+  const elsewhere = (): ReactNode => {
+    const left = Object.entries(errors ?? {}).filter(([name]) => !drawn.has(name));
+    if (left.length === 0) return null;
+    return (
+      <div role="alert" data-part="record-form-elsewhere" className="flex flex-col gap-1 rounded-md bg-danger-soft px-3 py-2.5 text-body-sm text-danger">
+        {left.map(([name, message]) => {
+          const label = columns.find((column) => column.name === name)?.label;
+          return <p key={name}>{label === undefined ? message : `${label}: ${message}`}</p>;
+        })}
+      </div>
+    );
+  };
+
   return (
     <form
       id={formId}
@@ -1245,6 +1267,7 @@ export function RecordForm({
           </section>
         ))
       )}
+      {elsewhere()}
       {footer}
     </form>
   );

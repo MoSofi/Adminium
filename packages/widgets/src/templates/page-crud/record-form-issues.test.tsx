@@ -218,3 +218,25 @@ describe('reading a refusal off an API error', () => {
     expect(fieldMessagesOf(t, null)).toBeNull();
   });
 });
+
+describe('a refusal of a column the form does not show', () => {
+  const words = { 'en-US': 'Send it from Fees first.' };
+  const refused = fieldMessagesOf((_key, fallback) => fallback, { fieldIssues: { moved: { code: 'refused-range', words }, full_name: { code: 'required' } } })!;
+
+  it('is said above the button, in the app’s own words, and the other one stays under its field', () => {
+    form({ errors: refused });
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('Send it from Fees first.');
+    expect(screen.getByText('This field is required.')).toBeTruthy();
+  });
+
+  it('names the column where the form knows it', () => {
+    form({ errors: refused, columns: [...COLUMNS, spec({ name: 'moved', label: 'Moved', readOnly: true })], facts: { ...FACTS, moved: fact({ writable: false, filledBy: 'adminium' }) } });
+    expect(screen.getByRole('alert').textContent).toBe('Moved: Send it from Fees first.');
+  });
+
+  it('is not there while everything refused has its field', () => {
+    form({ errors: { full_name: 'This field is required.' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
