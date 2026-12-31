@@ -572,8 +572,11 @@ export function createDays(deps: DaysDeps) {
       const amount = minorOf(row[cards.amount], scale);
       start.set(card, (start.get(card) ?? 0) - amount);
       const day = tables.dayOf(cards.ledger, cards.at, row);
-      const from = cards.source === null ? '' : String(row[cards.source] ?? '').split(':')[0]!;
-      if (day !== null) rows.push({ key: tables.keyOf(cards.ledger, row), day, amount, from: isBrought(place, row) ? null : from !== '' && from !== place.appKey ? from : wayOfCard(place, row) === 'elsewhere' ? null : place.appKey });
+      const source = cards.source === null ? '' : String(row[cards.source] ?? '').split(':')[0]!;
+      // Only what its way says was done elsewhere is another app's: the ledger's own days book every other row, whatever app it names.
+      const elsewhere = source === '' || source === place.appKey ? null : source;
+      const from = isBrought(place, row) ? null : wayOfCard(place, row) === 'elsewhere' ? elsewhere : place.appKey;
+      if (day !== null) rows.push({ key: tables.keyOf(cards.ledger, row), day, amount, from });
     }
     const then = [...start.values()].filter((one) => one !== 0);
     return { count: then.length, total: then.reduce((sum, one) => sum + one, 0), brought: await broughtBefore(place, tables, wishes.start), rows };

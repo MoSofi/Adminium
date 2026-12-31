@@ -259,6 +259,18 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-09T03:10:00Z');
       expect(await bookedOf(shop, counter.place, '2026-03-08')).toEqual({ 'm.card': 2500, 'm.cash': -2500 });
     });
+
+    it('counts a row it did itself as its own, also when the row names the app the card came from', async () => {
+      const before = (await mineNow()).cards!.apps;
+      const one = await counter.card();
+      await counter.move(one, 20, '2026-03-09T09:00:00.000Z', 'cash');
+      await counter.move(one, -20, '2026-03-09T10:00:00.000Z', 'ended', 'seller:tickets');
+      await shop.at('2026-03-10T03:10:00Z');
+      expect(await bookedOf(shop, counter.place, '2026-03-09')).toEqual({ 'cards-other': [2000, 0], 'm.cash': 2000 });
+      const now = await mineNow();
+      expect(now).toMatchObject({ equal: true, cards: { differs: 0 } });
+      expect(now.cards!.apps).toEqual(before);
+    });
   });
 
   describe.skipIf(!available)(`gift cards beside an app whose days do not go, on ${dialect}`, () => {
