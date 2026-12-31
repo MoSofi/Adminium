@@ -14,7 +14,7 @@
  *    is. An app that builds its table on the shape says nothing;
  *  - `books.invoices`: the same words, by an app that keeps its invoices in a
  *    table of its own. Its rows are issued as a shape's are: one original
- *    each, and no number before that can be made. The accounting export does
+ *    each, and refused while that can't be made. The accounting export does
  *    not read them yet;
  *  - `books.cards`: an add-on that sells gift cards on a page of its own. Each
  *    row of its ledger says which way the money came, or that it is an app's.

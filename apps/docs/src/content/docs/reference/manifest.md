@@ -6708,7 +6708,7 @@ Without `rate`, or where the column is empty, it takes its part of every rate, i
 
 An app that cannot build its invoices on an add-on's shape names its own tables in `invoices` (needs 0.4.33, the word
 `books.invoices`). Its rows are then issued as a shape's are: [one original each](#the-one-original-of-an-issued-row),
-no number before the document can be made, credit notes with an original of their own.
+refused while its document can't be made, credit notes with an original of their own.
 
 ```json
 "books": {
@@ -6727,6 +6727,8 @@ no number before the document can be made, credit notes with an original of thei
 
 - `document` and `credits` are the words of [a shape](#books-in-a-shape), and each `part` is a table of the app: it has one
   link to `table`. There is no `payments`: `payments.payables` says which payment is of which invoice.
+- Give `table` its [`states`](#states): only then is the add-on asked before a row is issued. Without them an invoice is
+  issued all the same, and its original is held back until what is missing is there.
 - None of the tables may be built on a shape: the shape says it already, and there is only one answer to what an invoice is.
 - The app draws them with its own [`documents`](#documents), and one of those on `table` says in `issuedTo` whom a row
   is for.

@@ -46,7 +46,7 @@
 | `references/manifest/books-2.md` | Books (part 2) | 1128 |
 | `references/manifest/books--gift-cards-an-add-on-sells.md` | Books — Gift cards an add-on sells | 1798 |
 | `references/manifest/books--books-in-a-shape.md` | Books — Books in a shape | 2052 |
-| `references/manifest/books--an-app-s-own-invoices.md` | Books — An app's own invoices | 1884 |
+| `references/manifest/books--an-app-s-own-invoices.md` | Books — An app's own invoices | 2134 |
 | `references/manifest/points-to-check.md` | Points to check | 3065 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
