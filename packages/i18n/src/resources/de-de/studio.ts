@@ -4641,6 +4641,9 @@ export default {
     "allow": "Diesen öffentlichen Zugriff erlauben",
     "helper": "Sie können ihn später auf der Seite „API-Schlüssel“ einschränken.",
     "cannotGrant": "Nur wer API-Schlüssel verwalten darf, kann ihn erlauben – die App wird daher ohne ihn installiert.",
+    "closes": "Das können Besucher jetzt schon. Wird es nicht erlaubt, hört es mit dieser Aktualisierung auf, bis es bei einer späteren erlaubt wird:",
+    "closesNotYours": "Nur wer API-Schlüssel verwalten darf, kann es erlauben. Bitten Sie diese Person, die Aktualisierung auszuführen, damit für Besucher nichts aufhört.",
+    "closesHold": "Diese Aktualisierung muss jemand ausführen, der API-Schlüssel verwalten darf.",
     "opensWithoutStaff": "Jedem mit einem Link öffnen, was der Schlüssel {key} liest – ohne angemeldete Mitarbeitende",
     "warning": {
       "apiOff": "Die öffentliche API ist ausgeschaltet, daher antwortet nichts davon, bis sie eingeschaltet ist.",

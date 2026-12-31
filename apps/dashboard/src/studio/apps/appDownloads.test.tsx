@@ -1024,6 +1024,42 @@ describe('checking a new version and renaming to the prefix', () => {
     expect(posted('/api/v1/apps/clinic/update')[0]?.body).toEqual({ planChecksum: 'p'.repeat(64), publicAccess: false });
   });
 
+  it('says what stops for visitors without the yes, and is ticked though the version replaces every entry the key holds', async () => {
+    catalog = {
+      apps: [row({ version: '0.1.1', source: 'disk', state: 'installed', installed: true, updateTo: '0.1.2', updateStaged: true })],
+      catalogFetchedAt: 1,
+      onlineEnabled: true,
+    };
+    const entry = (ref: string, methods: string[]) => ({ ref, table: 'appointments', methods, select: ['id'], writable: [], claim: null, kind: 'records', confirms: false, pending: false, issues: [] });
+    const asks = (canGrant: boolean) => ({
+      ...contextPlan({ action: 'reuse', class: 'own-leftover', offers: ['reuse'] }),
+      checksum: 'c'.repeat(64),
+      installable: true,
+      problems: [],
+      publicAccess: { endpoints: [{ ...entry('clinic_appointments', ['POST']), onUpdate: 'granted' }], closes: [entry('clinic_appointments_2', ['POST'])], warnings: [], canGrant },
+    });
+    plan = asks(true);
+    await renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    let dialog = await screen.findByRole('dialog');
+    const closes = dialog.querySelector('[data-role="public-access-closes"]')!;
+    expect(closes.querySelector('p')!.textContent).toBe('Visitors can do this now. If it is not allowed, it stops with this update, until a later update where it is allowed:');
+    expect([...closes.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Add to appointments']);
+    expect(within(dialog).getByRole('checkbox', { name: 'Allow this public access' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(dialog).getByRole('button', { name: 'Update' }).hasAttribute('disabled')).toBe(false);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    // Somebody who cannot give the yes does not run it: the server would refuse it.
+    plan = asks(false);
+    await userEvent.click(await screen.findByRole('button', { name: 'Update' }));
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('checkbox', { name: 'Allow this public access' }).hasAttribute('disabled')).toBe(true);
+    expect(dialog.textContent).toContain('Ask them to run this update, so that nothing stops for visitors.');
+    expect(within(dialog).getByText('Someone who may manage API keys has to run this update.')).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Update' }).hasAttribute('disabled')).toBe(true);
+    expect(posted('/api/v1/apps/clinic/update')).toHaveLength(0);
+  });
+
   it('shows what a new version’s roles hold more of an add-on’s tables, and Update sends the yes', async () => {
     catalog = {
       apps: [row({ version: '0.1.1', source: 'disk', state: 'installed', installed: true, updateTo: '0.1.2', updateStaged: true })],

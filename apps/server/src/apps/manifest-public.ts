@@ -969,6 +969,80 @@ export async function publicWideningsOf(
   return out;
 }
 
+/**
+ * WHAT VISITORS DO NOW AND CANNOT ANY MORE after an update that is run without
+ * the yes for its public access: the entries an install's keys hold that the
+ * version has no more, where another it adds takes over and waits for that yes
+ * (a booking form with a new field, say); and the ones that stay, but are
+ * opened through such a one. What the version simply takes out closes with the
+ * yes too, so it is not said here. Each with the methods that end.
+ */
+export async function closesWithoutYes(input: {
+  service: Pick<EndpointService, 'heldByKey' | 'movesFor'>;
+  meta: MetaDb;
+  connectionId: string;
+  planned: readonly PlannedPublicEndpoint[];
+  /** The live keys visitors use, with what each is for. */
+  keys: readonly { id: string; purpose: string }[];
+}): Promise<PlannedPublicEndpoint[]> {
+  const { service, connectionId } = input;
+  if (input.keys.length === 0) return [];
+  const moves = await service.movesFor({ connectionId, planned: input.planned });
+  const rows = (await publicEndpointsRepo(input.meta).listByConnection(connectionId)).flatMap((row) => {
+    const parsed = parseDefinition(row.definition);
+    return parsed.ok ? [{ ref: row.ref, owner: row.managedBy, definition: parsed.definition }] : [];
+  });
+  const out = new Map<string, PlannedPublicEndpoint>();
+  for (const purpose of new Set(input.keys.map((key) => key.purpose))) {
+    // By the names of this version, as the update calls them first.
+    const held = new Map([...(await heldBy(service, connectionId, input.keys.filter((key) => key.purpose === purpose).map((key) => key.id)))].map(([ref, methods]) => [moves.get(ref) ?? ref, methods]));
+    const declared = input.planned.filter((entry) => entry.key === purpose && !entry.pending);
+    const waiting = waitingOf(declared, held);
+    const add = (ref: string, was: (typeof rows)[number], methods: PublicMethod[], table: string) => {
+      const { definition } = was;
+      out.set(`${purpose} ${ref}`, {
+        ref: was.ref,
+        owner: was.owner!,
+        table,
+        methods,
+        select: [...definition.select],
+        writable: [...(definition.writable ?? [])],
+        claim: definition.identity === undefined ? null : [...definition.identity.match],
+        kind: definition.kind === 'availability' ? 'availability' : 'records',
+        confirms: definition.confirm !== undefined,
+        key: purpose,
+        pending: false,
+        issues: [],
+        definition,
+      });
+    };
+    const closed = new Set<string>();
+    for (const was of rows) {
+      const ref = moves.get(was.ref) ?? was.ref;
+      const methods = held.get(ref);
+      if (methods === undefined || was.owner === null || declared.some((entry) => entry.ref === ref)) continue;
+      const instead = waiting.filter((entry) => entry.owner === was.owner && entry.definition.source === was.definition.source && entry.definition.kind === was.definition.kind);
+      const ends = methods.filter((method) => instead.some((entry) => entry.methods.includes(method as PublicMethod))) as PublicMethod[];
+      if (ends.length > 0) add(ref, was, ends, instead[0]!.table);
+    }
+    // One that stays is of no use while what it is opened through waits: a person's own list whose sign-in is a new one.
+    for (let again = true; again; ) {
+      again = false;
+      for (const entry of declared) {
+        const was = rows.find((row) => (moves.get(row.ref) ?? row.ref) === entry.ref);
+        if (was === undefined || was.owner === null || closed.has(entry.ref) || !held.has(entry.ref) || entry.definition === null) continue;
+        if (!leansOn(entry.definition).some((ref) => ref !== entry.ref && (closed.has(ref) || waiting.some((other) => other.ref === ref)))) continue;
+        // It was open until now: one whose sign-in no key held did not work before either.
+        if (!leansOn(was.definition).every((ref) => ref === was.ref || held.has(moves.get(ref) ?? ref))) continue;
+        closed.add(entry.ref);
+        add(entry.ref, was, entry.methods.filter((method) => held.get(entry.ref)!.includes(method)), entry.table);
+        again = true;
+      }
+    }
+  }
+  return [...out.values()];
+}
+
 /** Whether a tick of an app's public entries waits for a click in a mail (`consent.confirm`). */
 export function confirmsTicks(manifest: Manifest): boolean {
   return manifest.kind === 'app' && (manifest.publicAccess ?? []).some((entry) => entry.consent?.confirm !== undefined);

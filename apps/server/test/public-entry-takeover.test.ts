@@ -12,7 +12,7 @@
  * access again: it needs someone who may manage API keys, as an install does.
  * And an update of one copy never borrows another copy's consent.
  */
-import { publicEndpointsRepo } from '@adminium/meta';
+import { publicEndpointsRepo, publicKeysRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { runIntrospection } from '../src/connections/introspect.js';
@@ -168,6 +168,48 @@ for (const [dialect, available] of ENGINES) {
       const updated = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: {} });
       expect(updated.statusCode, updated.body).toBe(200);
       expect(await served()).not.toContain('"note"');
+    });
+
+    it('says on the check what visitors use now that closes without the yes, and never lets somebody close it who cannot give that yes', async () => {
+      let mayManageKeys = true;
+      const h = (harness = await installHarness(dialect, { full: true, can: (permission) => permission !== PERMISSIONS.apiKeysManage || mayManageKeys }));
+      const book = (more: Doc = {}): Doc => ({ table: 'orders', methods: ['POST'], select: ['id'], writable: ['code'], ...more });
+      const [first, second] = [book({ defaults: { note: 'web' } }), book({ defaults: { note: 'phone' } })];
+      const installed = await h.install(shop('1.0.0', [first, second]), { publicAccess: true });
+      expect(installed.statusCode, installed.body).toBe(200);
+      const open = async () => {
+        const [key] = (await publicKeysRepo(h.meta).listManagedBy('shop')).filter((one) => one.revokedAt === null);
+        return (await h.deps.publicAccess!.service.heldByKey(h.connectionId, key!.id)).size;
+      };
+      const closes = async (version: string) => {
+        const res = await h.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'shop', version, connectionId: h.connectionId } });
+        expect(res.statusCode, res.body).toBe(200);
+        const access = (JSON.parse(res.body) as { plan: { publicAccess: { closes?: { ref: string; table: string; methods: string[] }[] } } }).plan.publicAccess;
+        return access.closes?.map(({ ref, table, methods }) => ({ ref, table, methods }));
+      };
+      expect(await open()).toBe(2);
+      // Both take one field more: which of the new ones is which cannot be told, so both wait, and the two here close.
+      const wider = (entry: Doc): Doc => ({ ...entry, select: ['id', 'code'], writable: ['code', 'note'], defaults: undefined });
+      const next = [wider(first), { ...wider(second), writable: ['note'] }];
+      await h.stage(shop('1.0.1', next));
+      expect(await closes('1.0.1')).toEqual([
+        { ref: 'orders', table: 'orders', methods: ['POST'] },
+        { ref: 'orders_2', table: 'orders', methods: ['POST'] },
+      ]);
+      mayManageKeys = false;
+      const refused = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: {} });
+      expect(said(refused)).toMatch(/^403 .*only someone who may manage API keys can allow/);
+      expect(await open()).toBe(2);
+      // Run with the yes nothing closes, and the check of a version that replaces nothing says nothing.
+      mayManageKeys = true;
+      const updated = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { publicAccess: true, publicWider: true } });
+      expect(updated.statusCode, updated.body).toBe(200);
+      expect(await open()).toBe(2);
+      await h.stage(shop('1.0.2', next));
+      expect(await closes('1.0.2')).toBeUndefined();
+      // One taken out with nothing in its place closes whatever is said: not a thing the yes would keep.
+      await h.stage(shop('1.0.3', [next[0]!]));
+      expect(await closes('1.0.3')).toBeUndefined();
     });
 
     it('never borrows another copy’s consent: a copy installed without public access gets no endpoints on update', async () => {

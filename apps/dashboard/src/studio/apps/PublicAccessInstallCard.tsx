@@ -162,6 +162,12 @@ export function publicAccessBlocked(access: PublicAccessPlan): boolean {
   return !access.canGrant || access.endpoints.some((endpoint) => endpoint.issues.length > 0);
 }
 
+/** The words under Update when the reader's update would close what visitors use now, with nobody able to allow it; null otherwise. */
+export function publicAccessHold(access: PublicAccessPlan | null): string | null {
+  if (access === null || access.canGrant || (access.closes ?? []).length === 0) return null;
+  return t('studio:appPublicAccess.closesHold', 'Someone who may manage API keys has to run this update.');
+}
+
 /**
  * What the access lets the app's customer screens do: a line per thing, then
  * what it would open with no staff signed in, the phone app's key, and what
@@ -256,6 +262,7 @@ export function PublicAccessInstallCard({
   onChange: (next: boolean) => void;
 }) {
   const blocked = publicAccessBlocked(access);
+  const closes = access.closes ?? [];
   return (
     <section className={CARD} data-testid="install-public-access">
       <h3 className="mb-[11px] flex items-center gap-[9px]">
@@ -268,12 +275,32 @@ export function PublicAccessInstallCard({
         {t('studio:appPublicAccess.intro', 'The app’s customer screens need to:')}
       </p>
       <PublicAccessAsks access={access} />
+      {closes.length === 0 ? null : (
+        <div className="mb-[13px] text-[12.5px] leading-[1.45] text-warn" data-role="public-access-closes">
+          <p className="mb-1.5 flex items-start gap-2 font-bold">
+            <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
+            <span>
+              {t(
+                'studio:appPublicAccess.closes',
+                'Visitors can do this now. If it is not allowed, it stops with this update, until a later update where it is allowed:',
+              )}
+            </span>
+          </p>
+          <ul className="ms-[22px] flex flex-col gap-1">
+            {accessLines(closes).map(({ key, line }) => (
+              <li key={key}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <label className={`flex items-start gap-2.5 ${blocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
         <Checkbox checked={checked && !blocked} disabled={blocked} onCheckedChange={(next) => onChange(next === true)} />
         <span className="text-[12.5px] font-bold">{t('studio:appPublicAccess.allow', 'Allow this public access')}</span>
       </label>
       <p className="ms-7 mt-[7px] text-[11.5px] leading-[1.45] text-fg-subtle">
-        {!access.canGrant
+        {!access.canGrant && closes.length > 0
+          ? t('studio:appPublicAccess.closesNotYours', 'Only someone who may manage API keys can allow it. Ask them to run this update, so that nothing stops for visitors.')
+          : !access.canGrant
           ? t(
               'studio:appPublicAccess.cannotGrant',
               'Only someone who may manage API keys can allow it, so the app installs without it.',

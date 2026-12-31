@@ -316,6 +316,33 @@ export const planAppBody = z.object({
   ...installAnswers,
 });
 
+/** One public endpoint an app asks for, as its check lists it. */
+const plannedPublicEndpoint = z.object({
+  ref: z.string(),
+  table: z.string(),
+  methods: z.array(z.string()),
+  select: z.array(z.string()),
+  writable: z.array(z.string()),
+  claim: z.array(z.string()).nullable(),
+  /** `availability` answers free or full per slot, never a row. */
+  kind: z.enum(['records', 'availability']),
+  /** A guest's create here is confirmed by email. */
+  confirms: z.boolean(),
+  /** Answered by a later release: listed, not made now. */
+  pending: z.boolean(),
+  issues: z.array(z.string()),
+  /** The manifest that declares it: the app, or an add-on of its served through the app's key. */
+  owner: z.string().optional(),
+  /**
+   * For an app already installed (the check an update is shown): its
+   * key already holds this (`held`), the update gives it once allowed
+   * (`granted`), the change is one its key may not take and it stays
+   * as it is (`kept`), or its key was taken back and is not made
+   * again (`withheld`). Absent for an install.
+   */
+  onUpdate: z.enum(['held', 'granted', 'kept', 'withheld']).optional(),
+});
+
 /**
  * What installing would do to the chosen database.
  *
@@ -785,33 +812,15 @@ export const appInstallPlanDto = z.object({
    */
   publicAccess: z
     .object({
-      endpoints: z.array(
-        z.object({
-          ref: z.string(),
-          table: z.string(),
-          methods: z.array(z.string()),
-          select: z.array(z.string()),
-          writable: z.array(z.string()),
-          claim: z.array(z.string()).nullable(),
-          /** `availability` answers free or full per slot, never a row. */
-          kind: z.enum(['records', 'availability']),
-          /** A guest's create here is confirmed by email. */
-          confirms: z.boolean(),
-          /** Answered by a later release: listed, not made now. */
-          pending: z.boolean(),
-          issues: z.array(z.string()),
-          /** The manifest that declares it: the app, or an add-on of its served through the app's key. */
-          owner: z.string().optional(),
-          /**
-           * For an app already installed (the check an update is shown): its
-           * key already holds this (`held`), the update gives it once allowed
-           * (`granted`), the change is one its key may not take and it stays
-           * as it is (`kept`), or its key was taken back and is not made
-           * again (`withheld`). Absent for an install.
-           */
-          onUpdate: z.enum(['held', 'granted', 'kept', 'withheld']).optional(),
-        }),
-      ),
+      endpoints: z.array(plannedPublicEndpoint),
+      /**
+       * An update's check: what visitors use now that closes with it unless it
+       * is sent `publicAccess: true`, each as it is served today, with the
+       * methods that end (another entry of this version takes its place and
+       * waits for the yes). Somebody who may not manage API keys is refused
+       * such an update. Absent when nothing closes.
+       */
+      closes: z.array(plannedPublicEndpoint).optional(),
       /**
        * For an app already installed: the purposes of its keys that this
        * version turns from a staff screen's (served only beside a staff

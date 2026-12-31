@@ -65,7 +65,7 @@ import {
   type PageAnswer,
 } from './installReview.js';
 import { RoleGrantsAddedCard } from './PrivacyGrantsCard.js';
-import { PublicAccessInstallCard, publicAccessBlocked } from './PublicAccessInstallCard.js';
+import { PublicAccessInstallCard, publicAccessBlocked, publicAccessHold } from './PublicAccessInstallCard.js';
 import { AppsRoleTablesWiderCard, RoleTablesUpdateCard } from './RoleTablesList.js';
 
 /** The grants a new version's roles are given that the running one's were not: the update asks before it gives them. */
@@ -304,14 +304,15 @@ export function UpdateReviewDialog(props: UpdateReviewProps) {
 
   /*
    * Ticked by default, as at install, where the app already has its public
-   * access (the new customer screens need the rest). An app installed
-   * without it is asked afresh, unticked: the operator said no once. So is
-   * a version that opens a staff screen's key to anyone with a link.
+   * access (the new customer screens need the rest), also where this version
+   * replaces every entry its key holds. An app installed without it is asked
+   * afresh, unticked: the operator said no once. So is a version that opens a
+   * staff screen's key to anyone with a link.
    */
   const [allowPublic, setAllowPublic] = useState(
     () =>
-      initial.publicAccess?.endpoints.some((endpoint) => endpoint.onUpdate === 'held') === true &&
-      (initial.publicAccess.opensWithoutStaff ?? []).length === 0,
+      (initial.publicAccess?.endpoints.some((endpoint) => endpoint.onUpdate === 'held') === true || (initial.publicAccess?.closes ?? []).length > 0) &&
+      (initial.publicAccess?.opensWithoutStaff ?? []).length === 0,
   );
   // What visitors already reach that this version would show more of: unticked, and Update waits for the tick.
   const [allowWider, setAllowWider] = useState(false);
@@ -339,6 +340,7 @@ export function UpdateReviewDialog(props: UpdateReviewProps) {
     reviewHold({ plan, pages: checked.pages, fingerprint, integrity }) ??
     addOnHold ??
     widerHold ??
+    publicAccessHold(access) ??
     (refused.length > 0 ? t('studio:hostedApps.update.refusedHold', 'This version can’t be installed yet. The reason is above.') : null);
 
   /**

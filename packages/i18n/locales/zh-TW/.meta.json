@@ -37331,6 +37331,18 @@
     "status": "mt",
     "srcHash": "5ee48d3aac3b"
   },
+  "studio.appPublicAccess.closes": {
+    "status": "mt",
+    "srcHash": "65438bcaf828"
+  },
+  "studio.appPublicAccess.closesHold": {
+    "status": "mt",
+    "srcHash": "3e9312483e4e"
+  },
+  "studio.appPublicAccess.closesNotYours": {
+    "status": "mt",
+    "srcHash": "063c453ec063"
+  },
   "studio.appPublicAccess.create": {
     "status": "mt",
     "srcHash": "5b43d3cde035"

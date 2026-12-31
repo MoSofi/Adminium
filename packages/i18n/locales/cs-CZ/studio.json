@@ -4631,6 +4631,9 @@
     "allow": "Povolit tento veřejný přístup",
     "helper": "Později jej můžete omezit na stránce Klíče API.",
     "cannotGrant": "Povolit jej může jen ten, kdo smí spravovat klíče API, proto se aplikace nainstaluje bez něj.",
+    "closes": "Tohle návštěvníci už teď mohou. Pokud to nepovolíte, touto aktualizací to skončí, dokud to nepovolíte při některé pozdější:",
+    "closesNotYours": "Povolit to může jen ten, kdo smí spravovat klíče API. Požádejte ho, ať aktualizaci spustí, aby návštěvníkům nic nepřestalo fungovat.",
+    "closesHold": "Tuto aktualizaci musí spustit někdo, kdo smí spravovat klíče API.",
     "opensWithoutStaff": "Umožnit komukoli s odkazem otevřít, co čte klíč {key}, bez přihlášeného pracovníka",
     "warning": {
       "apiOff": "Veřejné API je vypnuté, takže nic z toho neodpoví, dokud nebude zapnuté.",

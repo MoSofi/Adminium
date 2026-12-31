@@ -4641,6 +4641,9 @@ export default {
     "allow": "Tillad denne offentlige adgang",
     "helper": "Du kan begrænse den senere på siden API-nøgler.",
     "cannotGrant": "Kun en, der må administrere API-nøgler, kan tillade den, så appen installeres uden.",
+    "closes": "Det kan besøgende allerede nu. Tillades det ikke, stopper det med denne opdatering, indtil det tillades ved en senere:",
+    "closesNotYours": "Kun en person, der må administrere API-nøgler, kan tillade det. Bed vedkommende om at køre opdateringen, så intet stopper for besøgende.",
+    "closesHold": "En person, der må administrere API-nøgler, skal køre denne opdatering.",
     "opensWithoutStaff": "Lad alle med et link åbne det, som nøglen {key} læser, uden at en medarbejder er logget ind",
     "warning": {
       "apiOff": "Den offentlige API er slået fra, så intet af dette svarer, før den er slået til.",

@@ -4641,6 +4641,9 @@ export default {
     "allow": "Allow this public access",
     "helper": "You can narrow it later on the API keys page.",
     "cannotGrant": "Only someone who may manage API keys can allow it, so the app installs without it.",
+    "closes": "Visitors can do this now. If it is not allowed, it stops with this update, until a later update where it is allowed:",
+    "closesNotYours": "Only someone who may manage API keys can allow it. Ask them to run this update, so that nothing stops for visitors.",
+    "closesHold": "Someone who may manage API keys has to run this update.",
     "opensWithoutStaff": "Let anyone with a link open what the {key} key reads, with no staff member signed in",
     "warning": {
       "apiOff": "The public API is switched off, so none of this answers until it is on.",

@@ -1317,6 +1317,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         );
         // An update's check: what it would widen for the keys already using its endpoints (and its add-ons').
         const publicWider = await service.publicWiderOf({ manifest, connectionId, names: dto.names ?? {}, bringing: addOns });
+        // …and what visitors use now that closes with it unless its public access is allowed.
+        const closes = publicAccess === undefined ? [] : (await service.publicClosingOf({ manifest, connectionId, names: dto.names ?? {}, bringing: addOns })).map(({ definition: _definition, ...entry }) => entry);
         // What an add-on it moves would take from roles that reach its tables today.
         const tablesClosed = await service.tablesClosedOf(manifest, addOns, connectionId);
         // What customers could open before and, in some states of its row, no longer can.
@@ -1336,7 +1338,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             ...dto,
             ...(restored.length === 0 ? {} : { instanceRestore: { needs: PERMISSIONS.settingsManage, canRestore: await canOf(request)(PERMISSIONS.settingsManage), values: restored } }),
             ...(addOnProblems.length === 0 ? {} : { installable: false, problems: [...dto.problems, ...addOnProblems] }),
-            ...(publicAccess === undefined ? {} : { publicAccess }),
+            ...(publicAccess === undefined ? {} : { publicAccess: closes.length === 0 ? publicAccess : { ...publicAccess, closes } }),
             ...(publicWider.length === 0 ? {} : { publicWider }),
             ...(tablesClosed.length === 0 ? {} : { tablesClosed, tablesClosedMark: tablesClosedMark(tablesClosed) }),
             ...(narrowed.length === 0 ? {} : { documentsNarrowed: narrowed.map(({ kind, table, name }) => ({ kind, table, name: (typeof name === 'string' ? labelFor(said, name, name) : labelIn(said, name, readBy)) ?? kind })) }),

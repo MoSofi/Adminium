@@ -4631,6 +4631,9 @@
     "allow": "Autoriser cet accès public",
     "helper": "Vous pourrez le restreindre plus tard sur la page Clés d’API.",
     "cannotGrant": "Seule une personne autorisée à gérer les clés d’API peut l’autoriser : l’application s’installe donc sans.",
+    "closes": "Les visiteurs peuvent déjà le faire. Sans autorisation, cela s’arrête avec cette mise à jour, jusqu’à une mise à jour ultérieure où vous l’autorisez :",
+    "closesNotYours": "Seule une personne autorisée à gérer les clés API peut l’autoriser. Demandez-lui de lancer cette mise à jour, pour que rien ne s’arrête pour les visiteurs.",
+    "closesHold": "Cette mise à jour doit être lancée par une personne autorisée à gérer les clés API.",
     "opensWithoutStaff": "Permettre à toute personne disposant d’un lien d’ouvrir ce que lit la clé {key}, sans qu’un membre de l’équipe soit connecté",
     "warning": {
       "apiOff": "L’API publique est désactivée : rien de ceci ne répondra tant qu’elle ne sera pas activée.",

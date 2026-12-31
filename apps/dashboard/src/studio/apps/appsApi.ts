@@ -1027,6 +1027,8 @@ export interface AppInstallPlan {
        */
       onUpdate?: 'held' | 'granted' | 'kept' | 'withheld';
     }[];
+    /** An update's check: what visitors use now that closes with it unless this access is allowed, with the methods that end. */
+    closes?: { ref: string; table: string; methods: string[]; select: string[]; writable: string[]; claim: string[] | null; kind?: 'records' | 'availability'; confirms?: boolean; pending: boolean; issues: string[] }[];
     /**
      * An update's check: the app's keys this version turns from a staff
      * screen's into a shared link's, whose token alone opens what they read.

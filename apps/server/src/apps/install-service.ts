@@ -176,6 +176,7 @@ import {
   publicAccessWarnings,
   publicWideningsOf,
   signsInByLink,
+  closesWithoutYes,
   nameBefore,
   replacedEntries,
   takeBackPublicAccess,
@@ -1941,6 +1942,34 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const theirs = updated.flatMap((addOn) => planPublicEndpoints(addOn.manifest, addOn.names, view, { tablesMadeLater: true }));
     for (const addOn of updated) pages.push(...(await status(addOn.manifest)));
     return [...pages, ...(await publicWideningsOf(access.service, deps.meta, connectionId, [...planned, ...theirs]))];
+  }
+
+  /**
+   * What visitors do now and cannot any more once an app is updated to this
+   * version without the yes for its public access ({@link closesWithoutYes}).
+   * Nothing for an app whose keys are gone, and for one from the project
+   * folder: what they use goes on there until the yes.
+   */
+  async function publicClosingOf(input: {
+    manifest: Manifest;
+    connectionId: string;
+    names: Readonly<Record<string, string>>;
+    bringing?: readonly AppAddOnRow[] | undefined;
+  }): Promise<PlannedPublicEndpoint[]> {
+    const { manifest, connectionId, names } = input;
+    const access = deps.publicAccess;
+    if (access === undefined || manifest.kind !== 'app' || (manifest.publicAccess ?? []).length === 0) return [];
+    const install = await manifests.findInScope(manifest.key, connectionId);
+    if (install === null || install.row.source === FOLDER_SOURCE) return [];
+    const here = new Set((await publicKeysRepo(deps.meta).listLiveDerived(connectionId, Date.now())).map((key) => key.id));
+    const keys = (await publicKeysRepo(deps.meta).listManagedBy(manifest.key)).filter((key) => (key.installId === null || key.installId === install.row.id) && visitorKey(key.kind) && here.has(key.id));
+    if (keys.length === 0) return [];
+    const brought = await broughtAddOns(input.bringing ?? [], connectionId);
+    const live = await liveAddOnsFor(deps.meta, manifest, connectionId);
+    // Every column the version declares is there once it has run.
+    const columnsMadeLater = new Map((manifest.requiredSchema?.tables ?? []).map((table) => [table.ref, new Set(table.columns.map((column) => column.ref))]));
+    const planned = plannedPublicEndpointsFor(manifest, names, await access.viewFor(connectionId), { tablesMadeLater: true, columnsMadeLater }, [...live.filter((addOn) => !brought.some((other) => other.key === addOn.key)), ...brought]);
+    return closesWithoutYes({ service: access.service, meta: deps.meta, connectionId, planned, keys });
   }
 
   async function publicAccessOf(
@@ -4306,6 +4335,26 @@ export function createAppInstallService(deps: AppRoutesDeps) {
             bringing: addOnRows.filter((row) => addOnSteps.some((step) => step.key === row.key)),
           });
     refusePublicWider(`"${key}" ${to}`, publicWider, input.body?.publicWider, canGrantKeys);
+    /*
+     * …nor may somebody who cannot give that yes close what visitors use now:
+     * no later step gives it back, only the yes at the update after this one.
+     */
+    if (!canGrantKeys && wideningIn !== null) {
+      const closing = await publicClosingOf({
+        manifest,
+        connectionId: wideningIn,
+        names: await appTablesRepo(deps.meta).realNames(wideningIn, key),
+        bringing: addOnRows.filter((row) => addOnSteps.some((step) => step.key === row.key)),
+      });
+      if (closing.length > 0) {
+        throw new ForbiddenError(
+          `This version of "${key}" replaces what visitors use now (${closing.map((entry) => `"${entry.ref}"`).join(', ')}), ` +
+            'which only someone who may manage API keys can allow, and without it that would close. Ask someone who can to update it.',
+          'FORBIDDEN',
+          { reason: 'PUBLIC_ACCESS_CLOSES' },
+        );
+      }
+    }
     // …and an add-on it updates may take a table from roles that reach it today: gone on with only when that was seen.
     const tablesClosed = await tablesClosedOf(manifest, addOnRows.filter((row) => updating.has(row.key)), installed.row.connectionId);
     refuseTablesClosed(`"${key}" ${to}`, tablesClosed, input.body?.tablesClosed);
@@ -5316,6 +5365,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     installedAppNames,
     otherVersionElsewhere,
     publicAccessOf,
+    publicClosingOf,
     publicWiderOf,
     tablesClosedOf,
     publicAccessRecorder,
