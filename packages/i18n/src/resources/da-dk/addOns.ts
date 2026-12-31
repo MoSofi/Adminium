@@ -175,6 +175,7 @@ export default {
       "orderPaid": "{orders}: appen regner et andet beløb som betalt, end betalingerne giver. Se betalingerne efter, eller tag ordren ud af dagen.",
       "refundTotal": "{orders}: det, en refusion siger kom tilbage af hver del, giver ikke det udbetalte beløb. Ret den i appen, eller tag ordren ud af dagen.",
       "orderState": "{orders}: ordren har en status, som appen ikke forklarer for regnskabet. Skift status, eller tag ordren ud af dagen.",
+      "orderRate": "{orders}: der er moms på ordren, men dens momssats mangler. Skriv satsen i appen, eller tag ordren ud af dagen.",
       "currency": "{orders}: der er to valutaer i samme ordre. Ret den i appen, eller tag ordren ud af dagen.",
       "dayPayments": "{orders}: en betaling blev talt med denne dag, men ikke fundet på sin ordre, eller omvendt. Se ordrens betalinger efter, eller tag den ud af dagen.",
       "daySales": "{orders}: et salg blev talt med denne dag, men ikke fundet, eller omvendt. Se ordren efter, eller tag den ud af dagen.",

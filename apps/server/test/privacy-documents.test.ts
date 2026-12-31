@@ -197,6 +197,10 @@ for (const [dialect, reachable] of LEGS) {
         if (real === null) return;
         const file = await filesRepo(s.meta).create({ filename: `${number}.pdf`, mime: 'application/pdf', sizeBytes: 1, sha256: 'a'.repeat(64), kind: 'document', uploadedBy: null, entity: { connectionId: s.connectionId, table: real, pk: { id: row }, label: String(row) } } as never);
         await s.meta.db.updateTable('adminium_documents').set({ fileId: file.id }).where('id', '=', id).execute();
+        if (number !== 'INV-4') return;
+        // An e-invoice: its XML names whom the PDF names.
+        const xml = await filesRepo(s.meta).create({ filename: `${number}.xml`, mime: 'application/xml', sizeBytes: 1, sha256: 'b'.repeat(64), kind: 'document', uploadedBy: null, entity: { connectionId: s.connectionId, table: real, pk: { id: row }, label: String(row) } } as never);
+        await s.meta.db.updateTable('adminium_documents').set({ xmlFileId: xml.id }).where('id', '=', id).execute();
       };
       const ben = { customerName: 'Ben Other', customerEmail: 'ben@other.example', customerLines: 'Hidden Lane 9' };
       await draw('INV-1', 'invoices', 1, { total: 1200 });
@@ -288,7 +292,7 @@ for (const [dialect, reachable] of LEGS) {
       expect(both('notifications', notices)).toEqual([['hers', 'hers on a shared record'], ['about both', 'about nobody']]);
       const files = Object.fromEntries((await s.meta.db.selectFrom('adminium_files').select(['id', 'filename']).execute()).map((one) => [one.filename, one.id]));
       expect(both('files', files)).toEqual([
-        ['INV-1.pdf', 'INV-4.pdf', 'Q-6.pdf', 'scan-1.pdf'],
+        ['INV-1.pdf', 'INV-4.pdf', 'INV-4.xml', 'Q-6.pdf', 'scan-1.pdf'],
         ['INV-3.pdf', 'Q-5.pdf', 'scan-3.pdf', 'scan-4.pdf'],
       ]);
       // Named by the record, never by the file's own name.
@@ -306,7 +310,7 @@ for (const [dialect, reachable] of LEGS) {
       expect(Object.keys(zip)).toContain('documents.json');
       expect(Object.keys(zip).some((name) => name.includes('unsure'))).toBe(false);
       expect((JSON.parse(strFromU8(zip['documents.json']!)) as { number: string }[]).map((one) => one.number).sort()).toEqual(['INV-1', 'INV-4', 'Q-6']);
-      expect((JSON.parse(strFromU8(zip['files.json']!)) as { filename: string }[]).map((one) => one.filename).sort()).toEqual(['INV-1.pdf', 'INV-4.pdf', 'Q-6.pdf', 'scan-1.pdf']);
+      expect((JSON.parse(strFromU8(zip['files.json']!)) as { filename: string }[]).map((one) => one.filename).sort()).toEqual(['INV-1.pdf', 'INV-4.pdf', 'INV-4.xml', 'Q-6.pdf', 'scan-1.pdf']);
       expect((JSON.parse(strFromU8(zip['payments.json']!)) as { number: string }[]).map((one) => one.number).sort()).toEqual(['P-1', 'P-4', 'P-Q4']);
       const everything = Object.values(zip).map((bytes) => strFromU8(bytes)).join('\n');
       for (const word of his) expect(everything, word).not.toContain(word);

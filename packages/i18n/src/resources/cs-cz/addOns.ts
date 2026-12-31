@@ -175,6 +175,7 @@ export default {
       "orderPaid": "{orders}: aplikace počítá jako zaplacenou jinou částku, než dávají platby. Zkontrolujte platby, nebo objednávku vyjměte ze dne.",
       "refundTotal": "{orders}: částky, které vrácení uvádí u jednotlivých částí, nedávají vyplacenou částku. Opravte je v aplikaci, nebo objednávku vyjměte ze dne.",
       "orderState": "{orders}: objednávka má stav, který aplikace účetnictví nevysvětluje. Změňte stav, nebo objednávku vyjměte ze dne.",
+      "orderRate": "{orders}: na objednávce je daň, ale chybí její sazba. Zadejte sazbu v aplikaci, nebo objednávku vyjměte ze dne.",
       "currency": "{orders}: v jedné objednávce jsou dvě měny. Opravte ji v aplikaci, nebo ji vyjměte ze dne.",
       "dayPayments": "{orders}: platba se v tento den započítala, ale u objednávky se nenašla, nebo naopak. Zkontrolujte platby objednávky, nebo ji vyjměte ze dne.",
       "daySales": "{orders}: prodej se v tento den započítal, ale nenašel se, nebo naopak. Zkontrolujte objednávku, nebo ji vyjměte ze dne.",

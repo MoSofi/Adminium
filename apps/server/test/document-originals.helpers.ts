@@ -74,6 +74,8 @@ export interface XmlAnswer {
   isOriginal?: boolean;
   unasked?: boolean;
   none?: boolean;
+  /** Bytes it comes to instead of its few. */
+  bytes?: number;
 }
 
 export const HELD = { 'en-US': 'The customer has no address.', 'de-DE': 'Dem Kunden fehlt die Anschrift.' };
@@ -137,7 +139,7 @@ export function drawingAddOn() {
         filename: `${input.kind}.xml`,
         // What an add-on calls it decides nothing: a browser must never open it as a page.
         mediaType: 'text/html',
-        bytes: new TextEncoder().encode(`<Invoice>${String(printed)}</Invoice>`),
+        bytes: state.xml?.bytes === undefined ? new TextEncoder().encode(`<Invoice>${String(printed)}</Invoice>`) : new Uint8Array(state.xml.bytes),
         locale: input.subject.locale ?? 'en-US',
         warnings: [],
         ...(state.xml?.isOriginal === true ? { original: { format: 'xrechnung', profile: 'xrechnung' } } : {}),

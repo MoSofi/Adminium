@@ -4890,7 +4890,11 @@ address or in another language.
   download: `/api/v1/documents/<id>/content?format=xml` for the office,
   `client.documents.contentUrl(id, 'xml')` on a customer's page. Adminium shows a button for it on the record. An
   email that carries the document carries the PDF and the XML, or the one of them the add-on chose for
-  this customer. A copy has no XML, and neither has a document that is no original.
+  this customer. A copy has no XML, and neither has a document that is no original. An original made before
+  Adminium 0.4.33 has none either, and gets none later: it stays the file that went out.
+- A PDF or a page an add-on draws may have 25 MB, an XML 10 MB. A document has at most 5,000 lines, which
+  come to a few megabytes as a PDF and to about six as an XML. For a larger file nothing is kept, and the
+  document fails with `TOO_LARGE`.
 - When the add-on holds it back (the customer has no address, say), nothing is handed out: the call
   answers `422` `DOCUMENT_NOT_DRAWN` in the caller's language with the `reasons`, the email that was to
   carry it fails with the same words, and the owners get a notice when nobody of the staff was asking.

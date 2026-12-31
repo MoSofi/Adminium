@@ -175,6 +175,7 @@ export default {
       "orderPaid": "{orders}: the app counts another sum as paid than its payments come to. Check the payments, or take the order out of the day.",
       "refundTotal": "{orders}: what a refund says came back of each part does not add up to what it handed out. Put it right in the app, or take the order out of the day.",
       "orderState": "{orders}: the order has a status that the app does not explain to the books. Change the status, or take the order out of the day.",
+      "orderRate": "{orders}: the order has tax on it, but its tax rate is missing. Enter the rate in the app, or take the order out of the day.",
       "currency": "{orders}: there are two currencies in one order. Put it right in the app, or take the order out of the day.",
       "dayPayments": "{orders}: a payment was counted on this day but not found with its order, or the other way round. Check the payments of the order, or take it out of the day.",
       "daySales": "{orders}: a sale was counted on this day but not found, or the other way round. Check the order, or take it out of the day.",

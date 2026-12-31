@@ -139,6 +139,10 @@
     "status": "mt",
     "srcHash": "49619d5799c9"
   },
+  "addOns.books.check.orderRate": {
+    "status": "mt",
+    "srcHash": "47f2fb2ec108"
+  },
   "addOns.books.check.orderState": {
     "status": "mt",
     "srcHash": "0a0412a86a5f"

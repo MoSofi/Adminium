@@ -119,7 +119,7 @@ import { withholdsOn } from '../public-api/withholds-on.js';
 import { owedPaper, stillNames, type DocumentHoldersAsk, type Holding, type Paper } from './holders.js';
 import { ownedDocumentOff } from './app-documents.js';
 import { drawnWith, NO_CURRENCY, refusedWithout } from './currency.js';
-import { filesOf, notMailedOf, XML_MIME, type DocumentFileFormat } from './files.js';
+import { filesOf, notMailedOf, withinSize, XML_MIME, type DocumentFileFormat } from './files.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import { moneyCodeOf } from './money-code.js';
@@ -1386,7 +1386,7 @@ async function drawRow(
     if (once.missing.length > 0) return { status: 'failed', document: null, error: missingSlots('unmapped or empty', outline.slots, once.missing, source.currency) };
     let produced: unknown;
     try {
-      produced = await drawnWith((input) => provider.render(input), { kind: profile.kind, subject: once.subject, formats, paper, settings, ...(await wordsIn(once.subject.locale)) });
+      produced = withinSize(await drawnWith((input) => provider.render(input), { kind: profile.kind, subject: once.subject, formats, paper, settings, ...(await wordsIn(once.subject.locale)) }));
     } catch (cause) {
       return { status: 'failed', document: null, error: cause instanceof Error ? cause.message : String(cause) };
     }
@@ -1444,7 +1444,7 @@ async function drawRow(
   const draw = async (subject: typeof built.subject): Promise<{ produced: RenderedDocument[] } | { error: string; held?: Held }> => {
     let produced: unknown;
     try {
-      produced = await drawnWith((input) => provider.render(input), { kind: profile.kind, subject, formats, paper, settings, ...(await wordsIn(subject.locale)), ...word });
+      produced = withinSize(await drawnWith((input) => provider.render(input), { kind: profile.kind, subject, formats, paper, settings, ...(await wordsIn(subject.locale)), ...word }));
     } catch (cause) {
       return { error: cause instanceof Error ? cause.message : String(cause) };
     }
@@ -1700,7 +1700,7 @@ export async function renderIntent(
 
   let produced: unknown;
   try {
-    produced = await drawnWith((input) => provider!.render(input), {
+    const answer = await drawnWith((input) => provider!.render(input), {
       kind: request.kind,
       subject: built.subject,
       settings: await deps.settingsFor(addOnKey, { installId: null, connectionId: request.connectionId }),
@@ -1708,6 +1708,7 @@ export async function renderIntent(
       paper,
       ...(await wordsFor(deps.meta, addOnKey, built.subject.locale)),
     });
+    produced = withinSize(answer);
   } catch (cause) {
     const error = cause instanceof Error ? cause.message : String(cause);
     return { status: 'failed', document: await documents.markFailed(document.id, error), error };

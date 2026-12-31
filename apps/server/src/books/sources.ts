@@ -66,8 +66,12 @@ export interface NamedCustomer {
   from: readonly (SendRow & { column: string })[];
 }
 
+/** Every check of a source's own that may not hold. Each has its sentence under `addOns:books.check`, which a test reads off this list. */
+export const BOOKS_CHECKS = ['order-total', 'order-paid', 'refund-total', 'order-state', 'order-rate', 'currency', 'day-payments', 'day-sales', 'day-sides', 'sample', 'invoice-lines', 'invoice-total', 'party', 'customer-removed', 'credit-customer-removed'] as const;
+export type BooksCheck = (typeof BOOKS_CHECKS)[number];
+
 /** `gone`: nothing to send there any more. `later`: the app could not be read. `failed`: a check of the source's own did not hold; `rows` are the ones to blame. */
-export type AppDocumentAnswer = { ok: true; document: AppDocument } | { ok: false; why: 'gone' | 'later' } | { ok: false; why: 'failed'; check: string; rows?: readonly NamedRow[]; document: AppDocument };
+export type AppDocumentAnswer = { ok: true; document: AppDocument } | { ok: false; why: 'gone' | 'later' } | { ok: false; why: 'failed'; check: BooksCheck; rows?: readonly NamedRow[]; document: AppDocument };
 
 export const BOOKS_LINE_GROUPS = ['sales', 'debts', 'money'] as const;
 export type BooksLineGroup = (typeof BOOKS_LINE_GROUPS)[number];

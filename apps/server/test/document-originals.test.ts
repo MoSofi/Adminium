@@ -19,6 +19,7 @@ import { createSampleDataService, findSampleApp } from '../src/apps/sample-data.
 import { createAppStore } from '../src/apps/store.js';
 import { createDocumentPipeline } from '../src/documents/compose.js';
 import { createDuesWatch } from '../src/documents/dues.js';
+import { DRAWN_MAX_BYTES } from '../src/documents/files.js';
 import { ORIGINAL_NOTICE_KIND } from '../src/documents/originals.js';
 import { renderDocument, type RenderDeps, type RenderRequest } from '../src/documents/render.js';
 import { createWriteService, insertRows, uncheckedForUndo, updateRows } from '../src/crud/write-service.js';
@@ -121,7 +122,7 @@ for (const [dialect, reachable] of LEGS) {
       const role = (await rolesRepo(h.meta).findBySlug('super-admin'))!;
       await rolesRepo(h.meta).assignToUser(user.id, role.id);
       owner = user.id;
-      await h.sql(`insert into ${t('clients')} (id, email, name, company, language) values (3, 'cara@x.test', 'Cara', 'Cara Makes', 'de-DE')`);
+      await h.sql(`insert into ${t('clients')} (id, email, name, company, language) values (3, 'cara@x.test', 'Cara', 'Cara Makes', 'de-DE'), (9, 'vera@x.test', 'Vera', 'Vera Makes', 'de-DE')`);
       await settingsRepo(h.meta).set('email.smtp', { host: 'localhost', port: 587, user: 'postmaster', passEncrypted: encryptSecret('hunter2', emailSecretKey(TEST_SECRET)), from: 'Studio <no-reply@north-studio.dev>', secure: false } as never);
       const views = createPublicViews(h.meta);
       const writes = createWriteService({ sequences: documentSequencesRepo(h.meta) });
@@ -487,6 +488,11 @@ for (const [dialect, reachable] of LEGS) {
       expect([file.statusCode, file.headers['content-type'], file.headers['content-disposition'], file.headers['x-content-type-options']]).toEqual([200, 'application/xml', 'attachment; filename="invoice.xml"', 'nosniff']);
       expect(file.body).toMatch(/^<Invoice>/);
       expect((await served.call('GET', `/documents/${made.data.id}/content?format=xml`)).statusCode).toBeGreaterThanOrEqual(401);
+      // Another customer, signed in as well, learns nothing: not the file, and not that there is one.
+      const other = await served.claim('vera@x.test', '203.0.113.42');
+      const theirs = await served.call('GET', `/documents/${made.data.id}/content?format=xml`, { session: other });
+      expect([theirs.statusCode, theirs.body.includes('<Invoice>')]).toEqual([404, false]);
+      expect(theirs.statusCode).toBe((await served.call('GET', '/documents/doc_none/content?format=xml', { session: other })).statusCode);
       addOn.state.xml = null;
       const plain = (await served.call('POST', '/documents/render', { session, payload: { kind: 'invoice', ref: 'studio_invoices_claimed', id: await issue() } })).json() as { data: { id: string; hasXml: boolean } };
       expect(plain.data.hasXml).toBe(false);
@@ -501,6 +507,19 @@ for (const [dialect, reachable] of LEGS) {
       addOn.state.xml = { none: true };
       const without = await drawn(await issue());
       expect([without.original === null, without.xmlFileId]).toEqual([false, null]);
+    });
+
+    it('keeps nothing of a draw whose XML is far too large to be one, and says so', async () => {
+      const id = await issue();
+      const files = async () => (await h.meta.db.selectFrom('adminium_files').select('id').execute()).length;
+      const before = await files();
+      addOn.state.xml = { bytes: DRAWN_MAX_BYTES.xml + 1 };
+      const outcome = await ask(id);
+      expect(outcome).toMatchObject({ status: 'failed' });
+      expect((outcome as { error: string }).error).toContain('XML of 11 MB, and the most is 10 MB');
+      expect(await files()).toBe(before);
+      addOn.state.xml = { bytes: DRAWN_MAX_BYTES.xml };
+      expect((await drawn(id)).xmlFileId).not.toBeNull();
     });
 
     it('mails both files, the XML alone or the PDF alone, as the add-on says for the customer', async () => {

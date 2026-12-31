@@ -8,7 +8,7 @@ import { DOCUMENT_PROBLEMS } from '@adminium/add-on-contracts';
 import { OUTSIDE_PASSING_HOLDS, OUTSIDE_PERSON_HOLDS } from '@adminium/meta';
 import { describe, expect, it } from 'vitest';
 
-import { BOOKS_WHYS } from '../src/books/sources.js';
+import { BOOKS_CHECKS, BOOKS_WHYS } from '../src/books/sources.js';
 import { BOOKS_LINE_WORDS, booksWords } from '../src/books/words.js';
 
 const LOCALES = ['en_US', 'de_DE', 'fr_FR', 'da_DK', 'cs_CZ', 'ar_EG', 'zh_CN', 'zh_TW'];
@@ -20,7 +20,6 @@ const REFUSED = all(src('books/desk.ts'), /BooksRefused\(\s*'([a-z-]+)'/g);
 /** What it passes on from the sender, the store and the apps. */
 const PASSED = ['changed', 'stuck', 'off', 'before-start', 'moved-on', 'row-taken', 'too-late', 'cannot', 'cards-went', 'sign-in', 'setup', 'permission', 'unavailable', 'busy', 'held', 'down', 'nothing-to-write', 'no-file-made'];
 const STUCK = [...all(src('outside-sends/service.ts'), /to: 'needs-you', code: '([a-z-]+)'/g), ...all(src('outside-sends/service.ts'), /why: 'stuck', code: '([a-z-]+)'/g), ...all(src('books/kind.ts'), /how: 'stuck', code: '([a-z-]+)'/g), 'no-match', 'number-used', 'row-taken', 'base-left-out', 'differs', 'twice', 'void'];
-const CHECKS = ['order-total', 'order-paid', 'refund-total', 'order-state', 'currency', 'day-payments', 'day-sales', 'day-sides', 'sample', 'invoice-lines', 'invoice-total', 'party', 'customer-removed', 'credit-customer-removed'];
 
 describe.each(LOCALES)('the words of the books in %s', async (locale) => {
   const i18n = await createServerI18n({ locale });
@@ -55,8 +54,11 @@ describe.each(LOCALES)('the words of the books in %s', async (locale) => {
       good(said);
       if (code !== 'refused') expect(said, code).not.toBe(refused);
     }
-    for (const check of CHECKS) {
-      good(words.stuck({ code: 'does-not-add-up', part: 'check', ref: check }, 'ADM-7'));
+    const unsaid = words.stuck({ code: 'does-not-add-up', part: 'check', ref: 'no-such-check' }, 'ADM-7');
+    for (const check of BOOKS_CHECKS) {
+      const said = words.stuck({ code: 'does-not-add-up', part: 'check', ref: check }, 'ADM-7');
+      good(said);
+      expect(said, check).not.toBe(unsaid);
       expect(words.stuck({ code: 'does-not-add-up', part: 'check', ref: check }, 'ADM-7', [{ label: 'T-41' }, { label: 'T-42' }]), check).toMatch(/T-41.*T-42/);
     }
     for (const why of ['unnamed', 'more', 'less'] as const) {

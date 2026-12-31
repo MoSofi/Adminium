@@ -372,7 +372,7 @@ describe('the column rules that came with ledgers', () => {
     expect(said('holds', 'state', only())).toBe('');
     expect(said('entries', 'amount', only())).toContain('a row somebody adds leaves "entries.amount" out');
     expect(said('accounts', 'name', only({ nullable: true }))).toContain('no ledger of this add-on writes "accounts.name"');
-    expect(said('entries', 'note', only({ rules: { required: true, default: 'x' } }))).toContain('take out default, required');
+    expect(said('entries', 'note', only({ rules: { required: true, default: { from: 'connection.currency' } } }))).toContain('take out default, required');
     // An app keeps no ledger, so it has no such column.
     expect(issuesOf({ ...host('orders', (table) => ({ ...table, columns: [...table.columns, { ref: 'mark', type: 'text', maxLength: 20, nullable: true, rules: { ledgerOnly: true } }] })), compatibility: { minAdminiumVersion: LEDGER_COLUMNS_FLOOR } }).join('\n')).toContain('no ledger of this add-on writes "orders.mark"');
   });

@@ -17,6 +17,7 @@ import { venueClock, venueDay, wallTimeToInstant } from '../../crud/venue-time.j
 import { bindWriteValue } from '../../crud/write-values.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
 import { movedBack, NOT_REAL, realMoney, type Moved } from '../moved.js';
+import type { BooksCheck } from '../sources.js';
 import { CASH_OFF, filledBy, type Family, type OrderPart, type PaymentFigures, type RefundFigures, type RowKind } from './figures.js';
 import type { AppPlace, TakingsEntry } from './places.js';
 
@@ -104,7 +105,7 @@ export interface LoadedFamily {
   /** The day it was once sold on, also where it was given up since. Null: never, or its rows do not say. */
   soldOnce: string | null;
   /** Its own rows say something that cannot be booked: another currency, a state the app does not name. */
-  trouble: 'currency' | 'order-state' | 'order-rate' | null;
+  trouble: Extract<BooksCheck, 'currency' | 'order-state' | 'order-rate'> | null;
 }
 
 /** A question to an app's table, whose columns nobody knows before. */

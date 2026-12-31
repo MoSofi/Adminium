@@ -184,6 +184,31 @@ describe('emailing a drawn document', () => {
     expect(payload.attachments).toEqual([{ fileId, filename: 'INV-1042.pdf' }]);
   });
 
+  it('carries an e-invoice’s XML beside the PDF, and goes out with neither when the XML is gone', async () => {
+    await configureSmtp(meta);
+    const profile = await seedProfile(meta, { emailSlot: 'customerEmail' });
+    const drawn = async (id: string): Promise<DocumentRow> => {
+      const row = await seedDocument(meta);
+      await documentsRepo(meta).markRendered(row.id, { number: id, fileId: await seedFile(meta, `${id}_pdf`), htmlFileId: null, format: 'pdf' }, Date.now());
+      await meta.db.updateTable('adminium_documents').set({ xmlFileId: await seedFile(meta, `${id}_xml`) }).where('id', '=', row.id).execute();
+      return (await documentsRepo(meta).findById(row.id))!;
+    };
+    const send = async (document: DocumentRow) => await emailDocument({ meta, secret: TEST_SECRET }, { document, profile });
+    const attached = async () =>
+      (await meta.db.selectFrom('adminium_jobs').select('payload').where('kind', '=', 'email.send').execute()).map((job) =>
+        ((JSON.parse(String(job.payload)) as { attachments?: { fileId: string }[] }).attachments ?? []).map((file) => file.fileId).sort(),
+      );
+
+    expect(await send(await drawn('a'))).toBe('sent');
+    expect(await attached()).toEqual([['a_pdf', 'a_xml']]);
+
+    const gone = await drawn('b');
+    await filesRepo(meta).markDeleted('b_xml', Date.now());
+    expect(await send(gone)).toBe('not-sent:no-file');
+    expect((await documentsRepo(meta).findById(gone.id))?.delivery).toBe('not-sent:no-file');
+    expect(await attached()).toHaveLength(1);
+  });
+
   it('says a redrawn document replaces the copy already sent, and the register says which one stands', async () => {
     /*
      * A row drawn again is the same document under the same number. The

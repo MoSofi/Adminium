@@ -21,7 +21,7 @@ import type { BooksGear, OutsideChannel, OutsidePart, OutsideSeenTo } from '@adm
 import { OUTSIDE_TIMES, type Drafted, type HeldOutside, type News, type Opened, type Refused, type SendKind, type SendLink, type SendRow } from '../outside-sends/service.js';
 import { isFileLine, type BooksFiles } from './file.js';
 import { booksProviderFor, companyOf, serviceOf, type BooksProviderDeps } from './provider.js';
-import { COLLECTIVE, type AppSides, type BooksAnswers, type BooksQuestion, type BooksSources } from './sources.js';
+import { COLLECTIVE, type AppSides, type BooksAnswers, type BooksCheck, type BooksQuestion, type BooksSources } from './sources.js';
 
 export const BOOKS_CHANNEL = 'books';
 
@@ -246,7 +246,7 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       if (document.never !== undefined) return { ok: true, about, parts, body: null, who: null, byItself: false, never: document.never, shown };
       // Whoever reads the app leaves these out. One that slips through stops here, named, and never becomes a sale.
       const tried = (await deps.onlyTried?.(parts)) ?? [];
-      if (tried.length > 0) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'check', ref: 'sample', about, parts, shown, rows: tried.map((row) => ({ ...row, label: row.rowKey })) };
+      if (tried.length > 0) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'check', ref: 'sample' satisfies BooksCheck, about, parts, shown, rows: tried.map((row) => ({ ...row, label: row.rowKey })) };
       // Nothing is made there, so nothing has to be matched.
       if (lookOnly) return { ok: true, about, parts, body: null, who: party?.name ?? null, needs: document.needs ?? null, byItself: true, lookOnly, shown };
 

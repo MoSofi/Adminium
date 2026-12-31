@@ -15,6 +15,27 @@ export type DocumentFileFormat = (typeof DOCUMENT_FILE_FORMATS)[number];
 
 export const XML_MIME = 'application/xml';
 
+const MB = 1024 * 1024;
+/**
+ * The most bytes a file an add-on draws may have. A document has at most 5,000
+ * lines: as a PDF or a page they come to a few megabytes with the logo and
+ * the pictures, as an e-invoice's XML to about six. Every file is held in memory while
+ * it is stored, mailed and opened, and an original is kept for years, so one
+ * far past that is a fault of the add-on's, never a document.
+ */
+export const DRAWN_MAX_BYTES: Readonly<Record<DocumentFileFormat, number>> = { html: 25 * MB, pdf: 25 * MB, xml: 10 * MB };
+
+/** What an add-on drew, or an error that names the file that is too large: nothing of the draw is kept then. */
+export function withinSize<Out>(drawn: Out): Out {
+  if (Array.isArray(drawn)) {
+    for (const one of drawn as readonly { format: DocumentFileFormat; bytes: { byteLength: number } }[]) {
+      const most = DRAWN_MAX_BYTES[one.format];
+      if (one.bytes.byteLength > most) throw new Error(`TOO_LARGE: the add-on drew a ${one.format.toUpperCase()} of ${String(Math.ceil(one.bytes.byteLength / MB))} MB, and the most is ${String(most / MB)} MB`);
+    }
+  }
+  return drawn;
+}
+
 type Files = Pick<DocumentRow, 'fileId' | 'htmlFileId' | 'xmlFileId'>;
 
 /** Every file a document has. */

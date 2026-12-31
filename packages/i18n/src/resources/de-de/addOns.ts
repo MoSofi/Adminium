@@ -175,6 +175,7 @@ export default {
       "orderPaid": "{orders}: Die App zählt einen anderen Betrag als bezahlt, als die Zahlungen ergeben. Prüfen Sie die Zahlungen, oder nehmen Sie die Bestellung aus dem Tag heraus.",
       "refundTotal": "{orders}: Was laut einer Erstattung von jedem Teil zurückkam, ergibt nicht den ausgezahlten Betrag. Berichtigen Sie sie in der App, oder nehmen Sie die Bestellung aus dem Tag heraus.",
       "orderState": "{orders}: Die Bestellung hat einen Status, den die App der Buchhaltung nicht erklärt. Ändern Sie den Status, oder nehmen Sie die Bestellung aus dem Tag heraus.",
+      "orderRate": "{orders}: Auf der Bestellung steht Steuer, aber ihr Steuersatz fehlt. Tragen Sie den Satz in der App ein, oder nehmen Sie die Bestellung aus dem Tag heraus.",
       "currency": "{orders}: In einer Bestellung stehen zwei Währungen. Berichtigen Sie sie in der App, oder nehmen Sie die Bestellung aus dem Tag heraus.",
       "dayPayments": "{orders}: Eine Zahlung wurde an diesem Tag gezählt, aber nicht bei ihrer Bestellung gefunden, oder umgekehrt. Prüfen Sie die Zahlungen der Bestellung, oder nehmen Sie sie aus dem Tag heraus.",
       "daySales": "{orders}: Ein Verkauf wurde an diesem Tag gezählt, aber nicht gefunden, oder umgekehrt. Prüfen Sie die Bestellung, oder nehmen Sie sie aus dem Tag heraus.",

@@ -22,7 +22,7 @@ import { isErasedAddress } from '../../privacy/erase-values.js';
 import { erasedNameOf } from '../../privacy/sources.js';
 import type { SourceRef } from '../../outside-sends/service.js';
 import { movedBack, realMoney } from '../moved.js';
-import { collectiveQuestion, rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksLine, type BooksProof, type BooksUndated, type BooksWhy, type NamedCustomer } from '../sources.js';
+import { collectiveQuestion, rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksCheck, type BooksLine, type BooksProof, type BooksUndated, type BooksWhy, type NamedCustomer } from '../sources.js';
 import { createBefore, type OldRows } from './before.js';
 import { rateBp, share } from './figures.js';
 import type { AppPlace, InvoicesEntry } from './places.js';
@@ -269,7 +269,7 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
     total: number;
     lines: { line: string; text: string; net: number; tax: number }[];
     /** The check that does not hold. */
-    wrong: string | null;
+    wrong: BooksCheck | null;
   }
   /** The line of a sale without tax. A rate of 0 % that the law names (`solar-zero-rate`) is a rate and no exemption: a sale at 0 %. */
   const without = (note: string): string => (/reverse/i.test(note) ? 'reverse-charge' : /zero-rate/i.test(note) ? 'sales.0' : 'exempt');
@@ -289,7 +289,7 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
       lines.set(line, [a + n, b + t]);
     };
     const part = said.lines === undefined ? undefined : entry.parts.get(said.lines.part);
-    let wrong: string | null = null;
+    let wrong: BooksCheck | null = null;
     if (said.lines !== undefined && part !== undefined) {
       const { net: n, tax: t, rate, exempt } = said.lines;
       const rows = await among(place, part.table, part.link, [doc[entry.document.primaryKey[0]!]]);
@@ -375,7 +375,7 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
    * a person: every removed customer would share one contact otherwise. They
    * may say that this one goes to the collective contact.
    */
-  async function namedFor(channel: OutsideChannel, id: string | null, found: AccountingParty | 'removed' | null, credit: boolean): Promise<{ party: AccountingParty | null; check: string | null }> {
+  async function namedFor(channel: OutsideChannel, id: string | null, found: AccountingParty | 'removed' | null, credit: boolean): Promise<{ party: AccountingParty | null; check: BooksCheck | null }> {
     if (found !== null && found !== 'removed') return { party: found, check: null };
     const said = id !== null && (await store.answers(channel.id)).some((one) => one.question === collectiveQuestion(id) && one.answer !== null);
     if (!said) return { party: null, check: found === null ? 'party' : credit ? 'credit-customer-removed' : 'customer-removed' };

@@ -12,7 +12,7 @@ import { currencyScale } from '@adminium/manifest';
 import { booksRepo, outsideSendsRepo, type MetaDb, type OutsideChannel, type OutsidePart, type OutsideSend, type PartFigures } from '@adminium/meta';
 
 import type { NamedRow, SendRow, SourceRef } from '../../outside-sends/service.js';
-import { rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksLine, type BooksOpening } from '../sources.js';
+import { rowRef, type AppDocument, type AppDocumentAnswer, type AppSides, type BooksAnswers, type BooksCheck, type BooksLine, type BooksOpening } from '../sources.js';
 import { asksOn, bookDay, countedAsks, unbookedOf, type DayBooked, type DayRules, type Unbooked } from './day.js';
 import { cardFigures, eventsOf, leftOpen, notEntered, openSplit, plus, refundsOff, tidy, type Figures, type OrderFigures, type RefundOff, type RowKind } from './figures.js';
 import { createBefore, oldTakings } from './before.js';
@@ -345,8 +345,8 @@ export function createDays(deps: DaysDeps) {
       parts.push(...partsIn(place, one, tableOf, owner));
       addUp(booked, one);
     };
-    const blame = new Map<string, NamedRow[]>();
-    const say = (check: string, ...rows: NamedRow[]): void => void blame.set(check, [...(blame.get(check) ?? []), ...rows]);
+    const blame = new Map<BooksCheck, NamedRow[]>();
+    const say = (check: BooksCheck, ...rows: NamedRow[]): void => void blame.set(check, [...(blame.get(check) ?? []), ...rows]);
     /** The names given on this day, by payments' table: a payment that was moved stands in it twice. */
     const names = new Map<string, Map<string, number>>();
     for (const entry of place.takings) {
