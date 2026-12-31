@@ -140,6 +140,9 @@
     },
     "mail": "The document is still being prepared. It will be behind the link shortly.",
     "waiting": "The document is being prepared. Try again in a moment.",
+    "first": {
+      "says": "The document {number}, which this one is written on, has not been made yet. Put that one right first."
+    },
     "elsewhere": {
       "title": "{number} was issued to somebody else, or to another address",
       "body": "Its record names somebody else or another address now, or its link belongs to another address or to none, so whoever asked for the document got none. If it is the same person, open the document and send it to them yourself. If not, give the record back to the person it was issued to, or cancel it and issue a new one.",

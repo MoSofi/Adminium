@@ -173,7 +173,8 @@ function documentColumnRefused(profile: DocumentProfile, view: SnapshotView): st
     // An add-on's rows found by a pair are no table of this reader's view to hide a column of: they are this row's own, wherever it is read.
     // The link the rows are found by is read too: which rows point at this one is what the list tells.
     source.pair === undefined &&
-    ([source.fkColumn, ...Object.values(source.columns), source.orderBy, source.where?.column, source.unless].some((column) => hidden(source.table, column)) ||
+    (own(source.of) ||
+      [source.fkColumn, ...Object.values(source.columns), source.orderBy, source.where?.column, source.unless].some((column) => hidden(source.table, column)) ||
       Object.values(source.lists ?? {}).some((list) => hidden(list.table, list.fkColumn) || hidden(list.table, list.column) || hidden(list.table, list.orderBy)));
   // A night's own figures are the price's dates and rates; `<via>.<column>` is a column of the rate row.
   const nightly = (source: { column: string; columns: Record<string, string> }): boolean => {

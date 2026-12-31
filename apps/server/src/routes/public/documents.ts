@@ -366,6 +366,12 @@ export function createDocumentAccess(deps: {
       return { state: 'none' };
     }
     for (const mapped of Object.values(profile.mapping as ProfileMapping)) {
+      // A list of the rows of the one this row hangs on (`of`) is read through that one.
+      const lists = 'sources' in mapped ? mapped.sources.flatMap((one) => ('collection' in one ? [one.collection] : [])) : 'collection' in mapped ? [mapped.collection] : [];
+      for (const { of } of lists) {
+        const parent = of === undefined ? undefined : outboundKey(view, base, of)?.tableId;
+        if (parent !== undefined && !needed.has(parent)) needed.set(parent, 'linked');
+      }
       if (!('ref' in mapped)) continue;
       const target = mapped.table ?? outboundKey(view, base, mapped.ref)?.tableId;
       if (target !== undefined && !needed.has(target)) needed.set(target, 'linked');

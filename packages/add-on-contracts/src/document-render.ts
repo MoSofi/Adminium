@@ -490,6 +490,12 @@ export interface RenderInput {
    * input alone.
    */
   original?: {
+    /**
+     * The other originals of the same row; of a credit note, that of the
+     * document it is written on. Whom that one names, this one names: of the
+     * slots both kinds have, the host hands over what they said there, also
+     * where this one's own mapping reads none.
+     */
     others: readonly DocumentOriginalRef[];
     /**
      * Of an original that was held back and is tried again: the slots and
@@ -656,8 +662,11 @@ export interface DocumentRenderer {
   /**
    * The kinds that can have an original, and the state of the row it is made
    * in: `issued` and `void` as the shape the row's table is built on says them
-   * (`books.document.when` and `.void`). A provider without it is never sent
-   * `original` or `copy`.
+   * (`books.document.when` and `.void`), and `credited` for a row of its
+   * credit notes (`books.credits`), which is issued once it has its number. A
+   * kind that is drawn of both, a credit note over the whole of an invoice
+   * and one over a part of it, is listed once for each. A provider without it
+   * is never sent `original` or `copy`.
    */
   originals?(): readonly DocumentOriginalKind[];
   /** What would hold the original of this row back, without drawing it; also of a draft. Nothing: an empty list. */
@@ -666,7 +675,8 @@ export interface DocumentRenderer {
 
 export interface DocumentOriginalKind {
   kind: string;
-  when: 'issued' | 'void';
+  /** `credited` is known to a host from 0.4.33 on; an earlier one makes no original of such a row. */
+  when: 'issued' | 'void' | 'credited';
   /**
    * What makes sense only as a whole, by the names of its parts: slots of the
    * kind (`customerLines`, `customerPostcode`, `customerCity`), and settings

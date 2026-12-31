@@ -12,7 +12,8 @@
  *
  * WHAT A ROW WAS ISSUED AS is read from the shape its table is built on
  * (`books.document`): its number, and the states in which it is issued or
- * void. An original belongs to one row, one kind and one number, whatever
+ * void. A credit note is a row of its own (`books.credits`): it is issued as
+ * soon as it has its number, and hangs on the row of its invoice. An original belongs to one row, one kind and one number, whatever
  * else of the row changes. A key a database gives twice (SQLite counts on
  * from the last row that is there) is told apart by when the row was made and
  * whose it is ({@link rowMark}): a new row never gets an older one's document.
@@ -23,8 +24,8 @@
  */
 import { createHash } from 'node:crypto';
 
-import { shapeDefinitionSchema, shapeKey, type Outbox, type ShapeBooks } from '@adminium/manifest';
-import { ENDED_ROW, appOutboxesRepo, appTablesRepo, entityKeyOf, manifestsRepo, paymentSettingsRepo, type CredentialCrypto, type DocumentProfile, type DocumentRow, type MetaDb, type RecordRef } from '@adminium/meta';
+import { BOOKS_DOCUMENT_PART, shapeDefinitionSchema, shapeKey, type Outbox, type ShapeBooks } from '@adminium/manifest';
+import { ENDED_ROW, appOutboxesRepo, appTablesRepo, entityKeyOf, manifestsRepo, paymentSettingsRepo, realTableOf, type CredentialCrypto, type DocumentProfile, type DocumentRow, type MetaDb, type RecordRef } from '@adminium/meta';
 import { BUILTIN_LOCALE_IDS } from '@adminium/i18n';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
@@ -32,11 +33,14 @@ import { z } from 'zod';
 import { recordPagePath } from '../pages/record-page.js';
 import type { EffectiveColumn } from '../connections/effective-schema.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
+import { outboundKey } from './outbound-key.js';
+import type { IssuedState } from './provider.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import type { EmailLogger } from '../email/send.js';
 import { recipientLocale, translatorFor, translatorIn } from '../i18n/server-i18n.js';
 import { readInstant } from '../crud/moments.js';
-import { defaultSchemaOf, recordIsTable } from '../installs/table-id.js';
+import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
+import { defaultSchemaOf, recordIsTable, tableIdIn } from '../installs/table-id.js';
 import { notify, type NotificationPublisher } from '../notifications/notify.js';
 import { usableLanguage } from '../outbox/language.js';
 import { rowOf } from '../outbox/linked-row.js';
@@ -54,13 +58,26 @@ const NO_SECRETS: CredentialCrypto = {
   },
 };
 
+/** The document a credit note is written on. */
+export interface CreditedDocument {
+  entity: RecordRef;
+  /** The number it was issued with, or null: it was not. */
+  number: string | null;
+  /** Which row it is, beside its key. */
+  row: string | null;
+  /** The credit note's own column that leads to it. */
+  link: string;
+}
+
 /** What a row was issued as. */
 export interface IssuedAs {
   /** The state the shape calls it, or null: a draft. */
-  state: 'issued' | 'void' | null;
+  state: IssuedState | null;
   number: string | null;
-  /** The latest moment of which it is known that it was not issued, or not voided, before it. */
-  notBefore: { issued: number | null; void: number | null };
+  /** The latest moment of which it is known that it was not issued, not voided, or not written as a credit note, before it. */
+  notBefore: Readonly<Record<IssuedState, number | null>>;
+  /** Of a table of credit notes alone: the document this one is written on; null where it is on none that is there. */
+  on?: CreditedDocument | null;
   /** Which row it is, beside its key. */
   row: string | null;
   /** The language its customer is written to in, where the app keeps one. */
@@ -144,6 +161,15 @@ export async function issuedElsewhere(meta: MetaDb, number: string): Promise<Sai
   return says;
 }
 
+/** A credit note waits for the document it is written on, which is held back itself. */
+export async function documentFirst(meta: MetaDb, number: string): Promise<SaidInEach> {
+  const says: Record<string, string> = {};
+  for (const id of BUILTIN_LOCALE_IDS) {
+    says[id.replaceAll('_', '-')] = (await translatorIn(meta, id)).t('files:originals.first.says', { defaultValue: 'The document {number}, which this one is written on, has not been made yet. Put that one right first.', number });
+  }
+  return says;
+}
+
 /** The one reason an add-on answers `check` with for a row whose original is gone. */
 const MISSING = 'original-missing';
 
@@ -199,8 +225,9 @@ export function movedMark(kept: string | null, from: unknown, to: unknown): stri
  * wrote down as it was. The day on the document says nothing of that: a
  * person may write a later one on it.
  */
-export function notBefore(columns: readonly EffectiveColumn[], row: Readonly<Record<string, unknown>>, words: ShapeBooks['document'], state: 'issued' | 'void'): number | null {
-  const became = [words.when, ...(state === 'void' && words.void !== undefined ? [words.void] : [])];
+export function notBefore(columns: readonly EffectiveColumn[], row: Readonly<Record<string, unknown>>, words: ShapeBooks['document'], state: IssuedState): number | null {
+  // A credit note is issued as it is made.
+  const became = state === 'credited' ? [] : [words.when, ...(state === 'void' && words.void !== undefined ? [words.void] : [])];
   // Only where the state is one value: among several (sent, then paid) a move from one to the next stamps again, and that is no moment of issue.
   const saysWhen = (column: EffectiveColumn): boolean => {
     if (column.stamp?.set !== 'now' || column.stamp.notEarlier === true) return false;
@@ -239,17 +266,21 @@ export async function tableSince(meta: MetaDb, profile: DocumentProfile): Promis
 
 /** A table whose rows are issued, as the shape it is built on says it. */
 export interface IssuingTable {
-  words: ShapeBooks['document'];
+  /** Whether its rows are the shape's documents, or the credit notes written on them. */
+  part: 'document' | 'credits';
+  words: ShapeBooks;
+  /** `<add-on>/<shape>@<version>`. */
+  shape: string;
   /** The app that made it. */
   appKey: string;
   /** The column that says whose a row is. */
   person: string | null;
 }
 
-/** What a shape says of its books, by `<add-on>/<shape>@<version>`: a version of a shape never changes. */
-const SHAPES = new Map<string, ShapeBooks['document']>();
+/** What a shape says of its books, by `<add-on>/<shape>@<version>`; null: nothing. A version of a shape never changes. */
+const SHAPES = new Map<string, ShapeBooks | null>();
 
-async function wordsOfShape(meta: MetaDb, built: string): Promise<ShapeBooks['document'] | null> {
+async function wordsOfShape(meta: MetaDb, built: string): Promise<ShapeBooks | null> {
   const known = SHAPES.get(built);
   if (known !== undefined) return known;
   const addOnKey = built.split('/')[0]!;
@@ -258,9 +289,9 @@ async function wordsOfShape(meta: MetaDb, built: string): Promise<ShapeBooks['do
     for (const candidate of (installed.document as { addOn?: { shapes?: unknown[] } } | null)?.addOn?.shapes ?? []) {
       const shape = shapeDefinitionSchema.safeParse(candidate);
       if (!shape.success || shapeKey(addOnKey, shape.data) !== built) continue;
-      const words = shape.data.books?.document;
-      if (words !== undefined) SHAPES.set(built, words);
-      return words ?? null;
+      const words = shape.data.books ?? null;
+      SHAPES.set(built, words);
+      return words;
     }
   }
   return null;
@@ -277,29 +308,67 @@ export async function issuingTable(meta: MetaDb, connectionId: string, table: { 
   const records = await appTablesRepo(meta).byTable(connectionId, table.name);
   const named = records.length > 0 ? records : await appTablesRepo(meta).byTable(connectionId, `${table.schema}.${table.name}`);
   // `<add-on>/<shape>@<version>#<part>`
-  const documents = named.filter((one) => (app === undefined || one.appKey === app) && one.builtOn?.endsWith('#document') === true);
-  if (documents.length === 0) return null;
+  const built = named.filter((one) => (app === undefined || one.appKey === app) && one.builtOn?.includes('#') === true);
+  if (built.length === 0) return null;
   const own = await defaultSchemaOf(meta, connectionId);
-  for (const record of documents) {
+  for (const record of built) {
     if (!recordIsTable(record, table, own)) continue;
-    const words = await wordsOfShape(meta, record.builtOn!.split('#')[0]!);
-    if (words !== null) return { words, appKey: record.appKey, person: (await recipientOf(meta, record.appKey, connectionId))?.via ?? null };
+    const [shape, on] = record.builtOn!.split('#') as [string, string];
+    const words = await wordsOfShape(meta, shape);
+    const part = words === null ? null : on === BOOKS_DOCUMENT_PART ? 'document' : on === words.credits?.part ? 'credits' : null;
+    if (words !== null && part !== null) return { part, words, shape, appKey: record.appKey, person: (await recipientOf(meta, record.appKey, connectionId))?.via ?? null };
   }
   return null;
 }
 
+/** The table of the documents that the rows of a table of credit notes are written on, by the app's own name of it, and the column that leads there; null where the app has none. */
+export async function creditedTable(meta: MetaDb, connectionId: string, view: SnapshotView, table: ResolvedTable, found: Pick<IssuingTable, 'shape' | 'appKey'>): Promise<{ table: ResolvedTable; ref: string; link: string } | null> {
+  for (const record of await appTablesRepo(meta).forInstall(connectionId, found.appKey)) {
+    if (record.builtOn !== `${found.shape}#${BOOKS_DOCUMENT_PART}`) continue;
+    const documents = view.linkTable(tableIdIn(view.model, realTableOf(record)));
+    const [key, ...others] = documents?.primaryKey ?? [];
+    if (documents === null || key === undefined || others.length > 0) continue;
+    const link = [...table.columns.keys()].find((column) => {
+      const to = outboundKey(view, table, column);
+      return to?.tableId === documents.id && to.column === key;
+    });
+    if (link !== undefined) return { table: documents, ref: record.ref, link };
+  }
+  return null;
+}
+
+/** The tables whose originals share their numbers with this mapping's: an app's documents of one shape and the credit notes on them. */
+export async function numberedTogether(meta: MetaDb, profile: DocumentProfile): Promise<string[]> {
+  if (profile.ownerApp === null) return [];
+  const view = await loadSnapshotView(meta, profile.connectionId);
+  const table = view.linkTable(profile.table);
+  const found = table === null ? null : await issuingTable(meta, profile.connectionId, table, profile.ownerApp);
+  if (found === null || found.words.credits === undefined) return [];
+  const parts = [BOOKS_DOCUMENT_PART, found.words.credits.part].map((part) => `${found.shape}#${part}`);
+  return (await appTablesRepo(meta).forInstall(profile.connectionId, found.appKey)).filter((one) => parts.includes(one.builtOn ?? '')).map((one) => tableIdIn(view.model, realTableOf(one)));
+}
+
+/** The columns that say what a row is issued as. */
+export function issuedColumns({ part, words }: IssuingTable): string[] {
+  if (part === 'credits') return [words.credits!.number];
+  const { number, when, void: voided } = words.document;
+  return [number, when.column, ...(voided === undefined ? [] : [voided.column])];
+}
+
 /** The state and the number a row was issued with, by its table's own words. */
-export function issuedStateOf(words: ShapeBooks['document'], row: Readonly<Record<string, unknown>>): Pick<IssuedAs, 'state' | 'number'> {
+export function issuedStateOf({ part, words }: Pick<IssuingTable, 'part' | 'words'>, row: Readonly<Record<string, unknown>>): Pick<IssuedAs, 'state' | 'number'> {
   const is = (chosen: { column: string; in: readonly unknown[] } | undefined): boolean => chosen !== undefined && chosen.in.some((value) => String(value) === String(row[chosen.column]));
-  const number = row[words.number];
+  const number = row[part === 'credits' ? words.credits!.number : words.document.number];
   return {
-    state: is(words.when) ? 'issued' : is(words.void) ? 'void' : null,
+    state: part === 'credits' ? 'credited' : is(words.document.when) ? 'issued' : is(words.document.void) ? 'void' : null,
     number: number === null || number === undefined || String(number) === '' ? null : String(number),
   };
 }
 
 export function createIssuedAs(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }) {
   const { meta } = deps;
+
+  const dbOf = async (profile: DocumentProfile, within: Kysely<SourceDatabase> | undefined): Promise<Kysely<SourceDatabase>> => within ?? ((await deps.manager.data(profile.connectionId)).db as Kysely<SourceDatabase>);
 
   /** `db`: the save the row was written in, where that is still open. */
   return async function issuedAs(input: { profile: DocumentProfile; row: Readonly<Record<string, unknown>>; tables: readonly string[]; db?: Kysely<SourceDatabase> | undefined }): Promise<IssuedAs | null> {
@@ -312,13 +381,26 @@ export function createIssuedAs(deps: { meta: MetaDb; manager: Pick<ConnectionMan
     const kept = await withholdsOn(meta, profile.connectionId);
     if (input.tables.some((one) => withholdRulesOf(kept, one).length > 0)) return null;
     const recipient = await recipientOf(meta, profile.ownerApp, profile.connectionId);
+    const since = (state: IssuedState): number | null => notBefore(table.table.columns, row, found.words.document, state);
+    const on = found.part === 'credits' ? await creditedBy(profile, view, table, found, row, recipient, input.db) : undefined;
     return {
-      ...issuedStateOf(found.words, row),
-      notBefore: { issued: notBefore(table.table.columns, row, found.words, 'issued'), void: notBefore(table.table.columns, row, found.words, 'void') },
+      ...issuedStateOf(found, row),
+      notBefore: { issued: since('issued'), void: since('void'), credited: since('credited') },
       row: rowMark(table.table.columns, row, recipient?.via),
-      language: recipient === null ? null : await languageOf(profile, view, row, recipient, input.db),
+      language: recipient === null ? null : await languageOf(profile, view, on === undefined ? row : (on?.values ?? {}), recipient, input.db),
+      ...(on === undefined ? {} : { on: on === null ? null : on.document }),
     };
   };
+
+  /** The document a credit note is written on, as its row stands now. */
+  async function creditedBy(profile: DocumentProfile, view: SnapshotView, table: ResolvedTable, found: IssuingTable, row: Readonly<Record<string, unknown>>, recipient: Outbox['recipient'] | null, within: Kysely<SourceDatabase> | undefined): Promise<{ document: CreditedDocument; values: Readonly<Record<string, unknown>> } | null> {
+    const to = await creditedTable(meta, profile.connectionId, view, table, found);
+    const values = to === null ? null : await rowOf(await dbOf(profile, within), view, to.table.id, row[to.link]);
+    if (to === null || values === null) return null;
+    const pk = { [to.table.primaryKey[0]!]: values[to.table.primaryKey[0]!] };
+    const { number } = issuedStateOf({ part: 'document', words: found.words }, values);
+    return { document: { entity: { connectionId: profile.connectionId, table: to.table.id, pk, label: entityKeyOf(pk) }, number, row: rowMark(to.table.table.columns, values, recipient?.via), link: to.link }, values };
+  }
 
   /** The language the app's own mails to this row's customer are written in: the row's, else the person's it links. */
   async function languageOf(profile: DocumentProfile, view: Awaited<ReturnType<typeof loadSnapshotView>>, row: Readonly<Record<string, unknown>>, recipient: Outbox['recipient'], within: Kysely<SourceDatabase> | undefined): Promise<string | null> {
@@ -326,8 +408,7 @@ export function createIssuedAs(deps: { meta: MetaDb; manager: Pick<ConnectionMan
     if (typeof recipient.language === 'object') return usableLanguage(row[recipient.language.column]);
     const person = view.linkTable(recipient.table);
     if (person === null || row[recipient.via] === undefined) return null;
-    const db = within ?? ((await deps.manager.data(profile.connectionId)).db as Kysely<SourceDatabase>);
-    return usableLanguage((await rowOf(db, view, person.id, row[recipient.via]))?.[recipient.language]);
+    return usableLanguage((await rowOf(await dbOf(profile, within), view, person.id, row[recipient.via]))?.[recipient.language]);
   }
 }
 

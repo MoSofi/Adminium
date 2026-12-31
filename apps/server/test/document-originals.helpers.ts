@@ -83,8 +83,57 @@ export const REASONS = [{ code: 'NO_ADDRESS', about: 'customer', text: HELD }];
 
 export const lostOf = (number: string) => ({ 'en-US': `The original of ${number} is not here.`, 'de-DE': `Das Original zu ${number} fehlt.` });
 
+/** What a credit note on a part of an invoice says besides: the invoice's lines, and the notes that were written on it. */
+const CREDIT_SLOTS = [
+  { id: 'clientAddress', type: 'text', required: false },
+  { id: 'amount', type: 'money', required: false },
+  { id: 'lines', type: 'collection', required: false, columns: [{ id: 'description', type: 'text' }, { id: 'amount', type: 'money' }] },
+  { id: 'notes', type: 'collection', required: false, columns: [{ id: 'number', type: 'text' }, { id: 'amount', type: 'money' }] },
+];
+
+/** The shape with credit notes of their own, on an invoice: each with its number, its day, its amount and the rate it takes back. */
+export function creditsShape(): Record<string, unknown> {
+  const shape = booksShape() as { parts: Record<string, unknown>; documentProfiles: unknown[]; books: Record<string, unknown> };
+  shape.parts['credits'] = { columns: CREDIT_COLUMNS('document') };
+  shape.documentProfiles.push({
+    kind: 'credit-note',
+    part: 'credits',
+    name: 'Credit note',
+    mapping: {
+      number: { column: 'number' },
+      amount: { column: 'amount' },
+      invoiceNumber: { via: 'invoice_id', column: 'number' },
+      lines: { collection: { table: 'lines', via: 'invoice_id', of: 'invoice_id', orderBy: 'position', columns: { description: 'description', amount: 'amount' } } },
+      notes: { collection: { table: 'credits', via: 'invoice_id', of: 'invoice_id', columns: { number: 'number', amount: 'amount' } } },
+    },
+  });
+  shape.books['credits'] = { part: 'credits', number: 'number', day: 'issued_on', amount: 'amount', rate: 'tax_rate' };
+  return shape as Record<string, unknown>;
+}
+const CREDIT_COLUMNS = (invoices: string): Record<string, unknown>[] => [
+  { ref: 'id', type: 'int', role: 'pk' },
+  { ref: 'invoice_id', type: 'fk', references: invoices },
+  { ref: 'number', type: 'text', maxLength: 24, nullable: true },
+  { ref: 'issued_on', type: 'date', nullable: true },
+  { ref: 'amount', type: 'decimal', scale: 'currency', nullable: true },
+  { ref: 'tax_rate', type: 'decimal', scale: 3, nullable: true },
+];
+
+/** The studio with a table of credit notes built on that shape. What is printed of the client stands on the invoice itself. */
+export function creditsManifest(): Record<string, unknown> {
+  const manifest = originalsManifest();
+  const { tables } = manifest['requiredSchema'] as { tables: { ref: string; columns: Record<string, unknown>[]; builtOn?: string; part?: string }[] };
+  tables.find((table) => table.ref === 'invoices')!.columns.push({ ref: 'billed_to', type: 'text', maxLength: 120, nullable: true });
+  tables.push({ ref: 'credit_notes', builtOn: 'invoices/invoice@1', part: 'credits', columns: CREDIT_COLUMNS('invoices') });
+  const documents = manifest['documents'] as { kind: string; table: string; mapping: Record<string, unknown> }[];
+  documents.find((one) => one.kind === 'invoice')!.mapping['clientName'] = { column: 'billed_to' };
+  documents.find((one) => one.kind === 'credit-note')!.mapping['clientName'] = { column: 'billed_to' };
+  documents.push({ kind: 'credit-note', addOn: 'invoices', table: 'credit_notes', name: 'Credit note', mapping: { clientName: { via: 'invoice_id', column: 'billed_to' } } } as never);
+  return manifest;
+}
+
 export function drawingAddOn() {
-  const state = { deaf: false, on: true, bySettings: false, held: false, needsAddress: false, needsTown: false, refusesOld: false, fails: false, wait: null as null | (() => Promise<void>), prints: null as null | ((input: Input) => string), asks: null as null | ((slots: unknown[]) => unknown[]), xml: null as null | XmlAnswer, inputs: [] as Input[], checks: [] as Input[] };
+  const state = { deaf: false, credits: false, on: true, bySettings: false, held: false, needsAddress: false, needsTown: false, refusesOld: false, fails: false, wait: null as null | (() => Promise<void>), prints: null as null | ((input: Input) => string), asks: null as null | ((slots: unknown[]) => unknown[]), xml: null as null | XmlAnswer, inputs: [] as Input[], checks: [] as Input[] };
   const slots: Record<string, unknown[]> = {
     invoice: [
       { id: 'number', type: 'text', required: false },
@@ -112,7 +161,10 @@ export function drawingAddOn() {
   const old = {
     key: 'invoices',
     kinds: () => Object.keys(slots).map((id) => ({ id, formats: ['pdf', 'html'] as const, paper: ['a4', 'letter'], ...(state.xml === null ? {} : { data: ['xml'] as const }) })),
-    describe: (kind: string) => ({ slots: state.asks === null ? (slots[kind] ?? []) : state.asks(slots[kind] ?? []) }),
+    describe: (kind: string) => {
+      const own = [...(slots[kind] ?? []), ...(state.credits && kind === 'credit-note' ? CREDIT_SLOTS : [])];
+      return { slots: state.asks === null ? own : state.asks(own) };
+    },
     render: async (input: Input) => {
       state.inputs.push(input);
       if (input.original !== undefined) {
@@ -151,8 +203,9 @@ export function drawingAddOn() {
   const module = {
     ...old,
     originals: () => [
-      { kind: 'invoice', when: 'issued', together: { slots: [['clientAddress', 'clientTown']] } },
+      { kind: 'invoice', when: 'issued', together: { slots: [[...(state.credits ? ['clientName'] : []), 'clientAddress', 'clientTown']] } },
       { kind: 'credit-note', when: 'void' },
+      ...(state.credits ? [{ kind: 'credit-note', when: 'credited' }] : []),
     ],
     check: (input: Input) => {
       state.checks.push(input);

@@ -262,6 +262,7 @@ function storedCollection(source: ManifestTableSource, realId: (ref: string) => 
   return {
     table: child,
     fkColumn: source.via,
+    ...(source.of === undefined ? {} : { of: source.of }),
     columns,
     ...(source.orderBy === undefined ? {} : { orderBy: source.orderBy }),
     ...(source.where === undefined ? {} : { where: { column: source.where.column, in: [...source.where.in] } }),

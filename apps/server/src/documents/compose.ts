@@ -215,6 +215,17 @@ async function readLines(
   return rows;
 }
 
+/** Whether the row a document's row hangs on is there, and is one its reader's own access reaches. */
+async function isReached(db: Kysely<SourceDatabase>, view: SnapshotView, table: ResolvedTable, fk: string, value: unknown, narrow?: Narrowing): Promise<boolean> {
+  const target = outboundKey(view, table, fk);
+  const linked = target === null ? null : view.linkTable(target.tableId);
+  if (target === null || linked === null) return false;
+  let query = db.selectFrom(linked.id as never).select(target.column as never).where(target.column as never, '=', value as never);
+  const narrowing = narrow?.(linked.id) ?? null;
+  if (narrowing !== null) query = narrowing(query) as typeof query;
+  return (await query.limit(1).executeTakeFirst()) !== undefined;
+}
+
 /** How a list of names one level below a line is printed: "Farro · Grilled chicken · Avocado". */
 const NAMES_SEPARATOR = ' · ';
 
@@ -789,7 +800,10 @@ export async function readProfileSource(input: {
     }
     // The row's key as text: the pair's column is text on every engine, and a number is never cast in SQL.
     const by = source.pair === undefined ? source.fkColumn : { match: [[source.pair.matchTable, input.pairs?.stored ?? table.id], [source.pair.matchRow, String(row[parentKey!])]] as const };
-    const read = await readLines(db, child, by, row[parentKey!], source.orderBy ?? profile.orderBy ?? null, dialect, source);
+    // Of a row that hangs on nothing, or whose link is gone, there are none.
+    const parent = source.of === undefined ? row[parentKey!] : (stored[source.of] ?? null);
+    if (parent === null || (source.of !== undefined && !(await isReached(db, view, table, source.of, parent, input.narrow)))) return { child, lines: [] };
+    const read = await readLines(db, child, by, parent, source.orderBy ?? profile.orderBy ?? null, dialect, source);
     await unheld.warm?.(db, child, read);
     const shown = read.map((line) => unheld(child, line));
     // What was taken off an order is kept a row a line: listed, each offer, code or voucher is one row, named in the document's language.

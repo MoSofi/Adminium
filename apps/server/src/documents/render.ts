@@ -129,6 +129,7 @@ import {
   DOCUMENT_RENDER_CONTRACT,
   DOCUMENT_RENDER_VERSION,
   renderingProviderOf,
+  type IssuedState,
   type RenderingProvider,
 } from './provider.js';
 import { dayOn, type StatementPeriod, type StatementRead } from './statement.js';
@@ -137,7 +138,7 @@ import { picturesFor, recordedPictures, type MadePicture } from './picture.js';
 import { buildSubject, coerceSlot, mappedTables, neverDrawn, type BuiltSubject, type ProfileMapping, type SubjectSlot } from './subject.js';
 import { sameValue } from '../crud/write-values.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
-import { issuedElsewhere, markOf, missingOf, numberTaken, originalKeyOf, originalSeriesOf, printedNumberOf, reasonsOf, saidOf, sameRow, tableSince, tellElsewhere, tellMissing, tellNotMade, type HeldReason, type IssuedAs, type SaidInEach } from './originals.js';
+import { documentFirst, issuedElsewhere, markOf, missingOf, numberedTogether, numberTaken, originalKeyOf, originalSeriesOf, printedNumberOf, reasonsOf, saidOf, sameRow, tableSince, tellElsewhere, tellMissing, tellNotMade, type CreditedDocument, type HeldReason, type IssuedAs, type SaidInEach } from './originals.js';
 
 /**
  * What a public reader may read of one table: a filter, nothing (the table
@@ -743,7 +744,14 @@ async function renderCore(
   // A document for some rows only (a receipt for money taken): any other row has none, through every door.
   const forRows = (profile.options as { where?: { column: string; in: unknown[] } }).where;
   const forRow = forRows === undefined || forRows.in.some((value) => sameValue(value, source!.row[forRows.column]));
-  const makes = profile.ownerApp === null ? [] : (provider.originals?.() ?? []);
+  const all = profile.ownerApp === null ? [] : (provider.originals?.() ?? []);
+  // Asked at once only where an add-on makes originals of credit notes: which of its kinds are meant hangs on the table.
+  const read = all.some((one) => one.when === 'credited') ? ((await deps.issuedAs?.({ profile, row: source.row, tables })) ?? null) : undefined;
+  const isCredit = read?.on !== undefined;
+  const makes = all.filter((one) => (one.when === 'credited') === isCredit);
+  /** The document this credit note is written on, whom it names, and whether that one's original is still owed. */
+  const creditedNow = async (): Promise<Credited | undefined> => (read?.on == null ? undefined : await creditedOf(deps, profile, all, read.on));
+  let credited = await creditedNow();
   // What it is owed since it was issued. An invoice is made also once its row is void, for the register: nobody is handed it by that.
   const dues = makes.some((one) => one.kind === profile.kind) && request.ephemeral !== true && Object.keys(request.values ?? {}).length === 0 ? await originalDuesRepo(deps.meta).ofRow(profile.connectionId, source.entity) : [];
   /*
@@ -755,7 +763,7 @@ async function renderCore(
    */
   const unnamed = (due: OriginalDue): boolean =>
     due.kind === profile.kind && neverDrawn(provider.describe(due.kind).slots, (due.frozen === null ? null : unfreeze<SourceRead>(due.frozen)) ?? (profile as { mapping: object; options: object }));
-  const strays = dues.filter((due) => unnamed(due) || makes.some((one) => one.kind === due.kind && one.when !== (keptAs(due) ?? one.when)));
+  const strays = dues.filter((due) => unnamed(due) || (makes.some((one) => one.kind === due.kind) && !makes.some((one) => one.kind === due.kind && one.when === (keptAs(due) ?? one.when))));
   const owed = dues.filter((due) => !strays.includes(due));
   if (strays.length > 0 && request.check !== true) {
     await originalDuesRepo(deps.meta).remove(strays.map((one) => one.id));
@@ -773,21 +781,21 @@ async function renderCore(
     return { status: 'failed', document: null, error: `a ${profile.kind} prints a code that is shown once: it is printed when asked for, and kept nowhere` };
   }
 
-  const base: DrawBase = { profile, provider, tables, schema, at, held: before === null || holding === null ? null : { before, after: holding } };
+  const mine = makes.find((one) => one.kind === profile.kind);
+  const base: DrawBase = { profile, provider, tables, schema, at, together: mine?.together, credited, ...(isCredit ? { number: read.number } : {}), held: before === null || holding === null ? null : { before, after: holding } };
   const series = seriesOf(profile, provider, source);
   // A draw that is kept nowhere, or prints what whoever asked sent, is never an original and never asks for one.
   if (request.ephemeral === true || Object.keys(request.values ?? {}).length > 0) return await drawRow(deps, base, request, source, { as: 'ordinary', series });
 
   const kept = await documents.originalsOf(profile.connectionId, source.entity);
-  const mine = makes.find((one) => one.kind === profile.kind);
-  const issued = profile.ownerApp !== null && (mine !== undefined || kept.length > 0) ? ((await deps.issuedAs?.({ profile, row: source.row, tables })) ?? null) : null;
+  const issued = profile.ownerApp !== null && (mine !== undefined || kept.length > 0) ? (read ?? (await deps.issuedAs?.({ profile, row: source.row, tables })) ?? null) : null;
   // The originals of this very row, by what it was issued as (a draft was issued as nothing).
   const keyFor = (of: string): string | null => (issued === null || issued.number === null ? null : originalKeyOf(source.entity, of, issued.number));
   const theirsNow = async (): Promise<DocumentRow[]> => (await documents.originalsOf(profile.connectionId, source.entity)).filter((one) => one.original!.key === keyFor(one.kind) && sameRow(one.original!.row, issued?.row ?? null));
   const theirs = kept.filter((one) => one.original!.key === keyFor(one.kind) && sameRow(one.original!.row, issued?.row ?? null));
   const own = theirs.find((one) => one.kind === profile.kind);
   const refsOf = (among: readonly DocumentRow[]): OriginalRef[] =>
-    among.filter((one) => one.kind !== profile.kind).map((one) => ({ kind: one.kind, format: one.original!.format, profile: one.original!.profile, number: one.number }));
+    [...among.filter((one) => one.kind !== profile.kind), ...(credited?.original == null ? [] : [credited.original])].map((one) => ({ kind: one.kind, format: one.original!.format, profile: one.original!.profile, number: one.number }));
   // A row that is a draft was never issued, or is so no more.
   const isOwed = (one: OriginalDue): boolean => issued?.state != null && one.key === keyFor(one.kind) && sameRow(one.entityRow, issued?.row ?? null);
   const due = own === undefined ? owed.find((one) => one.kind === profile.kind && isOwed(one)) : undefined;
@@ -843,6 +851,14 @@ async function renderCore(
       const outcome = await renderCore(deps, { profileId: first.profileId, pk: request.pk, actorKind: 'system', reuse: true, owedOnly: true });
       if (outcome.status === 'failed' && outcome.waiting === true) return { ...outcome, document: null };
     }
+  }
+
+  // So does a credit note, of the document it is written on.
+  if (due !== undefined && credited?.due != null) {
+    const outcome = await renderCore(deps, { profileId: credited.due.profileId, pk: credited.due.entity.pk, actorKind: 'system', reuse: true, owedOnly: true });
+    if (outcome.status === 'failed' && outcome.waiting === true) return { ...outcome, document: null };
+    credited = await creditedNow();
+    base.credited = credited;
   }
 
   if (due !== undefined) {
@@ -906,6 +922,40 @@ async function issuedHolders(deps: RenderDeps, profile: DocumentProfile, entity:
   return kept?.issued === undefined ? null : kept;
 }
 
+/** What a credit note has to follow of the document it is written on. */
+interface Credited extends CreditedDocument {
+  /** That one's original, which names whom this one is for. */
+  original: DocumentRow | null;
+  /** It is owed one, and has none yet. */
+  due: OriginalDue | null;
+  /** The mapping that one is drawn by: which details are a person's. */
+  profile: DocumentProfile | null;
+  together: Together | undefined;
+}
+
+async function creditedOf(deps: RenderDeps, profile: DocumentProfile, makes: readonly { kind: string; when: IssuedState; together?: Together }[], on: CreditedDocument): Promise<Credited> {
+  const { entity, number, row } = on;
+  const found: Credited = { entity, number, row, link: on.link, original: null, due: null, profile: null, together: undefined };
+  const profiles = documentProfilesRepo(deps.meta);
+  const theirs = (await profiles.listOwnedBy(profile.connectionId, profile.ownerApp!)).filter((one) => one.table === entity.table && one.addOnKey === profile.addOnKey && makes.some((other) => other.when === 'issued' && other.kind === one.kind));
+  if (number !== null) {
+    const isIt = (kind: string, key: string | null): boolean => makes.some((one) => one.when === 'issued' && one.kind === kind) && key === originalKeyOf(entity, kind, number);
+    found.original = (await documentsRepo(deps.meta).originalsOf(profile.connectionId, entity)).find((one) => isIt(one.kind, one.original!.key) && sameRow(one.original!.row, row)) ?? null;
+    if (found.original === null) found.due = (await originalDuesRepo(deps.meta).ofRow(profile.connectionId, entity)).find((one) => isIt(one.kind, one.key) && sameRow(one.entityRow, row) && (keptAs(one) ?? 'issued') === 'issued') ?? null;
+  }
+  // The mapping it was drawn by; of an app installed again, its own by now.
+  found.profile = theirs.find((one) => one.id === found.original?.profileId) ?? theirs.find((one) => found.original === null || one.kind === found.original.kind) ?? null;
+  found.together = makes.find((one) => one.when === 'issued' && one.kind === found.profile?.kind)?.together;
+  return found;
+}
+
+/** Whose a credit note is: whom its document was issued to, where that one keeps it; else whose it is now. */
+async function creditHolders(deps: RenderDeps, profile: DocumentProfile, on: CreditedDocument, pk: Readonly<Record<string, unknown>>, db?: Kysely<SourceDatabase>): Promise<DocumentHolders | null> {
+  if (deps.holders === undefined) return null;
+  const theirs = on.number === null ? null : await issuedHolders(deps, profile, on.entity, on.number);
+  return theirs === null ? deps.holders.stampIssued(await deps.holders.issuedFor(profile, pk, db)) : await deps.holders.issuedWith(profile, pk, theirs, on.link, db);
+}
+
 /** The slots that never say whom a document is for: an amount, a list, a picture. */
 const NOT_OF_A_PERSON: ReadonlySet<string> = new Set(['money', 'number', 'currency', 'collection', 'picture']);
 
@@ -913,13 +963,17 @@ const NOT_OF_A_PERSON: ReadonlySet<string> = new Set(['money', 'number', 'curren
  * The same document for whom another one was issued: what it says of them is
  * what that one said, a detail it did not have included. A copy and a
  * cancellation go under the number of an original, and one number names one
- * recipient. Null where that one says nothing that can be read as such.
+ * recipient. `on`: of a credit note, the document it is written on, whose
+ * mapping says which details are a person's; the credit note's own need not
+ * map them. Null where that one says nothing that can be read as such.
  */
-async function namedAs(deps: RenderDeps, profile: DocumentProfile, slots: readonly SubjectSlot[], together: Together | undefined, built: BuiltSubject, original: DocumentRow): Promise<BuiltSubject | null> {
-  const own = (await deps.holders?.recipientColumns(profile)) ?? new Set<string>();
-  const wholes = new Set((together?.slots ?? []).flat());
+async function namedAs(deps: RenderDeps, profile: DocumentProfile, slots: readonly SubjectSlot[], together: Together | undefined, built: BuiltSubject, original: DocumentRow, on: Credited | null = null): Promise<BuiltSubject | null> {
+  const says = on === null ? profile : on.profile;
+  if (says === null) return null;
+  const own = (await deps.holders?.recipientColumns(says)) ?? new Set<string>();
+  const wholes = new Set(((on === null ? together : on.together)?.slots ?? []).flat());
   const theirs = slots.filter((slot) => {
-    const mapped = (profile.mapping as ProfileMapping)[slot.id];
+    const mapped = (says.mapping as ProfileMapping)[slot.id];
     if (mapped === undefined || NOT_OF_A_PERSON.has(slot.type)) return false;
     return wholes.has(slot.id) || 'ref' in mapped || ('column' in mapped && own.has(mapped.column));
   });
@@ -965,7 +1019,7 @@ async function makeOwed(
   base: DrawBase,
   request: RenderRequest & { owedOnly?: true },
   due: OriginalDue,
-  about: { when: 'issued' | 'void'; together: Together | undefined; others: readonly OriginalRef[]; number: string; cancels: DocumentRow | null; language: string; series: string | undefined; tell: (error: string, held?: Held) => Promise<void> },
+  about: { when: IssuedState; together: Together | undefined; others: readonly OriginalRef[]; number: string; cancels: DocumentRow | null; language: string; series: string | undefined; tell: (error: string, held?: Held) => Promise<void> },
 ): Promise<RenderOutcome | 'no-original'> {
   const { profile, tables, at } = base;
   const dues = originalDuesRepo(deps.meta);
@@ -994,10 +1048,16 @@ async function makeOwed(
     return { source, holders: deps.holders!.stampIssued(whose) };
   };
   try {
-    // A cancellation is theirs whose the document it cancels is, and names them (`namedAs`).
-    const whose = about.when === 'void' ? await issuedHolders(deps, profile, due.entity, about.number) : null;
+    const { credited } = base;
+    if (credited?.due != null) {
+      // Whom it names is said by the document it is written on, and that one is not made.
+      const says = await documentFirst(deps.meta, credited.due.number);
+      return await notMade('held', { status: 'failed', document: null, error: `HELD: ${says['en-US']!}`, held: { says, reasons: [] } });
+    }
+    // A cancellation is theirs whose the document it cancels is, and names them (`namedAs`). So is a credit note, of the document it is written on.
+    const whose = about.when === 'void' ? await issuedHolders(deps, profile, due.entity, about.number) : credited === undefined ? null : (frozen?.holders ?? (await creditHolders(deps, profile, credited, request.pk)));
     const went = whose === null || deps.holders === undefined ? false : await deps.holders.wentOn(profile, { entity: due.entity }, whose);
-    if (whose !== null && about.cancels === null) {
+    if (about.when === 'void' && whose !== null && about.cancels === null) {
       // What it cancels is not made yet, so whom that names cannot be said here: the row goes back to them first.
       if (went === true) {
         const says = await issuedElsewhere(deps.meta, about.number);
@@ -1013,7 +1073,7 @@ async function makeOwed(
     }
     let now = read?.source ?? null;
     const holders = whose ?? (frozen?.source == null ? read?.holders : frozen.holders) ?? null;
-    const as: Extract<DrawAs, { as: 'original' }> = { as: 'original', holders, key: due.key, row: due.entityRow, others: about.others, namedAs: about.cancels, together: about.together, series: about.series, quiet: request.owedOnly === true };
+    const as: Extract<DrawAs, { as: 'original' }> = { as: 'original', holders, key: due.key, row: due.entityRow, others: about.others, namedAs: about.cancels, series: about.series, quiet: request.owedOnly === true };
     const drawnBy = async (then: { base: DrawBase; source: SourceRead; parted: readonly string[] }) => await drawRow(deps, then.base, ask, then.source, { ...as, parted: then.parted });
     const takeBack = async (one: RenderOutcome | 'no-original'): Promise<void> => {
       if (typeof one === 'object' && one.status === 'failed' && one.document !== null) await documents.takeBack(one.document.id);
@@ -1034,8 +1094,8 @@ async function makeOwed(
         made = await drawnBy(await completedBy(deps, base, frozen, now, about.together, held ? 'settings too' : 'records'));
       }
     }
-    if (about.when === 'void' && again && frozen !== null && now !== null && typeof made === 'object' && made.status === 'failed' && made.held !== undefined) {
-      // A void row cannot be voided and issued anew: what was wrong on it is put right in the records, or never.
+    if (about.when !== 'issued' && again && frozen !== null && now !== null && typeof made === 'object' && made.status === 'failed' && made.held !== undefined) {
+      // A void row cannot be voided and issued anew, nor a credit note written again under its number: what was wrong on it is put right in the records, or never.
       await takeBack(made);
       const live = await drawRow(deps, { ...base, clock: frozen.at }, ask, now, { ...as, holders: whose ?? read?.holders ?? null, namedAs: went === false ? null : about.cancels });
       // Originals were switched off since: it is owed one all the same.
@@ -1086,7 +1146,7 @@ async function completedBy(deps: RenderDeps, base: DrawBase, kept: Frozen<Source
 /** What a document of this row would be drawn with now, kept for later: read through the save that issues it. */
 export async function keepForLater(
   deps: RenderDeps,
-  input: { profile: DocumentProfile; pk: Readonly<Record<string, unknown>>; at: number; as: 'issued' | 'void'; db: Kysely<SourceDatabase>; ownLanguage: string },
+  input: { profile: DocumentProfile; pk: Readonly<Record<string, unknown>>; at: number; as: IssuedState; db: Kysely<SourceDatabase>; ownLanguage: string },
 ): Promise<{ frozen: string; row: string | null } | null> {
   const { profile, pk, at, as, db } = input;
   const tables = mappedTables(profile.mapping as ProfileMapping, profile.table);
@@ -1101,13 +1161,14 @@ export async function keepForLater(
     locale = language;
     source = (await deps.readSource({ profile, pk, tables, locale, at, db })) ?? source;
   }
-  // What cancels a document is theirs whose that one is, wherever the row went in between.
-  const cancelled = as === 'void' && issued.number !== null ? await issuedHolders(deps, profile, source.entity, issued.number) : null;
+  // What cancels a document, or credits a part of it, is theirs whose that one is, wherever the row went in between.
+  const cancelled =
+    as === 'void' && issued.number !== null ? await issuedHolders(deps, profile, source.entity, issued.number) : as === 'credited' && issued.on != null ? await creditHolders(deps, profile, issued.on, pk, db) : null;
   const whose = cancelled === null ? await deps.holders?.issuedFor(profile, pk, db) : undefined;
   return { frozen: await frozenAs(deps, { profile, at, as, locale, source, holders: cancelled ?? (whose === undefined ? null : deps.holders!.stampIssued(whose)) }), row: issued.row };
 }
 
-async function frozenAs(deps: RenderDeps, input: { profile: DocumentProfile; at: number; as: 'issued' | 'void'; locale: string; source: SourceRead | null; holders: DocumentHolders | null }): Promise<string> {
+async function frozenAs(deps: RenderDeps, input: { profile: DocumentProfile; at: number; as: IssuedState; locale: string; source: SourceRead | null; holders: DocumentHolders | null }): Promise<string> {
   const { profile, at, as, locale, source, holders } = input;
   const where: DocumentInstall = { installId: profile.installId, connectionId: profile.connectionId };
   const { words } = await wordsFor(deps.meta, profile.addOnKey, locale);
@@ -1115,7 +1176,7 @@ async function frozenAs(deps: RenderDeps, input: { profile: DocumentProfile; at:
 }
 
 /** Of a row whose records cannot be read: what it was issued under, which decides whether it has an original. */
-export async function keepWithoutSource(deps: RenderDeps, input: { profile: DocumentProfile; at: number; as: 'issued' | 'void'; ownLanguage: string }): Promise<string> {
+export async function keepWithoutSource(deps: RenderDeps, input: { profile: DocumentProfile; at: number; as: IssuedState; ownLanguage: string }): Promise<string> {
   return await frozenAs(deps, { profile: input.profile, at: input.at, as: input.as, locale: documentLocale((input.profile.options as { locale?: string }).locale, input.ownLanguage), source: null, holders: null });
 }
 
@@ -1144,6 +1205,12 @@ interface DrawBase {
   held?: { before: Holding; after: Holding } | null | undefined;
   /** The document's own clock, where that is not the draw's: the moment its row was issued. */
   clock?: number | undefined;
+  /** What of the kind makes sense only as a whole, where it can have an original. */
+  together?: Together | undefined;
+  /** Of a credit note: the document it is written on. */
+  credited?: Credited | undefined;
+  /** The number a credit note has in its own row, or null: none yet. */
+  number?: string | null | undefined;
   /** What it is drawn with, where that was kept from then. */
   given?: { settings: Record<string, unknown>; business: Awaited<ReturnType<RenderDeps['business']>>; words: Record<string, string> | null } | undefined;
 }
@@ -1155,7 +1222,7 @@ type DrawAs =
   | { as: 'ordinary'; series?: string | undefined; lost?: SaidInEach | null }
   | { as: 'copy'; of: DocumentRow; series?: string | undefined }
   /** `holders`: whose the row was when it was issued. `namedAs`: the original it cancels, which says whom it is for. `parted`: what can't be filled in any more. `quiet`: nobody asked for it, so it is mailed to nobody. */
-  | { as: 'original'; key: string; row: string | null; holders: DocumentHolders | null; namedAs: DocumentRow | null; together: Together | undefined; others: readonly OriginalRef[]; parted?: readonly string[]; series?: string | undefined; quiet?: boolean };
+  | { as: 'original'; key: string; row: string | null; holders: DocumentHolders | null; namedAs: DocumentRow | null; others: readonly OriginalRef[]; parted?: readonly string[]; series?: string | undefined; quiet?: boolean };
 
 /** What an add-on asked for an original is told besides the row itself. */
 const originalWord = (mode: { others: readonly OriginalRef[]; parted?: readonly string[]; missing?: { notBefore: string } }) => ({
@@ -1201,10 +1268,11 @@ async function handOut(deps: RenderDeps, base: DrawBase, request: RenderRequest,
  */
 async function takenBy(deps: RenderDeps, base: DrawBase, entity: RecordRef, number: string): Promise<{ at: number; gone: boolean } | null> {
   const { profile, at } = base;
-  const others = await documentsRepo(deps.meta).othersNumbered({ connectionId: profile.connectionId, addOnKey: profile.addOnKey, kind: profile.kind, number, since: await tableSince(deps.meta, profile), entity });
+  const others = await documentsRepo(deps.meta).othersNumbered({ connectionId: profile.connectionId, addOnKey: profile.addOnKey, kind: profile.kind, number, since: await tableSince(deps.meta, profile), entity, beside: await numberedTogether(deps.meta, profile) });
   for (const other of others) {
     // A row that cannot be read is there.
-    const there = await deps.readSource({ profile, pk: other.entity.pk, tables: [], locale: 'en-US', at }).catch(() => 'unread');
+    // The other may be of another table: a cancellation of the invoices', beside the credit notes' own.
+    const there = await deps.readSource({ profile: other.entity.table === profile.table ? profile : { ...profile, table: other.entity.table, mapping: {}, options: {} }, pk: other.entity.pk, tables: [], locale: 'en-US', at }).catch(() => 'unread');
     if (there !== null || other.original) return { at: other.at, gone: there === null };
   }
   return null;
@@ -1220,9 +1288,11 @@ async function drawRow(
   deps: RenderDeps,
   base: DrawBase,
   request: RenderRequest,
-  source: SourceRead,
+  read: SourceRead,
   mode: DrawAs,
 ): Promise<RenderOutcome | Extract<EphemeralOutcome, { status: 'drawn' }> | Checked | 'no-original'> {
+  // The column its shape names is a credit note's number, whether or not the app has it made in a format of its own.
+  const source: SourceRead = base.number === undefined || read.ownNumber !== undefined ? read : { ...read, ownNumber: base.number };
   const { profile, provider, tables, schema, at } = base;
   const documents = documentsRepo(deps.meta);
   const audit = auditRepo(deps.meta);
@@ -1338,14 +1408,16 @@ async function drawRow(
   const pictureValues = Object.fromEntries(Object.entries(pictures).map(([slot, made]) => [slot, made.value]));
 
   // A copy says of its customer what the record says today, but never names another than the original does.
+  const { credited } = base;
+  // A credit note says of them what the original it is written on says, and a copy of it what its own did.
+  const ofCredited = credited?.original != null && mode.as !== 'ordinary' ? credited : null;
   const original =
-    mode.as === 'original' ? mode.namedAs : mode.as === 'copy' && mode.of.claim?.holders?.issued !== undefined && deps.holders !== undefined && (await deps.holders.wentOn(profile, { entity: source.entity }, mode.of.claim.holders)) !== false ? mode.of : null;
-  const togetherOf = mode.as === 'original' ? mode.together : provider.originals?.().find((one) => one.kind === profile.kind)?.together;
+    ofCredited !== null ? (mode.as === 'copy' ? mode.of : ofCredited.original) : mode.as === 'original' ? mode.namedAs : mode.as === 'copy' && mode.of.claim?.holders?.issued !== undefined && deps.holders !== undefined && (await deps.holders.wentOn(profile, { entity: source.entity }, mode.of.claim.holders)) !== false ? mode.of : null;
   let isUnnamed = false;
   const subjectFor = async (printed: string | null): Promise<BuiltSubject> => {
     const asRead = readSubject(printed);
     if (original === null) return asRead;
-    const named = await namedAs(deps, profile, outline.slots, togetherOf, asRead, original);
+    const named = await namedAs(deps, profile, outline.slots, base.together, asRead, original, ofCredited);
     isUnnamed = named === null;
     return named ?? asRead;
   };

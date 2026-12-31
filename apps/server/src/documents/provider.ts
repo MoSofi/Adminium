@@ -38,6 +38,9 @@ import type { SubjectSlot } from './subject.js';
 export const DOCUMENT_RENDER_CONTRACT = 'document-render';
 export const DOCUMENT_RENDER_VERSION = 1;
 
+/** What a row is issued as: a document, sent or taken back as a whole; or a credit note written on one. */
+export type IssuedState = 'issued' | 'void' | 'credited';
+
 /** What every consumer of a provider reads: the kinds it can draw. */
 export interface DocumentProviderKind {
   id: string;
@@ -66,7 +69,7 @@ export interface RenderingProvider extends DocumentProviderModule {
   describe(kind: string): { slots: readonly SubjectSlot[] };
   render(input: unknown): Promise<unknown>;
   /** The kinds it makes one original of an issued row for, and the state of the row that is made in. */
-  originals?(): readonly { kind: string; when: 'issued' | 'void'; together?: { slots?: readonly (readonly string[])[]; settings?: readonly (readonly string[])[] } }[];
+  originals?(): readonly { kind: string; when: IssuedState; together?: { slots?: readonly (readonly string[])[]; settings?: readonly (readonly string[])[] } }[];
   /** What would hold an original back, without drawing it. */
   check?(input: unknown): Promise<unknown>;
 }

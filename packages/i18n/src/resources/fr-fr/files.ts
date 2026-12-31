@@ -150,6 +150,9 @@ export default {
     },
     "mail": "Le document est encore en préparation. Vous le trouverez bientôt en suivant le lien.",
     "waiting": "Le document est en préparation. Réessayez dans un instant.",
+    "first": {
+      "says": "Le document {number}, auquel celui-ci se rapporte, n’a pas encore été établi. Corrigez d’abord celui-là."
+    },
     "elsewhere": {
       "title": "{number} a été émis pour quelqu’un d’autre ou à une autre adresse",
       "body": "Sa fiche indique maintenant une autre personne ou une autre adresse, ou son lien correspond à une autre adresse ou à aucune : qui a demandé le document n’en a donc reçu aucun. S’il s’agit de la même personne, ouvrez le document et envoyez-le-lui vous-même. Sinon, rattachez de nouveau la fiche à la personne pour qui il a été émis, ou annulez-le et émettez-en un nouveau.",

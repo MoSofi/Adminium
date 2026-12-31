@@ -113,6 +113,7 @@ import type { PublicKeyResolver, ResolvedKey } from '../public-api/resolve.js';
 import { createPublicResolver, createPublicViews } from '../public-api/runtime.js';
 import { readByAnyone } from '../public-api/visible-with.js';
 import { declaredDocuments } from './declared.js';
+import { creditedTable, issuingTable } from './originals.js';
 import { VISIBLE_WITH_MAX_STEPS, type CompiledResource, type CompiledScope } from '../public-api/scope.js';
 import { dayOf } from './statement.js';
 import type { ProfileMapping } from './subject.js';
@@ -169,9 +170,9 @@ const NO_SECRETS = {
 /** Whether a row as it was read still holds, in the column of its own that leads to whom it was issued to, what it held then. */
 export function stillNames(holders: DocumentHolders, row: Readonly<Row>): boolean {
   const to = holders.issued?.to;
-  const column = to?.via ?? to?.column;
+  const column = to?.of ?? to?.via ?? to?.column;
   if (to === undefined || column === undefined || !(column in row)) return true;
-  return to.held === hashOf(holders.salt, to.via === undefined && to.table === undefined ? plain(row[column]) : text(row[column]));
+  return to.held === hashOf(holders.salt, to.of === undefined && to.via === undefined && to.table === undefined ? plain(row[column]) : text(row[column]));
 }
 
 /** Whom a row of a list anyone reads belongs to. */
@@ -332,6 +333,8 @@ interface Named {
   column: string;
   /** The row's own column that leads to the one it stands on; none: it is the row's own. */
   via?: string | undefined;
+  /** Of a credit note: its column that leads to the document it is written on, whose row the rest is read of. */
+  of?: string | undefined;
 }
 
 /** Whose a row is, as far as an original has to know it: unhashed, and never kept so. */
@@ -535,24 +538,38 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: Pick<Connec
   const linkOf = (view: SnapshotView, tableId: string, column: string): string | null =>
     view.model.relations.find((relation) => relation.through === null && relation.from.tableId === tableId && relation.from.columns.length === 1 && relation.from.columns[0] === column && isByKey(view, relation.to))?.to.tableId ?? null;
 
-  /** The column the document's app names for whom its issued rows are for, or null: it names none, or one that is not there. */
+  /** The column the document's app names for whom its issued rows are for, or null: it names none, or one that is not there. A credit note is for whom its document is, unless the app says it of the credit notes themselves. */
   async function namedBy(source: Source, profile: DocumentProfile): Promise<Named | null> {
     if (profile.ownerApp === null) return null;
+    const { view } = source;
     const app = (await manifestsRepo(deps.meta, NO_SECRETS).findInScope(profile.ownerApp, profile.connectionId))?.document as IssuedToView | undefined;
-    const table = source.view.table(profile.table);
-    const ref = (await appTablesRepo(deps.meta).forInstall(profile.connectionId, profile.ownerApp)).find((one) => recordIsTable(one, table, source.view.model.defaultSchema))?.ref;
-    const said = app === undefined || ref === undefined ? null : issuedToOf(app, ref);
+    const table = view.table(profile.table);
+    const ref = (await appTablesRepo(deps.meta).forInstall(profile.connectionId, profile.ownerApp)).find((one) => recordIsTable(one, table, view.model.defaultSchema))?.ref;
+    if (app === undefined || ref === undefined) return null;
+    const own = issuedToOf(app, ref);
+    const found = own === null ? await issuingTable(deps.meta, profile.connectionId, table, profile.ownerApp) : null;
+    const document = found?.part === 'credits' ? await creditedTable(deps.meta, profile.connectionId, view, table, found) : null;
+    const said = own ?? (document === null ? null : issuedToOf(app, document.ref));
     if (said === null) return null;
-    const on = said.via === undefined ? table.id : linkOf(source.view, table.id, said.via);
-    if (on === null || !source.view.table(on).columns.has(said.column)) return null;
-    const person = linkOf(source.view, on, said.column);
-    return { ...said, ...(person === null ? {} : { table: person }) };
+    const from = document?.table ?? table;
+    const on = said.via === undefined ? from.id : linkOf(view, from.id, said.via);
+    if (on === null || !view.table(on).columns.has(said.column)) return null;
+    const person = linkOf(view, on, said.column);
+    return { ...said, ...(document === null ? {} : { of: document.link }), ...(person === null ? {} : { table: person }) };
   }
 
   /** What a named column holds for a row now; `key`: as it is written there. */
   async function heldBy(source: Source, tableId: string, named: Named, pk: Readonly<Row>): Promise<{ is: string; held: string; key: string }> {
     const as = (value: unknown): string => (named.table === undefined ? plain(value) : source.dialect === 'mysql' ? folded(text(value)) : text(value));
     const table = source.view.table(tableId);
+    if (named.of !== undefined) {
+      const { of, ...rest } = named;
+      const on = linkOf(source.view, tableId, of);
+      const [row] = on === null ? [] : await rowsBy(source, table, table.primaryKey.map((column) => [column, pk[column]] as const), [of], null);
+      const held = text(row?.[of]);
+      if (on === null || held === '') return { is: '', held, key: '' };
+      return { ...(await heldBy(source, on, rest, { [source.view.table(on).primaryKey[0]!]: row![of] })), held };
+    }
     const own = named.via ?? named.column;
     const [row] = await rowsBy(source, table, table.primaryKey.map((column) => [column, pk[column]] as const), [own], null);
     if (named.via === undefined) return { is: as(row?.[own]), held: named.table === undefined ? plain(row?.[own]) : text(row?.[own]), key: text(row?.[own]) };
@@ -587,14 +604,34 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: Pick<Connec
   /** Whether two readings of whose a row is say the same. */
   const sameIssued = (one: IssuedFor, other: IssuedFor): boolean => JSON.stringify([[...one.by], one.to]) === JSON.stringify([[...other.by], other.to]);
 
+  const hashedBy = (by: IssuedFor['by'], salt: string): DocumentHolders['by'] => Object.fromEntries([...by].map(([way, said]) => [way, [...new Set(said.map((one) => kept(one, salt)))]]));
+
   /** What an original keeps of it: nothing but as a hash. */
   function stampIssued(whose: IssuedFor): DocumentHolders {
     const salt = randomBytes(12).toString('hex');
     return {
       salt,
-      by: Object.fromEntries([...whose.by].map(([way, said]) => [way, [...new Set(said.map((one) => kept(one, salt)))]])),
+      by: hashedBy(whose.by, salt),
       issued: whose.to === null ? {} : { to: { ...whose.to, is: hashOf(salt, whose.to.is), held: hashOf(salt, whose.to.held) } },
     };
+  }
+
+  /**
+   * Whose a credit note is: theirs whom its document was issued to, as that
+   * one keeps it (`theirs`), wherever the document's row went since. `link`:
+   * its column that leads to the document.
+   */
+  async function issuedWith(profile: DocumentProfile, pk: Readonly<Row>, theirs: DocumentHolders, link: string, within?: Kysely<SourceDatabase>): Promise<DocumentHolders> {
+    const { salt } = theirs;
+    const to = theirs.issued?.to;
+    if (to === undefined) return { salt, by: {}, issued: {} };
+    const source = await sourceOf(profile.connectionId, within);
+    if (source === null) throw new Error('whose the row is cannot be read yet');
+    const named = { ...to, of: link };
+    const { is, held } = await heldBy(source, profile.table, named, pk);
+    // The ways to its people are kept as long as they lead to the same one: they are read of the rows as they are now.
+    const by = hashOf(salt, is) === to.is ? hashedBy((await issuedFor(profile, pk, within)).by, salt) : {};
+    return { salt, by, issued: { to: { ...named, held: hashOf(salt, held) } } };
   }
 
   /** The table of the people a reading names by their own keys; null where it names them otherwise (by an address, by their company). */
@@ -1069,7 +1106,7 @@ export function createDocumentHolders(deps: { meta: MetaDb; manager: Pick<Connec
     return 'unknown';
   }
 
-  return { holding, stamp, forTheSame, drawnFor, drawnForPerson, mayBeSentTo, issuedFor, sameIssued, stampIssued, wentOn, recipientColumns };
+  return { holding, stamp, forTheSame, drawnFor, drawnForPerson, mayBeSentTo, issuedFor, issuedWith, sameIssued, stampIssued, wentOn, recipientColumns };
 }
 
 export type DocumentHoldersAsk = ReturnType<typeof createDocumentHolders>;

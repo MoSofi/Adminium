@@ -150,6 +150,9 @@ export default {
     },
     "mail": "Dokument se ještě připravuje. Brzy ho najdete pod odkazem.",
     "waiting": "Dokument se právě připravuje. Zkuste to za chvíli znovu.",
+    "first": {
+      "says": "Doklad {number}, ke kterému tento patří, ještě nebyl vytvořen. Nejprve dejte do pořádku ten."
+    },
     "elsewhere": {
       "title": "{number} byl vystaven někomu jinému nebo na jinou adresu",
       "body": "Jeho záznam teď uvádí jinou osobu nebo jinou adresu, nebo jeho odkaz patří k jiné či žádné adrese, takže kdo o dokument požádal, žádný nedostal. Jde-li o tutéž osobu, otevřete dokument a pošlete jí ho sami. Pokud ne, přiřaďte záznam zpět osobě, které byl vystaven, nebo ho stornujte a vystavte nový.",

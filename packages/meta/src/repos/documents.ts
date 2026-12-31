@@ -162,12 +162,13 @@ export interface DocumentHolders {
    * whether or not customers were shown it. `by` then names each way to the
    * row's people without its conditions; `to` is the one column its app names
    * for whom the row is for (`table`: a person's, by their key, else it holds
-   * an address; `via`: it stands on the row this column leads to), what it
+   * an address; `via`: it stands on the row this column leads to; `of`: of a
+   * credit note, the column that leads to its document, whose word it is), what it
    * held (`is`), and what the row's own column held (`held`), both as hashes,
    * empty for nothing. No `to`: the app names none. A copy of an original, and
    * what cancels it, carry the same as that one.
    */
-  issued?: { to?: { column: string; via?: string | undefined; table?: string | undefined; is: string; held: string } | undefined } | undefined;
+  issued?: { to?: { column: string; via?: string | undefined; of?: string | undefined; table?: string | undefined; is: string; held: string } | undefined } | undefined;
 }
 
 /** The claim column of a document that carries only {@link DocumentHolders}: never a column name, so never a claim a session makes. */
@@ -640,7 +641,8 @@ export function documentsRepo(meta: MetaDb) {
    * The other rows of a table whose document of this kind carries a number,
    * each once: by its original, or by what was drawn since `since` (the table
    * was made then; a document older than its table is of one that was
-   * deleted). An original that was let go of is no row's any more.
+   * deleted). An original that was let go of is no row's any more. `beside`:
+   * other tables whose originals may not have the number either.
    */
   async function othersNumbered(input: {
     connectionId: string;
@@ -649,13 +651,19 @@ export function documentsRepo(meta: MetaDb) {
     number: string;
     since: number;
     entity: { table: string; pk: Readonly<Record<string, unknown>> };
+    beside?: readonly string[] | undefined;
   }): Promise<{ entity: RecordRef; original: boolean; at: number }[]> {
+    const beside = (input.beside ?? []).filter((table) => table !== input.entity.table).map((table) => clampKey(table));
     const rows = await db
       .selectFrom('adminium_documents')
       .select(['entity', 'entityId', 'originalKey', 'renderedAt', 'createdAt'])
       .where('connectionId', '=', input.connectionId)
-      .where('entityTable', '=', clampKey(input.entity.table))
-      .where('entityId', '!=', entityKeyOf(input.entity.pk))
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('entityTable', '=', clampKey(input.entity.table)), eb('entityId', '!=', entityKeyOf(input.entity.pk))]),
+          ...(beside.length === 0 ? [] : [eb.and([eb('entityTable', 'in', beside), eb('originalKey', 'is not', null)])]),
+        ]),
+      )
       .where('addOnKey', '=', input.addOnKey)
       .where('kind', '=', input.kind)
       .where('number', '=', input.number)
@@ -667,8 +675,9 @@ export function documentsRepo(meta: MetaDb) {
     const others = new Map<string, { entity: RecordRef; original: boolean; at: number }>();
     for (const row of rows) {
       const entity = readJsonOrNull<RecordRef>(row.entity);
-      if (entity === null || row.entityId === null || (others.get(row.entityId)?.original === true)) continue;
-      others.set(row.entityId, { entity, original: row.originalKey !== null, at: row.renderedAt ?? row.createdAt });
+      const key = `${entity?.table ?? ''} ${row.entityId ?? ''}`;
+      if (entity === null || row.entityId === null || others.get(key)?.original === true) continue;
+      others.set(key, { entity, original: row.originalKey !== null, at: row.renderedAt ?? row.createdAt });
     }
     return [...others.values()];
   }

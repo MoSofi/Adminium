@@ -50,6 +50,8 @@ export type SlotMapping =
 export interface CollectionSource {
   table: string;
   fkColumn: string;
+  /** The column of the document's row that leads to the row these hang on; none: they hang on the document's row itself. */
+  of?: string | undefined;
   columns: Record<string, string>;
   /** The column the lines are listed by (a line's position); then by key. */
   orderBy?: string | undefined;

@@ -140,6 +140,9 @@
     },
     "mail": "Dokumentet er stadig ved at blive lavet. Du finder det snart bag linket.",
     "waiting": "Dokumentet er ved at blive lavet. Prøv igen om et øjeblik.",
+    "first": {
+      "says": "Dokumentet {number}, som dette hører til, er ikke lavet endnu. Bring først det i orden."
+    },
     "elsewhere": {
       "title": "{number} blev udstedt til en anden eller til en anden adresse",
       "body": "Posten nævner nu en anden person eller en anden adresse, eller dens link hører til en anden eller ingen adresse, så den, der bad om dokumentet, fik intet. Er det den samme person, så åbn dokumentet, og send det selv til vedkommende. Hvis ikke, så giv posten tilbage til den person, det blev udstedt til, eller annuller det og udsted et nyt.",

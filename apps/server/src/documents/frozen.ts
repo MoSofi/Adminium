@@ -13,12 +13,14 @@
  */
 import type { DocumentHolders } from '@adminium/meta';
 
+import type { IssuedState } from './provider.js';
+
 export interface Frozen<Source> {
   v: 1;
   /** The moment the row was issued: the document's own clock. */
   at: number;
   /** What the row became in that moment: only a kind its add-on makes for such rows is owed one. */
-  as: 'issued' | 'void';
+  as: IssuedState;
   locale: string;
   /** Null: it could not be read then. The settings it was issued under are kept all the same. */
   source: Source | null;
@@ -67,7 +69,7 @@ function unpacked(value: unknown): unknown {
 export const freeze = <Source>(frozen: Frozen<Source>): string => JSON.stringify(packed(frozen));
 
 /** What the row of a due became when it was kept; null where that is not known. */
-export const keptAs = (due: { frozen: string | null }): 'issued' | 'void' | null => (due.frozen === null ? null : (unfreeze(due.frozen)?.as ?? null));
+export const keptAs = (due: { frozen: string | null }): IssuedState | null => (due.frozen === null ? null : (unfreeze(due.frozen)?.as ?? null));
 
 /** Null for a text no version of this server reads. */
 export function unfreeze<Source>(text: string): Frozen<Source> | null {

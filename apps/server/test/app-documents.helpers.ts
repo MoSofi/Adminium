@@ -280,12 +280,13 @@ const KINDS: Record<string, { id: string; type: string; required: boolean; defau
 const PAPER: Record<string, string[]> = { receipt: ['receipt-80mm', 'a4'] };
 
 /** A provider that prints the subject it is given, and counts its draws. */
-export function standInProvider() {
+/** `more`: kinds besides its own, with their slots. */
+export function standInProvider(more: typeof KINDS = {}) {
   const drawn: { kind: string; subject: Record<string, unknown>; words?: Readonly<Record<string, string>> }[] = [];
   const module = {
     key: 'invoices',
-    kinds: () => Object.keys(KINDS).map((id) => ({ id, formats: ['html'] as const, paper: PAPER[id] ?? ['a4'] })),
-    describe: (kind: string) => ({ slots: KINDS[kind] ?? [] }),
+    kinds: () => Object.keys({ ...KINDS, ...more }).map((id) => ({ id, formats: ['html'] as const, paper: PAPER[id] ?? ['a4'] })),
+    describe: (kind: string) => ({ slots: more[kind] ?? KINDS[kind] ?? [] }),
     render: (input: { kind: string; subject: Record<string, unknown>; words?: Readonly<Record<string, string>> }) => {
       drawn.push({ kind: input.kind, subject: input.subject, ...(input.words === undefined ? {} : { words: input.words }) });
       return Promise.resolve([

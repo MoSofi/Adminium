@@ -58,8 +58,8 @@ import { recipientLocale } from '../i18n/server-i18n.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { appDocumentDetached } from './app-documents.js';
 import { keptAs } from './frozen.js';
-import { issuedStateOf, issuingTable, movedMark, originalKeyOf, tellNotMade, type IssuingTable } from './originals.js';
-import { DOCUMENT_RENDER_CONTRACT, DOCUMENT_RENDER_VERSION, renderingProviderOf } from './provider.js';
+import { issuedColumns, issuedStateOf, issuingTable, movedMark, originalKeyOf, tellNotMade, type IssuingTable } from './originals.js';
+import { DOCUMENT_RENDER_CONTRACT, DOCUMENT_RENDER_VERSION, renderingProviderOf, type IssuedState } from './provider.js';
 import { HELD_AGAIN_MS, keepForLater, keepWithoutSource, renderOwed, type RenderDeps } from './render.js';
 import { neverDrawn } from './subject.js';
 
@@ -135,7 +135,7 @@ export function createDuesWatch(deps: DuesDeps): (connectionId: string) => Commi
     };
 
     /** The app's documents that are originals of a row in this state. */
-    const profilesFor = async ({ table, appKey }: { table: WrittenTable; appKey: string }, state: 'issued' | 'void'): Promise<DocumentProfile[]> => {
+    const profilesFor = async ({ table, appKey }: { table: WrittenTable; appKey: string }, state: IssuedState): Promise<DocumentProfile[]> => {
       const runtime = pipeline.runtime();
       const owned = (await documentProfilesRepo(meta).listOwnedBy(connectionId, appKey)).filter((one) => one.enabled && one.table === table.id);
       const out = new Map<string, DocumentProfile>();
@@ -164,8 +164,8 @@ export function createDuesWatch(deps: DuesDeps): (connectionId: string) => Commi
       columns: async (table) => {
         const found = await issuing(table);
         if (found === null) return null;
-        const { words, person } = found;
-        return [...new Set([words.number, words.when.column, ...(words.void === undefined ? [] : [words.void.column]), ...(person !== null && table.columns.has(person) ? [person] : [])])];
+        const { person } = found;
+        return [...new Set([...issuedColumns(found), ...(person !== null && table.columns.has(person) ? [person] : [])])];
       },
 
       before: async (db, rows, as): Promise<BeforeCommit | null> => {
@@ -195,10 +195,10 @@ export function createDuesWatch(deps: DuesDeps): (connectionId: string) => Commi
           if (row === undefined) continue;
           const entity: RecordRef = { connectionId, table: written.table.id, pk: written.pk as RecordRef['pk'], label: entityKeyOf(written.pk) };
           if (written.was !== null && found.person !== null && String(written.was[found.person]) !== String(row[found.person])) await follow(store, entity, written.was[found.person], row[found.person]);
-          const is = issuedStateOf(found.words, row);
+          const is = issuedStateOf(found, row);
           if (is.state === null || is.number === null) continue;
           const state = is.state;
-          const was = written.was === null ? null : issuedStateOf(found.words, written.was);
+          const was = written.was === null ? null : issuedStateOf(found, written.was);
           if (was !== null && was.state === is.state && was.number === is.number) continue;
           // An undo puts back what was there, with what was decided of it.
           if (as === 'again') continue;

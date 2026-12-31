@@ -85,6 +85,7 @@ function collectionOf(ctx: ConvertContext, source: CollectionSource): Collection
   return {
     table: tab(ctx, source.table),
     via: col(source.fkColumn),
+    ...opt('of', source.of === undefined || source.of === null ? undefined : col(source.of)),
     columns,
     ...opt('orderBy', orderBy),
     ...opt('where', where(source.where)),
