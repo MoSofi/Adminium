@@ -108,6 +108,22 @@ for (const key of ['inventory', 'offers']) {
       expect(await judged(i, due)).toEqual([]);
     }, 400_000);
 
+    it.skipIf(!run)('taken out with its tables kept and installed again in the new version, what it adds is worked out', async () => {
+      const i = await shop(was!);
+      const gone = await i.h.inject({ method: 'DELETE', url: `/add-ons/${key}` });
+      expect(gone.statusCode, gone.body.slice(0, 1500)).toBe(200);
+      const stood = await dump(i);
+      await i.h.stageAddOn({ ...now!.manifest, version: NEXT }, { bundled: true, files: now!.files });
+      const back = await i.h.inject({ method: 'POST', url: '/add-ons', payload: { key, version: NEXT, attachTo: [] } });
+      expect(back.statusCode, back.body.slice(0, 1500)).toBe(200);
+      const knew = new Set(tablesOf(was!.manifest).flatMap((table) => table.columns.map((column) => `${table.ref}.${column.ref}`)));
+      const added = tablesOf(now!.manifest).flatMap((table) => table.columns.map((column) => `${table.ref}.${column.ref}`)).filter((name) => !knew.has(name));
+      const due = workedOutAgain(now!.manifest, [...added, ...LEFT_BEHIND[key]!], { snapshotsStay: true });
+      const names = new Set(due.map((one) => `${one.table}.${one.column}`));
+      expect(moved(stood, await dump(i)).filter((line) => !names.has(line.split(' ')[0]!))).toEqual([]);
+      expect(await judged(i, due)).toEqual([]);
+    }, 400_000);
+
     it.skipIf(!run)('a shop an older server updated is put right at the next start, once, and the sample still counts as untouched', async () => {
       const i = await shop(was!);
       const sample = await changedSample(i);

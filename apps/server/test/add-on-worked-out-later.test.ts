@@ -12,6 +12,10 @@
  *    them) is put right once at the start, and never looked for again.
  *  - A server that stops in the middle goes on where it was; a row the
  *    database refuses is passed by; a read-only database is left alone.
+ *  - Two servers that start at once on one database put the same rows right,
+ *    and neither writes over what the other has written down.
+ *  - An add-on taken out and installed again newer, over its kept tables,
+ *    has the columns it adds filled as an update has.
  *  - The composed server does the look at its start, unless it was told to run
  *    nothing.
  *  - Many rows (`FILL_ROWS`, 3,000 unless said) are filled a page at a time,
@@ -20,7 +24,7 @@
 import { manifestsRepo, settingsRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { LEFT_BEHIND, PAGE } from '../src/apps/worked-out-later.js';
+import { createWorkedOutLater, LEFT_BEHIND, PAGE } from '../src/apps/worked-out-later.js';
 import { composeServer } from '../src/compose.js';
 import { createWriteService } from '../src/crud/write-service.js';
 import { writeStores } from '../src/crud/write-stores.js';
@@ -250,6 +254,53 @@ describe.each(ENGINES)('an add-on\'s worked-out columns on the rows from before 
     await server.app.close();
     await idle.app.close();
   }, 240_000);
+
+  it.skipIf(!available)('are put right by two servers that start on one database at the same moment, and neither forgets what the other does', async () => {
+    await shop();
+    await h.rows("INSERT INTO tally_rates (label, pct) VALUES ('Low', 7), ('High', 19)");
+    const ids = Array.from({ length: 1200 }, (_, index) => index + 1);
+    await h.rows(`INSERT INTO tally_bills (id, title, paid) VALUES ${ids.map((id) => `(${String(id)}, 'Bill ${String(id)}', 10)`).join(',')}`);
+    await h.rows(`INSERT INTO tally_lines (id, bill_id, rate_id, qty, price, state) VALUES ${ids.map((id) => `(${String(id)}, ${String(id)}, ${String(1 + (id % 2))}, 2, ${String(1 + (id % 50))}, 'open')`).join(',')}`);
+    h.workedOut.stop();
+    await update('1.1.0');
+    const [installed] = await manifestsRepo(h.meta, CRYPTO).listByKey('tally');
+    // Six other add-ons, in the middle of an update of their own.
+    const others: string[] = [];
+    for (let n = 1; n <= 6; n += 1) others.push((await manifestsRepo(h.meta, CRYPTO).install({ manifestKey: `other${String(n)}`, version: '1.1.0', kind: 'add-on', source: 'marketplace', document: { ...tally('1.1.0'), key: `other${String(n)}` } as never, connectionId: h.connectionId, scopeKey: h.connectionId, instanceSlug: `other${String(n)}`, status: 'updating', installedBy: h.owner.id, attachTo: [] })).row.id);
+    const all = ['bills.total', 'bills.open_lines', 'bills.last_at', 'bills.units', 'rates.shown', 'lines.amount', 'lines.rate_now', 'lines.rate_then'];
+    for (let round = 0; round < 4; round += 1) {
+      // Nothing is stored yet in the first round: both write the list for the first time.
+      await settingsRepo(h.meta).unset('addOns.workedOutDue');
+      (LEFT_BEHIND as Record<string, readonly string[]>)['tally'] = all;
+      await h.rows('UPDATE tally_bills SET total = NULL, left_over = NULL, open_lines = NULL, twice = NULL, units = NULL');
+      await h.rows('UPDATE tally_lines SET amount = NULL, rate_now = NULL, rate_then = NULL');
+      await h.rows('UPDATE tally_rates SET shown = NULL');
+      warned = [];
+      const server = () => createWorkedOutLater({ meta: h.meta, credentialCrypto: CRYPTO, data: (id) => h.manager.data(id), log });
+      const [one, two] = [server(), server()];
+      // Beside it each writes down what is due for other installs.
+      await Promise.all([one.atStart(), two.atStart(), ...others.map((installId, index) => (index % 2 === 0 ? one : two).due({ installId, key: 'other', before: tally('1.0.0'), after: tally('1.1.0') as never }))]);
+      expect(warned).toEqual([]);
+      const left = await settingsRepo(h.meta).get('addOns.workedOutDue');
+      expect(left[installed!.row.id]).toEqual([]);
+      expect(others.filter((id) => (left[id] ?? []).length === 0)).toEqual([]);
+      const wrong = await h.rows('SELECT count(*) AS n FROM tally_bills b JOIN tally_lines l ON l.bill_id = b.id WHERE b.total IS NULL OR b.total <> l.qty * l.price OR b.left_over <> b.paid - b.total OR b.twice <> b.total * 2 OR b.open_lines <> 1 OR b.open_lines IS NULL OR l.amount IS NULL OR l.rate_now IS NULL OR l.rate_then IS NULL');
+      expect(Number(wrong[0]!['n'])).toBe(0);
+    }
+  }, 240_000);
+
+  it.skipIf(!available)('are filled when the add-on was taken out, its tables kept, and is installed again in a newer version', async () => {
+    await shop();
+    await rowsFromBefore();
+    const gone = await h.inject({ method: 'DELETE', url: '/add-ons/tally' });
+    expect(gone.statusCode, gone.body).toBe(200);
+    await h.stageAddOn(tally('1.1.0'));
+    const back = await post(h, '/add-ons', { key: 'tally', version: '1.1.0', attachTo: [] });
+    expect(back.statusCode, back.body).toBe(200);
+    expect(await bills()).toEqual(RIGHT_BILLS);
+    expect(await due()).toEqual([]);
+    expect(warned).toEqual([]);
+  }, 120_000);
 
   it.skipIf(!available)(`are filled for ${String(ROWS)} rows a page at a time, while people read and save`, async () => {
     await shop();

@@ -890,6 +890,9 @@ async function installLikeAnApp(
     // A reinstall takes back the records an uninstall released; then each table is recorded BEFORE it is made.
     await records.attach(connectionId, key, row.row.id);
     const checked = await core.checkedPlan(key, manifest, connectionId, 'installed', input.planChecksum);
+    // Over tables an earlier install left: what this version works out in the columns it adds is written down before they are there.
+    const added = (checked.plan.tables ?? []).flatMap((table) => table.edits.flatMap((edit) => (edit.kind === 'add-column' ? [`${table.ref}.${edit.column}`] : [])));
+    if (added.length > 0) await core.workedOut.due({ installId: row.row.id, key, before: manifest, after: manifest, added });
     const pending = new Map<string, string>();
     const prefix = manifest.requiredSchema?.prefixed === true ? prefixFor(key) : null;
     const applied = await core.applyTables(
@@ -984,6 +987,8 @@ async function installLikeAnApp(
     );
   }
 
+  // The rows an earlier install left, with the saves let back in. Nothing to do on tables made new.
+  if (reused.length > 0) await core.workedOut.fill(installed.row.id);
   await auditRepo(deps.meta).append({
     actorKind: input.actor.kind ?? 'user',
     actorId: input.actor.id,

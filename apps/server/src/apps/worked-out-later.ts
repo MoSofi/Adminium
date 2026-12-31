@@ -14,6 +14,8 @@
  *  - BEFORE the version moves, the columns are written down by the install
  *    (`addOns.workedOutDue`): those the new version works out anew, and those
  *    that read one of them.
+ *    An install over tables an earlier one left behind does the same with the
+ *    columns it adds to them.
  *  - AFTER it moved, they are worked out, each after what it reads, a page of
  *    rows at a time, every page a short transaction of its own. A column is
  *    struck off once its last page is done, so a server that stops in the
@@ -35,7 +37,7 @@
  * parent's column was.
  */
 import type { Dialect } from '@adminium/engine';
-import { rollupValue, sameDecimal, type Manifest } from '@adminium/manifest';
+import { rollupValue, sameDecimal } from '@adminium/manifest';
 import { appTablesRepo, connectionTenantConfig, manifestsRepo, settingsRepo, type InstalledManifest, type MetaDb } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
@@ -129,20 +131,15 @@ export function createWorkedOutLater(deps: WorkedOutLaterDeps): InstallCore['wor
   let stopped = false;
   /** The fill under way for each install: the next one waits for it. */
   const running = new Map<string, Promise<void>>();
-  let editing: Promise<unknown> = Promise.resolve();
 
-  /** One change of the list at a time: two installs' fills end when they end. */
-  function edit(change: (due: Record<string, string[]>) => Record<string, string[]>): Promise<void> {
-    const next = editing.then(async () => settings.set(SETTING, change({ ...(await settings.get(SETTING)) }), { updatedBy: null })).then(() => undefined);
-    editing = next.catch(() => undefined);
-    return next;
-  }
+  /** The list is one for all installs and all servers on this database: held while it changes, so no entry is lost. */
+  const edit = (change: (due: Record<string, string[]>) => Record<string, string[]>): Promise<void> => settings.change(SETTING, (now) => change({ ...now }), { updatedBy: null });
 
   /** What is due for an install: what is written down, or, never looked at, what released versions left behind. */
   const dueOf = (due: Readonly<Record<string, readonly string[]>>, installId: string, key: string): readonly string[] => due[installId] ?? LEFT_BEHIND[key] ?? [];
 
-  async function due(input: { installId: string; key: string; before: unknown; after: Manifest }): Promise<void> {
-    const anew = derivedAnew(input.before, input.after);
+  async function due(input: Parameters<InstallCore['workedOut']['due']>[0]): Promise<void> {
+    const anew = [...derivedAnew(input.before, input.after), ...(input.added ?? [])];
     await edit((all) => ({ ...all, [input.installId]: [...new Set([...dueOf(all, input.installId, input.key), ...anew])] }));
   }
 
@@ -214,9 +211,12 @@ export function createWorkedOutLater(deps: WorkedOutLaterDeps): InstallCore['wor
     },
     atStart: async () => {
       try {
+        // Read before the installs are: an install made after this, by another server, is not taken for one that is gone.
+        const listed = Object.keys(await settings.get(SETTING));
         const installs: InstalledManifest[] = await manifestsRepo(meta, deps.credentialCrypto).list('add-on');
         const ids = new Set(installs.map((install) => install.row.id));
-        if (Object.keys(await settings.get(SETTING)).some((id) => !ids.has(id))) await edit((now) => Object.fromEntries(Object.entries(now).filter(([id]) => ids.has(id))));
+        const gone = listed.filter((id) => !ids.has(id));
+        if (gone.length > 0) await edit((now) => Object.fromEntries(Object.entries(now).filter(([id]) => !gone.includes(id))));
         // One after the other: a start has more to do than this.
         for (const install of installs) {
           if (stopped) return;

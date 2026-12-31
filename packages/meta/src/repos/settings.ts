@@ -64,6 +64,36 @@ export function settingsRepo(meta: MetaDb) {
       }
     },
 
+    /**
+     * An override made from what it says now, whoever else changes it at the
+     * same moment (another server on this database included): the row is held
+     * from the read to the write, so no change is written over.
+     */
+    async change<K extends SettingKey>(key: K, make: (now: SettingValue<K>) => SettingValue<K>, opts: { updatedBy?: string | null } = {}): Promise<void> {
+      assertKey(key);
+      const def = SETTINGS_REGISTRY[key];
+      const stored = async (): Promise<boolean> => (await db.selectFrom('adminium_settings').select('key').where('key', '=', key).executeTakeFirst()) !== undefined;
+      // A row that is not there cannot be held: the first change writes the default, and two of them at once write it once.
+      if (!(await stored())) {
+        try {
+          await db.insertInto('adminium_settings').values({ key, value: packJson(def.default), updatedAt: Date.now(), updatedBy: opts.updatedBy ?? null }).execute();
+        } catch (error) {
+          if (!(await stored())) throw error;
+        }
+      }
+      await db.transaction().execute(async (trx) => {
+        const read = trx.selectFrom('adminium_settings').select('value').where('key', '=', key);
+        // SQLite has one writer and no `FOR UPDATE`.
+        const row = await (meta.dialect === 'sqlite' ? read : read.forUpdate()).executeTakeFirst();
+        const parsed = def.schema.safeParse(make((row === undefined ? def.default : def.schema.parse(readJsonFrom(meta, row.value))) as SettingValue<K>));
+        if (!parsed.success) throw new MetaValidationError(`invalid value for setting ${key}`, parsed.error.issues);
+        const values = { value: packJson(parsed.data), updatedAt: Date.now(), updatedBy: opts.updatedBy ?? null };
+        // Taken away meanwhile: put back with the change in it.
+        if (row === undefined) await trx.insertInto('adminium_settings').values({ key, ...values }).execute();
+        else await trx.updateTable('adminium_settings').set(values).where('key', '=', key).execute();
+      });
+    },
+
     /** Remove an override — the key falls back to the registry default. */
     async unset(key: SettingKey): Promise<boolean> {
       assertKey(key);

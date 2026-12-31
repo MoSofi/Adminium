@@ -41,6 +41,17 @@ for (const dialect of TEST_DIALECTS) {
       expect(await settings.get('appearance.accent')).toBe('indigo');
     });
 
+    it('changes an override from what it says now, however many change it at once', async () => {
+      // Two servers on one database: each its own repository, and nothing stored yet.
+      const servers = [settingsRepo(meta()), settingsRepo(meta())];
+      const ids = Array.from({ length: 24 }, (_, index) => `mft_${String(index)}`);
+      await Promise.all(ids.map((id, index) => servers[index % 2]!.change('addOns.workedOutDue', (now) => ({ ...now, [id]: ['bills.total'] }))));
+      const settings = settingsRepo(meta());
+      expect(Object.keys(await settings.get('addOns.workedOutDue')).sort()).toEqual([...ids].sort());
+      await expect(settings.change('addOns.workedOutDue', () => ({ mft_0: 'bills.total' }) as never)).rejects.toThrow('invalid value for setting');
+      expect(Object.keys(await settings.get('addOns.workedOutDue'))).toHaveLength(24);
+    });
+
     it('reads back a typed name that is itself JSON text as that string', async () => {
       // Postgres and MySQL hand a stored `"2048"` back as the string `2048`.
       // `readJson` parsed that into the NUMBER 2048, so `get` threw on the
