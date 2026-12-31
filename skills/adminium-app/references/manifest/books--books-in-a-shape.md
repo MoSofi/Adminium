@@ -24,3 +24,11 @@ invoice document.
 
 `document` has one `rate`, or `lines` with a rate each. `note` and a line's `exempt` say why there is no tax. An add-on
 that says `books` in a shape needs Adminium 0.4.22 too.
+
+`lines.taxBy` names a text column of the invoice (needs 0.4.33). Where it holds `rate`, the invoice's tax is worked out once
+for each rate, from all its lines together ([`percentBy`](https://docs.adminium.dev/reference/manifest/#totals-and-balances)), and the books take each rate's tax the same way. A
+`note` with a tax of 0 takes the whole invoice out of tax, whatever rate its lines still say.
+
+A credit note can say which tax rate it takes back: `rate` in `credits`, a percentage column of that part (needs 0.4.33).
+It is then booked against the invoice's sales of that rate, and what is more than those come to is taken from the others.
+Without `rate`, or where the column is empty, it takes its part of every rate, in proportion.

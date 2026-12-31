@@ -63,3 +63,26 @@ A link that is kept without an address opens it as long as it has the code the r
 
 To cancel an issued invoice, move its row to the void state; declare the cancellation as an entry of its
 own with a `where` on that state. The original of the invoice stays what it was.
+
+**A credit note on a part of an invoice** (needs 0.4.33) is a row of its own, in the table built on the part the shape's
+`books` names in `credits`. An add-on that makes originals of such rows says `{ "kind": "credit-note", "when": "credited" }`
+in `originals()`. The row is issued as soon as it has its number:
+
+- The original has the number of its own row. Two rows never share one: a credit note that says the number of a
+  cancellation, or of another record's document, is held with that reason.
+- Whom it names, and whom it belongs to, is whom **the invoice's original** was issued to, not whom the invoice's row
+  names today. Its own mapping need not read them. Where the invoice has no original, only the mapping says whom the credit
+  note is for: map the customer's details for it as well, by the same names as for the invoice.
+- The invoice's original is made first. While that one is held, for an address that is missing for example, the credit
+  note waits too, and says so.
+- The add-on is told of the invoice's original in `original.others`, so the credit note can name its number.
+- `of` (above) lists the invoice's lines, and the other credit notes on it.
+
+```json
+{ "kind": "credit-note", "addOn": "invoices", "table": "credit_notes", "name": "Credit note",
+  "mapping": {
+    "clientName": { "via": "invoice_id", "column": "customer_name" },
+    "lines": { "collection": { "table": "invoice_lines", "via": "invoice_id", "of": "invoice_id", "orderBy": "position",
+                               "columns": { "description": "description", "amount": "net" } } }
+  } }
+```

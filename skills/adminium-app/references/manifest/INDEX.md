@@ -82,8 +82,8 @@
 | `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 5508 |
 | `references/manifest/settings.md` | Settings | 1211 |
 | `references/manifest/add-ons.md` | Add-ons | 5899 |
-| `references/manifest/documents.md` | Documents | 7635 |
-| `references/manifest/documents-2.md` | Documents (part 2) | 3530 |
+| `references/manifest/documents.md` | Documents | 7621 |
+| `references/manifest/documents-2.md` | Documents (part 2) | 3728 |
 | `references/manifest/documents--the-one-original-of-an-issued-row.md` | Documents — The one original of an issued row | 4021 |
 
 More: `references/manifest/INDEX-2.md`

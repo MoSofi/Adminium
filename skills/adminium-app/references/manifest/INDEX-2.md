@@ -4,7 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
-| `references/manifest/documents--the-one-original-of-an-issued-row-2.md` | Documents — The one original of an issued row (part 2) | 5967 |
+| `references/manifest/documents--the-one-original-of-an-issued-row-2.md` | Documents — The one original of an issued row (part 2) | 7556 |
 | `references/manifest/documents--a-picture-in-a-document.md` | Documents — A picture in a document | 2690 |
 | `references/manifest/documents--a-kind-the-add-on-does-not-draw-yet.md` | Documents — A kind the add-on does not draw yet | 1187 |
 | `references/manifest/documents--a-list-of-an-add-on-s-rows.md` | Documents — A list of an add-on's rows | 1524 |
@@ -44,7 +44,7 @@
 | `references/manifest/books.md` | Books | 7689 |
 | `references/manifest/books-2.md` | Books (part 2) | 684 |
 | `references/manifest/books--gift-cards-an-add-on-sells.md` | Books — Gift cards an add-on sells | 1798 |
-| `references/manifest/books--books-in-a-shape.md` | Books — Books in a shape | 1315 |
+| `references/manifest/books--books-in-a-shape.md` | Books — Books in a shape | 2052 |
 | `references/manifest/points-to-check.md` | Points to check | 3065 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |

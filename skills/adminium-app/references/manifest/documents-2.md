@@ -2,6 +2,10 @@
 
 # Manifest spec: Documents
 
+A **statement** is drawn for one row (a client) over a period. It lists the documents and the
+payments that point at that row, with a running balance, so it names two sources rather than one
+list:
+
 ```json
 "statement": {
   "documents": { "table": "invoices", "via": "client_id", "date": "issued_on", "amount": "total",
