@@ -295,7 +295,7 @@ const wholeOf = (rows: readonly ProvedRow[]): z.infer<typeof wholeOut> => {
 function pageOf<T extends ProvedRow>(rows: readonly T[], at: number, words: BooksWords) {
   const name = (one: T): string => [one.day ?? '~', one.label, one.rowKey, one.why, one.seen].join('\n');
   const sorted = rows.map((one) => ({ one, name: name(one) })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  return sorted.slice((at - 1) * PROOF_PAGE, at * PROOF_PAGE).map(({ one: { byHand: _byHand, ...one } }) => ({ ...one, say: words.why(one.why) }));
+  return sorted.slice((at - 1) * PROOF_PAGE, at * PROOF_PAGE).map(({ one: { byHand: _byHand, sums, ...one } }) => ({ ...one, say: words.whyOf({ ...one, sums }) }));
 }
 const seenPage = (rows: readonly SeenRow[], at: number, words: BooksWords) => pageOf(rows, at, words) as z.infer<typeof seenOut>[];
 const comparison = ({ same, counts, more, cardsWait }: Pick<BooksCompared, 'same' | 'counts' | 'more' | 'cardsWait'>, words: BooksWords): string => words.proof({ equal: same, seen: counts.seen, undated: counts.undated, more, cardsWait });

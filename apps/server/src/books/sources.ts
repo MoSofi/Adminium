@@ -142,6 +142,8 @@ export interface ProvedRow extends NamedRow {
   seen: string;
   /** What counts as entered by hand once somebody has seen to it. */
   byHand?: { owner: string | null; parts: readonly BooksSeenPart[] | null };
+  /** What an entry came to when it went, and what it comes to now: said in words, since the figures are only the difference. */
+  sums?: { went: number; now: number } | undefined;
 }
 
 /** One that a person has seen to, or has called a real sale. */

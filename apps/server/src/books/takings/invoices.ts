@@ -754,12 +754,12 @@ export function createInvoices(deps: { meta: MetaDb; now: () => number }) {
         const now = answer.ok || answer.why === 'failed' ? (answer.document ?? null) : null;
         if (!differs) {
           const [whole, taxed] = [send.total, send.tax ?? 0];
-          if (now !== null) put(lists, { ...line('by-hand', null, { [ref.kind]: [whole - taxed, taxed] }), currency: send.currency, label: send.number, byHand: againOf(what.key, send.id) }, marked, false);
+          if (now !== null) put(lists, { ...line('by-hand', null, { [ref.kind]: [whole - taxed, taxed] }), currency: send.currency, label: send.number, byHand: againOf(what.key, send.id), sums: { went: whole, now: now.total } }, marked, false);
           continue;
         }
         // What it is now less what went: another change is another line.
         const [total, tax] = [(now?.total ?? 0) - send.total, (now?.tax ?? 0) - (send.tax ?? 0)];
-        put(lists, { ...line('changed', null, { [ref.kind]: [total - tax, tax] }), currency: now?.currency ?? send.currency, label: send.number }, marked);
+        put(lists, { ...line('changed', null, { [ref.kind]: [total - tax, tax] }), currency: now?.currency ?? send.currency, label: send.number, ...(now === null || now.currency !== send.currency ? {} : { sums: { went: send.total, now: now.total } }) }, marked);
         continue;
       }
       const answer = await document(channel, place, { ...what, asDay: null, id: send?.id ?? null }, answers);

@@ -707,6 +707,10 @@
     "status": "mt",
     "srcHash": "d0315a9d9ee9"
   },
+  "addOns.books.why.byHandSums": {
+    "status": "mt",
+    "srcHash": "c0f4056afbb3"
+  },
   "addOns.books.why.cardsDiffer": {
     "status": "mt",
     "srcHash": "62db5131b903"
@@ -714,6 +718,10 @@
   "addOns.books.why.changed": {
     "status": "mt",
     "srcHash": "23c8fbd84ea3"
+  },
+  "addOns.books.why.changedSums": {
+    "status": "mt",
+    "srcHash": "575a4a78b18c"
   },
   "addOns.books.why.closedMonth": {
     "status": "mt",

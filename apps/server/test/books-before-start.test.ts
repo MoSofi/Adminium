@@ -5,9 +5,13 @@
  * named, until somebody puts its day right or says that they saw to it. And
  * money of today goes as ever, whatever its number was before.
  */
+import { createHash } from 'node:crypto';
+
+import type { BooksSeen } from '@adminium/meta';
 import { sql } from 'kysely';
 import { describe, expect, it, vi } from 'vitest';
 
+import { noLists, put } from '../src/books/takings/seen.js';
 import { BILLER, INVOICES_ADD_ON, openShop, paidOnline, type Shop } from './books-days.helpers.js';
 import { LEGS } from './whole-server.helpers.js';
 
@@ -53,6 +57,16 @@ const withoutList = async (shop: Shop): Promise<void> => {
   await sql`delete from adminium_outside_sends where kind = 'listed'`.execute(db);
 };
 
+it('a line that was seen to while its sum was written as one number stays seen to, and shows the sum', () => {
+  const said = { connectionId: 'c', tableName: 'payments', rowKey: '7', label: 'one', currency: 'EUR', why: 'before-start' as const };
+  const row = { ...said, figures: { payment: [700, 0] as [number, number] }, entry: null, day: '2026-02-27', byHand: { owner: null, parts: [{ row: 'payment', key: '7', aspect: 'shop~order', figures: {} }] } };
+  const old = createHash('sha256').update(JSON.stringify(['before-start', null, 'EUR', [['payment', 700]], [['payment', '7', 'shop~order', []]]])).digest('hex');
+  const mark: BooksSeen = { ...said, id: 'm', nth: 0, place: 'shop', scope: 'month', owner: null, figures: { payment: 700 }, parts: null, seen: old, note: null, setBy: 'u', setName: 'Ben', setAt: 1 };
+  const lists = noLists();
+  put(lists, row, [mark]);
+  expect([lists.differ, lists.seen.map((one) => one.figures)]).toEqual([[], [{ payment: [700, 0] }]]);
+});
+
 for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`an order's money from before the books, on ${dialect}`, () => {
     const OLD = '2026-02-27T10:00:00.000Z';
@@ -93,7 +107,7 @@ for (const [dialect, available] of LEGS) {
       const its = page.apps[0]!.differ.find((one) => one.why === 'before-start')!;
       expect([its.label, its.tableName, its.rowKey]).toEqual(['counter', shop.s.t('kitchen_payments'), String(card)]);
       expect(its.say).toContain('put in the day it came');
-      expect((await proofOf(shop)).differ).toContain('counter before-start {"payment":1190}');
+      expect((await proofOf(shop)).differ).toContain('counter before-start {"payment":[1190,0]}');
 
       await shop.set('kitchen_payments', card, { paid_at: '2026-03-03T13:00:00.000Z' });
       await days(shop, '2026-03-06', 2);
@@ -109,12 +123,12 @@ for (const [dialect, available] of LEGS) {
       await begin(shop);
       const its = await shop.put('desk_payments', paid(one, '7.00'));
       await days(shop, '2026-03-04', 1);
-      expect(await proofOf(shop)).toEqual({ equal: false, waiting: 0, differ: ['one before-start {"payment":700}'] });
+      expect(await proofOf(shop)).toEqual({ equal: false, waiting: 0, differ: ['one before-start {"payment":[700,0]}'] });
       await seeTo(shop);
       expect(await proofOf(shop)).toEqual(EQUAL);
       // Another sum is another line, and it is the whole sum that is asked about.
       await shop.set('desk_payments', its, { amount: '8.00', took: '8.00' });
-      expect(await proofOf(shop)).toEqual({ equal: false, waiting: 0, differ: ['one before-start {"payment":800}'] });
+      expect(await proofOf(shop)).toEqual({ equal: false, waiting: 0, differ: ['one before-start {"payment":[800,0]}'] });
       await shop.set('desk_payments', its, { paid_at: '2026-03-04T13:00:00.000Z' });
       await days(shop, '2026-03-05', 2);
       expect((await shop.allBooked())['m.cash']).toBe(800);
@@ -132,7 +146,7 @@ for (const [dialect, available] of LEGS) {
       if (first === 'new') await drop(shop, 'desk_payments', its);
       await days(shop, '2026-03-05', 1);
       expect(await shop.allBooked()).toEqual({});
-      expect(await proofOf(shop)).toEqual({ equal: false, waiting: 0, differ: ['one before-start {"payment":2000}', 'one not-as-then {"payment":2000}'] });
+      expect(await proofOf(shop)).toEqual({ equal: false, waiting: 0, differ: ['one before-start {"payment":[2000,0]}', 'one not-as-then {"payment":[2000,0]}'] });
       await seeTo(shop);
       expect(await proofOf(shop)).toEqual(EQUAL);
       // The rest of it goes by itself, as ever.
@@ -152,7 +166,7 @@ for (const [dialect, available] of LEGS) {
       await days(shop, '2026-03-05', 1);
       expect((await shop.allBooked())['m.cash']).toBe(2000);
       const proof = await proofOf(shop);
-      expect([proof.equal, proof.differ]).toEqual([false, ['one not-as-then {"payment":2000}']]);
+      expect([proof.equal, proof.differ]).toEqual([false, ['one not-as-then {"payment":[2000,0]}']]);
       expect((await pageOf(shop)).apps[0]!.differ[0]!.say).toContain('may have that money twice');
       await seeTo(shop);
       expect(await proofOf(shop)).toEqual(EQUAL);
@@ -167,13 +181,13 @@ for (const [dialect, available] of LEGS) {
       if (dialect === 'sqlite') expect(next).toBe(its);
       await days(shop, '2026-03-05', 1);
       expect((await shop.allBooked())['m.cash']).toBe(900);
-      expect(await proofOf(shop)).toEqual({ equal: false, waiting: 0, differ: ['one not-as-then {"payment":2000}'] });
+      expect(await proofOf(shop)).toEqual({ equal: false, waiting: 0, differ: ['one not-as-then {"payment":[2000,0]}'] });
       await seeTo(shop);
       // The same number again, of another order, with an old day: it is another line.
       await drop(shop, 'desk_payments', next);
       await shop.put('desk_payments', paid(other, '20.00'));
       await days(shop, '2026-03-06', 2);
-      expect((await proofOf(shop)).differ).toEqual(['other before-start {"payment":2000}']);
+      expect((await proofOf(shop)).differ).toEqual(['other before-start {"payment":[2000,0]}']);
     }));
 
     it('names what is split, moved to another order, or given another old day', using(async (shop) => {
@@ -190,7 +204,7 @@ for (const [dialect, available] of LEGS) {
       expect(await proofOf(shop)).toEqual({
         equal: false,
         waiting: 0,
-        differ: ['dated before-start {"payment":2000}', 'dated not-as-then {"payment":2000}', 'from not-as-then {"payment":4000}', 'split before-start {"payment":1200}', 'split before-start {"payment":800}', 'split not-as-then {"payment":2000}', 'to before-start {"payment":4000}'],
+        differ: ['dated before-start {"payment":[2000,0]}', 'dated not-as-then {"payment":[2000,0]}', 'from not-as-then {"payment":[4000,0]}', 'split before-start {"payment":[1200,0]}', 'split before-start {"payment":[800,0]}', 'split not-as-then {"payment":[2000,0]}', 'to before-start {"payment":[4000,0]}'],
       });
       await seeTo(shop);
       expect(await proofOf(shop)).toEqual(EQUAL);
@@ -208,7 +222,7 @@ for (const [dialect, available] of LEGS) {
       await shop.put('shop_refunds', { payment_id: its, method: 'card', amount: '5.00', made_at: OLD });
       await days(shop, '2026-03-04', 2);
       expect(await shop.allBooked()).toEqual({});
-      expect((await proofOf(shop)).differ).toEqual(['back before-start {"refund":500}', 'back not-as-then {"refund":500}', 'late before-start {"payment":300}']);
+      expect((await proofOf(shop)).differ).toEqual(['back before-start {"refund":[500,0]}', 'back not-as-then {"refund":[500,0]}', 'late before-start {"payment":[300,0]}']);
     }));
 
     it('names an order with a deposit that is sold since with an old day, and what was paid with it', using(async (shop) => {
@@ -219,7 +233,7 @@ for (const [dialect, available] of LEGS) {
       await shop.set('orders', whole, { status: 'paid', paid: '11.90', paid_at: OLD });
       await days(shop, '2026-03-04', 2);
       expect(await shop.allBooked()).toEqual({});
-      expect((await proofOf(shop)).differ).toEqual(['whole before-start {"payment":690}', 'whole before-start {"sales.1900":[1000,190]}']);
+      expect((await proofOf(shop)).differ).toEqual(['whole before-start {"payment":[690,0]}', 'whole before-start {"sales.1900":[1000,190]}']);
       await seeTo(shop);
       expect(await proofOf(shop)).toEqual(EQUAL);
     }));
@@ -237,9 +251,9 @@ for (const [dialect, available] of LEGS) {
       await days(shop, '2026-03-04', 2);
       expect((await shop.sends()).filter((one) => one.kind === 'takings')).toEqual([]);
       const { differ } = await proofOf(shop);
-      expect(differ.filter((one) => one.startsWith('n') && one.endsWith('before-start {"payment":1190}'))).toHaveLength(80);
+      expect(differ.filter((one) => one.startsWith('n') && one.endsWith('before-start {"payment":[1190,0]}'))).toHaveLength(80);
       // SQLite gives both their old numbers again: the same money of the same order, and nothing to say.
-      const [back, was] = [expect.stringMatching(/^again before-start/), expect.stringMatching(/not-as-then \{"payment":2000\}$/)];
+      const [back, was] = [expect.stringMatching(/^again before-start/), expect.stringMatching(/not-as-then \{"payment":\[2000,0\]\}$/)];
       expect(differ.filter((one) => !one.startsWith('n'))).toEqual(dialect === 'sqlite' ? [] : expect.arrayContaining([back, was]));
     }), 120_000);
 
@@ -274,7 +288,7 @@ for (const [dialect, available] of LEGS) {
       await shop.set('desk_payments', its, { amount: '21.00', took: '21.00' });
       await days(shop, '2026-03-05', 1);
       expect(await shop.allBooked()).toEqual({});
-      expect((await proofOf(shop)).differ).toEqual(['before before-start {"payment":700}', 'one before-start {"payment":2100}', 'one not-as-then {"payment":2000}']);
+      expect((await proofOf(shop)).differ).toEqual(['before before-start {"payment":[700,0]}', 'one before-start {"payment":[2100,0]}', 'one not-as-then {"payment":[2000,0]}']);
     }));
 
     it('says nothing of an old sale whose money comes after the start, however old it is', using(async (shop) => {
@@ -345,11 +359,11 @@ for (const [dialect, available] of LEGS) {
       await begin();
       const first = await shop.put('bill_payments', paid(one, '119.00'));
       const second = await shop.put('bill_payments', paid(two, '30.00'));
-      await named(shop, 'R-1 before-start {"payment":11900}', 'R-2 before-start {"payment":3000}');
+      await named(shop, 'R-1 before-start {"payment":[11900,0]}', 'R-2 before-start {"payment":[3000,0]}');
       await shop.set('bill_payments', first, { paid_on: '2026-03-04' });
       await days(shop, '2026-03-06', 1);
       expect(await went(shop)).toEqual([['payment', '2026-03-04', 11_900, 'sent']]);
-      expect((await proofOf(shop, 'invoices')).differ).toEqual(['R-2 before-start {"payment":3000}']);
+      expect((await proofOf(shop, 'invoices')).differ).toEqual(['R-2 before-start {"payment":[3000,0]}']);
       await seeTo(shop);
       expect(await proofOf(shop, 'invoices')).toEqual(EQUAL);
       await shop.set('bill_payments', second, { paid_on: '2026-03-05' });
@@ -368,7 +382,7 @@ for (const [dialect, available] of LEGS) {
       await shop.put('bill_payments', paid(one, '50.00', { method: 'bank-transfer' }));
       await days(shop, '2026-03-04', 1);
       if (first === 'new') await out();
-      await named(shop, 'R-1 before-start {"payment":5000}', 'R-1 not-as-then {"payment":5000}');
+      await named(shop, 'R-1 before-start {"payment":[5000,0]}', 'R-1 not-as-then {"payment":[5000,0]}');
       await seeTo(shop);
       expect(await proofOf(shop, 'invoices')).toEqual(EQUAL);
     }));
@@ -388,7 +402,7 @@ for (const [dialect, available] of LEGS) {
       await shop.put('bill_payments', paid(today, '119.00', { paid_on: '2026-03-04' }));
       await days(shop, '2026-03-04', 2);
       expect((await went(shop)).map(String).sort()).toEqual(['credit,2026-03-04,1190,sent', 'payment,2026-03-04,11900,sent', 'payment,2026-03-04,7000,sent']);
-      expect(await proofOf(shop, 'invoices')).toEqual({ equal: false, waiting: 0, differ: ['R-1 not-as-then {"credit":1900}', 'R-1 not-as-then {"payment":5000}'] });
+      expect(await proofOf(shop, 'invoices')).toEqual({ equal: false, waiting: 0, differ: ['R-1 not-as-then {"credit":[1900,0]}', 'R-1 not-as-then {"payment":[5000,0]}'] });
       await seeTo(shop);
       expect(await proofOf(shop, 'invoices')).toEqual(EQUAL);
     }));
@@ -406,8 +420,8 @@ for (const [dialect, available] of LEGS) {
       await drop(shop, 'bill_credits', credit);
       await shop.put('bill_credits', { document_id: open, number: 'G-2', issued_on: OLD, amount: '19.00' });
       await named(shop,
-        'R-1 before-start {"credit":1900}', 'R-1 before-start {"payment":11900}', 'R-1 before-start {"payment":3000}', 'R-1 not-as-then {"credit":1900}', 'R-1 not-as-then {"payment":5000}',
-        'R-2 not-as-then {"payment":11900}', 'R-3 before-start {"payment":-1900}');
+        'R-1 before-start {"credit":[1900,0]}', 'R-1 before-start {"payment":[11900,0]}', 'R-1 before-start {"payment":[3000,0]}', 'R-1 not-as-then {"credit":[1900,0]}', 'R-1 not-as-then {"payment":[5000,0]}',
+        'R-2 not-as-then {"payment":[11900,0]}', 'R-3 before-start {"payment":[-1900,0]}');
     }));
 
     it('books an old payment that gets a day after the start, and names that it was there before', using(async (shop, { bill, begin }) => {
@@ -419,7 +433,7 @@ for (const [dialect, available] of LEGS) {
       await shop.set('bill_payments', moved, { paid_on: '2026-03-03' });
       await days(shop, '2026-03-04', 2);
       expect(await went(shop)).toEqual([['payment', '2026-03-03', 4000, 'sent']]);
-      expect(await proofOf(shop, 'invoices')).toEqual({ equal: false, waiting: 0, differ: ['R-2 not-as-then {"payment":4000}'] });
+      expect(await proofOf(shop, 'invoices')).toEqual({ equal: false, waiting: 0, differ: ['R-2 not-as-then {"payment":[4000,0]}'] });
     }));
 
     for (const seen of [false, true]) it(`names what was booked with a day of today and has its old day again${seen ? ', though the change was seen to' : ''}`, using(async (shop, { bill, begin }) => {
@@ -436,7 +450,7 @@ for (const [dialect, available] of LEGS) {
       await days(shop, '2026-03-04', 2);
       const booked = [['credit', '2026-03-04', 1900, 'sent'], ['payment', '2026-03-04', 5000, 'sent'], ['refund', '2026-03-04', 700, 'sent']];
       expect((await went(shop)).sort()).toEqual(booked);
-      expect((await proofOf(shop, 'invoices')).differ).toEqual(['R-1 not-as-then {"credit":1900}', 'R-1 not-as-then {"payment":-700}', 'R-1 not-as-then {"payment":5000}']);
+      expect((await proofOf(shop, 'invoices')).differ).toEqual(['R-1 not-as-then {"credit":[1900,0]}', 'R-1 not-as-then {"payment":[-700,0]}', 'R-1 not-as-then {"payment":[5000,0]}']);
       if (seen) await seeTo(shop);
       await dated(OLD);
       await days(shop, '2026-03-06', 8);
@@ -459,7 +473,7 @@ for (const [dialect, available] of LEGS) {
       await days(shop, '2026-03-06', 2);
       expect(await went(shop)).toEqual([['payment', '2026-03-04', 5000, 'sent']]);
       const { equal, differ } = await proofOf(shop, 'invoices');
-      expect([equal, differ.map((line) => line.replace(/^\S+ /, '')).sort()]).toEqual([false, ['changed {"payment":[-5000,0]}', 'not-as-then {"payment":5000}']]);
+      expect([equal, differ.map((line) => line.replace(/^\S+ /, '')).sort()]).toEqual([false, ['changed {"payment":[-5000,0]}', 'not-as-then {"payment":[5000,0]}']]);
     }));
 
     it('opens the page with an old payment beside a booked one that is deleted, and beside one of a draft', using(async (shop, { bill, begin }) => {
@@ -472,7 +486,7 @@ for (const [dialect, available] of LEGS) {
       await shop.set('bills', draft, { status: 'draft' });
       await shop.put('bill_payments', paid(draft, '9.00', { paid_on: '2026-03-04' }));
       await days(shop, '2026-03-05', 1);
-      expect((await proofOf(shop, 'invoices')).differ.map((line) => line.replace(/^\S+ /, '')).sort()).toEqual(['before-start {"payment":5000}', 'changed {"payment":[-4000,0]}', 'not-sent {"payment":900}']);
+      expect((await proofOf(shop, 'invoices')).differ.map((line) => line.replace(/^\S+ /, '')).sort()).toEqual(['before-start {"payment":[5000,0]}', 'changed {"payment":[-4000,0]}', 'not-sent {"payment":900}']);
       expect((await pageOf(shop)).apps.find((app) => app.of === 'invoices')!.whole.differ.sums[0]!.figures).toEqual({ payment: [1900, 0] });
       await seeTo(shop);
       expect(await proofOf(shop, 'invoices')).toEqual(EQUAL);
@@ -484,6 +498,7 @@ for (const [dialect, available] of LEGS) {
       const its = await shop.put('bill_payments', paid(one, '40.00', { paid_on: '2026-03-04' }));
       await days(shop, '2026-03-04', 1);
       const say = async (): Promise<string[]> => (await proofOf(shop, 'invoices')).differ.map((line) => line.replace(/^\S+ /, ''));
+      const words = async (): Promise<string[]> => (await pageOf(shop)).apps.find((app) => app.of === 'invoices')!.differ.map((line) => line.say);
       for (const [wrong, right, left] of [[{ paid_on: OLD }, { paid_on: '2026-03-04' }, -4000], [{ amount: '60.00' }, { amount: '40.00' }, 2000], [{ voided: true }, { voided: false }, -4000]] as const) {
         await shop.set('bill_payments', its, wrong);
         expect(await say()).toEqual([`changed {"payment":[${String(left)},0]}`]);
@@ -495,6 +510,7 @@ for (const [dialect, available] of LEGS) {
         expect(await proofOf(shop, 'invoices')).toEqual(EQUAL);
         await shop.set('bill_payments', its, right);
         expect(await say()).toEqual(['by-hand {"payment":[4000,0]}']);
+        expect(await words()).toEqual([expect.stringMatching(/^You put the books right by hand, .* It went with €40\.00 and is now €40\.00\./)]);
         await seeTo(shop);
         expect(await proofOf(shop, 'invoices')).toEqual(EQUAL);
         // And wrong in the same way as before: the books are right as they are, so it is named again.
@@ -503,6 +519,16 @@ for (const [dialect, available] of LEGS) {
         await shop.set('bill_payments', its, right);
         expect(await say()).toEqual([]);
       }
+      // Changed once more after somebody saw to it: its figure is counted from what went, so both sums are said.
+      await shop.set('bill_payments', its, { amount: '60.00' });
+      await seeTo(shop);
+      await shop.set('bill_payments', its, { amount: '70.00' });
+      expect(await say()).toEqual(['changed {"payment":[3000,0]}']);
+      expect(await words()).toEqual([expect.stringContaining('It went with €40.00 and is now €70.00. Make sure that the books have €70.00')]);
+      // Back at what went, though the books were seen to at another sum meanwhile: named once more, as above.
+      await shop.set('bill_payments', its, { amount: '40.00' });
+      expect(await say()).toEqual(['by-hand {"payment":[4000,0]}']);
+      await seeTo(shop);
       // What is given back of it later goes by itself, as ever.
       await shop.set('bill_payments', its, { given_back: '5.00' });
       await days(shop, '2026-03-05', 1);
@@ -527,7 +553,7 @@ for (const [dialect, available] of LEGS) {
       await shop.put('bill_payments', paid(some, '30.00'));
       // One of an invoice that is not old is not theirs.
       await shop.put('bill_payments', paid(await bill('A-1', '2026-03-04'), '20.00'));
-      await named(shop, 'A-1 before-start {"payment":2000}');
+      await named(shop, 'A-1 before-start {"payment":[2000,0]}');
     }));
 
     it('writes the list down at the next look for books that began without one, and names what comes after', using(async (shop, { bill, begin }) => {
@@ -540,7 +566,7 @@ for (const [dialect, available] of LEGS) {
       expect(await proofOf(shop, 'invoices')).toEqual(EQUAL);
       await drop(shop, 'bill_payments', its);
       await shop.put('bill_payments', paid(one, '69.00'));
-      await named(shop, 'R-1 before-start {"payment":6900}', 'R-1 not-as-then {"payment":5000}');
+      await named(shop, 'R-1 before-start {"payment":[6900,0]}', 'R-1 not-as-then {"payment":[5000,0]}');
     }));
   });
 }

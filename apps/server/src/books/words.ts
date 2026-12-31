@@ -11,7 +11,7 @@ import type { OutsideSend } from '@adminium/meta';
 
 import { currencyScale } from '@adminium/manifest';
 
-import type { BooksCardsProof, BooksWhy, CardsNotSent, RefundNote } from './sources.js';
+import type { BooksCardsProof, BooksWhy, CardsNotSent, ProvedRow, RefundNote } from './sources.js';
 import { isAsked } from './takings/standing.js';
 
 type Group = 'refused' | 'stuck' | 'check' | 'why' | 'leftOut' | 'line' | 'customer' | 'proof' | 'refund';
@@ -93,6 +93,11 @@ export function booksWords(i18n: I18nInstance) {
     line,
     stuck,
     why: (why: BooksWhy): string => say('why', camel(why)),
+    /** Why a line stands there. One that was changed after it went says both sums: after a second change its figure alone, counted from what went, leads wrong. */
+    whyOf({ why, currency, sums }: Pick<ProvedRow, 'why' | 'currency' | 'sums'>): string {
+      const both = sums === undefined || (why !== 'by-hand' && (why !== 'changed' || sums.went === sums.now)) ? null : { before: money(sums.went, currency), after: money(sums.now, currency) };
+      return both === null ? say('why', camel(why)) : say('why', why === 'changed' ? 'changedSums' : 'byHandSums', both);
+    },
 
     /** What the comparison comes to. It never says equal without saying what of it a person has seen to. */
     proof(of: { equal: boolean; seen: number; undated: number; more: boolean; cardsWait?: readonly string[] | undefined }): string {

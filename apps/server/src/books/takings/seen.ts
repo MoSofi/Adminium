@@ -50,10 +50,18 @@ export const canBeSeenTo = (row: Pick<ProvedRow, 'why'>): boolean => row.why !==
 export const COUNTS: ReadonlySet<BooksWhy> = new Set<BooksWhy>(['corrections-off', 'too-old', 'incomplete', 'no-order', 'no-way', 'cards-differ', 'by-hand']);
 
 const sorted = (figures: PartFigures): [string, unknown][] => Object.entries(figures).sort(([a], [b]) => (a < b ? -1 : 1));
+/** A sum of old money. Until 0.4.31 it was written as one number: what was seen to then stays seen to. */
+const OLD_MONEY: ReadonlySet<string> = new Set(['before-start', 'not-as-then']);
+const OF_MONEY: ReadonlySet<string> = new Set(['payment', 'refund', 'credit']);
+const eachSum = (why: string, figures: PartFigures, to: (sum: PartFigures[string]) => PartFigures[string]): PartFigures =>
+  OLD_MONEY.has(why) ? Object.fromEntries(Object.entries(figures).map(([name, sum]) => [name, OF_MONEY.has(name) ? to(sum) : sum])) : figures;
+const asOne = (sum: PartFigures[string]): PartFigures[string] => (Array.isArray(sum) && sum[1] === 0 ? sum[0]! : sum);
+const asTwo = (sum: PartFigures[string]): PartFigures[string] => (typeof sum === 'number' ? [sum, 0] : sum);
+
 function digestOf(row: Pick<Unseen, 'why' | 'entry' | 'currency' | 'figures' | 'byHand'>): string {
   // Which days a difference on gift cards came up on is kept beside it, and says nothing new.
   const parts = (row.why === 'cards-differ' ? [] : (row.byHand?.parts ?? [])).map((part) => [part.row, part.key, part.aspect, sorted(part.figures)]);
-  return createHash('sha256').update(JSON.stringify([row.why, row.entry, row.currency, sorted(row.figures), parts])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([row.why, row.entry, row.currency, sorted(eachSum(row.why, row.figures, asOne)), parts])).digest('hex');
 }
 
 export type Unseen = Omit<ProvedRow, 'seen'>;
@@ -71,7 +79,7 @@ export const seenRow = (mark: BooksSeen, day: string | null = null): SeenRow => 
   rowKey: mark.rowKey,
   label: mark.label,
   currency: mark.currency,
-  figures: mark.figures,
+  figures: eachSum(mark.why, mark.figures, asTwo),
   why: mark.why as BooksWhy,
   entry: null,
   day,

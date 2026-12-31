@@ -102,7 +102,8 @@ export function createBefore(meta: MetaDb) {
       rowKey: one.key,
       label: one.label,
       currency: one.currency,
-      figures: { [one.kind]: one.amount },
+      // As every other sum of a line: net and tax. What the tax of old money is, nobody here can say.
+      figures: { [one.kind]: [one.amount, 0] },
       why,
       entry: null,
       day: dayOfRow(one, rows.clock),

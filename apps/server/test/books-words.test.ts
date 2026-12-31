@@ -72,6 +72,15 @@ describe.each(LOCALES)('the words of the books in %s', async (locale) => {
 
   it('has a sentence for every reason of the proof and of what was left out', () => {
     expect(new Set(BOOKS_WHYS.map(words.why)).size).toBe(BOOKS_WHYS.length);
+    // One that changed after it went says what it went with and what it is now; the tax alone changes no sum.
+    const euro = (sum: number) => new Intl.NumberFormat(locale.replace('_', '-'), { style: 'currency', currency: 'EUR' }).format(sum);
+    for (const why of ['changed', 'by-hand'] as const) {
+      const both = words.whyOf({ why, currency: 'EUR', sums: { went: 5000, now: 7000 } });
+      good(both);
+      expect([both.includes(euro(50)), both.includes(euro(70)), both === words.why(why)]).toEqual([true, true, false]);
+      expect(words.whyOf({ why, currency: 'EUR' })).toBe(words.why(why));
+    }
+    expect(words.whyOf({ why: 'changed', currency: 'EUR', sums: { went: 5000, now: 5000 } })).toBe(words.why('changed'));
     const send = { state: 'left-out', code: null, part: null, ref: null, number: 'ADM-7', reason: null } as const;
     const said = [...['gone', 'before-start', 'opening', 'nothing-open', 'nothing', 'less', 'test-payment'].map((code) => words.entry({ ...send, code })!), words.entry({ ...send, code: 'gone', reason: 'Booked by hand' })!];
     said.forEach(good);
