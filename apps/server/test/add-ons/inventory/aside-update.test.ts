@@ -106,9 +106,31 @@ describe.each(LEGS)('Inventory updated with holds open — %s', (dialect, availa
   });
 
   it.skipIf(!run || !JSON.stringify(inventory?.manifest).includes('"places_held"'))('what lies here from before the update stays its owner\'s', async () => {
-    // What a new version works out stays empty on the rows of an add-on that were there: the answer must not hang on it.
+    // The answer hung on nothing a new version works out, before an update filled those for the rows already there.
     await expect(w.update('items', mugs, { source: 'theirs' })).rejects.toThrow();
     expect((await w.one('items', mugs))['source']).toBe('bought');
+  });
+
+  it.skipIf(!run || !JSON.stringify(inventory?.manifest).includes('"spot_moves"'))('what lies here from before the update is put on a shelf and taken back, and its figures stay', async () => {
+    await w.update('places', back, { shelves: true });
+    const shelf = n((await w.create('spots', { place_id: back, code: 'A-01' })).row['id']);
+    const put = (item_id: number, qty: number, more: Record<string, unknown> = {}) => w.create('spot_moves', { item_id, qty, place_id: back, to_place_id: back, from_spot_id: null, to_spot_id: shelf, ...more });
+    const lies = async (of: number) => (await w.rowsOf('levels', `item_id = ${String(of)} and place_id = ${String(back)}`)).filter((row) => n(row['qty']) !== 0).map((row) => `${String(row['spot_code'] ?? '·')} ${String(row['batch_code'] ?? '')} ${String(n(row['qty']))}`.replace(/ +/g, ' ')).sort();
+    const figures = async (of: number) => { const at = await pointOf(w, of, back); return FIGURES.map((name) => n(at[name])); };
+    const [cupsWere, teaWas] = [await figures(cups), await figures(tea)];
+    await put(cups, 4);
+    const [second] = await w.rowsOf('batches', `item_id = ${String(tea)} and code = 'T2'`);
+    await put(tea, 6, { batch_id: second?.['id'] });
+    // An old row lies as a new one does, and moving it on a shelf changes none of its figures.
+    expect((await lies(cups)).map((line) => line.replace(/ -(?= )/, ''))).toEqual(['A-01 4', '· 5']);
+    expect(await lies(tea)).toEqual(['A-01 T2 6', '· T1 4']);
+    expect([await figures(cups), await figures(tea)]).toEqual([cupsWere, teaWas]);
+    // Back again, so that what follows finds the shop as it was.
+    const home = (item_id: number, qty: number, more: Record<string, unknown> = {}) => w.create('spot_moves', { item_id, qty, place_id: back, to_place_id: back, from_spot_id: shelf, to_spot_id: null, ...more });
+    await home(cups, 4);
+    await home(tea, 6, { batch_id: second?.['id'] });
+    expect([await figures(cups), await figures(tea)]).toEqual([cupsWere, teaWas]);
+    await w.update('places', back, { shelves: false });
   });
 
   it.skipIf(!run)('an item from before the update still says that it is time to order', async () => {
@@ -168,10 +190,8 @@ describe.each(LEGS)('Inventory updated with holds open — %s', (dialect, availa
   it.skipIf(!run || !JSON.stringify(inventory?.manifest).includes('"batch_marks"'))('a batch from before the update is good to use, and can be stopped, let go and taken from', async () => {
     const figures = async () => { const at = await pointOf(w, tea, back); return ['on_hand', 'blocked', 'available'].map((name) => n(at[name])); };
     expect(await figures()).toEqual([10, 0, 10]);
-    // A build that did not copy it onto a stock point yet left it empty, and an update works nothing out for old rows.
-    const knewSource = (before!.manifest['requiredSchema'] as { tables: { ref: string; columns: { ref: string }[] }[] }).tables.find((table) => table.ref === 'stock_points')!.columns.some((column) => column.ref === 'source');
     const [batch] = await w.rowsOf('batches', `item_id = ${String(tea)} and code = 'T1'`);
-    expect([batch?.['state'], (await w.one('items', tea))['source'], (await pointOf(w, tea, back))['source']]).toEqual(['clear', 'bought', knewSource ? 'bought' : null]);
+    expect([batch?.['state'], (await w.one('items', tea))['source'], (await pointOf(w, tea, back))['source']]).toEqual(['clear', 'bought', 'bought']);
     await w.create('batch_marks', { batch_id: batch?.['id'], state: 'blocked' });
     expect(await figures()).toEqual([10, 4, 6]);
     await w.create('uses', { item_id: tea, qty: 5, place_id: back });
