@@ -160,7 +160,8 @@ export function createDeskSpam(deps: DeskSpamDeps) {
       const clocks = clocksOf(place);
       const calendar = await calendarFor(place, textOf(before['team_id']));
       const rounds = await readRounds(clocks, ticketId);
-      const since = deskCore.onMinute(spamAt);
+      // MySQL keeps whole seconds and rounds half a second up, into the next minute at a minute's end: a whole second may be up to half a second late.
+      const since = deskCore.onMinute(spamAt % 1000 === 0 ? spamAt - 500 : spamAt);
       const paused = before['state'] === 'waiting';
       for (const name of ['first', 'next', 'resolution'] as const) {
         const own = rounds.filter((one) => one.name === name);

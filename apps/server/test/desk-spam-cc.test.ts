@@ -15,6 +15,7 @@ import { deskManifest, deskTables, STAFF_ROLE } from '../../../packages/manifest
 import type { SourceDatabase } from '../src/connections/manager.js';
 import { createDeskCc } from '../src/desk/cc.js';
 import { createDeskIntake } from '../src/desk/intake.js';
+import { createDeskSpam } from '../src/desk/spam.js';
 import { createDeskMailWiring, type DeskMailWiring } from '../src/desk/mail/wiring.js';
 import type { DeskTarget } from '../src/desk/mail/rows.js';
 import { startRounds } from '../src/desk/state.js';
@@ -178,6 +179,23 @@ for (const [dialect, available] of LEGS) {
       const again = data<{ lines: { id: string; ticket: string | null; marked: boolean }[] }>(await s.get('lou', url('held?limit=200'))).lines.find((line) => line.ticket === String(id) && line.marked)!;
       expect(data<{ as: string; allowed: boolean }>(await post('lou', `held/${again.id}/release`, {}))).toMatchObject({ as: 'ticket', allowed: false });
       expect((await one('tickets', id))['spam_at']).toBeNull();
+    });
+
+    it('a ticket marked in the last half second of a minute gets its clocks back too', async () => {
+      const spam = createDeskSpam({ keys: mail.keys });
+      const actor = { userId: s.ids['lou']!, canAssign: true };
+      const minute = Math.floor(Date.now() / MIN) * MIN;
+      // MySQL keeps 59.6 as the next minute's 00; the clocks were stopped in the minute before.
+      for (const at of [minute - 400, minute - 1000, minute]) {
+        const id = await ticket(`late.${String(at)}@watches.example`, {}, minute - 30 * MIN);
+        await spam.mark(desk, actor, String(id), at);
+        expect((await clocks(id)).map((row) => row.outcome)).toEqual(['void', 'void']);
+        await spam.unmark(desk, actor, String(id), { always: false }, at + 2 * MIN);
+        expect((await clocks(id)).filter((row) => row.outcome === null).map((row) => [row.name, row.round])).toEqual([
+          ['first', 2],
+          ['resolution', 2],
+        ]);
+      }
     });
 
     it('a marked sender’s later mail is held as spam and tells nobody, until they are always allowed; taking that off holds them again', async () => {
