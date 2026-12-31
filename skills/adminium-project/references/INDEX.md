@@ -91,7 +91,7 @@ file. Every file is 8 KB or less.
 | `references/cli/build.md` | `build` | 1221 |
 | `references/cli/check.md` | `check` | 1558 |
 | `references/cli/app.md` | `app` | 7526 |
-| `references/cli/skin.md` | `skin` | 5672 |
+| `references/cli/skin.md` | `skin` | 5827 |
 | `references/cli/words.md` | `words` | 4114 |
 | `references/cli/template.md` | `template` | 4146 |
 | `references/cli/workspace.md` | `workspace` | 1844 |
