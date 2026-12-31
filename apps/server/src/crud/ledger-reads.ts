@@ -16,7 +16,7 @@
  * text, a moment as the instant in UTC (`2026-05-01T06:00:00.000Z`), a yes/no
  * as a boolean.
  */
-import { rowInput, type LedgerAction as ManifestAction, type LedgerRead } from '@adminium/manifest';
+import { readColumnsOf, rowInput, type LedgerAction as ManifestAction, type LedgerRead } from '@adminium/manifest';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 
@@ -36,9 +36,9 @@ export type LineInputs = Record<string, Scalar | { table: string; row: string } 
 
 /** The most lines one source row hands over. */
 export const LEDGER_LINES_MAX = 500;
-/** The most rows one read returns, and all the reads of one call together. */
+/** The most rows one read returns when it says no limit of its own, and all the reads of one call together. */
 export const LEDGER_READ_ROWS = 1000;
-export const LEDGER_READ_ROWS_ALL = 3000;
+export const LEDGER_READ_ROWS_ALL = 6000;
 
 /** More than a posting may read or hand over: the save is refused `too-large`, whichever limit it was. */
 export class LedgerTooLarge extends Error {
@@ -260,8 +260,8 @@ export function mapInputs(input: {
 }
 
 export interface ReadContext {
-  ledger: Pick<ResolvedLedger, 'table'> & Partial<Pick<ResolvedLedger, 'typesOf'>>;
-  action: Pick<ManifestAction, 'reads'>;
+  ledger: Pick<ResolvedLedger, 'table'> & Partial<Pick<ResolvedLedger, 'typesOf' | 'writes' | 'cappedBy'>>;
+  action: Pick<ManifestAction, 'reads'> & Partial<Pick<ManifestAction, 'locks' | 'decides' | 'unavailable'>>;
   /** The lines of this call, each with its mapped inputs and its key. */
   lines: readonly { line: string; inputs: LineInputs }[];
   source: { table: string; row: string };
@@ -315,7 +315,10 @@ export async function runReads(db: Db, context: ReadContext): Promise<Record<str
     const table = context.ledger.table(read.table);
     if (table === null) throw new Error(`the ledger reads "${read.table}", which is not one of its tables here`);
     const limit = read.limit ?? LEDGER_READ_ROWS;
-    let query = db.selectFrom(table.id as never).selectAll();
+    // Only what the read asks for, and what is gone by here; every column where it asks for none.
+    const asks = readColumnsOf(read, context.action, { changedBy: context.ledger.writes?.get(table.id)?.update?.by, capped: context.ledger.cappedBy?.(table.id) });
+    const from = db.selectFrom(table.id as never);
+    let query = asks === null ? from.selectAll() : from.select([...new Set([...table.primaryKey, ...asks])].map((column) => sql.ref(column).as(column)) as never);
     let nothing = false;
     // Text is the same only letter for letter. MySQL's own rules take an accent or a capital for the same: whoever else they found is left out.
     const same: ((row: Row) => boolean)[] = [];

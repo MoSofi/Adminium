@@ -46,8 +46,11 @@ export const LEDGER_WRITES_MAX = 12;
 export const LEDGER_READS_MAX = 10;
 /** The most reads in a chain, each looking for what the one before it found. */
 export const LEDGER_READS_DEEP = 4;
-/** The most rows one read returns. */
+/** The most rows one read returns when it says no `limit`, and the most it may say. */
 export const LEDGER_READ_ROWS = 1000;
+export const LEDGER_READ_ROWS_MOST = 3000;
+/** The most columns one read asks for. */
+export const LEDGER_READ_COLUMNS_MAX = 40;
 /** The most postings one table carries. */
 export const POSTINGS_PER_TABLE = 6;
 
@@ -95,10 +98,48 @@ export const ledgerReadSchema = z
     /** Each key column and where its values come from; several sources are read together. */
     by: z.array(z.object({ column: refSchema, from: z.union([readFromSchema, z.array(readFromSchema).min(1).max(3)]) }).strict()).max(3),
     where: z.array(readWhereSchema).max(3).optional(),
-    limit: z.number().int().min(1).max(LEDGER_READ_ROWS).optional(),
+    limit: z.number().int().min(1).max(LEDGER_READ_ROWS_MOST).optional(),
+    /** The columns handed to the code, beside those Adminium needs itself ({@link readColumnsOf}). Left out: every one. */
+    columns: z
+      .array(refSchema)
+      .min(1)
+      .max(LEDGER_READ_COLUMNS_MAX)
+      .refine((columns) => new Set(columns).size === columns.length, { message: 'a column is named once' })
+      .optional(),
   })
   .strict();
 export type LedgerRead = z.infer<typeof ledgerReadSchema>;
+
+/**
+ * The columns a read brings besides the table's key, or null when it brings
+ * every one (it names none): those it names, and what Adminium itself goes by
+ * — its own keys, what a later read, a lock, a decided amount's ceiling and
+ * the `unavailable` switch take from it, what an answer's change of a row of
+ * the table names it by (`changedBy`), and what a dry run judges a cap with
+ * (`capped`).
+ */
+export function readColumnsOf(
+  read: LedgerRead,
+  action: Pick<LedgerAction, 'reads'> & Partial<Pick<LedgerAction, 'locks' | 'decides' | 'unavailable'>>,
+  table: { changedBy?: readonly string[] | undefined; capped?: readonly string[] | undefined } = {},
+): string[] | null {
+  if (read.columns === undefined) return null;
+  const out = new Set<string>([...read.columns, ...read.by.map((by) => by.column), ...(table.changedBy ?? []), ...(table.capped ?? [])]);
+  for (const other of action.reads) {
+    for (const from of other.by.flatMap((by) => by.from)) {
+      const [head, name] = from.split('.') as [string, string];
+      if (head === read.as) out.add(name);
+    }
+  }
+  for (const lock of action.locks ?? []) if (lock.read === read.as) out.add(lock.column);
+  for (const { max } of action.decides ?? []) if ('read' in max && max.read === read.as) out.add(max.column);
+  const allow = action.unavailable?.allow;
+  if (allow?.read === read.as) {
+    out.add(allow.column);
+    if (allow.unless?.rows !== undefined) out.add(allow.unless.rows.column);
+  }
+  return [...out];
+}
 
 /** What Adminium fills in for the action, between a floor of zero and a ceiling it reads itself. */
 const decidesSchema = z
@@ -855,6 +896,9 @@ export function ledgerIssues(m: { tables: readonly LedgerScopeTable[]; ledgers: 
         });
         for (const [w, condition] of (read.where ?? []).entries()) {
           if (table !== undefined && column(table, condition.column) === undefined) out.push({ code: 'LEDGER_READ_CHAIN', path: [...path, 'where', w, 'column'], message: `"${read.table}" has no column "${condition.column}"` });
+        }
+        for (const [w, ref] of (read.columns ?? []).entries()) {
+          if (table !== undefined && column(table, ref) === undefined) out.push({ code: 'LEDGER_READ_CHAIN', path: [...path, 'columns', w], message: `"${read.table}" has no column "${ref}"` });
         }
         if (deepest + 1 > LEDGER_READS_DEEP) out.push({ code: 'LEDGER_READ_CHAIN', path, message: `the read "${read.as}" is ${String(deepest + 1)} reads deep: a chain of reads is at most ${String(LEDGER_READS_DEEP)}` });
         readTables.set(read.as, table);

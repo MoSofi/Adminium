@@ -76,7 +76,8 @@ export const DECIDER_GATE_WAIT_MS = 30_000;
 /** What a ledger's reads and writes are held to (the write path's, kept with the other limits). */
 export const LEDGER_READS_MAX = 10;
 export const LEDGER_READ_ROWS = 1000;
-export const LEDGER_READ_ROWS_ALL = 3000;
+export const LEDGER_READ_ROWS_MOST = 3000;
+export const LEDGER_READ_ROWS_ALL = 6000;
 export const LEDGER_ROWS_WRITTEN = 500;
 export const POSTINGS_PER_TABLE = 6;
 export const WORDS_IDS_MAX = 60;

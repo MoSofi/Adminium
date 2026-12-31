@@ -181,6 +181,7 @@ describe('buildPutDocument — exact server contract', () => {
       row({ op: 'column.addOnLink', tableName: 'public.order_lines', columnName: 'batch_id', value: { addOn: 'kit', table: 'batches' } }),
       row({ op: 'column.tableRef', tableName: 'public.links', columnName: 'source_table', value: { tableRef: true } }),
       row({ op: 'column.announce', tableName: 'public.items', columnName: 'low', value: { announce: true } }),
+      row({ op: 'column.ledgerOnly', tableName: 'public.numbers', columnName: 'stopped', value: { ledgerOnly: true } }),
       row({ op: 'column.codeLast4', tableName: 'public.cards', columnName: 'last4', value: { of: 'code' } }),
       row({ op: 'column.plainText', tableName: 'public.order_lines', columnName: 'note', value: { plainText: { digits: 4, max: 80 } } }),
       row({ op: 'column.customerKey', tableName: 'public.orders', columnName: 'buyer_key', value: { of: 'buyer_email' } }),

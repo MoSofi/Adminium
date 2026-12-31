@@ -24,7 +24,7 @@ describe('a ledger\'s refusal, as a customer hears it', () => {
     expect(told).toEqual({ code: 'PUBLIC_OUT_OF_STOCK', params: { path: ['lines', 2], child: 'lines', index: 2 } });
     expect(JSON.stringify(told)).not.toMatch(/Sugar|3\.000|sale|stock"/);
     // Any reason the add-on itself gives reads the same.
-    for (const reason of ['expired', 'needs-batch', 'blocked']) expect(publicLedgerRefusal(no({ reason, family: 'stock' }))).toEqual({ code: 'PUBLIC_OUT_OF_STOCK', params: {} });
+    for (const reason of ['expired', 'needs-batch', 'blocked', 'number-known', 'number-unknown', 'not-ours']) expect(publicLedgerRefusal(no({ reason, family: 'stock' }))).toEqual({ code: 'PUBLIC_OUT_OF_STOCK', params: {} });
   });
 
   it('how many are left is told only when the refusal carries what the owner chose to show', () => {

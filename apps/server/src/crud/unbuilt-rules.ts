@@ -81,6 +81,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'column.codeLast4',
   // Whether a staff member has a second factor, kept by Adminium (crud/second-factor.ts).
   'column.secondFactor',
+  // A column only a ledger's own code writes: left out of every other writer's save (crud/column-rules.ts `withoutReadOnly`).
+  'column.ledgerOnly',
   // A code a ledger's own answer brings on a row it adds (an older card, under the code its holder has): kept as given, after its checks.
   'code.givenByLedger',
   // A row named by a signed-in person who holds it (crud/code-lookup.ts, crud/adjust/load.ts).
@@ -910,6 +912,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // `crud/ledger-reads.ts` runs them, however many and however deep, within the same rows a call.
   'ledger.manyReads',
   'ledger.deepReads',
+  // Only the columns a read asks for, and up to 3,000 rows of one, within what a call may read.
+  'ledger.readColumns',
+  'ledger.largeReads',
   // …and `mapInputs` there hands an empty one over as empty.
   'ledger.optionalRowInput',
   'roles.answersNote',

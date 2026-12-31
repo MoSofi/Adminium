@@ -616,6 +616,8 @@ export interface TableRules {
   lastFours?: { column: string; of: string }[];
   /** `column.secondFactor`: columns that say whether the staff member in `user` has a second factor. Adminium's alone to write. */
   secondFactors?: { column: string; user: string }[];
+  /** `column.ledgerOnly`: columns only a ledger's own code writes, dropped from every other writer's values. */
+  ledgerOnly?: string[];
   /** The columns the table's postings hear an add-on's answer in (`posting.hears`): written by the answer alone, dropped from every other writer's values. */
   heard?: string[];
   /**
@@ -1132,6 +1134,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   const customerKeys = columns.flatMap((column) => (column.customerKey === undefined ? [] : [{ column: column.name, of: column.customerKey.of }]));
   const lastFours = columns.flatMap((column) => (column.codeLast4 === undefined ? [] : [{ column: column.name, of: column.codeLast4.of }]));
   const secondFactors = columns.flatMap((column) => (column.secondFactor === undefined ? [] : [{ column: column.name, user: column.secondFactor.user }]));
+  const ledgerOnly = columns.filter((column) => column.ledgerOnly === true).map((column) => column.name);
   for (const code of codes) {
     const beside = lastFours.filter((last) => last.of === code.column).map((last) => last.column);
     if (beside.length > 0) code.last4 = beside;
@@ -1213,6 +1216,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
     customerKeys.length === 0 &&
     lastFours.length === 0 &&
     addOnLinks.length === 0 &&
+    ledgerOnly.length === 0 &&
     receiptLink === undefined
       ? null
       : {
@@ -1220,6 +1224,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
           checks,
           ...(postings.length === 0 ? {} : { postings }),
           ...(heard.length === 0 ? {} : { heard }),
+          ...(ledgerOnly.length === 0 ? {} : { ledgerOnly }),
           ...(receiptLink === undefined ? {} : { receiptLink }),
           ...(asLine.length === 0 ? {} : { asLine }),
           ...(linePostings.length === 0 ? {} : { linePostings }),
@@ -1587,6 +1592,8 @@ export function withoutReadOnly(rules: TableRules | null, values: Row, origin?: 
     // What an add-on answered is its to say, through the answer; history keeps what it brings.
     ...(history || origin === 'answer' ? [] : (rules?.heard ?? [])),
     ...(rules?.receiptLink === undefined || history || origin === 'ledger' ? [] : [rules.receiptLink]),
+    // What a ledger's own code says of a row is said by that code; history keeps what it brings.
+    ...(history || origin === 'ledger' ? [] : (rules?.ledgerOnly ?? [])),
   ];
   if (!dropped.some((column) => Object.prototype.hasOwnProperty.call(values, column))) return values;
   const out = { ...values };

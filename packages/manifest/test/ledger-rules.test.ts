@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, LEDGER_READS_FLOOR, ledgersOf, ledgersSchema, postingFitIssues, postingSchema, validateManifest, WORD_FLOORS, type Ledger, type Manifest, type Posting } from '../src/index.js';
+import { installFloorWords, LEDGER_COLUMNS_FLOOR, LEDGER_READS_FLOOR, ledgersOf, ledgersSchema, postingFitIssues, postingSchema, validateManifest, WORD_FLOORS, type Ledger, type Manifest, type Posting } from '../src/index.js';
 import { LEDGER, LEDGER_HOST, LEDGER_KIT, RECEIPTS } from './ledger-kit-fixture.js';
 
 type Doc = Record<string, unknown>;
@@ -86,6 +86,21 @@ describe('a ledger declaration', () => {
     expect(words(chain.slice(0, 3))).toEqual([]);
     expect(words(chain)).toEqual([{ word: 'ledger.deepReads', path }]);
     expect([WORD_FLOORS['ledger.manyReads'], WORD_FLOORS['ledger.deepReads']]).toEqual([LEDGER_READS_FLOOR, LEDGER_READS_FLOOR]);
+  });
+
+  it('a read that asks for some columns, or for more than a thousand rows, only from the release that reads it so', () => {
+    const doc = (more: Doc) => kit({ ledger: { actions: { use: LEDGER.actions.use, count: { ...LEDGER.actions.count, reads: [{ ...LEDGER.actions.count.reads[0], ...more }] } } } });
+    const words = (more: Doc) => installFloorWords(doc(more)).filter((one) => one.word === 'ledger.readColumns' || one.word === 'ledger.largeReads');
+    const path = 'addOn.ledgers.0.actions.count.reads.0';
+    expect(words({ limit: 1000 })).toEqual([]);
+    expect(words({ columns: ['name'], limit: 1001 })).toEqual([{ word: 'ledger.readColumns', path: `${path}.columns` }, { word: 'ledger.largeReads', path: `${path}.limit` }]);
+    expect([WORD_FLOORS['ledger.readColumns'], WORD_FLOORS['ledger.largeReads'], WORD_FLOORS['column.ledgerOnly']]).toEqual([LEDGER_COLUMNS_FLOOR, LEDGER_COLUMNS_FLOOR, LEDGER_COLUMNS_FLOOR]);
+    const now = (more: Doc) => issuesOf({ ...doc(more), compatibility: { minAdminiumVersion: LEDGER_COLUMNS_FLOOR } }).join('\n');
+    expect(now({ columns: ['name'], limit: 3000 })).toBe('');
+    expect(now({ limit: 3001 })).not.toBe('');
+    expect(now({ columns: [] })).not.toBe('');
+    expect(now({ columns: ['name', 'name'] })).toContain('a column is named once');
+    expect(now({ columns: ['name', 'gone'] })).toContain('reads.0.columns.1: "accounts" has no column "gone"');
   });
 
   it('a row that may be left empty only from the release that hands it over, and a posting may leave it out', () => {
@@ -347,6 +362,19 @@ describe('the column rules that came with ledgers', () => {
     expect(accounts('opening', (c) => ({ ...c, scale: 2 }))).toContain('a balance and its parts keep one scale: accounts.balance 3, accounts.opening 2, accounts.taken 3, entries.amount 3');
     const child = kit({ table: ['entries', column('amount', (c) => ({ ...c, scale: 2 }))] });
     expect(issuesOf(child).join('\n')).toContain('entries.amount 2');
+  });
+
+  it('a column only the ledger writes: one its "writes" lists, that nothing else fills and a row can do without', () => {
+    const said = (table: string, ref: string, change: (column: Doc) => Doc) => issuesOf({ ...kit({ table: [table, column(ref, change)] }), compatibility: { minAdminiumVersion: LEDGER_COLUMNS_FLOOR } }).join('\n');
+    const only = (more: Doc = {}) => (c: Doc) => ({ ...c, ...more, rules: { ledgerOnly: true, ...((more['rules'] as Doc | undefined) ?? {}) } });
+    expect(said('entries', 'note', only())).toBe('');
+    // Named by an update alone, and with a default behind it.
+    expect(said('holds', 'state', only())).toBe('');
+    expect(said('entries', 'amount', only())).toContain('a row somebody adds leaves "entries.amount" out');
+    expect(said('accounts', 'name', only({ nullable: true }))).toContain('no ledger of this add-on writes "accounts.name"');
+    expect(said('entries', 'note', only({ rules: { required: true, default: 'x' } }))).toContain('take out default, required');
+    // An app keeps no ledger, so it has no such column.
+    expect(issuesOf({ ...host('orders', (table) => ({ ...table, columns: [...table.columns, { ref: 'mark', type: 'text', maxLength: 20, nullable: true, rules: { ledgerOnly: true } }] })), compatibility: { minAdminiumVersion: LEDGER_COLUMNS_FLOOR } }).join('\n')).toContain('no ledger of this add-on writes "orders.mark"');
   });
 
   it('announce is said of a formula over a total of its own row, on up to four columns, never of money', () => {

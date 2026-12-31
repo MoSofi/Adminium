@@ -187,6 +187,26 @@ describe.each(LEGS)('what a posting reads — %s', (dialect, available) => {
     expect(await flagged({ column: 'allow_below', in: [true, false] })).toEqual(['Flour', 'Sugar']);
   });
 
+  it.skipIf(!available)('a read that asks for some columns brings those, and what Adminium itself goes by', async () => {
+    const settings = await ledgerSettings(ledger, db);
+    const read = async (more: Record<string, unknown>, rest: Record<string, unknown> = {}, bare = false) => {
+      const reads = [{ as: 'accounts', table: 'accounts', by: [{ column: 'id', from: 'input.account' }], ...more }];
+      const found = await runReads(db, { ledger: bare ? { table: (ref: string) => ledger.table(ref) } : ledger, action: { ...rest, reads: [...reads, ...((rest['then'] as never[]) ?? [])] } as never, lines: [{ line: '', inputs: { account: 2 } }], source: { table: 's', row: '1' }, settings });
+      return { row: found['accounts']![0]!, all: found };
+    };
+    const names = (row: Record<string, unknown>) => Object.keys(row).sort();
+    // The key, and nothing it did not ask for; with the ledger at hand, the balance and the switch of its cap too.
+    expect(names((await read({ columns: ['name'] }, {}, true)).row)).toEqual(['id', 'name']);
+    expect(names((await read({ columns: ['name'] })).row)).toEqual(['allow_below', 'balance', 'id', 'name']);
+    expect((await read({ columns: ['opening'] })).row).toMatchObject({ id: 2, allow_below: true });
+    // What a lock, a ceiling and a later read take from it.
+    const used = await read({ columns: ['name'] }, { locks: [{ read: 'accounts', column: 'opening', table: 'accounts' }], decides: [{ input: 'x', min: '0', max: { read: 'accounts', column: 'taken' } }], then: [{ as: 'named', table: 'accounts', by: [{ column: 'reorder_at', from: 'accounts.reorder_at' }], columns: ['low'] }] }, true);
+    expect(names(used.row)).toEqual(['id', 'name', 'opening', 'reorder_at', 'taken']);
+    expect(names(used.all['named']![0]!)).toEqual(['id', 'low', 'reorder_at']);
+    // Asking for none is every column, as ever.
+    expect(names((await read({})).row).length).toBeGreaterThan(8);
+  });
+
   it.skipIf(!available)('a read over its limit is too large, not cut short', async () => {
     const settings = await ledgerSettings(ledger, db);
     const context = { ledger, source: { table: 's', row: '1' }, settings, lines: [{ line: '', inputs: {} }] };

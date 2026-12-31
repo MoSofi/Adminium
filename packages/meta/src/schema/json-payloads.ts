@@ -2065,6 +2065,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
   }),
   /* A formula column over one of its row's totals whose change is told after the save. */
   z.object({ op: z.literal('column.announce'), value: z.object({ announce: z.literal(true) }).strict() }),
+  /* A column of an add-on's own that only its ledger's code writes. */
+  z.object({ op: z.literal('column.ledgerOnly'), value: z.object({ ledgerOnly: z.literal(true) }).strict() }),
   /* A text column holding a table's stored name, rewritten when the table is renamed. */
   z.object({ op: z.literal('column.tableRef'), value: z.object({ tableRef: z.literal(true) }).strict() }),
   /* A link into a table of an add-on, by the add-on's key and the table's short name: no foreign key, found when the rule is read. */

@@ -936,7 +936,8 @@ function decidedByAdminium(column: EffectiveColumn): boolean {
     column.linkBy !== undefined ||
     column.perNight !== undefined ||
     column.customerKey !== undefined ||
-    column.codeLast4 !== undefined
+    column.codeLast4 !== undefined ||
+    column.ledgerOnly !== undefined
   );
 }
 

@@ -862,6 +862,8 @@ export interface EffectiveColumn extends ColumnModel {
   area?: true;
   /** `column.announce`: a change of this formula column is told after the save. */
   announce?: true;
+  /** `column.ledgerOnly`: only the code of a ledger of the add-on whose table this is writes the column. */
+  ledgerOnly?: true;
   /** `column.codeLast4`: the last four characters of the code in `of`. */
   codeLast4?: { of: string };
   /** `column.secondFactor`: whether the staff member in `user` has a second factor, kept by Adminium. */
@@ -2083,6 +2085,11 @@ export function applyOverrides(
       case 'column.announce': {
         const column = columnOf(table, row.columnName);
         if (column !== undefined) column.announce = true;
+        break;
+      }
+      case 'column.ledgerOnly': {
+        const column = columnOf(table, row.columnName);
+        if (column !== undefined) column.ledgerOnly = true;
         break;
       }
       case 'column.codeLast4': {

@@ -461,7 +461,7 @@ hour, is not lifted: it ends by itself.
 
 | Code | Reason | Meaning |
 |---|---|---|
-| `POSTING_REFUSED` | `out-of-stock`, `expired`, `needs-batch`, `blocked` (from 0.4.25 on) | the add-on's own refusal on a stock ledger |
+| `POSTING_REFUSED` | `out-of-stock`, `expired`, `needs-batch`, `blocked` (from 0.4.25 on), `number-known`, `number-unknown`, `not-ours` (from 0.4.33 on) | the add-on's own refusal on a stock ledger |
 | | `not-valid`, `inactive`, `void`, `empty`, `used-up`, `over-limit`, `needs-customer`, `refund-over` | the add-on's own refusal on a ledger of value (a card, a voucher) |
 | | `too-many-tries` | too many wrong [proofs](/reference/manifest/) were typed for this person, or by this user: wait, `details.retryAfterSeconds` says how long, or ask somebody whose role shows every personal column of the person's row: they need no proof, and can let you try again |
 | | `mapped-changed`, `receipt-open` | put it back first |

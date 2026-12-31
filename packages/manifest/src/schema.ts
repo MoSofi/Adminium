@@ -1129,6 +1129,12 @@ export const columnRulesSchema = z
      */
     secondFactor: z.object({ user: refSchema }).strict().optional(),
     /**
+     * A column of a table one of the add-on's ledgers writes that only the
+     * ledger's own code may write: what anybody else sends for it is left
+     * out of the save, as a total is.
+     */
+    ledgerOnly: z.literal(true).optional(),
+    /**
      * A foreign key that may name only a row meeting these conditions (a
      * price-list line still offered): judged when a new row names one and
      * when a change moves the link, whoever writes. A row already naming one
@@ -3483,6 +3489,21 @@ export function appReferenceIssues(
         if (others.length > 0) out.push({ path: here('secondFactor'), message: `a second factor is Adminium's to say, not also decided by ${others.join(', ')}` });
         decide(table.ref, column.ref);
       }
+      if (rules.ledgerOnly !== undefined) {
+        const scopes = (m.ledgers ?? []).flatMap((ledger) => ledger.writes[table.ref] ?? []);
+        if (!scopes.some((scope) => scope.insert?.includes(column.ref) === true || scope.update?.set.includes(column.ref) === true)) {
+          out.push({ path: here('ledgerOnly'), message: `no ledger of this add-on writes "${table.ref}.${column.ref}", so nobody could: name the column in the ledger's "writes"` });
+        }
+        const others = (['copy', 'sequence', 'code', 'rollup', 'stamp', 'formula', 'format', 'default', 'lookup', 'band', 'linkBy', 'perNight', 'customerKey', 'codeLast4', 'secondFactor', 'required', 'requiredWhen'] as const).filter((name) => rules[name] !== undefined);
+        if (others.length > 0) out.push({ path: here('ledgerOnly'), message: `a column only a ledger's code writes has no other rule that fills it or asks for it: take out ${others.join(', ')}` });
+        if (balances.has(column.ref)) out.push({ path: here('ledgerOnly'), message: `"${table.ref}.${column.ref}" is a balance Adminium keeps` });
+        if (table.states?.column === column.ref) out.push({ path: here('ledgerOnly'), message: `"${table.ref}.${column.ref}" is moved by its states: say "planned" on the move only the ledger makes` });
+        if ((column as { role?: string }).role === 'pk') out.push({ path: here('ledgerOnly'), message: `"${table.ref}.${column.ref}" is the table's key` });
+        else if (column.nullable !== true && (column as { default?: unknown }).default === undefined) {
+          out.push({ path: here('ledgerOnly'), message: `a row somebody adds leaves "${table.ref}.${column.ref}" out: let it be empty, or give it a default` });
+        }
+        decide(table.ref, column.ref);
+      }
     });
     if (table.columns.filter((column) => column.rules?.lookup !== undefined).length > 2) {
       out.push({ path: at('columns'), message: 'a table resolves at most two typed codes' });
@@ -3727,7 +3748,7 @@ export function appReferenceIssues(
     for (const column of table.columns) {
       const rules = column.rules;
       if (rules === undefined) continue;
-      if ((['copy', 'sequence', 'code', 'rollup', 'stamp', 'lookup', 'band', 'linkBy', 'perNight', 'customerKey', 'codeLast4', 'secondFactor'] as const).some((name) => rules[name] !== undefined)) filled.add(column.ref);
+      if ((['copy', 'sequence', 'code', 'rollup', 'stamp', 'lookup', 'band', 'linkBy', 'perNight', 'customerKey', 'codeLast4', 'secondFactor', 'ledgerOnly'] as const).some((name) => rules[name] !== undefined)) filled.add(column.ref);
       if (rules.rollup?.balance !== undefined) filled.add(rules.rollup.balance.column);
     }
     if (table.booking?.cancel?.flag !== undefined) filled.add(table.booking.cancel.flag);

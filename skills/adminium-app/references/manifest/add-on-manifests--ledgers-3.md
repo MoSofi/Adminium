@@ -13,6 +13,12 @@
   together with its rows (an order with its lines) and for many rows saved at once too: before, those
   told nobody. A file brought in is history: open screens read the tables again, but no rule runs and no
   email goes. An undo is shown on open screens and heard only by an outbox `onChange` with `columns`.
+- `"ledgerOnly": true` on a column the ledger lists in `writes`: only the ledger's own code writes it
+  (Adminium 0.4.33). What anybody else sends for it (a person, the owner included, a role of an app, an
+  automation, project code, an imported file) is left out of the save, as a total is: the rest is saved
+  and the column stays as it was. Forms show it and do not ask for it. An undo and the add-on's sample
+  rows keep what they bring. Not beside a rule that fills the column or asks for it, and only on a column
+  that may be empty or has a default, so a row can still be added by hand.
 - `"planned": true` on a [state move](https://docs.adminium.dev/reference/manifest/#states): only a row the add-on's own code writes makes it.
   It is not offered to any person, effect or timed move. A row that code **adds** may start in the
   state such a move reaches from the first state, where that move asks nothing (`requires`): adding

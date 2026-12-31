@@ -44,6 +44,7 @@ export const DECIDED_COLUMN_OPS: readonly string[] = [
   'column.customerKey',
   'column.codeLast4',
   'column.secondFactor',
+  'column.ledgerOnly',
 ];
 
 const WRITE_METHODS: ReadonlySet<PublicMethod> = new Set(['POST', 'PATCH', 'PUT', 'DELETE', 'BATCH']);

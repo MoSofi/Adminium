@@ -29343,9 +29343,21 @@
     "status": "mt",
     "srcHash": "55a023f3ad86"
   },
+  "errors.POSTING_REASON.not-ours": {
+    "status": "mt",
+    "srcHash": "32b58034c15d"
+  },
   "errors.POSTING_REASON.not-valid": {
     "status": "mt",
     "srcHash": "b1508052fb20"
+  },
+  "errors.POSTING_REASON.number-known": {
+    "status": "mt",
+    "srcHash": "d0727d243f1a"
+  },
+  "errors.POSTING_REASON.number-unknown": {
+    "status": "mt",
+    "srcHash": "ddf9f712cae5"
   },
   "errors.POSTING_REASON.one-at-a-time": {
     "status": "mt",

@@ -27,6 +27,7 @@ describe('the limits an add-on\'s deciding code is held to', () => {
       output: decide.DECIDER_OUTPUT_MAX,
       readsAnAction: decide.LEDGER_READS_MAX,
       rowsARead: decide.LEDGER_READ_ROWS,
+      rowsAReadMost: decide.LEDGER_READ_ROWS_MOST,
       rowsAllReads: decide.LEDGER_READ_ROWS_ALL,
       rowsWritten: decide.LEDGER_ROWS_WRITTEN,
       postingsATable: decide.POSTINGS_PER_TABLE,
@@ -39,7 +40,8 @@ describe('the limits an add-on\'s deciding code is held to', () => {
       output: 2 * 1024 * 1024,
       readsAnAction: 10,
       rowsARead: 1000,
-      rowsAllReads: 3000,
+      rowsAReadMost: 3000,
+      rowsAllReads: 6000,
       rowsWritten: 500,
       postingsATable: 6,
       wordsRows: 60,
@@ -49,6 +51,7 @@ describe('the limits an add-on\'s deciding code is held to', () => {
   it('are the same number wherever a package keeps its own copy', () => {
     // What the write path reads with, and what a manifest and an answer are checked against.
     expect([reads.LEDGER_READ_ROWS, manifest.LEDGER_READ_ROWS]).toEqual([decide.LEDGER_READ_ROWS, decide.LEDGER_READ_ROWS]);
+    expect(manifest.LEDGER_READ_ROWS_MOST).toBe(decide.LEDGER_READ_ROWS_MOST);
     expect(reads.LEDGER_READ_ROWS_ALL).toBe(decide.LEDGER_READ_ROWS_ALL);
     expect(manifest.LEDGER_READS_MAX).toBe(decide.LEDGER_READS_MAX);
     expect(manifest.POSTINGS_PER_TABLE).toBe(decide.POSTINGS_PER_TABLE);

@@ -81,6 +81,8 @@ export function ruleDecidedColumns(
   const out = new Set<string>();
   // A customer's key: a keyed hash of the address beside it, which Adminium alone makes.
   for (const column of table.columns ?? []) if (column.customerKey !== undefined) out.add(column.name);
+  // A column only a ledger's own code writes.
+  for (const column of table.columns ?? []) if (column.ledgerOnly === true) out.add(column.name);
   // Whether "anyone" picked the person: the booking guard's to say.
   if (table.booking?.anyone?.flag !== undefined) out.add(table.booking.anyone.flag);
   // When booking of a timetable's row opens and until when a cancel is free: worked out in every save (`timetable/fill.ts`).

@@ -135,12 +135,13 @@ export type RemapOverride =
   /*
    * Rules an app's or an add-on's install keeps on a column: a link into an
    * add-on's table, a column holding a table's stored name, a total whose
-   * change is told, the last four of a code, plain text, a customer's key.
+   * change is told, a column only a ledger's code writes, the last four of a code, plain text, a customer's key.
    * Each is kept whole through a save, with its column; none is edited here.
    */
   | { op: 'column.addOnLink'; tableName: string; columnName: string; value: { addOn: string; table: string } }
   | { op: 'column.tableRef'; tableName: string; columnName: string; value: { tableRef: true } }
   | { op: 'column.announce'; tableName: string; columnName: string; value: { announce: true } }
+  | { op: 'column.ledgerOnly'; tableName: string; columnName: string; value: { ledgerOnly: true } }
   | { op: 'column.codeLast4'; tableName: string; columnName: string; value: { of: string } }
   | { op: 'column.plainText'; tableName: string; columnName: string; value: { plainText: true | { digits?: number; max?: number } } }
   | { op: 'column.customerKey'; tableName: string; columnName: string; value: { of: string } }
@@ -235,6 +236,7 @@ export const COLUMN_OPS: ReadonlySet<string> = new Set([
   'column.addOnLink',
   'column.tableRef',
   'column.announce',
+  'column.ledgerOnly',
   'column.codeLast4',
   'column.plainText',
   'column.customerKey',

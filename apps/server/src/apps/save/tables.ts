@@ -628,6 +628,7 @@ const FLAGS: Readonly<Record<string, keyof ColumnRules>> = {
   'column.venueLocal': 'venueLocal',
   'column.tableRef': 'tableRef',
   'column.announce': 'announce',
+  'column.ledgerOnly': 'ledgerOnly',
   'column.staff': 'staff',
   'column.place': 'place',
   'column.area': 'area',

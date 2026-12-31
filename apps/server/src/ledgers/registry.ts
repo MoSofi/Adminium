@@ -57,6 +57,8 @@ export interface ResolvedLedger {
    * manifest, a value is handed the same on every engine.
    */
   typesOf(tableId: string): ReadonlyMap<string, 'json' | 'decimal' | 'boolean' | 'date'>;
+  /** The columns a dry run judges a capped total of the table by: each balance, and the switch that lifts its cap. */
+  cappedBy(tableId: string): readonly string[];
 }
 
 export type PostingState =
@@ -294,7 +296,15 @@ function resolveLedger(installs: AddOnInstalls, view: SnapshotView, addOn: { man
     hints.set(tableId, found);
     return found;
   };
-  return { addOn: key, version: addOn.version, id, refusal: ledger.refusal, receipts, settings, table, writes, refOf: (tableId) => refs.get(tableId) ?? tableId, typesOf };
+  const cappedBy = (tableId: string): readonly string[] => {
+    const ref = refs.get(tableId);
+    const declared = ref === undefined ? undefined : (addOn.manifest.requiredSchema?.tables ?? []).find((candidate) => candidate.ref === ref);
+    return (declared?.columns ?? []).flatMap((column) => {
+      const rollup = column.rules?.rollup;
+      return [...(rollup?.balance === undefined ? [] : [rollup.balance.column]), ...(rollup?.capUnless === undefined ? [] : [rollup.capUnless.column])];
+    });
+  };
+  return { addOn: key, version: addOn.version, id, refusal: ledger.refusal, receipts, settings, table, writes, refOf: (tableId) => refs.get(tableId) ?? tableId, typesOf, cappedBy };
 }
 
 const HINTS: Readonly<Record<string, 'json' | 'decimal' | 'boolean' | 'date'>> = { json: 'json', decimal: 'decimal', money: 'decimal', bool: 'boolean', date: 'date' };

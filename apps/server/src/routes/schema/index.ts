@@ -375,6 +375,7 @@ export function schemaRoutes(deps: SchemaRoutesDeps): FastifyPluginAsyncZod {
           item.op === 'column.announce' ||
           item.op === 'column.tableRef' ||
           item.op === 'column.addOnLink' ||
+          item.op === 'column.ledgerOnly' ||
           item.op === 'column.codeLast4' ||
           item.op === 'column.plainText' ||
           item.op === 'column.customerKey' ||

@@ -45,6 +45,12 @@ export function ledgerRefusalText(reason: unknown, details: { waiting?: unknown;
       return t('errors:POSTING_REASON.not-allowed', 'This is not allowed here.');
     case 'blocked':
       return t('errors:POSTING_REASON.blocked', 'This is blocked and cannot be used.');
+    case 'number-known':
+      return t('errors:POSTING_REASON.number-known', 'This number is already in stock.');
+    case 'number-unknown':
+      return t('errors:POSTING_REASON.number-unknown', 'This number is not in stock.');
+    case 'not-ours':
+      return t('errors:POSTING_REASON.not-ours', 'These goods belong to somebody else.');
     case 'mapped-changed':
       return t('errors:POSTING_REASON.mapped-changed', 'This row still holds something: put it back first, then change it.');
     case 'receipt-open':

@@ -296,6 +296,8 @@ export const BOOKS_EARLY_FLOOR = '0.4.24';
 export const BOOKS_RATES_FLOOR = '0.4.25';
 /** The first Adminium that adds a tax up by rate, each rate rounded once (`rollup.percentBy`). The release round sets the real version here, in this one edit. */
 export const PERCENT_BY_FLOOR = '0.4.33';
+/** The first Adminium that reads only the columns a ledger's read asks for (`columns`), more than 1,000 rows a read, and that keeps a column for the ledger's own code (`ledgerOnly`). The release round sets the real version here, in this one edit. */
+export const LEDGER_COLUMNS_FLOOR = '0.4.33';
 /** The first Adminium that books an order at the tax rate its own row says, without asking for one (`books.takings[].ownRate`). The release round sets the real version here, in this one edit. */
 export const BOOKS_OWN_RATE_FLOOR = '0.4.33';
 /** The first Adminium that refuses a range of numbers in the app's own words (`rules.validation.not`). The release round sets the real version here, in this one edit. */
@@ -471,6 +473,8 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
 
 /** The most public entries an Adminium took before {@link LEARNING_GATES_FLOOR}. */
 export const PUBLIC_ENTRIES_EARLIER_MAX = 64;
+/** The most rows a ledger's read could ask for before LEDGER_COLUMNS_FLOOR. */
+const LEDGER_READ_ROWS_EARLIER = 1000;
 
 /** The words of a holds gate past the first one's: what an Adminium before {@link LEARNING_GATES_FLOOR} does not read. */
 function holdsWords(holds: Doc, entry: Doc, at: string, out: ManifestWord[]): void {
@@ -1252,6 +1256,10 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.deepReads',
   // An input that takes a row of any table and may be left empty (LEDGER_READS_FLOOR).
   'ledger.optionalRowInput',
+  // A read that asks for some columns, and one of more than 1,000 rows; a column only the ledger's code writes (LEDGER_COLUMNS_FLOOR).
+  'ledger.readColumns',
+  'ledger.largeReads',
+  'column.ledgerOnly',
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
@@ -1873,6 +1881,9 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'ledger.manyReads': LEDGER_READS_FLOOR,
   'ledger.deepReads': LEDGER_READS_FLOOR,
   'ledger.optionalRowInput': LEDGER_READS_FLOOR,
+  'ledger.readColumns': LEDGER_COLUMNS_FLOOR,
+  'ledger.largeReads': LEDGER_COLUMNS_FLOOR,
+  'column.ledgerOnly': LEDGER_COLUMNS_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
@@ -2010,6 +2021,13 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(action) && action['proof'] !== undefined) out.push({ word: 'ledger.proof', path: `addOn.ledgers.${String(l)}.actions.${name}.proof` });
         if (isDoc(action) && isDoc(action['unavailable']) && action['unavailable']['public'] !== undefined) out.push({ word: 'ledger.unavailable.public', path: `addOn.ledgers.${String(l)}.actions.${name}.unavailable.public` });
         if (isDoc(action) && isDoc(action['unavailable']) && isDoc(action['unavailable']['allow']) && action['unavailable']['allow']['unless'] !== undefined) out.push({ word: 'ledger.unavailable.unless', path: `addOn.ledgers.${String(l)}.actions.${name}.unavailable.allow.unless` });
+        if (isDoc(action)) {
+          list(action['reads']).forEach((read, r) => {
+            const at = `addOn.ledgers.${String(l)}.actions.${name}.reads.${String(r)}`;
+            if (isDoc(read) && read['columns'] !== undefined) out.push({ word: 'ledger.readColumns', path: `${at}.columns` });
+            if (isDoc(read) && typeof read['limit'] === 'number' && read['limit'] > LEDGER_READ_ROWS_EARLIER) out.push({ word: 'ledger.largeReads', path: `${at}.limit` });
+          });
+        }
         if (isDoc(action) && list(action['reads']).length > 6) out.push({ word: 'ledger.manyReads', path: `addOn.ledgers.${String(l)}.actions.${name}.reads` });
         if (isDoc(action) && readsDeep(list(action['reads'])) > 3) out.push({ word: 'ledger.deepReads', path: `addOn.ledgers.${String(l)}.actions.${name}.reads` });
         if (isDoc(action) && isDoc(action['inputs']) && Object.values(action['inputs']).includes('rowRef?')) out.push({ word: 'ledger.optionalRowInput', path: `addOn.ledgers.${String(l)}.actions.${name}.inputs` });
@@ -2309,6 +2327,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       }
       // Whether a staff member has a second factor, kept by Adminium (LEARNING_044_FLOOR).
       if (isDoc(rules['validation']) && rules['validation']['not'] !== undefined) out.push({ word: 'column.validation.not', path: `${here}.validation.not` });
+      if (rules['ledgerOnly'] !== undefined) out.push({ word: 'column.ledgerOnly', path: `${here}.ledgerOnly` });
       if (rules['secondFactor'] !== undefined) out.push({ word: 'column.secondFactor', path: `${here}.secondFactor` });
       if (isDoc(rules['code']) && rules['code']['givenByLedger'] !== undefined) out.push({ word: 'code.givenByLedger', path: `${here}.code.givenByLedger` });
       if (isDoc(rules['lookup']) && rules['lookup']['held'] !== undefined) out.push({ word: 'lookup.held', path: `${here}.lookup.held` });

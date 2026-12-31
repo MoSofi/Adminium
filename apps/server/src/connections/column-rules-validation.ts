@@ -116,7 +116,7 @@ export interface RelatedRules {
 }
 
 /** The rules through which Adminium fills a column itself: nobody is asked for it. */
-const FILLING_OPS: ReadonlySet<string> = new Set(['column.copy', 'column.sequence', 'column.code', 'column.rollup', 'column.stamp', 'column.format', 'column.formula', 'column.lookup', 'column.band', 'column.linkBy', 'column.perNight', 'column.customerKey', 'column.codeLast4', 'column.secondFactor']);
+const FILLING_OPS: ReadonlySet<string> = new Set(['column.copy', 'column.sequence', 'column.code', 'column.rollup', 'column.stamp', 'column.format', 'column.formula', 'column.lookup', 'column.band', 'column.linkBy', 'column.perNight', 'column.customerKey', 'column.codeLast4', 'column.secondFactor', 'column.ledgerOnly']);
 
 /** Whether a rule saved beside this one has Adminium fill the column. */
 function filledByRule(related: RelatedRules | undefined, column: string): boolean {
@@ -187,6 +187,7 @@ export function columnRuleIssue(
     | 'column.addOnLink'
     | 'column.codeLast4'
     | 'column.secondFactor'
+    | 'column.ledgerOnly'
     | 'column.plainText'
     | 'column.customerKey'
     | 'column.staff'
@@ -698,6 +699,12 @@ export function columnRuleIssue(
 
     case 'column.plainText': {
       return TEXTUAL_TYPES.has(column.logicalType) ? null : `Plain text is a rule of a text column; ${name} is ${column.logicalType}.`;
+    }
+
+    case 'column.ledgerOnly': {
+      if (column.isGenerated || column.isPrimaryKey) return `${name} is not a column a ledger's code writes.`;
+      // A row somebody adds leaves it out.
+      return column.nullable || (column.default ?? null) !== null ? null : `A row somebody adds leaves ${name} out, so it may be empty or has a default.`;
     }
 
     case 'column.secondFactor': {
