@@ -1,5 +1,25 @@
 # @adminium/manifest
 
+## 0.4.33
+
+### Patch Changes
+
+- d4b8f4a: An app that keeps its invoices in tables of its own can say so (`books.invoices` in its manifest). Its invoices and credit notes then have one original each, and on a table with `states` none is issued before its document can be made, as with invoices built on an add-on's shape. Invoices sent before the app says so stay as they are. The check before issuing (`documents/check`) also takes the values of a row that is not saved yet: it answers what would hold the document back and stores nothing.
+- feaa62c: Fixed: invoices without tax in the books. Since 0.4.22, an invoice marked "Reverse charge" or "Exempt" as a whole was held back with "the lines of the invoice do not add up to its sums" when its lines still had a tax rate. After the update Adminium looks at each of these again within about an hour. Where invoices go to the books by themselves, it then goes by itself. Where you say yes to each, it waits for your yes. One you left out stays out: put it back only if you have not entered it by hand. If you entered one by hand, leave it out before you update.
+  
+  One thing the update does not mend: an invoice with a line that has a reason for no tax and still shows a rate may be in your books already with that line as a sale at 19 % (or your rate) with no tax. The total and the tax are right, only the kind of sale is wrong. To find them, look in the app for invoices since you began to send them to your books that have a line with both a reason for no tax and a tax rate above 0. In your books, move the net amount of that line from the taxed sales to the tax-free sales, and do the same in a credit note for that invoice. If a tax return for that month has gone out, check the taxed sales in it. New invoices go to the right place.
+  
+  For add-ons: an invoice shape can say that its tax is worked out once for each rate (`lines.taxBy` in `books.document`).
+- 28e7316: Books: an app whose orders each say their own tax rate can say so (`ownRate`), and its owner is no longer asked whether all have one. Money given back between a deposit and the sale now takes its part of the sale on the day of the sale; before, that part was only booked with corrections switched on. An app's update that only changes which email is the receipt no longer switches its online payments off. If the owner keeps corrections off and already entered such a part by hand, they should mark it as seen to before updating: a part that was never booked goes by itself, as an addition to the day of the sale. An order with tax and no rate now says so in words of its own.
+- 81cf7c2: A credit note on a part of an invoice can have one original, as the invoice has: made once, with its own number, for whom the invoice was issued to, and kept as long. It waits for the invoice's original. The credit note can list the invoice's lines (`of` in a document's `collection`), and say which tax rate it takes back (`rate` in a shape's `books.credits`), so the books take it from the sales of that rate. Where the credit note's own mapping names nobody, it names the customer of its invoice; if it can't, it is not drawn, and says which detail to map. Add-ons that make no such original draw credit notes as before.
+- 3ed086f: Add-ons that keep stock: a ledger's read can ask for only the columns its code needs, and one save can read more rows. A column can be kept for the ledger's own code, so nobody changes it by hand (`ledgerOnly`). Three new reasons for a refused save: a number that is in stock already, one that is not in stock, and goods that belong to somebody else.
+- 28e7316: A total can add a tax up by its rates: `rollup.percentBy` puts an invoice's lines together by rate and rounds each rate once, so three lines of 33.33 at 19 % come to 19.00 and not 18.99.
+- Updated dependencies [81cf7c2]
+- Updated dependencies [28e7316]
+- Updated dependencies [3ed086f]
+- Updated dependencies [939b221]
+  - @adminium/add-on-contracts@0.4.33
+
 ## 0.4.32
 
 ### Patch Changes

@@ -1,5 +1,36 @@
 # @adminium/dashboard
 
+## 0.4.33
+
+### Patch Changes
+
+- a97e5e1: The add-ons page shows each add-on's own logo instead of its initials, in the list and among the installed ones. An add-on without a logo keeps its initials.
+- 28e7316: An e-invoice's XML is a file of its own. An add-on that draws invoices can hand it over beside the PDF of an original: it is kept as long, can be downloaded on the record and by the customer it was issued to, and goes with the email, alone or beside the PDF, as the add-on says for each customer. Originals made before this version have no XML and get none later. A drawn file far larger than any document (25 MB for a PDF or a page, 10 MB for an XML) is refused with its size, and nothing of it is kept.
+- bf9f5c9: The page Error reports says that a server you run yourself sends none, instead of "could not be read". It also says more clearly what a report holds of a page's address: no names and no numbers.
+- 3ed086f: Add-ons that keep stock: a ledger's read can ask for only the columns its code needs, and one save can read more rows. A column can be kept for the ledger's own code, so nobody changes it by hand (`ledgerOnly`). Three new reasons for a refused save: a number that is in stock already, one that is not in stock, and goods that belong to somebody else.
+- 12d3095: Newer versions of three packages other packages bring (seroval, semver, glob), for advisories that Adminium could not be reached by.
+- 939b221: An invoice or a credit note is not issued before its document can be made. If the invoice add-on asks for it (`askFirst` in `originals()`), issuing is refused with the list of what is missing, and an invoice stays a draft that can be put right. A number without gaps that this save would have given is not used. For one that was issued before and is held back, the empty fields it waits for can be filled in on the locked record (`fill`), and then it is made. Two originals can never get the same number, not even on two servers at the same moment. A copy of a credit note names whom the credit note was issued to, also when its invoice went to another customer since. The check before issuing also answers `hints`: what holds nothing back and is worth a look, such as a customer's name that the PDF would print as question marks.
+- 987e70c: A record with many related tables no longer makes the page wider than the screen: the row of tabs scrolls by itself, on a desk and on a phone, and the arrow keys bring each tab into view.
+- 28e7316: A total can add a tax up by its rates: `rollup.percentBy` puts an invoice's lines together by rate and rounds each rate once, so three lines of 33.33 at 19 % come to 19.00 and not 18.99.
+- Updated dependencies [81cf7c2]
+- Updated dependencies [28e7316]
+- Updated dependencies [bf9f5c9]
+- Updated dependencies [3ed086f]
+- Updated dependencies [939b221]
+- Updated dependencies [eb3811c]
+- Updated dependencies [987e70c]
+- Updated dependencies [96ec58d]
+  - @adminium/add-on-contracts@0.4.33
+  - @adminium/i18n@0.4.33
+  - @adminium/widgets@0.4.33
+  - @adminium/legal-kit@0.4.33
+  - @adminium/charts@0.4.33
+  - @adminium/engine@0.4.33
+  - @adminium/app-kit@0.4.33
+  - @adminium/site@0.4.33
+  - @adminium/tokens@0.4.33
+  - @adminium/ui@0.4.33
+
 ## 0.4.32
 
 ### Patch Changes

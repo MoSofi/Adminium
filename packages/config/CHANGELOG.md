@@ -1,5 +1,9 @@
 # @adminium/config
 
+## 0.4.33
+
+No changes in this release.
+
 ## 0.4.32
 
 No changes in this release.

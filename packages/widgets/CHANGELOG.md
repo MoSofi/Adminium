@@ -1,5 +1,21 @@
 # @adminium/widgets
 
+## 0.4.33
+
+### Patch Changes
+
+- 987e70c: A record with many related tables no longer makes the page wider than the screen: the row of tabs scrolls by itself, on a desk and on a phone, and the arrow keys bring each tab into view.
+- 96ec58d: A save that is refused on a record's page says why in its window: under the field it is about, and above the button for a column the form does not show.
+- Updated dependencies [81cf7c2]
+- Updated dependencies [bf9f5c9]
+- Updated dependencies [3ed086f]
+- Updated dependencies [939b221]
+- Updated dependencies [eb3811c]
+  - @adminium/i18n@0.4.33
+  - @adminium/charts@0.4.33
+  - @adminium/tokens@0.4.33
+  - @adminium/ui@0.4.33
+
 ## 0.4.32
 
 ### Patch Changes

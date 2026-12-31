@@ -1,5 +1,55 @@
 # @adminium/server
 
+## 0.4.33
+
+### Patch Changes
+
+- 1e0b570: An app that keeps invoices in tables of its own, with the add-on that draws them switched off for it: no document is owed any more. The invoice's mail goes at once, and no longer says that a document follows.
+- 3ddd53a: Fixed: an add-on's update left the columns it newly works out empty on the rows that were there already, until each row was next saved. In Inventory that was "To order" and "Not covered" on stock nobody had moved, and in Offers when a member last swapped points. Adminium now works them out right after an update, and when an add-on you had removed is installed again over the data it kept. What earlier updates left empty is put right once, by itself, when Adminium starts. No other value changes, no date of change moves, and nobody gets a message because of it. In a large shop it goes on in the background for a while, and you can work meanwhile.
+- d4b8f4a: An app that keeps its invoices in tables of its own can say so (`books.invoices` in its manifest). Its invoices and credit notes then have one original each, and on a table with `states` none is issued before its document can be made, as with invoices built on an add-on's shape. Invoices sent before the app says so stay as they are. The check before issuing (`documents/check`) also takes the values of a row that is not saved yet: it answers what would hold the document back and stores nothing.
+- feaa62c: Fixed: invoices without tax in the books. Since 0.4.22, an invoice marked "Reverse charge" or "Exempt" as a whole was held back with "the lines of the invoice do not add up to its sums" when its lines still had a tax rate. After the update Adminium looks at each of these again within about an hour. Where invoices go to the books by themselves, it then goes by itself. Where you say yes to each, it waits for your yes. One you left out stays out: put it back only if you have not entered it by hand. If you entered one by hand, leave it out before you update.
+  
+  One thing the update does not mend: an invoice with a line that has a reason for no tax and still shows a rate may be in your books already with that line as a sale at 19 % (or your rate) with no tax. The total and the tax are right, only the kind of sale is wrong. To find them, look in the app for invoices since you began to send them to your books that have a line with both a reason for no tax and a tax rate above 0. In your books, move the net amount of that line from the taxed sales to the tax-free sales, and do the same in a credit note for that invoice. If a tax return for that month has gone out, check the taxed sales in it. New invoices go to the right place.
+  
+  For add-ons: an invoice shape can say that its tax is worked out once for each rate (`lines.taxBy` in `books.document`).
+- 28e7316: Books: an app whose orders each say their own tax rate can say so (`ownRate`), and its owner is no longer asked whether all have one. Money given back between a deposit and the sale now takes its part of the sale on the day of the sale; before, that part was only booked with corrections switched on. An app's update that only changes which email is the receipt no longer switches its online payments off. If the owner keeps corrections off and already entered such a part by hand, they should mark it as seen to before updating: a part that was never booked goes by itself, as an addition to the day of the sale. An order with tax and no rate now says so in words of its own.
+- 81cf7c2: A credit note on a part of an invoice can have one original, as the invoice has: made once, with its own number, for whom the invoice was issued to, and kept as long. It waits for the invoice's original. The credit note can list the invoice's lines (`of` in a document's `collection`), and say which tax rate it takes back (`rate` in a shape's `books.credits`), so the books take it from the sales of that rate. Where the credit note's own mapping names nobody, it names the customer of its invoice; if it can't, it is not drawn, and says which detail to map. Add-ons that make no such original draw credit notes as before.
+- 28e7316: An e-invoice's XML is a file of its own. An add-on that draws invoices can hand it over beside the PDF of an original: it is kept as long, can be downloaded on the record and by the customer it was issued to, and goes with the email, alone or beside the PDF, as the add-on says for each customer. Originals made before this version have no XML and get none later. A drawn file far larger than any document (25 MB for a PDF or a page, 10 MB for an XML) is refused with its size, and nothing of it is kept.
+- a387edf: Books, comparison of gift cards: a card that Offers & gift cards ended or put right itself counts as its own, also when the row names the app the card came from. Before, the app and Offers were each shown a difference that was none.
+- 3ed086f: Add-ons that keep stock: a ledger's read can ask for only the columns its code needs, and one save can read more rows. A column can be kept for the ledger's own code, so nobody changes it by hand (`ledgerOnly`). Three new reasons for a refused save: a number that is in stock already, one that is not in stock, and goods that belong to somebody else.
+- 77008c1: New apps are paid in your database's currency: when you install an app that takes payments, its settings start with the currency set for the database instead of the app's own (often USD or EUR), unless the app or you name another. An app you already have keeps its settings as they are: if its currency differs from the database's, look at it in the app's settings.
+- 12d3095: Newer versions of three packages other packages bring (seroval, semver, glob), for advisories that Adminium could not be reached by.
+- 939b221: An invoice or a credit note is not issued before its document can be made. If the invoice add-on asks for it (`askFirst` in `originals()`), issuing is refused with the list of what is missing, and an invoice stays a draft that can be put right. A number without gaps that this save would have given is not used. For one that was issued before and is held back, the empty fields it waits for can be filled in on the locked record (`fill`), and then it is made. Two originals can never get the same number, not even on two servers at the same moment. A copy of a credit note names whom the credit note was issued to, also when its invoice went to another customer since. The check before issuing also answers `hints`: what holds nothing back and is worth a look, such as a customer's name that the PDF would print as question marks.
+- eb3811c: Fixed: a translation that writes the number inside a plural as `{count}` instead of `#` was refused with "must stay a plural placeholder". Both ways of writing it are taken now, in Adminium's own translation editor and in an add-on's translation files.
+- 6f1df37: `adminium skin preview` takes `--currency GBP`, so an app whose sample data says no currency shows its prices as a shop would.
+- 50ce164: Fixed: someone who may read an add-on's stock is told the exact figure, the batch and its date also where the add-on keeps tables they may not read, as long as the answer doesn't come from those. Before, one such table (Inventory's shelves) was enough to hide the figure.
+- 28e7316: A total can add a tax up by its rates: `rollup.percentBy` puts an invoice's lines together by rate and rounds each rate once, so three lines of 33.33 at 19 % come to 19.00 and not 18.99.
+- f84c283: An app's document no longer names "Adminium" as the seller where the add-on that draws it was told no business name. It carries the business's own name and address, as Legal texts or the app's settings give them, else the workspace's name, else none. Originals already made stay as they are; any other document shows it when it is next opened.
+- Updated dependencies [3ddd53a]
+- Updated dependencies [d4b8f4a]
+- Updated dependencies [feaa62c]
+- Updated dependencies [28e7316]
+- Updated dependencies [81cf7c2]
+- Updated dependencies [28e7316]
+- Updated dependencies [bf9f5c9]
+- Updated dependencies [3ed086f]
+- Updated dependencies [939b221]
+- Updated dependencies [eb3811c]
+- Updated dependencies [28e7316]
+  - @adminium/meta@0.4.33
+  - @adminium/manifest@0.4.33
+  - @adminium/add-on-contracts@0.4.33
+  - @adminium/i18n@0.4.33
+  - @adminium/legal-kit@0.4.33
+  - @adminium/engine@0.4.33
+  - @adminium/llm@0.4.33
+  - @adminium/adapter-mysql@0.4.33
+  - @adminium/adapter-postgres@0.4.33
+  - @adminium/adapter-sqlite@0.4.33
+  - @adminium/schema-import@0.4.33
+  - @adminium/site@0.4.33
+  - @adminium/skin-kit@0.4.33
+
 ## 0.4.32
 
 ### Patch Changes
