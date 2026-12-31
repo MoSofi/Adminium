@@ -771,6 +771,19 @@ function roleStamp(
   return named !== undefined && table.columns.some((other) => other.ref !== column.ref && other.role === named && isMoment(other.type)) ? { kind: 'none' } : null;
 }
 
+/**
+ * The settings columns an app takes money in (`currency: { setting }` of a payable or of its memberships' plans), as
+ * `table.column`. The column's own default is the app maker's guess, and an owner who never opens that setting would be
+ * paid in it while every screen shows the connection's currency. So a new settings row takes the connection's, where the
+ * row that is written names none and the connection has one; the default is left for a connection without.
+ */
+export function paidInSettings(manifest: Pick<Manifest, 'kind'>): ReadonlySet<string> {
+  if (manifest.kind !== 'app') return new Set();
+  const app = manifest as AppManifest;
+  const said = [...(app.payments?.payables ?? []).map((payable) => ('currency' in payable ? payable.currency : undefined)), ...(app.memberships ?? []).map((entry) => entry.plans.currency)];
+  return new Set(said.flatMap((currency) => (currency !== undefined && 'setting' in currency ? [`${currency.setting.table}.${currency.setting.column}`] : [])));
+}
+
 /** Why an install leaves a people table's "existing customers" switch as it is here. */
 export const EXISTING_CUSTOMERS_KEPT =
   'The source let existing customers get marketing mail without a tick. An install never switches that on: somebody who sends campaigns here does, with their own tick, in Campaigns.';
@@ -945,6 +958,7 @@ export async function writeManifestRules(input: {
     return opsForRules(manifest.key, (want.rules ?? {}) as ColumnRules).some((rule) => rule.op === op) ? addOn : undefined;
   };
   const desired: DesiredRule[] = [];
+  const paidIn = paidInSettings(manifest);
   for (const table of manifest.requiredSchema?.tables ?? []) {
     const real = realOf(table.ref);
     if (real === undefined) continue;
@@ -1036,6 +1050,8 @@ export async function writeManifestRules(input: {
         desired.push({ ref: table.ref, table: real.id, column: column.ref, op: 'column.default', value: stamp });
       } else if (column.default === 'now' && column.type === 'timestamptz' && column.rules?.default === undefined) {
         desired.push({ ref: table.ref, table: real.id, column: column.ref, op: 'column.default', value: { kind: 'now' } });
+      } else if (column.rules?.default === undefined && paidIn.has(`${table.ref}.${column.ref}`)) {
+        desired.push({ ref: table.ref, table: real.id, column: column.ref, op: 'column.default', value: { kind: 'from', from: 'connection.currency' } });
       }
       // What the column IS, which SQLite's `integer` does not say: a yes or a no, on every engine.
       if (column.type === 'bool') {

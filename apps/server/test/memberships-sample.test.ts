@@ -58,13 +58,13 @@ for (const [dialect, reachable] of LEGS) {
       for (const h of harnesses) await h.close();
     });
 
-    /** `setting`: the plans are sold in the app's own currency, a column of its settings row that says EUR by itself. */
-    const install = async (memberships: boolean, setting = false) => {
+    /** `setting`: the plans are sold in the app's own currency, a column of its settings row that says EUR by itself; `named`: the sample's row names one. */
+    const install = async (memberships: boolean, setting = false, named: { currency?: string } = {}) => {
       const currency = { setting: { table: 'settings', column: 'currency' } };
       const doc = app(setting ? [entry({ plans: { ...(entry()['plans'] as Doc), currency } })] : undefined, {
         ...(setting ? { payments: { payables: [periodPayable({ currency })] } } : {}), compatibility: { minAdminiumVersion: WORD_FLOORS['sampleData.memberships'] }, sampleData: { file: 'seeds/studio.sample.json', ...(memberships ? { memberships: true } : {}) } });
       if (setting) (doc['requiredSchema'] as { tables: Doc[] }).tables.push({ ref: 'settings', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 80 }, { ref: 'currency', type: 'text', maxLength: 3, nullable: true, default: 'EUR' }] });
-      const bundle = setting ? { ...BUNDLE, tables: [{ ref: 'settings', rows: [{ '@onlyIfEmpty': true, name: 'Sample Studio' }] }, ...BUNDLE.tables] } : BUNDLE;
+      const bundle = setting ? { ...BUNDLE, tables: [{ ref: 'settings', rows: [{ '@onlyIfEmpty': true, name: 'Sample Studio', ...named }] }, ...BUNDLE.tables] } : BUNDLE;
       const h = await installInvoicing(dialect, doc, undefined, { 'seeds/studio.sample.json': JSON.stringify(bundle) });
       harnesses.push(h);
       const told: string[] = [];
@@ -134,15 +134,15 @@ for (const [dialect, reachable] of LEGS) {
       expect((await s.held('1'))[0]).toMatchObject({ status: 'ended' });
     }, 240_000);
 
-    it("records them in the app's own currency, whatever the database's is, or when it has none", async () => {
-      for (const database of [null, 'USD']) {
-        const s = await install(true, true);
+    it("records them in the app's own currency: the one its settings row names, whatever the database's is; else the database's, or the app's default when it has none", async () => {
+      for (const [database, named, sold] of [[null, {}, 'EUR'], ['USD', { currency: 'EUR' }, 'EUR'], ['USD', {}, 'USD']] as const) {
+        const s = await install(true, true, named);
         await s.setCurrency(database);
         await s.add();
         const held = await s.held('1');
         expect(held).toHaveLength(1);
-        expect(held[0]).toMatchObject({ mode: 'test', status: 'active', priceAmount: '30.00', currency: 'EUR' });
-        expect((await membershipsRepo(s.h.meta).periodsOf(held[0]!.id)).map((one) => one.currency)).toEqual(['EUR']);
+        expect(held[0]).toMatchObject({ mode: 'test', status: 'active', priceAmount: '30.00', currency: sold });
+        expect((await membershipsRepo(s.h.meta).periodsOf(held[0]!.id)).map((one) => one.currency)).toEqual([sold]);
         expect(s.told.filter((line) => !line.includes('holds a membership there already'))).toEqual([]);
       }
     }, 240_000);
