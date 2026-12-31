@@ -7,7 +7,7 @@
  * exact figure, the batch that goes first and whether that batch expires
  * soon. Asked through the route a record's tab and an app's tiles ask.
  */
-import { rolesRepo, usersRepo } from '@adminium/meta';
+import { permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from '../../auth-helpers.js';
@@ -29,8 +29,9 @@ describe.each(LEGS)('the item words — %s', (dialect, available) => {
   let lidocaine: number;
   let shirt: number;
   let tote: number;
-  const ask = async (ids: readonly number[]) => {
-    const res = await served.composed.app.inject({ method: 'GET', url: `/api/v1/words/inventory/item?table=${encodeURIComponent('inventory:items')}&ids=${ids.join(',')}`, headers: { cookie } });
+  let nurse = '';
+  const ask = async (ids: readonly number[], cookieOf = cookie) => {
+    const res = await served.composed.app.inject({ method: 'GET', url: `/api/v1/words/inventory/item?table=${encodeURIComponent('inventory:items')}&ids=${ids.join(',')}`, headers: { cookie: cookieOf } });
     expect(res.statusCode, res.body.slice(0, 400)).toBe(200);
     return (res.json() as { data: Doc[] }).data;
   };
@@ -57,6 +58,12 @@ describe.each(LEGS)('the item words — %s', (dialect, available) => {
     const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: '10.4.0.1', payload: { email: 'max@stock.dev', password: ADMIN_PASSWORD } });
     cookies.set('max', sessionCookie(login.headers['set-cookie']));
     cookie = cookies.get('max')!;
+    // Somebody at an app's desk: the app's own role reads the items and the stock per place, and nothing else of Inventory's.
+    const desk = await rolesRepo(w.h.meta).create({ slug: 'desk', name: 'desk' } as never);
+    for (const ref of ['items', 'stock_points']) await permissionsRepo(w.h.meta).grant(desk.id, 'table', `${w.h.connectionId}/${w.target(ref).table.id}`, { read: true, create: false, update: false, delete: false, export: false, import: false } as never);
+    const other = await usersRepo(w.h.meta).create({ email: 'nurse@stock.dev', name: 'nurse', passwordHash: await adminPasswordHash() });
+    await rolesRepo(w.h.meta).assignToUser(other.id, desk.id);
+    nurse = sessionCookie((await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: '10.4.0.2', payload: { email: 'nurse@stock.dev', password: ADMIN_PASSWORD } })).headers['set-cookie']);
     // A server loads its add-ons' code behind its start: until it has, it rightly says the add-on cannot answer.
     for (let tries = 0; tries < 100; tries += 1) {
       const res = await served.composed.app.inject({ method: 'GET', url: `/api/v1/words/inventory/item?table=${encodeURIComponent('inventory:items')}&ids=${String(tote)}`, headers: { cookie } });
@@ -76,6 +83,10 @@ describe.each(LEGS)('the item words — %s', (dialect, available) => {
     const [said] = await ask([lidocaine]);
     expect(said).toMatchObject({ id: String(lidocaine), state: 'in', exact: '14', batch: 'LD118', soon: true });
     expect(String(said?.['expires'])).toBe(inDays(19));
+  });
+
+  it.skipIf(!run)('answer an app\'s desk the same, which reads the items and the stock per place and no shelf', async () => {
+    expect(await ask([lidocaine, tote, shirt], nurse)).toEqual(await ask([lidocaine, tote, shirt]));
   });
 
   it.skipIf(!run)('say low at or under the level, and out with nothing on the shelf', async () => {
