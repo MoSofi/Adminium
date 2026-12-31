@@ -1097,6 +1097,13 @@ export function RecordForm({
     );
   };
 
+  /** A pill's own picker is on screen only while its menu is open: what was refused of it is said in the box below. */
+  const pickerOf = (column: GridColumnSpec): ReactNode => {
+    const picker = renderField(column, { sectioned: true, bare: true });
+    drawn.delete(column.name);
+    return picker;
+  };
+
   /**
    * What the server refused in columns this form does not show: a formula an
    * app keeps a rule on, a field the page leaves out. There is no field to
@@ -1207,7 +1214,7 @@ export function RecordForm({
                         lookup,
                         // The picker itself, for a target too big to list —
                         // the same control the sectioned form uses.
-                        picker: renderField(entry.column, { sectioned: true, bare: true }),
+                        picker: pickerOf(entry.column),
                       },
                     }
                   : {}),

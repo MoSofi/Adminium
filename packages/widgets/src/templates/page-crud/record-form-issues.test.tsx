@@ -240,4 +240,11 @@ describe('a refusal of a column the form does not show', () => {
     form({ errors: { full_name: 'This field is required.' } });
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('names a link pill, whose picker is only there while its menu is open', () => {
+    const document = parseCrudForm({ form: { v: 2, preset: 'quick-create', sections: [{ id: 's1', fields: [{ column: 'full_name' }, { column: 'notes' }, { column: 'owner_id' }] }] } })!;
+    const owner = spec({ name: 'owner_id', label: 'Owner', logicalType: 'integer', fk: { table: 'public.people', column: 'id' } });
+    form({ document, columns: [...COLUMNS, owner], facts: { ...FACTS, owner_id: fact() }, lookup: vi.fn(async () => []), errors: { owner_id: 'This is no longer there. Choose another.' } });
+    expect(screen.getByRole('alert').textContent).toBe('Owner: This is no longer there. Choose another.');
+  });
 });

@@ -338,6 +338,21 @@ describe('in-tab create (30 follow-up — "Add item")', () => {
     });
   });
 
+  it('a refused new row is said in its window, and gone once that is closed', async () => {
+    const user = userEvent.setup();
+    const childApi = makeChildApi();
+    childApi.create = vi.fn(async () => Promise.reject(Object.assign(new Error('The row was refused.'), { fieldIssues: { description: { code: 'duplicate' } } })));
+    renderRecord(makeApi(), { related: creatableRelated(childApi) });
+    await user.click(await screen.findByRole('button', { name: 'New row' }));
+    await user.type(within(screen.getByRole('dialog')).getByLabelText(/Description/), 'Follow-up sprint');
+    await user.click(screen.getByRole('button', { name: 'Create invoice item' }));
+    expect(await within(screen.getByRole('dialog')).findByText('Already added.')).toBeDefined();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'New row' }));
+    expect(within(await screen.findByRole('dialog')).queryByText('Already added.')).toBeNull();
+  });
+
   it("draws the table page's own create form: its designed fields, a column the list leaves out, a choice in its words, a file's upload", async () => {
     // A proof made from its invoice's page: the list shows the description alone, the page's form asks for more.
     const user = userEvent.setup();

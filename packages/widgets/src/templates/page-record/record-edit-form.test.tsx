@@ -188,5 +188,12 @@ describe('a save the server refused', () => {
     await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('The buyer was changed. Send it from Fees.'));
     expect(within(dialog).getByText('Already added.')).toBeTruthy();
     expect(screen.queryByText('The row was refused.')).toBeNull();
+    // Closed and opened again, the window says nothing of the save before.
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    const again = await screen.findByRole('dialog');
+    expect(within(again).queryByRole('alert')).toBeNull();
+    expect(within(again).queryByText('Already added.')).toBeNull();
   });
 });

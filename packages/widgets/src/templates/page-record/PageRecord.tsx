@@ -618,7 +618,11 @@ function RelatedRecordsTab({
   const createDrawer = creatable ? (
     <RecordFormDialog
       open={createOpen}
-      onOpenChange={(open) => !open && setCreateOpen(false)}
+      onOpenChange={(open) => {
+        if (open) return;
+        setCreateOpen(false);
+        setCreateErrors({});
+      }}
       mode="create"
       entity={childEntity}
       tableName={plainTableName(tab.table)}
@@ -1664,7 +1668,11 @@ function PageRecordPage({
       {showEdit && (
         <RecordFormDialog
           open={editOpen && !editChildrenPending && linkRead.read}
-          onOpenChange={(open) => !open && setEditOpen(false)}
+          onOpenChange={(open) => {
+            if (open) return;
+            setEditOpen(false);
+            setEditErrors({});
+          }}
           mode="edit"
           entity={entity}
           tableName={plainTableName(source.table)}
