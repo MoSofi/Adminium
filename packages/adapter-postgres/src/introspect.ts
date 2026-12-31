@@ -441,12 +441,28 @@ const CHECK_ANY_HEAD =
   /\(?"?([a-zA-Z_][\w$]{0,62})"?\)?(?:::[\w "]{1,128}(?:\(\d+(?:,\s*\d+)?\))?)?\s*=\s*ANY\s*\(\(?\s*ARRAY\[/g;
 const CHECK_IN_HEAD = /"?([a-zA-Z_][\w$]{0,62})"?\s+IN\s+\(/gi;
 
+/** A definition with each `E'back\\\\slash'` (how Postgres answers a value that holds a backslash) as the plain `'back\\slash'`. */
+function plainLiterals(text: string): string {
+  if (!text.includes("E'")) return text;
+  return text.replace(/(E?)'((?:[^']|'')*)'/g, (whole, escaped: string, body: string) => (escaped === '' ? whole : `'${body.replaceAll('\\\\', '\\')}'`));
+}
+
+/** Where the list that starts at `start` ends: its `closer` outside the values (`'Size [30]'` holds one of its own), or -1. */
+function listEnd(text: string, start: number, closer: string): number {
+  let inside = false;
+  for (let i = start; i < text.length; i += 1) {
+    if (text[i] === "'") inside = !inside;
+    else if (!inside && text[i] === closer) return i;
+  }
+  return -1;
+}
+
 /**
  * Leftmost `head` match whose value list is closed by `closer`, with a
  * non-empty body (the negated classes were `+`, not `*`).
  *
  * A head with no `closer` anywhere after it ends the search: every later head
- * starts further right, so `indexOf` would return -1 for those too.
+ * starts further right, so none would be closed either.
  */
 function matchDelimitedList(
   text: string,
@@ -456,7 +472,7 @@ function matchDelimitedList(
   head.lastIndex = 0;
   for (let match = head.exec(text); match !== null; match = head.exec(text)) {
     const start = head.lastIndex;
-    const end = text.indexOf(closer, start);
+    const end = listEnd(text, start, closer);
     if (end === -1) return null;
     const column = match[1];
     if (end > start && column !== undefined) return { column, body: text.slice(start, end) };
@@ -478,8 +494,9 @@ const CHECK_ONE_VALUE =
 
 /** Parse `col = ANY (ARRAY['a', 'b'])` / `col IN ('a','b')` / `col = 'a'` check shapes. */
 export function parseCheckEnum(
-  definition: string,
+  given: string,
 ): { column: string; values: string[] } | null {
+  const definition = plainLiterals(given);
   const match =
     matchDelimitedList(definition, CHECK_ANY_HEAD, ']') ??
     matchDelimitedList(definition, CHECK_IN_HEAD, ')');
@@ -497,12 +514,15 @@ export function parseCheckEnum(
 
 /** `CHECK ((expr))` → `expr` (strip prefix + one balanced outer paren pair). */
 function checkExpression(definition: string): string {
-  let text = definition.replace(/^CHECK\s*/i, '').trim();
+  let text = plainLiterals(definition).replace(/^CHECK\s*/i, '').trim();
   while (text.startsWith('(') && text.endsWith(')')) {
     let depth = 0;
     let wraps = true;
+    let inside = false;
     for (let i = 0; i < text.length; i += 1) {
-      if (text[i] === '(') depth += 1;
+      if (text[i] === "'") inside = !inside;
+      else if (inside) continue;
+      else if (text[i] === '(') depth += 1;
       else if (text[i] === ')') depth -= 1;
       if (depth === 0 && i < text.length - 1) {
         wraps = false;

@@ -252,7 +252,7 @@ export class MysqlAdapter<Role extends ConnectionRole = ConnectionRole>
     }
     return introspectMysql(
       async (sql) => self.#query(sql),
-      { connectionId: probe.databaseName, databaseName: probe.databaseName },
+      { connectionId: probe.databaseName, databaseName: probe.databaseName, flavor: probe.flavor.flavor },
       opts,
     );
   }
@@ -364,6 +364,7 @@ export {
   checkConstraintsSql,
   columnsSql,
   detectServerFlavor,
+  expressionText,
   foreignKeysSql,
   indexExpressionsSql,
   GRANTS_SQL,

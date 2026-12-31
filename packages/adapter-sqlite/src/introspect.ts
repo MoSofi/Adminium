@@ -272,7 +272,7 @@ export function scanCheckConstraints(
 
 /**
  * The `col IN (…)` head — everything up to the opening paren of the value
- * list, which `parseCheckEnum` then closes with `indexOf`.
+ * list, which `parseCheckEnum` then closes with `listEnd`.
  *
  * The one-piece pattern this replaces ended in `([^)]+)\)`, which is quadratic
  * (CodeQL js/polynomial-redos) — and this runs on CHECK bodies lifted verbatim
@@ -287,6 +287,16 @@ export function scanCheckConstraints(
  */
 const CHECK_IN_HEAD = /["'`[]?([a-zA-Z_][\w$]{0,127})["'`\]]?\s+in\s*\(/gi;
 
+/** Where the list that starts at `start` ends: its `)` outside the values (`'Small (30 cm)'` holds one of its own), or -1. */
+function listEnd(text: string, start: number): number {
+  let inside = false;
+  for (let i = start; i < text.length; i += 1) {
+    if (text[i] === "'") inside = !inside;
+    else if (!inside && text[i] === ')') return i;
+  }
+  return -1;
+}
+
 /** Parse a `col IN ('a','b')` check shape into a synthesized enum. */
 export function parseCheckEnum(
   expression: string,
@@ -298,7 +308,7 @@ export function parseCheckEnum(
     head = CHECK_IN_HEAD.exec(expression)
   ) {
     const start = CHECK_IN_HEAD.lastIndex;
-    const end = expression.indexOf(')', start);
+    const end = listEnd(expression, start);
     // No `)` after this head means none after any later head either.
     if (end === -1) return null;
     const column = head[1];

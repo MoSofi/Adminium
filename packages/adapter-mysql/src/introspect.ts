@@ -43,6 +43,8 @@ export interface IntrospectContext {
   connectionId: string;
   /** `DATABASE()` — the one schema MySQL connections see (hasSchemas=false). */
   databaseName: string;
+  /** Which server answers: MariaDB's catalog answers an expression in its own words ({@link expressionText}). MySQL when left out. */
+  flavor?: ServerFlavor['flavor'];
 }
 
 /**
@@ -293,19 +295,22 @@ function str(value: unknown): string | null {
 }
 
 /**
- * MySQL's catalog answers a check's clause with each byte of its UTF-8 as a
- * letter of its own (`café` as `cafÃ©`), whatever the connection's charset.
- * Such a clause is read back into its words; one that is no UTF-8 when its
- * letters are taken as bytes (MariaDB answers the words themselves) stays.
+ * MySQL's catalog answers the text of an EXPRESSION (a check, a default that
+ * is one, a key part of an index) with each byte of its UTF-8 as a letter of
+ * its own: `café` as `cafÃ©`, whatever the connection's charset. This reads
+ * the words back, once: a value that is `Ã©` itself comes twice garbled, and
+ * so is right too. Text whose letters are no UTF-8 when taken as bytes is the
+ * words already and stays. Names, comments, plain defaults and the values of
+ * an `enum` column come right, as everything of MariaDB's does.
  */
-export function checkClauseText(clause: string): string {
-  const bytes = Buffer.from(clause, 'latin1');
+export function expressionText(text: string): string {
+  const bytes = Buffer.from(text, 'latin1');
   // A letter past one byte: these are the words.
-  if (bytes.toString('latin1') !== clause) return clause;
+  if (bytes.toString('latin1') !== text) return text;
   try {
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
-    return clause;
+    return text;
   }
 }
 
@@ -316,9 +321,16 @@ export function checkClauseText(clause: string): string {
 // (_utf8mb4'…'), and backslash-escaped quotes in CHECK_CLAUSE.
 // ---------------------------------------------------------------------------
 
+/** What a letter after a backslash stands for inside a literal; any other stands for itself. */
+const ESCAPED: Readonly<Record<string, string>> = { n: '\n', r: '\r', t: '\t', b: '\b', '0': '\0', Z: '\x1a' };
+
 /**
- * The clause with MySQL 8's backslash-escaped delimiters unescaped and its
- * charset introducers (`_utf8mb4'…'`) dropped.
+ * The clause as plain SQL: its charset introducers (`_utf8mb4'…'`) dropped,
+ * and each literal in single quotes with `''` for a quote and nothing else
+ * escaped.
+ *
+ * MySQL 8 answers the whole clause escaped once more (`\'it\\\'s\'` for
+ * `'it\'s'`), which its first quote shows; MariaDB does not.
  *
  * Quote-aware on purpose: an introducer only ever stands OUTSIDE a literal,
  * just before its opening quote. The one regex this replaces also ate the tail
@@ -327,16 +339,23 @@ export function checkClauseText(clause: string): string {
  * "repaired" a constraint that was right.
  */
 function normalizeCheckClause(clause: string): string {
-  const text = clause.replaceAll("\\'", "'"); // MySQL 8 escapes the literal delimiters with backslashes
+  const quote = clause.indexOf("'");
+  const text = quote > 0 && clause[quote - 1] === '\\' ? clause.replace(/\\([\s\S])/g, '$1') : clause;
   let out = '';
   let inside = false;
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i]!;
     if (inside) {
+      const next = text[i + 1];
+      if (ch === '\\' && next !== undefined) {
+        out += next === "'" ? "''" : (ESCAPED[next] ?? next);
+        i += 1;
+        continue;
+      }
       out += ch;
       if (ch === "'") {
         // `''` inside a literal is one quote, not its end.
-        if (text[i + 1] === "'") {
+        if (next === "'") {
           out += "'";
           i += 1;
         } else inside = false;
@@ -362,7 +381,7 @@ function normalizeCheckClause(clause: string): string {
 
 /**
  * Head of the `col IN (` shape; the value list is closed separately by a linear
- * `indexOf(')')`.
+ * walk (`listEnd`).
  *
  * The one-piece `/[`"]?([a-zA-Z_][\w$]*)[`"]?\s+in\s+\(([^)]+)\)/i` this
  * replaces is quadratic in two independent ways (CodeQL js/polynomial-redos
@@ -392,6 +411,16 @@ const CHECK_IN_HEAD = /[`"]?([a-zA-Z_][\w$]{0,63})[`"]?\s+in\s+\(/gi;
  */
 const CHECK_ONE_VALUE = /^[`"]?([a-zA-Z_][\w$]{0,63})[`"]?\s*=\s*'((?:[^']|'')*)'$/;
 
+/** Where the list that starts at `start` ends: its `)` outside the values (`'Small (30 cm)'` holds one of its own), or -1. */
+function listEnd(text: string, start: number): number {
+  let inside = false;
+  for (let i = start; i < text.length; i += 1) {
+    if (text[i] === "'") inside = !inside;
+    else if (!inside && text[i] === ')') return i;
+  }
+  return -1;
+}
+
 /** Parse a `col IN ('a','b')` (or `col = 'a'`) check shape into a synthesized enum. */
 export function parseCheckEnum(clause: string): { column: string; values: string[] } | null {
   const one = CHECK_ONE_VALUE.exec(checkExpression(clause));
@@ -404,7 +433,7 @@ export function parseCheckEnum(clause: string): { column: string; values: string
     head = CHECK_IN_HEAD.exec(normalized)
   ) {
     const start = CHECK_IN_HEAD.lastIndex;
-    const end = normalized.indexOf(')', start);
+    const end = listEnd(normalized, start);
     // No `)` after this head means none after any later head either.
     if (end === -1) return null;
     const column = head[1];
@@ -428,8 +457,11 @@ function checkExpression(clause: string): string {
   while (text.startsWith('(') && text.endsWith(')')) {
     let depth = 0;
     let wraps = true;
+    let inside = false;
     for (let i = 0; i < text.length; i += 1) {
-      if (text[i] === '(') depth += 1;
+      if (text[i] === "'") inside = !inside;
+      else if (inside) continue;
+      else if (text[i] === '(') depth += 1;
       else if (text[i] === ')') depth -= 1;
       if (depth === 0 && i < text.length - 1) {
         wraps = false;
@@ -483,6 +515,7 @@ export async function introspectMysql(
   const collectRowEstimates = opts.collectRowEstimates ?? true;
   const warnings: ModelWarning[] = [];
   const schema = ctx.databaseName;
+  const words = (text: string): string => (ctx.flavor === 'mariadb' ? text : expressionText(text));
 
   const guarded = async (sql: string): Promise<CatalogRow[]> => {
     if (Date.now() - startedAt > timeoutMs) {
@@ -612,13 +645,16 @@ export async function introspectMysql(
       });
     }
 
+    // Only a default that is an expression comes garbled; a plain one is the words.
+    const stored = str(row['default_value']);
+    const defaultText = stored !== null && /\bDEFAULT_GENERATED\b/i.test(extra) ? words(stored) : stored;
     table.columns.push({
       name: columnName,
       ordinal: num(row['ordinal']) ?? 0,
       dbType,
       logicalType,
       nullable: str(row['is_nullable']) === 'YES',
-      default: generated ? null : classifyMysqlDefault(str(row['default_value']), extra),
+      default: generated ? null : classifyMysqlDefault(defaultText, extra),
       isPrimaryKey: false,
       isUnique: false,
       isGenerated: generated,
@@ -673,7 +709,8 @@ export async function introspectMysql(
       for (const row of await guarded(indexExpressionsSql(schema))) {
         const acc = indexAccumulators.get(`${str(row['table_name']) ?? ''}\x00${str(row['index_name']) ?? ''}`);
         const part = acc?.expressions.find((one) => one.seq === (num(row['seq_in_index']) ?? 0));
-        if (part !== undefined) part.text = str(row['expression']);
+        const text = str(row['expression']);
+        if (part !== undefined) part.text = text === null ? null : words(text);
       }
     } catch (error) {
       if (error instanceof AdapterError && error.code === 'TIMEOUT') throw error;
@@ -804,7 +841,7 @@ export async function introspectMysql(
   for (const row of ccRows) {
     const name = str(row['constraint_name']);
     const clause = str(row['check_clause']);
-    if (name !== null && clause !== null) clauseByConstraint.set(name, checkClauseText(clause));
+    if (name !== null && clause !== null) clauseByConstraint.set(name, words(clause));
   }
   for (const row of tcRows) {
     if (str(row['constraint_type']) !== 'CHECK') continue;

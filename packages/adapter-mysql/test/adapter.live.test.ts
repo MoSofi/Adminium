@@ -9,6 +9,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { parseEnumCheck } from '@adminium/engine';
 import {
   AdapterError,
   AdapterRegistry,
@@ -562,5 +563,64 @@ describe.skipIf(!liveReady)('collectTableStats (data role — statistics)', () =
     } finally {
       await introspect.close();
     }
+  });
+});
+
+/** Choices a shop may write, and what the server's catalog makes of them. */
+const ODD = ['Home', 'A café', 'Größe – “L” €', '大阪', 'مرحبا', '😀', 'Ã©', 'â‚¬', "Children's", 'back\\slash', '"dq"', 'a,b', 'x)y', 'Small (30 cm)', 'Size [L]', 'two\nlines', 'Last'];
+const quoted = (value: string): string => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "''")}'`;
+
+describe.skipIf(!liveReady)('words of every kind in checks, defaults, indexes and comments', () => {
+  let db = '';
+  let model: DatabaseModel;
+
+  beforeAll(async () => {
+    db = await createTestDatabase(false);
+    await runSql(
+      `CREATE TABLE odd (
+         id bigint AUTO_INCREMENT PRIMARY KEY,
+         word varchar(40) COMMENT 'Größe Ã© 大阪',
+         one varchar(40) DEFAULT 'Größe Ã©',
+         made varchar(40) DEFAULT (concat('Größe ', 'Ã©')),
+         kind enum('Größe', 'Ã©', '大阪') DEFAULT 'Größe',
+         KEY odd_made ((concat(word, 'é'))),
+         CONSTRAINT odd_word CHECK (word IN (${ODD.map(quoted).join(', ')})),
+         CONSTRAINT odd_one CHECK (one = 'Größe Ã©')
+       ) COMMENT = 'Straße Ã©';`,
+      db,
+    );
+    const mod = await import('../src/index.js');
+    const adapter = new mod.MysqlAdapter<'introspect'>('introspect');
+    await adapter.connect({ role: 'introspect', dsn: dsnFor(db) });
+    try {
+      model = await adapter.introspect();
+    } finally {
+      await adapter.close();
+    }
+  }, 120_000);
+  afterAll(async () => {
+    if (db !== '') await dropTestDatabase(db);
+  });
+  const table = () => model.tables.find((one) => one.name === 'odd')!;
+  const column = (name: string) => table().columns.find((one) => one.name === name)!;
+  const values = (name: string) => model.enums.find((one) => one.id === `${db}.odd.${name}`)?.values;
+
+  it('reads each choice of a check as the table takes it', () => {
+    expect(values('word')).toEqual(ODD);
+    expect(values('one')).toEqual(['Größe Ã©']);
+    expect(parseEnumCheck(table().checks.find((one) => one.name === 'odd_word')!.expression, ['id', 'word', 'one'])?.values).toEqual(ODD);
+  });
+
+  it('reads a default that is an expression, and an index over one', () => {
+    expect(column('made').default).toMatchObject({ kind: 'expression', text: expect.stringMatching(/Größe .*Ã©/) as string });
+    expect(table().indexes.find((one) => one.name === 'odd_made')?.expression).toContain('é');
+    expect(table().indexes.find((one) => one.name === 'odd_made')?.expression).not.toContain('Ã');
+  });
+
+  it('keeps what the catalog answers right: a plain default, an enum, the comments', () => {
+    expect(column('one').default).toEqual({ kind: 'literal', text: 'Größe Ã©' });
+    expect(values('kind')).toEqual(['Größe', 'Ã©', '大阪']);
+    expect(column('word').comment).toBe('Größe Ã© 大阪');
+    expect(table().comment).toBe('Straße Ã©');
   });
 });

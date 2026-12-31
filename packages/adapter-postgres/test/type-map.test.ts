@@ -155,6 +155,11 @@ describe('classifyDefault', () => {
 });
 
 describe('parseCheckEnum — CHECK (col IN (...)) synthesis', () => {
+  it('a bracket, a quote or a backslash in a value belongs to it', () => {
+    expect(parseCheckEnum("CHECK ((size = ANY (ARRAY['Size [L]'::text, 'Small (30 cm)'::text, 'it''s'::text, E'back\\\\slash'::text, 'Last'::text])))")).toEqual({ column: 'size', values: ['Size [L]', 'Small (30 cm)', "it's", 'back\\slash', 'Last'] });
+    expect(parseCheckEnum("CHECK (size IN ('x)y', 'Last'))")).toEqual({ column: 'size', values: ['x)y', 'Last'] });
+  });
+
   it('parses the normalized = ANY(ARRAY[...]) text form', () => {
     expect(
       parseCheckEnum("CHECK ((status = ANY (ARRAY['todo'::text, 'doing'::text, 'done'::text])))"),

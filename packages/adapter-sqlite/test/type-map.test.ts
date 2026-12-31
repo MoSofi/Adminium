@@ -153,6 +153,10 @@ describe('scanCheckConstraints + parseCheckEnum — DDL CHECK synthesis', () => 
     priority TEXT CHECK ("priority" IN ('low','high'))
   )`;
 
+  it('a bracket, a quote or a backslash in a value belongs to it', () => {
+    expect(parseCheckEnum("size IN ('Large', 'Small (30 cm)', 'it''s', 'back\\slash', 'Last')")).toEqual({ column: 'size', values: ['Large', 'Small (30 cm)', "it's", 'back\\slash', 'Last'] });
+  });
+
   it('finds every CHECK with balanced parens, skipping string literals', () => {
     const checks = scanCheckConstraints(DDL);
     expect(checks).toHaveLength(3);

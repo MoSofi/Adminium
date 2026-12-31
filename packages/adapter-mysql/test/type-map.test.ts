@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  checkClauseText,
+  expressionText,
   detectServerFlavor,
   interpretGrants,
   interpretProbe,
@@ -164,19 +164,23 @@ describe('classifyMysqlDefault', () => {
   });
 });
 
-describe('checkClauseText — a check of MySQL with letters beyond English', () => {
+describe('expressionText — an expression of MySQL with letters beyond English', () => {
   // As MySQL 8.4 answers it: each byte a letter of its own.
   const asMysql = (clause: string): string => Buffer.from(clause, 'utf8').toString('latin1');
 
   it('reads the words back, so the choices are those the table takes', () => {
     const clause = "(`place` in (_utf8mb4\\'Home\\',_utf8mb4\\'A café\\',_utf8mb4\\'Größe – “L” €\\',_utf8mb4\\'大阪\\',_utf8mb4\\'Šíp\\',_utf8mb4\\'😀\\'))";
     expect(asMysql(clause)).not.toBe(clause);
-    expect(checkClauseText(asMysql(clause))).toBe(clause);
-    expect(parseCheckEnum(checkClauseText(asMysql(clause)))).toEqual({ column: 'place', values: ['Home', 'A café', 'Größe – “L” €', '大阪', 'Šíp', '😀'] });
+    expect(expressionText(asMysql(clause))).toBe(clause);
+    expect(parseCheckEnum(expressionText(asMysql(clause)))).toEqual({ column: 'place', values: ['Home', 'A café', 'Größe – “L” €', '大阪', 'Šíp', '😀'] });
   });
 
-  it('leaves a clause that has its words already, as MariaDB answers it', () => {
-    for (const clause of ["`place` in ('A café','Größe')", "`place` in ('大阪','é')", "`place` in ('Home','An office')"]) expect(checkClauseText(clause)).toBe(clause);
+  it('never damages a value that itself looks garbled: MySQL garbles it once more, and it is read back once', () => {
+    for (const value of ['Ã©', 'Ã', 'Â£5', 'â‚¬', 'cafÃ©', 'مرحبا', '\u00a0', '😀']) expect(expressionText(asMysql(value))).toBe(value);
+  });
+
+  it('leaves a clause that has its words already, as a server without the fault answers it', () => {
+    for (const clause of ["`place` in ('A café','Größe')", "`place` in ('大阪','é')", "`place` in ('Home','An office')"]) expect(expressionText(clause)).toBe(clause);
   });
 });
 
@@ -474,9 +478,10 @@ describe('ReDoS hardening — CHECK (col IN (…)) parsing is linear', () => {
     ["_x9$ in ('a')", { column: '_x9$', values: ['a'] }],
     ["status  in \t ('a','b')", { column: 'status', values: ['a', 'b'] }],
     ["mood in ('it''s fine','meh')", { column: 'mood', values: ["it's fine", 'meh'] }],
-    // MySQL 8 backslash escaping: normalizeCheckClause turns `\'` into a bare
-    // `'`, which then reads as the end of the literal. Unchanged, quirk and all.
-    ["mood in ('it\\'s fine')", { column: 'mood', values: ['it'] }],
+    // A quote in a value, as the server spells it: `\'` is no end of the literal.
+    ["mood in ('it\\'s fine')", { column: 'mood', values: ["it's fine"] }],
+    ["mood in (_utf8mb4\\'it\\\\\\'s\\',_utf8mb4\\'back\\\\\\\\slash\\')", { column: 'mood', values: ["it's", 'back\\slash'] }],
+    ["size in ('Large','Small (30 cm)','a,b','x)y')", { column: 'size', values: ['Large', 'Small (30 cm)', 'a,b', 'x)y'] }],
     ["s in (_utf8mb4'a',_utf8mb4'b')", { column: 's', values: ['a', 'b'] }], // charset introducer
     ["s in ('a') and t in ('b')", { column: 's', values: ['a'] }], // leftmost wins
     ['length(note) > 2', null],
