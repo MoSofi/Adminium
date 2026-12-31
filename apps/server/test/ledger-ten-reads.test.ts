@@ -3,12 +3,11 @@
  * AN ACTION THAT READS TEN TIMES, four of them in a chain, on SQLite,
  * Postgres and MySQL: every read reaches the add-on's code, the last of the
  * chain too; each costs a save two statements (the look before the locks, and
- * the one under them) and no more; and ten reads together may bring no more
- * rows than six could, so an add-on that reads without end is stopped where
- * it was before.
+ * the one under them) and no more; and ten reads together may bring 6,000
+ * rows, so an add-on that reads without end is stopped.
  */
 import type { KyselyPlugin } from 'kysely';
-import { LEDGER_READS_FLOOR } from '@adminium/manifest';
+import { LEDGER_COLUMNS_FLOOR } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { loadDecider } from '../src/add-ons/decide.js';
@@ -17,17 +16,19 @@ import { LEDGER_KIT_SERVER, ledgerKitManifest } from './fixtures/ledger-kit/inde
 import { LEGS } from './invoicing-install.helpers.js';
 import { DESK, ledgerWorld, type LedgerWorld } from './ledger.helpers.js';
 
-vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).LEDGER_READS_FLOOR }));
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).LEDGER_COLUMNS_FLOOR }));
 
 type Doc = Record<string, unknown>;
 const read = (as: string, table: string, column: string, from: string) => ({ as, table, by: [{ column, from }] });
+/** The entries of an account, up to 2,000 of them. */
+const entries = (as: string, from: string) => ({ ...read(as, 'entries', 'account_id', from), limit: 2000 });
 const ACCOUNTS = read('accounts', 'accounts', 'id', 'input.account');
 /** The account, its entries, the account they are of, and that account's entries: four, each looking for what the one before it found. */
-const CHAIN = [read('entries', 'entries', 'account_id', 'accounts.id'), read('again', 'accounts', 'id', 'entries.account_id'), read('last', 'entries', 'account_id', 'again.id')];
+const CHAIN = [entries('entries', 'accounts.id'), read('again', 'accounts', 'id', 'entries.account_id'), entries('last', 'again.id')];
 const MORE = [
   ...['things', 'known'].map((as) => read(as, 'things', 'id', 'input.account')),
   ...['requests', 'others'].map((as) => read(as, 'requests', 'id', 'input.account')),
-  ...['entries_too', 'entries_more'].map((as) => read(as, 'entries', 'account_id', 'accounts.id')),
+  ...['entries_too', 'entries_more'].map((as) => entries(as, 'accounts.id')),
 ];
 
 const LINE = {
@@ -45,7 +46,7 @@ const TABLES = {
 /** The kit with its `count` reading this much, and code that says what reached it before it answers as it always does. */
 function kit(reads: readonly unknown[]): { manifest: Doc; code: Buffer } {
   const manifest = ledgerKitManifest() as Doc & { compatibility: Doc; addOn: { ledgers: [{ actions: Record<string, Doc> }] } };
-  manifest.compatibility = { ...manifest.compatibility, minAdminiumVersion: LEDGER_READS_FLOOR };
+  manifest.compatibility = { ...manifest.compatibility, minAdminiumVersion: LEDGER_COLUMNS_FLOOR };
   const { actions } = manifest.addOn.ledgers[0];
   actions['count'] = { ...actions['count'], reads };
   const code = Buffer.from(`${LEDGER_KIT_SERVER.toString('utf8')}
@@ -120,14 +121,14 @@ describe.each(LEGS)('an action that reads ten times — %s', (dialect, available
     expect((await ten.save()) - (await one.save())).toBe(2 * 9);
   });
 
-  it.skipIf(!available)('stops ten reads at the rows six could bring, with nothing written', async () => {
+  it.skipIf(!available)('stops ten reads at the rows a save may read, with nothing written', async () => {
     const { w, save } = ten;
     const [{ id: receipt }] = (await w.h.rows('SELECT MIN(id) AS id FROM ledger_kit_postings')) as [{ id: unknown }];
     const more = (rows: number) => w.h.rows(`INSERT INTO ledger_kit_entries (account_id, amount, kind, receipt_id) VALUES ${Array.from({ length: rows }, () => `(1, 0, 'count', ${String(receipt)})`).join(', ')}`);
-    // Four of the ten read the entries. Some 700 rows four times are within the 3,000 of a call; 800 are not, and each read alone is within its own 1,000.
-    await more(700);
+    // Four of the ten read the entries. Some 1,400 rows four times are within the 6,000 of a call; 1,600 are not, and each read alone is within its own 2,000.
+    await more(1400);
     await save();
-    await more(100);
+    await more(200);
     const held = await w.count('ledger_kit_entries');
     await expect(save()).rejects.toMatchObject({ code: 'POSTING_REFUSED', details: { reason: 'too-large' } });
     expect(await w.count('ledger_kit_entries')).toBe(held);

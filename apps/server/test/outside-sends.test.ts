@@ -1362,14 +1362,14 @@ for (const dialect of META_ENGINES) {
     it('figures that do not add up never leave, and neither does a day a check stopped', async () => {
       const w = await start();
       w.app.set('invoice/1', invoice('INV-1', { total: 11_999 }));
-      w.app.set('invoice/2', { ok: false, why: 'failed', check: 'nothing-left-out', document: invoice('INV-2') });
+      w.app.set('invoice/2', { ok: false, why: 'failed', check: 'invoice-lines', document: invoice('INV-2') });
       w.app.set('invoice/3', invoice(''));
       w.app.set('invoice/4', invoice('N'.repeat(65)));
       w.app.set('invoice/5', invoice('N'.repeat(50)));
       await w.run();
       expect(w.books()).toEqual([]);
       expect(await w.of('1')).toMatchObject({ code: 'does-not-add-up', part: 'figures', ref: 'total-does-not-add-up' });
-      expect(await w.of('2')).toMatchObject({ code: 'does-not-add-up', part: 'check', ref: 'nothing-left-out' });
+      expect(await w.of('2')).toMatchObject({ code: 'does-not-add-up', part: 'check', ref: 'invoice-lines' });
       expect(await w.of('3')).toMatchObject({ code: 'no-number' });
       expect(await w.of('4')).toMatchObject({ code: 'too-long' });
       // Longer than this service takes: known only where it is asked, and nothing was made.
@@ -1565,12 +1565,12 @@ for (const dialect of META_ENGINES) {
     it('a day goes without a row that a person took out, and the row can go alone later', async () => {
       const w = await start();
       const whole = day('D-14', { a: 1_000, b: 2_000, c: 3_000 });
-      w.app.set('takings/14', { ok: false, why: 'failed', check: 'order-adds-up', rows: [{ connectionId: 'con_1', tableName: 'tickets', rowKey: 'b', label: 'No. 7' }], document: whole });
+      w.app.set('takings/14', { ok: false, why: 'failed', check: 'order-total', rows: [{ connectionId: 'con_1', tableName: 'tickets', rowKey: 'b', label: 'No. 7' }], document: whole });
       w.app.set('takings/14~b', { ...day('D-14-b', { b: 2_000 }) });
       w.gears.set('takings', 'first');
       await w.run();
       const send = await w.of('14', 'takings');
-      expect(send).toMatchObject({ state: 'needs-you', ref: 'order-adds-up' });
+      expect(send).toMatchObject({ state: 'needs-you', ref: 'order-total' });
       expect((await w.sends.preview(send.id))!.drafted).toMatchObject({ rows: [{ rowKey: 'b', label: 'No. 7' }] });
       const row = (rowKey: string) => ({ connectionId: 'con_1', tableName: 'tickets', rowKey });
       expect(await w.sends.without(send.id, [row('z')], 'x', 'usr')).toBe('cannot');
