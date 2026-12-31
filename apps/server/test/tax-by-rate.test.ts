@@ -77,7 +77,7 @@ for (const [dialect, reachable] of LEGS) {
     const table = (ref: string) => (dialect === 'postgres' ? s.t(ref) : s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1));
     const line = (amount: string | null, rate: string | null, more: Doc = {}) => ({ values: { amount, rate, ...more } });
     const paper = async (lines: { values: Doc }[], values: Doc = {}): Promise<number> => {
-      const res = await s.send('owner', 'POST', `/api/v1/data/${s.connectionId}/${s.t('papers')}`, { values, children: { lines } });
+      const res = await s.send('owner', 'POST', `/api/v1/data/${s.connectionId}/${s.t('papers')}`, { values: { currency: 'EUR', ...values }, children: { lines } });
       expect(said(res), res.body).toBe('ok');
       return (res.json() as { data: { id: number } }).data.id;
     };
