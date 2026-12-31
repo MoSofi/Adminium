@@ -179,7 +179,7 @@ export async function documentFirst(meta: MetaDb, number: string): Promise<SaidI
 /** A row is not issued: its document could not be made. In the words of whoever issues it; every language is beside them, for a screen that has its own. */
 export async function notIssued(meta: MetaDb, why: readonly HeldReason[], userId: string | null): Promise<AppError> {
   const locale = await recipientLocale(meta, userId);
-  const opening = (await translatorFor(meta, userId)).t('files:originals.notIssued', { defaultValue: 'Not issued yet, and no number was used.' });
+  const opening = (await translatorFor(meta, userId)).t('files:originals.notIssued', { defaultValue: 'Not issued yet. Put this right first:' });
   return new AppError(422, 'DOCUMENT_HELD_BACK', [opening, ...why.map((one) => inLanguage(one.text, locale))].join(locale.toLowerCase().startsWith('zh') ? '' : ' '), { reasons: [...why] });
 }
 

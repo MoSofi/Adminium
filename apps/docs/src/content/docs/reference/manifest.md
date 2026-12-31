@@ -4902,10 +4902,11 @@ address or in another language.
   beforehand, also on a draft, and draws nothing. The answer also has `hints` (needs 0.4.33), of the same form:
   they hold nothing back and are worth showing to whoever is about to issue it, such as a customer's name in
   letters the PDF does not have.
-- **No number before the document can be made** (needs 0.4.33). Where the add-on says `askFirst` of the kind in
+- **Nothing is issued before its document can be made** (needs 0.4.33). Where the add-on says `askFirst` of the kind in
   `originals()`, it is asked while the row is being issued. If something would hold the original back, the save
   is refused with `422` `DOCUMENT_HELD_BACK`: the message says why in the language of whoever saves, `reasons`
-  carries it in every language, the row stays a draft and its number is not used. This is for a person in the
+  carries it in every language, the row stays a draft that can be put right, and a number that this
+  save would have given is not used. This is for a person in the
   dashboard or in the app's staff pages, and for an API key, on a table with `states`. A payment, a customer, an
   automation or an import issues the row all the same, and the original is held back.
 - While an original is held back, the row stays issued. The empty columns that the add-on names in `fill` may be

@@ -103,7 +103,7 @@ describe.each(LEGS)('an invoice sent before its document can be made, on %s', (d
     const last = Number(/\d+$/.exec(String((await row(good))['number']))![0]);
     const id = await draft();
     for (const context of [undefined, KEY]) {
-      await expect(send(id, context)).rejects.toMatchObject({ statusCode: 422, code: 'DOCUMENT_HELD_BACK', message: `Not issued yet, and no number was used. ${HELD['en-US']}`, details: { reasons: REASONS } });
+      await expect(send(id, context)).rejects.toMatchObject({ statusCode: 422, code: 'DOCUMENT_HELD_BACK', message: `Not issued yet. Put this right first: ${HELD['en-US']}`, details: { reasons: REASONS } });
     }
     expect(await row(id)).toMatchObject({ status: 'draft' });
     expect([await owed(id), queued.length]).toEqual([[], 1]);

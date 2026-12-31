@@ -158,6 +158,6 @@ export default {
       "body": "Posten nævner nu en anden person eller en anden adresse, eller dens link hører til en anden eller ingen adresse, så den, der bad om dokumentet, fik intet. Er det den samme person, så åbn dokumentet, og send det selv til vedkommende. Hvis ikke, så giv posten tilbage til den person, det blev udstedt til, eller annuller det og udsted et nyt.",
       "says": "Dokumentet {number} blev udstedt til en anden end den, posten nævner nu. Giv først posten tilbage til den person."
     },
-    "notIssued": "Ikke udstedt endnu, og intet nummer er brugt."
+    "notIssued": "Ikke udstedt endnu. Ret dette først:"
   }
 } as const;
