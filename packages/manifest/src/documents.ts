@@ -54,6 +54,12 @@ const tableSourceSchema = z
   .object({
     table: refSchema,
     via: refSchema,
+    /**
+     * The rows that hang on the row this column of the document's row leads
+     * to, in place of its own: a credit note lists the lines of its invoice,
+     * `{"table": "lines", "via": "document_id", "of": "document_id"}`.
+     */
+    of: refSchema.optional(),
     orderBy: refSchema.optional(),
     /** A column of the line, or a list of names one level below it. */
     columns: z.record(slotId, z.union([refSchema, namesListSchema])),
@@ -221,7 +227,12 @@ function tableSourceIssues(table: string, c: TableSource, index: TableIndex, her
   const out: ReferenceIssue[] = [];
   if (index.table(c.table) === undefined) return [{ path: here('table'), message: `"${c.table}" is not a table of this manifest` }];
   const via = index.column(c.table, c.via);
-  if (via?.type !== 'fk' || via.references !== table) out.push({ path: here('via'), message: `"${c.table}.${c.via}" does not point at "${table}"` });
+  const of = c.of === undefined ? undefined : index.column(table, c.of);
+  if (c.of !== undefined && (of?.type !== 'fk' || of.references === undefined)) out.push({ path: here('of'), message: `"${c.of}" is not a foreign key of "${table}"` });
+  else {
+    const parent = of?.references ?? table;
+    if (via?.type !== 'fk' || via.references !== parent) out.push({ path: here('via'), message: `"${c.table}.${c.via}" does not point at "${parent}"` });
+  }
   const plain = Object.values(c.columns).filter((column): column is string => typeof column === 'string');
   for (const ref of [...plain, ...[c.orderBy, c.where?.column, c.unless].filter((r) => r !== undefined)]) {
     if (!index.has(c.table, ref)) out.push({ path: here(), message: `"${c.table}" has no column "${ref}"` });

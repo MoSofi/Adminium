@@ -189,7 +189,8 @@ export const shapeBooksSchema = z
         total: refSchema,
         /** The one rate of the invoice, in percent; or its lines, each with its own. */
         rate: refSchema.optional(),
-        lines: z.object({ part: refSchema, net: refSchema, tax: refSchema, rate: refSchema, exempt: refSchema.optional() }).strict().optional(),
+        /** `taxBy`: a text of the invoice. Where it says `rate`, the tax is worked out once for each rate, from all its lines together. */
+        lines: z.object({ part: refSchema, net: refSchema, tax: refSchema, rate: refSchema, exempt: refSchema.optional(), taxBy: refSchema.optional() }).strict().optional(),
         /** Why there is no tax: reverse charge, exempt, or a rate of 0 % by law (`solar-zero-rate`), which is booked as a sale at 0 %. */
         note: refSchema.optional(),
       })
@@ -206,7 +207,12 @@ export const shapeBooksSchema = z
       })
       .strict()
       .optional(),
-    credits: z.object({ part: refSchema, number: refSchema, day: refSchema, amount: refSchema }).strict().optional(),
+    /**
+     * Credit notes on the invoice. `rate`: the one rate, in percent, a note
+     * takes its amount back of; of a note that leaves it empty, and of all of
+     * them without the word, the amount is divided as the invoice is.
+     */
+    credits: z.object({ part: refSchema, number: refSchema, day: refSchema, amount: refSchema, rate: refSchema.optional() }).strict().optional(),
   })
   .strict();
 export type ShapeBooks = z.infer<typeof shapeBooksSchema>;
@@ -507,12 +513,13 @@ export function shapeBooksIssues(books: ShapeBooks, parts: Readonly<Record<strin
   for (const value of document.void?.in ?? []) if (document.void!.column === document.when.column && document.when.in.includes(value)) issue(['document', 'void', 'in'], `"${value}" is sent and void at once`);
   if ((document.rate === undefined) === (document.lines === undefined)) issue(['document'], 'an invoice says its one "rate", or its "lines" with a rate each');
   if (document.lines !== undefined) {
-    const { part, net, tax, rate, exempt } = document.lines;
+    const { part, net, tax, rate, exempt, taxBy } = document.lines;
     known(part, ['document', 'lines', 'part']);
     check(part, net, ['document', 'lines', 'net'], money, 'a sum of money');
     check(part, tax, ['document', 'lines', 'tax'], money, 'a sum of money');
     check(part, rate, ['document', 'lines', 'rate'], (c) => MONEY.has(c.type) || c.type === 'int', 'a number of percent');
     if (exempt !== undefined) check(part, exempt, ['document', 'lines', 'exempt'], words, 'a text or a choice');
+    if (taxBy !== undefined) check(main, taxBy, ['document', 'lines', 'taxBy'], words, 'a text or a choice');
   }
   if (books.payments !== undefined) {
     const { part, ...paid } = books.payments;
@@ -525,11 +532,12 @@ export function shapeBooksIssues(books: ShapeBooks, parts: Readonly<Record<strin
     if (paid.unless !== undefined) check(part, paid.unless, ['payments', 'unless'], (c) => c.type === 'bool', 'a yes or no');
   }
   if (books.credits !== undefined) {
-    const { part, number, day: on, amount } = books.credits;
+    const { part, number, day: on, amount, rate } = books.credits;
     known(part, ['credits', 'part']);
     check(part, number, ['credits', 'number'], (c) => c.type === 'text', 'a text');
     check(part, on, ['credits', 'day'], day, 'a day');
     check(part, amount, ['credits', 'amount'], money, 'a sum of money');
+    if (rate !== undefined) check(part, rate, ['credits', 'rate'], (c) => MONEY.has(c.type) || c.type === 'int', 'a number of percent');
   }
   return out;
 }

@@ -296,6 +296,8 @@ export const BOOKS_EARLY_FLOOR = '0.4.24';
 export const BOOKS_RATES_FLOOR = '0.4.25';
 /** The first Adminium that adds a tax up by rate, each rate rounded once (`rollup.percentBy`). The release round sets the real version here, in this one edit. */
 export const PERCENT_BY_FLOOR = '0.4.33';
+/** The first Adminium that knows a credit note that takes back one tax rate (a shape's `books.credits.rate`), an invoice whose tax is worked out by rate (`books.document.lines.taxBy`), and a document that lists the rows of the one its row hangs on (`collection.of`). The release round sets the real version here, in this one edit. */
+export const CREDIT_NOTES_FLOOR = '0.4.33';
 /** The first Adminium that reads only the columns a ledger's read asks for (`columns`), more than 1,000 rows a read, and that keeps a column for the ledger's own code (`ledgerOnly`). The release round sets the real version here, in this one edit. */
 export const LEDGER_COLUMNS_FLOOR = '0.4.33';
 /** The first Adminium that books an order at the tax rate its own row says, without asking for one (`books.takings[].ownRate`). The release round sets the real version here, in this one edit. */
@@ -1247,6 +1249,10 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'books.takings.parts.back',
   // A tax added up by rate (PERCENT_BY_FLOOR).
   'rollup.percentBy',
+  // A credit note of one tax rate, and the lines of its invoice on a credit note (CREDIT_NOTES_FLOOR).
+  'addOn.shapes.books.credits.rate',
+  'addOn.shapes.books.lines.taxBy',
+  'documents.of',
   // An order that says its own tax rate (BOOKS_OWN_RATE_FLOOR).
   'books.takings.ownRate',
   // A range of numbers a column refuses, in the app's own words (REFUSED_RANGE_FLOOR).
@@ -1876,6 +1882,9 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'books.takings.parts.again': BOOKS_RATES_FLOOR,
   'books.takings.parts.back': BOOKS_RATES_FLOOR,
   'rollup.percentBy': PERCENT_BY_FLOOR,
+  'addOn.shapes.books.credits.rate': CREDIT_NOTES_FLOOR,
+  'addOn.shapes.books.lines.taxBy': CREDIT_NOTES_FLOOR,
+  'documents.of': CREDIT_NOTES_FLOOR,
   'books.takings.ownRate': BOOKS_OWN_RATE_FLOOR,
   'column.validation.not': REFUSED_RANGE_FLOOR,
   'ledger.manyReads': LEDGER_READS_FLOOR,
@@ -2665,6 +2674,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     for (const [slot, source] of Object.entries(isDoc(entry) && isDoc(entry['mapping']) ? entry['mapping'] : {})) {
       const sources = isDoc(source) ? [...(isDoc(source['collection']) ? [source['collection']] : []), ...list(source['collections'])] : [];
       if (sources.some((one) => isDoc(one) && one['addOn'] !== undefined)) out.push({ word: 'rows.pair', path: `documents.${String(d)}.mapping.${slot}` });
+      if (sources.some((one) => isDoc(one) && one['of'] !== undefined)) out.push({ word: 'documents.of', path: `documents.${String(d)}.mapping.${slot}` });
     }
   });
 
@@ -2746,7 +2756,17 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   }
   if (isDoc(document['addOn'])) {
     list(document['addOn']['shapes']).forEach((shape, s) => {
-      if (isDoc(shape) && shape['books'] !== undefined) out.push({ word: 'addOn.shapes.books', path: `addOn.shapes.${String(s)}.books` });
+      if (!isDoc(shape)) return;
+      if (shape['books'] !== undefined) out.push({ word: 'addOn.shapes.books', path: `addOn.shapes.${String(s)}.books` });
+      if (isDoc(shape['books']) && isDoc(shape['books']['credits']) && shape['books']['credits']['rate'] !== undefined) out.push({ word: 'addOn.shapes.books.credits.rate', path: `addOn.shapes.${String(s)}.books.credits.rate` });
+      const invoice = isDoc(shape['books']) ? shape['books']['document'] : undefined;
+      if (isDoc(invoice) && isDoc(invoice['lines']) && invoice['lines']['taxBy'] !== undefined) out.push({ word: 'addOn.shapes.books.lines.taxBy', path: `addOn.shapes.${String(s)}.books.document.lines.taxBy` });
+      list(shape['documentProfiles']).forEach((profile, p) => {
+        for (const [slot, source] of Object.entries(isDoc(profile) && isDoc(profile['mapping']) ? profile['mapping'] : {})) {
+          const sources = isDoc(source) ? [...(isDoc(source['collection']) ? [source['collection']] : []), ...list(source['collections'])] : [];
+          if (sources.some((one) => isDoc(one) && one['of'] !== undefined)) out.push({ word: 'documents.of', path: `addOn.shapes.${String(s)}.documentProfiles.${String(p)}.mapping.${slot}` });
+        }
+      });
     });
   }
   if (document['statusPages'] !== undefined) out.push({ word: 'statusPages', path: 'statusPages' });
