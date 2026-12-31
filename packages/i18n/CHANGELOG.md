@@ -1,5 +1,11 @@
 # @adminium/i18n
 
+## 0.4.30
+
+### Patch Changes
+
+- Accounting: a payment, a refund or a credit note that is entered after the books began, with a day from before their start, is named in the check. It was silently left out until now. It is still never booked by itself: put in the day the money really came and it goes to the books, or see that the books have it and mark it as seen. An old payment that is deleted or changed later is named once too, and so is an invoice payment or a credit note that went to the books and is given a day from before their start afterwards. Something you put right in the books by hand and marked as seen, and that is changed back here, is named once more, so that you compare the two; after the update this can also name a few that you marked earlier. Books that began before this version take down what stands there now, so old-dated money from between their start and the update is not seen.
+
 ## 0.4.29
 
 ### Patch Changes

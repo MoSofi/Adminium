@@ -1,5 +1,20 @@
 # @adminium/desktop
 
+## 0.4.30
+
+### Patch Changes
+
+- Updated dependencies [d59c409]
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @adminium/server@0.4.30
+  - @adminium/adapter-mysql@0.4.30
+  - @adminium/adapter-postgres@0.4.30
+  - @adminium/adapter-sqlite@0.4.30
+
 ## 0.4.29
 
 ### Patch Changes

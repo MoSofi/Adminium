@@ -1,5 +1,9 @@
 # @adminium/docs
 
+## 0.4.30
+
+No changes in this release.
+
 ## 0.4.29
 
 ### Patch Changes

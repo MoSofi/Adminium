@@ -1,5 +1,32 @@
 # @adminium/server
 
+## 0.4.30
+
+### Patch Changes
+
+- d59c409: Automations: a rule on a schedule asks its conditions of each row once more as the row's run begins. Until now a run that began late acted on what the schedule had seen: it could undo a choice somebody made in between. A row that no longer matches is skipped, the workflow log says so, and a rule that runs once per record still runs for it when it matches again. A rule meant to act on every row as it was at the scheduled moment now skips those changed before their run began.
+- Documents: when the add-on that makes an invoice's original answers with an error at the moment the invoice is issued, the invoice is issued all the same, and the original is made later. Until now the save was refused.
+- App mails: a message in an app's outbox no longer reads "sent" when its email never went, because every try failed, somebody cancelled it, the address is blocked, or the server stopped between marking it and queueing it. Its row says that it failed, and why. Rows that were wrong before the update stay as they are, and an outbox without a "sent at" column is not looked at after a stop.
+- Accounting: a payment, a refund or a credit note that is entered after the books began, with a day from before their start, is named in the check. It was silently left out until now. It is still never booked by itself: put in the day the money really came and it goes to the books, or see that the books have it and mark it as seen. An old payment that is deleted or changed later is named once too, and so is an invoice payment or a credit note that went to the books and is given a day from before their start afterwards. Something you put right in the books by hand and marked as seen, and that is changed back here, is named once more, so that you compare the two; after the update this can also name a few that you marked earlier. Books that began before this version take down what stands there now, so old-dated money from between their start and the update is not seen.
+- While two or more amounts stood on card readers at the same time, sending to the books, calendars and reading incoming mail waited until one of them was paid or cancelled. The look at a card reader now has places of its own, so nothing else waits for it.
+- Email: a message to an address that cannot be read, such as one with two "@", fails and says so. Until now the unreadable one was left out without a word: a message to two people went to one of them and counted as sent. Now it goes to nobody until the address is put right.
+- Updated dependencies [d59c409]
+- Updated dependencies
+- Updated dependencies
+  - @adminium/meta@0.4.30
+  - @adminium/i18n@0.4.30
+  - @adminium/engine@0.4.30
+  - @adminium/llm@0.4.30
+  - @adminium/adapter-mysql@0.4.30
+  - @adminium/adapter-postgres@0.4.30
+  - @adminium/adapter-sqlite@0.4.30
+  - @adminium/schema-import@0.4.30
+  - @adminium/add-on-contracts@0.4.30
+  - @adminium/legal-kit@0.4.30
+  - @adminium/manifest@0.4.30
+  - @adminium/site@0.4.30
+  - @adminium/skin-kit@0.4.30
+
 ## 0.4.29
 
 ### Patch Changes

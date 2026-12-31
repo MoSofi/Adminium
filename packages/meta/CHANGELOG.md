@@ -1,5 +1,12 @@
 # @adminium/meta
 
+## 0.4.30
+
+### Patch Changes
+
+- d59c409: Automations: a rule on a schedule asks its conditions of each row once more as the row's run begins. Until now a run that began late acted on what the schedule had seen: it could undo a choice somebody made in between. A row that no longer matches is skipped, the workflow log says so, and a rule that runs once per record still runs for it when it matches again. A rule meant to act on every row as it was at the scheduled moment now skips those changed before their run began.
+- While two or more amounts stood on card readers at the same time, sending to the books, calendars and reading incoming mail waited until one of them was paid or cancelled. The look at a card reader now has places of its own, so nothing else waits for it.
+
 ## 0.4.29
 
 ### Patch Changes

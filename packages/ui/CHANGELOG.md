@@ -1,5 +1,11 @@
 # @adminium/ui
 
+## 0.4.30
+
+### Patch Changes
+
+- @adminium/tokens@0.4.30
+
 ## 0.4.29
 
 ### Patch Changes
