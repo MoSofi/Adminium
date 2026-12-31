@@ -230,8 +230,9 @@ describe('a refusal of a column the form does not show', () => {
     expect(screen.getByText('This field is required.')).toBeTruthy();
   });
 
-  it('names the column where the form knows it', () => {
-    form({ errors: refused, columns: [...COLUMNS, spec({ name: 'moved', label: 'Moved', readOnly: true })], facts: { ...FACTS, moved: fact({ writable: false, filledBy: 'adminium' }) } });
+  it('names the column where the page knows it and its form leaves it out', () => {
+    const document = parseCrudForm({ form: { v: 2, sections: [{ id: 's1', fields: [{ column: 'full_name' }] }] } })!;
+    form({ document, errors: refused, columns: [...COLUMNS, spec({ name: 'moved', label: 'Moved', readOnly: true })], facts: { ...FACTS, moved: fact({ writable: false, filledBy: 'adminium' }) } });
     expect(screen.getByRole('alert').textContent).toBe('Moved: Send it from Fees first.');
   });
 
