@@ -284,6 +284,21 @@ describe.each(LEGS)('an app that keeps its invoices in tables of its own, on %s'
       expect((await sellerOf(nobody)).business['name']).toBe('');
       expect((await sellerOf(workspace)).business['name']).toBe('Northside');
     });
+
+    it.skipIf(!reachable)('nobody where the app’s settings cannot be read, and the invoice is issued all the same', async () => {
+      const table = h.real('settings');
+      await h.sql(`alter table ${table} rename column studio_address to studio_gone`);
+      try {
+        const id = await sent();
+        expect(await row(id)).toMatchObject({ status: 'sent' });
+        expect(await digits(id)).toBeGreaterThan(0);
+        expect(await owed(id)).toHaveLength(1);
+        await work();
+        expect((await sellerOf(id)).business['name']).toBe('');
+      } finally {
+        await h.sql(`alter table ${table} rename column studio_gone to studio_address`);
+      }
+    });
   });
 
   describe('asked about before it is saved', () => {

@@ -30,9 +30,9 @@ import { closedToOthers } from '../connections/closed-to-others.js';
 import { addOnTablesFor } from '../apps/add-on-tables.js';
 import { storedTableRef, tableRefIndex } from '../apps/table-ref.js';
 import type { Dialect } from '@adminium/engine';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 
-import { addOnSettingsRepo, BARE_SLUG, settingsRepo, type DocumentProfile, type MetaDb, type PayableProfile, type RecordRef } from '@adminium/meta';
+import { addOnSettingsRepo, BARE_SLUG, settingsRepo, type DocumentProfile, type InstalledManifest, type MetaDb, type PayableProfile, type RecordRef } from '@adminium/meta';
 
 import type { AddOnRuntimeState } from '../add-ons/runtime.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
@@ -522,12 +522,29 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
     if (where.connectionId !== null) return (await installOnConnection(installs, addOnKey, where.connectionId))?.row.id ?? null;
     return (await installOfRecord(installs, addOnKey, null))?.row.id ?? null;
   };
+  /** What an app says of its business. Within a save, settings that cannot be read name nobody and leave the save whole: Postgres ends a transaction at its first failed statement. */
+  const saidOf = async (app: InstalledManifest, connectionId: string, within: DocumentInstall['db']) => {
+    const handle = await deps.manager.data(connectionId);
+    const db = within ?? handle.db;
+    const read = async () => (await identityOf({ meta: deps.meta, dataFor: async () => db }, legalInstallOf(app)))?.identity;
+    if (within === undefined || handle.dialect !== 'postgres') return await read();
+    await sql`savepoint adm_seller`.execute(db);
+    try {
+      const said = await read();
+      await sql`release savepoint adm_seller`.execute(db);
+      return said;
+    } catch {
+      await sql`rollback to savepoint adm_seller`.execute(db);
+      return undefined;
+    }
+  };
   /** Who sells, for an app's document whose add-on was told no name; null for a document that is no app's. Read through the save it is asked within. */
   const appSeller = async (where: DocumentInstall | undefined): Promise<{ name: string; address: string[] } | null> => {
     if (where?.ownerApp == null || where.connectionId === null) return null;
     const app = await installOnConnection(installsOf(deps.meta), where.ownerApp, where.connectionId);
-    if (app === null) return null;
-    const said = (await identityOf({ meta: deps.meta, dataFor: async (connectionId) => where.db ?? (await deps.manager.data(connectionId)).db }, legalInstallOf(app)))?.identity;
+    // A profile an add-on owns has the add-on here: its papers are no app's.
+    if (app === null || app.row.kind === 'add-on') return null;
+    const said = await saidOf(app, where.connectionId, where.db);
     if (named(said)) return { name: said.name.trim(), address: (said.address ?? '').split('\n').map((line) => line.trim()).filter((line) => line !== '') };
     // The workspace's name is the server's own business: a second shop on it is another one.
     const workspace = app.row.instanceSlug === BARE_SLUG ? await settingsRepo(deps.meta).get('branding.appName').catch(() => null) : null;
