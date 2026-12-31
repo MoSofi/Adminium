@@ -77,6 +77,9 @@ in `originals()`. The row is issued as soon as it has its number:
   note waits too, and says so.
 - The add-on is told of the invoice's original in `original.others`, so the credit note can name its number.
 - `of` (above) lists the invoice's lines, and the other credit notes on it.
+- Map the customer's name on the credit note too. Where the invoice has no original and the credit note maps nobody,
+  Adminium prints whom the invoice names now. A customer who asks for it is not given that: such a credit note is not drawn
+  for them, and the refusal says which detail to map.
 
 ```json
 { "kind": "credit-note", "addOn": "invoices", "table": "credit_notes", "name": "Credit note",

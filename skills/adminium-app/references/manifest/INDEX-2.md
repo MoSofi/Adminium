@@ -4,7 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
-| `references/manifest/documents--the-one-original-of-an-issued-row-2.md` | Documents — The one original of an issued row (part 2) | 7556 |
+| `references/manifest/documents--the-one-original-of-an-issued-row-2.md` | Documents — The one original of an issued row (part 2) | 7851 |
 | `references/manifest/documents--a-picture-in-a-document.md` | Documents — A picture in a document | 2690 |
 | `references/manifest/documents--a-kind-the-add-on-does-not-draw-yet.md` | Documents — A kind the add-on does not draw yet | 1187 |
 | `references/manifest/documents--a-list-of-an-add-on-s-rows.md` | Documents — A list of an add-on's rows | 1524 |

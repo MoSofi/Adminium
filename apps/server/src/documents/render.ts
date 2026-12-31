@@ -959,6 +959,45 @@ async function creditHolders(deps: RenderDeps, profile: DocumentProfile, on: Cre
 /** The slots that never say whom a document is for: an amount, a list, a picture. */
 const NOT_OF_A_PERSON: ReadonlySet<string> = new Set(['money', 'number', 'currency', 'collection', 'picture']);
 
+/** The slots a mapping fills with what says whom its document is for. */
+async function personsSlots(deps: RenderDeps, says: DocumentProfile, slots: readonly SubjectSlot[], together: Together | undefined): Promise<SubjectSlot[]> {
+  const own = (await deps.holders?.recipientColumns(says)) ?? new Set<string>();
+  const wholes = new Set((together?.slots ?? []).flat());
+  return slots.filter((slot) => {
+    const mapped = (says.mapping as ProfileMapping)[slot.id];
+    if (mapped === undefined || NOT_OF_A_PERSON.has(slot.type)) return false;
+    return wholes.has(slot.id) || 'ref' in mapped || ('column' in mapped && own.has(mapped.column));
+  });
+}
+
+/**
+ * Whom a credit note is for where its own mapping does not say it and its
+ * document has no original: what that document's mapping reads of its row now.
+ * `asked`: the slots it should have filled. `said`: what it found; a customer
+ * is told nothing here, for what they may read was asked of the credit note's
+ * own mapping alone.
+ */
+async function customerOf(deps: RenderDeps, base: DrawBase, request: RenderRequest, slots: readonly SubjectSlot[], as: { locale: string; business: Parameters<typeof buildSubject>[0]['business'] }): Promise<{ asked: string[]; said: Record<string, unknown> }> {
+  const { credited, profile, at } = base;
+  if (credited == null || credited.original !== null || credited.profile === null) return { asked: [], said: {} };
+  const on = credited.profile;
+  const asked = (await personsSlots(deps, on, slots, credited.together)).filter((slot) => (profile.mapping as ProfileMapping)[slot.id] === undefined);
+  if (asked.length === 0 || request.readFilters !== undefined) return { asked: asked.map((slot) => slot.id), said: {} };
+  const mapping = Object.fromEntries(asked.map((slot) => [slot.id, (on.mapping as ProfileMapping)[slot.id]!]));
+  const source = await deps.readSource({
+    profile: { ...on, mapping, options: {} },
+    pk: credited.entity.pk,
+    tables: mappedTables(mapping, on.table),
+    locale: as.locale,
+    at,
+    withhold: request.withhold,
+    ...(request.actorKind === 'user' && typeof request.requestedBy === 'string' && request.byMaker !== true ? { reader: request.requestedBy } : {}),
+  });
+  if (source === null) return { asked: asked.map((slot) => slot.id), said: {} };
+  const { subject } = buildSubject({ slots: asked, mapping, row: source.row, collections: source.collections, lookups: source.lookups, now: { iso: new Date(at).toISOString(), timezone: source.timezone }, locale: as.locale, currency: source.currency, business: as.business, entity: source.entity, number: null });
+  return { asked: asked.map((slot) => slot.id), said: Object.fromEntries(asked.flatMap(({ id }) => (subject.fields[id] === undefined ? [] : [[id, subject.fields[id]]]))) };
+}
+
 /**
  * The same document for whom another one was issued: what it says of them is
  * what that one said, a detail it did not have included. A copy and a
@@ -970,13 +1009,7 @@ const NOT_OF_A_PERSON: ReadonlySet<string> = new Set(['money', 'number', 'curren
 async function namedAs(deps: RenderDeps, profile: DocumentProfile, slots: readonly SubjectSlot[], together: Together | undefined, built: BuiltSubject, original: DocumentRow, on: Credited | null = null): Promise<BuiltSubject | null> {
   const says = on === null ? profile : on.profile;
   if (says === null) return null;
-  const own = (await deps.holders?.recipientColumns(says)) ?? new Set<string>();
-  const wholes = new Set(((on === null ? together : on.together)?.slots ?? []).flat());
-  const theirs = slots.filter((slot) => {
-    const mapped = (says.mapping as ProfileMapping)[slot.id];
-    if (mapped === undefined || NOT_OF_A_PERSON.has(slot.type)) return false;
-    return wholes.has(slot.id) || 'ref' in mapped || ('column' in mapped && own.has(mapped.column));
-  });
+  const theirs = await personsSlots(deps, says, slots, on === null ? together : on.together);
   const said = (original.subject?.['fields'] ?? {}) as Readonly<Record<string, unknown>>;
   if (theirs.length === 0) return built;
   if (!theirs.some((slot) => said[slot.id] !== undefined)) return null;
@@ -1343,6 +1376,8 @@ async function drawRow(
     return values === undefined ? kept : { ...kept, requestValues: Object.keys(values).sort() };
   };
 
+  const customer = await customerOf(deps, base, request, outline.slots, { locale, business });
+
   // Drawn for one reader, from tables a `withhold` covers: reused for that reader alone.
   const readerMark = withheldReaderMark(request.withhold, tables);
   const reuseKey = reuseKeyOf(profile, {
@@ -1351,6 +1386,7 @@ async function drawRow(
     ...(values === undefined ? {} : { values }),
     ...(readerMark === null ? {} : { withheldFor: readerMark }),
     ...(mode.as === 'copy' ? { copyOf: mode.of.id } : {}),
+    ...(customer.asked.length === 0 ? {} : { customer: customer.said }),
     pk: source.entity.pk,
     row: source.row,
     collections: source.collections,
@@ -1421,7 +1457,11 @@ async function drawRow(
     isUnnamed = named === null;
     return named ?? asRead;
   };
-  const readSubject = (printed: string | null) =>
+  const readSubject = (printed: string | null): BuiltSubject => {
+    const asMapped = mappedSubject(printed);
+    return { ...asMapped, subject: { ...asMapped.subject, fields: { ...asMapped.subject.fields, ...customer.said } }, missing: asMapped.missing.filter((id) => customer.said[id] === undefined) };
+  };
+  const mappedSubject = (printed: string | null) =>
     buildSubject({
       payLink,
       payLinkExpiresAt,
@@ -1451,6 +1491,12 @@ async function drawRow(
       number: printed,
     });
   let built = await subjectFor(number);
+  if (mode.as !== 'check' && customer.asked.length > 0) {
+    // A credit note that names nobody is no paper for the books. An original's row that went to somebody else since would name them.
+    const theirs = (await personsSlots(deps, credited!.profile!, outline.slots, credited!.together)).map((slot) => slot.id);
+    if (mode.as === 'original' && mode.holders !== null && Object.keys(customer.said).length > 0 && (await deps.holders?.wentOn(profile, { entity: source.entity }, mode.holders)) === true) isUnnamed = true;
+    else if (!theirs.some((id) => built.subject.fields[id] !== undefined)) return { status: 'failed', document: null, error: `INVALID_SUBJECT: this ${profile.kind} does not say whom it is for: ${customer.asked.join(', ')} ${customer.asked.length === 1 ? 'is' : 'are'} not in its mapping. Map ${customer.asked.length === 1 ? 'it' : 'them'} in the app's document "${profile.kind}", as its document "${credited!.profile!.kind}" does.` };
+  }
 
   if (request.ephemeral === true) {
     // Drawn for this one ask: the row's own number if it has one, never one taken from the register.

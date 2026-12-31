@@ -207,6 +207,40 @@ describe.each(LEGS)('the original of a credit note, on %s', (dialect, reachable)
     expect(fieldsOf(made)['clientName']).toBe('Ann Ltd');
   });
 
+  it.skipIf(!reachable)('names the customer of the invoice where its own mapping names nobody and the invoice has no original, or says what to map', async () => {
+    const profiles = documentProfilesRepo(h.meta);
+    const { clientName, ...unnamed } = note!.mapping as Values;
+    await profiles.patch(note!.id, { mapping: unnamed });
+    addOn.state.on = false;
+    // As the add-on's own outline has it: a credit note without a name is drawn all the same.
+    addOn.state.asks = (slots) => (slots as Values[]).map((slot) => (slot['id'] === 'clientName' ? { ...slot, required: false } : slot));
+    try {
+      const id = await bill();
+      const first = await credit(id, '20');
+      const drawn = await ask(note!, first);
+      expect(drawn).toMatchObject({ status: 'rendered', document: { original: null } });
+      expect(fieldsOf((drawn as { document: DocumentRow }).document)['clientName']).toBe('Ann Ltd');
+      // The same file as long as the invoice says the same of them.
+      expect(await ask(note!, first)).toMatchObject({ reused: true });
+      await save('invoices', id, { billed_to: 'Ann & Daughters' });
+      const again = await ask(note!, first);
+      expect(again).not.toMatchObject({ reused: true });
+      expect(fieldsOf((again as { document: DocumentRow }).document)['clientName']).toBe('Ann & Daughters');
+      // A customer's own access was asked of the credit note alone, so nothing else is read for them.
+      expect(await ask(note!, first, { readFilters: new Map() })).toMatchObject({ status: 'failed', document: null, error: expect.stringMatching(/^INVALID_SUBJECT: this credit-note does not say whom it is for: clientName/) });
+      // The original of one, where only the invoice has none: not of whoever has the invoice since.
+      addOn.state.on = true;
+      const late = await credit(id, '5');
+      await save('invoices', id, { client_id: BEN, billed_to: 'Ben Co' });
+      await work();
+      const made = await originals(note!, late);
+      expect(JSON.stringify(made.map((one) => one.subject))).not.toContain('Ben Co');
+    } finally {
+      addOn.state.asks = null;
+      await profiles.patch(note!.id, { mapping: { ...unnamed, clientName } });
+    }
+  });
+
   it.skipIf(!reachable)('stands beside the cancellation of the rest, and never shares a number with it', async () => {
     const id = await bill();
     const part = await original(note!, await credit(id, '20'));
