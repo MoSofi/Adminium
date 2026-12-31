@@ -67,6 +67,26 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.32',
+    date: '2026-12-31',
+    title: 'Updates that say what they close, books that say the sums',
+    summary:
+      'Before you update an app, the dialog says what stops for visitors if you leave out its public access. The check in Accounting shows what an entry went with and what it is now.',
+    notice: {
+      title: 'What works differently after this update',
+      items: [
+        'Somebody who may not manage API keys can no longer update an app when something visitors use would close with it. The dialog says who can.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'For servers somebody operates for others: the operator can switch on short, anonymous error reports. They are off until then, and every report that was sent can be read word for word under Settings → Error reports.' },
+      { tag: 'Improved', text: 'Apps: the update dialog says what closes for visitors without the new public access, a booking form for example. When a new version replaces everything visitors use, the box is ticked from the start.' },
+      { tag: 'Improved', text: 'Accounting: an invoice or payment that was changed after it went to the books says what it went with and what it is now. Money with a day from before the start of the books shows its amount.' },
+      { tag: 'Fixed', text: 'Apps without a signal: a save is shown as waiting only once the phone really holds it. Before, closing the page in that moment lost the save.' },
+      { tag: 'Fixed', text: 'Help desk on MySQL: a ticket marked “Not spam” always gets its answer clocks back.' },
+    ],
+  },
+  {
     version: '0.4.31',
     date: '2026-12-31',
     title: 'A site with a shape of its own',
