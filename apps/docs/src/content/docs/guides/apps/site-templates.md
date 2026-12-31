@@ -107,7 +107,8 @@ description and its sections), its theme, and its words.
   side of the window as a rail, or at the `bottom` as a bar. With `width: narrow` it lies over the
   page: a bar becomes a card in the lower corner, and a rail a thing of its own, with the words of
   the page starting beside it and the pictures running on behind it. `tablet` and `phone` can give
-  it another place. Its menu has a `look`: a `line` of words, a `list` under one another, `keys` to
+  it another place; a phone without one of its own never has the rail, its header stands at the
+  top. Its menu has a `look`: a `line` of words, a `list` under one another, `keys` to
   press, or soft `pads` in the colour of its words.
 - **A form has a look.** `boxes` is the plain one. `lines` are lines to write on, a `sentence` runs
   its labels on with the answers as the gaps, and `tiles` lays each choice out side by side.

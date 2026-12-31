@@ -12,7 +12,7 @@ file. Every file is 8 KB or less.
 | `references/guides/site-templates--overview.md` | Site templates | 943 |
 | `references/guides/site-templates--the-loop.md` | The loop | 1880 |
 | `references/guides/site-templates--the-folder.md` | The folder | 967 |
-| `references/guides/site-templates--the-site-document.md` | The site document | 6547 |
+| `references/guides/site-templates--the-site-document.md` | The site document | 6630 |
 | `references/guides/site-templates--what-a-template-may-hold.md` | What a template may hold | 2744 |
 | `references/guides/site-templates--the-catalog.md` | The catalog | 1715 |
 | `references/guides/site-templates--a-remix.md` | A remix | 528 |

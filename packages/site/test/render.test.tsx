@@ -63,6 +63,30 @@ describe('SiteView for a visitor', () => {
     expect(html).toContain('class="site-form site-form-lines"');
   });
 
+  it('stands a header from a side at the top on a phone that has no place of its own', () => {
+    const doc = site();
+    const bare = { ...doc.header! };
+    delete bare.style;
+    delete bare.tablet;
+    delete bare.phone;
+    for (const [set, classes] of [
+      [{ style: { place: 'start' } }, 's-place-start sp-place-top'],
+      [{ style: { place: 'end', width: 'narrow' }, phone: { width: 'full' } }, 's-width-narrow s-place-end sp-width-full sp-place-top'],
+      [{ tablet: { place: 'end' } }, 'st-place-end sp-place-top'],
+      [{ style: { place: 'end' }, tablet: { place: 'top' } }, 's-place-end st-place-top'],
+      // A place of its own is kept, also a side; and what is not at a side is taken over as it is.
+      [{ style: { place: 'start' }, phone: { place: 'start' } }, 's-place-start sp-place-start'],
+      [{ style: { place: 'start' }, tablet: { place: 'bottom' } }, 's-place-start st-place-bottom'],
+      [{ style: { place: 'bottom' } }, 's-place-bottom'],
+    ] as const) {
+      const header = { ...bare, ...set };
+      expect(draw({ document: { ...doc, header } })).toContain(`<header class="site-section ${classes}">`);
+    }
+    // A narrow rail or card is no stronger than a place by itself: another place on a smaller frame ends it.
+    const css = utilityCss();
+    for (const place of ['start', 'end', 'bottom']) expect(css).toContain(`.site-root > header.site-section.s-place-${place}:where(.s-width-narrow) > .site-section-inner{`);
+  });
+
   it('lays a rail over the page when it is narrow, with a menu of pads', () => {
     const doc = site();
     doc.header!.style = { place: 'start', width: 'narrow' };

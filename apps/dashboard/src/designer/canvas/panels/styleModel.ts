@@ -28,10 +28,10 @@ import {
 
 export const FRAME_KEY: Readonly<Record<SiteFrame, 'style' | 'tablet' | 'phone'>> = { desktop: 'style', tablet: 'tablet', phone: 'phone' };
 
-/** What the frame below shows for a key: nothing for Desktop, Desktop's for Tablet, Tablet's (over Desktop's) for Phone. */
+/** What a frame shows for a key it doesn't set: nothing for Desktop, Desktop's for Tablet, Tablet's (over Desktop's) for Phone, whose header is never at a side by itself. */
 export function inheritedValue<K extends SiteStyleKey>(node: SiteNode, frame: SiteFrame, key: K): SiteStyle[K] | undefined {
   if (frame === 'desktop') return undefined;
-  return styleOn(node, frame === 'tablet' ? 'desktop' : 'tablet')[key];
+  return styleOn({ style: node.style ?? {}, tablet: (frame === 'phone' ? node.tablet : undefined) ?? {} }, frame)[key];
 }
 
 /** What a key is on a frame. */

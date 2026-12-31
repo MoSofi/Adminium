@@ -80,9 +80,14 @@ export function styleProblems(value: unknown, at: string, lenient: boolean, chec
   }
 }
 
-/** A node's values on one frame: Desktop's, then the frame's overrides (Phone over Tablet over Desktop). */
+/**
+ * A node's values on one frame: Desktop's, then the frame's overrides (Phone over Tablet over Desktop).
+ * A header at a side leaves a phone no room for the words, so a phone takes a side only as a place of its own: else it stands at the top.
+ */
 export function styleOn(node: { style?: SiteStyle; tablet?: SiteStyle; phone?: SiteStyle }, frame: SiteFrame): SiteStyle {
   if (frame === 'desktop') return { ...node.style };
   if (frame === 'tablet') return { ...node.style, ...node.tablet };
-  return { ...node.style, ...node.tablet, ...node.phone };
+  const wider = { ...node.style, ...node.tablet };
+  if (wider.place === 'start' || wider.place === 'end') wider.place = 'top';
+  return { ...wider, ...node.phone };
 }

@@ -62,7 +62,9 @@ export function motionClasses(motion: SiteMotion | undefined): string[] {
 
 /** Every class a node's style and motion draw, Desktop first. */
 export function styleClasses(node: { style?: SiteStyle; tablet?: SiteStyle; phone?: SiteStyle; motion?: SiteMotion }): string[] {
-  const out = [...classesOf(node.style, PREFIX.style), ...classesOf(node.tablet, PREFIX.tablet), ...classesOf(node.phone, PREFIX.phone)];
+  const place = styleOn(node, 'phone').place;
+  const phone = place === undefined || place === styleOn(node, 'tablet').place ? node.phone : { ...node.phone, place };
+  const out = [...classesOf(node.style, PREFIX.style), ...classesOf(node.tablet, PREFIX.tablet), ...classesOf(phone, PREFIX.phone)];
   if (styleOn(node, 'desktop').visible === false) out.push('s-hide-d');
   if (styleOn(node, 'tablet').visible === false) out.push('s-hide-t');
   if (styleOn(node, 'phone').visible === false) out.push('s-hide-p');
@@ -201,6 +203,8 @@ function films(): string {
  */
 function places(prefix: string): string {
   const at = (place: string) => `.site-root > header.site-section.${prefix}-place-${place}`;
+  // The inner box's shape is no stronger with a width than without, so on a smaller frame another place ends it.
+  const narrow = `:where(.${prefix}-width-narrow)`;
   const off = 'position:sticky;top:0;block-size:0;min-height:0;padding:0;z-index:30;border:0';
   const inner = 'position:absolute;margin:0;max-inline-size:none;overflow:auto;background-color:inherit;color:inherit';
   const rail = (place: 'start' | 'end') =>
@@ -211,13 +215,14 @@ function places(prefix: string): string {
       `${at(place)} .site-nav-pads ul{flex-flow:column nowrap}`,
       `${at(place)} ~ footer{padding-block-end:calc(1rem * var(--site-density))}`,
       `${at(place)}.${prefix}-width-narrow{max-width:none;margin-inline:0}`,
-      `${at(place)}.${prefix}-width-narrow > .site-section-inner{inline-size:var(--site-side);justify-content:flex-start;padding:0;overflow:clip;pointer-events:none}`,
+      `${at(place)}.${prefix}-width-narrow > .site-section-inner{justify-content:flex-start}`,
+      `${at(place)}${narrow} > .site-section-inner{inline-size:var(--site-side);padding:0;overflow:clip;pointer-events:none}`,
       `${at(place)}.${prefix}-width-narrow > .site-section-inner > *{pointer-events:auto}`,
       `${at(place)}.${prefix}-width-narrow ~ *{margin-inline:0;--site-side-${place}:var(--site-side)}`,
     ].join('\n');
   return [
     `${at('top')}{position:sticky;top:0;block-size:auto;z-index:30}`,
-    `${at('top')} > .site-section-inner{position:static;inline-size:auto;block-size:auto;translate:none;overflow:visible;flex-flow:row wrap;align-items:center;justify-content:space-between;gap:0.5rem 1.75rem;padding:0.75rem var(--site-gutter)}`,
+    `${at('top')} > .site-section-inner{position:static;inline-size:auto;block-size:auto;translate:none;overflow:visible;flex-flow:row wrap;align-items:center;justify-content:space-between;gap:0.5rem 1.75rem;margin-block:0;min-block-size:0;padding:0.75rem var(--site-gutter);border-radius:0;box-shadow:none}`,
     `${at('top')} ~ *{--site-foot:0px;margin-inline:0}`,
     rail('start'),
     rail('end'),
@@ -231,11 +236,12 @@ function places(prefix: string): string {
       `${at(place)}.site-section ~ *{--site-side-start:0px;--site-side-end:0px}`,
       `${at(place)}.site-section > .site-section-inner{overflow:visible;pointer-events:auto}`,
     ]),
+    `${at('top')}.site-section > .site-section-inner{justify-content:space-between}`,
     // As a card of its own in the lower corner, over the page: the page keeps the whole window.
     `${at('bottom')}.${prefix}-width-narrow{max-width:none;margin-inline:0}`,
-    `${at('bottom')}.${prefix}-width-narrow > .site-section-inner{inset-inline:var(--site-gutter) auto;inline-size:max-content;min-block-size:0;margin-block-start:calc(-1 * var(--site-gutter));flex-flow:column nowrap;align-items:flex-start;gap:1rem;padding:1.25rem 1.5rem;border-radius:var(--site-radius);box-shadow:var(--site-shadow-lg)}`,
+    `${at('bottom')}${narrow} > .site-section-inner{inset-inline:var(--site-gutter) auto;inline-size:max-content;min-block-size:0;margin-block-start:calc(-1 * var(--site-gutter));flex-flow:column nowrap;align-items:flex-start;gap:1rem;padding:1.25rem 1.5rem;border-radius:var(--site-radius);box-shadow:var(--site-shadow-lg)}`,
     `${at('bottom')}.${prefix}-width-narrow ~ *{--site-foot:0px}`,
-    `${at('bottom')}.${prefix}-width-full > .site-section-inner{inset-inline:0;inline-size:auto;min-block-size:5.5rem;margin-block-start:0;flex-flow:row nowrap;align-items:center;gap:1.75rem;padding:0.35rem var(--site-gutter);border-radius:0}`,
+    `${at('bottom')}:where(.${prefix}-width-full) > .site-section-inner{inset-inline:0;inline-size:auto;min-block-size:5.5rem;margin-block-start:0;flex-flow:row nowrap;align-items:center;gap:1.75rem;padding:0.35rem var(--site-gutter);border-radius:0}`,
     `${at('bottom')}.${prefix}-width-full ~ *{--site-foot:5.5rem}`,
   ].join('\n');
 }

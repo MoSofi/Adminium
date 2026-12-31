@@ -116,8 +116,14 @@ describe('Style', () => {
     await user.click(within(where).getByRole('radio', { name: 'Start' }));
     expect(node('hdr').style).toEqual({ place: 'start' });
     expect(screen.queryByRole('switch', { name: 'Stick to the top' })).toBeNull();
-    // A phone may have it at the foot, and goes back with "Reset to Desktop".
+    // A phone has it at the top by itself, may have it at the side too when asked, or at the foot.
     act(() => latest!.view.setEdited('phone'));
+    expect(within(screen.getByRole('radiogroup', { name: 'Where it stands' })).getByRole('radio', { name: 'Top' }).getAttribute('aria-checked')).toBe('true');
+    expect(node('hdr').phone).toBeUndefined();
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Where it stands' })).getByRole('radio', { name: 'Start' }));
+    expect(node('hdr').phone).toEqual({ place: 'start' });
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Where it stands' })).getByRole('radio', { name: 'Top' }));
+    expect(node('hdr').phone ?? {}).toEqual({});
     await user.click(within(screen.getByRole('radiogroup', { name: 'Where it stands' })).getByRole('radio', { name: 'Bottom' }));
     expect(node('hdr').phone).toEqual({ place: 'bottom' });
     act(() => latest!.view.setEdited('desktop'));
