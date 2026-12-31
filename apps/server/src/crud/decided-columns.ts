@@ -74,7 +74,7 @@ export type DecidedInputs = (into: { addOn: string; ledger: string; action: stri
  * the definition an operator edits.
  */
 export function ruleDecidedColumns(
-  table: Pick<EffectiveTable, 'id' | 'postings' | 'adjust'> & { booking?: EffectiveTable['booking']; timetable?: EffectiveTable['timetable']; leave?: EffectiveTable['leave']; membership?: EffectiveTable['membership']; quiz?: EffectiveTable['quiz']; columns?: readonly { name: string; customerKey?: unknown }[] | undefined },
+  table: Pick<EffectiveTable, 'id' | 'postings' | 'adjust'> & { booking?: EffectiveTable['booking']; timetable?: EffectiveTable['timetable']; leave?: EffectiveTable['leave']; membership?: EffectiveTable['membership']; quiz?: EffectiveTable['quiz']; columns?: readonly { name: string; customerKey?: unknown; ledgerOnly?: true | undefined }[] | undefined },
   model: Pick<EffectiveModel, 'tables' | 'relations'>,
   decides?: DecidedInputs,
 ): Set<string> {
