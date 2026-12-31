@@ -278,11 +278,17 @@ export function withoutModules<T>(manifest: T, gone: readonly string[]): T {
     }
     const { cards } = books;
     if (isDoc(cards) && (onGoneTable(cards['table']) || (isDoc(cards['balances']) && onGoneTable(cards['balances']['table'])))) delete books['cards'];
+    const { invoices } = books;
+    if (isDoc(invoices)) {
+      const lines = isDoc(invoices['document']) ? invoices['document']['lines'] : undefined;
+      if (onGoneTable(invoices['table']) || (isDoc(lines) && onGoneTable(lines['part']))) delete books['invoices'];
+      else if (isDoc(invoices['credits']) && onGoneTable(invoices['credits']['part'])) delete invoices['credits'];
+    }
     if (takings.length > 0) books['takings'] = takings;
     else {
       delete books['takings'];
       delete books['drawers'];
-      if (books['cards'] === undefined) delete out['books'];
+      if (books['cards'] === undefined && books['invoices'] === undefined) delete out['books'];
     }
   }
 

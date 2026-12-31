@@ -135,7 +135,8 @@ function saidBy(document: unknown): Said | null {
   const parties = (doc.documents ?? []).flatMap((one) => (one.addOn === 'invoices' && one.kind === 'invoice' && typeof one.table === 'string' && one.mapping !== undefined ? [{ table: one.table, mapping: one.mapping }] : []));
   return {
     name: typeof doc.name === 'string' ? doc.name : '',
-    books: books.success ? { takings: books.data.takings ?? [], drawers: books.data.drawers ?? [], cards: null } : null,
+    // `invoices` alone says nothing the export reads yet: such an app has no takings here.
+    books: books.success && books.data.takings !== undefined ? { takings: books.data.takings, drawers: books.data.drawers ?? [], cards: null } : null,
     payables: { payables: (doc.payments?.payables ?? []) as readonly SavedPayable[] },
     tables: tables.map((table) => ({ ref: table.ref, ...(table.module === undefined ? {} : { module: table.module }), columns: table.columns.map((column) => ({ ref: column.ref, type: column.type, ...(column.references === undefined ? {} : { references: column.references }) })) })),
     parties,

@@ -302,6 +302,8 @@ export const CREDIT_NOTES_FLOOR = '0.4.33';
 export const LEDGER_COLUMNS_FLOOR = '0.4.33';
 /** The first Adminium that books an order at the tax rate its own row says, without asking for one (`books.takings[].ownRate`). The release round sets the real version here, in this one edit. */
 export const BOOKS_OWN_RATE_FLOOR = '0.4.33';
+/** The first Adminium that issues an app's own invoices as it does a shape's (`books.invoices`). The release round sets the real version here, in this one edit. */
+export const BOOKS_INVOICES_FLOOR = '0.4.33';
 /** The first Adminium that refuses a range of numbers in the app's own words (`rules.validation.not`). The release round sets the real version here, in this one edit. */
 export const REFUSED_RANGE_FLOOR = '0.4.25';
 /** The first Adminium that takes up to ten reads an action of an add-on's ledger, and a chain of four. The release round sets the real version here, in this one edit. */
@@ -1255,6 +1257,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'documents.of',
   // An order that says its own tax rate (BOOKS_OWN_RATE_FLOOR).
   'books.takings.ownRate',
+  // An app's own invoices, issued as a shape's are (BOOKS_INVOICES_FLOOR).
+  'books.invoices',
   // A range of numbers a column refuses, in the app's own words (REFUSED_RANGE_FLOOR).
   'column.validation.not',
   // More than six reads an action of a ledger, and a chain of four (LEDGER_READS_FLOOR).
@@ -1886,6 +1890,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'addOn.shapes.books.lines.taxBy': CREDIT_NOTES_FLOOR,
   'documents.of': CREDIT_NOTES_FLOOR,
   'books.takings.ownRate': BOOKS_OWN_RATE_FLOOR,
+  'books.invoices': BOOKS_INVOICES_FLOOR,
   'column.validation.not': REFUSED_RANGE_FLOOR,
   'ledger.manyReads': LEDGER_READS_FLOOR,
   'ledger.deepReads': LEDGER_READS_FLOOR,
@@ -2736,6 +2741,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   addOnRowWords(document, out);
   if (document['books'] !== undefined) out.push({ word: 'books', path: 'books' });
   if (isDoc(document['books'])) {
+    if (document['books']['invoices'] !== undefined) out.push({ word: 'books.invoices', path: 'books.invoices' });
     const cards = document['books']['cards'];
     if (cards !== undefined) out.push({ word: 'books.cards', path: 'books.cards' });
     if (isDoc(cards) && isDoc(cards['way']) && cards['way']['brought'] !== undefined) out.push({ word: 'books.cards.way.brought', path: 'books.cards.way.brought' });

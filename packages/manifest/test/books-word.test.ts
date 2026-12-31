@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { BOOKS_CARDS_FLOOR, BOOKS_EARLY_FLOOR, BOOKS_FLOOR, BOOKS_OWN_RATE_FLOOR, BOOKS_RATES_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
+import { BOOKS_CARDS_FLOOR, BOOKS_EARLY_FLOOR, BOOKS_FLOOR, BOOKS_INVOICES_FLOOR, BOOKS_OWN_RATE_FLOOR, BOOKS_RATES_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
 import { shapeBooksIssues } from '../src/books.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -178,6 +178,87 @@ describe('the word "books"', () => {
   it('goes with the part of the app it hangs on', () => {
     expect((withoutModules(till(), ['drawer']) as Doc)['books']).toEqual({ takings: [takings()] });
     expect((withoutModules(till((doc) => (doc['requiredSchema'].tables[1].module = 'drawer')), ['drawer']) as Doc)['books']).toBeUndefined();
+  });
+});
+
+/** The counter with bills in a table of its own, their lines and the credit notes written on them. */
+function biller(change: (doc: Doc) => void = () => undefined): Doc {
+  return till((doc) => {
+    doc['compatibility'].minAdminiumVersion = BOOKS_INVOICES_FLOOR;
+    const link = { ref: 'bill_id', type: 'fk', references: 'bills' };
+    doc['requiredSchema'].tables.push(
+      {
+        ref: 'bills',
+        columns: [
+          id,
+          { ref: 'number', type: 'text', maxLength: 40, nullable: true },
+          { ref: 'status', type: 'enum', enum: ['draft', 'sent', 'void'], default: 'draft' },
+          { ref: 'issued_on', type: 'date', nullable: true },
+          { ref: 'currency', type: 'text', maxLength: 3, nullable: true },
+          { ref: 'email', type: 'text', maxLength: 254, nullable: true, semantic: 'email' },
+          ...['net', 'tax', 'total'].map(money),
+        ],
+      },
+      { ref: 'bill_lines', columns: [id, link, ...['net', 'tax', 'rate'].map(money)] },
+      { ref: 'bill_credits', columns: [id, link, { ref: 'number', type: 'text', maxLength: 40, nullable: true }, { ref: 'issued_on', type: 'date', nullable: true }, money('amount')] },
+    );
+    doc['addOns'] = { requires: [{ key: 'invoices', range: '>=1.0.0', reason: { 'en-US': 'Draws the bills.' } }] };
+    doc['documents'] = [{ kind: 'invoice', addOn: 'invoices', table: 'bills', name: 'Bill', issuedTo: { column: 'email' }, mapping: { number: { column: 'number' } } }];
+    doc['books'].invoices = {
+      table: 'bills',
+      document: { number: 'number', day: 'issued_on', currency: 'currency', when: { column: 'status', in: ['sent'] }, void: { column: 'status', in: ['void'] }, net: 'net', tax: 'tax', total: 'total', lines: { part: 'bill_lines', net: 'net', tax: 'tax', rate: 'rate' } },
+      credits: { part: 'bill_credits', number: 'number', day: 'issued_on', amount: 'amount' },
+    };
+    change(doc);
+  });
+}
+
+describe('an app\'s own invoices, "books.invoices"', () => {
+  const says = (change: (words: Doc, table: (ref: string) => Doc, doc: Doc) => void): string => {
+    const doc = biller((made) => change(made['books'].invoices, (ref) => made['requiredSchema'].tables.find((one: Doc) => one['ref'] === ref), made));
+    const result = validateManifest(doc);
+    return result.ok ? 'accepted' : result.issues.map((issue) => `${String(issue.path)}: ${issue.message}`).join('\n');
+  };
+
+  it('is said beside takings or alone, from its own floor on', () => {
+    expect(says(() => undefined)).toBe('accepted');
+    expect(says((_, __, doc) => (delete doc['books'].takings, delete doc['books'].drawers))).toBe('accepted');
+    expect(WORD_FLOORS['books.invoices']).toBe(BOOKS_INVOICES_FLOOR);
+    expect(installFloorWords(biller()).map((one) => one.word)).toContain('books.invoices');
+    expect(installFloorWords(till()).map((one) => one.word)).not.toContain('books.invoices');
+    expect(says((_, __, doc) => (doc['compatibility'].minAdminiumVersion = '0.4.32'))).toContain(`"books.invoices" is read by Adminium ${BOOKS_INVOICES_FLOOR} and later`);
+    // A drawer still belongs to a till.
+    expect(says((_, __, doc) => delete doc['books'].takings)).toContain('say in "takings" which rows are sales');
+  });
+
+  it('is never a second word beside a shape\'s', () => {
+    expect(says((_, table) => Object.assign(table('bills'), { builtOn: 'invoices/invoice@1', part: 'document' }))).toContain('"bills" is built on "invoices/invoice@1", which says itself what an invoice is');
+    expect(says((words) => (words['payments'] = { part: 'ticket_payments', day: 'paid_at', amount: 'amount', method: 'method' }))).toContain('books.invoices');
+  });
+
+  it('names tables and columns that are there, each row of an invoice', () => {
+    expect(says((words) => (words['table'] = 'nowhere'))).toContain('books.invoices.table: "nowhere" is not a table of this manifest');
+    expect(says((words) => (words['credits'].part = 'nowhere'))).toContain('books.invoices.credits.part: "nowhere" is not a table');
+    expect(says((words) => (words['document'].number = 'gone'))).toContain('books.invoices.document.number: "gone" is not a column');
+    expect(says((words) => (words['document'].total = 'number'))).toContain('"bills.number" is not a sum of money');
+    expect(says((words) => (words['document'].when.in = ['posted']))).toContain('books.invoices.document.when.in');
+    expect(says((words) => (words['credits'].part = 'ticket_refunds'))).toContain('"ticket_refunds" has one link to "bills"');
+    expect(says((_, table) => table('bill_lines')['columns'].push({ ref: 'other_bill', type: 'fk', references: 'bills', nullable: true }))).toContain('"bill_lines" has one link to "bills"');
+  });
+
+  it('says whom its documents are for', () => {
+    expect(says((_, __, doc) => delete doc['documents'][0].issuedTo)).toContain('name the column that holds the customer or their address in "issuedTo"');
+  });
+
+  it('goes with the part of the app its tables are in', () => {
+    const without = (ref: string, over: (doc: Doc) => void = () => undefined) =>
+      (withoutModules(biller((doc) => ((doc['requiredSchema'].tables.find((one: Doc) => one['ref'] === ref).module = 'drawer'), over(doc))), ['drawer']) as Doc)['books'];
+    expect(without('bills').invoices).toBeUndefined();
+    expect(without('bill_lines').invoices).toBeUndefined();
+    expect(without('bill_credits').invoices).toMatchObject({ table: 'bills', document: { number: 'number' } });
+    expect(without('bill_credits').invoices.credits).toBeUndefined();
+    // Its takings gone, its invoices are still said.
+    expect(without('tickets')).toEqual({ invoices: expect.objectContaining({ table: 'bills' }) });
   });
 });
 

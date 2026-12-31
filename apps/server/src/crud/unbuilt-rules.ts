@@ -913,6 +913,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'books.takings.parts.again',
   'books.takings.parts.back',
   'books.takings.ownRate',
+  // `documents/originals.ts` reads them, where it reads a shape's.
+  'books.invoices',
   // `crud/column-rules.ts` judges it: a new row, and a value that changes.
   'column.validation.not',
   // `crud/ledger-reads.ts` runs them, however many and however deep, within the same rows a call.

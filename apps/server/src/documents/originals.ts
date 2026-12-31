@@ -11,7 +11,8 @@
  * row it saw no issue of (one of before, or of somebody's own SQL) has none.
  *
  * WHAT A ROW WAS ISSUED AS is read from the shape its table is built on
- * (`books.document`): its number, and the states in which it is issued or
+ * (`books.document`), or, for an app's invoices in a table of its own, from
+ * the same words in the app's manifest (`books.invoices`): its number, and the states in which it is issued or
  * void. A credit note is a row of its own (`books.credits`): it is issued as
  * soon as it has its number, and hangs on the row of its invoice. An original belongs to one row, one kind and one number, whatever
  * else of the row changes. A key a database gives twice (SQLite counts on
@@ -24,8 +25,8 @@
  */
 import { createHash } from 'node:crypto';
 
-import { BOOKS_DOCUMENT_PART, shapeDefinitionSchema, shapeKey, type Outbox, type ShapeBooks } from '@adminium/manifest';
-import { ENDED_ROW, appOutboxesRepo, appTablesRepo, entityKeyOf, manifestsRepo, paymentSettingsRepo, realTableOf, type CredentialCrypto, type DocumentProfile, type DocumentRow, type MetaDb, type RecordRef } from '@adminium/meta';
+import { BOOKS_DOCUMENT_PART, booksInvoicesSchema, shapeDefinitionSchema, shapeKey, type Outbox, type BooksInvoices, type ShapeBooks } from '@adminium/manifest';
+import { ENDED_ROW, appOutboxesRepo, appTablesRepo, entityKeyOf, keptRead, manifestsRepo, paymentSettingsRepo, realTableOf, type AppTableRecord, type CredentialCrypto, type DocumentProfile, type DocumentRow, type MetaDb, type RecordRef } from '@adminium/meta';
 import { BUILTIN_LOCALE_IDS } from '@adminium/i18n';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
@@ -277,13 +278,15 @@ export async function tableSince(meta: MetaDb, profile: DocumentProfile): Promis
   return (await appTablesRepo(meta).forInstall(profile.connectionId, profile.ownerApp)).find((one) => recordIsTable(one, table, view.model.defaultSchema))?.createdAt ?? 0;
 }
 
-/** A table whose rows are issued, as the shape it is built on says it. */
+/** The rows of a table are invoices, or the credit notes written on them. */
+export type IssuingPart = 'document' | 'credits';
+
+/** A table whose rows are issued, as the shape it is built on says it, or its app of its own table. */
 export interface IssuingTable {
-  /** Whether its rows are the shape's documents, or the credit notes written on them. */
-  part: 'document' | 'credits';
+  part: IssuingPart;
   words: ShapeBooks;
-  /** `<add-on>/<shape>@<version>`. */
-  shape: string;
+  /** Which part of the same invoices another table of the app is, or null: none. */
+  partOf: (record: Pick<AppTableRecord, 'ref' | 'builtOn'>) => IssuingPart | null;
   /** The app that made it. */
   appKey: string;
   /** The column that says whose a row is. */
@@ -310,6 +313,44 @@ async function wordsOfShape(meta: MetaDb, built: string): Promise<ShapeBooks | n
   return null;
 }
 
+/** What an app says of invoices in a table of its own, by its install, for as long as that stays the same one. */
+const OWN = new Map<string, { stamp: string; words: BooksInvoices | null }>();
+
+async function wordsOfApp(meta: MetaDb, { manifestId }: Pick<AppTableRecord, 'manifestId'>): Promise<BooksInvoices | null> {
+  if (manifestId === null) return null;
+  const install = await keptRead(meta, ['adminium_manifests'], `books-of:${manifestId}`, () => meta.db.selectFrom('adminium_manifests').select(['id', 'version', 'updatedAt']).where('id', '=', manifestId).executeTakeFirst());
+  if (install === undefined) return null;
+  const stamp = `${install.version} ${String(install.updatedAt)}`;
+  const known = OWN.get(install.id);
+  if (known?.stamp === stamp) return known.words;
+  const document = (await manifestsRepo(meta, NO_SECRETS).findById(install.id))?.document as { books?: { invoices?: unknown } } | undefined;
+  const words = booksInvoicesSchema.safeParse(document?.books?.invoices).data ?? null;
+  OWN.set(install.id, { stamp, words });
+  return words;
+}
+
+/**
+ * THE ONE PLACE THAT SAYS WHETHER A TABLE OF AN APP HOLDS INVOICES, and by
+ * which words: the shape's, for a table built on one, and nothing else is
+ * asked of it; else the app's own. Null: none.
+ */
+async function booksOf(meta: MetaDb, record: AppTableRecord): Promise<Pick<IssuingTable, 'part' | 'words' | 'partOf'> | null> {
+  if (record.builtOn !== null) {
+    // `<add-on>/<shape>@<version>#<part>`
+    const [shape, on] = record.builtOn.split('#') as [string, string | undefined];
+    const words = on === undefined ? null : await wordsOfShape(meta, shape);
+    if (words === null) return null;
+    const partOf: IssuingTable['partOf'] = ({ builtOn }) => (builtOn === `${shape}#${BOOKS_DOCUMENT_PART}` ? 'document' : words.credits !== undefined && builtOn === `${shape}#${words.credits.part}` ? 'credits' : null);
+    const part = partOf(record);
+    return part === null ? null : { part, words, partOf };
+  }
+  const words = await wordsOfApp(meta, record);
+  if (words === null) return null;
+  const partOf: IssuingTable['partOf'] = ({ ref, builtOn }) => (builtOn !== null ? null : ref === words.table ? 'document' : ref === words.credits?.part ? 'credits' : null);
+  const part = partOf(record);
+  return part === null ? null : { part, words, partOf };
+}
+
 /** Whom an app's own mails about a row are written to. */
 async function recipientOf(meta: MetaDb, app: string, connectionId: string): Promise<Outbox['recipient'] | null> {
   const stored = await appOutboxesRepo(meta).findOnConnection(app, connectionId);
@@ -320,24 +361,21 @@ async function recipientOf(meta: MetaDb, app: string, connectionId: string): Pro
 export async function issuingTable(meta: MetaDb, connectionId: string, table: { schema: string; name: string }, app?: string): Promise<IssuingTable | null> {
   const records = await appTablesRepo(meta).byTable(connectionId, table.name);
   const named = records.length > 0 ? records : await appTablesRepo(meta).byTable(connectionId, `${table.schema}.${table.name}`);
-  // `<add-on>/<shape>@<version>#<part>`
-  const built = named.filter((one) => (app === undefined || one.appKey === app) && one.builtOn?.includes('#') === true);
-  if (built.length === 0) return null;
-  const own = await defaultSchemaOf(meta, connectionId);
-  for (const record of built) {
-    if (!recordIsTable(record, table, own)) continue;
-    const [shape, on] = record.builtOn!.split('#') as [string, string];
-    const words = await wordsOfShape(meta, shape);
-    const part = words === null ? null : on === BOOKS_DOCUMENT_PART ? 'document' : on === words.credits?.part ? 'credits' : null;
-    if (words !== null && part !== null) return { part, words, shape, appKey: record.appKey, person: (await recipientOf(meta, record.appKey, connectionId))?.via ?? null };
+  let own: Awaited<ReturnType<typeof defaultSchemaOf>> | undefined;
+  for (const record of named) {
+    if (app !== undefined && record.appKey !== app) continue;
+    const books = await booksOf(meta, record);
+    if (books === null) continue;
+    own ??= await defaultSchemaOf(meta, connectionId);
+    if (recordIsTable(record, table, own)) return { ...books, appKey: record.appKey, person: (await recipientOf(meta, record.appKey, connectionId))?.via ?? null };
   }
   return null;
 }
 
 /** The table of the documents that the rows of a table of credit notes are written on, by the app's own name of it, and the column that leads there; null where the app has none. */
-export async function creditedTable(meta: MetaDb, connectionId: string, view: SnapshotView, table: ResolvedTable, found: Pick<IssuingTable, 'shape' | 'appKey'>): Promise<{ table: ResolvedTable; ref: string; link: string } | null> {
+export async function creditedTable(meta: MetaDb, connectionId: string, view: SnapshotView, table: ResolvedTable, found: Pick<IssuingTable, 'partOf' | 'appKey'>): Promise<{ table: ResolvedTable; ref: string; link: string } | null> {
   for (const record of await appTablesRepo(meta).forInstall(connectionId, found.appKey)) {
-    if (record.builtOn !== `${found.shape}#${BOOKS_DOCUMENT_PART}`) continue;
+    if (found.partOf(record) !== 'document') continue;
     const documents = view.linkTable(tableIdIn(view.model, realTableOf(record)));
     const [key, ...others] = documents?.primaryKey ?? [];
     if (documents === null || key === undefined || others.length > 0) continue;
@@ -350,15 +388,14 @@ export async function creditedTable(meta: MetaDb, connectionId: string, view: Sn
   return null;
 }
 
-/** The tables whose originals share their numbers with this mapping's: an app's documents of one shape and the credit notes on them. */
+/** The tables whose originals share their numbers with this mapping's: an app's invoices of one kind and the credit notes on them. */
 export async function numberedTogether(meta: MetaDb, profile: DocumentProfile): Promise<string[]> {
   if (profile.ownerApp === null) return [];
   const view = await loadSnapshotView(meta, profile.connectionId);
   const table = view.linkTable(profile.table);
   const found = table === null ? null : await issuingTable(meta, profile.connectionId, table, profile.ownerApp);
   if (found === null || found.words.credits === undefined) return [];
-  const parts = [BOOKS_DOCUMENT_PART, found.words.credits.part].map((part) => `${found.shape}#${part}`);
-  return (await appTablesRepo(meta).forInstall(profile.connectionId, found.appKey)).filter((one) => parts.includes(one.builtOn ?? '')).map((one) => tableIdIn(view.model, realTableOf(one)));
+  return (await appTablesRepo(meta).forInstall(profile.connectionId, found.appKey)).filter((one) => found.partOf(one) !== null).map((one) => tableIdIn(view.model, realTableOf(one)));
 }
 
 /** The columns that say what a row is issued as. */

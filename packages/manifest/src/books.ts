@@ -7,11 +7,15 @@
  * the columns; Adminium reads them, adds up the day and proves it, and whoever
  * connects the books says which account each line goes to.
  *
- * Three places say it:
+ * Four places say it:
  *  - `books.takings`: orders, tickets and purchases, a day at a time. Their
  *    payments and refunds are the ones `payments.payables` names already;
  *  - `addOn.shapes[].books`: an invoice, said once by the add-on whose shape it
  *    is. An app that builds its table on the shape says nothing;
+ *  - `books.invoices`: the same words, by an app that keeps its invoices in a
+ *    table of its own. Its rows are issued as a shape's are: one original
+ *    each, and no number before that can be made. The accounting export does
+ *    not read them yet;
  *  - `books.cards`: an add-on that sells gift cards on a page of its own. Each
  *    row of its ledger says which way the money came, or that it is an app's.
  *
@@ -25,6 +29,7 @@
  */
 import { z } from 'zod';
 
+import { issuedToOf, type IssuedToView } from './issued-to.js';
 import { personalColumn } from './public-access.js';
 import { refSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
 import { isShapePayable, type SavedPayable, type SavedPayableEntry } from './saved-parts.js';
@@ -161,17 +166,6 @@ export const booksCardsSchema = z
   .strict();
 export type BooksCards = z.infer<typeof booksCardsSchema>;
 
-export const booksSchema = z
-  .object({
-    /** An app's. */
-    takings: z.array(booksTakingsSchema).min(1).max(BOOKS_TAKINGS_MAX).optional(),
-    drawers: z.array(booksDrawerSchema).min(1).max(4).optional(),
-    /** An add-on's. */
-    cards: booksCardsSchema.optional(),
-  })
-  .strict();
-export type Books = z.infer<typeof booksSchema>;
-
 /** An invoice, as an add-on's shape says it once for every app built on it. Every column is one of a part of the shape. */
 export const shapeBooksSchema = z
   .object({
@@ -217,6 +211,27 @@ export const shapeBooksSchema = z
   .strict();
 export type ShapeBooks = z.infer<typeof shapeBooksSchema>;
 
+/**
+ * An app's own invoices, in the words of a shape. `table`, and each `part`, is
+ * a table of the app. What says of a payment which invoice it is for is the
+ * app's `payments.payables`, so there is no word for it here.
+ */
+export const booksInvoicesSchema = shapeBooksSchema.omit({ payments: true }).extend({ table: refSchema }).strict();
+export type BooksInvoices = z.infer<typeof booksInvoicesSchema>;
+
+export const booksSchema = z
+  .object({
+    /** An app's. */
+    takings: z.array(booksTakingsSchema).min(1).max(BOOKS_TAKINGS_MAX).optional(),
+    drawers: z.array(booksDrawerSchema).min(1).max(4).optional(),
+    /** An app's own invoices, where they stand on no add-on's shape. */
+    invoices: booksInvoicesSchema.optional(),
+    /** An add-on's. */
+    cards: booksCardsSchema.optional(),
+  })
+  .strict();
+export type Books = z.infer<typeof booksSchema>;
+
 type Column = ColumnShape & { rules?: Record<string, unknown> | undefined };
 
 interface BooksTable {
@@ -235,6 +250,9 @@ interface BooksManifest {
   payments?: { payables?: readonly SavedPayableEntry[] | undefined } | undefined;
   requiredSchema?: { tables: readonly BooksTable[] } | undefined;
 }
+
+/** What `books.invoices` is checked against besides: who an app's documents are for. */
+type InvoicesManifest = BooksManifest & IssuedToView;
 
 const MONEY: ReadonlySet<string> = new Set(['money', 'decimal']);
 const MOMENT = 'timestamptz';
@@ -445,8 +463,34 @@ function cardsIssues(cards: BooksCards, tables: ReadonlyMap<string, BooksTable>,
   if (missing.length > 0) issue(at('way'), `"${column.ref}" may also be ${missing.map((value) => `"${value}"`).join(', ')}: say it in "money", "other", "elsewhere" or "brought"`);
 }
 
+/** What is wrong with an app's own invoices: what a shape is checked for, and what only a table of an app can get wrong. */
+function invoicesIssues(m: InvoicesManifest, words: BooksInvoices, tables: ReadonlyMap<string, BooksTable>): ReferenceIssue[] {
+  const at = (...rest: Path): Path => ['books', 'invoices', ...rest];
+  const { table, credits, document } = words;
+  const out: ReferenceIssue[] = [];
+  for (const [ref, path] of [[table, at('table')], [credits?.part, at('credits', 'part')], [document.lines?.part, at('document', 'lines', 'part')]] as const) {
+    const found = ref === undefined ? undefined : tables.get(ref);
+    if (ref === undefined) continue;
+    if (found === undefined) {
+      out.push({ path, message: `"${ref}" is not a table of this manifest` });
+      continue;
+    }
+    const kept = keptFrom(found);
+    if (kept !== null) out.push({ path, message: `"${ref}" is ${kept}: its rows are read for nobody's books` });
+    if (found.builtOn !== undefined) out.push({ path, message: `"${ref}" is built on "${found.builtOn}", which says itself what an invoice is: leave it out here` });
+    if (ref === table || !tables.has(table)) continue;
+    if (found.columns.filter((column) => column.type === 'fk' && column.references === table).length !== 1) out.push({ path, message: `"${ref}" has one link to "${table}", so that each row is known to be of an invoice` });
+  }
+  if (out.length > 0) return out;
+  // The original of an issued row is handed to whom it was issued to, and the app says who that is.
+  if ((m.documents ?? []).some((one) => one.table === table && one.statement === undefined) && issuedToOf(m, table) === null) {
+    out.push({ path: at('table'), message: `the rows of "${table}" are issued to somebody, and nothing says to whom, so nobody but the office could open their documents: name the column that holds the customer or their address in "issuedTo" of one of its "documents"` });
+  }
+  return [...out, ...shapeBooksIssues(words, Object.fromEntries(tables), table).map((one) => ({ ...one, path: at(...one.path.slice(1)) }))];
+}
+
 /** Everything wrong with what an app or an add-on says it has for the books. */
-export function booksIssues(m: BooksManifest, index: TableIndex): ReferenceIssue[] {
+export function booksIssues(m: InvoicesManifest, index: TableIndex): ReferenceIssue[] {
   if (m.books === undefined) return [];
   const out: ReferenceIssue[] = [];
   const issue = (path: Path, message: string) => void out.push({ path, message });
@@ -454,13 +498,14 @@ export function booksIssues(m: BooksManifest, index: TableIndex): ReferenceIssue
   const check = columnCheck(index, tables, issue);
   if (m.kind === 'add-on') {
     // A word that nothing reads is refused: whoever wrote it would think that it counts.
-    for (const key of ['takings', 'drawers'] as const) if (m.books[key] !== undefined) issue(['books', key], `"${key}" is an app's word: of an add-on nobody reads it, and nothing of it would reach the books. An add-on says "cards", or "books" on a shape`);
+    for (const key of ['takings', 'drawers', 'invoices'] as const) if (m.books[key] !== undefined) issue(['books', key], `"${key}" is an app's word: of an add-on nobody reads it, and nothing of it would reach the books. An add-on says "cards", or "books" on a shape`);
     if (m.books.cards !== undefined) cardsIssues(m.books.cards, tables, check, issue);
-    else if (m.books.takings === undefined && m.books.drawers === undefined) issue(['books'], 'say in "cards" what goes to the books, or leave "books" out');
+    else if (m.books.takings === undefined && m.books.drawers === undefined && m.books.invoices === undefined) issue(['books'], 'say in "cards" what goes to the books, or leave "books" out');
     return out;
   }
   if (m.books.cards !== undefined) issue(['books', 'cards'], '"cards" is an add-on\'s word: an app says the gift cards it sells as a part of an order, in "takings"');
-  if (m.books.takings === undefined) issue(['books'], 'say in "takings" which rows are sales, or leave "books" out');
+  if (m.books.takings === undefined && (m.books.invoices === undefined || m.books.drawers !== undefined)) issue(['books'], 'say in "takings" which rows are sales, or leave "books" out');
+  if (m.books.invoices !== undefined) out.push(...invoicesIssues(m, m.books.invoices, tables));
   const [ids, taken] = [new Set<string>(), new Set<string>()];
   (m.books.takings ?? []).forEach((entry, e) => {
     if (ids.has(entry.id)) issue(['books', 'takings', e, 'id'], `"${entry.id}" is declared twice`);
