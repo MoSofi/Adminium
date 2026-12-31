@@ -74,6 +74,7 @@
               "table.check",
               "table.switchedOff",
               "column.announce",
+              "column.ledgerOnly",
               "column.tableRef",
               "column.addOnLink",
               "column.codeLast4",

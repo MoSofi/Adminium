@@ -138382,6 +138382,9 @@
                           "hasContent": {
                             "type": "boolean"
                           },
+                          "hasXml": {
+                            "type": "boolean"
+                          },
                           "clearedAt": {
                             "type": [
                               "number",
@@ -138525,6 +138528,7 @@
                           "createdAt",
                           "redacted",
                           "hasContent",
+                          "hasXml",
                           "clearedAt",
                           "noCurrency",
                           "replaced",
@@ -138663,6 +138667,9 @@
                       "type": "boolean"
                     },
                     "hasContent": {
+                      "type": "boolean"
+                    },
+                    "hasXml": {
                       "type": "boolean"
                     },
                     "clearedAt": {
@@ -138808,6 +138815,7 @@
                     "createdAt",
                     "redacted",
                     "hasContent",
+                    "hasXml",
                     "clearedAt",
                     "noCurrency",
                     "replaced",
@@ -138827,6 +138835,17 @@
     "/api/v1/documents/{id}/content": {
       "get": {
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xml"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          },
           {
             "schema": {
               "type": "string",
@@ -139170,6 +139189,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "hasXml": {
+                          "type": "boolean"
+                        },
                         "clearedAt": {
                           "type": [
                             "number",
@@ -139313,6 +139335,7 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "hasXml",
                         "clearedAt",
                         "noCurrency",
                         "replaced",
@@ -139453,6 +139476,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "hasXml": {
+                          "type": "boolean"
+                        },
                         "clearedAt": {
                           "type": [
                             "number",
@@ -139596,6 +139622,7 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "hasXml",
                         "clearedAt",
                         "noCurrency",
                         "replaced",
@@ -139945,6 +139972,9 @@
                             "hasContent": {
                               "type": "boolean"
                             },
+                            "hasXml": {
+                              "type": "boolean"
+                            },
                             "clearedAt": {
                               "type": [
                                 "number",
@@ -140088,6 +140118,7 @@
                             "createdAt",
                             "redacted",
                             "hasContent",
+                            "hasXml",
                             "clearedAt",
                             "noCurrency",
                             "replaced",
@@ -140249,6 +140280,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "hasXml": {
+                          "type": "boolean"
+                        },
                         "clearedAt": {
                           "type": [
                             "number",
@@ -140392,6 +140426,7 @@
                         "createdAt",
                         "redacted",
                         "hasContent",
+                        "hasXml",
                         "clearedAt",
                         "noCurrency",
                         "replaced",
@@ -140575,6 +140610,9 @@
                     "hasContent": {
                       "type": "boolean"
                     },
+                    "hasXml": {
+                      "type": "boolean"
+                    },
                     "clearedAt": {
                       "type": [
                         "number",
@@ -140718,6 +140756,7 @@
                     "createdAt",
                     "redacted",
                     "hasContent",
+                    "hasXml",
                     "clearedAt",
                     "noCurrency",
                     "replaced",
@@ -291042,6 +291081,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "hasXml": {
+                          "type": "boolean"
+                        },
                         "original": {
                           "anyOf": [
                             {
@@ -291086,6 +291128,7 @@
                         "locale",
                         "createdAt",
                         "hasContent",
+                        "hasXml",
                         "original",
                         "copy"
                       ],
@@ -291143,6 +291186,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "hasXml": {
+                          "type": "boolean"
+                        },
                         "original": {
                           "anyOf": [
                             {
@@ -291187,6 +291233,7 @@
                         "locale",
                         "createdAt",
                         "hasContent",
+                        "hasXml",
                         "original",
                         "copy"
                       ],
@@ -291582,6 +291629,9 @@
                           "hasContent": {
                             "type": "boolean"
                           },
+                          "hasXml": {
+                            "type": "boolean"
+                          },
                           "original": {
                             "anyOf": [
                               {
@@ -291626,6 +291676,7 @@
                           "locale",
                           "createdAt",
                           "hasContent",
+                          "hasXml",
                           "original",
                           "copy"
                         ],
@@ -291897,6 +291948,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "hasXml": {
+                          "type": "boolean"
+                        },
                         "original": {
                           "anyOf": [
                             {
@@ -291941,6 +291995,7 @@
                         "locale",
                         "createdAt",
                         "hasContent",
+                        "hasXml",
                         "original",
                         "copy"
                       ],
@@ -292117,6 +292172,17 @@
     "/api/v1/public/documents/{id}/content": {
       "get": {
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xml"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          },
           {
             "schema": {
               "type": "string",
@@ -292346,6 +292412,9 @@
                         "hasContent": {
                           "type": "boolean"
                         },
+                        "hasXml": {
+                          "type": "boolean"
+                        },
                         "original": {
                           "anyOf": [
                             {
@@ -292390,6 +292459,7 @@
                         "locale",
                         "createdAt",
                         "hasContent",
+                        "hasXml",
                         "original",
                         "copy"
                       ],
