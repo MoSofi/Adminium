@@ -39,6 +39,7 @@ An app whose invoices are built on an add-on's shape says nothing for them: [the
 | `none` | States in which nothing is booked. **Every state stands in one of the three lists, and in one only.** |
 | `total` | What the order costs. Its parts add up to it. |
 | `parts` | 1 to 6 parts: `sales`, `delivery`, `packs`, `memberships` or `cards` (gift cards sold). Each once, or once for each tax rate, see below (needs 0.4.25). |
+| `ownRate` | `true`, where each order says its own tax rate in the `rate` beside its `net` and `tax`, see below (needs 0.4.33). |
 | `money` | Only where the payable does not say enough: `amount`, `tips` and `less` (money given back that a payment keeps as a figure) of the payment, `tipNow` of the order, `minus` for payment rows that are money given back, and `undone` for payments that went back by themselves. |
 | `paid` | The order's own sum of its payments, and whether money given back is still in it (`left-in`) or not (`taken-off`). It is checked against the payment rows. |
 | `rest` | Money taken with no payment row: its `amount`, the `way` it was paid, and `at`. |
@@ -70,6 +71,12 @@ each order has one rate.
 "refunds": { "at": "made_at", "way": "method", "only": ["sales"] }
 ```
 
+**Each order at its own rate** (needs 0.4.33). An app names the shop's one rate in `rate`, or the rate of the very order,
+and only the app knows which. With `"ownRate": true` it is the order's own: the owner is not asked whether all orders have
+one rate, and each rate in use is a line of its own. Where `rate` is empty and there is no tax beside it, the sum in `net`
+has its tax inside, at the rate the owner matches the part's line with (older orders, say). An empty rate beside a tax stops
+the day, with the order named.
+
 **Money given back before the sale.** An order is paid in part, some of it goes back, and only then it is picked up. Does
 the customer owe that money again? Then say `"beforeSale": "money"` in `refunds`: the order's `total` stands, and a refund
 made (`at`) before the moment in `sold.at` is only money, whenever that money went. So 10.00 paid, 4.00 given back and
@@ -86,10 +93,3 @@ day it is in, with the order named. It is never corrected by a guess. Name no co
 door, is a sale. An order whose only money is a test payment is none, whatever state it is moved to. It stands among what
 was left out, as `test-payment`, with its sum. Real money makes it a sale by itself; else the owner can say that it was a
 real sale, and the books keep who said so and when. That can be taken back.
-
-**Write the day of everything.** An order, a payment, a refund or a drawer without its day belongs to no day of the books.
-It is listed beside the months until its day is entered. So fill `sold.at`, a refund's `at` and a drawer's `at` in the same
-save as the rest, and give older rows theirs in an update of the app.
-
-**What a person sees to by hand** (a change while corrections are off, a deleted sale, a row too far back) is closed with
-their name, the moment and a note. It counts as entered: it never goes by itself later, and only what changes after it does.

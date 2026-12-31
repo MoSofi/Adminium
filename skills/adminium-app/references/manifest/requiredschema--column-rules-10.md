@@ -2,6 +2,9 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+A join may read a running number or the text written from one (`format`): an order's number as a
+person types it, kept as a code so a lookup finds "br-2291".
+
 ```json
 { "ref": "number_code", "type": "text", "maxLength": 16, "nullable": true, "unique": true,
   "rules": { "formula": { "join": ["number", " "] }, "normalize": "code" } }

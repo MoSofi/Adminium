@@ -4883,6 +4883,13 @@ address or in another language.
 - `"copy": true` on the render call draws the row as it stands today beside the original, for the office
   and for the person the original belongs to. Without an original it changes nothing.
 - An answer carries `original` (`{ "format", "profile", "madeAt" }`, or `null`) and `copy`.
+- **The XML as a file** (needs 0.4.33). An add-on whose kind says `"data": ["xml"]` can hand over an e-invoice's
+  XML beside the PDF of an original. It is kept with it, as long and as safely. An answer then says
+  `"hasXml": true`, and `?format=xml` on the document's `content` address gives the file, always as a
+  download: `/api/v1/documents/<id>/content?format=xml` for the office,
+  `client.documents.contentUrl(id, 'xml')` on a customer's page. Adminium shows a button for it on the record. An
+  email that carries the document carries the PDF and the XML, or the one of them the add-on chose for
+  this customer. A copy has no XML, and neither has a document that is no original.
 - When the add-on holds it back (the customer has no address, say), nothing is handed out: the call
   answers `422` `DOCUMENT_NOT_DRAWN` in the caller's language with the `reasons`, the email that was to
   carry it fails with the same words, and the owners get a notice when nobody of the staff was asking.

@@ -2,6 +2,14 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+```json
+{ "if": [{ "eq": ["discount_kind", "percent"] },
+         { "mul": ["qty", "rate", { "sub": [1, { "div": [{ "coalesce": ["discount", 0] }, 100] }] }] },
+         { "sub": [{ "mul": ["qty", "rate"] }, { "coalesce": ["discount", 0] }] }] }
+```
+
+How a formula is worked out:
+
 - **Exactly.** Every value is read from its decimal text as an exact fraction, and nothing goes
   through a floating-point number. `1 ÷ 3 × 3` is exactly 1, and a total is the same on Postgres,
   MySQL and SQLite to the last minor unit.
@@ -115,6 +123,3 @@ A join that reads personal data lands it only in a personal column. A guest's fi
 names beside their email read as personal by their names, so the joined name needs
 `"personal": true` too; without it the check refuses the manifest. The same holds for a `copy`
 and a stamp's copy.
-
-A join may read a running number or the text written from one (`format`): an order's number as a
-person types it, kept as a code so a lookup finds "br-2291".

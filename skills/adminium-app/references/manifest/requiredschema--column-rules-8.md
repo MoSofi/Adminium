@@ -2,6 +2,14 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+```json
+{ "ref": "paid", "type": "money", "default": 0,
+  "rules": { "rollup": { "from": "payments", "via": "visit_id", "sum": "amount",
+                         "where": { "column": "voided", "eq": false },
+                         "balance": { "column": "balance", "of": "fee", "minus": ["waived"] },
+                         "cap": true } } }
+```
+
 `of` may be another total of the row, so money given back is capped by money taken: two totals
 over the same payments, `taken` (`where` `kind` `taken`) and `given_back` (`where` `kind`
 `given_back`, `balance: { "column": "refundable", "of": "taken" }`, `cap: true`). A refund past what
@@ -101,11 +109,3 @@ A condition is one of:
 | `{ "gt": [a, b] }`, `{ "gte": … }`, `{ "lt": … }`, `{ "lte": … }` | `a` is greater, greater or equal, less, or less or equal than `b`. A comparison with an empty side does not hold. |
 | `{ "isNull": column }` | The column is empty. |
 | `{ "and": [c, c, …] }`, `{ "or": [c, c, …] }` | All, or any, of 2–8 conditions. |
-
-```json
-{ "if": [{ "eq": ["discount_kind", "percent"] },
-         { "mul": ["qty", "rate", { "sub": [1, { "div": [{ "coalesce": ["discount", 0] }, 100] }] }] },
-         { "sub": [{ "mul": ["qty", "rate"] }, { "coalesce": ["discount", 0] }] }] }
-```
-
-How a formula is worked out:
