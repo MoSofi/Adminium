@@ -67,6 +67,29 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.30',
+    date: '2026-12-31',
+    title: 'Money with an old day is named, and “sent” means sent',
+    summary:
+      'Accounting tells you when a payment is entered with a day from before your books began. A mail that never went no longer reads “sent”, and card readers keep nothing else waiting.',
+    notice: {
+      title: 'What works differently after this update',
+      items: [
+        'If you use Accounting, the check can name payments you haven’t seen there before: money with a day from before your books began. It is never booked by itself. Put in the day it really came, or mark it as seen.',
+        'A rule on a schedule now skips a record that somebody changed before its run began, if it no longer matches. If two rules start at the same moment and the first changes what the second asks for, put both steps into one rule.',
+        'A mail with an address that can’t be read, such as one with two “@”, now fails and goes to nobody. Before, it went to the other recipients and counted as sent.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'Accounting: a payment, refund or credit note entered with a day from before the start of the books is named, and so is an old payment that is deleted or changed later.' },
+      { tag: 'New', text: 'Accounting: something you put right in the books by hand is named once more if it is changed back here. After the update this can also name a few that you marked earlier.' },
+      { tag: 'Improved', text: 'Automations: a rule on a schedule looks at each record again before it acts, so it no longer undoes what somebody changed in between.' },
+      { tag: 'Fixed', text: 'App mails: a message whose email never went says that it failed, and why. Before, it could go on saying “sent”.' },
+      { tag: 'Fixed', text: 'Payments: with amounts open on two card readers, sending to the books and to calendars no longer waits.' },
+      { tag: 'Fixed', text: 'Documents: an add-on that answers with an error no longer stops an invoice from being issued. Its original is made later.' },
+    ],
+  },
+  {
     version: '0.4.29',
     date: '2026-12-30',
     title: 'Refunds that never go out late, invoices that stay as they were',
