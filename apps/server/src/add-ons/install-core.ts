@@ -120,8 +120,9 @@ export interface InstallCore<List extends CoreUninstallList = CoreUninstallList>
    * version works out that the one before did not. `due` writes them down
    * before the version moves; `fill` works them out afterwards, a page of rows
    * at a time, and answers once done or after a few seconds, whichever comes
-   * first (the rest goes on by itself). `fill` never throws. `added`: columns
-   * an install adds to tables an earlier one left, as `table.column`.
+   * first (the rest goes on by itself). `fill` never throws. An install over
+   * tables an earlier one left has no `before` (null), and names the columns
+   * it `added` to them, as `table.column`.
    */
   workedOut: {
     due(input: { installId: string; key: string; before: unknown; after: Manifest; added?: readonly string[] | undefined }): Promise<void>;

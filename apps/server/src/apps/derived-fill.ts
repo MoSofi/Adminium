@@ -167,14 +167,19 @@ export function addedDerivedColumns(before: unknown, after: Manifest): DerivedCo
   return workedOutOver(derivations(after), derivedAnew(before, after));
 }
 
-/** The columns `after` works out that `before` did not, or worked out another way, as `table.column`. */
+/**
+ * The columns `after` works out that `before` did not, or worked out another
+ * way, as `table.column`. Without a `before` (an install over tables an
+ * earlier one left, whose manifest is gone) that is each of them but the
+ * copies that do not follow: what those say was right when it was written.
+ */
 export function derivedAnew(before: unknown, after: unknown): Set<string> {
   const was = derivations(before);
   const now = derivations(after);
   const due = new Set<string>();
   // A number is given to every row still without one at EVERY update, the rule changed or not: rows a person added
   // while an earlier version ran without numbering them (or before the rule) are numbered whenever the app moves on.
-  for (const [id, derivation] of now) if (derivation.kind === 'number' || was.get(id)?.rule !== derivation.rule) due.add(id);
+  for (const [id, derivation] of now) if (derivation.kind === 'number' || (was.get(id)?.rule !== derivation.rule && !(before === null && derivation.snapshot === true))) due.add(id);
   return due;
 }
 

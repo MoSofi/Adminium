@@ -14,12 +14,15 @@
  *  - BEFORE the version moves, the columns are written down by the install
  *    (`addOns.workedOutDue`): those the new version works out anew, and those
  *    that read one of them.
- *    An install over tables an earlier one left behind does the same with the
- *    columns it adds to them.
+ *    An install over tables an earlier one left behind writes down all it
+ *    works out: what that one did is not known any more.
  *  - AFTER it moved, they are worked out, each after what it reads, a page of
  *    rows at a time, every page a short transaction of its own. A column is
  *    struck off once its last page is done, so a server that stops in the
  *    middle goes on at its next start.
+ *  - WHAT CANNOT BE FILLED stays written down, with what reads it, and the
+ *    other columns go on. A row the database refuses for what it would hold
+ *    is passed by.
  *  - ONCE, at the first start of a server that knows this file, each add-on
  *    installed before is looked through for the columns its released versions
  *    left empty ({@link LEFT_BEHIND}).
@@ -64,6 +67,9 @@ const SETTING = 'addOns.workedOutDue';
 /** How many rows are read, and put right, at a time. */
 export const PAGE = 500;
 
+/** How many rows are tried one by one before a column that takes none of them is left for later. */
+const TRIES = 20;
+
 /** How long an update waits for the fill: a small shop's is done by then, a large one's goes on by itself. */
 const WAIT_MS = 5_000;
 
@@ -72,6 +78,11 @@ const WAIT_MS = 5_000;
  * before a server filled them. By the add-on's key, as `table.column`; what
  * reads one of them is worked out with it. A column an installed version does
  * not have (yet, or any more) is passed by.
+ *
+ * Left out on purpose, for the old row says more than today's answer would:
+ * Inventory's `receipts.expected_on`, `late` and `days_late` (the order's day
+ * may have been moved since) and `count_lines.set_aside` (what was set aside
+ * when it was counted), and Deliveries' `stops.address_ok`.
  */
 export const LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   // 1.0.63 to 1.0.65: goods set aside, blocked batches, what is to be ordered and what is made here.
@@ -166,24 +177,43 @@ export function createWorkedOutLater(deps: WorkedOutLaterDeps): InstallCore['wor
     const currency = async (): Promise<string | null> => (await connectionTenantConfig(meta, connectionId))?.currency ?? null;
     const put: Record<string, number> = {};
     const passed: Record<string, string> = {};
+    /** Columns that could not be filled this time, and all that read them: they stay written down. */
+    const open = new Set<string>();
+    const leaveOpen = (names: readonly string[]): void => {
+      for (const one of [...names, ...workedOutAgain(install.document, names).map((column) => `${column.table}.${column.column}`)]) open.add(one);
+    };
+    /** What a column reads was not filled at all: worked out from it, it would be wrong. */
+    const waits = new Set<string>();
     /** The version the columns were read from is still the one that runs. */
     const stands = async (): Promise<boolean> => {
       const now = await manifests.findById(installId);
       return !stopped && now !== null && now.row.status === 'installed' && now.row.version === install.row.version;
     };
-    for (const step of stepsOf(columns)) {
-      if (!(await stands())) return;
+    for (const whole of stepsOf(columns)) {
+      const step = whole.filter((one) => !waits.has(`${one.table}.${one.column}`));
+      if (step.length === 0) continue;
       const names = step.map((one) => `${one.table}.${one.column}`);
       const pass = passOf(place, step, real, currency);
       if (typeof pass === 'string') for (const name of names) passed[name] = pass;
       else {
-        const done = await fillPass(place, pass, () => stopped);
-        if (done === null) return;
-        if (done.put > 0) put[names.join(', ')] = done.put;
-        if (done.refused > 0) passed[names.join(', ')] = `the database refused ${String(done.refused)} rows`;
+        try {
+          const done = await fillPass(place, pass, stands);
+          if (done === null) return;
+          if (done.put > 0) put[names.join(', ')] = done.put;
+          if (done.refused > 0) passed[names.join(', ')] = `the database refused ${String(done.refused)} rows`;
+          if (done.failed > 0) {
+            passed[names.join(', ')] = `${String(done.failed)} rows could not be written; tried again at the next start or update`;
+            leaveOpen(names);
+          }
+        } catch (error) {
+          if (!(await stands())) return;
+          deps.log?.warn({ err: error, addOn: key, connectionId, columns: names }, 'columns an add-on works out could not be filled for the rows already there; tried again at the next start or update');
+          leaveOpen(names);
+          for (const one of workedOutAgain(install.document, names)) waits.add(`${one.table}.${one.column}`);
+        }
       }
       if (!(await stands())) return;
-      await edit((now) => ({ ...now, [installId]: (now[installId] ?? []).filter((name) => !names.includes(name)) }));
+      await edit((now) => ({ ...now, [installId]: (now[installId] ?? []).filter((name) => !names.includes(name) || open.has(name)) }));
     }
     if (Object.keys(put).length > 0) deps.log?.info({ addOn: key, connectionId, rows: put }, 'columns an add-on works out were filled for the rows from before its update');
     if (Object.keys(passed).length > 0) deps.log?.warn({ addOn: key, connectionId, passed }, 'columns an add-on works out, left as they were');
@@ -264,13 +294,12 @@ function passOf(place: Place, columns: DerivedColumn[], real: Readonly<Record<st
     return pass([column], async (db, rows) => {
       const linked = rows.filter((row) => !empty(row[copy.via]) && !(blankOnly && !empty(row[column])));
       if (linked.length === 0) return new Map();
-      const parents = (await db
-        .selectFrom(copy.toTable)
-        .select([...new Set([copy.toColumn, copy.from])] as never)
-        .where((eb) => eb(db.dynamic.ref(copy.toColumn), 'in', [...new Set(linked.map((row) => row[copy.via]))] as never))
-        .execute()) as Row[];
-      const byKey = new Map(parents.map((parent) => [String(parent[copy.toColumn]), parent[copy.from] ?? null]));
-      return new Map(linked.map((row) => [String(row[key]), { [column]: byKey.get(String(row[copy.via])) ?? null }]));
+      // Put together by the database, so a link spelled another way still finds its parent.
+      const found = (
+        await sql<Row>`select ${sql.ref(`adm_c.${key}`)} as adm_key, ${sql.ref(`adm_p.${copy.from}`)} as adm_value from ${sql.table(table.id)} as adm_c join ${sql.table(copy.toTable)} as adm_p on ${sql.ref(`adm_p.${copy.toColumn}`)} = ${sql.ref(`adm_c.${copy.via}`)} where ${sql.ref(`adm_c.${key}`)} in (${sql.join(linked.map((row) => row[key]))})`.execute(db)
+      ).rows;
+      const byKey = new Map(found.map((row) => [String(row['adm_key']), row['adm_value'] ?? null]));
+      return new Map(linked.map((row) => [String(row[key]), { [column]: byKey.get(String(row[key])) ?? null }]));
     });
   }
   if (kind === 'formula') {
@@ -336,14 +365,14 @@ const WHOLE: ReadonlySet<string> = new Set(['integer', 'bigint']);
 
 /**
  * A row the database refuses for what it would hold (a rule or a trigger of
- * the shop's own, a figure too large for its column). Anything else (a
- * statement it does not take, a table that is gone) ends the fill, and the
- * column stays due.
+ * the shop's own, a figure or a text too large for its column). Anything else
+ * (a statement it does not take, a trigger with a code of its own) may be
+ * mended by somebody: the column stays due.
  */
 function refusesTheRow(error: unknown): boolean {
   const { code, errno } = error as { code?: unknown; errno?: unknown };
   if (typeof code !== 'string') return false;
-  return /^(22003|23[0-9A-Z]{3}|P0001)$/.test(code) || code.startsWith('SQLITE_CONSTRAINT') || (typeof errno === 'number' && [1048, 1062, 1264, 1452, 1644, 1690, 3819, 4025].includes(errno));
+  return /^(2200[13]|23[0-9A-Z]{3}|P0001)$/.test(code) || code.startsWith('SQLITE_CONSTRAINT') || (typeof errno === 'number' && [1048, 1062, 1264, 1406, 1452, 1644, 1690, 3819, 4025].includes(errno));
 }
 
 const empty = (value: unknown): boolean => value === null || value === undefined;
@@ -420,8 +449,12 @@ function holds(table: ResolvedTable, column: string, stored: unknown, value: unk
   return table.columns.get(column)?.textish !== true && NUMBER.test(String(stored)) && NUMBER.test(String(value)) && sameDecimal(stored, value, PLACES);
 }
 
-/** Every row of the pass's table looked at, and those that differ put right. Null when the server is closing. */
-async function fillPass(place: Place, pass: Pass, closing: () => boolean): Promise<{ put: number; refused: number } | null> {
+/**
+ * Every row of the pass's table looked at, and those that differ put right.
+ * Null when the server is closing, or another version runs by now: asked
+ * before each page, for the column may be a person's to type in that one.
+ */
+async function fillPass(place: Place, pass: Pass, stands: () => Promise<boolean>): Promise<{ put: number; refused: number; failed: number } | null> {
   const { meta, connectionId, view, db, dialect } = place;
   const { table, writes } = pass;
   const key = table.primaryKey[0]!;
@@ -433,16 +466,23 @@ async function fillPass(place: Place, pass: Pass, closing: () => boolean): Promi
       return Object.keys(set).length === 0 ? [] : [{ key: row[key], set }];
     });
   };
-  /** Read again, held, for a save may have moved some meanwhile; then the rows it is the same for, in one statement. */
+  /**
+   * Read again, held, for a save may have moved some meanwhile; then the rows
+   * it is the same for, in one statement. THE HOLD IS THE TRANSACTION'S FIRST
+   * STATEMENT: on MySQL the first plain read fixes what every later one sees,
+   * and one made before the rows were waited for would work them out from the
+   * lines as they stood before the save that held them.
+   */
   const write = (keys: readonly unknown[]): Promise<number> =>
     retryLockRace(() =>
       ownWrite(meta, { connectionId, view, db, dialect }, [{ table, where: { column: key, values: keys }, set: new Set(writes) }], (around) =>
-        db.transaction().execute((tx) =>
-          around(tx, async () => {
-            let held = tx.selectFrom(table.id).selectAll().where(key as never, 'in', keys as never).orderBy(key as never);
-            if (dialect !== 'sqlite') held = dialect === 'postgres' ? held.forNoKeyUpdate() : held.forUpdate();
+        db.transaction().execute(async (tx) => {
+          let hold = tx.selectFrom(table.id).selectAll().where(key as never, 'in', keys as never).orderBy(key as never);
+          if (dialect !== 'sqlite') hold = dialect === 'postgres' ? hold.forNoKeyUpdate() : hold.forUpdate();
+          const held = (await hold.execute()) as Row[];
+          return around(tx, async () => {
             const alike = new Map<string, { set: Row; keys: unknown[] }>();
-            const behind = await lacks(tx, (await held.execute()) as Row[]);
+            const behind = await lacks(tx, held);
             for (const one of behind) {
               const spelled = JSON.stringify(one.set);
               const group = alike.get(spelled) ?? { set: one.set, keys: [] };
@@ -451,38 +491,48 @@ async function fillPass(place: Place, pass: Pass, closing: () => boolean): Promi
             }
             for (const { set, keys: some } of alike.values()) await tx.updateTable(table.id).set(storableValues(table, set, dialect) as never).where(key as never, 'in', some as never).execute();
             return behind.length;
-          }),
-        ),
+          });
+        }),
       ),
     );
   let put = 0;
   let refused = 0;
+  let failed = 0;
+  let why: unknown;
   let last: unknown;
+  const ended = (): { put: number; refused: number; failed: number } => {
+    // Not one went through: it is not the rows, and what reads the column must wait for it.
+    if (put === 0 && failed > 0) throw why;
+    return { put, refused, failed };
+  };
   for (;;) {
-    if (closing()) return null;
+    if (!(await stands())) return null;
     let page = db.selectFrom(table.id).selectAll().orderBy(key as never).limit(PAGE);
     if (last !== undefined) page = page.where(key as never, '>', last as never);
     const rows = (await page.execute()) as Row[];
-    if (rows.length === 0) return { put, refused };
+    if (rows.length === 0) return ended();
     last = rows.at(-1)![key];
     const behind = (await lacks(db, rows)).map((one) => one.key);
     if (behind.length > 0) {
       try {
         put += await write(behind);
-      } catch (error) {
-        if (!refusesTheRow(error)) throw error;
-        // A row the database refuses (a rule of the shop's own) is passed by, never the others with it.
+      } catch {
+        // One by one: a row that is not taken (a rule of the shop's own) is passed by, never the others with it.
         for (const one of behind) {
           try {
             put += await write([one]);
-          } catch (again) {
-            if (!refusesTheRow(again)) throw again;
-            refused += 1;
+          } catch (error) {
+            if (refusesTheRow(error)) refused += 1;
+            else {
+              failed += 1;
+              why = error;
+              if (put === 0 && failed >= TRIES) throw error;
+            }
           }
         }
       }
     }
-    if (rows.length < PAGE) return { put, refused };
+    if (rows.length < PAGE) return ended();
     // SQLite answers without a pause: the server's other work gets its turn between pages.
     await new Promise((turn) => setImmediate(turn));
   }

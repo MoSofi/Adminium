@@ -15,13 +15,20 @@
  *  - Two servers that start at once on one database put the same rows right,
  *    and neither writes over what the other has written down.
  *  - An add-on taken out and installed again newer, over its kept tables,
- *    has the columns it adds filled as an update has.
+ *    has the columns it adds, and those with another rule, filled as an
+ *    update has.
+ *  - A save that holds a row while the fill waits for it is not written over,
+ *    a sample on the connection or not. Nor is what a person types once a
+ *    later version leaves the column to people.
+ *  - A row that cannot be written leaves its column to a later start, and the
+ *    other rows and columns are filled all the same.
  *  - The composed server does the look at its start, unless it was told to run
  *    nothing.
  *  - Many rows (`FILL_ROWS`, 3,000 unless said) are filled a page at a time,
  *    and the server answers and saves meanwhile.
  */
-import { manifestsRepo, settingsRepo } from '@adminium/meta';
+import { appTablesRepo, manifestsRepo, settingsRepo } from '@adminium/meta';
+import { sql, type Kysely } from 'kysely';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createWorkedOutLater, LEFT_BEHIND, PAGE } from '../src/apps/worked-out-later.js';
@@ -41,8 +48,8 @@ const text = (ref: string, rules?: object) => ({ ref, type: 'text', maxLength: 8
 const dec = (ref: string, scale: number, rules?: object) => ({ ref, type: 'decimal', scale, nullable: true, ...(rules === undefined ? {} : { rules }) });
 const int = (ref: string, rules?: object) => ({ ref, type: 'int', nullable: true, ...(rules === undefined ? {} : { rules }) });
 
-/** Bills with lines at a rate. The second version works out what the first left to the reader; the third takes the rate double. */
-function tally(version: '1.0.0' | '1.1.0' | '1.2.0'): Record<string, unknown> {
+/** Bills with lines at a rate. The second version works out what the first left to the reader; the third takes the rate double, the fourth leaves it to people. */
+function tally(version: '1.0.0' | '1.1.0' | '1.2.0' | '1.3.0'): Record<string, unknown> {
   const later = version !== '1.0.0';
   return addOnManifest('tally', {
     version,
@@ -50,7 +57,7 @@ function tally(version: '1.0.0' | '1.1.0' | '1.2.0'): Record<string, unknown> {
     requiredSchema: {
       prefixed: true,
       tables: [
-        { ref: 'rates', columns: [pk, text('label'), dec('pct', 2), ...(later ? [dec('shown', 2, { formula: { mul: ['pct', version === '1.2.0' ? 2 : 1] } })] : [])] },
+        { ref: 'rates', columns: [pk, text('label'), dec('pct', 2), ...(version === '1.3.0' ? [dec('shown', 2)] : later ? [dec('shown', 2, { formula: { mul: ['pct', version === '1.2.0' ? 2 : 1] } })] : [])] },
         {
           ref: 'bills',
           columns: [
@@ -132,7 +139,7 @@ describe.each(ENGINES)('an add-on\'s worked-out columns on the rows from before 
     await h.rows(`INSERT INTO tally_lines (bill_id, rate_id, qty, pieces, price, state, at) VALUES
       (1, 1, 1.5, 2, 0.33, 'open', '2026-03-01 10:00:00'), (1, 2, 2, 3, 10, 'done', '2026-03-04 09:30:00'), (2, NULL, 1, NULL, 4.25, 'open', NULL)`);
   }
-  async function update(version: '1.1.0' | '1.2.0'): Promise<void> {
+  async function update(version: '1.1.0' | '1.2.0' | '1.3.0'): Promise<void> {
     await h.stageAddOn(tally(version));
     const res = await post(h, '/add-ons/tally/update', { roleTables: true });
     expect(res.statusCode, res.body).toBe(200);
@@ -298,7 +305,131 @@ describe.each(ENGINES)('an add-on\'s worked-out columns on the rows from before 
     const back = await post(h, '/add-ons', { key: 'tally', version: '1.1.0', attachTo: [] });
     expect(back.statusCode, back.body).toBe(200);
     expect(await bills()).toEqual(RIGHT_BILLS);
+    expect(await lines()).toEqual(RIGHT_LINES);
     expect(await due()).toEqual([]);
+    expect(warned).toEqual([]);
+    // Again, now with another rule on a column that is there: what follows the rate goes with it.
+    expect((await h.inject({ method: 'DELETE', url: '/add-ons/tally' })).statusCode).toBe(200);
+    await h.stageAddOn(tally('1.2.0'));
+    expect((await post(h, '/add-ons', { key: 'tally', version: '1.2.0', attachTo: [] })).statusCode).toBe(200);
+    expect(await lines()).toEqual([[0.5, 14, 7], [20, 38, 19], [4.25, null, null]]);
+    expect(await bills()).toEqual(RIGHT_BILLS);
+    expect(await due()).toEqual([]);
+  }, 120_000);
+
+  const setDue = async (columns: string[]) => settingsRepo(h.meta).set('addOns.workedOutDue', { [await installId()]: columns }, { updatedBy: null });
+  const pause = (ms: number) => new Promise((turn) => setTimeout(turn, ms));
+  const shopDb = async () => (await h.manager.data(h.connectionId)).db as unknown as Kysely<never>;
+
+  // SQLite has one writer: nothing can wait for a row there.
+  it.skipIf(!available || dialect === 'sqlite').each([false, true])('never write over a save that held the row meanwhile (a sample on the connection: %s)', async (sample) => {
+    await shop();
+    await rowsFromBefore();
+    await update('1.1.0');
+    if (sample) {
+      const key = dialect === 'postgres' ? 'SERIAL PRIMARY KEY' : 'INT AUTO_INCREMENT PRIMARY KEY';
+      await h.rows(`CREATE TABLE tally_sample_data (id ${key}, table_name VARCHAR(190) NOT NULL, row_pk VARCHAR(190) NOT NULL, row_hash VARCHAR(80), created_at VARCHAR(40))`);
+      await appTablesRepo(h.meta).record({ appKey: 'tally', manifestId: await installId(), connectionId: h.connectionId, ref: 'sample_data', tableName: 'tally_sample_data', owned: true, state: 'created', role: 'sample-ledger', prefix: null });
+    }
+    await h.rows('UPDATE tally_bills SET total = NULL WHERE id = 1');
+    await setDue(['bills.total']);
+    const db = await shopDb();
+    let filling: Promise<void> = Promise.resolve();
+    await db.transaction().execute(async (tx) => {
+      await sql`update tally_bills set title = 'held' where id = 1`.execute(tx);
+      filling = h.workedOut.fill(await installId());
+      await pause(1_500);
+      await sql`insert into tally_lines (bill_id, qty, price, amount, state) values (1, 1, 100, 100, 'open')`.execute(tx);
+      await sql`update tally_bills set total = 120.5, left_over = -115.5, open_lines = 2, twice = 241 where id = 1`.execute(tx);
+    });
+    await filling;
+    await until(async () => (await due())?.length === 0, 30_000);
+    expect((await bills())[0]).toEqual([120.5, -115.5, 2, true, 241, 5]);
+    // A copy that follows: the rate moves, and the line with it, while the fill waits for the line.
+    await h.rows('UPDATE tally_lines SET rate_now = NULL WHERE id = 1');
+    await setDue(['lines.rate_now']);
+    await db.transaction().execute(async (tx) => {
+      await sql`update tally_lines set state = 'open' where id = 1`.execute(tx);
+      filling = h.workedOut.fill(await installId());
+      await pause(1_500);
+      await sql`update tally_rates set pct = 8, shown = 8 where id = 1`.execute(tx);
+      await sql`update tally_lines set rate_now = 8 where id = 1`.execute(tx);
+    });
+    await filling;
+    await until(async () => (await due())?.length === 0, 30_000);
+    expect((await lines())[0]).toEqual([0.5, 8, 7]);
+    expect(warned).toEqual([]);
+  }, 240_000);
+
+  it.skipIf(!available || dialect === 'sqlite')('stop at the next page once a later version leaves the column to people', async () => {
+    await shop();
+    for (let from = 0; from < 3000; from += 1000) await h.rows(`INSERT INTO tally_rates (id, label, pct) VALUES ${Array.from({ length: 1000 }, (_, index) => `(${String(from + index + 1)}, 'r', 7)`).join(',')}`);
+    await update('1.1.0');
+    await until(async () => (await due())?.length === 0);
+    await h.rows('UPDATE tally_rates SET shown = NULL');
+    await setDue(['rates.shown']);
+    let filling: Promise<void> = Promise.resolve();
+    await (await shopDb()).transaction().execute(async (tx) => {
+      await sql`update tally_rates set label = 'held' where id = 1010`.execute(tx);
+      filling = h.workedOut.fill(await installId());
+      await pause(1_500);
+      await update('1.3.0');
+      await h.rows('UPDATE tally_rates SET shown = 999 WHERE id = 2700');
+    });
+    await filling;
+    await until(async () => (await due())?.length === 0, 30_000);
+    expect((await h.rows('SELECT shown FROM tally_rates WHERE id IN (2, 2700) ORDER BY id')).map((row) => num(row['shown']))).toEqual([7, 999]);
+  }, 240_000);
+
+  it.skipIf(!available || dialect === 'sqlite')('fill the rest beside a row that cannot be written, and that one once it can be', async () => {
+    await shop();
+    await rowsFromBefore();
+    await update('1.1.0');
+    await h.rows('UPDATE tally_bills SET total = NULL, left_over = NULL, open_lines = NULL, twice = NULL');
+    if (dialect === 'postgres') {
+      await h.rows("CREATE FUNCTION zz_small() RETURNS trigger AS $$ BEGIN IF NEW.total >= 20 THEN RAISE EXCEPTION 'too much' USING ERRCODE = '22023'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql");
+      await h.rows('CREATE TRIGGER zz_small BEFORE UPDATE ON tally_bills FOR EACH ROW EXECUTE FUNCTION zz_small()');
+    } else await h.rows("CREATE TRIGGER zz_small BEFORE UPDATE ON tally_bills FOR EACH ROW IF NEW.total >= 20 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'too much', MYSQL_ERRNO = 30001; END IF");
+    await setDue(['bills.total', 'bills.open_lines']);
+    await h.workedOut.fill(await installId());
+    const now = await bills();
+    expect(now.slice(1)).toEqual(RIGHT_BILLS.slice(1));
+    expect([now[0]![0], now[0]![2]]).toEqual([null, 1]);
+    expect(await due()).toEqual(expect.arrayContaining(['bills.total', 'bills.twice']));
+    expect(await due()).not.toContain('bills.open_lines');
+    expect(warned.length).toBeGreaterThan(0);
+    await h.rows(dialect === 'postgres' ? 'DROP TRIGGER zz_small ON tally_bills' : 'DROP TRIGGER zz_small');
+    await h.workedOut.fill(await installId());
+    expect(await bills()).toEqual(RIGHT_BILLS);
+    expect(await due()).toEqual([]);
+  }, 240_000);
+
+  // Elsewhere a foreign key takes the parent's key only as it is spelled there.
+  it.skipIf(!available || dialect !== 'mysql')('copy from the parent a link names, spelled another way', async () => {
+    const spell = (version: string) =>
+      addOnManifest('spell', {
+        version,
+        compatibility: { minAdminiumVersion: '0.4.25' },
+        requiredSchema: {
+          prefixed: true,
+          tables: [
+            { ref: 'parents', columns: [{ ref: 'id', type: 'id', role: 'pk' }, dec('pct', 2)] },
+            { ref: 'kids', columns: [pk, { ref: 'parent_id', type: 'fk', references: 'parents', nullable: true }, ...(version === '1.0.0' ? [] : [dec('now', 2, { copy: { via: 'parent_id', from: 'pct', mode: 'always', follow: true } })])] },
+          ],
+        },
+        pages: [{ ref: 'spell-parents', template: 'page-crud', title: { key: 't', fallback: 'Parents' }, nav: { group: 'manage', icon: 'box', order: 1 }, bindings: { main: 'parents' } }],
+      });
+    warned = [];
+    h = await addOnHarness(dialect, { log });
+    open.push(h);
+    await h.stageAddOn(spell('1.0.0'));
+    expect((await post(h, '/add-ons', { key: 'spell', version: '1.0.0', attachTo: [] })).statusCode).toBe(200);
+    const id = 'abcdef00-0000-4000-8000-00000000000a';
+    await h.rows(`INSERT INTO spell_parents (id, pct) VALUES ('${id}', 7)`);
+    await h.rows(`INSERT INTO spell_kids (parent_id) VALUES ('${id.toUpperCase()}'), ('${id}'), (NULL)`);
+    await h.stageAddOn(spell('1.1.0'));
+    expect((await post(h, '/add-ons/spell/update', { roleTables: true })).statusCode).toBe(200);
+    expect((await h.rows('SELECT now FROM spell_kids ORDER BY id')).map((row) => num(row['now']))).toEqual([7, 7, null]);
     expect(warned).toEqual([]);
   }, 120_000);
 
