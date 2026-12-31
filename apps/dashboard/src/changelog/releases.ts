@@ -79,6 +79,8 @@ const RAW: unknown = [
       { tag: 'New', text: 'Sites in languages written from the right: a section can keep its places beside a picture that can’t be turned over.' },
       { tag: 'Improved', text: 'Designer: the Style panel has all of it.' },
       { tag: 'Improved', text: 'Sites: a price, a time or a size that is a word of its own never breaks over two lines.' },
+      { tag: 'Fixed', text: 'On MySQL, a choice with a letter beyond English (“A café”, “Größe”) can be saved, and an app’s sample data with one goes in. A server that is updated puts itself right.' },
+      { tag: 'Fixed', text: 'A choice with a bracket in it (“Small (30 cm)”), and what comes after it in the list, can be saved.' },
       { tag: 'Fixed', text: 'Sites: light words on a picture that is held while the page scrolls stay readable for visitors whose device asks for less motion.' },
       { tag: 'Fixed', text: 'Sites: a film with full height, or behind its section, keeps its shape. A site that has one can look a little different after the update.' },
     ],
