@@ -22,7 +22,7 @@ const TALLY = { id: 'tally', into: { addOn: 'ledger-kit', ledger: 'units', actio
 
 /** The kit: its reads of the accounts ask for the name alone, and a thing's name is the ledger's to write. */
 function kit(): Doc {
-  const doc = ledgerKitManifest() as Doc & { compatibility: Doc; addOn: { ledgers: { actions: Record<string, { reads: Doc[] }> }[] }; requiredSchema: { tables: { ref: string; columns: Doc[] }[] } };
+  const doc = structuredClone(ledgerKitManifest()) as Doc & { compatibility: Doc; addOn: { ledgers: { actions: Record<string, { reads: Doc[] }> }[] }; requiredSchema: { tables: { ref: string; columns: Doc[] }[] } };
   doc.compatibility = { ...doc.compatibility, minAdminiumVersion: '0.4.33' };
   for (const action of Object.values(doc.addOn.ledgers[0]!.actions)) for (const read of action.reads) if (read['table'] === 'accounts') Object.assign(read, { columns: ['name'], limit: 3000 });
   const things = doc.requiredSchema.tables.find((table) => table.ref === 'things')!;
