@@ -20,6 +20,7 @@ import { workspaceIdQuery } from '../../workspaces/list-filter.js';
 import { z } from 'zod';
 
 import { STATEMENT_PERIODS } from '../../documents/statement.js';
+import { recordChildrenBody, recordDryRunBody } from '../data/schema.js';
 
 export const documentIdParams = z.object({ id: z.string().min(1).max(36) }).strict();
 /** Of a document's files, the one a program reads: an e-invoice's XML, always as a download. Left out: the document itself. */
@@ -155,8 +156,18 @@ export const appDocumentRenderBody = z
   })
   .strict();
 
-/** What would hold a row's original back, and what is only worth a look: asked before the row is issued, nothing is drawn. */
-export const appDocumentCheckBody = appDocumentRenderBody.pick({ kind: true, ref: true, pk: true }).strict();
+/**
+ * What would hold a row's original back, and what is only worth a look: asked
+ * before the row is issued, nothing is drawn. The row is a stored one (`pk`),
+ * or one that is not saved (`values`, with the rows below it, as a create
+ * takes them).
+ */
+export const appDocumentCheckBody = appDocumentRenderBody
+  .pick({ kind: true, ref: true })
+  .extend({ pk: appDocumentRenderBody.shape.pk.optional(), values: recordDryRunBody.shape.values.optional(), children: recordChildrenBody })
+  .strict()
+  .refine((body) => (body.pk === undefined) !== (body.values === undefined), 'name a stored row (pk), or give the values of one that is not saved')
+  .refine((body) => body.children === undefined || body.values !== undefined, { message: 'only a row that is not saved is sent with its rows', path: ['children'] });
 export const appDocumentCheckReply = z.object({ reasons: z.array(documentReason), hints: z.array(documentReason) });
 
 export const appDocumentRenderReply = z.object({

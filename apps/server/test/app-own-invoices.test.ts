@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: MIT
+/**
+ * AN APP'S OWN INVOICES (`books.invoices`), on every engine: tables built on
+ * no shape, issued as a shape's are. One original each, no number before it
+ * can be made, a credit note that takes a part back; and, before anything is
+ * saved, what would hold the original of such a row back.
+ */
+import { BOOKS_INVOICES_FLOOR } from '@adminium/manifest';
+import { documentProfilesRepo, documentsRepo, manifestsRepo, originalDuesRepo, permissionsRepo, rolesRepo, usersRepo, type DocumentProfile, type EnqueueJobInput } from '@adminium/meta';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { buildServer, type AdminiumServer } from '../src/app.js';
+import type { WriteContext } from '../src/crud/write-context.js';
+import { UndoStore } from '../src/crud/undo.js';
+import { createDocumentPipeline } from '../src/documents/compose.js';
+import { createDuesWatch, makeDue, type DuesDeps } from '../src/documents/dues.js';
+import { issuingTable } from '../src/documents/originals.js';
+import { renderDocument, type RenderDeps } from '../src/documents/render.js';
+import { rbacPlugin } from '../src/plugins/rbac.js';
+import { dataRoutes } from '../src/routes/data/index.js';
+import type { UnsavedRows } from '../src/routes/data/unsaved.js';
+import { documentRoutes } from '../src/routes/documents/index.js';
+import { addOnManifest } from './app-add-ons.helpers.js';
+import { installStudio, NOON, type StudioHarness } from './app-documents.helpers.js';
+import { withoutDefaultDataGrants } from './builtin-grants.js';
+import { creditsManifest, creditsShape, drawingAddOn, HELD, HINTS, REASONS, SAMPLE } from './document-originals.helpers.js';
+import { makeEnv } from './helpers.js';
+import { LEGS, writerFor } from './invoicing-install.helpers.js';
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).BOOKS_INVOICES_FLOOR }));
+
+type Values = Record<string, unknown>;
+
+const WORDS = {
+  table: 'invoices',
+  document: { number: 'number', day: 'issued_on', currency: 'currency', when: { column: 'status', in: ['sent'] }, void: { column: 'status', in: ['void'] }, net: 'subtotal', tax: 'tax', total: 'total', rate: 'tax_rate' },
+  credits: { part: 'credit_notes', number: 'number', day: 'issued_on', amount: 'amount', rate: 'tax_rate' },
+};
+
+/** The studio with tables of its own: built on nothing, so its documents say every slot themselves. */
+function manifest(says = true): Values {
+  const made = creditsManifest();
+  const { tables } = made['requiredSchema'] as { tables: (Values & { ref: string; columns: Values[] })[] };
+  for (const table of tables) {
+    delete table['builtOn'];
+    delete table['part'];
+  }
+  const invoices = tables.find((table) => table.ref === 'invoices')!;
+  invoices.columns.push({ ref: 'billed_town', type: 'text', maxLength: 80, nullable: true });
+  invoices['states'] = { column: 'status', initial: 'draft', moves: { draft: ['sent', 'void'], sent: ['void'] }, lock: { when: ['sent', 'void'] } };
+  const lines = { collection: { table: 'invoice_lines', via: 'invoice_id', orderBy: 'position', columns: { description: 'description', amount: 'amount' } } };
+  const documents = made['documents'] as (Values & { kind: string; table: string; mapping: Values })[];
+  const invoice = documents.find((one) => one.kind === 'invoice')!;
+  Object.assign(invoice, { issuedTo: { column: 'client_id' } });
+  Object.assign(invoice.mapping, { number: { column: 'number' }, total: { column: 'total' }, clientTown: { column: 'billed_town' }, lines });
+  Object.assign(documents.find((one) => one.table === 'credit_notes')!.mapping, {
+    number: { column: 'number' },
+    amount: { column: 'amount' },
+    invoiceNumber: { via: 'invoice_id', column: 'number' },
+  });
+  for (const entry of made['publicAccess'] as Values[]) if (entry['table'] === 'payments') delete entry['documents'];
+  made['compatibility'] = { minAdminiumVersion: BOOKS_INVOICES_FLOOR };
+  Object.assign(made['outbox'] as Values, { classes: { 'invoice-sent': 'service', note: 'service', 'invoice-maybe': 'service' } });
+  if (says) made['books'] = { invoices: WORDS };
+  return made;
+}
+
+describe.each(LEGS)('an app that keeps its invoices in tables of its own, on %s', (dialect, reachable) => {
+  let h: StudioHarness;
+  let store: MetaHandle;
+  let pipeline: RenderDeps;
+  let writer: Awaited<ReturnType<typeof writerFor>>;
+  let deps: DuesDeps;
+  let app: AdminiumServer;
+  let clock = NOON;
+  let [invoice, note]: DocumentProfile[] = [];
+  let queued: EnqueueJobInput[] = [];
+  const people: Record<string, string> = {};
+  const addOn = drawingAddOn();
+  const RULE: WriteContext = { origin: 'automation', hops: 1, actor: { kind: 'automation', id: 'rule_1', label: 'Send on the first' }, request: null };
+
+  const draft = async (more: Values = {}): Promise<number> => {
+    const id = Number((await writer.create('invoices', { client_id: 1, billed_to: 'Ann Ltd', total: '100', currency: 'EUR', ...more }))['id']);
+    await writer.create('invoice_lines', { invoice_id: id, position: 1, description: 'Design', amount: '100' });
+    return id;
+  };
+  const send = async (id: number, context?: WriteContext) => await writer.update('invoices', id, { status: 'sent', issued_on: '2026-09-10' }, context);
+  const row = async (id: number, ref = 'invoices'): Promise<Values> => (await h.rows(`select * from ${h.real(ref)} where id = ${String(id)}`))[0]!;
+  const digits = async (id: number): Promise<number> => Number(/\d+$/.exec(String((await row(id))['number']))![0]);
+  const owed = async (id: number, profile = invoice!) => await originalDuesRepo(h.meta).ofRow(h.connectionId, { table: profile.table, pk: { id } });
+  const originals = async (id: number, profile = invoice!) => (await documentsRepo(h.meta).originalsOf(h.connectionId, { table: profile.table, pk: { id } })).filter((one) => one.kind === profile.kind);
+  const work = async (): Promise<void> => {
+    const jobs = queued;
+    queued = [];
+    for (const job of jobs) for (const id of (job.payload as { ids: string[] }).ids) await makeDue(deps, id, 'job_1');
+  };
+  const say = async (says: boolean): Promise<void> => {
+    clock += 1_000_000;
+    await h.meta.db.updateTable('adminium_manifests').set({ manifest: JSON.stringify(manifest(says)), updatedAt: clock }).where('manifestKey', '=', 'studio').execute();
+    // What is known of a table's words is used for a second before it is read again.
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+  };
+  const check = async (body: Values, who = 'desk') => await app.inject({ method: 'POST', url: '/api/v1/apps/studio/documents/check', headers: { 'x-test-user-id': people[who]! }, payload: { ref: 'invoices', kind: 'invoice', ...body } });
+  /** Everything a look must leave as it was. */
+  const kept = async () => {
+    const count = async (table: string) => Number((await h.meta.db.selectFrom(table as never).select(h.meta.db.fn.countAll().as('n') as never).executeTakeFirstOrThrow() as { n: unknown }).n);
+    return {
+      rows: await Promise.all(['invoices', 'invoice_lines', 'credit_notes'].map(async (ref) => Number((await h.rows(`select count(*) as n from ${h.real(ref)}`))[0]!['n']))),
+      meta: await Promise.all(['adminium_audit_log', 'adminium_documents', 'adminium_original_dues', 'adminium_files'].map(count)),
+      sequences: await h.meta.db.selectFrom('adminium_document_sequences').selectAll().execute(),
+      jobs: queued.length,
+    };
+  };
+
+  beforeAll(async () => {
+    if (!reachable) return;
+    store = await META_ENGINES.find((one) => one.name === dialect)!.make();
+    h = await installStudio(dialect, manifest(), async (meta) => {
+      await manifestsRepo(meta, { encrypt: (v) => v, decrypt: (v) => v }).install({ manifestKey: 'invoices', version: '1.0.0', kind: 'add-on', source: 'file', document: addOnManifest('invoices', { compatibility: { minAdminiumVersion: BOOKS_INVOICES_FLOOR, requires: [] }, addOn: { attaches: [{ app: 'studio' }], slots: [], shapes: [creditsShape()] } }) });
+    }, undefined, store.meta, { 'seeds/studio.sample.json': JSON.stringify(SAMPLE) });
+    pipeline = { ...createDocumentPipeline({ meta: h.meta, manager: h.manager, storage: h.storage, runtime: () => addOn.now }), now: () => (clock += 10) };
+    Object.assign(h.pipeline, pipeline);
+    deps = { meta: h.meta, manager: h.manager, pipeline, enqueue: (job) => Promise.resolve(void queued.push(job)), now: () => clock };
+    h.manager.watchCommits(createDuesWatch(deps));
+    writer = await writerFor(h);
+    const profiles = await documentProfilesRepo(h.meta).listOwnedBy(h.connectionId, 'studio');
+    const of = (kind: string, ref: string) => profiles.find((one) => one.kind === kind && one.table === writer.targetOf(ref).table.id)!;
+    [invoice, note] = [of('invoice', 'invoices'), of('credit-note', 'credit_notes')];
+    await h.sql(`insert into ${h.real('clients')} (id, email, name, company) values (1, 'ann@north-studio.dev', 'Ann', 'Ann Ltd')`);
+
+    // The staff routes as the server registers them, and people with rights of their own.
+    await withoutDefaultDataGrants(h.meta);
+    const table = (ref: string) => `${h.connectionId}/${writer.targetOf(ref).table.id}`;
+    const all = ['clients', 'invoices', 'invoice_lines', 'credit_notes', 'payments', 'settings', 'proposals'];
+    for (const [name, creates] of [['desk', ['invoices', 'invoice_lines', 'credit_notes']], ['reader', []], ['heads', ['invoices']]] as const) {
+      const user = await usersRepo(h.meta).create({ email: `${name}@north-studio.dev`, name, status: 'active' });
+      const role = await rolesRepo(h.meta).create({ slug: `${name}-role`, name });
+      await rolesRepo(h.meta).assignToUser(user.id, role.id);
+      for (const ref of all) await permissionsRepo(h.meta).grant(role.id, 'table', table(ref), { read: true, create: (creates as readonly string[]).includes(ref), update: false, delete: false, export: false, import: false, read_pii: true } as never);
+      people[name] = user.id;
+    }
+    app = await buildServer({ env: makeEnv(), logger: false });
+    app.addHook('onRequest', async (request) => {
+      const user = await usersRepo(h.meta).findById(String(request.headers['x-test-user-id']));
+      if (user !== null) Object.assign(request, { user: { id: user.id, name: user.name, email: user.email }, session: { id: 'ses_test' } });
+    });
+    await app.register(rbacPlugin, { meta: h.meta });
+    const unsaved: UnsavedRows = { tryRow: null };
+    await app.register(async (api) => {
+      await api.register(dataRoutes({ manager: h.manager, meta: h.meta, undoStore: new UndoStore(Date.now), writes: writer.writes, unsaved }));
+      await api.register(documentRoutes({ meta: h.meta, storage: h.storage, runtime: () => addOn.now, enqueue: () => Promise.resolve({ id: 'job_1' }), pipeline, unsaved }));
+    }, { prefix: '/api/v1' });
+    await app.ready();
+  }, 180_000);
+
+  beforeEach(() => {
+    queued = [];
+    Object.assign(addOn.state, { credits: true, first: true, on: true, held: false, needsAddress: false, needsTown: true, fails: false, hints: false, inputs: [], checks: [] });
+  });
+
+  afterAll(async () => {
+    if (!reachable) return;
+    await app.close();
+    await h.close();
+    await store.destroy();
+  });
+
+  it.skipIf(!reachable)('its invoice has one original, made of what was said when it was sent', async () => {
+    const id = await draft({ billed_town: 'Annville' });
+    expect(await owed(id)).toEqual([]);
+    await send(id);
+    expect(await owed(id)).toHaveLength(1);
+    await h.sql(`update ${h.real('invoice_lines')} set description = 'Changed' where invoice_id = ${String(id)}`);
+    await work();
+    const [made, ...others] = await originals(id);
+    expect([made, others]).toMatchObject([{ kind: 'invoice', number: (await row(id))['number'] }, []]);
+    expect(JSON.stringify(made!.subject)).toContain('Design');
+    expect(await renderDocument(pipeline, { profileId: invoice!.id, pk: { id }, actorKind: 'user', reuse: true })).toMatchObject({ status: 'rendered', reused: true, document: { id: made!.id } });
+  });
+
+  it.skipIf(!reachable)('one whose document cannot be made is refused at the desk, and its number is the next one’s', async () => {
+    const good = await draft({ billed_town: 'Annville' });
+    await send(good);
+    const last = await digits(good);
+    const id = await draft();
+    await expect(send(id)).rejects.toMatchObject({ statusCode: 422, code: 'DOCUMENT_HELD_BACK', message: expect.stringContaining(HELD['en-US']) });
+    expect(await row(id)).toMatchObject({ status: 'draft' });
+    expect(await owed(id)).toEqual([]);
+    await writer.update('invoices', id, { billed_town: 'Annville' });
+    await send(id);
+    expect(await digits(id)).toBe(last + 1);
+    // A rule cannot put anything right: issued, and held.
+    const ruled = await draft();
+    await send(ruled, RULE);
+    expect([await row(ruled), await owed(ruled)]).toMatchObject([{ status: 'sent' }, [{}]]);
+  });
+
+  it.skipIf(!reachable)('a credit note on it has its original after the invoice’s own', async () => {
+    const id = await draft({ billed_town: 'Annville' });
+    await send(id);
+    const credit = Number((await writer.create('credit_notes', { invoice_id: id, number: `CN-${String(id)}`, issued_on: '2026-09-12', amount: '20' }))['id']);
+    await work();
+    expect(await originals(credit, note)).toMatchObject([{ kind: 'credit-note', number: `CN-${String(id)}` }]);
+    const asked = addOn.state.inputs.filter((one) => one.kind === 'credit-note' && one.original !== undefined);
+    expect(asked[0]!.original!.others).toEqual([{ kind: 'invoice', format: 'zugferd', profile: 'en16931', number: (await row(id))['number'] }]);
+  });
+
+  it.skipIf(!reachable)('without the word its invoices are plain papers, and those of before stay so once an update says it', async () => {
+    await say(false);
+    expect(await issuingTable(h.meta, h.connectionId, writer.targetOf('invoices').table, 'studio')).toBeNull();
+    const early = await draft();
+    await send(early);
+    expect(await row(early)).toMatchObject({ status: 'sent' });
+    expect([await owed(early), queued.length]).toEqual([[], 0]);
+    expect((await check({ values: { client_id: 1, total: '100' } })).json()).toEqual({ reasons: [], hints: [] });
+    await say(true);
+    expect(await issuingTable(h.meta, h.connectionId, writer.targetOf('invoices').table, 'studio')).toMatchObject({ part: 'document' });
+    const drawn = await renderDocument(pipeline, { profileId: invoice!.id, pk: { id: early }, actorKind: 'user', reuse: true });
+    expect(drawn).toMatchObject({ status: 'rendered' });
+    expect([await originals(early), await owed(early)]).toEqual([[], []]);
+  });
+
+  describe('asked about before it is saved', () => {
+    const values = { client_id: 1, billed_to: 'Ann Ltd', total: '100', currency: 'EUR' };
+    const relation = () => writer.view.model.relations.find((one) => one.from.tableId === writer.targetOf('invoice_lines').table.id && one.to.tableId === writer.targetOf('invoices').table.id)!.id;
+    const withLine = (more: Values = {}) => ({ values: { ...values, ...more }, children: { [relation()]: [{ values: { position: 1, description: 'Unsaved work', amount: '100' } }] } });
+
+    it.skipIf(!reachable)('answers what would hold it back, of the row with its lines, and leaves nothing behind', async () => {
+      addOn.state.hints = true;
+      const before = await kept();
+      const { hint: _, ...said } = HINTS[0]!;
+      const res = await check(withLine());
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toEqual({ reasons: REASONS, hints: [said] });
+      const asked = addOn.state.checks.at(-1)!;
+      expect(asked).toMatchObject({ kind: 'invoice', original: { others: [], first: true } });
+      // A number of nobody's, so that only what can be put right is said.
+      expect((asked.subject['fields'] as Values)['number'] ?? asked.subject['number']).toMatch(/^[0-9a-f]{12}$/);
+      expect(JSON.stringify(asked.subject)).toContain('Unsaved work');
+      expect((await check(withLine({ billed_town: 'Annville' }))).json()).toEqual({ reasons: [], hints: [said] });
+      expect(await kept()).toEqual(before);
+    });
+
+    it.skipIf(!reachable)('takes no number: the next one sent has the next', async () => {
+      const first = await draft({ billed_town: 'Annville' });
+      await send(first);
+      for (let n = 0; n < 3; n += 1) expect((await check(withLine())).statusCode).toBe(200);
+      const next = await draft({ billed_town: 'Annville' });
+      await send(next);
+      expect(await digits(next)).toBe((await digits(first)) + 1);
+    });
+
+    it.skipIf(!reachable)('is a create, tried: who may not create the row, or a line of it, is told nothing', async () => {
+      const before = await kept();
+      for (const [who, body] of [['reader', { values }], ['heads', withLine()]] as const) {
+        const res = await check(body, who);
+        expect(res.statusCode, res.body).toBe(403);
+        expect(res.body).not.toContain(HELD['en-US']);
+      }
+      expect(addOn.state.checks).toEqual([]);
+      expect((await check({ values }, 'heads')).statusCode).toBe(200);
+      const after = await kept();
+      expect({ ...after, meta: after.meta.slice(1) }).toEqual({ ...before, meta: before.meta.slice(1) });
+      // A refusal is on the record, as a refused create's is: which right was missing, and nothing of the row.
+      const refusals = await h.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'permission.denied').execute();
+      expect(refusals.length).toBe(after.meta[0]! - before.meta[0]!);
+      expect(JSON.stringify(refusals)).not.toMatch(/Ann Ltd|Unsaved work/);
+    });
+
+    it.skipIf(!reachable)('refuses what a create refuses, and a row said twice or not at all', async () => {
+      const before = await kept();
+      expect((await check({ values: { ...values, no_such_column: 1 } })).statusCode).toBeGreaterThanOrEqual(400);
+      expect((await check({ values: { ...values, client_id: 999 } })).statusCode).toBeGreaterThanOrEqual(400);
+      const id = await draft();
+      for (const body of [{}, { pk: { id }, values }, { pk: { id }, children: {} }]) expect((await check(body)).statusCode).toBe(422);
+      expect((await check({ pk: { id } })).json()).toMatchObject({ reasons: REASONS });
+      const after = await kept();
+      expect([after.meta, after.jobs]).toEqual([before.meta, before.jobs]);
+    });
+
+    it.skipIf(!reachable)('of a credit note, knows the invoice it is written on', async () => {
+      const id = await draft({ billed_town: 'Annville' });
+      await send(id);
+      await work();
+      addOn.state.held = true;
+      const before = await kept();
+      const res = await check({ ref: 'credit_notes', kind: 'credit-note', values: { invoice_id: id, issued_on: '2026-09-12', amount: '20' } });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toMatchObject({ reasons: REASONS });
+      expect(addOn.state.checks.at(-1)).toMatchObject({ kind: 'credit-note', original: { others: [{ kind: 'invoice', number: (await row(id))['number'] }] } });
+      expect(await kept()).toEqual(before);
+    });
+  });
+});

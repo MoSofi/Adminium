@@ -6740,7 +6740,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 : prepared.checked;
           // The root was prepared before the write began: a copy that follows its parent is read again from the parent, held.
           const current = !dry && row === rootRow ? brand(await followNow({ db: trx, dialect: within.dialect, rules: prepared.rules, values: placed, currency, stamps: { table: within.table, stored: null, zone: () => zoneFor(prepared.rules, within) } })) : placed;
-          const counted = dry ? current : brand(afterCounted(prepared.rules, 'create', context.origin, current, await claimSequences(prepared.rules, 'create', within, current, opts.sequences)));
+          const counted = dry ? (row === rootRow && input.look !== undefined ? brand({ ...current, ...Object.fromEntries(Object.entries(input.look.standIn).filter(([column]) => (current[column] ?? null) === null)) }) : current) : brand(afterCounted(prepared.rules, 'create', context.origin, current, await claimSequences(prepared.rules, 'create', within, current, opts.sequences)));
           let out: { row: Row; values: CheckedRow };
           try {
             out = await insertWithCodes(within, counted, prepared.codes, undefined, true);
@@ -6982,7 +6982,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // The price is as the caller was shown it without the code that no longer stands: the code is refused after all.
         const heldBack = adjusted.find((one) => one.heldBack !== undefined)?.heldBack;
         if (heldBack !== undefined) refusedCode(heldBack);
-        if (dry) throw new TreeSignal('dry', outcome);
+        if (dry) {
+          await input.look?.at(trx, outcome.root);
+          throw new TreeSignal('dry', outcome);
+        }
         return outcome;
       };
 

@@ -1274,25 +1274,54 @@ function openColumns(base: DrawBase, source: SourceRead, parted: readonly string
  * asked first. Everything is read through the save's own connection; nothing
  * is written.
  */
-export async function heldAtOnce(deps: RenderDeps, input: { profile: DocumentProfile; pk: Readonly<Record<string, unknown>>; as: IssuedState; frozen: string; db: Kysely<SourceDatabase> }): Promise<HeldReason[]> {
+export async function heldAtOnce(deps: RenderDeps, input: AskedInside): Promise<HeldReason[]> {
+  return (await askInside(deps, input, 'askFirst')).reasons;
+}
+
+/**
+ * What would hold back, and what is worth a look on, the original of a row
+ * that is not saved: asked inside a quote of its save, which is rolled back,
+ * and of the very things the save would ask it of. Nothing is written.
+ */
+export async function checkUnsaved(deps: RenderDeps, input: Omit<AskedInside, 'frozen'> & { ownLanguage: string }): Promise<Checked | Extract<RenderOutcome, { status: 'failed' }>> {
+  try {
+    const kept = await keepForLater(deps, { ...input, at: (deps.now ?? Date.now)() });
+    return kept === null ? { status: 'checked', reasons: [], hints: [] } : await askInside(deps, { ...input, frozen: kept.frozen }, 'whoever');
+  } catch (cause) {
+    if (!(cause instanceof DocumentReadError)) throw cause;
+    return { status: 'failed', document: null, error: cause.message };
+  }
+}
+
+interface AskedInside {
+  profile: DocumentProfile;
+  pk: Readonly<Record<string, unknown>>;
+  as: IssuedState;
+  frozen: string;
+  db: Kysely<SourceDatabase>;
+}
+
+/** `askFirst`: only an add-on that wants to be asked before a row is issued. */
+async function askInside(deps: RenderDeps, input: AskedInside, whom: 'askFirst' | 'whoever'): Promise<Checked> {
   const { profile, as, db } = input;
+  const nothing: Checked = { status: 'checked', reasons: [], hints: [] };
   const kept = unfreeze<SourceRead>(input.frozen);
   const runtime = deps.runtime();
   const entry = runtime === null ? null : providerByKey(runtime, DOCUMENT_RENDER_CONTRACT, DOCUMENT_RENDER_VERSION, profile.addOnKey);
   const provider = entry === null ? null : renderingProviderOf(entry.module);
   const all = provider?.originals?.() ?? [];
   const mine = all.find((one) => one.kind === profile.kind && one.when === as);
-  if (kept === null || kept.source === null || provider?.check === undefined || mine?.askFirst !== true) return [];
+  if (kept === null || kept.source === null || provider?.check === undefined || mine === undefined || (whom === 'askFirst' && mine.askFirst !== true)) return nothing;
   const tables = mappedTables(profile.mapping as ProfileMapping, profile.table);
   const read = as === 'credited' ? await deps.issuedAs?.({ profile, row: kept.source.row, tables, db }) : undefined;
   const credited = read?.on == null ? undefined : await creditedOf(deps, profile, all, read.on);
-  if (credited?.due?.state === 'held') return [{ code: 'document-first', about: 'invoice', text: await documentFirst(deps.meta, credited.due.number) }];
+  if (credited?.due?.state === 'held') return { ...nothing, reasons: [{ code: 'document-first', about: 'invoice', text: await documentFirst(deps.meta, credited.due.number) }] };
   // No link is made for a row that may not be issued.
   const within: RenderDeps = { ...deps, readSource: (of) => deps.readSource({ ...of, db }), payLinkFor: undefined };
   const base: DrawBase = { profile, provider, tables, schema: await loadSnapshotView(deps.meta, profile.connectionId).catch(() => null), at: kept.at, together: mine.together, credited, ...(read === undefined ? {} : { number: read?.number ?? null }) };
   const then = asItStood(base, kept, null);
   const others = credited?.original == null ? [] : [credited.original].map((one) => ({ kind: one.kind, format: one.original!.format, profile: one.original!.profile, number: one.number }));
-  return (await drawRow(within, then.base, { profileId: profile.id, pk: input.pk, actorKind: 'system', locale: kept.locale }, then.source, { as: 'check', others, first: true })).reasons;
+  return await drawRow(within, then.base, { profileId: profile.id, pk: input.pk, actorKind: 'system', locale: kept.locale }, then.source, { as: 'check', others, first: true });
 }
 
 /** The original one row is owed of a kind, made now if it can be: nothing else is drawn, handed out or mailed. */

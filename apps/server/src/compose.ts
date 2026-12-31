@@ -524,6 +524,7 @@ import { hashPassword } from './auth/passwords.js';
 import { connectRoutes } from './routes/connect/index.js';
 import { connectionsRoutes } from './routes/connections/index.js';
 import { dataRoutes } from './routes/data/index.js';
+import type { UnsavedRows } from './routes/data/unsaved.js';
 import { emailTemplatesRoutes } from './routes/email-templates/index.js';
 import type { ResolveCatalogTemplate } from './templates/remix.js';
 import type { OfferedTemplate } from './designer/offer-template.js';
@@ -4296,7 +4297,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(
         schemaDdlRoutes({ manager, meta, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET) }),
       );
-      await api.register(dataRoutes({ manager, meta, undoStore, files: fileReconciler, writes: recordWrites, removeSpecial: createSpecialRemover(specialRows), secret: env.ADMINIUM_SECRET, hub: jobs.hub }));
+      // What the data routes offer to the document routes below: a row nobody has saved, tried and rolled back.
+      const unsaved: UnsavedRows = { tryRow: null };
+      await api.register(dataRoutes({ manager, meta, undoStore, files: fileReconciler, writes: recordWrites, removeSpecial: createSpecialRemover(specialRows), secret: env.ADMINIUM_SECRET, hub: jobs.hub, unsaved }));
       // M7 data-io + reports/notifications: exports and imports share
       // the jobs pipeline wired above; scheduled reports ride the same registry
       // via the poll schedule below.
@@ -4485,6 +4488,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           runtime: () => addOnRuntime,
           // An app's staff screen draws through the same pipeline as every other door.
           pipeline: documents,
+          unsaved,
           enqueue: (input) => jobs.enqueue(input as never),
         }),
       );

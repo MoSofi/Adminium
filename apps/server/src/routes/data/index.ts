@@ -240,6 +240,7 @@ import {
   findPersonBody,
   findPersonReply,
 } from './schema.js';
+import type { UnsavedRow, UnsavedRows } from './unsaved.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { scrubUrlForLog } from '../../log-scrub.js';
 
@@ -286,6 +287,8 @@ export interface DataRoutesDeps {
    * address as the public side keys it. Absent: only locks kept by the row.
    */
   secret?: string | undefined;
+  /** Where a row that is not saved is tried for another door (`unsaved.ts`). */
+  unsaved?: UnsavedRows | undefined;
   /** Removes one row of a special table, with its files and what belongs to it (`special/remove.ts`). Absent: none is removed here. */
   removeSpecial?: SpecialRemover | undefined;
 }
@@ -483,7 +486,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      * — whose table, column or row is not theirs to read. The refusal of a
      * child row is told as they read the child's table.
      */
-    app.addHook('onError', async (request, _reply, error) => {
+    const scrubForReader = async (request: FastifyRequest, error: unknown): Promise<void> => {
       const ctx = readersOf.get(request);
       if (ctx === undefined || !(error instanceof AppError)) return;
       const relation = (error.details as { relation?: unknown } | null | undefined)?.relation;
@@ -497,7 +500,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         Object.defineProperty(error, 'details', { value: scrubbed.details, configurable: true });
         Object.defineProperty(error, 'message', { value: scrubbed.message, configurable: true, writable: true });
       }
-    });
+    };
+    app.addHook('onError', async (request, _reply, error) => await scrubForReader(request, error));
     /*
      * A REQUEST OF SOMEBODY WHO REACHES ONLY SOME ROWS (`crud/row-limit.ts`).
      *
@@ -517,10 +521,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       row: Row;
     }
     const madeFor = new WeakMap<FastifyRequest, MadeStaffPerson[]>();
-    app.addHook('onError', async (request, _reply, error) => {
+    const hideKeyNames = (request: FastifyRequest, error: unknown): void => {
       if (!limitedOf.has(request) || !(error instanceof AppError) || error.code !== 'FK_VIOLATION') return;
       Object.defineProperty(error, 'details', { value: { constraint: null, detail: null }, configurable: true });
-    });
+    };
+    app.addHook('onError', async (request, _reply, error) => hideKeyNames(request, error));
     /** A row a write made or changed, as its writer may be told it: whole while they reach it, else its key. */
     const toldRow = async (ctx: DataContext, data: Row): Promise<Row> => {
       if (ctx.rows === null) return data;
@@ -612,7 +617,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       if (count === 0 && (ctx.rows !== null || (after ?? null) === null)) throw new NotFoundError('Record not found.', { pk });
     };
 
-    async function contextFor(request: FastifyRequest, action: TableAction, otherTable?: string): Promise<DataContext> {
+    async function contextFor(request: FastifyRequest, action: TableAction, otherTable?: string, otherConnection?: string): Promise<DataContext> {
       /*
        * 401 without a principal, BEFORE any lookup. The resolution below
        * answers differently for a missing connection, an un-introspected one,
@@ -623,10 +628,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
        * undo route below have always opened this way.
        */
       await app.rbac.resolve(request);
-      const { connectionId, table: named } = request.params as {
+      const { connectionId: ownConnection, table: named } = request.params as {
         connectionId: string;
         table: string;
       };
+      // Named by a door whose own address has neither (`unsaved.ts`).
+      const connectionId = otherConnection ?? ownConnection;
       // A route that reads a second table (a parent's removed children) asks for it by name, judged as the first.
       const tableParam = otherTable ?? named;
       const connection = await manager.mustFind(connectionId);
@@ -1524,6 +1531,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       mode: 'save' | 'dry',
       /** A save's price check on the record as it leaves it, and the retry key it is found again by. */
       guards: { expect?: ((row: Row, priced?: PriceAnswer) => void) | undefined; retry?: { column: string; hash: string } | undefined } = {},
+      /** Of a quote: what looks at the record before it is rolled back. */
+      look?: UnsavedRow['look'],
     ): Promise<{ outcome: TreeOutcome; links: { relationId: string; before: string[]; after: string[] }[]; children: UndoChildren[]; events: ChildEvent[] }> {
       const relations = new Map<string, ResolvedChild>();
       // What the app declares for its guests' creates of these rows: the lists below each row, and what they are held to.
@@ -1604,6 +1613,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         ...(mode === 'save' ? { leaveDoor: true as const } : {}),
         // A row that takes a resource for a time, sent alone with a retry key: placed under its lock, as a create with no key is.
         placeRoot: guards.retry !== undefined,
+        look,
         checks: rules.checks,
         siblings: rules.siblings,
         // The record's link rows, in the same transaction (a quote links nothing).
@@ -4285,6 +4295,28 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         return { data: staffRow(ctx.dialect, tree.outcome.root, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings, true)), ...(await timetableOf(request, ctx, tree.outcome.root, true)) };
       },
     );
+
+    /** A row that is not saved, tried for a door elsewhere: the very quote above, looked at and rolled back. */
+    if (deps.unsaved !== undefined) {
+      deps.unsaved.tryRow = async (request, row) => {
+        try {
+          const ctx = await contextFor(request, 'create', row.table, row.connectionId);
+          const sentChildren = await childrenByRelation(ctx, row.children);
+          const values = allowlistValues(ctx, row.values);
+          await assertFileColumns(ctx, values);
+          // Judged as the save is, a limited column left out included: nobody asks about a row they could not create.
+          await assertCreatable(request, ctx.connectionId, ctx.table, values);
+          await judgeWrite(ctx, ctx.table.id, values, null);
+          const context = requestWriteContext(request, 'dashboard');
+          const children = await requestedChildren(request, ctx, context, sentChildren, true, values);
+          await staffTree(request, ctx, context, values, [], children, sentChildren ?? {}, 'dry', {}, row.look);
+        } catch (error) {
+          await scrubForReader(request, error);
+          hideKeyNames(request, error);
+          throw error;
+        }
+      };
+    }
 
     /**
      * What the save of a weekly slot or a closure would do to the rows of its

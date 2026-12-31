@@ -117,6 +117,13 @@ export interface CreateTreeInput {
    * as its totals left it; throws when they differ (a save only).
    */
   expect?: ((db: Db, root: Row, rows: readonly TreeWritten[], adjusted?: readonly AdjustedOrder[]) => Promise<void>) | undefined;
+  /**
+   * A quote's row, looked at as the save would leave it: on the transaction's
+   * handle, once every total is in and before it is all rolled back.
+   * `standIn`: what stands in the root's columns the quote leaves empty, for
+   * the look alone — a number, which a quote never takes.
+   */
+  look?: { standIn: Row; at: (db: Db, root: Row) => Promise<void> } | undefined;
   /** Links a staff form writes with the root, inside the transaction. */
   inside?: ((db: Db, root: Row) => Promise<void>) | undefined;
   /**

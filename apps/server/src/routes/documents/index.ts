@@ -34,6 +34,8 @@
  * to `system:manifests:manage`.
  */
 
+import { randomBytes } from 'node:crypto';
+
 import { workspaceScope } from '../../workspaces/list-filter.js';
 import { installReachOf } from '../../installs/reach.js';
 import { installOnConnection, installsOf, resolveInstall, selectorOf } from '../../installs/resolve.js';
@@ -66,12 +68,13 @@ import {
   DOCUMENT_RENDER_CONTRACT,
   DOCUMENT_RENDER_VERSION,
   checkOriginal,
+  checkUnsaved,
   renderDocument,
   type RenderDeps,
 } from '../../documents/render.js';
 import type { StatementSources } from '../../documents/statement.js';
 import { recordKeyOf } from '../public/documents.js';
-import { heldOf, originalView, saidOf, whyNot } from '../../documents/originals.js';
+import { heldOf, issuedStateOf, issuingTable, originalView, saidOf, whyNot } from '../../documents/originals.js';
 import { emailDocument } from '../../documents/deliver.js';
 import { providerOf } from '../../documents/provider.js';
 import { mayLackCurrency, NO_CURRENCY, payablesOf, paymentsInto } from '../../documents/currency.js';
@@ -80,6 +83,9 @@ import { documentReads, outboundKey, readsBeyondOwnRow } from '../../documents/c
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { ConnectionManager } from '../../connections/manager.js';
 import type { Row } from '../../crud/mask.js';
+import { sameValue } from '../../crud/write-values.js';
+import { recipientLocale } from '../../i18n/server-i18n.js';
+import type { UnsavedRow, UnsavedRows } from '../data/unsaved.js';
 import { assertNotPrivate, type RowAction } from '../../crud/row-limit.js';
 import { bodyReadInPart, documentRowsReached } from '../../documents/row-reach.js';
 import { reachOfRequest, rowsForRequest } from '../../crud/row-reach-request.js';
@@ -124,6 +130,8 @@ export interface DocumentRoutesDeps {
     runAt?: number;
     dedupeKey?: string;
   }) => Promise<{ id: string }>;
+  /** Where a row that is not saved is tried, for whoever asks what would hold its document back. Absent: only stored rows are asked about. */
+  unsaved?: UnsavedRows | undefined;
   /**
    * The document pipeline, for the one route that draws while the caller
    * waits (an app's own screen). Absent: that route answers that documents
@@ -788,8 +796,8 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
       },
     );
 
-    /** The app's document a staff page names: its profile, the row's key and the app, or the refusal every such door answers. */
-    async function appDocumentOf(request: FastifyRequest, key: string, body: { ref: string; kind: string; pk: Record<string, string | number> }) {
+    /** The app's document a staff page names: its profile, its table and the app, or the refusal every such door answers. */
+    async function appProfileOf(request: FastifyRequest, key: string, body: { ref: string; kind: string }) {
       const pipeline = deps.pipeline;
       if (pipeline === undefined) {
         throw new AppError(503, 'DOCUMENTS_UNAVAILABLE', 'Documents cannot be drawn on this server.');
@@ -838,12 +846,49 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
         });
       }
 
-      // The row: its key as its column holds it, and there.
-      const table = view.table(tableId);
+      return { pipeline, profile, manifest, connectionId, table: view.table(tableId) };
+    }
+
+    /** The same of one stored row: its key as its column holds it, and there. */
+    async function appDocumentOf(request: FastifyRequest, key: string, body: { ref: string; kind: string; pk: Record<string, string | number> }) {
+      const { table, ...of } = await appProfileOf(request, key, body);
       const single = table.primaryKey.length === 1 ? body.pk[table.primaryKey[0]!] : JSON.stringify(body.pk);
       const pk = recordKeyOf(table, single);
       if (pk === null) notFound();
-      return { pipeline, profile, pk, manifest };
+      return { ...of, pk };
+    }
+
+    /**
+     * What would hold back the original of a row nobody has saved: the save
+     * tried with the caller's own rights, the add-on asked inside it, and all
+     * of it rolled back. The number is not taken: another stands in for it.
+     */
+    async function unsavedCheck(request: FastifyRequest, key: string, body: { ref: string; kind: string; values: Row; children?: UnsavedRow['children'] }): Promise<Awaited<ReturnType<typeof checkUnsaved>>> {
+      const { pipeline, profile, connectionId, table } = await appProfileOf(request, key, body);
+      const tryRow = deps.unsaved?.tryRow ?? null;
+      if (tryRow === null) throw new AppError(503, 'DOCUMENTS_UNAVAILABLE', 'Documents cannot be drawn on this server.');
+      const found = await issuingTable(deps.meta, connectionId, table, key);
+      const number = found === null ? undefined : found.part === 'credits' ? found.words.credits!.number : found.words.document.number;
+      const ownLanguage = (await recipientLocale(deps.meta, null)).replaceAll('_', '-');
+      let says: Awaited<ReturnType<typeof checkUnsaved>> = { status: 'checked', reasons: [], hints: [] };
+      await tryRow(request, {
+        connectionId,
+        table: table.id,
+        values: body.values,
+        children: body.children,
+        look: {
+          standIn: number === undefined ? {} : { [number]: randomBytes(6).toString('hex').slice(0, table.columns.get(number)?.maxLength ?? 12) },
+          at: async (db, root) => {
+            if (found === null) return;
+            const forRows = (profile.options as { where?: { column: string; in: unknown[] } }).where;
+            if (forRows !== undefined && !forRows.in.some((value) => sameValue(value, root[forRows.column]))) return;
+            // A draft is asked about as it would be once it is issued.
+            const as = issuedStateOf(found, root).state ?? (found.part === 'credits' ? 'credited' : 'issued');
+            says = await checkUnsaved(pipeline, { profile, pk: Object.fromEntries(table.primaryKey.map((column) => [column, root[column]])), as, db, ownLanguage });
+          },
+        },
+      });
+      return says;
     }
 
     /*
@@ -922,7 +967,8 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
      * What would hold this row's original back, before it is issued: read with
      * the caller's own grants, asked of the add-on, and nothing is drawn or
      * kept. An empty list where nothing does, or where the add-on makes no
-     * originals: a page may always ask.
+     * originals: a page may always ask. A row that is not saved is asked about
+     * by its values, as a create would be sent them.
      */
     app.post(
       '/apps/:key/documents/check',
@@ -932,8 +978,12 @@ export function documentRoutes(deps: DocumentRoutesDeps): FastifyPluginAsyncZod 
         schema: { params: appDocumentParams, body: appDocumentCheckBody, response: { 200: appDocumentCheckReply } },
       },
       async (request) => {
-        const { pipeline, profile, pk } = await appDocumentOf(request, request.params.key, request.body);
-        const outcome = await checkOriginal(pipeline, { profileId: profile.id, pk, requestedBy: request.user?.id ?? null, actorKind: 'user' });
+        const { kind, ref, pk: named, values, children } = request.body;
+        const stored = async () => {
+          const { pipeline, profile, pk } = await appDocumentOf(request, request.params.key, { kind, ref, pk: named! });
+          return await checkOriginal(pipeline, { profileId: profile.id, pk, requestedBy: request.user?.id ?? null, actorKind: 'user' });
+        };
+        const outcome = values === undefined ? await stored() : await unsavedCheck(request, request.params.key, { kind, ref, values, children });
         if (outcome.status === 'checked') return { reasons: outcome.reasons, hints: outcome.hints };
         if (outcome.status === 'skipped') {
           if (outcome.reason === 'row-gone') notFound();
