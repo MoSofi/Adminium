@@ -4,7 +4,7 @@
  * with some hundred mails waiting; and the mails still go out while the
  * others never stop coming.
  */
-import { jobPriorityOf, jobsRepo, MONEY_JOB_KINDS, SCREEN_JOB_KINDS } from '@adminium/meta';
+import { CLOCK_JOB_KINDS, jobPriorityOf, jobsRepo, MONEY_JOB_KINDS, SCREEN_JOB_KINDS } from '@adminium/meta';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -38,6 +38,7 @@ import { PEOPLE_IMPORT_RUN_JOB } from '../src/people-accounts/import-run.js';
 import { PRIVACY_EXPORT_KIND } from '../src/privacy/export.js';
 import { SIGN_IN_LINK_JOB_KIND } from '../src/public-api/sign-in-link.js';
 import { RealtimeHub } from '../src/realtime/hub.js';
+import { TIMED_MOVES_JOB_KIND } from '../src/states/timed-moves.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
 const T0 = 1_750_000_000_000;
@@ -53,7 +54,8 @@ it('the kinds that go first are kinds there are', () => {
     IMPORT_RUN_KIND, PEOPLE_IMPORT_RUN_JOB, EXPORT_RUN_KIND, LEAVE_REPORT_RUN_KIND, PRIVACY_EXPORT_KIND, DOCUMENT_RENDER_KIND, INTROSPECT_JOB_KIND,
     APP_DOWNLOAD_KIND, ADD_ON_DOWNLOAD_KIND, SAMPLE_ADD_KIND, SAMPLE_REMOVE_KIND, ASSISTANT_TURN_KIND, LLM_RUN_KIND, SIGN_IN_LINK_JOB_KIND,
   ].sort());
-  expect([PAYMENTS_REFUND_JOB, IMPORT_RUN_KIND, EMAIL_SEND_JOB_KIND].map(jobPriorityOf)).toEqual([3, 2, 0]);
+  expect(CLOCK_JOB_KINDS).toEqual([TIMED_MOVES_JOB_KIND]);
+  expect([PAYMENTS_REFUND_JOB, IMPORT_RUN_KIND, TIMED_MOVES_JOB_KIND, EMAIL_SEND_JOB_KIND].map(jobPriorityOf)).toEqual([3, 2, 1, 0]);
 });
 
 it('the look at a card reader has places of its own', () => {
@@ -76,7 +78,7 @@ for (const engine of META_ENGINES) {
     function server(meta = handle.meta, opts: { name?: string; concurrency?: number; clock?: () => number; run?: (kind: string) => void | Promise<void> } = {}) {
       const ran: { kind: string; n: number }[] = [];
       const registry = createJobRegistry();
-      for (const kind of [PAYMENTS_REFUND_JOB, IMPORT_RUN_KIND, EMAIL_SEND_JOB_KIND, BACKGROUND]) {
+      for (const kind of [PAYMENTS_REFUND_JOB, IMPORT_RUN_KIND, TIMED_MOVES_JOB_KIND, EMAIL_SEND_JOB_KIND, BACKGROUND]) {
         registry.registerJobHandler(kind, z.object({ n: z.number() }), async ({ n }) => {
           ran.push({ kind, n });
           await opts.run?.(kind);
@@ -98,6 +100,28 @@ for (const engine of META_ENGINES) {
       for (let i = 0; i < 4; i += 1) await worker.runOnce();
       expect(ran).toEqual([{ kind: PAYMENTS_REFUND_JOB, n: 2 }, { kind: IMPORT_RUN_KIND, n: 1 }, { kind: EMAIL_SEND_JOB_KIND, n: 0 }, { kind: EMAIL_SEND_JOB_KIND, n: 1 }]);
     }, 60_000);
+
+    it('rows whose time has come are moved within two minutes behind 5,000 mails that take half a second each', async () => {
+      const first = await queue(EMAIL_SEND_JOB_KIND, 0, T0);
+      const row = await handle.meta.db.selectFrom('adminium_jobs').selectAll().where('id', '=', first!.id).executeTakeFirstOrThrow();
+      for (let from = 1; from < 5_000; from += 250) {
+        const wave = Array.from({ length: Math.min(250, 5_000 - from) }, (_, i) => ({ ...row, id: `job_wave_${String(from + i).padStart(5, '0')}`, payload: JSON.stringify({ n: from + i }) }));
+        await handle.meta.db.insertInto('adminium_jobs').values(wave as never).execute();
+      }
+      const at = { now: T0 + 1_000 };
+      const moved: number[] = [];
+      const run = (kind: string): void => {
+        if (kind === TIMED_MOVES_JOB_KIND) moved.push(at.now);
+        else at.now += 500;
+      };
+      const { worker } = server(handle.meta, { clock: () => at.now, run });
+      for (let i = 0; i < 20; i += 1) await worker.runOnce();
+      const due = at.now;
+      await queue(TIMED_MOVES_JOB_KIND, 1, due);
+      for (let i = 0; i < 300 && moved.length === 0; i += 1) await worker.runOnce();
+      expect(moved).toHaveLength(1);
+      expect(moved[0]! - due).toBeLessThanOrEqual(120_000);
+    }, 120_000);
 
     it('a sign-in link and a code go before the mails, and wait behind no import asked for later', async () => {
       const mail = (templateKey: string) => enqueueRenderedEmail({ meta: handle.meta, secret: 's'.repeat(32) }, { to: 'mia@example.com', templateKey, locale: 'en_US', rendered: { subject: 'x', html: '<p>x</p>', text: 'x', inline: [] } });

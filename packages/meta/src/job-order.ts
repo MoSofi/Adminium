@@ -10,6 +10,7 @@
  *   3  money: a refund sent or asked after, a payment written down;
  *   2  what a person waits for on the screen, a sign-in link or a code sent to
  *      them among it (the mail and the text ask for it themselves);
+ *   1  what has its own moment: the rows a clock moves when their time comes;
  *   0  everything else, mail among it.
  *
  * A caller's own `priority` stands: 1 for work that is only to go before
@@ -26,6 +27,7 @@
  */
 export const JOB_PRIORITY_MONEY = 3;
 export const JOB_PRIORITY_SCREEN = 2;
+export const JOB_PRIORITY_CLOCK = 1;
 
 /** So many jobs of a higher priority in a row, then one of a lower. */
 export const JOBS_BEFORE_A_TURN = 3;
@@ -67,9 +69,13 @@ export const SCREEN_JOB_KINDS: readonly string[] = [
   'public.sign-in-link',
 ];
 
+/** Queued once a minute for a moment that is now: behind a wave of mails it would come as late as the wave is long. */
+export const CLOCK_JOB_KINDS: readonly string[] = ['app.timed-moves'];
+
 const BY_KIND: ReadonlyMap<string, number> = new Map([
   ...MONEY_JOB_KINDS.map((kind) => [kind, JOB_PRIORITY_MONEY] as const),
   ...SCREEN_JOB_KINDS.map((kind) => [kind, JOB_PRIORITY_SCREEN] as const),
+  ...CLOCK_JOB_KINDS.map((kind) => [kind, JOB_PRIORITY_CLOCK] as const),
 ]);
 
 /** The priority of a job queued without one. */
