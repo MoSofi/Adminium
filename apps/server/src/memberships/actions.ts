@@ -47,7 +47,7 @@ import { appZone, beforeStart, withdrawUntil } from './terms.js';
 import { addAmounts, coolingOffPeriod, sendEndingNotice } from './uk.js';
 import { memberPageAllowed } from '../payments/subscription-providers.js';
 
-export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE', 'RIGHT_ENDED', 'PAUSES_USED', 'NEEDS_MEMBER', 'NOT_ADMITTED'] as const;
+export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE', 'RIGHT_ENDED', 'PAUSES_USED', 'NEEDS_MEMBER', 'NOT_ADMITTED', 'OTHER_CURRENCY'] as const;
 export type ActionRefusal = (typeof ACTION_REFUSALS)[number];
 export type ActionAnswer = { ok: true; url?: string | null; pay?: { periodsTable: string; periodKey: string } } | ActionRefused;
 /** `refund`: what still comes back to the member, beyond what was given before; null for nothing. `pending`: a charge still on its way at their bank goes back once it arrives. */
@@ -366,6 +366,9 @@ export async function manageCard(deps: ActionDeps, membership: Membership, input
   return { ok: true, url: link.url };
 }
 
+/** Said of a plan whose app sells in another currency by now than the one the member joined in. */
+export const SOLD_IN_ANOTHER = 'The plans are sold in another currency now than the one this membership was agreed in. It goes on at its own price; for another plan, the member joins again.';
+
 /** Why a change of plan cannot be made as asked, or null: an upgrade at once is a dearer plan of the same period, with upgrades at once on. */
 function changeRefusal(
   membership: Membership,
@@ -373,7 +376,8 @@ function changeRefusal(
 ): Extract<ActionAnswer, { ok: false }> | null {
   if (input.plan.key === membership.planKey && input.when === 'now') return { ok: false, code: 'SAME_PLAN', message: 'This is your plan already.' };
   if (!['active', 'trialing'].includes(membership.status) || membership.cancelAtPeriodEnd) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
-  if (input.plan.currency !== membership.currency || membership.quantity > input.plan.maxQuantity) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
+  if (input.plan.currency !== membership.currency) return { ok: false, code: 'OTHER_CURRENCY', message: SOLD_IN_ANOTHER };
+  if (membership.quantity > input.plan.maxQuantity) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
   if (input.when === 'now') {
     const same = input.current !== null && input.current.interval === input.plan.interval && input.current.intervalCount === input.plan.intervalCount;
     const dearer = Number(quantityTimes(input.plan.amount, membership.quantity)) > Number(quantityTimes(membership.priceAmount, membership.quantity));

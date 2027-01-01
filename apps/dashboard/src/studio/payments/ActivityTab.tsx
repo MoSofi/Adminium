@@ -656,9 +656,11 @@ function NeedsLookCard({ services, locale, canManage, canRefund, onOpenSetup }: 
             ? t('studio:payments.activity.toast.recordBusy', 'Another payment for {record} is on its way. Try again once it is through.', { record: recordOf(row) })
             : reason === 'NOT_OPEN'
               ? t('studio:payments.activity.toast.recordNotOpen', 'Somebody has recorded this payment or looked after it already.')
-              : failure instanceof Error
-                ? failure.message
-                : t('studio:payments.error.unknown', 'That did not work. Try again.'),
+              : reason === 'OTHER_RECORD'
+                ? t('studio:payments.activity.toast.recordOther', 'Not recorded: what this payment was for has another name now, or is another record. Write the payment down by hand, or refund it.')
+                : failure instanceof Error
+                  ? failure.message
+                  : t('studio:payments.error.unknown', 'That did not work. Try again.'),
       });
     },
     // Until the list says what came of it, the button waits.

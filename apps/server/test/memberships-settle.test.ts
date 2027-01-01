@@ -65,6 +65,7 @@ function appTables() {
   });
   const sources = {
     table: async (connectionId: string, name: string) => (rows.has(name) ? ({ table: tableOf(name), target: { connectionId, timezone: 'UTC', table: tableOf(name) } } as never) : null),
+    connectionCurrency: async () => null,
     readRow: async (_connectionId: string, name: string, key: string) => rows.get(name)?.find((row) => String(row['id']) === key) ?? null,
   };
   const writes = {

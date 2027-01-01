@@ -270,6 +270,13 @@ function checkView(check: PaymentAttempt['check'], names: Names): RowView['check
   return check === null ? null : { ...check, byName: check.by === null ? null : (names.get(check.by) ?? null) };
 }
 
+/** Why a press recorded nothing. */
+const NOT_RECORDED = {
+  'not-open': { reason: 'NOT_OPEN', message: 'This payment was recorded or looked after already. Look again.' },
+  busy: { reason: 'BUSY', message: 'Another payment for the same record is on its way. Look again once it is through.' },
+  'other-record': { reason: 'OTHER_RECORD', message: 'The record this payment was for has another name now, or is another record. Write the payment down by hand, or refund it.' },
+} as const;
+
 /** The states in which an attempt took money. */
 const TOOK_MONEY: ReadonlySet<AttemptState> = new Set(['succeeded', 'recording', 'recorded', 'record_refused']);
 
@@ -534,15 +541,19 @@ export function paymentActivityRoutes(deps: PaymentActivityDeps): FastifyPluginA
         requirePerson(request);
         const attempt = await attempts.byId(request.params.id);
         if (attempt === null) throw new NotFoundError('No such payment attempt.');
-        if (!recordableAgain(attempt)) throw new ConflictError('This payment was recorded or looked after already. Look again.', 'CONFLICT', { reason: 'NOT_OPEN' });
-        const answer = await recordAgain(deps.record, attempt.id);
-        if (answer.state === 'not-open') throw new ConflictError('This payment was recorded or looked after already. Look again.', 'CONFLICT', { reason: 'NOT_OPEN' });
-        if (answer.state === 'busy') throw new ConflictError('Another payment for the same record is on its way. Look again once it is through.', 'CONFLICT', { reason: 'BUSY' });
+        const tell = async (state: 'waits' | 'recorded' | 'refused', reason: string | null) =>
+          await app.rbac.audit(request, { category: 'payments', action: 'payments.attempt.recorded', changes: { after: { attemptId: attempt.id, amount: attempt.takenAmount, currency: attempt.takenCurrency, state, reason } } });
+        const answer = recordableAgain(attempt) ? await recordAgain(deps.record, attempt.id) : ({ state: 'not-open' } as const);
+        const no = answer.state === 'not-open' || answer.state === 'busy' || answer.state === 'other-record' ? NOT_RECORDED[answer.state] : null;
+        if (no !== null) {
+          await tell('refused', no.reason);
+          throw new ConflictError(no.message, 'CONFLICT', { reason: no.reason });
+        }
         // The pickup would find it in ten minutes: queued, it is tried at once.
         if (answer.state === 'waits') await enqueueRecord(deps.record.enqueue, attempt.id).catch(() => false);
         const refused = answer.state === 'done' && answer.outcome.state === 'record_refused' ? answer.outcome.problem.code : null;
         const state = answer.state === 'waits' ? 'waits' : refused === null ? 'recorded' : 'refused';
-        await app.rbac.audit(request, { category: 'payments', action: 'payments.attempt.recorded', changes: { after: { attemptId: attempt.id, amount: attempt.takenAmount, currency: attempt.takenCurrency, state, reason: refused } } });
+        await tell(state, refused);
         return { data: { state, reason: refused } as const };
       },
     );

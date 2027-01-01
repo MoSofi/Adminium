@@ -134,7 +134,7 @@ export async function sendUsPriceNotice(deps: UkNoticeDeps, entry: MembershipEnt
   const repo = membershipsRepo(deps.meta);
   if (await repo.noticeSent(membership.id, 'us-price', from)) return 'skip';
   const plan = await readPlan(deps, entry, membership, membership.planKey).catch(() => null);
-  const amount = (await handedPrice(deps.meta, membership))?.amount ?? plan?.amount;
+  const amount = (await handedPrice(deps.meta, membership))?.amount ?? (plan?.currency === membership.currency ? plan.amount : undefined);
   if (amount === undefined || Number(amount) <= Number(membership.priceAmount)) return 'skip';
   const to = await memberAddress(deps, entry, membership);
   if (to === null) return 'skip';

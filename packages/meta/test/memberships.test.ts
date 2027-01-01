@@ -176,6 +176,11 @@ for (const dialect of TEST_DIALECTS) {
       expect(capped).toMatchObject({ priceRef: 'price_3', maxCycles: 12, cyclesEnforced: false });
       expect(await repo.price(capped.id)).toEqual(capped);
       expect(await repo.priceFor({ ...terms, mode: 'live' })).toBeNull();
+      // The last one made for a plan, in one currency.
+      const dearer = await repo.keepPrice({ ...terms, amount: '45.00' }, { productRef: 'prod_1', priceRef: 'price_4', cyclesEnforced: true }, Date.now() + 1_000);
+      await repo.keepPrice({ ...terms, amount: '7000', currency: 'JPY' }, { productRef: 'prod_1', priceRef: 'price_5', cyclesEnforced: true }, Date.now() + 2_000);
+      expect(await repo.latestPrice(terms)).toEqual(dearer);
+      expect(await repo.latestPrice({ ...terms, planKey: '8' })).toBeNull();
     });
 
     it('keeps an event once per service and mode, and tries it again until it is done', async () => {

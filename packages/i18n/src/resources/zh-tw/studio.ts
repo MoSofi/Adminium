@@ -1410,6 +1410,8 @@ export default {
       "currencyHelper": "用於格式化金額。選填——未設定僅影響格式。",
       "currencyPlaceholder": "ISO-4217 代碼",
       "failed": "無法儲存區域設定",
+      "unpaidTitle": "請先處理未付的訂單和發票",
+      "unpaidBody": "金額不會換算。尚未付款且沒有自己幣別的項目，將以相同數字按新幣別收取。會員資格繼續使用約定時的幣別。",
       "guessedBody": "Adminium 從其執行所在的機器取得該時區，並非有人在此選擇。儲存即可確認，或選擇該商家實際所在的時區。",
       "guessedTitle": "此時區來自伺服器",
       "intro": "這些設定描述該資料庫所屬的業務，而非閱讀者本人。由 Adminium 提供服務的應用程式會從這裡讀取。",
@@ -5574,7 +5576,8 @@ export default {
         "recordWaits": "暫時無法寫入紀錄。Adminium 會自動重試。",
         "recordRefused": "未記錄：{record} · {amount}。該列現已說明原因。",
         "recordBusy": "{record} 的另一筆付款正在進行中。請在其完成後重試。",
-        "recordNotOpen": "已有人記錄或處理了這筆付款。"
+        "recordNotOpen": "已有人記錄或處理了這筆付款。",
+        "recordOther": "未記錄：這筆付款所對應的記錄現已改名，或已是另一筆記錄。請手動登記這筆付款，或將其退款。"
       },
       "cancel": "取消",
       "noteRequired": "備註（必填）",

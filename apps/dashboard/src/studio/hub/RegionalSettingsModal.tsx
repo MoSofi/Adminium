@@ -263,6 +263,14 @@ export function RegionalSettingsModal({ connection, onClose, onSaved }: Regional
             />
           </FormField>
 
+          {connection.currency !== null && currency !== connection.currency ? (
+            <Alert
+              tone="warn"
+              title={t('studio:hub.regional.unpaidTitle', 'Settle open orders and invoices first')}
+              body={t('studio:hub.regional.unpaidBody', 'Amounts are not converted. What is still unpaid and keeps no currency of its own is asked for in the new currency with the same number. Memberships go on in the currency they were agreed in.')}
+            />
+          ) : null}
+
           {save.isError ? (
             <Alert
               tone="danger"

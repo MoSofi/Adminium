@@ -298,10 +298,14 @@ export async function sendRenewalReminder(
   if (to === null) return 'skip';
   const app = await appOf(deps, entry, membership);
   // What the renewal charges: a plan booked for the renewal, the moved price once it applies, else the price paid now.
-  const booked = membership.nextPlanKey === null ? null : await readPlan(deps, entry, membership, membership.nextPlanKey).catch(() => null);
+  // Where the app's currency was changed since, a plan's price now is no sum in theirs: what was told to the service then is charged, else the price they have (`renewLink`).
+  const toBe = membership.nextPlanKey === null ? null : await readPlan(deps, entry, membership, membership.nextPlanKey).catch(() => null);
+  const told = toBe === null || toBe.currency === membership.currency || membership.provider === null ? null : await membershipsRepo(deps.meta).latestPrice({ ...membership, provider: membership.provider, planKey: toBe.key });
+  const booked = toBe === null || toBe.currency === membership.currency ? toBe : told === null ? null : { ...toBe, amount: told.amount };
   const moving = membership.priceMoveFrom !== null && renewal >= membership.priceMoveFrom - DAY_MS;
+  const planPrice = plan.currency === membership.currency ? plan.amount : membership.priceAmount;
   // One handed to the service already is charged as it was handed over, whatever the plan costs by now.
-  const price = booked?.amount ?? (moving ? ((await handedPrice(deps.meta, membership))?.amount ?? plan.amount) : membership.priceAmount);
+  const price = booked?.amount ?? (moving ? ((await handedPrice(deps.meta, membership))?.amount ?? planPrice) : membership.priceAmount);
   const terms = booked ?? plan;
   const amount = quantityTimes(price, membership.quantity);
   const previous = quantityTimes(membership.priceAmount, membership.quantity);

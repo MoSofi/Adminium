@@ -1400,6 +1400,8 @@
       "currencyHelper": "Sert à formater les montants. Facultatif : ne pas la définir n'affecte que le formatage.",
       "currencyPlaceholder": "Code ISO-4217",
       "failed": "Impossible d'enregistrer les paramètres régionaux",
+      "unpaidTitle": "Réglez d'abord les commandes et factures en attente",
+      "unpaidBody": "Les montants ne sont pas convertis. Ce qui reste impayé et n'a pas de devise propre est demandé dans la nouvelle devise, avec le même nombre. Les adhésions continuent dans la devise convenue.",
       "guessedBody": "Adminium l'a repris de la machine sur laquelle il tourne ; personne ne l'a choisi ici. Enregistrez pour le confirmer, ou choisissez le fuseau dans lequel cette entreprise travaille réellement.",
       "guessedTitle": "Ce fuseau vient du serveur",
       "intro": "Ils décrivent l'entreprise à laquelle appartient cette base de données, et non la personne qui la consulte. Les applications servies par Adminium les lisent ici.",
@@ -5564,7 +5566,8 @@
         "recordWaits": "L'enregistrement n'a pas pu être écrit pour l'instant. Adminium réessaie de lui-même.",
         "recordRefused": "Non enregistré : {amount} pour {record}. La ligne indique maintenant pourquoi.",
         "recordBusy": "Un autre paiement pour {record} est en cours. Réessayez une fois celui-ci terminé.",
-        "recordNotOpen": "Quelqu'un a déjà enregistré ce paiement ou s'en est occupé."
+        "recordNotOpen": "Quelqu'un a déjà enregistré ce paiement ou s'en est occupé.",
+        "recordOther": "Non enregistré : ce que ce paiement réglait porte maintenant un autre nom ou est une autre fiche. Saisissez le paiement à la main ou remboursez-le."
       },
       "cancel": "Annuler",
       "noteRequired": "Note (obligatoire)",

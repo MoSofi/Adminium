@@ -45,6 +45,7 @@ export const LOOKS = {
   noMoney: 'A period is marked paid at the payment service with no payment behind it.',
   mapping: "The app's memberships could not be read.",
   periodCount: 'The plan has a fixed number of payments and the member changed plans on the way: how many were paid on this one is not certain, so it was not ended.',
+  currency: "The app's currency was changed while a change of plan or price was waiting for this member: they go on paying the price they have, in the currency they joined with.",
   chargedAfter: 'The payment service went on charging after the member had cancelled. It is cancelled for good now; nothing was refunded.',
   selfDeleted: 'The person who pays deleted their own details before that was refused, and the payment service went on charging them. Nothing was cancelled or refunded.',
   second: 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.',

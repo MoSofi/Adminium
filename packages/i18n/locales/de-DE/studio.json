@@ -1400,6 +1400,8 @@
       "currencyHelper": "Dient der Formatierung von Beträgen. Optional – ohne Angabe ändert sich nur die Formatierung.",
       "currencyPlaceholder": "ISO-4217-Code",
       "failed": "Regionale Einstellungen konnten nicht gespeichert werden",
+      "unpaidTitle": "Schließen Sie zuerst offene Bestellungen und Rechnungen ab",
+      "unpaidBody": "Beträge werden nicht umgerechnet. Was noch unbezahlt ist und keine eigene Währung hat, wird mit derselben Zahl in der neuen Währung verlangt. Mitgliedschaften laufen in der vereinbarten Währung weiter.",
       "guessedBody": "Adminium hat sie von der Maschine übernommen, auf der es läuft — niemand hier hat sie gewählt. Zum Bestätigen speichern oder die Zeitzone wählen, in der dieses Unternehmen tatsächlich arbeitet.",
       "guessedTitle": "Diese Zeitzone stammt vom Server",
       "intro": "Sie beschreiben das Unternehmen, zu dem diese Datenbank gehört, nicht die lesende Person. Von Adminium ausgelieferte Apps lesen sie hier.",
@@ -5564,7 +5566,8 @@
         "recordWaits": "Der Datensatz konnte gerade nicht geschrieben werden. Adminium versucht es von selbst noch einmal.",
         "recordRefused": "Nicht erfasst: {amount} für {record}. Die Zeile nennt jetzt den Grund.",
         "recordBusy": "Für {record} ist gerade eine andere Zahlung unterwegs. Versuchen Sie es noch einmal, wenn sie durch ist.",
-        "recordNotOpen": "Jemand hat diese Zahlung schon erfasst oder sich darum gekümmert."
+        "recordNotOpen": "Jemand hat diese Zahlung schon erfasst oder sich darum gekümmert.",
+        "recordOther": "Nicht erfasst: Wofür diese Zahlung war, heißt jetzt anders oder ist ein anderer Eintrag. Tragen Sie die Zahlung von Hand ein oder erstatten Sie sie."
       },
       "cancel": "Abbrechen",
       "noteRequired": "Notiz (erforderlich)",

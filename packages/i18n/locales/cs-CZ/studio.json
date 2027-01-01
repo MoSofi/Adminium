@@ -1400,6 +1400,8 @@
       "currencyHelper": "Slouží k formátování částek. Nepovinné — bez ní se změní jen formátování.",
       "currencyPlaceholder": "Kód ISO-4217",
       "failed": "Místní nastavení se nepodařilo uložit",
+      "unpaidTitle": "Nejdřív vyřešte nezaplacené objednávky a faktury",
+      "unpaidBody": "Částky se nepřepočítávají. Co ještě není zaplacené a nemá vlastní měnu, bude požadováno v nové měně se stejným číslem. Členství pokračují v měně, ve které byla sjednána.",
       "guessedBody": "Adminium je převzalo ze stroje, na kterém běží — nikdo je zde nezvolil. Uložením ho potvrdíte, nebo vyberte pásmo, ve kterém firma skutečně pracuje.",
       "guessedTitle": "Toto pásmo pochází ze serveru",
       "intro": "Popisují firmu, které tato databáze patří, nikoli toho, kdo ji čte. Aplikace servírované Adminiem je čtou odsud.",
@@ -5564,7 +5566,8 @@
         "recordWaits": "Záznam teď nešlo zapsat. Adminium to samo zkusí znovu.",
         "recordRefused": "Nezaznamenáno: {amount} za {record}. Řádek teď uvádí důvod.",
         "recordBusy": "Pro {record} právě probíhá jiná platba. Zkuste to znovu, až bude dokončena.",
-        "recordNotOpen": "Někdo už tuto platbu zaznamenal nebo vyřešil."
+        "recordNotOpen": "Někdo už tuto platbu zaznamenal nebo vyřešil.",
+        "recordOther": "Nezaznamenáno: to, za co tato platba byla, má teď jiný název nebo je to jiný záznam. Zapište platbu ručně, nebo ji vraťte."
       },
       "cancel": "Zrušit",
       "noteRequired": "Poznámka (povinná)",

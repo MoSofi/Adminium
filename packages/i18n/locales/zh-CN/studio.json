@@ -1400,6 +1400,8 @@
       "currencyHelper": "用于格式化金额。可选——不设置仅影响格式。",
       "currencyPlaceholder": "ISO-4217 代码",
       "failed": "无法保存区域设置",
+      "unpaidTitle": "请先处理未付的订单和发票",
+      "unpaidBody": "金额不会换算。尚未付款且没有自己币种的项目，将以相同数字按新币种收取。会员资格继续使用约定时的币种。",
       "guessedBody": "Adminium 从其运行的机器上取得该时区，并非有人在此选择。保存即可确认，或选择该商家实际所在的时区。",
       "guessedTitle": "此时区来自服务器",
       "intro": "这些设置描述该数据库所属的业务，而非阅读者本人。由 Adminium 提供服务的应用会从这里读取。",
@@ -5564,7 +5566,8 @@
         "recordWaits": "暂时无法写入记录。Adminium 会自动重试。",
         "recordRefused": "未记录：{record} · {amount}。该行现已说明原因。",
         "recordBusy": "{record} 的另一笔付款正在进行中。请在其完成后重试。",
-        "recordNotOpen": "已有人记录或处理了这笔付款。"
+        "recordNotOpen": "已有人记录或处理了这笔付款。",
+        "recordOther": "未记录：这笔付款所对应的记录现已改名，或已是另一条记录。请手动登记这笔付款，或将其退款。"
       },
       "cancel": "取消",
       "noteRequired": "备注（必填）",

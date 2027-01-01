@@ -1410,6 +1410,8 @@ export default {
       "currencyHelper": "Bruges til at formatere beløb. Valgfri — undlader du den, påvirker det kun formateringen.",
       "currencyPlaceholder": "ISO-4217-kode",
       "failed": "De regionale indstillinger kunne ikke gemmes",
+      "unpaidTitle": "Afslut først åbne ordrer og fakturaer",
+      "unpaidBody": "Beløb omregnes ikke. Det, der stadig er ubetalt og ikke har sin egen valuta, opkræves i den nye valuta med samme tal. Medlemskaber fortsætter i den aftalte valuta.",
       "guessedBody": "Adminium hentede den fra den maskine, det kører på — ingen her har valgt den. Gem for at bekræfte den, eller vælg den tidszone, virksomheden faktisk arbejder i.",
       "guessedTitle": "Denne tidszone kom fra serveren",
       "intro": "De beskriver den virksomhed, databasen tilhører — ikke den, der læser. Apps, der leveres af Adminium, henter dem her.",
@@ -5574,7 +5576,8 @@ export default {
         "recordWaits": "Posten kunne ikke skrives lige nu. Adminium prøver selv igen.",
         "recordRefused": "Ikke registreret: {amount} for {record}. Rækken siger nu hvorfor.",
         "recordBusy": "En anden betaling for {record} er på vej. Prøv igen, når den er igennem.",
-        "recordNotOpen": "Nogen har allerede registreret betalingen eller taget sig af den."
+        "recordNotOpen": "Nogen har allerede registreret betalingen eller taget sig af den.",
+        "recordOther": "Ikke registreret: Det, betalingen var for, har nu et andet navn eller er en anden post. Skriv betalingen ind i hånden, eller refundér den."
       },
       "cancel": "Annuller",
       "noteRequired": "Note (påkrævet)",

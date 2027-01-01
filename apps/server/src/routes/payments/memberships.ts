@@ -58,7 +58,7 @@ import { heldRoles } from '../../rbac/held-roles.js';
 import { cancelAtEnd, cancelStands, CANCELLABLE_STATUSES, changePlan, checkPortals, portalWarningsOf, previewUpgrade, undoCancel, type ActionAnswer, type ActionDeps, type ActionRefused } from '../../memberships/actions.js';
 import type { GiveBackDeps } from '../../memberships/give-back.js';
 import { readPlan } from '../../memberships/link.js';
-import { longTermPlans, planOf, type MembershipPlan } from '../../memberships/plans.js';
+import { longTermPlans, planCurrency, planNow, type MembershipPlan } from '../../memberships/plans.js';
 import { entryOf } from '../../memberships/settle.js';
 import { checkSecondOff } from '../../memberships/stray.js';
 import { cancelNow, deskPaid, endTrialEarly, movePrice, pauseMembership, resumeMembership, runningPeriod, unusedPart, type RefundFn, type EndRefund } from '../../memberships/staff.js';
@@ -699,11 +699,12 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         const entry = await entryOf(await repo.settingsFor(membership));
         const lineOf = (plan: MembershipPlan) => ({ key: plan.key, name: plan.name, amount: plan.amount, currency: plan.currency, interval: plan.interval, intervalCount: plan.intervalCount, active: plan.active });
         const plan = entry === null ? null : await readPlan({ ...deps.actions, sources: deps.sources }, entry, membership, membership.planKey);
+        const sellsIn = entry === null ? null : await planCurrency(entry, membership.connectionId, deps.sources);
         const plans =
           entry === null || deps.plansOf === undefined
             ? []
             : (await deps.plansOf(membership.connectionId, entry.plans.table))
-                .map(({ key, row }) => planOf(entry, key, row, membership.currency))
+                .map(({ key, row }) => planNow(entry, key, row, sellsIn, membership.currency))
                 .filter((one): one is MembershipPlan => one !== null && one.active && one.currency === membership.currency && one.key !== membership.planKey)
                 .map(lineOf);
         const mayRecord = entry === null || (await mayRecordOn(meta, { connectionId: membership.connectionId, tableName: entry.periods.table }, { kind: 'user', id: (request as unknown as { user?: { id?: string } }).user?.id ?? null, can: (permission) => request.can(permission) }));

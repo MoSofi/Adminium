@@ -235,6 +235,7 @@ for (const engine of META_ENGINES) {
           const found = await base.sources.table(connectionId, name);
           return found === null ? null : { ...found, target: { ...found.target, view } };
         },
+        connectionCurrency: async () => null,
         readRow: async (connectionId: string, name: string, key: string) => (name === 'customers' ? (people.has(key) ? { id: Number(key), email: people.get(key) } : null) : base.sources.readRow(connectionId, name, key)),
       };
       return { ...base, sources, subscriptionFor: pay.subscriptionFor } as unknown as MembershipsDailyDeps;

@@ -112,7 +112,7 @@ describe('membership staff routes', () => {
     const table = (name: string) => ({ id: name, name, schema: 'main', primaryKey: ['id'], columns: new Map([['id', { name: 'id', logicalType: 'integer' }]]) });
     queued = [];
     clock = T0 + 86_400_000;
-    const none = { table: async (connectionId: string, name: string) => ({ table: table(name), target: { connectionId, timezone: 'UTC', table: table(name) } }), readRow: async (_connectionId: string, name: string, key: string) => (name === mapping.plans.table ? (PLANS.find((plan) => plan.key === key)?.row ?? null) : null) } as never;
+    const none = { table: async (connectionId: string, name: string) => ({ table: table(name), target: { connectionId, timezone: 'UTC', table: table(name) } }), connectionCurrency: async () => null, readRow: async (_connectionId: string, name: string, key: string) => (name === mapping.plans.table ? (PLANS.find((plan) => plan.key === key)?.row ?? null) : null) } as never;
     actions = { meta, sources: none, writes: { create: async () => ({}), update: async () => ({ row: {} }) } as never, subscriptionFor: async () => ({ ok: false, code: 'NOT_INSTALLED', message: 'no' }) as never, enqueue: async (job: unknown) => void queued.push(job), now: () => clock };
     await app.register(
       async (api) => {

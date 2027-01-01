@@ -76,6 +76,8 @@ export interface PauseTerms {
 export async function mayPause(deps: ActionDeps, entry: MembershipEntry, membership: Membership, plan: MembershipPlan | null): Promise<Refusal | null> {
   if (entry.pauses === undefined || plan?.pause == null) return refused('NOT_SUPPORTED', 'This membership cannot be paused online.');
   if (membership.way === 'trial') return refused('NOT_SUPPORTED', 'A trial cannot be paused.');
+  // The app's currency was changed since they joined: what a pause costs now is no sum in the member's.
+  if (plan.currency !== membership.currency && entry.plans.memberPause?.fee !== undefined) return refused('NOT_SUPPORTED', 'This membership cannot be paused online. Ask the business.');
   const now = (deps.now ?? Date.now)();
   if (membership.status !== 'active' || membership.cancelAtPeriodEnd || membership.endsOn !== null || membership.pauseFrom !== null || membership.paidThrough === null || membership.paidThrough <= now) return refused('NOT_NOW', 'Only a running membership can be paused.');
   const repo = membershipsRepo(deps.meta);

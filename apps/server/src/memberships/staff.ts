@@ -25,7 +25,7 @@ import { membershipsRepo, paymentAttemptsRepo, refundsRepo, type Membership, typ
 import type { ConnectionManager } from '../connections/manager.js';
 import type { PayableSources } from '../payments/payables.js';
 import type { StillToGive } from '../payments/refunds.js';
-import { serviceAway, serviceLookup, servicePrice, type ActionAnswer, type ActionDeps } from './actions.js';
+import { serviceAway, serviceLookup, servicePrice, SOLD_IN_ANOTHER, type ActionAnswer, type ActionDeps } from './actions.js';
 import { again } from '../privacy/again.js';
 import { differenceOf, periodPaid, readPlan, voidAhead, writeDue } from './link.js';
 import { mirrorMember } from './mirror.js';
@@ -33,7 +33,7 @@ import { pauseLeft } from './pause-rows.js';
 import type { MembershipPlan } from './plans.js';
 import { firstUncharged, handedPrice, statedLeadMs, swapLeadMs } from './price-move.js';
 import { settleMembership } from './settle.js';
-import { DAY_MS } from './states.js';
+import { DAY_MS, takesLook } from './states.js';
 import { TRIAL_END_NOTICE_MS } from './trials.js';
 import { offerPrice, priceConsentOn } from './price-consent.js';
 import { memberPageOf, sendEndingNotice, type UkNoticeDeps } from './uk.js';
@@ -297,7 +297,8 @@ export async function movePrice(
 ): Promise<ActionAnswer & { offered?: boolean }> {
   const at = (deps.now ?? Date.now)();
   if (!['active', 'past_due', 'paused', 'trialing'].includes(membership.status) || membership.cancelAtPeriodEnd) return refused('NOT_NOW', 'This membership is ending.');
-  if (plan.key !== membership.planKey || plan.currency !== membership.currency) return refused('NOT_NOW', "This is not the member's plan.");
+  if (plan.key !== membership.planKey) return refused('NOT_NOW', "This is not the member's plan.");
+  if (plan.currency !== membership.currency) return refused('OTHER_CURRENCY', SOLD_IN_ANOTHER);
   // One on its way to being charged counts as the member's: it is at the service already.
   const handed = await handedPrice(deps.meta, membership);
   const stands = handed?.amount ?? membership.priceAmount;
@@ -353,7 +354,7 @@ export async function swapDueMs(deps: ActionDeps, entry: MembershipEntry, member
   const handed = await handedPrice(deps.meta, membership);
   if (handed !== null) {
     const plan = await readPlan(deps, entry, membership, membership.planKey);
-    if (plan === null || Number(plan.amount) >= Number(handed.amount)) return null;
+    if (plan === null || plan.currency !== membership.currency || Number(plan.amount) >= Number(handed.amount)) return null;
     // At once: the dearer one may be charged any day now.
     return Number.POSITIVE_INFINITY;
   }
@@ -372,6 +373,11 @@ export async function swapPrice(deps: ActionDeps, entry: MembershipEntry, member
   const plan = await readPlan(deps, entry, membership, membership.planKey);
   if (plan === null) return 'waiting';
   const handed = await handedPrice(deps.meta, membership);
+  if (plan.currency !== membership.currency) {
+    // The app's currency was changed since the move was booked: what the plan costs now is no sum in the member's. What the service was told already stands.
+    if (handed === null) await moved(deps, entry, membership, { priceMoveFrom: null, ...(takesLook(membership, 'currency') ? { needsLook: true, needsLookReason: 'currency' } : {}) }, at);
+    return 'waiting';
+  }
   // The plan costs again what the member pays, and the service was told of nothing else: there is no move.
   if (handed === null && sameAmount(plan.amount, membership.priceAmount)) {
     await moved(deps, entry, membership, { priceMoveFrom: null }, at);

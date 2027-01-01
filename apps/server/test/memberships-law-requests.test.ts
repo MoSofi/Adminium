@@ -92,8 +92,11 @@ function appTables() {
     ['7', { id: 7, name: 'Monthly', price: '30.00', period: 'month', period_count: 1, trial_days: 0, active: 1, joining_fee: null, max_periods: null, minimum_periods: null }],
     ['8', { id: 8, name: 'Yearly', price: '300.00', period: 'year', period_count: 1, trial_days: 0, active: 1, joining_fee: null, max_periods: null, minimum_periods: null }],
   ]);
+  /** The app's currency now; none set is the one everybody joined in. */
+  const sells: { in: string | null } = { in: null };
   const sources = {
     table: async (connectionId: string, name: string) => (rows.has(name) ? ({ table: tableOf(name), target: { connectionId, timezone: 'UTC', table: tableOf(name) } } as never) : null),
+    connectionCurrency: async () => sells.in,
     readRow: async (_connectionId: string, name: string, key: string) => (name === mapping.plans.table ? (plans.get(key) ?? null) : (rows.get(name)?.find((row) => String(row['id']) === key) ?? null)),
   };
   const writes = {
@@ -113,7 +116,7 @@ function appTables() {
     rows.get('memberships')!.push(row);
     return String(row['id']);
   };
-  return { rows, sources, writes, plans, memberRow };
+  return { rows, sells, sources, writes, plans, memberRow };
 }
 
 for (const engine of META_ENGINES) {
@@ -214,6 +217,22 @@ for (const engine of META_ENGINES) {
       // Three of the six were another plan's: this one renews, and they are told.
       await act('membership.change', Date.UTC(2027, 2, 20));
       expect(await sendRenewalReminder(deps(), mapping, settings, member, clock)).toBe('sent');
+    });
+
+    it("says the price a member has, where the app's currency was changed after a price was moved or a plan booked", async () => {
+      const july = Date.UTC(2027, 6, 5, 9);
+      const moved = await held({ renewal: july });
+      await repo().move(moved.id, moved.version, { priceMoveFrom: july }, clock);
+      const booked = await held({ renewal: july, email: 'noor@example.com' });
+      await repo().move(booked.id, booked.version, { nextPlanKey: '8' }, clock);
+      app.plans.get('7')!['price'] = '4500.00';
+      app.plans.get('8')!['price'] = '45000.00';
+      app.sells.in = 'JPY';
+      clock = july - 6 * DAY_MS;
+      expect(await run()).toMatchObject({ notices: 2 });
+      const sent = await mails('membership-renewal-reminder');
+      expect(sent).toHaveLength(2);
+      for (const one of sent) expect(one.text).toContain('On July 5, 2027 you will be charged £30.00.');
     });
 
     it('reminds a yearly member 60 days and 30 days before the renewal, and a moved price says the difference', async () => {

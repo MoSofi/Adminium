@@ -40,7 +40,7 @@ import { cappedByNotice, endsAtOf } from './states.js';
 
 export interface MirrorDeps {
   meta: MetaDb;
-  sources: Pick<PayableSources, 'table' | 'readRow'>;
+  sources: Pick<PayableSources, 'table' | 'readRow' | 'connectionCurrency' | 'setting'>;
   writes?: RecordWriteService;
   /** For the audit row, the app's mail and its rules: a mirror write is announced like any write. */
   app?: FastifyInstance;

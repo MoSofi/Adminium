@@ -118,6 +118,7 @@ export async function makeWorld(engine: MetaEngine, options: WorldOptions): Prom
   const tableOf = (name: string) => ({ id: name, name, schema: 'main', primaryKey: ['id'], columns: new Map(columns.map((column) => [column, { name: column, logicalType: column === 'id' ? 'integer' : 'text' }])) });
   const sources = {
     table: async (connectionId: string, name: string) => (rows.has(name) ? { table: tableOf(name), target: { connectionId, timezone, table: tableOf(name) } } : null),
+    connectionCurrency: async () => null,
     readRow: async (_connectionId: string, name: string, key: string) => rows.get(name)?.find((row) => String(row['id']) === key) ?? null,
   };
   const own = (origin: string) => {

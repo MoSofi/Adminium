@@ -1410,6 +1410,8 @@ export default {
       "currencyHelper": "Used to format money. Optional — leaving it unset affects formatting only.",
       "currencyPlaceholder": "ISO-4217 code",
       "failed": "Regional settings could not be saved",
+      "unpaidTitle": "Settle open orders and invoices first",
+      "unpaidBody": "Amounts are not converted. What is still unpaid and keeps no currency of its own is asked for in the new currency with the same number. Memberships go on in the currency they were agreed in.",
       "guessedBody": "Adminium filled it in from the machine it runs on, not from anyone here. Save to confirm it, or pick the zone this business actually keeps.",
       "guessedTitle": "This zone came from the server",
       "intro": "These describe the business this database belongs to, not the person reading it. Apps served from Adminium read them from here.",
@@ -5574,7 +5576,8 @@ export default {
         "recordWaits": "The record could not be written just now. Adminium tries it again by itself.",
         "recordRefused": "Not recorded: {amount} on {record}. The row now says why.",
         "recordBusy": "Another payment for {record} is on its way. Try again once it is through.",
-        "recordNotOpen": "Somebody has recorded this payment or looked after it already."
+        "recordNotOpen": "Somebody has recorded this payment or looked after it already.",
+        "recordOther": "Not recorded: what this payment was for has another name now, or is another record. Write the payment down by hand, or refund it."
       },
       "cancel": "Cancel",
       "noteRequired": "Note (required)",

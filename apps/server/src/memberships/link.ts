@@ -29,11 +29,11 @@ import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, movePeriodRow, type MirrorDeps } from './mirror.js';
-import { planOf, quantityTimes, type MembershipPlan } from './plans.js';
+import { planCurrency, planNow, quantityTimes, type MembershipPlan } from './plans.js';
 import { entryOf, paidThroughOf } from './settle.js';
 import { servedOut } from './served.js';
 import { MEMBERSHIPS_PERIOD_PAID_JOB } from './settle-job.js';
-import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
+import { DAY_MS, RENEW_DAYS_DEFAULT, takesLook } from './states.js';
 import { endTurnedAway, tellTurnedAway, turnsAway } from './turned-away.js';
 
 /** How long before the end a renewal is written, when the admin set nothing. */
@@ -41,10 +41,22 @@ export { RENEW_DAYS_DEFAULT } from './states.js';
 
 export type LinkDeps = MirrorDeps & { now?: () => number; /** An app's name as staff know it. */ appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined };
 
-/** A plan as the app's plans table holds it now, or null when its row does not read whole. */
+/** A plan as the app's plans table holds it now, in the currency it is sold in now, or null when its row does not read whole. An amount of it is the member's only where that is the membership's own currency. */
 export async function readPlan(deps: LinkDeps, entry: MembershipEntry, membership: Pick<Membership, 'connectionId' | 'currency'>, key: string): Promise<MembershipPlan | null> {
   const row = await deps.sources.readRow(membership.connectionId, entry.plans.table, key);
-  return row === null ? null : planOf(entry, key, row, membership.currency);
+  return row === null ? null : planNow(entry, key, row, await planCurrency(entry, membership.connectionId, deps.sources), membership.currency);
+}
+
+/** Marks a member whose booked change was overtaken by a change of the app's currency, unless something weightier is marked. */
+const currencyLook = (membership: Pick<Membership, 'needsLook' | 'needsLookReason'>): Partial<Pick<Membership, 'needsLook' | 'needsLookReason'>> => (takesLook(membership, 'currency') ? { needsLook: true, needsLookReason: 'currency' } : {});
+
+/** One unit's price of a sum for so many, or null where it does not divide evenly. */
+function unitOf(sum: string, quantity: number): string | null {
+  const minor = BigInt(sum.replace('.', ''));
+  if (quantity < 1 || minor % BigInt(quantity) !== 0n) return null;
+  const scale = decimals(sum);
+  const text = (minor / BigInt(quantity)).toString().padStart(scale + 1, '0');
+  return scale === 0 ? text : `${text.slice(0, -scale)}.${text.slice(-scale)}`;
 }
 
 /**
@@ -168,15 +180,19 @@ export async function renewLink(deps: LinkDeps, entry: MembershipEntry, membersh
     if (ending !== null) await mirrorMember(deps, entry, ending);
     return 'last';
   }
-  const booked = membership.nextPlanKey === null ? null : await readPlan(deps, entry, membership, membership.nextPlanKey);
-  if (membership.nextPlanKey !== null && booked === null) return 'unreadable';
+  const next = membership.nextPlanKey === null ? null : await readPlan(deps, entry, membership, membership.nextPlanKey);
+  if (membership.nextPlanKey !== null && next === null) return 'unreadable';
+  // Booked before the app's currency was changed: what the plan costs now is no sum in the member's. They go on as they are, and a person is told.
+  const booked = next?.currency === membership.currency ? next : null;
   const plan = booked ?? current;
   // The member keeps their price on their own plan, until a price moved by staff is due; a booked plan is billed at its price now.
-  const moving = booked === null && membership.priceMoveFrom !== null && through >= membership.priceMoveFrom;
+  const due = booked === null && membership.priceMoveFrom !== null && through >= membership.priceMoveFrom;
+  const moving = due && current.currency === membership.currency;
+  const overtaken = next !== booked || due !== moving;
   const unit = booked !== null ? booked.amount : moving ? current.amount : membership.priceAmount;
   await voidDifferences(deps, entry, membership, at);
   await writeDue(deps, entry, membership, { kind: 'period', amount: quantityTimes(unit, membership.quantity), startsAt: through, endsAt: addInterval(through, plan.interval, plan.intervalCount) }, at, plan.key);
-  const renews = await repo.move(membership.id, membership.version, { renewsOn: through, ...(moving ? { priceAmount: current.amount, priceMoveFrom: null } : {}) }, at);
+  const renews = await repo.move(membership.id, membership.version, { renewsOn: through, ...(moving ? { priceAmount: current.amount } : {}), ...(due ? { priceMoveFrom: null } : {}), ...(next === booked ? {} : { nextPlanKey: null }), ...(overtaken ? currencyLook(membership) : {}) }, at);
   if (renews !== null) await mirrorMember(deps, entry, renews);
   return 'written';
 }
@@ -240,11 +256,17 @@ export async function periodPaid(deps: LinkDeps, entry: MembershipEntry, members
   if (period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'paid');
   const paidThrough = paidThroughOf(await repo.periodsOf(membership.id));
   // A paid period of the booked plan, or a paid difference, puts it in force at its price now.
-  let change: Partial<Pick<Membership, 'planKey' | 'priceAmount' | 'nextPlanKey'>> = {};
+  let change: Partial<Pick<Membership, 'planKey' | 'priceAmount' | 'nextPlanKey' | 'needsLook' | 'needsLookReason'>> = {};
   if (membership.nextPlanKey !== null && (period.kind === 'difference' || period.kind === 'period')) {
     const booked = await readPlan(deps, entry, membership, membership.nextPlanKey);
+    if (booked !== null && booked.currency !== membership.currency) {
+      // The app's currency was changed while they paid: what they paid for is theirs, at the price it was billed at; of a difference only the rest of a period is known, so the old price stands and a person looks.
+      const billed = period.kind === 'period' && !sameAmount(period.amount, quantityTimes(membership.priceAmount, membership.quantity)) ? unitOf(period.amount, membership.quantity) : null;
+      if (billed !== null) change = { planKey: booked.key, priceAmount: billed, nextPlanKey: null };
+      else if (period.kind === 'difference') change = { planKey: booked.key, nextPlanKey: null, ...currencyLook(membership) };
+    }
     // A renewal billed before the change was booked is still the old plan's.
-    const ofBooked = booked !== null && (period.kind === 'difference' || sameAmount(period.amount, quantityTimes(booked.amount, membership.quantity)));
+    const ofBooked = booked !== null && booked.currency === membership.currency && (period.kind === 'difference' || sameAmount(period.amount, quantityTimes(booked.amount, membership.quantity)));
     if (booked !== null && ofBooked) change = { planKey: booked.key, priceAmount: booked.amount, nextPlanKey: null };
   }
   let current: Membership | null = membership;

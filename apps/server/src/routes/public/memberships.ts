@@ -435,8 +435,11 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   const SELLS: ReadonlySet<string> = new Set(['pay', 'join', 'change', 'pause', 'accept-price']);
 
   const refusedStatus = (code: string): number => (code === 'SERVICE_AWAY' ? 503 : 409);
-  const refuse = (reply: FastifyReply, answer: Extract<StartAnswer | ActionAnswer, { ok: false }>) =>
-    fail(reply, refusedStatus(answer.code), 'PUBLIC_MEMBERSHIP_REFUSED', answer.message, { reason: answer.code.toLowerCase().replaceAll('_', '-') });
+  const refuse = (reply: FastifyReply, answer: Extract<StartAnswer | ActionAnswer, { ok: false }>) => {
+    // Apps know this one as a change that cannot be made now.
+    const code = answer.code === 'OTHER_CURRENCY' ? 'NOT_NOW' : answer.code;
+    return fail(reply, refusedStatus(code), 'PUBLIC_MEMBERSHIP_REFUSED', answer.message, { reason: code.toLowerCase().replaceAll('_', '-') });
+  };
 
   /** What a person may do with one membership, now. */
   function actionsOf(membership: Membership, settings: MembershipSettings, service: boolean, at: number, due: boolean, atOnce = true, extra: { offer?: boolean; cooling?: boolean; bought?: boolean } = {}): (typeof ACTIONS)[number][] {

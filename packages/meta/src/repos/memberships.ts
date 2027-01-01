@@ -1084,6 +1084,24 @@ export function membershipsRepo(meta: MetaDb) {
       return row === undefined ? null : priceOf(row as never);
     },
 
+    /** The price made last for a plan at a service, in one currency, or null. */
+    async latestPrice(of: Pick<MembershipPriceTerms, 'connectionId' | 'appKey' | 'provider' | 'mode' | 'planKey' | 'currency'>): Promise<MembershipPrice | null> {
+      const row = await db
+        .selectFrom('adminium_membership_prices')
+        .selectAll()
+        .where('provider', '=', of.provider)
+        .where('mode', '=', of.mode)
+        .where('connectionId', '=', of.connectionId)
+        .where('appKey', '=', of.appKey)
+        .where('planKey', '=', of.planKey)
+        .where('currency', '=', of.currency)
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return row === undefined ? null : priceOf(row as never);
+    },
+
     /** The price kept for a service's own ref, or null: one the engine never made. */
     async priceByRef(provider: string, mode: 'test' | 'live', priceRef: string): Promise<MembershipPrice | null> {
       const row = await db.selectFrom('adminium_membership_prices').selectAll().where('provider', '=', provider).where('mode', '=', mode).where('priceRef', '=', priceRef).executeTakeFirst();

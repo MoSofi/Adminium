@@ -71,7 +71,7 @@ for (const engine of META_ENGINES) {
       });
       await app.register(rbacPlugin, { meta });
       const table = (tableName: string) => ({ id: tableName, name: tableName, schema: 'main', primaryKey: ['id'], columns: new Map([['id', { name: 'id', logicalType: 'integer' }]]) });
-      const sources = { table: async (connectionId: string, tableName: string) => ({ table: table(tableName), target: { connectionId, timezone: 'UTC', table: table(tableName) } }), readRow: async () => null } as never;
+      const sources = { table: async (connectionId: string, tableName: string) => ({ table: table(tableName), target: { connectionId, timezone: 'UTC', table: table(tableName) } }), connectionCurrency: async () => null, readRow: async () => null } as never;
       services = [];
       portalAsked = [];
       // A service with a live key only: its default card page lets members cancel and change plans.

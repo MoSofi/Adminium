@@ -16,6 +16,7 @@
 import { paymentAttemptsRepo, type PaymentAttempt } from '@adminium/meta';
 import { compareAmounts } from '@adminium/add-on-contracts';
 
+import { resolvePayable } from './payables.js';
 import { recordAttempt, type RecordDeps, type RecordOutcome } from './record.js';
 
 /** The refusal a payment may be recorded after: the currency of its app was changed. */
@@ -37,6 +38,8 @@ export function recordableAgain(attempt: PaymentAttempt): boolean {
 export type RecordAgain =
   /** Somebody recorded it already, or it is none to record. */
   | { state: 'not-open' }
+  /** The record it was for bears another name now: deleted, and its key given to another one, or renamed. */
+  | { state: 'other-record' }
   /** Another payment of the same record is on its way. */
   | { state: 'busy' }
   /** Claimed, and the database could not be written just now: it is tried again by itself. */
@@ -48,6 +51,9 @@ export async function recordAgain(deps: RecordDeps, attemptId: string): Promise<
   const attempts = paymentAttemptsRepo(deps.meta);
   const attempt = await attempts.byId(attemptId);
   if (attempt === null || !recordableAgain(attempt)) return { state: 'not-open' };
+  // SQLite gives a deleted row's key out again: money is never written to whoever has it now.
+  const payable = await resolvePayable(deps.sources, attempt.payable, { mode: attempt.mode, askedIn: attempt.currency });
+  if (payable !== null && payable.label !== attempt.payableLabel) return { state: 'other-record' };
   const claimed = await attempts.recordAgain(attempt.id, RECORD_AGAIN_AFTER, at);
   if (claimed !== 'claimed') return { state: claimed };
   try {

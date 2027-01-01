@@ -101,6 +101,20 @@ export async function planCurrency(entry: Pick<MembershipEntry, 'plans'>, connec
   return typeof held === 'string' && held.trim() !== '' ? held.trim().toUpperCase() : null;
 }
 
+/**
+ * A member's plan as it is sold now, in the currency it is sold in now (`currency`): the app's may have been changed
+ * since the member joined, and then no amount of the plan is one of theirs. Its terms are read all the same, also while
+ * its price still has the decimals of the currency the member joined in.
+ */
+export function planNow(entry: Pick<MembershipEntry, 'plans'>, key: string, row: Row, currency: string | null, soldIn: string): MembershipPlan | null {
+  const own = 'column' in entry.plans.currency ? (text(row[entry.plans.currency.column])?.toUpperCase() ?? null) : null;
+  const now = currency ?? own ?? soldIn;
+  const plan = planOf(entry, key, row, now);
+  if (plan !== null || now === soldIn || !/^[A-Z]{3}$/.test(now)) return plan;
+  const was = planOf(entry, key, row, soldIn);
+  return was === null ? null : { ...was, currency: now };
+}
+
 /** The plan a row of the plans table is, or null when it does not read whole. `currency` is the one the mapping names, read already. */
 export function planOf(entry: Pick<MembershipEntry, 'plans'>, key: string, row: Row, currency: string | null): MembershipPlan | null {
   const plans = entry.plans;

@@ -191,6 +191,8 @@ export interface ResolvedPayable {
    * changed its currency, or the one a payment begun before was asked in. Absent or null where they are one.
    */
   appCurrency?: string | null;
+  /** The currency a membership was sold in, where this payment of it was asked in another: before memberships were asked in their own. */
+  soldIn?: string;
   /** What the payable asks in full. */
   total: string;
   /** What is due now. */
@@ -443,8 +445,9 @@ async function resolveProfile(sources: PayableSources, ref: PayableRef, connecti
   const appCurrency = currency;
   // A membership's period asks for what it was sold for, in the currency it was sold in, whatever the app's is today.
   const soldIn = (await sources.membershipCurrency?.(connectionId, tableName, ref.rowKey)) ?? null;
-  if (soldIn !== null) currency = soldIn;
-  else if (opts.askedIn !== undefined && !('column' in mapping.currency)) currency = opts.askedIn;
+  // One begun before the app's currency was changed, or before a membership was asked in its own, is read as it was asked.
+  if (opts.askedIn !== undefined && !('column' in mapping.currency)) currency = opts.askedIn;
+  else if (soldIn !== null) currency = soldIn;
 
   const email = mapping.customerEmail === null ? null : row[mapping.customerEmail];
   const country = mapping.customerCountry === null ? null : row[mapping.customerCountry];
@@ -488,7 +491,10 @@ async function resolveProfile(sources: PayableSources, ref: PayableRef, connecti
     const message = shown === '' ? 'This record has no currency.' : `${shown} is not a currency code.`;
     return { ...base, ...people, currency: '', total: '0', due: '0', refusal: refused('NO_CURRENCY', message), status: mapping.status, recordInto };
   }
-  const other = appCurrency !== null && ISO.test(appCurrency) && appCurrency !== currency ? { appCurrency } : {};
+  const other = {
+    ...(appCurrency !== null && ISO.test(appCurrency) && appCurrency !== currency ? { appCurrency } : {}),
+    ...(soldIn !== null && soldIn !== currency ? { soldIn } : {}),
+  };
   const scale = currencyScale(currency);
   const total = mapping.amount.unit === 'minor' ? fromMinorUnits(row[mapping.amount.column], scale) : exactAmount(row[mapping.amount.column], scale);
   if (total === null) {

@@ -203,7 +203,7 @@ export async function recordAttempt(deps: RecordDeps, attemptId: string): Promis
   }
   if (payable === null) return refuse({ code: 'GONE', message: 'The record this payment was for no longer exists.' });
   if (takenCurrency !== attempt.currency || takenCurrency !== payable.currency) {
-    return refuse({ code: 'CURRENCY_DIFFERS', message: `The payment service took ${takenCurrency}; the record is in ${payable.currency || attempt.currency}.` });
+    return refuse({ code: 'CURRENCY_DIFFERS', message: payable.currency === '' && payable.refusal !== null ? payable.refusal.message : `The payment service took ${takenCurrency}; the record is in ${payable.currency || attempt.currency}.` });
   }
   // A card reader takes what was asked and the tip the customer added on it: nothing else.
   const asked = attempt.reader?.asked ?? attempt.amount;
@@ -263,6 +263,7 @@ async function countedAsAnother(deps: RecordDeps, attempt: PaymentAttempt, payab
   const into = payable.recordInto;
   if (into.kind !== 'table' || attempt.payable.connectionId === null) return null;
   const taken = attempt.takenCurrency ?? attempt.currency;
+  if (payable.soldIn !== undefined) return { code: OTHER_CURRENCY, message: `${attempt.takenAmount ?? attempt.amount} ${taken} was recorded for a membership agreed in ${payable.soldIn}.` };
   const column = into.shapeColumns ? 'currency' : (into.currency ?? null);
   const found = await deps.sources.table(attempt.payable.connectionId, into.tableName);
   if (found === null) return null;

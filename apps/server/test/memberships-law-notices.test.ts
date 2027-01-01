@@ -89,6 +89,7 @@ function appTables() {
   const plans = new Map<string, Row>([['7', { id: 7, name: 'Monthly', price: '30.00', period: 'month', period_count: 1, trial_days: 14, active: 1, joining_fee: null, max_periods: null, minimum_periods: null }]]);
   const sources = {
     table: async (connectionId: string, name: string) => (rows.has(name) ? ({ table: tableOf(name), target: { connectionId, timezone: 'UTC', table: tableOf(name) } } as never) : null),
+    connectionCurrency: async () => null,
     readRow: async (_connectionId: string, name: string, key: string) => (name === mapping.plans.table ? (plans.get(key) ?? null) : (rows.get(name)?.find((row) => String(row['id']) === key) ?? null)),
   };
   const writes = {
