@@ -1,5 +1,13 @@
 # @adminium/manifest
 
+## 0.4.34
+
+### Patch Changes
+
+- 952b9c7: A copy may follow a total of the row it points at, or a formula over one: an enrolment holds how many lessons its course has, and keeps in step when a lesson is added, moved or deleted, by every door. A rule hears a formula over it marked `"announce": true`. What such a copy writes is added up nowhere, and one save brings at most 50,000 rows along.
+- 966e503: An app's `legal.identity` may name the columns that hold the business's tax number and VAT ID (`taxNumber`, `vatId`). Its invoices and the XML of an e-invoice then carry them. A number typed in the add-on's own settings stands instead, and none of the app's is printed beside another business's name typed there.
+- @adminium/add-on-contracts@0.4.34
+
 ## 0.4.33
 
 ### Patch Changes

@@ -1,5 +1,31 @@
 # @adminium/server
 
+## 0.4.34
+
+### Patch Changes
+
+- 952b9c7: A copy may follow a total of the row it points at, or a formula over one: an enrolment holds how many lessons its course has, and keeps in step when a lesson is added, moved or deleted, by every door. A rule hears a formula over it marked `"announce": true`. What such a copy writes is added up nowhere, and one save brings at most 50,000 rows along.
+- cd730cf: A payment for a membership is written down after the business has changed its currency. A period is asked for, and its payment compared, in the currency the membership was agreed in; any other payment in the currency it was asked in. Members who pay by a link are asked in the membership's own currency. Payments that were refused for this reason before are listed under Payments with a "Record it" button for the staff who handle payments. Where an app's total would add two currencies up, the payment is recorded and marked for a person to look at. A member agreed in the earlier currency can't be moved to another plan or price, since those are sums in the new one: the page says so, and a change that was booked before is dropped and marked for a person. The member goes on paying their own price. The regional settings now warn that open orders without a currency of their own are asked for in the new one.
+- 44fa4be: A refund from an app is answered as made in the app only when the payment itself was written down there. One Adminium could not write down can be refunded from Payments.
+- 966e503: An app's `legal.identity` may name the columns that hold the business's tax number and VAT ID (`taxNumber`, `vatId`). Its invoices and the XML of an e-invoice then carry them. A number typed in the add-on's own settings stands instead, and none of the app's is printed beside another business's name typed there.
+- Updated dependencies [952b9c7]
+- Updated dependencies [cd730cf]
+- Updated dependencies [966e503]
+- Updated dependencies [80c4c0e]
+  - @adminium/manifest@0.4.34
+  - @adminium/meta@0.4.34
+  - @adminium/i18n@0.4.34
+  - @adminium/legal-kit@0.4.34
+  - @adminium/engine@0.4.34
+  - @adminium/llm@0.4.34
+  - @adminium/adapter-mysql@0.4.34
+  - @adminium/adapter-postgres@0.4.34
+  - @adminium/adapter-sqlite@0.4.34
+  - @adminium/schema-import@0.4.34
+  - @adminium/add-on-contracts@0.4.34
+  - @adminium/site@0.4.34
+  - @adminium/skin-kit@0.4.34
+
 ## 0.4.33
 
 ### Patch Changes

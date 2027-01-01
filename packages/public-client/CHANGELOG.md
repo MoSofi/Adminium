@@ -1,5 +1,9 @@
 # @adminium/public-client
 
+## 0.4.34
+
+No changes in this release.
+
 ## 0.4.33
 
 ### Patch Changes
