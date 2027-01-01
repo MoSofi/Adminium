@@ -78,6 +78,13 @@ const ACCENT_SUBSET = [
   'tier3-pagination--',
 ];
 
+/**
+ * Stories that print spans of days from today ("7 days  Dec 5–11"), by the start of their id, and the day their
+ * baselines were recorded. A span over a new year prints its years too, so without a fixed day these turn red
+ * every January, and a span of last year all year long.
+ */
+const FIXED_DAYS: Record<string, string> = { 'analytics-place--': '2026-12-11T05:30:00Z' };
+
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const indexPath = join(pkgRoot, 'storybook-static', 'index.json');
 
@@ -108,6 +115,9 @@ if (!existsSync(indexPath)) {
       for (const { name, globals } of profiles) {
         test(`${story.id} — ${name}`, async ({ page }) => {
           const globalsParam = `theme:${globals.theme};accent:${globals.accent};density:${globals.density};dir:${globals.dir}`;
+          const day = Object.entries(FIXED_DAYS).find(([prefix]) => story.id.startsWith(prefix))?.[1];
+          // The date alone stands still; timers run on, which the settling needs.
+          if (day !== undefined) await page.clock.setFixedTime(new Date(day));
           // `networkidle`: widget bodies load as per-family chunks AFTER the
           // frame renders, so `domcontentloaded` screenshots an empty header.
           // See the same note in scripts/a11y-sweep.mjs — this is why no
