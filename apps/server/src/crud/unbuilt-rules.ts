@@ -241,6 +241,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'changes.notLoop',
   // A copy emptied when its link is (`crud/decided-columns.ts`).
   'copy.clearsWithLink',
+  'copy.followsTotal',
   // A date a followed copy moves, worked out again in the follow (`crud/follow.ts`).
   'stamp.follows',
   // A row made from a template gets the template's tasks in the same write (`crud/from-template.ts`).
@@ -479,6 +480,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Media played by a signed link bound to its key, session, row, column and file (routes/public/media.ts).
   'publicAccess.media',
   'legal.accessibility',
+  'legal.identity.numbers',
   // A shopper's draft changed through its own link while it is in a state; a design read by its code by whoever the app
   // signed in; a person's details kept as JSON, found, exported and erased with them.
   'publicAccess.ownLink',
