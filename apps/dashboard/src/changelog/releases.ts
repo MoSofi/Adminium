@@ -84,6 +84,7 @@ const RAW: unknown = [
       { tag: 'Fixed', text: 'A payment that Adminium could not write down can be refunded under Payments.' },
       { tag: 'Fixed', text: 'What an app does by the clock, closing an unpaid order for example, no longer waits behind a long queue of mail.' },
       { tag: 'Improved', text: 'An app’s invoice can carry the tax number and VAT ID from the app’s own settings. A number typed in the invoice add-on still wins. Your app needs a version that can do it.' },
+      { tag: 'New', text: 'The EU’s official notice on the legal guarantee, in all its languages, is ready for apps that sell goods in the EU. Each app shows it with its own next update.' },
       { tag: 'Improved', text: 'Regional settings warn you, before you change the currency, that open orders are asked for in the new one with the same number.' },
     ],
   },
