@@ -5511,7 +5511,10 @@ export default {
         "refundOwedNext": "Erstattung offen: {owed} für {record}. Über die Rückbuchung ist entschieden, und Adminium beauftragt den Zahlungsdienst von selbst.",
         "disputedOwed": "Erstattung offen: {owed}. Zahlen Sie sie nicht auf anderem Weg, solange die Rückbuchung offen ist.",
         "disputedWaits": "Erstattung offen: {owed}. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst.",
-        "disputedWaitsBy": "Erstattung offen: {owed} bis {date}. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst."
+        "disputedWaitsBy": "Erstattung offen: {owed} bis {date}. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst.",
+        "currencyChanged": "Bezahlt, nicht erfasst: {service} hat {taken} für {record} eingezogen, und die Währung der App wurde inzwischen geändert. Erfassen Sie die Zahlung oder erstatten Sie sie.",
+        "currencyChangedOnly": "Bezahlt, nicht erfasst: {service} hat {taken} für {record} eingezogen, und die Währung der App wurde inzwischen geändert.",
+        "otherCurrencyRecorded": "In einer anderen Währung erfasst: {record} · {amount}. Die App zählt den Betrag womöglich zu Geld in ihrer jetzigen Währung. Prüfen Sie die Summen von {record}."
       },
       "why": {
         "alreadyPaid": "Die Rechnung war bereits vollständig bezahlt.",
@@ -5566,7 +5569,12 @@ export default {
         "downloaded": "{file} heruntergeladen",
         "exportFailed": "Export nicht möglich. Versuchen Sie es erneut.",
         "refundRequested": "Erstattung von {amount} angefordert.",
-        "refundFailed": "Die Erstattung von {amount} ist fehlgeschlagen: {reason}"
+        "refundFailed": "Die Erstattung von {amount} ist fehlgeschlagen: {reason}",
+        "recorded": "Erfasst: {amount} für {record}.",
+        "recordWaits": "Der Datensatz konnte gerade nicht geschrieben werden. Adminium versucht es von selbst noch einmal.",
+        "recordRefused": "Nicht erfasst: {amount} für {record}. Die Zeile nennt jetzt den Grund.",
+        "recordBusy": "Für {record} ist gerade eine andere Zahlung unterwegs. Versuchen Sie es noch einmal, wenn sie durch ist.",
+        "recordNotOpen": "Jemand hat diese Zahlung schon erfasst oder sich darum gekümmert."
       },
       "cancel": "Abbrechen",
       "noteRequired": "Notiz (erforderlich)",
@@ -5627,7 +5635,8 @@ export default {
       "viewOnly": "Sie können Zahlungen ansehen. Bitten Sie jemanden, der Zahlungen verwaltet, zu handeln.",
       "countLabel": "{count, plural, one {# muss angesehen werden} other {# müssen angesehen werden}}",
       "refundAmount": "{amount} erstatten",
-      "refund": "Erstatten"
+      "refund": "Erstatten",
+      "recordIt": "Erfassen"
     },
     "live": {
       "ready": "Der Live-Schlüssel funktioniert",

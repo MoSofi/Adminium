@@ -85,6 +85,7 @@ export const OPEN_ATTEMPT_STATES: readonly AttemptState[] = ['creating', 'open',
  * - `succeeded → recording` when the record job claims it; `recording →
  *   recorded | record_refused`.
  * - `record_refused → recorded` when a person records it elsewhere (Activity).
+ *   One refused for a reason that is gone is claimed anew by `recordAgain`, never by `move`.
  */
 export const ATTEMPT_MOVES: Readonly<Record<AttemptState, readonly AttemptState[]>> = {
   creating: [],
@@ -700,6 +701,34 @@ export function paymentAttemptsRepo(meta: MetaDb) {
         }
       }
       return affected((await run(set)).numUpdatedRows) === 1;
+    },
+
+    /**
+     * Claims a refused payment for its recording anew, as one compare-and-set: only while it was refused for `code`,
+     * nobody has checked it and nothing of it was given back. It holds the payable's open slot again, as any payment
+     * being written down does: `busy` where another one holds it. What went wrong before is forgotten with the claim;
+     * a second refusal says its own reason.
+     */
+    async recordAgain(id: string, code: string, at: number = Date.now()): Promise<'claimed' | 'not-open' | 'busy'> {
+      const current = await db.selectFrom('adminium_payment_attempts').selectAll().where('id', '=', id).executeTakeFirst();
+      if (current === undefined) return 'not-open';
+      const attempt = decodeAttempt(current);
+      if (toMicro(attempt.refundCommitted) !== 0n) return 'not-open';
+      try {
+        const res = await db
+          .updateTable('adminium_payment_attempts')
+          .set({ state: 'recording', openKey: openKeyOf(attempt.payable, attempt.mode), problem: null, problemCode: null, flaggedAt: null, updatedAt: at })
+          .where('id', '=', id)
+          .where('state', '=', 'record_refused')
+          .where('problemCode', '=', code)
+          .where('refundCommitted', '=', attempt.refundCommitted)
+          .where((eb) => uncheckedNow(eb))
+          .executeTakeFirst();
+        return affected(res.numUpdatedRows) === 1 ? 'claimed' : 'not-open';
+      } catch (error) {
+        if (isDuplicateKeyError(error)) return 'busy';
+        throw error;
+      }
     },
 
     /**

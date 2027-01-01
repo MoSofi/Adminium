@@ -410,7 +410,7 @@ import { TIMETABLE_JITTER_MS, TIMETABLE_SCHEDULE_NAME, createTimetableWatch, enq
 import { createPeopleConsent, type PeopleConsent } from './people/consent-writes.js';
 import { createTickConfirm } from './people/confirm-tick.js';
 import { publishPublicWrite } from './public-api/publish.js';
-import { PAYMENTS_RECORD_PICKUP_CRON, PAYMENTS_RECORD_PICKUP_NAME, pickUpRecordings, registerPaymentsRecordHandler } from './payments/record.js';
+import { PAYMENTS_RECORD_PICKUP_CRON, PAYMENTS_RECORD_PICKUP_NAME, pickUpRecordings, registerPaymentsRecordHandler, type RecordDeps } from './payments/record.js';
 import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, appContact, createOutboxSender, registerOutboxSendHandler } from './outbox/sender.js';
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
 import { tableAudienceSeams } from './email/audience-table.js';
@@ -3257,7 +3257,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     receipt: (attempt) => queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt),
   });
   registerReceiptLookJob(jobs.registry, receiptSender.look);
-  registerPaymentsRecordHandler(jobs.registry, {
+  const recordDeps: RecordDeps = {
     meta,
     sources: paymentSources,
     writes: recordWrites,
@@ -3272,7 +3272,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       if (attempt.payable.kind === 'profile') await jobs.enqueue(periodPaidJob(attempt)).catch(() => undefined);
       await receiptSender.recorded(attempt);
     },
-  });
+  };
+  registerPaymentsRecordHandler(jobs.registry, recordDeps);
   // ── The demo payment service ─────────────────────────────────────────────
   // Pretend money in test mode, with no account: the staff preview and a test
   // payment work on every install. Its hosted page is this server's own
@@ -4672,7 +4673,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           subscriptionServices: () => (addOnRuntime === null ? [] : providersFor(addOnRuntime, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION).map((entry) => entry.addOnKey)),
         }),
       );
-      await api.register(paymentActivityRoutes({ meta }));
+      await api.register(paymentActivityRoutes({ meta, record: { ...recordDeps, enqueue: (input) => jobs.enqueue(input) } }));
       // Download the app template a shop uploads to its own provider account to make its key.
       await api.register(keyAppRoutes({ meta, runtime: () => addOnRuntime }));
       // Email a record's pay link to its customer, under the links' own rights.

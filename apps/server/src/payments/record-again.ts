@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A PAYMENT TAKEN BUT NOT WRITTEN DOWN, recorded by a person's press.
+ *
+ * A payment was refused for its currency where the app's own had been changed
+ * since it was asked for (a membership goes on being charged in the one it
+ * was sold in). The record is read in the payment's own currency now, so it
+ * can be written down as any other. Staff press it, one payment at a time:
+ * money already given back, or looked after by hand, is never written twice.
+ *
+ * The press only claims it (`recordAgain`, a compare-and-set that holds the
+ * record's open slot); the writing is the record job's own, with its check of
+ * what is due and its unique reference. So two presses write one payment, and
+ * one whose server stopped is finished by the pickup.
+ */
+import { paymentAttemptsRepo, type PaymentAttempt } from '@adminium/meta';
+import { compareAmounts } from '@adminium/add-on-contracts';
+
+import { recordAttempt, type RecordDeps, type RecordOutcome } from './record.js';
+
+/** The refusal a payment may be recorded after: the currency of its app was changed. */
+export const RECORD_AGAIN_AFTER = 'CURRENCY_DIFFERS';
+
+/** Whether staff are offered to record this payment: refused for its currency, taken in the one it was asked in, whole, and nobody has looked after it. */
+export function recordableAgain(attempt: PaymentAttempt): boolean {
+  return (
+    attempt.state === 'record_refused' &&
+    attempt.problem?.code === RECORD_AGAIN_AFTER &&
+    attempt.takenAmount !== null &&
+    attempt.takenCurrency === attempt.currency &&
+    attempt.check === null &&
+    attempt.dispute?.state !== 'open' &&
+    compareAmounts(attempt.refundCommitted, '0') === 0
+  );
+}
+
+export type RecordAgain =
+  /** Somebody recorded it already, or it is none to record. */
+  | { state: 'not-open' }
+  /** Another payment of the same record is on its way. */
+  | { state: 'busy' }
+  /** Claimed, and the database could not be written just now: it is tried again by itself. */
+  | { state: 'waits' }
+  | { state: 'done'; outcome: RecordOutcome };
+
+export async function recordAgain(deps: RecordDeps, attemptId: string): Promise<RecordAgain> {
+  const at = (deps.now ?? Date.now)();
+  const attempts = paymentAttemptsRepo(deps.meta);
+  const attempt = await attempts.byId(attemptId);
+  if (attempt === null || !recordableAgain(attempt)) return { state: 'not-open' };
+  const claimed = await attempts.recordAgain(attempt.id, RECORD_AGAIN_AFTER, at);
+  if (claimed !== 'claimed') return { state: claimed };
+  try {
+    return { state: 'done', outcome: await recordAttempt(deps, attempt.id) };
+  } catch (error) {
+    deps.log?.warn({ attempt: attempt.id, err: error }, 'a payment staff asked to record could not be written yet, tried again');
+    return { state: 'waits' };
+  }
+}

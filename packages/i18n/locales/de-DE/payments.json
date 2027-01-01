@@ -157,7 +157,8 @@
       "owedLong": "{amount} für {label} sind noch zurückzuzahlen, und die Rückbuchung ist seit {days} Tagen offen. Sehen Sie bei {provider} nach, wie sie steht. Wurde sie gewonnen, erstatten Sie den Betrag dort. Wurde sie verloren, hat die Bank das Geld zurückgegeben, und es ist nichts mehr offen.",
       "paidTwiceTitle": "Eine Rückzahlung ging vielleicht doppelt hinaus",
       "paidTwice": "Die Rückzahlung von {amount} für {label} wurde als geprüft markiert, danach ging die Rückbuchung verloren: Die Bank hat der Kundschaft zusätzlich {back} zurückgegeben. Falls Sie auf anderem Weg zurückgezahlt haben, wurde beides gezahlt. Bitten Sie die Kundschaft, einen der Beträge zurückzugeben.",
-      "paidTwiceTest": "Die Rückzahlung von {amount} für {label} wurde als geprüft markiert, danach ging die Rückbuchung verloren. Es ist eine Testzahlung: Es ist kein Geld geflossen."
+      "paidTwiceTest": "Die Rückzahlung von {amount} für {label} wurde als geprüft markiert, danach ging die Rückbuchung verloren. Es ist eine Testzahlung: Es ist kein Geld geflossen.",
+      "otherCurrency": "Bei {provider} bezahlt und verbucht, in einer anderen Währung als die App jetzt verwendet: {label}"
     },
     "key": {
       "title": "{provider} hat den Schlüssel abgelehnt",

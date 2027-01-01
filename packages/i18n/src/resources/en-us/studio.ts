@@ -5511,7 +5511,10 @@ export default {
         "refundOwedNext": "Refund owed: {owed} for {record}. The dispute is decided, and Adminium asks the payment service for it by itself.",
         "disputedOwed": "Refund owed: {owed}. Do not pay it another way while the dispute is open.",
         "disputedWaits": "Refund owed: {owed}. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.",
-        "disputedWaitsBy": "Refund owed: {owed} by {date}. Do not pay it another way: if the dispute is won, Adminium sends the money by itself."
+        "disputedWaitsBy": "Refund owed: {owed} by {date}. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.",
+        "currencyChanged": "Paid, not recorded: {service} took {taken} on {record}, and the currency of its app was changed meanwhile. Record it, or refund it.",
+        "currencyChangedOnly": "Paid, not recorded: {service} took {taken} on {record}, and the currency of its app was changed meanwhile.",
+        "otherCurrencyRecorded": "Recorded in another currency: {record} · {amount}. Its app may add it to money in the currency it uses now. Look at the totals of {record}."
       },
       "why": {
         "alreadyPaid": "The invoice was already paid in full.",
@@ -5566,7 +5569,12 @@ export default {
         "downloaded": "Downloaded {file}",
         "exportFailed": "Could not export. Try again.",
         "refundRequested": "Refund of {amount} requested.",
-        "refundFailed": "The refund of {amount} failed: {reason}"
+        "refundFailed": "The refund of {amount} failed: {reason}",
+        "recorded": "Recorded: {amount} on {record}.",
+        "recordWaits": "The record could not be written just now. Adminium tries it again by itself.",
+        "recordRefused": "Not recorded: {amount} on {record}. The row now says why.",
+        "recordBusy": "Another payment for {record} is on its way. Try again once it is through.",
+        "recordNotOpen": "Somebody has recorded this payment or looked after it already."
       },
       "cancel": "Cancel",
       "noteRequired": "Note (required)",
@@ -5627,7 +5635,8 @@ export default {
       "viewOnly": "You can view payments. Ask someone who manages payments to act.",
       "countLabel": "{count, plural, one {# needs a look} other {# need a look}}",
       "refundAmount": "Refund {amount}",
-      "refund": "Refund"
+      "refund": "Refund",
+      "recordIt": "Record it"
     },
     "live": {
       "ready": "The live key works",

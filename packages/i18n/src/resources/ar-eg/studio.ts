@@ -5511,7 +5511,10 @@ export default {
         "refundOwedNext": "استرداد مستحق: {owed} عن {record}. حُسم النزاع، وسيطلبه Adminium من خدمة الدفع تلقائيًا.",
         "disputedOwed": "استرداد مستحق: {owed}. لا تدفعه بطريقة أخرى ما دام النزاع مفتوحًا.",
         "disputedWaits": "استرداد مستحق: {owed}. لا تدفعه بطريقة أخرى: إذا كُسب النزاع، يرسل Adminium المبلغ تلقائيًا.",
-        "disputedWaitsBy": "استرداد مستحق: {owed} حتى {date}. لا تدفعه بطريقة أخرى: إذا كُسب النزاع، يرسل Adminium المبلغ تلقائيًا."
+        "disputedWaitsBy": "استرداد مستحق: {owed} حتى {date}. لا تدفعه بطريقة أخرى: إذا كُسب النزاع، يرسل Adminium المبلغ تلقائيًا.",
+        "currencyChanged": "دُفعت ولم تُسجَّل: أخذت {service} مبلغ {taken} عن {record}، وتغيّرت عملة التطبيق في هذه الأثناء. سجّل الدفعة أو ارجع المبلغ.",
+        "currencyChangedOnly": "دُفعت ولم تُسجَّل: أخذت {service} مبلغ {taken} عن {record}، وتغيّرت عملة التطبيق في هذه الأثناء.",
+        "otherCurrencyRecorded": "سُجّلت بعملة أخرى: {record} · {amount}. قد يجمعها التطبيق مع مبالغ بعملته الحالية. راجع مجاميع {record}."
       },
       "why": {
         "alreadyPaid": "كانت الفاتورة مدفوعة بالكامل.",
@@ -5566,7 +5569,12 @@ export default {
         "downloaded": "تم تنزيل {file}",
         "exportFailed": "تعذّر التصدير. أعد المحاولة.",
         "refundRequested": "طُلب استرداد {amount}.",
-        "refundFailed": "فشل استرداد {amount}: {reason}"
+        "refundFailed": "فشل استرداد {amount}: {reason}",
+        "recorded": "سُجّل: {amount} عن {record}.",
+        "recordWaits": "تعذّرت كتابة السجل الآن. يعيد Adminium المحاولة من تلقاء نفسه.",
+        "recordRefused": "لم يُسجَّل: {amount} عن {record}. يوضح الصف السبب الآن.",
+        "recordBusy": "هناك دفعة أخرى عن {record} في الطريق. حاول مرة أخرى بعد اكتمالها.",
+        "recordNotOpen": "سجّل أحدهم هذه الدفعة أو تولّى أمرها بالفعل."
       },
       "cancel": "إلغاء",
       "noteRequired": "ملاحظة (مطلوبة)",
@@ -5627,7 +5635,8 @@ export default {
       "viewOnly": "يمكنك عرض المدفوعات. اطلب من أحد مديري المدفوعات اتخاذ الإجراء.",
       "countLabel": "تحتاج إلى نظرة: {count, plural, zero {#} one {#} two {#} few {#} many {#} other {#}}",
       "refundAmount": "استرداد {amount}",
-      "refund": "استرداد"
+      "refund": "استرداد",
+      "recordIt": "تسجيل"
     },
     "live": {
       "ready": "المفتاح المباشر يعمل",

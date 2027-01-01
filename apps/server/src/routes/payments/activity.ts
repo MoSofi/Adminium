@@ -27,6 +27,9 @@
  *                          someone looks there first;
  *   - `record-changed`     a payment that was written down changed or went
  *                          missing afterwards (the integrity check flags it);
+ *   - `other-currency`     a payment begun before its app changed its currency
+ *                          was written down in the one it was taken in, where
+ *                          the app's own totals count it as another;
  *   - `disputed`           the customer's bank opened a dispute: it is answered
  *                          in the provider's own dashboard. Checked once per
  *                          dispute: one opened again needs a look again;
@@ -41,6 +44,11 @@
  * call: what was asked and what was taken, when it started, settled and was
  * written down, the ids at the payment service, the way it was paid, and the
  * name of whoever checked it.
+ *
+ * A payment refused because its app's currency had changed is recorded by a
+ * person's press (`record`, "Record it"): under `payments.manage`, audited,
+ * once however often it is pressed (`payments/record-again.ts`).
+ *
  * "Mark as checked" keeps who looked, when and what they wrote; the flag stays
  * visible as checked, never deleted. `payments.view` sees everything and may
  * export it, and acts on nothing.
@@ -53,6 +61,9 @@ import { z } from 'zod';
 import { audited } from '../../audit/coverage.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { exactAmount } from '../../payments/payables.js';
+import { recordableAgain, recordAgain } from '../../payments/record-again.js';
+import { enqueueRecord, OTHER_CURRENCY } from '../../payments/record.js';
+import type { RecordDeps } from '../../payments/record-deps.js';
 import { refundableOf, refundRefusalOf } from '../../payments/refunds.js';
 import { onlyByHand, owedLeft, REFUND_OWED } from '../../payments/still-owed.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
@@ -60,9 +71,11 @@ import { tagRoutes } from '../../security/route-audience.js';
 
 export interface PaymentActivityDeps {
   meta: MetaDb;
+  /** What the record job writes with, and its queue: for a payment a person records. */
+  record: RecordDeps & { enqueue: Parameters<typeof enqueueRecord>[0] };
 }
 
-export const ACTIVITY_FLAGS = ['paid-not-recorded', 'amount-differs', 'payable-voided', 'refunded-at-provider', 'refund-record', 'mode-mismatch', 'paid-twice', 'waiting-long', 'record-changed', 'status-refused', 'disputed', 'dispute-lost', 'refund-owed', 'reader-unanswered'] as const;
+export const ACTIVITY_FLAGS = ['paid-not-recorded', 'amount-differs', 'payable-voided', 'refunded-at-provider', 'refund-record', 'mode-mismatch', 'paid-twice', 'waiting-long', 'record-changed', 'status-refused', 'disputed', 'dispute-lost', 'refund-owed', 'reader-unanswered', 'other-currency'] as const;
 export type ActivityFlag = (typeof ACTIVITY_FLAGS)[number];
 
 /** The flags whose "Mark as checked" must say what was found. */
@@ -180,6 +193,8 @@ const rowView = z.object({
     })
     .nullable(),
   check: z.object({ at: z.number(), by: z.string().nullable(), byName: z.string().nullable(), note: z.string().nullable() }).nullable(),
+  /** Taken and not written down because its app's currency had changed: staff may record it now. */
+  recordable: z.boolean(),
   /** An attempt that took money: what may still be refunded, and why nothing may now. Null on a refund row. */
   refund: z.object({ refundable: z.string(), refusal: z.object({ code: z.string(), message: z.string() }).nullable() }).nullable(),
   /** A dispute the provider told of; `outcome` once it closed and the provider said how. Its deadline is read in the provider's dashboard. */
@@ -187,6 +202,14 @@ const rowView = z.object({
 });
 type RowView = z.infer<typeof rowView>;
 const listReply = z.object({ data: z.object({ rows: z.array(rowView), more: z.boolean(), next: z.object({ before: z.number(), beforeId: z.string() }).nullable() }) });
+const recordReply = z.object({
+  data: z.object({
+    /** `waits`: claimed, and written down by itself in a moment. */
+    state: z.enum(['recorded', 'refused', 'waits']),
+    /** Why it was refused again. */
+    reason: z.string().nullable(),
+  }),
+});
 const countReply = z.object({ data: z.object({ open: z.number() }) });
 
 const PAGE = 50;
@@ -227,6 +250,7 @@ export function attemptFlag(attempt: PaymentAttempt, now: number = Date.now(), l
     if (problem?.code === 'TWO_AT_ONCE') return { code: 'paid-twice', reason: problem.code, message: problem.message };
     if (problem?.code === READER_NO_ANSWER) return { code: 'reader-unanswered', reason: problem.code, message: problem.message };
     // Written down, but the record would not move to its paid state: a person moves it, or refunds.
+    if (problem?.code === OTHER_CURRENCY) return { code: 'other-currency', reason: problem.code, message: problem.message };
     if (problem?.code === 'STATUS_REFUSED') return { code: 'status-refused', reason: problem.code, message: problem.message };
     // Its record was cancelled by someone who may not refund (or with the app's switch off): a person gives it back.
     if (problem?.code === 'REFUND_OWED') return { code: 'refund-owed', reason: problem.code, message: problem.message, ...owedView(problem, left) };
@@ -274,6 +298,7 @@ function attemptRow(attempt: PaymentAttempt, names: Names, now: number, left: st
     refundSource: null,
     flag,
     check,
+    recordable: recordableAgain(attempt),
     refund: TOOK_MONEY.has(attempt.state) && attempt.takenAmount !== null ? { refundable: refundableOf(attempt), refusal: refundRefusalOf(attempt) } : null,
     dispute: attempt.dispute,
   };
@@ -308,6 +333,7 @@ function refundRow(refund: RefundRow, of: PaymentAttempt | null, names: Names): 
     refundSource: refund.source,
     flag: refundFlag(refund),
     check: checkView(refund.check, names),
+    recordable: false,
     refund: null,
     dispute: null,
   };
@@ -498,6 +524,26 @@ export function paymentActivityRoutes(deps: PaymentActivityDeps): FastifyPluginA
         if (!(await attempts.check(attempt.id, by, request.body.note, app.rbac.now()))) throw new ConflictError('Someone marked this as checked already.');
         await app.rbac.audit(request, { category: 'payments', action: 'payments.flag.checked', changes: { after: { attemptId: attempt.id, flag: flag.code, note: request.body.note } } });
         return reply.status(204).send();
+      },
+    );
+
+    app.post(
+      '/payments/activity/attempts/:id/record',
+      { preHandler: app.rbac.require(PERMISSIONS.paymentsManage), config: { audit: audited('rbac') }, schema: { params: idParams, response: { 200: recordReply } } },
+      async (request) => {
+        requirePerson(request);
+        const attempt = await attempts.byId(request.params.id);
+        if (attempt === null) throw new NotFoundError('No such payment attempt.');
+        if (!recordableAgain(attempt)) throw new ConflictError('This payment was recorded or looked after already. Look again.', 'CONFLICT', { reason: 'NOT_OPEN' });
+        const answer = await recordAgain(deps.record, attempt.id);
+        if (answer.state === 'not-open') throw new ConflictError('This payment was recorded or looked after already. Look again.', 'CONFLICT', { reason: 'NOT_OPEN' });
+        if (answer.state === 'busy') throw new ConflictError('Another payment for the same record is on its way. Look again once it is through.', 'CONFLICT', { reason: 'BUSY' });
+        // The pickup would find it in ten minutes: queued, it is tried at once.
+        if (answer.state === 'waits') await enqueueRecord(deps.record.enqueue, attempt.id).catch(() => false);
+        const refused = answer.state === 'done' && answer.outcome.state === 'record_refused' ? answer.outcome.problem.code : null;
+        const state = answer.state === 'waits' ? 'waits' : refused === null ? 'recorded' : 'refused';
+        await app.rbac.audit(request, { category: 'payments', action: 'payments.attempt.recorded', changes: { after: { attemptId: attempt.id, amount: attempt.takenAmount, currency: attempt.takenCurrency, state, reason: refused } } });
+        return { data: { state, reason: refused } as const };
       },
     );
 

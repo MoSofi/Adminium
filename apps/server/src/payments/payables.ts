@@ -26,6 +26,7 @@ import { currencyScale, ratioText, toRatio } from '@adminium/manifest';
 import {
   appTablesRepo,
   connectionTenantConfig,
+  membershipsRepo,
   invoiceDocumentsRepo,
   keptPaymentsRepo,
   payableProfilesRepo,
@@ -47,6 +48,7 @@ import { settingsColumn } from '../crud/settings-row.js';
 import { sameValue } from '../crud/write-values.js';
 import type { WriteTarget } from '../crud/write-context.js';
 import { isDesignerCurrency } from '../invoices/document.js';
+import { entryOf } from '../memberships/plans.js';
 import { createPublicViews } from '../public-api/runtime.js';
 import { isTestPayable, readTestPayable } from './test-payables.js';
 import { realOfTableId, tableIdOrNull } from '../installs/table-id.js';
@@ -184,6 +186,11 @@ export interface ResolvedPayable {
   /** The number the customer recognises ("INV-0042"). */
   label: string;
   currency: string;
+  /**
+   * The currency the app itself names today, where `currency` is another: that of a membership sold before the app
+   * changed its currency, or the one a payment begun before was asked in. Absent or null where they are one.
+   */
+  appCurrency?: string | null;
   /** What the payable asks in full. */
   total: string;
   /** What is due now. */
@@ -225,6 +232,11 @@ export interface PayableSources {
   /** A column of a one-row settings table (its id), read from its first row by key (`crud/settings-row.ts`); null when it holds none. */
   setting?(connectionId: string, tableName: string, column: string): Promise<unknown>;
   profile(connectionId: string, tableName: string): Promise<{ id: string; enabled: boolean; mapping: ParsedPayableMapping | null; shape?: ShapePayableMapping | null; ownerApp?: string | null } | null>;
+  /**
+   * The currency a membership was sold in, when the row is one of its periods or pauses: that is what it asks for,
+   * whatever the app's own currency says today. Null for any other row.
+   */
+  membershipCurrency?(connectionId: string, tableName: string, rowKey: string): Promise<string | null>;
   /** What Adminium keeps as paid on a payable, live payments only. */
   keptPaid(ref: PayableRef, currency: string): Promise<string>;
   /** The lines a payable lists (an invoice's), in order, at most 50; null when it has none to show. */
@@ -292,6 +304,12 @@ export interface ResolveOptions {
    * of it reaches its record after the app was switched off.
    */
   taken?: boolean;
+  /**
+   * The currency a payment of it was asked in: a record that names none of its own (its app's setting does, or the
+   * database) is read in it, so a currency changed while somebody pays loses no payment. A record that names one is
+   * read in that, always.
+   */
+  askedIn?: string;
 }
 
 /** Whether a stored profile takes this payment: switched on, or an app's own payable read for a test payment. */
@@ -313,7 +331,8 @@ async function resolveShape(sources: PayableSources, ref: PayableRef, connection
   if (shape === null) return null;
   const row = await sources.readRow(connectionId, tableName, ref.rowKey);
   if (row === null) return null;
-  const currency = typeof row['currency'] === 'string' && ISO.test(row['currency']) ? row['currency'] : await sources.connectionCurrency(connectionId);
+  const own = typeof row['currency'] === 'string' && ISO.test(row['currency']) ? row['currency'] : null;
+  const currency = own ?? opts.askedIn ?? (await sources.connectionCurrency(connectionId));
   const label = String(row['number'] ?? ref.rowKey);
   const base = {
     ref,
@@ -421,6 +440,11 @@ async function resolveProfile(sources: PayableSources, ref: PayableRef, connecti
     const held = (await sources.setting?.(connectionId, mapping.currency.setting.table, mapping.currency.setting.column)) ?? null;
     currency = typeof held === 'string' ? held.trim().toUpperCase() : null;
   } else currency = await sources.connectionCurrency(connectionId);
+  const appCurrency = currency;
+  // A membership's period asks for what it was sold for, in the currency it was sold in, whatever the app's is today.
+  const soldIn = (await sources.membershipCurrency?.(connectionId, tableName, ref.rowKey)) ?? null;
+  if (soldIn !== null) currency = soldIn;
+  else if (opts.askedIn !== undefined && !('column' in mapping.currency)) currency = opts.askedIn;
 
   const email = mapping.customerEmail === null ? null : row[mapping.customerEmail];
   const country = mapping.customerCountry === null ? null : row[mapping.customerCountry];
@@ -464,17 +488,18 @@ async function resolveProfile(sources: PayableSources, ref: PayableRef, connecti
     const message = shown === '' ? 'This record has no currency.' : `${shown} is not a currency code.`;
     return { ...base, ...people, currency: '', total: '0', due: '0', refusal: refused('NO_CURRENCY', message), status: mapping.status, recordInto };
   }
+  const other = appCurrency !== null && ISO.test(appCurrency) && appCurrency !== currency ? { appCurrency } : {};
   const scale = currencyScale(currency);
   const total = mapping.amount.unit === 'minor' ? fromMinorUnits(row[mapping.amount.column], scale) : exactAmount(row[mapping.amount.column], scale);
   if (total === null) {
-    return { ...base, ...people, currency, total: '0', due: '0', refusal: refused('AMOUNT_UNCLEAR', `This record's amount is not exact in ${currency}.`), status: mapping.status, recordInto };
+    return { ...base, ...people, ...other, currency, total: '0', due: '0', refusal: refused('AMOUNT_UNCLEAR', `This record's amount is not exact in ${currency}.`), status: mapping.status, recordInto };
   }
   let due: string | null;
   // The balance is kept in the same unit as the amount: cents beside cents.
   if (mapping.due !== null) due = mapping.amount.unit === 'minor' ? fromMinorUnits(row[mapping.due.column] ?? 0, scale) : exactAmount(row[mapping.due.column] ?? 0, scale);
   else due = subtractAmounts(total, await sources.keptPaid(ref, currency), scale) ?? '0';
   if (due === null) {
-    return { ...base, ...people, currency, total, due: '0', refusal: refused('AMOUNT_UNCLEAR', `This record's balance is not exact in ${currency}.`), status: mapping.status, recordInto };
+    return { ...base, ...people, ...other, currency, total, due: '0', refusal: refused('AMOUNT_UNCLEAR', `This record's balance is not exact in ${currency}.`), status: mapping.status, recordInto };
   }
   const refusal = recordInto.kind === 'table' && recordInto.linkValue === null
     ? refused('NOT_PAYABLE', 'A table with a key of several columns cannot be paid into its own payments table.')
@@ -483,7 +508,7 @@ async function resolveProfile(sources: PayableSources, ref: PayableRef, connecti
       : mapping.payableWhen !== undefined && !mapping.payableWhen.every((condition) => conditionHolds(condition, row))
         ? refused('NOT_NOW', 'This record cannot be paid online now.')
         : null;
-  return { ...base, ...people, currency, total, due, refusal, status: mapping.status, recordInto };
+  return { ...base, ...people, ...other, currency, total, due, refusal, status: mapping.status, recordInto };
 }
 
 /** Whether the row meets one of a payable's conditions (`payableWhen`, `instantOnly`): the manifest's `requires` grammar. */
@@ -599,6 +624,21 @@ export function createPayableSources(deps: PayableSourceDeps): PayableSources {
     },
     async connectionCurrency(connectionId) {
       return (await connectionTenantConfig(deps.meta, connectionId))?.currency ?? null;
+    },
+    async membershipCurrency(connectionId, tableName, rowKey) {
+      const memberships = membershipsRepo(deps.meta);
+      for (const settings of await memberships.settingsOfConnection(connectionId)) {
+        const entry = await entryOf(settings);
+        const period = entry?.periods.table === tableName;
+        if (!period && entry?.pauses?.table !== tableName) continue;
+        // The newest first: a database may give the key of a row deleted long ago to the next one.
+        const kept = period ? await memberships.periodsByKey(rowKey) : await memberships.pausesByKey(connectionId, rowKey);
+        for (const one of [...kept].reverse()) {
+          const membership = await memberships.get(one.membershipId);
+          if (membership !== null && membership.connectionId === connectionId && membership.appKey === settings.appKey && membership.membersTable === settings.membersTable) return one.currency;
+        }
+      }
+      return null;
     },
     async setting(connectionId, tableName, column) {
       const found = await table(connectionId, tableName);

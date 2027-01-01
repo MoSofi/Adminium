@@ -157,7 +157,8 @@
       "owedLong": "Za {label} je stále třeba vrátit {amount} a spor trvá už {days} dní. Podívejte se u služby {provider}, jak je na tom. Pokud byl vyhrán, vraťte peníze tam. Pokud byl prohrán, peníze vrátila banka a nic dalšího nedlužíte.",
       "paidTwiceTitle": "Peníze se možná vrátily dvakrát",
       "paidTwice": "Vrácení {amount} za {label} bylo označeno jako zkontrolované a pak byl spor prohrán: banka vrátila zákazníkovi také {back}. Pokud jste peníze vrátili jinak, dostal je zákazník dvakrát. Požádejte ho, aby jednu částku poslal zpět.",
-      "paidTwiceTest": "Vrácení {amount} za {label} bylo označeno jako zkontrolované a pak byl spor prohrán. Jde o testovací platbu: žádné peníze se nevyplatily."
+      "paidTwiceTest": "Vrácení {amount} za {label} bylo označeno jako zkontrolované a pak byl spor prohrán. Jde o testovací platbu: žádné peníze se nevyplatily.",
+      "otherCurrency": "Zaplaceno přes {provider} a zaznamenáno v jiné měně, než aplikace používá teď: {label}"
     },
     "key": {
       "title": "Služba {provider} odmítla klíč",

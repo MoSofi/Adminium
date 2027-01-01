@@ -904,6 +904,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/payments/activity/count': noRows('A count of payment attempts and refunds that need a look, kept in meta.'),
   'GET /api/v1/payments/activity.csv': noRows('Payment attempts and refunds, kept in meta; the record is named by its label only.'),
   'POST /api/v1/payments/activity/attempts/:id/check': noRows('Marks a payment attempt kept in meta as checked.'),
+  'POST /api/v1/payments/activity/attempts/:id/record': rows('system', 'Writes a payment already taken into its record\'s payments table, as the record job does, under payments.manage; answers only whether it was written, no value of a row.'),
   'POST /api/v1/payments/activity/refunds/:id/check': noRows('Marks a refund kept in meta as checked.'),
   'POST /api/v1/payments/test-payments': noRows('A throwaway test payable and its test link, kept in meta; no source table.'),
   'GET /api/v1/payments/test-payments/:rowKey': noRows('How a test payment went, kept in meta; no source table.'),

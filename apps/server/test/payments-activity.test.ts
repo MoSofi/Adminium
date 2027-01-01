@@ -58,7 +58,7 @@ describe('payments activity', () => {
       if (user !== null) (request as unknown as { user: object }).user = { id: user.id, name: user.name, email: user.email };
     });
     await app.register(rbacPlugin, { meta });
-    await app.register(async (api) => api.register(paymentActivityRoutes({ meta })), { prefix: '/api/v1' });
+    await app.register(async (api) => api.register(paymentActivityRoutes({ meta, record: { meta, sources: {} as never, enqueue: async () => undefined } })), { prefix: '/api/v1' });
     await app.ready();
   });
 

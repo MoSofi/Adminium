@@ -81,6 +81,8 @@ function stub(answers: { open?: ActivityRow[]; list?: ActivityRow[] | 'error'; c
       calls.push({ method, url, body: init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown) });
       if (url === '/api/v1/bootstrap' && answers.mayRefund === true) return Promise.resolve(jsonResponse(200, { data: { roles: [], systemActions: ['payments.view', 'payments.manage', 'payments.refund'] } }));
       const extra = Object.entries(answers.more ?? {}).find(([path]) => url === path);
+      // One the server wrote down needs no look any more.
+      if (extra !== undefined && JSON.stringify(extra[1]).includes('"state":"recorded"')) open = open.filter((one) => !url.includes(one.id));
       if (extra !== undefined) return Promise.resolve(extra[1] instanceof Response ? extra[1].clone() : jsonResponse(200, extra[1]));
       if (url === '/api/v1/payments/activity/count') return Promise.resolve(jsonResponse(200, { data: { open: answers.count ?? open.length } }));
       if (url === '/api/v1/payments/activity?open=1') return Promise.resolve(jsonResponse(200, { data: { rows: open, more: false, next: null } }));
@@ -238,6 +240,50 @@ describe('ActivityTab', () => {
     expect(textOf(checked)).toBe('Checked by you · Refunded by bank transfer.');
     await waitFor(() => expect(document.activeElement).toBe(checked));
     expect(await screen.findByText('Marked as checked')).toBeTruthy();
+  });
+
+  const CHANGED = row({ id: 'pat_70', payable: { kind: 'profile', connectionId: 'c', tableName: 'periods', rowKey: '7', label: 'Monthly' }, amount: '30.00', asked: { amount: '30.00', currency: 'EUR' }, state: 'record_refused', recordable: true, flag: { code: 'amount-differs', reason: 'CURRENCY_DIFFERS', message: 'x' } });
+
+  it('records a payment taken before the currency of its app was changed, with one press', async () => {
+    const calls = stub({ open: [CHANGED], list: [], more: { '/api/v1/payments/activity/attempts/pat_70/record': { data: { state: 'recorded', reason: null } } } });
+    const user = show();
+    const flag = await screen.findByTestId('activity-flag-pat_70');
+    expect(textOf(flag)).toContain('Paid, not recorded: Stripe took €30.00 on Monthly, and the currency of its app was changed meanwhile. Record it, or refund it.');
+    await user.dblClick(within(flag).getByRole('button', { name: 'Record it' }));
+    expect(await screen.findByText('Recorded: €30.00 on Monthly.')).toBeTruthy();
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.url)).toEqual(['/api/v1/payments/activity/attempts/pat_70/record']);
+    // The list and the count are asked for again.
+    await waitFor(() => expect(calls.filter((call) => call.url === '/api/v1/payments/activity?open=1').length).toBeGreaterThan(1));
+  });
+
+  it('says what came of a press that did not record it', async () => {
+    const conflict = (reason: string) => new Response(JSON.stringify({ error: { code: 'CONFLICT', message: 'x', details: { reason } } }), { status: 409, headers: { 'content-type': 'application/json' } });
+    const answers: [unknown, string][] = [
+      [{ data: { state: 'refused', reason: 'ALREADY_PAID' } }, 'Not recorded: €30.00 on Monthly. The row now says why.'],
+      [{ data: { state: 'waits', reason: null } }, 'The record could not be written just now. Adminium tries it again by itself.'],
+      [conflict('NOT_OPEN'), 'Somebody has recorded this payment or looked after it already.'],
+      [conflict('BUSY'), 'Another payment for Monthly is on its way. Try again once it is through.'],
+    ];
+    for (const [answer, said] of answers) {
+      stub({ open: [CHANGED], list: [], more: { '/api/v1/payments/activity/attempts/pat_70/record': answer } });
+      const user = show();
+      await user.click(await screen.findByTestId('activity-record-pat_70'));
+      expect(await screen.findByText(said)).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('offers no recording to who may only see payments, nor where the service took another currency than was asked', async () => {
+    stub({ open: [CHANGED, { ...CHANGED, id: 'pat_71', recordable: false, asked: { amount: '30.00', currency: 'USD' } }, { ...CHANGED, id: 'pat_72', recordable: false }], list: [] });
+    show();
+    expect(textOf(await screen.findByTestId('activity-flag-pat_71'))).toContain('Paid, but in another currency: Stripe took €30.00, Monthly asked for $30.00.');
+    expect(textOf(screen.getByTestId('activity-flag-pat_72'))).toContain('Paid, not recorded: Stripe took €30.00 on Monthly, and the currency of its app was changed meanwhile.');
+    expect(screen.getAllByRole('button', { name: 'Record it' })).toHaveLength(1);
+    cleanup();
+    stub({ open: [CHANGED, row({ id: 'pat_73', payable: CHANGED.payable, flag: { code: 'other-currency', reason: 'OTHER_CURRENCY', message: 'x' } })], list: [] });
+    show({ canManage: false });
+    expect(textOf(await screen.findByTestId('activity-flag-pat_73'))).toContain('Recorded in another currency: Monthly · €120.00. Its app may add it to money in the currency it uses now.');
+    expect(screen.queryByRole('button', { name: 'Record it' })).toBeNull();
   });
 
   it('shows who checked a flag before, by name', async () => {

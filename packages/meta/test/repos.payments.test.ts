@@ -183,6 +183,38 @@ for (const dialect of TEST_DIALECTS) {
     });
 
     describe('attempts, at the edges', () => {
+      it('claims a refused payment for its recording anew once, and only one nobody settled otherwise', async () => {
+        const attempts = paymentAttemptsRepo(meta());
+        const refused = async (rowKey: string, code = 'CURRENCY_DIFFERS') => {
+          const made = (await attempts.create(attempt({ ...INVOICE, rowKey })))!;
+          await attempts.move(made.id, 'open', {});
+          await attempts.move(made.id, 'succeeded', { takenAmount: '120.00', takenCurrency: 'EUR' });
+          await attempts.move(made.id, 'recording', {});
+          await attempts.move(made.id, 'record_refused', { problem: { code, message: 'no' } });
+          return made.id;
+        };
+        const one = await refused('again-1');
+        const claims = await Promise.all([1, 2, 3].map(() => attempts.recordAgain(one, 'CURRENCY_DIFFERS', T0)));
+        expect(claims.sort()).toEqual(['claimed', 'not-open', 'not-open']);
+        expect(await attempts.byId(one)).toMatchObject({ state: 'recording', problem: null, flaggedAt: null, updatedAt: T0 });
+        // It holds the record's slot again until it is written down.
+        expect(await attempts.create(attempt({ ...INVOICE, rowKey: 'again-1' }))).toBeNull();
+        expect(await attempts.move(one, 'recorded', { recordedKey: 'row:x:1', recordedAt: T0 })).toBe(true);
+        expect(await attempts.recordAgain(one, 'CURRENCY_DIFFERS')).toBe('not-open');
+
+        // Refused for another reason, checked by a person, given back in part, unknown: never.
+        expect(await attempts.recordAgain(await refused('again-2', 'GONE'), 'CURRENCY_DIFFERS')).toBe('not-open');
+        const given = await refused('again-3');
+        await attempts.commitRefund(given, '0', '1.00');
+        expect(await attempts.recordAgain(given, 'CURRENCY_DIFFERS')).toBe('not-open');
+        expect(await attempts.recordAgain('patt_none', 'CURRENCY_DIFFERS')).toBe('not-open');
+        // Another payment of the record is on its way: the refused one stays as it is.
+        const beside = await refused('again-4');
+        expect(await attempts.create(attempt({ ...INVOICE, rowKey: 'again-4' }))).not.toBeNull();
+        expect(await attempts.recordAgain(beside, 'CURRENCY_DIFFERS')).toBe('busy');
+        expect(await attempts.byId(beside)).toMatchObject({ state: 'record_refused', problem: { code: 'CURRENCY_DIFFERS' } });
+      });
+
       it('keeps two rows whose keys differ only in case apart, on every engine', async () => {
         const attempts = paymentAttemptsRepo(meta());
         const lower = await attempts.create(attempt({ ...INVOICE, rowKey: 'ab' }, { nonce: 'n-ab' }), T0);

@@ -11,7 +11,7 @@ import { infiniteQueryOptions, queryOptions, useQuery } from '@tanstack/react-qu
 
 import { api, ApiError, csrfHeaders } from '../../app/api.js';
 
-export const ACTIVITY_FLAGS = ['paid-not-recorded', 'amount-differs', 'payable-voided', 'refunded-at-provider', 'refund-record', 'mode-mismatch', 'paid-twice', 'waiting-long', 'record-changed', 'status-refused', 'disputed', 'dispute-lost', 'refund-owed', 'reader-unanswered'] as const;
+export const ACTIVITY_FLAGS = ['paid-not-recorded', 'amount-differs', 'payable-voided', 'refunded-at-provider', 'refund-record', 'mode-mismatch', 'paid-twice', 'waiting-long', 'record-changed', 'status-refused', 'disputed', 'dispute-lost', 'refund-owed', 'reader-unanswered', 'other-currency'] as const;
 export type ActivityFlag = (typeof ACTIVITY_FLAGS)[number];
 
 /** The flags whose "Mark as checked" must say what was found (the server refuses an empty note). */
@@ -43,6 +43,8 @@ export interface ActivityRow {
   /** `owed`: how much of a refund owed; `said`: why the payment service did not make it, in its own words; `due`: when it is due by law; `waits`: it waits for the bank to decide a dispute; `limit`: the app's own limit kept it from being sent. */
   flag: { code: ActivityFlag; reason: string | null; message: string | null; owed?: string; said?: string; due?: number; waits?: boolean; look?: boolean; unanswered?: boolean; unsent?: boolean; byHand?: string; limit?: { paid: string; gone: string; fits: string } } | null;
   check: { at: number; by: string | null; byName: string | null; note: string | null } | null;
+  /** Taken and not written down because its app's currency had changed: it may be recorded now. Absent from an older server. */
+  recordable?: boolean;
   /** An attempt that took money: what may still be refunded, and why nothing may now. Null on a refund row. */
   refund: { refundable: string; refusal: { code: string; message: string } | null } | null;
   /** A dispute the service told of; `outcome` once it closed and the service said how. Its deadline is read in the service's dashboard. */
@@ -120,6 +122,12 @@ export function activityCountQuery(enabled = true) {
 /** "Mark as checked", with what the person found. */
 export async function checkFlag(row: Pick<ActivityRow, 'id' | 'kind'>, note: string | null): Promise<void> {
   await api.post(`/api/v1/payments/activity/${row.kind === 'refund' ? 'refunds' : 'attempts'}/${encodeURIComponent(row.id)}/check`, { note });
+}
+
+/** Writes a payment taken before its app changed its currency into its record, once. */
+export async function recordPayment(row: Pick<ActivityRow, 'id'>): Promise<'recorded' | 'refused' | 'waits'> {
+  const answer = await api.post<{ data: { state: 'recorded' | 'refused' | 'waits' } }>(`/api/v1/payments/activity/attempts/${encodeURIComponent(row.id)}/record`, {});
+  return answer.data.state;
 }
 
 /** The CSV of what the filters show, saved by the browser; answers the file's name. */

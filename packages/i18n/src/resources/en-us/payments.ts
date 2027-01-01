@@ -167,7 +167,8 @@ export default {
       "owedLong": "{amount} is still owed back for {label}, and its dispute has been open for {days} days. Look at {provider} how it stands. If it was won, give the refund there. If it was lost, the bank gave the money back, and nothing more is owed.",
       "paidTwiceTitle": "A refund may have been paid twice",
       "paidTwice": "The refund of {amount} for {label} was marked as checked, and then the dispute was lost: the bank gave the customer {back} as well. If you paid the refund another way, both were paid. Ask the customer to return one of them.",
-      "paidTwiceTest": "The refund of {amount} for {label} was marked as checked, and then the dispute was lost. It is a test payment: no money was paid."
+      "paidTwiceTest": "The refund of {amount} for {label} was marked as checked, and then the dispute was lost. It is a test payment: no money was paid.",
+      "otherCurrency": "Paid at {provider} and recorded, in another currency than its app uses now: {label}"
     },
     "key": {
       "title": "{provider} refused the key",

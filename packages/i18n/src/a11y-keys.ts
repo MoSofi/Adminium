@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 5021 entries. */
+/** `namespace:key` — 5026 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:kept.elsewhere.title',
@@ -3274,6 +3274,11 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:payments.activity.toast.copyFailed',
   'studio:payments.activity.toast.downloaded',
   'studio:payments.activity.toast.exportFailed',
+  'studio:payments.activity.toast.recordBusy',
+  'studio:payments.activity.toast.recordNotOpen',
+  'studio:payments.activity.toast.recordRefused',
+  'studio:payments.activity.toast.recordWaits',
+  'studio:payments.activity.toast.recorded',
   'studio:payments.activity.toast.refundFailed',
   'studio:payments.activity.toast.refundRequested',
   'studio:payments.alarm.heading',

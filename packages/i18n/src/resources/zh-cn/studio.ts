@@ -5511,7 +5511,10 @@ export default {
         "refundOwedNext": "待退款：{record} 应退 {owed}。争议已裁定，Adminium 会自动向支付服务申请退款。",
         "disputedOwed": "待退款：{owed}。争议未结束前，请勿以其他方式支付。",
         "disputedWaits": "待退款：{owed}。请勿以其他方式支付：如果胜诉，Adminium 会自动退款。",
-        "disputedWaitsBy": "待退款：{owed}，期限 {date}。请勿以其他方式支付：如果胜诉，Adminium 会自动退款。"
+        "disputedWaitsBy": "待退款：{owed}，期限 {date}。请勿以其他方式支付：如果胜诉，Adminium 会自动退款。",
+        "currencyChanged": "已付款，但未记录：{service} 为 {record} 扣取了 {taken}，而其应用的币种在此期间已更改。请记录这笔付款，或退款。",
+        "currencyChangedOnly": "已付款，但未记录：{service} 为 {record} 扣取了 {taken}，而其应用的币种在此期间已更改。",
+        "otherCurrencyRecorded": "以其他币种记录：{record} · {amount}。其应用可能会把它与当前币种的金额相加。请查看 {record} 的合计。"
       },
       "why": {
         "alreadyPaid": "该发票已全额付清。",
@@ -5566,7 +5569,12 @@ export default {
         "downloaded": "已下载 {file}",
         "exportFailed": "无法导出。请重试。",
         "refundRequested": "已申请退款 {amount}。",
-        "refundFailed": "退款 {amount} 失败：{reason}"
+        "refundFailed": "退款 {amount} 失败：{reason}",
+        "recorded": "已记录：{record} · {amount}。",
+        "recordWaits": "暂时无法写入记录。Adminium 会自动重试。",
+        "recordRefused": "未记录：{record} · {amount}。该行现已说明原因。",
+        "recordBusy": "{record} 的另一笔付款正在进行中。请在其完成后重试。",
+        "recordNotOpen": "已有人记录或处理了这笔付款。"
       },
       "cancel": "取消",
       "noteRequired": "备注（必填）",
@@ -5627,7 +5635,8 @@ export default {
       "viewOnly": "您可以查看付款。如需操作，请联系管理付款的人员。",
       "countLabel": "{count, plural, other {# 项需要查看}}",
       "refundAmount": "退款 {amount}",
-      "refund": "退款"
+      "refund": "退款",
+      "recordIt": "记录"
     },
     "live": {
       "ready": "正式密钥可用",

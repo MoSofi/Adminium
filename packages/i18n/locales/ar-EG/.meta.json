@@ -32255,6 +32255,10 @@
     "status": "mt",
     "srcHash": "dda4a2ffa09a"
   },
+  "payments.notice.look.otherCurrency": {
+    "status": "mt",
+    "srcHash": "37473fe96020"
+  },
   "payments.notice.look.owedDisputed": {
     "status": "mt",
     "srcHash": "c4c3bb8398cf"
@@ -49087,6 +49091,14 @@
     "status": "mt",
     "srcHash": "ba4b92578d03"
   },
+  "studio.payments.activity.flag.currencyChanged": {
+    "status": "mt",
+    "srcHash": "31466c13b3cf"
+  },
+  "studio.payments.activity.flag.currencyChangedOnly": {
+    "status": "mt",
+    "srcHash": "f4c1d59ab7d9"
+  },
   "studio.payments.activity.flag.disputeLost": {
     "status": "mt",
     "srcHash": "59396229f3e5"
@@ -49126,6 +49138,10 @@
   "studio.payments.activity.flag.otherCurrencyRecord": {
     "status": "mt",
     "srcHash": "44f215531c85"
+  },
+  "studio.payments.activity.flag.otherCurrencyRecorded": {
+    "status": "mt",
+    "srcHash": "9f9be2805ef6"
   },
   "studio.payments.activity.flag.paidTwice": {
     "status": "mt",
@@ -49306,6 +49322,10 @@
   "studio.payments.activity.payment": {
     "status": "mt",
     "srcHash": "b41a92bed032"
+  },
+  "studio.payments.activity.recordIt": {
+    "status": "mt",
+    "srcHash": "55cac8d4c552"
   },
   "studio.payments.activity.refund": {
     "status": "mt",
@@ -49510,6 +49530,26 @@
   "studio.payments.activity.toast.exportFailed": {
     "status": "mt",
     "srcHash": "c62585eb7df5"
+  },
+  "studio.payments.activity.toast.recordBusy": {
+    "status": "mt",
+    "srcHash": "0b20d07220da"
+  },
+  "studio.payments.activity.toast.recordNotOpen": {
+    "status": "mt",
+    "srcHash": "5228d963b651"
+  },
+  "studio.payments.activity.toast.recordRefused": {
+    "status": "mt",
+    "srcHash": "67e80cbf4301"
+  },
+  "studio.payments.activity.toast.recordWaits": {
+    "status": "mt",
+    "srcHash": "c25293494e3e"
+  },
+  "studio.payments.activity.toast.recorded": {
+    "status": "mt",
+    "srcHash": "7f01c9fb5a16"
   },
   "studio.payments.activity.toast.refundFailed": {
     "status": "mt",

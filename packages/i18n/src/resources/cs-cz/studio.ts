@@ -5511,7 +5511,10 @@ export default {
         "refundOwedNext": "Dlužná refundace: {owed} za {record}. O sporu je rozhodnuto a Adminium o ni platební službu požádá samo.",
         "disputedOwed": "Dlužná refundace: {owed}. Dokud spor trvá, neplaťte ji jinak.",
         "disputedWaits": "Dlužná refundace: {owed}. Neplaťte ji jinak: pokud spor vyhrajete, Adminium peníze odešle samo.",
-        "disputedWaitsBy": "Dlužná refundace: {owed} do {date}. Neplaťte ji jinak: pokud spor vyhrajete, Adminium peníze odešle samo."
+        "disputedWaitsBy": "Dlužná refundace: {owed} do {date}. Neplaťte ji jinak: pokud spor vyhrajete, Adminium peníze odešle samo.",
+        "currencyChanged": "Zaplaceno, nezaznamenáno: služba {service} strhla {taken} za {record} a měna aplikace se mezitím změnila. Zaznamenejte platbu, nebo ji vraťte.",
+        "currencyChangedOnly": "Zaplaceno, nezaznamenáno: služba {service} strhla {taken} za {record} a měna aplikace se mezitím změnila.",
+        "otherCurrencyRecorded": "Zaznamenáno v jiné měně: {record} · {amount}. Aplikace je může sčítat s penězi v měně, kterou používá teď. Zkontrolujte součty u {record}."
       },
       "why": {
         "alreadyPaid": "Faktura už byla zaplacena v plné výši.",
@@ -5566,7 +5569,12 @@ export default {
         "downloaded": "Staženo: {file}",
         "exportFailed": "Export se nepodařil. Zkuste to znovu.",
         "refundRequested": "Vrácení {amount} vyžádáno.",
-        "refundFailed": "Vrácení {amount} se nezdařilo: {reason}"
+        "refundFailed": "Vrácení {amount} se nezdařilo: {reason}",
+        "recorded": "Zaznamenáno: {amount} za {record}.",
+        "recordWaits": "Záznam teď nešlo zapsat. Adminium to samo zkusí znovu.",
+        "recordRefused": "Nezaznamenáno: {amount} za {record}. Řádek teď uvádí důvod.",
+        "recordBusy": "Pro {record} právě probíhá jiná platba. Zkuste to znovu, až bude dokončena.",
+        "recordNotOpen": "Někdo už tuto platbu zaznamenal nebo vyřešil."
       },
       "cancel": "Zrušit",
       "noteRequired": "Poznámka (povinná)",
@@ -5627,7 +5635,8 @@ export default {
       "viewOnly": "Platby můžete prohlížet. Požádejte někoho, kdo platby spravuje, aby jednal.",
       "countLabel": "K prohlédnutí: {count, plural, one {#} few {#} many {#} other {#}}",
       "refundAmount": "Vrátit {amount}",
-      "refund": "Vrátit"
+      "refund": "Vrátit",
+      "recordIt": "Zaznamenat"
     },
     "live": {
       "ready": "Ostrý klíč funguje",

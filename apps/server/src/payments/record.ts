@@ -19,7 +19,11 @@
  *   3. check:   what the provider took against what is due NOW; any mismatch,
  *               a voided invoice, a deleted row → `record_refused` with the
  *               reason (Activity shows it; a person decides any refund,
- *               never this job)
+ *               never this job). The record is read in the currency the
+ *               payment was asked in, or its membership was sold in: an app
+ *               whose currency was changed meanwhile still writes it down.
+ *               One refused for that by an older version is recorded by a
+ *               person's press (`record-again.ts`)
  *   4. write:   insert-first, the attempt id in the unique column; a unique
  *               violation means another run got there: read that row, finish
  *   5. finish:  recording → recorded, with the row's key
@@ -131,12 +135,15 @@ export async function recordAttempt(deps: RecordDeps, attemptId: string): Promis
     // Paid on the pay page: the payable's further columns (`status.set`) go with the move. A card reader's charge at the counter writes none.
     // A rehearsal's row, paid days later as it may be: the mail that says so is still the rehearsal's.
     if (sampleLists !== null && payable !== null) await renewPayable(deps, attempt!.payable);
-    const unmoved = payable === null ? null : await setPaidStatus(deps, attempt!.payable, payable, actorOf(attempt!), null, { resumed, mode: attempt!.mode, online: attempt!.reader == null });
+    const unmoved = payable === null ? null : await setPaidStatus(deps, attempt!.payable, payable, actorOf(attempt!), null, { resumed, mode: attempt!.mode, online: attempt!.reader == null, askedIn: attempt!.currency });
+    // Written beside money in another currency, where the app's own sums add them up as one: a person hears of it.
+    const unlike = payable === null || sampleLists !== null ? null : await countedAsAnother(deps, attempt!, payable);
+    const problem = unmoved ?? unlike;
     // A sample row Adminium moved to paid is still the sample's own to take away.
     if (sampleLists !== null && payable !== null) await rehashPayable(deps, attempt!.payable);
-    // The money is written; the record would not move to paid. Kept on the attempt and flagged for a person, never a log line only.
-    const moved = await attempts.move(attempt!.id, 'recorded', { recordedKey: key, recordedAt: now(), ...(unmoved === null ? {} : { problem: unmoved }) }, now());
-    if (moved && unmoved !== null) await attempts.flag(attempt!.id, now());
+    // The money is written; the record would not move to paid, or its app counts it as other money. Kept on the attempt and flagged for a person, never a log line only.
+    const moved = await attempts.move(attempt!.id, 'recorded', { recordedKey: key, recordedAt: now(), ...(problem === null ? {} : { problem }) }, now());
+    if (moved && problem !== null) await attempts.flag(attempt!.id, now());
     // Refunds made before it was written down (an event that came first) follow now.
     if (moved) {
       await followRefundsOnRecord(deps, attempt!.id).catch((error: unknown) => {
@@ -172,7 +179,7 @@ export async function recordAttempt(deps: RecordDeps, attemptId: string): Promis
     return finish(`kept:${kept.id}`, kept.already);
   }
 
-  const payable = await resolvePayable(deps.sources, attempt.payable, { mode: attempt.mode });
+  const payable = await resolvePayable(deps.sources, attempt.payable, { mode: attempt.mode, askedIn: attempt.currency });
 
   // 2. Already written by a run that died before finishing?
   if (payable !== null) {
@@ -242,6 +249,31 @@ export async function recordAttempt(deps: RecordDeps, attemptId: string): Promis
 
   // 5. Finish.
   return finish(key, already, payable);
+}
+
+/** The problem of a payment written down in another currency than what its app adds it to. */
+export const OTHER_CURRENCY = 'OTHER_CURRENCY';
+
+/**
+ * Whether the app will add a payment just written to money in another currency without a word: its payments table keeps
+ * no currency and the app's own is another one today, or the record holds a payment in another one already. The money is
+ * written down all the same; a person is told.
+ */
+async function countedAsAnother(deps: RecordDeps, attempt: PaymentAttempt, payable: ResolvedPayable): Promise<AttemptProblem | null> {
+  const into = payable.recordInto;
+  if (into.kind !== 'table' || attempt.payable.connectionId === null) return null;
+  const taken = attempt.takenCurrency ?? attempt.currency;
+  const column = into.shapeColumns ? 'currency' : (into.currency ?? null);
+  const found = await deps.sources.table(attempt.payable.connectionId, into.tableName);
+  if (found === null) return null;
+  if (column === null || !found.table.columns.has(column)) {
+    const now = payable.appCurrency ?? null;
+    return now === null ? null : { code: OTHER_CURRENCY, message: `${attempt.takenAmount ?? attempt.amount} ${taken} was recorded. The app keeps no currency with its payments, so its totals count it as ${now}.` };
+  }
+  const { db } = found.target;
+  const rows = (await db.selectFrom(found.table.id).select(db.dynamic.ref(column)).distinct().where((eb) => eb(eb.ref(into.link as never), '=', into.linkValue as never)).execute()) as Row[];
+  const others = [...new Set(rows.map((row) => String(row[column] ?? '').trim().toUpperCase()).filter((one) => one !== '' && one !== taken))];
+  return others.length === 0 ? null : { code: OTHER_CURRENCY, message: `${attempt.takenAmount ?? attempt.amount} ${taken} was recorded on a record that holds a payment in ${others.join(', ')}. Its total adds them up.` };
 }
 
 /** The sample lists naming a test payment's row, or null when it is no sample row (or no table's row at all). */
@@ -514,8 +546,9 @@ export async function setPaidStatus(
    * `resumed`: a run that took over from one that died — a record it finds paid may never have been announced.
    * `online`: paid on the pay page — the payable's further columns (`status.set`) are written with the move; a
    * payment recorded by hand, or taken on a card reader, writes none.
+   * `askedIn`: the currency an online payment was asked in: what is left is read in it, as the payment was.
    */
-  opts: { resumed?: boolean; mode?: 'live' | 'test'; online?: boolean } = {},
+  opts: { resumed?: boolean; mode?: 'live' | 'test'; online?: boolean; askedIn?: string } = {},
 ): Promise<AttemptProblem | null> {
   // A designer invoice: its Paid follows the balance (a meta write; a failure is thrown, so the job tries again).
   if (ref.kind === 'document') {
@@ -523,7 +556,7 @@ export async function setPaidStatus(
     return null;
   }
   try {
-    await setPaidStatusOnce(deps, ref, before, actor, request, opts.resumed === true, opts.mode ?? 'live', opts.online === true);
+    await setPaidStatusOnce(deps, ref, before, actor, request, opts.resumed === true, opts.mode ?? 'live', opts.online === true, opts.askedIn);
     return null;
   } catch (error) {
     const problem = refusalOf(error);
@@ -533,10 +566,10 @@ export async function setPaidStatus(
   }
 }
 
-async function setPaidStatusOnce(deps: RecordDeps, ref: PayableRef, before: ResolvedPayable, actor: PaymentActor, request: FastifyRequest | null, resumed: boolean, mode: 'live' | 'test', online: boolean): Promise<void> {
+async function setPaidStatusOnce(deps: RecordDeps, ref: PayableRef, before: ResolvedPayable, actor: PaymentActor, request: FastifyRequest | null, resumed: boolean, mode: 'live' | 'test', online: boolean, askedIn?: string): Promise<void> {
   const status = before.status;
   if (status === null || ref.connectionId === null || ref.tableName === null) return;
-  const after = await resolvePayable(deps.sources, ref, { mode });
+  const after = await resolvePayable(deps.sources, ref, { mode, ...(askedIn === undefined ? {} : { askedIn }) });
   if (after === null || !sameAmount(after.due, '0')) return;
   const found = await deps.sources.table(ref.connectionId, ref.tableName);
   if (found === null) return;

@@ -22,6 +22,7 @@ import {
   CircleAlert,
   CircleCheck,
   CloudOff,
+  Coins,
   Copy,
   Download,
   Eye,
@@ -29,6 +30,7 @@ import {
   Flag,
   Landmark,
   Layers,
+  NotebookPen,
   PencilLine,
   Receipt,
   RotateCcw,
@@ -41,6 +43,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Drawer, DrawerBody, DrawerHeader, FormField, Input, Modal, ModalBody, ModalFooter, ModalHeader, Select, Skeleton, Textarea } from '@adminium/ui';
 
+import { ApiError } from '../../app/api.js';
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
@@ -56,6 +59,7 @@ import {
   activityQuery,
   checkFlag,
   exportActivity,
+  recordPayment,
   needsLookQuery,
   type ActivityFilters,
   type ActivityRow,
@@ -227,6 +231,11 @@ export function flagSentence(row: ActivityRow, services: readonly ServiceView[],
       const taken = money(row.amount, row.currency, locale);
       const asked = money(row.asked.amount, row.asked.currency, locale);
       if (row.flag.reason === 'MORE_THAN_DUE') return t('studio:payments.activity.flag.moreThanDue', 'Paid, but more than is now due: {service} took {taken} on {record}.', { service, taken, record });
+      // Taken in the currency it was asked in: it is the app that uses another one since.
+      if (row.flag.reason === 'CURRENCY_DIFFERS' && row.asked.currency === row.currency)
+        return row.recordable === true
+          ? t('studio:payments.activity.flag.currencyChanged', 'Paid, not recorded: {service} took {taken} on {record}, and the currency of its app was changed meanwhile. Record it, or refund it.', { service, taken, record })
+          : t('studio:payments.activity.flag.currencyChangedOnly', 'Paid, not recorded: {service} took {taken} on {record}, and the currency of its app was changed meanwhile.', { service, taken, record });
       if (row.flag.reason === 'CURRENCY_DIFFERS') {
         return invoice
           ? t('studio:payments.activity.flag.otherCurrency', 'Paid, but in another currency: {service} took {taken}, the invoice was for {asked}.', { service, taken, asked })
@@ -264,6 +273,8 @@ export function flagSentence(row: ActivityRow, services: readonly ServiceView[],
     }
     case 'status-refused':
       return t('studio:payments.activity.flag.statusRefused', 'Paid and recorded, but {record} did not move to its paid state: {reason} Move it in its app, or refund the payment.', { record, reason: row.flag.message ?? '' });
+    case 'other-currency':
+      return t('studio:payments.activity.flag.otherCurrencyRecorded', 'Recorded in another currency: {record} · {amount}. Its app may add it to money in the currency it uses now. Look at the totals of {record}.', { record, amount });
     case 'refund-owed': {
       const hand = owedByHand(row, record, locale);
       const online = hand !== null && row.flag.owed === undefined && row.flag.waits !== true ? null : owedOnline(row, record, amount, service, locale);
@@ -316,6 +327,8 @@ function flagLook(row: ActivityRow): { icon: LucideIcon; tone: Tone } {
       return { icon: CircleAlert, tone: 'warn' };
     case 'refund-owed':
       return { icon: RotateCcw, tone: 'warn' };
+    case 'other-currency':
+      return { icon: Coins, tone: 'warn' };
     case 'waiting-long':
       return { icon: Landmark, tone: 'info' };
     case 'disputed':
@@ -459,8 +472,10 @@ function FlagRow({
   canManage,
   canRefund,
   first,
+  recording,
   onCheck,
   onRefund,
+  onRecord,
   checkedRef,
 }: {
   row: ActivityRow;
@@ -469,8 +484,11 @@ function FlagRow({
   canManage: boolean;
   canRefund: boolean;
   first: boolean;
+  /** A press of "Record it" waits for its answer. */
+  recording: boolean;
   onCheck: (row: ActivityRow, from: HTMLButtonElement) => void;
   onRefund: (row: ActivityRow, from: HTMLButtonElement) => void;
+  onRecord: (row: ActivityRow) => void;
   checkedRef: (element: HTMLElement | null) => void;
 }): ReactNode {
   const look = flagLook(row);
@@ -478,6 +496,7 @@ function FlagRow({
   const byHandOnly = row.flag?.byHand !== undefined && row.flag.owed === undefined;
   const refundable = canRefund && !byHandOnly && row.check === null && row.flag !== null && REFUND_FLAGS.has(row.flag.code) && row.refund !== null && row.refund.refusal === null;
   const markable = canManage && row.check === null;
+  const recordable = markable && row.recordable === true;
   return (
     <div className={`flex flex-wrap items-start gap-3.5 px-5 py-4 ${first ? '' : 'border-t border-border'} ${row.check === null ? '' : 'bg-surface-2'}`} data-testid={`activity-flag-${row.id}`}>
       <Tile icon={look.icon} tone={look.tone} />
@@ -500,6 +519,11 @@ function FlagRow({
         ) : null}
         {refundable || markable ? (
           <div className="mt-0.5 flex flex-wrap gap-2">
+            {recordable ? (
+              <Button size="sm" iconLeft={<NotebookPen className="size-3.5" aria-hidden="true" />} loading={recording} onClick={() => onRecord(row)} data-testid={`activity-record-${row.id}`}>
+                {t('studio:payments.activity.recordIt', 'Record it')}
+              </Button>
+            ) : null}
             {refundable ? (
               <Button variant="secondary" size="sm" iconLeft={<RotateCcw className="size-3.5" aria-hidden="true" />} aria-haspopup="dialog" onClick={(event) => onRefund(row, event.currentTarget)}>
                 {row.flag?.code === 'paid-not-recorded'
@@ -610,6 +634,40 @@ function NeedsLookCard({ services, locale, canManage, canRefund, onOpenSetup }: 
   const focusAfter = useRef<string | null>(null);
   const returnTo = useRef<HTMLButtonElement | null>(null);
   const silent = silences(services);
+  const recordSent = useRef(false);
+  const record = useMutation({
+    mutationFn: (row: ActivityRow) => recordPayment(row),
+    onSuccess: (state, row) => {
+      const said = { amount: money(row.amount, row.currency, locale), record: recordOf(row) };
+      toasts.push(
+        state === 'recorded'
+          ? { variant: 'success', title: t('studio:payments.activity.toast.recorded', 'Recorded: {amount} on {record}.', said) }
+          : state === 'waits'
+            ? { variant: 'warning', title: t('studio:payments.activity.toast.recordWaits', 'The record could not be written just now. Adminium tries it again by itself.') }
+            : { variant: 'warning', title: t('studio:payments.activity.toast.recordRefused', 'Not recorded: {amount} on {record}. The row now says why.', said) },
+      );
+    },
+    onError: (failure, row) => {
+      const reason = failure instanceof ApiError && typeof failure.details === 'object' && failure.details !== null ? (failure.details as { reason?: unknown }).reason : null;
+      toasts.push({
+        variant: 'error',
+        title:
+          reason === 'BUSY'
+            ? t('studio:payments.activity.toast.recordBusy', 'Another payment for {record} is on its way. Try again once it is through.', { record: recordOf(row) })
+            : reason === 'NOT_OPEN'
+              ? t('studio:payments.activity.toast.recordNotOpen', 'Somebody has recorded this payment or looked after it already.')
+              : failure instanceof Error
+                ? failure.message
+                : t('studio:payments.error.unknown', 'That did not work. Try again.'),
+      });
+    },
+    // Until the list says what came of it, the button waits.
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: ACTIVITY_QUERY_KEY });
+      await client.invalidateQueries({ queryKey: ACTIVITY_COUNT_QUERY_KEY });
+      recordSent.current = false;
+    },
+  });
   // A checked flag stays in the group, tinted, with its line, until the page is opened again.
   const rows = [...(open.data?.rows ?? []), ...kept.filter((one) => !(open.data?.rows ?? []).some((row) => row.id === one.id))].sort((a, b) => (b.lookAt ?? b.at) - (a.lookAt ?? a.at));
   const headingId = useId();
@@ -668,6 +726,13 @@ function NeedsLookCard({ services, locale, canManage, canRefund, onOpenSetup }: 
               canManage={canManage}
               canRefund={canRefund}
               first={index === 0 && silent.length === 0}
+              recording={record.isPending && record.variables?.id === row.id}
+              onRecord={(chosen) => {
+                // A double press lands before the button shows that it waits.
+                if (recordSent.current) return;
+                recordSent.current = true;
+                record.mutate(chosen);
+              }}
               onCheck={(chosen, from) => {
                 returnTo.current = from;
                 setChecking(chosen);

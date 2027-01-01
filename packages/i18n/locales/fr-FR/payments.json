@@ -157,7 +157,8 @@
       "owedLong": "{amount} sont toujours à rendre pour {label}, et le litige est ouvert depuis {days} jours. Regardez chez {provider} où il en est. S’il a été gagné, remboursez-y la somme. S’il a été perdu, la banque a rendu l’argent, et plus rien n’est dû.",
       "paidTwiceTitle": "Un remboursement a peut-être été versé deux fois",
       "paidTwice": "Le remboursement de {amount} pour {label} a été marqué comme vérifié, puis le litige a été perdu : la banque a aussi rendu {back} au client. Si vous avez rendu la somme autrement, les deux ont été versés. Demandez au client d’en rendre un.",
-      "paidTwiceTest": "Le remboursement de {amount} pour {label} a été marqué comme vérifié, puis le litige a été perdu. C’est un paiement de test : aucun argent n’a été versé."
+      "paidTwiceTest": "Le remboursement de {amount} pour {label} a été marqué comme vérifié, puis le litige a été perdu. C’est un paiement de test : aucun argent n’a été versé.",
+      "otherCurrency": "Payé chez {provider} et enregistré, dans une autre devise que celle de l'app aujourd'hui : {label}"
     },
     "key": {
       "title": "{provider} a refusé la clé",

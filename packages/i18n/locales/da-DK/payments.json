@@ -157,7 +157,8 @@
       "owedLong": "{amount} skal stadig betales tilbage for {label}, og indsigelsen har været åben i {days} dage. Se hos {provider}, hvordan den står. Er den vundet, så refundér beløbet dér. Er den tabt, har banken givet pengene tilbage, og der skyldes ikke mere.",
       "paidTwiceTitle": "En refundering er måske betalt to gange",
       "paidTwice": "Refusionen af {amount} for {label} blev markeret som tjekket, og derefter blev indsigelsen tabt: banken gav også kunden {back}. Har du betalt refusionen på en anden måde, er begge betalt. Bed kunden om at sende det ene beløb tilbage.",
-      "paidTwiceTest": "Refusionen af {amount} for {label} blev markeret som tjekket, og derefter blev indsigelsen tabt. Det er en testbetaling: Der er ikke betalt penge."
+      "paidTwiceTest": "Refusionen af {amount} for {label} blev markeret som tjekket, og derefter blev indsigelsen tabt. Det er en testbetaling: Der er ikke betalt penge.",
+      "otherCurrency": "Betalt hos {provider} og registreret i en anden valuta, end appen bruger nu: {label}"
     },
     "key": {
       "title": "{provider} afviste nøglen",

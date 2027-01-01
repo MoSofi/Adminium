@@ -167,7 +167,8 @@ export default {
       "owedLong": "{label} 仍有 {amount} 待退還，其爭議已持續 {days} 天。請在 {provider} 查看進展。如果已勝訴，請在那裡退款。如果已敗訴，銀行已退還款項，您無需再退。",
       "paidTwiceTitle": "有一筆退款可能支付了兩次",
       "paidTwice": "{label} 的 {amount} 退款已被標記為已檢查，之後爭議敗訴：銀行又向客戶退還了 {back}。如果您已用其他方式退款，則兩筆都已支付。請讓客戶退回其中一筆。",
-      "paidTwiceTest": "{label} 的 {amount} 退款已被標記為已檢查，之後爭議敗訴。這是一筆測試付款，沒有支付任何款項。"
+      "paidTwiceTest": "{label} 的 {amount} 退款已被標記為已檢查，之後爭議敗訴。這是一筆測試付款，沒有支付任何款項。",
+      "otherCurrency": "已在 {provider} 付款並記錄，但幣別與其應用程式目前使用的不同：{label}"
     },
     "key": {
       "title": "{provider} 拒絕了金鑰",

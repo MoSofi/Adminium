@@ -5511,7 +5511,10 @@ export default {
         "refundOwedNext": "Remboursement dû : {owed} pour {record}. Le litige est tranché, et Adminium le demande tout seul au service de paiement.",
         "disputedOwed": "Remboursement dû : {owed}. Ne le versez pas autrement tant que le litige est ouvert.",
         "disputedWaits": "Remboursement dû : {owed}. Ne le versez pas autrement : si le litige est gagné, Adminium envoie l’argent tout seul.",
-        "disputedWaitsBy": "Remboursement dû : {owed} avant le {date}. Ne le versez pas autrement : si le litige est gagné, Adminium envoie l’argent tout seul."
+        "disputedWaitsBy": "Remboursement dû : {owed} avant le {date}. Ne le versez pas autrement : si le litige est gagné, Adminium envoie l’argent tout seul.",
+        "currencyChanged": "Payé, non enregistré : {service} a prélevé {taken} pour {record}, et la devise de l'app a été changée entre-temps. Enregistrez le paiement ou remboursez-le.",
+        "currencyChangedOnly": "Payé, non enregistré : {service} a prélevé {taken} pour {record}, et la devise de l'app a été changée entre-temps.",
+        "otherCurrencyRecorded": "Enregistré dans une autre devise : {record} · {amount}. Son app peut l'additionner à des montants dans sa devise actuelle. Vérifiez les totaux de {record}."
       },
       "why": {
         "alreadyPaid": "La facture était déjà entièrement payée.",
@@ -5566,7 +5569,12 @@ export default {
         "downloaded": "{file} téléchargé",
         "exportFailed": "Impossible d'exporter. Réessayez.",
         "refundRequested": "Remboursement de {amount} demandé.",
-        "refundFailed": "Le remboursement de {amount} a échoué : {reason}"
+        "refundFailed": "Le remboursement de {amount} a échoué : {reason}",
+        "recorded": "Enregistré : {amount} pour {record}.",
+        "recordWaits": "L'enregistrement n'a pas pu être écrit pour l'instant. Adminium réessaie de lui-même.",
+        "recordRefused": "Non enregistré : {amount} pour {record}. La ligne indique maintenant pourquoi.",
+        "recordBusy": "Un autre paiement pour {record} est en cours. Réessayez une fois celui-ci terminé.",
+        "recordNotOpen": "Quelqu'un a déjà enregistré ce paiement ou s'en est occupé."
       },
       "cancel": "Annuler",
       "noteRequired": "Note (obligatoire)",
@@ -5627,7 +5635,8 @@ export default {
       "viewOnly": "Vous pouvez consulter les paiements. Demandez à une personne qui gère les paiements d'agir.",
       "countLabel": "{count, plural, one {# à examiner} other {# à examiner}}",
       "refundAmount": "Rembourser {amount}",
-      "refund": "Rembourser"
+      "refund": "Rembourser",
+      "recordIt": "Enregistrer"
     },
     "live": {
       "ready": "La clé réelle fonctionne",

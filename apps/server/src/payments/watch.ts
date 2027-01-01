@@ -42,6 +42,7 @@ import { START_ADDRESS_KEEP_MS } from './card-testing.js';
 import { exactAmount, fromMinorUnits, pkOfRowKey, type PayableSources } from './payables.js';
 import { fetchByPk } from '../crud/records.js';
 import { askAfterDispute, DISPUTE_DECIDED_MS, openMark, REFUND_OWED, tellOwed, tellOwedInTime } from './owed.js';
+import { OTHER_CURRENCY } from './record.js';
 import type { RefundDeps } from './refunds.js';
 import { sweepDocName, sweepStateSchema } from './sweep.js';
 import { serviceDocName, serviceStateSchema, emptyServiceState } from './services.js';
@@ -110,7 +111,9 @@ export function lookWords(attempt: PaymentAttempt): (locale: string) => NoticeWo
             ? { key: 'look.twice', fallback: 'Paid twice at {provider}: {label}' }
             : code === 'RECORD_MISSING'
               ? { key: 'look.missing', fallback: 'Its recorded payment is no longer there: {label}' }
-              : { key: 'look.notRecorded', fallback: 'Paid at {provider}, not recorded: {label}' };
+              : code === OTHER_CURRENCY
+                ? { key: 'look.otherCurrency', fallback: 'Paid at {provider} and recorded, in another currency than its app uses now: {label}' }
+                : { key: 'look.notRecorded', fallback: 'Paid at {provider}, not recorded: {label}' };
   return () => ({ title: { key: 'look.title', fallback: 'A payment needs a look' }, body: kind, values: { provider: providerName(attempt.provider), label: attempt.payableLabel } });
 }
 

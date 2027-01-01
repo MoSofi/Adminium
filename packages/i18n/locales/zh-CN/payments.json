@@ -157,7 +157,8 @@
       "owedLong": "{label} 仍有 {amount} 待退还，其争议已持续 {days} 天。请在 {provider} 查看进展。如果已胜诉，请在那里退款。如果已败诉，银行已退还款项，您无需再退。",
       "paidTwiceTitle": "有一笔退款可能支付了两次",
       "paidTwice": "{label} 的 {amount} 退款已被标记为已检查，之后争议败诉：银行又向客户退还了 {back}。如果您已通过其他方式退款，则两笔都已支付。请让客户退回其中一笔。",
-      "paidTwiceTest": "{label} 的 {amount} 退款已被标记为已检查，之后争议败诉。这是一笔测试付款，没有支付任何款项。"
+      "paidTwiceTest": "{label} 的 {amount} 退款已被标记为已检查，之后争议败诉。这是一笔测试付款，没有支付任何款项。",
+      "otherCurrency": "已在 {provider} 付款并记录，但币种与其应用当前使用的不同：{label}"
     },
     "key": {
       "title": "{provider} 拒绝了密钥",

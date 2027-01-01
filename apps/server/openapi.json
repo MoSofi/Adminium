@@ -173748,7 +173748,8 @@
                                           "disputed",
                                           "dispute-lost",
                                           "refund-owed",
-                                          "reader-unanswered"
+                                          "reader-unanswered",
+                                          "other-currency"
                                         ]
                                       },
                                       "reason": {
@@ -173859,6 +173860,9 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "recordable": {
+                                "type": "boolean"
                               },
                               "refund": {
                                 "anyOf": [
@@ -173973,6 +173977,7 @@
                               "refundSource",
                               "flag",
                               "check",
+                              "recordable",
                               "refund",
                               "dispute"
                             ],
@@ -174210,6 +174215,64 @@
         "responses": {
           "200": {
             "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/payments/activity/attempts/{id}/record": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "recorded",
+                            "refused",
+                            "waits"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }

@@ -5511,7 +5511,10 @@ export default {
         "refundOwedNext": "Refundering skyldes: {owed} for {record}. Indsigelsen er afgjort, og Adminium beder selv betalingstjenesten om den.",
         "disputedOwed": "Refundering skyldes: {owed}. Betal den ikke på en anden måde, mens indsigelsen er åben.",
         "disputedWaits": "Refundering skyldes: {owed}. Betal den ikke på en anden måde: vindes indsigelsen, sender Adminium selv pengene.",
-        "disputedWaitsBy": "Refundering skyldes: {owed} senest {date}. Betal den ikke på en anden måde: vindes indsigelsen, sender Adminium selv pengene."
+        "disputedWaitsBy": "Refundering skyldes: {owed} senest {date}. Betal den ikke på en anden måde: vindes indsigelsen, sender Adminium selv pengene.",
+        "currencyChanged": "Betalt, ikke registreret: {service} trak {taken} for {record}, og appens valuta er ændret i mellemtiden. Registrér betalingen, eller refundér den.",
+        "currencyChangedOnly": "Betalt, ikke registreret: {service} trak {taken} for {record}, og appens valuta er ændret i mellemtiden.",
+        "otherCurrencyRecorded": "Registreret i en anden valuta: {record} · {amount}. Appen lægger det måske sammen med penge i den valuta, den bruger nu. Se på summerne for {record}."
       },
       "why": {
         "alreadyPaid": "Fakturaen var allerede betalt fuldt ud.",
@@ -5566,7 +5569,12 @@ export default {
         "downloaded": "{file} hentet",
         "exportFailed": "Kunne ikke eksportere. Prøv igen.",
         "refundRequested": "Refundering af {amount} anmodet.",
-        "refundFailed": "Refunderingen af {amount} mislykkedes: {reason}"
+        "refundFailed": "Refunderingen af {amount} mislykkedes: {reason}",
+        "recorded": "Registreret: {amount} for {record}.",
+        "recordWaits": "Posten kunne ikke skrives lige nu. Adminium prøver selv igen.",
+        "recordRefused": "Ikke registreret: {amount} for {record}. Rækken siger nu hvorfor.",
+        "recordBusy": "En anden betaling for {record} er på vej. Prøv igen, når den er igennem.",
+        "recordNotOpen": "Nogen har allerede registreret betalingen eller taget sig af den."
       },
       "cancel": "Annuller",
       "noteRequired": "Note (påkrævet)",
@@ -5627,7 +5635,8 @@ export default {
       "viewOnly": "Du kan se betalinger. Bed en, der administrerer betalinger, om at handle.",
       "countLabel": "{count, plural, one {# skal ses på} other {# skal ses på}}",
       "refundAmount": "Refundér {amount}",
-      "refund": "Refundér"
+      "refund": "Refundér",
+      "recordIt": "Registrér"
     },
     "live": {
       "ready": "Live-nøglen virker",
