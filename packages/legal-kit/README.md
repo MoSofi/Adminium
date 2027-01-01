@@ -19,6 +19,11 @@ Every text comes in the eight languages the apps ship: `en-US`, `de-DE`, `fr-FR`
   in each official wording. Arabic and Chinese are translations and say so. `modelFormFor(locale, {name, address,
   email})` fills the trader's line.
 - `GUARANTEE`: the legal-guarantee box's words (goods only).
+- The EU's harmonised notice on the legal guarantee (goods only; Implementing Regulation (EU) 2025/1960), which has to be
+  shown before the order since 27 September 2026: `@adminiumjs/legal-kit/notice/<language>.svg`, one file per official
+  EU language, exactly as the Commission publishes it. `noticeLanguageOf(tag)` picks the file, `noticeLink(language)`
+  is where its QR code leads (show it as a link beside the notice), `GUARANTEE_NOTICE` has the words around it. Show
+  the whole notice, in colour, large enough to read; never recolour, crop or convert it. `GUARANTEE` does not replace it.
 - `BUTTON_WORDS[locale][kind]`: the contract button (§ 312j(3) BGB) per kind: `order` ("Zahlungspflichtig
   bestellen" / "Order and pay"), `book` ("Zahlungspflichtig buchen" / "Book and pay"), `buy` (gift cards and
   packs), `acceptQuote` ("Angebot zahlungspflichtig annehmen" / "Accept and pay"), `acceptQuoteAndSign`, and

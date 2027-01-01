@@ -2,7 +2,9 @@
 
 ## 0.4.34
 
-No changes in this release.
+### Patch Changes
+
+- The EU's harmonised notice on the legal guarantee of conformity (Implementing Regulation (EU) 2025/1960), which shops in the EU show before the order since 27 September 2026: `@adminiumjs/legal-kit/notice/<language>.svg` in all 24 official languages, exactly as the European Commission publishes it, with `noticeLanguageOf`, `noticeLink` and the words around it (`GUARANTEE_NOTICE`).
 
 ## 0.4.33
 

@@ -21,7 +21,8 @@
     "./manifest": {
       "types": "./dist/manifest.d.ts",
       "default": "./dist/manifest.js"
-    }
+    },
+    "./notice/*.svg": "./notice/*.svg"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && node ../../scripts/stamp-dist-spdx.mjs",
@@ -39,6 +40,7 @@
   },
   "files": [
     "dist",
+    "notice",
     "LICENSE",
     "README.md"
   ],
