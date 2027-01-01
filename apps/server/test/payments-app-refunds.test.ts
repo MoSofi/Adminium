@@ -16,7 +16,7 @@
  * service's reason, told once.
  */
 import { providerError, type ProviderError, type RefundState } from '@adminium/add-on-contracts';
-import { notificationSchedulesRepo, notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo, type PaymentAttempt } from '@adminium/meta';
+import { notificationSchedulesRepo, notificationsRepo, payableProfilesRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo, type PaymentAttempt } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -25,6 +25,7 @@ import { askAppRefund, pickUpAppRefunds } from '../src/payments/app-refunds.js';
 import { askAfterDispute } from '../src/payments/owed.js';
 import { createRefundMoveWatch, giveAutoRefund, membershipRefund, REFUND_OWED, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
 import { createPayableSources } from '../src/payments/payables.js';
+import { recordAgain } from '../src/payments/record-again.js';
 import { mayRefundPayment, refundedInApp, refundsKeptInApp } from '../src/payments/app-refund-queue.js';
 import { disputeEvent, followRecord, requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
 import { runPaymentWatch } from '../src/payments/watch.js';
@@ -176,6 +177,27 @@ describe.each(LEGS)('refunds an app keeps as rows of its own — %s', (dialect, 
     }
     // Nothing of it went to the app's own refund rows.
     expect(await h.rows(`select id from ${h.real('order_refunds')} where provider_ref in ('re_${String(asked.length - 1)}', 're_${String(asked.length)}')`)).toEqual([]);
+  });
+
+  it.skipIf(!available)('a refund asked from Adminium while the payment is written down in its app is made in the app, not twice', async () => {
+    const attempts = paymentAttemptsRepo(h.meta);
+    await h.rows(`insert into ${h.real('orders')} (id, number, total, balance, status) values (7, 'C-7', 20.00, 20.00, 'placed')`);
+    const made = (await attempts.create({ provider: 'fakepay', mode: 'live', accountId: 'acct', payable: { kind: 'profile', connectionId: h.connectionId, tableName: w.targetOf('orders').table.id, rowKey: '7' }, payableLabel: 'C-7', amount: '20.00', currency: 'EUR', linkId: null, nonce: `race-${dialect}`.padEnd(22, 'x'), createdBy: null }))!;
+    await attempts.move(made.id, 'open', { providerRef: 'cs_race' });
+    await attempts.move(made.id, 'succeeded', { takenAmount: '20.00', takenCurrency: 'EUR', paymentRef: 'pi_race', paidWith: { method: 'card', label: 'Visa', delayed: false } });
+    await attempts.move(made.id, 'recording', {});
+    await attempts.move(made.id, 'record_refused', { problem: { code: 'CURRENCY_DIFFERS', message: 'x' } });
+    const profile = (await payableProfilesRepo(h.meta).list(h.connectionId)).find((one) => one.tableName === w.targetOf('orders').table.id)!;
+    await payableProfilesRepo(h.meta).update(profile.id, { enabled: true });
+    // "Record it" is pressed after the refund was let through, and before it is held.
+    let pressed: unknown = null;
+    const racing: RefundDeps = { ...deps, providerFor: async (...args) => { pressed ??= await recordAgain(deps, made.id); return deps.providerFor(...args); } };
+    const answer = await requestRefund(racing, { attemptId: made.id, amount: '20.00', reason: 'other', note: null, key: `race-${dialect}-abcdefghijkl`, requestedBy: 'usr_cara' });
+    await payableProfilesRepo(h.meta).update(profile.id, { enabled: false });
+    expect(pressed).toMatchObject({ state: 'done', outcome: { state: 'recorded' } });
+    expect(answer).toMatchObject({ ok: false, refusal: { code: 'IN_APP' } });
+    expect(asked.filter((one) => one.paymentRef === 'pi_race')).toEqual([]);
+    expect(Number((await attempts.byId(made.id))!.refundCommitted)).toBe(0);
   });
 
   it.skipIf(!available)('takes money given back with no row of the app\'s (made at the provider) into its own column, never the app\'s own rows', async () => {

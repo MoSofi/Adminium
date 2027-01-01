@@ -211,6 +211,7 @@ async function refunderFor(deps: Pick<RefundDeps, 'meta' | 'providerFor' | 'term
 }
 
 /** What a person is told who refunds a payment while its service is not there. */
+const IN_APP: RefundRefusal = { code: 'IN_APP', message: 'Refund this payment in its app, where its refunds are kept.' };
 export const SERVICE_AWAY: RefundRefusal = { code: 'SERVICE_AWAY', message: 'The payment service cannot be asked now: its add-on is switched off or not loaded yet. Nothing was sent. Try again once it is there.' };
 
 /** Whether the service that would give a payment back is there now. */
@@ -450,7 +451,7 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest, trie
   // An app that keeps refunds as rows of its own writes its refund row first: asked from Adminium beside it, its books would not say so.
   // One it never wrote down has no row there to refund: asked here, or the money could not go back at all.
   if ((input.source === undefined || input.source === 'member') && (await refundedInApp(deps.meta, attempt)) !== null) {
-    return { ok: false, refusal: { code: 'IN_APP', message: 'Refund this payment in its app, where its refunds are kept.' } };
+    return { ok: false, refusal: IN_APP };
   }
   const gone = await goneSince(deps.meta, attempt, input.seen);
   if (gone !== null) return { ok: false, refusal: gone };
@@ -474,6 +475,8 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest, trie
       const heldRefunds = refundsRepo(held);
       const twin = await heldRefunds.byKey(input.key);
       if (twin !== null) return { refund: twin, fresh: false };
+      // Written down in its app since it was asked for: its refund is the app's to make now.
+      if ((input.source === undefined || input.source === 'member') && (await refundedInApp(held, now)) !== null) return IN_APP;
       // Another refund was held since the limit was asked: asked again, with that one counted.
       if (compareAmounts(now.refundCommitted, asked) !== 0) return 'again' as const;
       if (input.still !== undefined && !(await input.still(held, now, amount))) return 'changed' as const;
