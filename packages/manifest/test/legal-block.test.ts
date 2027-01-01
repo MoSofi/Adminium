@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { LEGAL_EDIT_GRANT, LEGAL_FLOOR, LEGAL_TEXT_KINDS, WORD_FLOORS, installFloorWords, neededLegalKinds, validateManifest } from '../src/index.js';
+import { LEGAL_EDIT_GRANT, LEGAL_FLOOR, LEGAL_TEXT_KINDS, SELLER_NUMBERS_FLOOR, WORD_FLOORS, installFloorWords, neededLegalKinds, validateManifest } from '../src/index.js';
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a manifest bent per test
 
@@ -63,6 +63,22 @@ describe('the legal block', () => {
     expect(WORD_FLOORS['legal']).toBe(LEGAL_FLOOR);
     expect(installFloorWords(app(whole))).toContainEqual({ word: 'legal', path: 'legal' });
     expect(messages(app(whole, '0.3.84')).join()).toContain(`"legal" is read by Adminium ${LEGAL_FLOOR} and later`);
+  });
+
+  it('takes the seller\'s tax number and VAT ID, as a word of its own with its own floor', () => {
+    const numbers = { ...whole, identity: { ...whole.identity, taxNumber: 'street', vatId: 'city' } };
+    const older = app(numbers, '0.4.33');
+    expect(messages(older)).toEqual([expect.stringContaining(`"legal.identity.numbers" is read by Adminium ${SELLER_NUMBERS_FLOOR} and later`)]);
+    expect(messages(app(numbers, SELLER_NUMBERS_FLOOR))).toEqual([]);
+    for (const one of ['taxNumber', 'vatId']) {
+      const alone = (column: string) => app({ kinds: ['terms'], identity: { table: 'settings', name: 'shop_name', [one]: column } }, SELLER_NUMBERS_FLOOR);
+      expect(installFloorWords(alone('street'))).toContainEqual({ word: 'legal.identity.numbers', path: 'legal.identity' });
+      expect(messages(alone('nope')).join()).toContain('has no column "nope"');
+      expect(messages(alone('eu_on')).join()).toContain('cannot hold this');
+    }
+    expect(installFloorWords(app(whole)).map((one) => one.word)).not.toContain('legal.identity.numbers');
+    // What an earlier version kept is copied into the business everybody reads: no number goes there.
+    expect(messages(app({ ...whole, import: { identity: numbers.identity, settings: { table: 'settings', columns: { terms: 'terms' } } } }, SELLER_NUMBERS_FLOOR)).join()).toContain('taxNumber');
   });
 
   it('names an import source as a word of its own, with the same floor', () => {

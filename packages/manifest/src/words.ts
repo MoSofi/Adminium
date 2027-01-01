@@ -304,6 +304,8 @@ export const LEDGER_COLUMNS_FLOOR = '0.4.33';
 export const BOOKS_OWN_RATE_FLOOR = '0.4.33';
 /** The first Adminium that issues an app's own invoices as it does a shape's (`books.invoices`). The release round sets the real version here, in this one edit. */
 export const BOOKS_INVOICES_FLOOR = '0.4.33';
+/** The first Adminium that takes the seller's tax number and VAT ID from an app's settings (`legal.identity.taxNumber`, `vatId`). The release round sets the real version here, in this one edit. */
+export const SELLER_NUMBERS_FLOOR = '0.4.34';
 /** The first Adminium that refuses a range of numbers in the app's own words (`rules.validation.not`). The release round sets the real version here, in this one edit. */
 export const REFUSED_RANGE_FLOOR = '0.4.25';
 /** The first Adminium that takes up to ten reads an action of an add-on's ledger, and a chain of four. The release round sets the real version here, in this one edit. */
@@ -806,6 +808,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.media',
   // The accessibility statement among an app's legal texts.
   'legal.accessibility',
+  // The tax number and the VAT ID a seller's documents name (SELLER_NUMBERS_FLOOR).
+  'legal.identity.numbers',
   // An add-on's link key opening its row as the row's own link, which may change it while it is in a state; an add-on's
   // read for a session the app's own sign-in opened; a copy of a person's other details (a design's words, in JSON).
   'publicAccess.ownLink',
@@ -1777,6 +1781,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'file.mediaLarge': MEDIA_LARGE_FLOOR,
   'publicAccess.media': GATED_MEDIA_FLOOR,
   'legal.accessibility': GATED_MEDIA_FLOOR,
+  'legal.identity.numbers': SELLER_NUMBERS_FLOOR,
   'memberships.periodPlan': '0.4.0-rc.14',
   'memberships.trialPeriods': '0.4.0-rc.14',
   'roles.texts': SMS_WORDS_FLOOR,
@@ -2382,6 +2387,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     const named = [...list(legal['kinds']), ...list(legal['whenEu'])].includes('accessibility');
     const imported = isDoc(legal['import']) && [legal['import']['settings'], legal['import']['versions']].some((from) => isDoc(from) && isDoc(from['columns']) && from['columns']['accessibility'] !== undefined);
     if (named || imported) out.push({ word: 'legal.accessibility', path: 'legal.kinds' });
+    if (isDoc(legal['identity']) && (legal['identity']['taxNumber'] !== undefined || legal['identity']['vatId'] !== undefined)) out.push({ word: 'legal.identity.numbers', path: 'legal.identity' });
   }
   if (document['staffAccounts'] !== undefined) out.push({ word: 'staffAccounts', path: 'staffAccounts' });
   if (document['personImport'] !== undefined) out.push({ word: 'personImport', path: 'personImport' });

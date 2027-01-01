@@ -6456,7 +6456,8 @@ versions; the app reads the newest one from the public API. Needs Adminium 0.3.8
   "kinds": ["legal_notice", "privacy", "terms", "withdrawal_info"],
   "whenEu": ["withdrawal_info"],
   "eu": { "table": "settings", "column": "eu_on" },
-  "identity": { "table": "settings", "name": "shop_name", "address": ["street", "city"], "email": "shop_email" }
+  "identity": { "table": "settings", "name": "shop_name", "address": ["street", "city"], "email": "shop_email",
+                "taxNumber": "tax_number", "vatId": "vat_id" }
 }
 ```
 
@@ -6465,7 +6466,7 @@ versions; the app reads the newest one from the public API. Needs Adminium 0.3.8
 | `kinds` | yes | 1–5 of `legal_notice`, `privacy`, `terms`, `withdrawal_info` and `accessibility` (the accessibility statement the EU Accessibility Act asks of a business selling online; Adminium 0.4.0-rc.16, `legal.accessibility`), each once: the texts the app shows. Each is needed: while one is empty, the owner is told so. Nothing is ever paused. |
 | `whenEu` | no | Some of `kinds`, needed only while the app sells to consumers in the EU. Needs `eu`. |
 | `eu` | with `whenEu` | `{ "table", "column" }`: a `bool` or `int` column of the app's one-row settings table that says the app sells to consumers in the EU. While it can't be read, or holds neither yes nor no, the `whenEu` texts count as needed, except in a column with a `formula` rule (Adminium 0.3.87 or later): there an empty value is the formula's no. The legal kit's `eu_on` is such a column: 1 while there is no country set, the country is in the EU or the owner says yes, empty otherwise. |
-| `identity` | no | `{ "table", "name", "address"?, "email"?, "phone"? }`: the `text` or `enum` columns of the settings table that hold the business's name, its address (1–6 columns, one per line, in order), its e-mail and its phone. |
+| `identity` | no | `{ "table", "name", "address"?, "email"?, "phone"?, "taxNumber"?, "vatId"? }`: the `text` or `enum` columns of the settings table that hold the business's name, its address (1–6 columns, one per line, in order), its e-mail and its phone. `taxNumber` and `vatId` (Adminium 0.4.34, `legal.identity.numbers`) are the two numbers the app's invoices name their seller by: see **On its documents** below. |
 | `import` | no | Where an earlier version of the app kept its texts, copied in once. See [Texts kept before 0.3.86](#texts-kept-before-0386). |
 
 What Adminium does with it:
@@ -6481,6 +6482,12 @@ What Adminium does with it:
 - **The business.** The name, address, e-mail and phone the owner writes in Admin come first. While
   the owner has written none, the columns `identity` names are read live from the install's own
   settings. Never another install's business, and never the server's.
+- **On its documents.** An invoice add-on prints the name, the address and the numbers typed in its
+  own settings. What nobody typed there comes from the business: its name and address as above, its
+  VAT ID from Admin or the column `vatId` names, its tax number from the column `taxNumber` names.
+  A number typed for the add-on stands alone, so an invoice never names two businesses' numbers.
+  The VAT ID is part of the business everybody reads (an EU legal notice has to say it). The tax
+  number is printed on documents only, and no public read answers it.
 - **Open on every surface.** `GET /public/legal` answers the install's newest published version,
   its texts by kind and its business, on every [customer surface](/guides/apps/building-a-side/#which-customer-surface-it-is)
   of the install: one that is closed, one for signed-in customers only, one switched off.

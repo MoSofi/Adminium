@@ -168,7 +168,9 @@ A shop that sells to consumers online in the EU also publishes an accessibility 
 European Accessibility Act; in Germany the BFSG): add `accessibility` to `kinds` and raise
 `minAdminiumVersion` to `0.4.0-rc.16`. The owner writes it in Admin like the others.
 
-`identity` names the settings columns read while the owner has written no business in Admin.
+`identity` names the settings columns read while the owner has written no business in Admin. An app
+whose settings hold the shop's tax number or VAT ID names those columns too (`taxNumber`, `vatId`,
+from Adminium 0.4.34), so its invoices carry them without being typed a second time.
 `import` copies texts the app kept itself before (see
 [Texts kept before 0.3.86](/reference/manifest/#texts-kept-before-0386)). Give the shop owner's role
 `legal:@:edit` to let it write its own install's texts.

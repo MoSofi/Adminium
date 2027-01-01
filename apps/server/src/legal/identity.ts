@@ -66,7 +66,7 @@ export async function settingsOf(deps: IdentityDeps, install: LegalInstall, tabl
 /** What the app's own settings say of the business, read now; null when the app names no columns or they hold no name. */
 export async function liveIdentityOf(deps: IdentityDeps, install: LegalInstall, source: LegalIdentitySource | undefined = install.legal?.identity): Promise<LegalIdentity | null> {
   if (source === undefined) return null;
-  const columns = [source.name, ...(source.address ?? []), ...(source.email === undefined ? [] : [source.email]), ...(source.phone === undefined ? [] : [source.phone])];
+  const columns = [source.name, ...(source.address ?? []), ...(source.email === undefined ? [] : [source.email]), ...(source.phone === undefined ? [] : [source.phone]), ...(source.vatId === undefined ? [] : [source.vatId])];
   const row = await settingsOf(deps, install, source.table, columns);
   if (row === null) return null;
   const address = (source.address ?? []).map((column) => text(row[column])).filter((line): line is string => line !== undefined);
@@ -75,6 +75,7 @@ export async function liveIdentityOf(deps: IdentityDeps, install: LegalInstall, 
     ...(address.length === 0 ? {} : { address: address.join('\n') }),
     ...(source.email === undefined || text(row[source.email]) === undefined ? {} : { email: text(row[source.email]) }),
     ...(source.phone === undefined || text(row[source.phone]) === undefined ? {} : { phone: text(row[source.phone]) }),
+    ...(source.vatId === undefined || text(row[source.vatId]) === undefined ? {} : { vatId: text(row[source.vatId]) }),
   };
   return named(identity) ? identity : null;
 }
@@ -85,6 +86,26 @@ export async function identityOf(deps: IdentityDeps, install: LegalInstall): Pro
   if (named(stored)) return { source: 'studio', identity: stored };
   const live = await liveIdentityOf(deps, install);
   return live === null ? null : { source: 'app', identity: live };
+}
+
+/** The numbers a business is taxed under. */
+export interface SellerNumbers {
+  taxNumber?: string | undefined;
+  vatId?: string | undefined;
+}
+
+/**
+ * The numbers an install's own documents name their seller by: the VAT ID the owner wrote under Legal texts, else the
+ * app's settings. Apart from the identity customers read: a tax number is printed on an invoice and shown nowhere else.
+ */
+export async function sellerNumbersOf(deps: IdentityDeps, install: LegalInstall): Promise<SellerNumbers> {
+  const source = install.legal?.identity;
+  const columns = [source?.taxNumber, source?.vatId].filter((column): column is string => column !== undefined);
+  const row = source === undefined || columns.length === 0 ? null : await settingsOf(deps, install, source.table, columns);
+  const said = (column: string | undefined): string | undefined => (column === undefined || row === null ? undefined : text(row[column]));
+  const taxNumber = said(source?.taxNumber);
+  const vatId = text((await storedIdentityOf(deps.meta, install.id))?.vatId) ?? said(source?.vatId);
+  return { ...(taxNumber === undefined ? {} : { taxNumber }), ...(vatId === undefined ? {} : { vatId }) };
 }
 
 /** The owner's own identity for an install, from Studio alone: what a caller with no database at hand reads. */

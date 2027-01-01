@@ -40,7 +40,7 @@ import type { Kysely } from 'kysely';
 import type { SourceDatabase } from '../../connections/manager.js';
 import { AppError } from '../../errors.js';
 import { installsOf } from '../../installs/resolve.js';
-import { identityOf } from '../../legal/identity.js';
+import { identityOf, sellerNumbersOf } from '../../legal/identity.js';
 import { legalInstallOf } from '../../legal/store.js';
 import { businessName } from '../../privacy/business.js';
 import { adminiumWordsFileName, ADMINIUM_WORDS_FORMAT, flagsOf, type AdminiumWordsFile, type ExportKind, type ExportOrigin, type KnownNames, type WordFlag } from '../../translations/adminium-words.js';
@@ -119,6 +119,8 @@ export function exportForAdminiumRoutes(deps: ExportRoutesDeps) {
     for (const install of await installsOf(meta).list('app')) {
       const found = await identityOf({ meta, dataFor: deps.dataFor }, legalInstallOf(install)).catch(() => null);
       business.push(...identityStrings(found?.identity));
+      const numbers = await sellerNumbersOf({ meta, dataFor: deps.dataFor }, legalInstallOf(install)).catch(() => null);
+      business.push(...[numbers?.taxNumber, numbers?.vatId].filter((one): one is string => one !== undefined));
     }
     const legal = identityStrings((await legalTextsRepo(meta).source(LEGAL_SERVER_SCOPE))?.identity);
     const settings = settingsRepo(meta);

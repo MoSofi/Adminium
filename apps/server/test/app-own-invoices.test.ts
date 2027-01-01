@@ -5,9 +5,9 @@
  * can be made, a credit note that takes a part back; and, before anything is
  * saved, what would hold the original of such a row back.
  */
-import { BOOKS_INVOICES_FLOOR } from '@adminium/manifest';
-import { addOnSettingsRepo, documentProfilesRepo, documentsRepo, manifestsRepo, originalDuesRepo, permissionsRepo, rolesRepo, settingsRepo, usersRepo, type DocumentProfile, type EnqueueJobInput } from '@adminium/meta';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SELLER_NUMBERS_FLOOR } from '@adminium/manifest';
+import { addOnSettingsRepo, documentProfilesRepo, documentsRepo, legalTextsRepo, manifestsRepo, originalDuesRepo, permissionsRepo, rolesRepo, settingsRepo, usersRepo, type DocumentProfile, type EnqueueJobInput } from '@adminium/meta';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildServer, type AdminiumServer } from '../src/app.js';
 import type { WriteContext } from '../src/crud/write-context.js';
@@ -17,6 +17,8 @@ import { createDuesWatch, makeDue, type DuesDeps } from '../src/documents/dues.j
 import { issuingTable } from '../src/documents/originals.js';
 import { renderDocument, type RenderDeps } from '../src/documents/render.js';
 import { installsOf } from '../src/installs/resolve.js';
+import { identityOf, sellerNumbersOf } from '../src/legal/identity.js';
+import { legalInstallOf } from '../src/legal/store.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
 import { dataRoutes } from '../src/routes/data/index.js';
 import type { UnsavedRows } from '../src/routes/data/unsaved.js';
@@ -29,7 +31,7 @@ import { makeEnv } from './helpers.js';
 import { LEGS, writerFor } from './invoicing-install.helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
-vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).BOOKS_INVOICES_FLOOR }));
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: (await import('@adminium/manifest')).SELLER_NUMBERS_FLOOR }));
 
 type Values = Record<string, unknown>;
 
@@ -61,10 +63,10 @@ function manifest(says = true): Values {
     invoiceNumber: { via: 'invoice_id', column: 'number' },
   });
   for (const entry of made['publicAccess'] as Values[]) if (entry['table'] === 'payments') delete entry['documents'];
-  made['compatibility'] = { minAdminiumVersion: BOOKS_INVOICES_FLOOR };
+  made['compatibility'] = { minAdminiumVersion: SELLER_NUMBERS_FLOOR };
   Object.assign(made['outbox'] as Values, { classes: { 'invoice-sent': 'service', note: 'service', 'invoice-maybe': 'service' } });
-  tables.find((table) => table.ref === 'settings')!.columns.push({ ref: 'studio_name', type: 'text', maxLength: 80, nullable: true }, { ref: 'studio_address', type: 'text', maxLength: 200, nullable: true });
-  made['legal'] = { kinds: ['legal_notice'], identity: { table: 'settings', name: 'studio_name', address: ['studio_address'] } };
+  tables.find((table) => table.ref === 'settings')!.columns.push({ ref: 'studio_name', type: 'text', maxLength: 80, nullable: true }, { ref: 'studio_address', type: 'text', maxLength: 200, nullable: true }, { ref: 'studio_tax', type: 'text', maxLength: 40, nullable: true }, { ref: 'studio_vat', type: 'text', maxLength: 40, nullable: true });
+  made['legal'] = { kinds: ['legal_notice'], identity: { table: 'settings', name: 'studio_name', address: ['studio_address'], taxNumber: 'studio_tax', vatId: 'studio_vat' } };
   if (says) made['books'] = { invoices: WORDS };
   return made;
 }
@@ -120,7 +122,7 @@ describe.each(LEGS)('an app that keeps its invoices in tables of its own, on %s'
     if (!reachable) return;
     store = await META_ENGINES.find((one) => one.name === dialect)!.make();
     h = await installStudio(dialect, manifest(), async (meta) => {
-      await manifestsRepo(meta, { encrypt: (v) => v, decrypt: (v) => v }).install({ manifestKey: 'invoices', version: '1.0.0', kind: 'add-on', source: 'file', document: addOnManifest('invoices', { compatibility: { minAdminiumVersion: BOOKS_INVOICES_FLOOR, requires: [] }, addOn: { attaches: [{ app: 'studio' }], slots: [], shapes: [creditsShape()] } }) });
+      await manifestsRepo(meta, { encrypt: (v) => v, decrypt: (v) => v }).install({ manifestKey: 'invoices', version: '1.0.0', kind: 'add-on', source: 'file', document: addOnManifest('invoices', { compatibility: { minAdminiumVersion: SELLER_NUMBERS_FLOOR, requires: [] }, settings: [{ key: 'vat_id', type: 'string', label: { key: 'invoices.vat', fallback: 'VAT ID' } }], addOn: { attaches: [{ app: 'studio' }], slots: [], shapes: [creditsShape()] } }) });
     }, undefined, store.meta, { 'seeds/studio.sample.json': JSON.stringify(SAMPLE) });
     pipeline = { ...createDocumentPipeline({ meta: h.meta, manager: h.manager, storage: h.storage, runtime: () => addOn.now }), now: () => (clock += 10) };
     Object.assign(h.pipeline, pipeline);
@@ -250,7 +252,7 @@ describe.each(LEGS)('an app that keeps its invoices in tables of its own, on %s'
     };
     const typed = async (values: Values): Promise<void> => {
       const install = (await installsOf(h.meta).listByKey('invoices'))[0]!;
-      await addOnSettingsRepo(h.meta).patch({ manifestId: install.row.id, addOnKey: 'invoices' }, values, [{ key: 'business_name', type: 'string' }, { key: 'business_lines', type: 'string[]' }] as never);
+      await addOnSettingsRepo(h.meta).patch({ manifestId: install.row.id, addOnKey: 'invoices' }, values, [{ key: 'business_name', type: 'string' }, { key: 'business_lines', type: 'string[]' }, { key: 'tax_number', type: 'string' }, { key: 'vat_id', type: 'string' }] as never);
     };
 
     it.skipIf(!reachable)('the app’s own name and address, as they were when it was issued', async () => {
@@ -283,6 +285,90 @@ describe.each(LEGS)('an app that keeps its invoices in tables of its own, on %s'
       await work();
       expect((await sellerOf(nobody)).business['name']).toBe('');
       expect((await sellerOf(workspace)).business['name']).toBe('Northside');
+    });
+
+    describe('and no tax number or VAT ID', () => {
+      /** What the add-on was handed for the original: the number its letterhead prints, and the VAT ID an e-invoice is made with. */
+      const handed = async (id: number): Promise<{ printed: unknown; data: unknown }> => {
+        const number = (await row(id))['number'];
+        const input = addOn.state.inputs.find((one) => one.original !== undefined && JSON.stringify(one.subject).includes(String(number)))!;
+        return { printed: (input.subject as unknown as { business: Values }).business['taxNumber'], data: input.settings?.['vat_id'] || undefined };
+      };
+      const app = async (tax: string | null, vat: string | null): Promise<void> => {
+        const said = (value: string | null) => (value === null ? 'null' : `'${value}'`);
+        await h.sql(`update ${h.real('settings')} set studio_name = 'North Studio', studio_tax = ${said(tax)}, studio_vat = ${said(vat)}`);
+      };
+      afterEach(async () => {
+        if (!reachable) return;
+        await typed({ business_name: '', tax_number: '', vat_id: '' });
+        await app(null, null);
+      });
+
+      it.skipIf(!reachable)('the app’s own, as they were when it was issued', async () => {
+        await app(' 12/345/67890 ', 'DE123456789');
+        const id = await sent();
+        await app('99/999/99999', 'DE999999999');
+        await work();
+        expect(await handed(id)).toEqual({ printed: '12/345/67890', data: 'DE123456789' });
+      });
+
+      it.skipIf(!reachable)('the app’s own also under a name typed for the add-on', async () => {
+        await app('12/345/67890', null);
+        await typed({ business_name: 'North Studio Ltd' });
+        const id = await sent();
+        await work();
+        expect((await sellerOf(id)).business).toMatchObject({ name: 'North Studio Ltd', taxNumber: '12/345/67890' });
+      });
+
+      it.skipIf(!reachable)('one typed for the add-on comes before it, and stands alone', async () => {
+        await app('12/345/67890', 'DE123456789');
+        await typed({ tax_number: '55/555/55555' });
+        const tax = await sent();
+        await typed({ tax_number: '', vat_id: 'DE555555555' });
+        const vat = await sent();
+        await work();
+        expect(await handed(tax)).toEqual({ printed: '55/555/55555', data: undefined });
+        expect(await handed(vat)).toEqual({ printed: undefined, data: 'DE555555555' });
+      });
+
+      it.skipIf(!reachable)('none where neither says one: no empty line is drawn', async () => {
+        await app('  ', null);
+        const id = await sent();
+        await work();
+        expect(await handed(id)).toEqual({ printed: undefined, data: undefined });
+        expect((await sellerOf(id)).business).not.toHaveProperty('taxNumber');
+      });
+
+      it.skipIf(!reachable)('the VAT ID the owner wrote under Legal texts before the app’s, and the tax number on no page of customers', async () => {
+        await app('12/345/67890', 'DE123456789');
+        const install = (await installsOf(h.meta).listByKey('studio'))[0]!;
+        const deps = { meta: h.meta, dataFor: async () => (await h.manager.data(h.connectionId)).db };
+        expect(await identityOf(deps, legalInstallOf(install))).toEqual({ source: 'app', identity: { name: 'North Studio', vatId: 'DE123456789' } });
+        const texts = legalTextsRepo(h.meta);
+        const { scope } = await texts.ensureInstall({ installId: install.row.id, appKey: 'studio', address: 'studio', connectionId: h.connectionId });
+        await texts.setIdentity(scope, { name: 'North Studio Ltd', vatId: 'DE777777777' }, null);
+        try {
+          expect(await sellerNumbersOf(deps, legalInstallOf(install))).toEqual({ taxNumber: '12/345/67890', vatId: 'DE777777777' });
+        } finally {
+          await texts.setIdentity(scope, null, null);
+        }
+      });
+    });
+
+    it.skipIf(!reachable)('an add-on’s own papers keep the workspace’s name, and no number of the app’s', async () => {
+      await h.sql(`update ${h.real('settings')} set studio_name = 'North Studio', studio_tax = '12/345/67890', studio_vat = 'DE123456789'`);
+      await settingsRepo(h.meta).set('branding.appName', 'Northside');
+      try {
+        for (const ownerApp of ['invoices', null]) {
+          const where = { installId: null, connectionId: h.connectionId, ownerApp };
+          expect(await pipeline.business('invoices', where)).toEqual({ name: 'Northside', lines: [] });
+          expect((await pipeline.settingsFor('invoices', where))['vat_id'] ?? '').toBe('');
+        }
+        expect(await pipeline.business('invoices', { installId: null, connectionId: h.connectionId, ownerApp: 'studio' })).toMatchObject({ name: 'North Studio', taxNumber: '12/345/67890' });
+      } finally {
+        await settingsRepo(h.meta).set('branding.appName', 'Adminium');
+        await h.sql(`update ${h.real('settings')} set studio_tax = null, studio_vat = null`);
+      }
     });
 
     it.skipIf(!reachable)('nobody where the app’s settings cannot be read, and the invoice is issued all the same', async () => {

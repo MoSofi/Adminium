@@ -56,8 +56,8 @@ import { outboundKey } from './outbound-key.js';
 import { documentCurrency, paidCurrency, payablesOf, paymentsInto } from './currency.js';
 import { DocumentReadError, type DocumentInstall, type DocumentWithhold, type ReadFilter, type RenderDeps, type SourceRead } from './render.js';
 import { installOfRecord, installOnConnection, installsOf } from '../installs/resolve.js';
-import { identityOf, named } from '../legal/identity.js';
-import { legalInstallOf } from '../legal/store.js';
+import { identityOf, named, sellerNumbersOf, type IdentityDeps, type SellerNumbers } from '../legal/identity.js';
+import { legalInstallOf, type LegalInstall } from '../legal/store.js';
 import { SOFTWARE_NAME } from '../privacy/business.js';
 import { blankWithheld, holderColumnsOf, linkedRowsOf, withholdRulesOf, type TableWithholds } from '../public-api/withhold.js';
 import { dayOf, dayOn, keptBy, readStatement, scaled, unscaled, type BalanceAfter, type Narrowing, type StatementPeriod, type StatementSources } from './statement.js';
@@ -522,11 +522,17 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
     if (where.connectionId !== null) return (await installOnConnection(installs, addOnKey, where.connectionId))?.row.id ?? null;
     return (await installOfRecord(installs, addOnKey, null))?.row.id ?? null;
   };
+  /** Whether an add-on keeps the seller's VAT ID in a setting of its own (`vat_id`), beside the tax number its letterhead prints. */
+  const keepsVatId = async (install: string | null): Promise<boolean> => {
+    if (install === null) return false;
+    const document = (await installsOf(deps.meta).findById(install))?.document as { settings?: readonly { key: string }[] | undefined } | undefined;
+    return (document?.settings ?? []).some((setting) => setting.key === 'vat_id');
+  };
   /** What an app says of its business. Within a save, settings that cannot be read name nobody and leave the save whole: Postgres ends a transaction at its first failed statement. */
-  const saidOf = async (app: InstalledManifest, connectionId: string, within: DocumentInstall['db']) => {
+  const saidOf = async <T>(app: InstalledManifest, connectionId: string, within: DocumentInstall['db'], ask: (from: IdentityDeps, install: LegalInstall) => Promise<T>): Promise<T | undefined> => {
     const handle = await deps.manager.data(connectionId);
     const db = within ?? handle.db;
-    const read = async () => (await identityOf({ meta: deps.meta, dataFor: async () => db }, legalInstallOf(app)))?.identity;
+    const read = async () => await ask({ meta: deps.meta, dataFor: async () => db }, legalInstallOf(app));
     if (within === undefined || handle.dialect !== 'postgres') return await read();
     await sql`savepoint adm_seller`.execute(db);
     try {
@@ -538,13 +544,27 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
       return undefined;
     }
   };
-  /** Who sells, for an app's document whose add-on was told no name; null for a document that is no app's. Read through the save it is asked within. */
-  const appSeller = async (where: DocumentInstall | undefined): Promise<{ name: string; address: string[] } | null> => {
+  /** The app a document is of, with its database; null for a document that is no app's. */
+  const appOf = async (where: DocumentInstall | undefined): Promise<(InstalledManifest & { connectionId: string }) | null> => {
     if (where?.ownerApp == null || where.connectionId === null) return null;
     const app = await installOnConnection(installsOf(deps.meta), where.ownerApp, where.connectionId);
     // A profile an add-on owns has the add-on here: its papers are no app's.
-    if (app === null || app.row.kind === 'add-on') return null;
-    const said = await saidOf(app, where.connectionId, where.db);
+    return app === null || app.row.kind === 'add-on' ? null : { ...app, connectionId: where.connectionId };
+  };
+  /**
+   * The seller's tax number and VAT ID, for an app's document whose add-on was told neither. One typed for the add-on
+   * stands alone: a number of the app's is never put beside it, which could name two businesses on one invoice.
+   */
+  const appNumbers = async (own: Record<string, unknown>, where: DocumentInstall | undefined): Promise<SellerNumbers> => {
+    if ([own.tax_number, own.vat_id].some((typed) => typeof typed === 'string' && typed.trim() !== '')) return {};
+    const app = await appOf(where);
+    return app === null ? {} : ((await saidOf(app, app.connectionId, where?.db, sellerNumbersOf)) ?? {});
+  };
+  /** Who sells, for an app's document whose add-on was told no name; null for a document that is no app's. Read through the save it is asked within. */
+  const appSeller = async (where: DocumentInstall | undefined): Promise<{ name: string; address: string[] } | null> => {
+    const app = await appOf(where);
+    if (app === null) return null;
+    const said = (await saidOf(app, app.connectionId, where?.db, identityOf))?.identity;
     if (named(said)) return { name: said.name.trim(), address: (said.address ?? '').split('\n').map((line) => line.trim()).filter((line) => line !== '') };
     // The workspace's name is the server's own business: a second shop on it is another one.
     const workspace = app.row.instanceSlug === BARE_SLUG ? await settingsRepo(deps.meta).get('branding.appName').catch(() => null) : null;
@@ -576,7 +596,11 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
 
     settingsFor: async (addOnKey, where) => {
       const install = await documentInstall(addOnKey, where);
-      return install === null ? {} : addOnSettingsRepo(deps.meta).valuesForInstall(install);
+      const own = install === null ? {} : await addOnSettingsRepo(deps.meta).valuesForInstall(install);
+      // The app's VAT ID where the add-on keeps one and was told none: what an e-invoice's data names its seller by.
+      if (where.ownerApp == null || !(await keepsVatId(install))) return own;
+      const { vatId } = await appNumbers(own, where);
+      return vatId === undefined ? own : { ...own, vat_id: vatId };
     },
 
     /**
@@ -593,6 +617,10 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
      *   4. The product name, a placeholder that looks like one. NEVER on an
      *      app's document: an invoice names no seller rather than a wrong
      *      one, and an add-on that needs one holds it back.
+     *
+     * The tax number goes the same way by itself: typed for the add-on, else
+     * the app's own (`legal.identity.taxNumber`), else its VAT ID where the
+     * add-on has no setting of its own for that one.
      *
      * A DOCUMENT'S OWN AUTHORED VALUES BEAT THEM ALL and never reach here:
      * they are in the body, and the renderer prefers them (an invoice made in
@@ -613,8 +641,10 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
        * number:" label with nothing after it.
        */
       const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+      const numbers = await appNumbers(own, where);
+      const taxNumber = text(own.tax_number) || numbers.taxNumber || (numbers.vatId !== undefined && !(await keepsVatId(install)) ? numbers.vatId : '');
       const extras = {
-        ...(text(own.tax_number) === '' ? {} : { taxNumber: text(own.tax_number) }),
+        ...(taxNumber === '' ? {} : { taxNumber }),
         ...(text(own.payment_instructions) === '' ? {} : { paymentInstructions: text(own.payment_instructions) }),
         ...(text(own.footer) === '' ? {} : { footer: text(own.footer) }),
       };

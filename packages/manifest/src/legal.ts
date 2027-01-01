@@ -70,7 +70,7 @@ const columnsByKind = z
  * table, or a table of numbered versions whose numbers, dates and publisher
  * are copied as they are.
  */
-export const legalIdentitySourceSchema = z
+const identityColumnsSchema = z
   .object({
     /** The app's one-row settings table. */
     table: refSchema,
@@ -82,8 +82,22 @@ export const legalIdentitySourceSchema = z
   })
   .strict();
 
+/**
+ * The columns that say who the business is, and the two numbers an invoice
+ * names its seller by. The VAT ID belongs to the business's legal notice too;
+ * the tax number is for its documents alone, and no customer page reads it.
+ */
+export const legalIdentitySourceSchema = identityColumnsSchema
+  .extend({
+    /** The tax number the business prints on its invoices. From Adminium 0.4.34. */
+    taxNumber: refSchema.optional(),
+    /** Its VAT ID. From Adminium 0.4.34. */
+    vatId: refSchema.optional(),
+  })
+  .strict();
+
 /** Where an earlier version's business identity was kept: copied once, while Studio has none. */
-const importIdentitySchema = legalIdentitySourceSchema;
+const importIdentitySchema = identityColumnsSchema;
 
 export const legalImportSchema = z.union([
   z.object({ settings: z.object({ table: refSchema, columns: columnsByKind }).strict(), identity: importIdentitySchema.optional() }).strict(),
@@ -200,7 +214,7 @@ export function legalIssues<C extends ColumnShape & { type: string }>(m: { legal
   };
   if (legal.eu !== undefined) column(legal.eu.table, legal.eu.column, SWITCH_TYPES, at('eu', 'column'));
   const identityIssues = (source: LegalIdentitySource, base: (string | number)[]): void => {
-    const { table, name, address, email, phone } = source;
+    const { table, name, address, email, phone, taxNumber, vatId } = source;
     if (index.table(table) === undefined) out.push({ path: [...base, 'table'], message: `"${table}" is not a table of this app` });
     else {
       column(table, name, TEXT_TYPES, [...base, 'name']);
@@ -210,6 +224,8 @@ export function legalIssues<C extends ColumnShape & { type: string }>(m: { legal
       });
       if (email !== undefined) column(table, email, TEXT_TYPES, [...base, 'email']);
       if (phone !== undefined) column(table, phone, TEXT_TYPES, [...base, 'phone']);
+      if (taxNumber !== undefined) column(table, taxNumber, TEXT_TYPES, [...base, 'taxNumber']);
+      if (vatId !== undefined) column(table, vatId, TEXT_TYPES, [...base, 'vatId']);
     }
   };
   if (legal.identity !== undefined) identityIssues(legal.identity, at('identity'));
