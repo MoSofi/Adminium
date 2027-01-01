@@ -320,6 +320,15 @@ describe.each(LEGS)('an app that keeps its invoices in tables of its own, on %s'
         expect((await sellerOf(id)).business).toMatchObject({ name: 'North Studio Ltd', taxNumber: '12/345/67890' });
       });
 
+      it.skipIf(!reachable)('none of the app’s beside another business typed for the add-on', async () => {
+        await app('12/345/67890', 'DE123456789');
+        await typed({ business_name: 'Harbour Print' });
+        const id = await sent();
+        await work();
+        expect((await sellerOf(id)).business).toMatchObject({ name: 'Harbour Print' });
+        expect(await handed(id)).toEqual({ printed: undefined, data: undefined });
+      });
+
       it.skipIf(!reachable)('one typed for the add-on comes before it, and stands alone', async () => {
         await app('12/345/67890', 'DE123456789');
         await typed({ tax_number: '55/555/55555' });

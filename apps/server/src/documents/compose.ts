@@ -514,6 +514,13 @@ async function connectionFacts(
   return { currency: config?.currency ?? null, timezone: config?.timezone ?? 'UTC' };
 }
 
+/** Whether two names may be one business: the same, or one with more to it ("North Studio", "North Studio Ltd"). */
+function sameBusiness(one: string, other: string): boolean {
+  const words = (name: string) => ` ${name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '').join(' ')} `;
+  const [a, b] = [words(one), words(other)];
+  return a.includes(b) || b.includes(a);
+}
+
 export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
   /** The install whose settings a document reads: its profile's, else the add-on on its database, else a server-wide one. */
   const documentInstall = async (addOnKey: string, where: DocumentInstall): Promise<string | null> => {
@@ -553,12 +560,18 @@ export function createDocumentPipeline(deps: DocumentPipelineDeps): RenderDeps {
   };
   /**
    * The seller's tax number and VAT ID, for an app's document whose add-on was told neither. One typed for the add-on
-   * stands alone: a number of the app's is never put beside it, which could name two businesses on one invoice.
+   * stands alone: a number of the app's is never put beside it, which could name two businesses on one invoice. Nor is
+   * one put beside another business's name typed for the add-on (`sameBusiness`).
    */
   const appNumbers = async (own: Record<string, unknown>, where: DocumentInstall | undefined): Promise<SellerNumbers> => {
     if ([own.tax_number, own.vat_id].some((typed) => typeof typed === 'string' && typed.trim() !== '')) return {};
     const app = await appOf(where);
-    return app === null ? {} : ((await saidOf(app, app.connectionId, where?.db, sellerNumbersOf)) ?? {});
+    if (app === null) return {};
+    if (typeof own.business_name === 'string' && own.business_name.trim() !== '') {
+      const said = (await saidOf(app, app.connectionId, where?.db, identityOf))?.identity;
+      if (named(said) && !sameBusiness(said.name, own.business_name)) return {};
+    }
+    return (await saidOf(app, app.connectionId, where?.db, sellerNumbersOf)) ?? {};
   };
   /** Who sells, for an app's document whose add-on was told no name; null for a document that is no app's. Read through the save it is asked within. */
   const appSeller = async (where: DocumentInstall | undefined): Promise<{ name: string; address: string[] } | null> => {
