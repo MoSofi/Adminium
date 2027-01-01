@@ -33,14 +33,16 @@ refused, nothing is kept. A paid stay whose balance would fall below zero is ref
 A stamp says when something was done, so a follow fires none, with two exceptions. An `addDays`
 stamp that says `"follows"` is worked out again from the followed date. And since Adminium 0.4.11 so
 is a `moment` stamp counted from the row's own columns that fires when a followed one changes
-(`"on": { "columns": ["doors_at"] }`): the evening before a show moves with the show.
+(`"on": { "columns": ["doors_at"] }`): the evening before a show moves with the show. A copy that
+follows a total is different: see [below](https://docs.adminium.dev/reference/manifest/#copies-that-follow-a-total).
 
 The rules that keep a follow sound:
 
 - it always wins (`mode: "always"`), and follows one level: the column it copies does not itself
   follow another row;
-- it never follows a total, a balance or a stamp, nor a formula over one: those change without a
-  change of the row, so the copy would keep an old value;
+- it never follows a balance or a stamp, nor a formula over one: those change without a change of
+  the row, so the copy would keep an old value. A total, and a formula over one, may be followed from
+  Adminium 0.4.34, as [below](https://docs.adminium.dev/reference/manifest/#copies-that-follow-a-total);
 - the row it follows is not worked out from this table's own totals (a loop);
 - a total another table keeps of these rows reads none of what the follow writes, including the
   link it groups by: a follow that moved rows between another table's totals would leave those
@@ -73,34 +75,43 @@ again from the row it copies, as that row is now, with the formulas that read it
 removed and brought back after the deal changed hands names the deal's owner now, not the one it
 was removed under. A copy that only fills a blank comes back as it was. Needs Adminium 0.3.35.
 
+##### Copies that follow a total
+
+From Adminium 0.4.34 a copy may follow a [total](https://docs.adminium.dev/reference/manifest/#totals-and-balances) of the row it points at, or a
+formula over one. A course counts its lessons, and every enrolment in it holds that number:
+
+```json
+{ "ref": "lessons", "type": "int", "default": 0,
+  "rules": { "rollup": { "from": "lessons", "via": "course_id", "count": true } } }
+```
+
+```json
+{ "ref": "lessons_of", "type": "int", "nullable": true,
+  "rules": { "copy": { "via": "course_id", "from": "lessons", "mode": "always", "follow": true } } },
+{ "ref": "complete", "type": "int", "nullable": true,
+  "rules": { "formula": { "if": [{ "gte": ["lessons_done", "lessons_of"] }, 1, 0] }, "announce": true } }
+```
+
+A lesson added, moved to another course or deleted moves the total, and in the same save the copy on
+every enrolment and the formulas over it, through every door: a form, a bulk edit, the public API,
+an import, an undo.
+
+- **What it writes is added up nowhere.** No total may read the copy or a formula over it, and no
+  other copy may follow either one. A file that says so is refused.
+- **The same limits.** Up to 50,000 rows follow one save, or 10,000 when each works out a value of
+  its own from what it takes, all rows of a bulk edit together. More refuse the save that moved the
+  total, `409` `FOLLOW_TOO_MANY`. A total that stays as it was brings nothing along.
+- **A rule hears a formula marked `"announce": true`** over the copy, as it hears one over a total of
+  the row itself: `complete` turning 1 makes the certificate, whether the learner finished a lesson or
+  the school took one out. A copy without such a formula moves unheard.
+- **Stamps fire**, as they do when a total of the row itself moves: a moment stamped when `complete`
+  turns 1 is filled.
+- **No rule is told** of an import, of an undo, or of the rows filled when an app's update brings the
+  copy: somebody who had finished before the update gets the right number and no e-mail.
+
 #### Prices by the night
 
 `perNight` works a price out night by night: for each night from `from` up to the day before `to`,
 the base rate read from the row `rate.via` points at, plus every adjustment row that matches that
 night (a weekend, a season). Each night is rounded to the column's [scale](https://docs.adminium.dev/reference/manifest/#decimal-places), and
 the column holds their sum.
-
-```json
-{ "ref": "room_total", "type": "money", "scale": "currency", "nullable": true,
-  "rules": { "perNight": {
-    "from": "arrive", "to": "depart",
-    "rate": { "via": "room_type_id", "column": "base_rate" },
-    "adjust": { "table": "rate_rules",
-                "match": { "via": "room_type_id", "weekdays": "weekdays", "from": "from_date", "to": "to_date" },
-                "add": "amount", "name": "name", "where": { "column": "active", "eq": true } } } } }
-```
-
-| Field | Rule |
-|---|---|
-| `from`, `to` | Two different `date` columns of the row: the first night, and the day after the last. |
-| `rate` | `{ "via", "column" }`: a foreign key of the row, and the number column of the row it points at that holds the base rate. Never a secret or personal column. |
-| `adjust` | Optional. `table` holds the adjustments; `add` is the number added to a night (negative for a discount) and `name` the `text` a night's line is tagged with. |
-| `of` | Optional. `{ "via", "column" }`: this row's nights are a part of another row's price by the night (a credit for the nights a stay did not use): `via` a foreign key of this row, `column` that row's priced column. While that row's rates are the ones it was priced at, the part is today's price exactly; after they changed, it is scaled to what the row was charged, and never more than it. That column may not itself be a part. |
-| `adjust.match` | Which adjustments apply to a night. `via`: a foreign key to what `rate.via` points at (empty on a row: every type). `weekdays`: a `text` column of at least 27 characters listing nights like `fri,sat` (empty: every night). `from`, `to`: `date` columns, the first and last night it applies on, both included (empty: open). |
-| `adjust.where` | `{ "column", "eq" }`: only adjustments whose column holds the value (`active` is `true`). The column may not be nullable. |
-
-The column is a `decimal`, `money`, `int` or `bigint`, and a table has one such price. A create
-always works it out. A change works it out again only when it writes the dates or the rate's link
-to something new, so rates edited later never re-price a stay already booked, and a form that
-sends the whole row back keeps the booked price. An import keeps a figure it brings and works out
-one it leaves out. Formulas read the price (a subtotal, the tax, the total), so they run after it.

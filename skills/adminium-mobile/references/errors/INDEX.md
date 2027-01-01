@@ -20,8 +20,9 @@
 | `references/errors/public-api-codes--a-typed-code.md` | Public API codes — A typed code | 512 |
 | `references/errors/public-api-codes--out-of-stock-and-a-refused-card.md` | Public API codes — Out of stock, and a refused card | 2584 |
 | `references/errors/how-a-desk-refusal-reaches-a-guest.md` | How a desk refusal reaches a guest | 2508 |
-| `references/errors/staff-and-api-key-write-codes.md` | Staff and API-key write codes | 7761 |
-| `references/errors/staff-and-api-key-write-codes-2.md` | Staff and API-key write codes (part 2) | 1076 |
+| `references/errors/staff-and-api-key-write-codes.md` | Staff and API-key write codes | 302 |
+| `references/errors/staff-and-api-key-write-codes-2.md` | Staff and API-key write codes (part 2) | 7738 |
+| `references/errors/staff-and-api-key-write-codes-3.md` | Staff and API-key write codes (part 3) | 1076 |
 | `references/errors/staff-and-api-key-write-codes--a-refused-price.md` | Staff and API-key write codes — A refused price | 1581 |
 | `references/errors/staff-and-api-key-write-codes--a-refused-design.md` | Staff and API-key write codes — A refused design | 1691 |
 | `references/errors/staff-and-api-key-write-codes--validation-failed.md` | Staff and API-key write codes — VALIDATION_FAILED | 2405 |

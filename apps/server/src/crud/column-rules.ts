@@ -507,6 +507,22 @@ export interface RollupInto {
    * them after this one settles, up to three rows high.
    */
   climbs: RollupInto[];
+  /** The copies that follow a total of the parent, or what is worked out from one; absent when none does (see {@link TotalFollows}). */
+  follows?: TotalFollows;
+}
+
+/**
+ * COPIES THAT FOLLOW A TOTAL (an enrolment's `lessons_of`, its course's count
+ * of lessons): the rows a settle of the parent brings into step, in the same
+ * save. `out` are all of the parent table's that follow one of its totals, so
+ * a settle that moved several brings a child row along once. What they write
+ * feeds no total and no other copy (the manifest refuses it), so nothing is
+ * settled after them.
+ */
+export interface TotalFollows {
+  out: readonly FollowOut[];
+  /** The tables they are in, as the connection's rules were read. */
+  view: () => SnapshotView | undefined;
 }
 
 /** A `column.band` rule, compiled against the model. */
@@ -1108,6 +1124,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   const rollupsInto: RollupInto[] = [];
   // Built once per model, so each total knows the totals above it that climb from it.
   const model = target.view?.model?.tables === undefined ? undefined : modelRollups(target.view.model as { tables: readonly EffectiveTable[] });
+  if (model !== undefined && !VIEWS.has(target.view.model)) VIEWS.set(target.view.model, target.view);
   for (const totals of model?.values() ?? []) {
     rollupsInto.push(...totals.filter((rollup) => rollup.child === target.table.id));
   }
@@ -1410,6 +1427,9 @@ export function derivedFrom(formulas: readonly ColumnFormula[], column: string):
 /** Every table's totals, per model: built once, so a total and the totals that climb from it are the same objects. */
 const ROLLUPS = new WeakMap<object, Map<string, RollupInto[]>>();
 
+/** A view of each model whose totals were compiled: where the copies that follow a total find their tables. */
+const VIEWS = new WeakMap<object, SnapshotView>();
+
 /**
  * The totals of every table of a model, by table id, each knowing the totals
  * one table higher that add up what it moves (`RollupInto.climbs`).
@@ -1450,6 +1470,13 @@ function modelRollups(model: { tables: readonly EffectiveTable[]; relations?: re
         above.child === rollup.parent &&
         [above.sum, above.times, above.percentBy, above.unlessSet, above.where?.column, above.within?.column, above.latest?.of, above.latest?.by].some((column) => column !== undefined && column !== '' && moved.has(column)),
     );
+  }
+  for (const [parent, totals] of out) {
+    const moved = new Set(totals.flatMap((rollup) => [rollup.column, ...(rollup.latest?.row === undefined ? [] : [rollup.latest.row]), ...rollup.derived]));
+    const following = followsInto(model, parent).filter((follow) => moved.has(follow.from));
+    if (following.length === 0) continue;
+    const follows: TotalFollows = { out: following, view: () => VIEWS.get(model) };
+    for (const rollup of totals) rollup.follows = follows;
   }
   ROLLUPS.set(model, out);
   return out;
@@ -2200,7 +2227,11 @@ export function priceIssuesOf(values: Row): FieldIssues | undefined {
 
 /** A one-column foreign key of `tableId` through the model's relations: the table and key it points at. */
 function linkOf(view: SnapshotView | undefined, tableId: string, column: string): { table: string; key: string } | undefined {
-  const relation = view?.model?.relations.find(
+  return linkIn(view?.model, tableId, column);
+}
+
+function linkIn(model: { relations?: readonly Relation[] } | undefined, tableId: string, column: string): { table: string; key: string } | undefined {
+  const relation = model?.relations?.find(
     (r) => r.through === null && r.from.tableId === tableId && r.from.columns.length === 1 && r.from.columns[0] === column,
   );
   return relation === undefined ? undefined : { table: relation.to.tableId, key: relation.to.columns[0] as string };
@@ -2313,13 +2344,17 @@ function clockColumns(target: { view: SnapshotView; table: ResolvedTable }): str
 
 /** The copies in other tables that follow a column of this table's rows. */
 function followsOf(target: { view: SnapshotView; table: ResolvedTable }): FollowOut[] {
+  return followsInto(target.view?.model, target.table.id);
+}
+
+function followsInto(model: { tables?: readonly EffectiveTable[]; relations?: readonly Relation[] } | undefined, parent: string): FollowOut[] {
   const out: FollowOut[] = [];
-  for (const table of target.view?.model?.tables ?? []) {
+  for (const table of model?.tables ?? []) {
     for (const column of table.columns ?? []) {
       const copy = column.copy;
       if (copy?.follow !== true) continue;
-      const link = linkOf(target.view, table.id, copy.via);
-      if (link === undefined || link.table !== target.table.id) continue;
+      const link = linkIn(model, table.id, copy.via);
+      if (link === undefined || link.table !== parent) continue;
       out.push({ child: table.id, childKey: [...(table.primaryKey ?? [])], via: copy.via, key: link.key, column: column.name, from: copy.from });
     }
   }

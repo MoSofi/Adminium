@@ -2,6 +2,21 @@
 
 # Manifest spec: Emails — outbox
 
+```json
+"publicAccess": [{ "table": "comments", "name": "answers", "methods": ["GET"], "level": "verified",
+                   "select": ["id", "body", "author_id", "post_id", "written_at"], "holds": { "…": "…" } }],
+"outbox": { "producers": [
+  { "kind": "answered", "link": "comment_id", "onCreate": { "table": "comments" },
+    "each": { "from": "post_id", "through": [{ "table": "follows", "from": "post_id", "to": "person_id" }] },
+    "readsAs": "answers",
+    "except": [{ "is": "author_id" },
+               { "table": "hidden_people", "person": "person_id", "other": "hidden_id", "is": "author_id" }] },
+  { "kind": "weekly", "link": "person_id",
+    "every": { "table": "people", "day": "monday", "at": "08:00", "where": { "column": "weekly_mail", "eq": 1 } },
+    "onlyWithRows": true }
+] }
+```
+
 | Word | What it does |
 |---|---|
 | `readsAs` | The `name` of a public entry on the customer key. The message goes only if its reader may read the row it is about through that entry, asked **when the message goes**. The template then prints of that row only what the entry's `select` lists, and what the entry withholds from this reader is empty. |

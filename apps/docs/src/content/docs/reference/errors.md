@@ -406,7 +406,7 @@ role-bound key answers with the staff envelope:
 | `EXCHANGE_FORBIDDEN` | 403 | The same move, by somebody who may not change one of its rows. | `column`, `reason`: `no-update`, `not-reached` |
 | `RECORD_LOCKED` | 409 | A column that can no longer change, or a child row whose parent is not in a state that lets it change. | See [below](#states) |
 | `DELETE_REFUSED` | 409 | A row that is numbered, in a state that is never deleted, or locked. Void it instead. | `state`, `numbered` |
-| `FOLLOW_TOO_MANY` | 409 | More than 50,000 rows [follow](/reference/manifest/#copies-that-follow) the changed row, or all rows of a bulk edit together, or more than 10,000 that each take a value of their own. Nothing was changed. Change fewer rows at once. | `table`, `count` or `max` |
+| `FOLLOW_TOO_MANY` | 409 | More than 50,000 rows [follow](/reference/manifest/#copies-that-follow) the changed row, or the row whose [total](/reference/manifest/#copies-that-follow-a-total) the change moved, or all rows of a bulk edit together, or more than 10,000 that each take a value of their own. Nothing was changed. Change fewer rows at once. | `table`, `count` or `max` |
 | `PRICE_CHANGED` | 409 | The save came to another figure than the price the desk showed (`expect`). Nothing was kept. | `column`, `total` |
 | `ROW_CHANGED` | 409 | A column the form loaded (`seen`) holds another value now. Nothing was kept; read the row again. | `column`, `expected`, `retry` |
 | `DOCUMENT_IS_ORIGINAL` | 409 | The document is the one original of an issued record, and can't be voided in the register. Cancel the record in its app. | `documentId` |

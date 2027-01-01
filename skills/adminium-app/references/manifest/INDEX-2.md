@@ -12,8 +12,8 @@
 | `references/manifest/documents--documents-that-print-a-money-code.md` | Documents — Documents that print a money code | 987 |
 | `references/manifest/emails.md` | Emails | 850 |
 | `references/manifest/emails--outbox.md` | Emails — outbox | 6884 |
-| `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7790 |
-| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 6609 |
+| `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7127 |
+| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7420 |
 | `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 7756 |
 | `references/manifest/emails--outbox-5.md` | Emails — outbox (part 5) | 3750 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
@@ -41,7 +41,8 @@
 | `references/manifest/what-an-app-keeps-and-for-how-long--rows-that-belong-to-no-person.md` | What an app keeps, and for how long — Rows that belong to no person | 872 |
 | `references/manifest/health-questions.md` | Health questions | 4247 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
-| `references/manifest/legal-texts.md` | Legal texts | 7712 |
+| `references/manifest/legal-texts.md` | Legal texts | 6283 |
+| `references/manifest/legal-texts--texts-kept-before-0-3-86.md` | Legal texts — Texts kept before 0.3.86 | 2427 |
 | `references/manifest/books.md` | Books | 7393 |
 | `references/manifest/books-2.md` | Books (part 2) | 1128 |
 | `references/manifest/books--gift-cards-an-add-on-sells.md` | Books — Gift cards an add-on sells | 1798 |
@@ -79,6 +80,5 @@
 | `references/manifest/public-access--assets.md` | Public access — Assets | 1606 |
 | `references/manifest/public-access--media.md` | Public access — Media | 4573 |
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
-| `references/manifest/public-access--limits-on-what-one-person-makes.md` | Public access — Limits on what one person makes | 1578 |
 
 More: `references/manifest/INDEX-3.md`

@@ -26,11 +26,11 @@
 | `references/manifest/requiredschema--column-rules-8.md` | requiredSchema — Column rules (part 8) | 7775 |
 | `references/manifest/requiredschema--column-rules-9.md` | requiredSchema — Column rules (part 9) | 7842 |
 | `references/manifest/requiredschema--column-rules-10.md` | requiredSchema — Column rules (part 10) | 7390 |
-| `references/manifest/requiredschema--column-rules-11.md` | requiredSchema — Column rules (part 11) | 7718 |
-| `references/manifest/requiredschema--column-rules-12.md` | requiredSchema — Column rules (part 12) | 7510 |
-| `references/manifest/requiredschema--column-rules-13.md` | requiredSchema — Column rules (part 13) | 6909 |
-| `references/manifest/requiredschema--column-rules-14.md` | requiredSchema — Column rules (part 14) | 7351 |
-| `references/manifest/requiredschema--column-rules-15.md` | requiredSchema — Column rules (part 15) | 4289 |
+| `references/manifest/requiredschema--column-rules-11.md` | requiredSchema — Column rules (part 11) | 7655 |
+| `references/manifest/requiredschema--column-rules-12.md` | requiredSchema — Column rules (part 12) | 7339 |
+| `references/manifest/requiredschema--column-rules-13.md` | requiredSchema — Column rules (part 13) | 7545 |
+| `references/manifest/requiredschema--column-rules-14.md` | requiredSchema — Column rules (part 14) | 6929 |
+| `references/manifest/requiredschema--column-rules-15.md` | requiredSchema — Column rules (part 15) | 6600 |
 | `references/manifest/requiredschema--moments.md` | requiredSchema — Moments | 2748 |
 | `references/manifest/requiredschema--capacity.md` | requiredSchema — Capacity | 7647 |
 | `references/manifest/requiredschema--capacity-2.md` | requiredSchema — Capacity (part 2) | 5558 |

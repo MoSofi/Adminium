@@ -107,8 +107,8 @@ import { isKeptBusyTable } from './booking-busy.js';
 import { ExchangeForbidden, givenChanges, givesFor, handsOver } from './exchange.js';
 import type { MoverMayChange, PersonReads } from './mover.js';
 import { bookingColumn, bookingCounts, isPlain, lockDays, bookingLockName, bookingLocks, bookingNeed, bookingRefusal, checkBooking, sameDays, touchesBooking, withBookingLock } from './booking-guard.js';
-import { mayRaiseRevision, raisedRevision } from './booking-revision.js';
-import { countsFromMoment, decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields, stampsAfterFormulas, stampsAfterSettle, type DecideContext } from './decide.js';
+import { raisedRevision } from './booking-revision.js';
+import { countsFromMoment, decideRow, followedMomentColumns, hasStampsAfterFormulas, needsStored, stampFires, stampYields, stampsAfterFormulas, stampsAfterSettle, type DecideContext } from './decide.js';
 import { judgeChangeGuards } from './change-guards.js';
 import { renewedColumns, withRenewRetry } from './code-renew.js';
 import { isLookupIssue, lookupIssue, reservedIssue, type LookupMiss } from './code-lookup.js';
@@ -198,7 +198,7 @@ import { fetchByPk, pkLabel } from './records.js';
 import { venueLocalValue } from './venue-time.js';
 import { priceValues, repricedBy } from './per-night.js';
 import type { AddressProofs } from './guardian-address.js';
-import { FOLLOW_BATCH_MAX, followChanged, followColumns, followedRollups, followNow, followsFrom, movedFollows, refuseTooManyFollowers, refuseTooManyTogether } from './follow.js';
+import { FOLLOW_BATCH_MAX, followChanged, followColumns, followedRollups, followNow, followsFrom, followTotals, movedFollows, refuseTooManyFollowers, refuseTooManyTogether, totalFollowReads, writeFollowers, type Followed, type TotalFollowers } from './follow.js';
 import { stampNow, writeClock, type WriteClock } from './write-clock.js';
 import type { ClimbStart, HeldBalances, HoldChain, SettleChain, SettleStamps } from './climb.js';
 import { TREE_MAX_ROWS, type CreateTree, type TreeNode, type TreeOutcome, type TreeWritten } from './write-tree.js';
@@ -207,7 +207,7 @@ import { hasLimits, judgeCapacity } from './capacity/judge.js';
 import { LockMoved, beginOn, heldNames, withNamedLocks, type NamedLock } from './capacity/locks.js';
 import { figureFrom, refusedOn } from './refusal-table.js';
 import type { JudgedRow, LockNameRow, MovedAside, PoolState } from './capacity/types.js';
-import { bindWriteValue, booleanOf, dayWriteValue, textWriteValue, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
+import { bindValue, bindWriteValue, booleanOf, dayWriteValue, textWriteValue, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
 import { atTheDesk, type BalancePassed, type WriteAction, type WriteActor, type WriteContext, type WriteOrigin, type WriteTarget } from './write-context.js';
 import { setsListing } from './row-writes.js';
 import { refuseHeldWrite } from '../connections/write-hold.js';
@@ -1537,8 +1537,9 @@ export const holdChain: HoldChain = (db, dialect, start, currency) => holdChainW
 /**
  * {@link holdChain}; `catchUp: false` holds the first height without adding its totals up again (it is read again later).
  * `later`: tables of the first height whose rows are held afterwards, in their own place ({@link RowsBelow}).
+ * `followers`: who hears of the copies that follow a total added up again here.
  */
-async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStart[], currency: CurrencyOf, catchUp: boolean, later?: ReadonlySet<string>): Promise<HeldBalances> {
+async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStart[], currency: CurrencyOf, catchUp: boolean, later?: ReadonlySet<string>, followers?: TotalFollowers): Promise<HeldBalances> {
   const held: HeldBalances = new Map();
   const first = chainLevel(start);
   // Peek up: the heights above the first, and the link each row was found through.
@@ -1600,12 +1601,15 @@ async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStar
       held.set(level.table, known);
     }
   }
+  // Totals that lagged, added up again below: the copies that follow one are brought along once every row above is held.
+  const lagged: { rollup: RollupInto; before: Map<string, Row>; after: Map<string, Row> }[] = [];
   // The first height, as a single-row write always held it.
   for (const level of sorted(first)) {
     if (later?.has(level.table) === true) continue;
     const rollup = level.rollups[0]!;
     const vias = dialect === 'sqlite' ? [] : [...new Set(climbsOf(level).map((climb) => climb.via))];
-    const found = await rowsByKey(db, dialect, level.table, level.keyColumn, level.keys.values(), [...vias, ...rollup.balances.map((b) => b.column)], true);
+    const followed = rollup.follows === undefined ? [] : totalFollowReads(rollup.follows);
+    const found = await rowsByKey(db, dialect, level.table, level.keyColumn, level.keys.values(), [...vias, ...rollup.balances.map((b) => b.column), ...followed], true);
     verify(level.table, found, vias);
     if (rollup.balances.length > 0 && catchUp) {
       const keys = [...level.keys.values()].filter((key) => found.has(String(key)));
@@ -1615,14 +1619,27 @@ async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStar
       };
       if (keys.length > 1 && settlesTogether(rollup.siblings)) await orApart(db, dialect, () => settleParents(db, dialect, { rollups: rollup.siblings, keys, balances: rollup.balances }, currency, 'plain'), apart);
       else await apart();
-      held.set(level.table, await rowsByKey(db, dialect, level.table, level.keyColumn, level.keys.values(), rollup.balances.map((b) => b.column), true));
+      const caught = await rowsByKey(db, dialect, level.table, level.keyColumn, level.keys.values(), [...rollup.balances.map((b) => b.column), ...followed], true);
+      held.set(level.table, caught);
+      if (followed.length > 0) lagged.push({ rollup, before: found, after: caught });
     } else {
       const known = held.get(level.table) ?? new Map<string, Row>();
       for (const [key, row] of found) known.set(key, row);
       held.set(level.table, known);
     }
   }
+  for (const { rollup, before, after } of lagged) await followSettled(db, dialect, rollup, before, after, currency, true, followers);
   return held;
+}
+
+/** The copies that follow a total of these rows of one table, brought into step with it: `before` and `after` a settle, by their key's text. */
+async function followSettled(db: Db, dialect: Dialect, rollup: RollupInto, before: ReadonlyMap<string, Row>, after: ReadonlyMap<string, Row>, currency: CurrencyOf, hold: boolean, followers?: TotalFollowers): Promise<void> {
+  const follows = rollup.follows;
+  if (follows === undefined) return;
+  for (const [text, now] of after) {
+    const was = before.get(text);
+    if (was !== undefined) await followTotals({ db, dialect, follows, parent: rollup.parent, before: was, after: now, currency, hold, followers });
+  }
 }
 
 /**
@@ -1658,9 +1675,17 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
     let run: { rollup: RollupInto; key: unknown }[] = [];
     // Of those, the watched rows not read yet, by their key's text: read as they stand just before the run settles them.
     let unread = new Map<string, unknown>();
+    // The rows of this height other rows follow a total of, by table: each as it was before the height settled it.
+    const followed = new Map<string, { rollup: RollupInto; keys: Map<string, unknown>; before: Map<string, Row> }>();
     const settleRun = async (): Promise<void> => {
       const settling = run;
       run = [];
+      const following = settling.length === 0 ? undefined : followed.get(settling[0]!.rollup.parent);
+      if (following !== undefined) {
+        const { rollup, keys, before } = following;
+        const unseen = [...keys].filter(([text]) => !before.has(text)).map(([, key]) => key);
+        for (const [text, row] of await rowsByKey(db, dialect, rollup.parent, rollup.parentKey, unseen, totalFollowReads(rollup.follows!), read === 'locking')) before.set(text, row);
+      }
       if (unread.size > 0) {
         const { parent, parentKey } = settling[0]!.rollup;
         const rows = await wholeRows(db, dialect, parent, parentKey, unread, read === 'locking');
@@ -1688,6 +1713,11 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
           unread.set(text, key);
         }
         run.push({ rollup, key });
+        if (rollup.follows !== undefined && opts.followers !== false) {
+          const table = followed.get(rollup.parent) ?? { rollup, keys: new Map<string, unknown>(), before: new Map<string, Row>() };
+          table.keys.set(text, key);
+          followed.set(rollup.parent, table);
+        }
         if (opts.cap !== undefined && rollup.capped) {
           const row = capped.get(`${rollup.parent}\u0000${text}`) ?? { rollup, key, text, balances: new Map<string, TableBalance>() };
           for (const balance of guardedBy(rollup)) row.balances.set(balance.column, balance);
@@ -1724,6 +1754,11 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
         const refusal = await capRefusal(db, rollup.parent, rollup.parentKey, key, [...balances.values()], was, opts.passed);
         if (refusal !== null) throw refusal;
       }
+    }
+    // The copies that follow a total of these rows, once every total of this height is in. They feed nothing above.
+    for (const [, { rollup, keys, before }] of [...followed].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+      const after = await rowsByKey(db, dialect, rollup.parent, rollup.parentKey, keys.values(), totalFollowReads(rollup.follows!), read === 'locking');
+      await followSettled(db, dialect, rollup, before, after, currency, read === 'locking', opts.followers === false ? undefined : opts.followers);
     }
     // One height up: each settled row's link to the rows that add it up, read as it is now (held on Postgres and MySQL).
     const next: ClimbStart[] = [];
@@ -1873,6 +1908,23 @@ function chainColumns(rollups: readonly RollupInto[]): Map<string, Set<string>> 
   return out;
 }
 
+/** The columns the copies that follow a total of such a chain are kept in, and what is worked out from them, by table. */
+function chainFollowers(rollups: readonly RollupInto[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const seen = new Set<RollupInto>();
+  let level = [...rollups];
+  for (let hop = 0; hop < CLIMB_HOPS && level.length > 0; hop += 1) {
+    for (const rollup of level) {
+      const view = rollup.follows?.view();
+      if (seen.has(rollup) || view === undefined) continue;
+      for (const [table, columns] of followColumns(view, { follows: [...rollup.follows!.out] })) out.set(table, new Set([...(out.get(table) ?? []), ...columns]));
+    }
+    for (const rollup of level) seen.add(rollup);
+    level = level.flatMap((rollup) => rollup.climbs).filter((rollup) => !seen.has(rollup));
+  }
+  return out;
+}
+
 // --- a create with its child rows -------------------------------------------
 
 /** One row of a tree write: its node, its table with the role's grants, where it hangs. */
@@ -1970,10 +2022,7 @@ async function holdKeys(db: Db, dialect: Dialect, table: string, keyColumn: stri
 
 // --- values after hooks --------------------------------------------------------
 
-/** better-sqlite3 refuses boolean binds; the import has always converted them. */
-export function bindValue(dialect: Dialect, value: unknown): unknown {
-  return dialect === 'sqlite' && typeof value === 'boolean' ? (value ? 1 : 0) : value;
-}
+export { bindValue };
 
 /**
  * The first key in `values` that is not a column of the table, or null. Any
@@ -2509,7 +2558,7 @@ export interface RecordWriteService {
    * ask for it. `judged`: inside the rows' transaction, for rows
    * {@link beforeEach} has judged already: nothing is judged a second time.
    */
-  settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], opts?: { cap?: boolean; judged?: boolean; /** Whose write it is: the figures its rows move are told once it has committed ({@link afterEach}). */ context?: WriteContext; statements?: { made: number }; /** A quote's rows: rolled back, and nobody is told. */ quote?: boolean | undefined }): Promise<void>;
+  settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], opts?: { cap?: boolean; judged?: boolean; /** Whose write it is: the figures its rows move are told once it has committed ({@link afterEach}). */ context?: WriteContext; statements?: FollowSpent; /** A quote's rows: rolled back, and nobody is told. */ quote?: boolean | undefined }): Promise<void>;
   /**
    * A new row prepared before its write began, its copies that follow a
    * parent (`copy.follow`) read again from the parent — held for share on
@@ -2573,6 +2622,12 @@ const PAID_LABEL_ORIGINS: ReadonlySet<WriteOrigin> = new Set<WriteOrigin>(['dash
 
 /** What a create in a table kept to one row is told ({@link WriteServiceOptions.oneRow}); the dashboard says it in the reader's language. */
 export const ONE_ROW_REFUSAL = "This table holds the app's settings: it has one row. Edit that row.";
+
+/** What the rows that follow one save have come to so far: the statements made for rows with a value of their own, and the rows that followed a total. */
+interface FollowSpent {
+  made: number;
+  rows?: number;
+}
 
 /** The figures each write's settles moved, until it commits and they are told (a write that fails tells nothing). */
 const SETTLED = new WeakMap<WriteContext, SettledMove[]>();
@@ -3560,6 +3615,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const rights = table === target.table.id && target.rights !== undefined ? target.rights : await opts.rights(target.connectionId, table);
       refuseUngrantedColumns(rights, { id: table }, 'update', [...columns]);
     }
+    // And the copies that follow one of those totals.
+    for (const [table, columns] of chainFollowers(rollups)) refuseUngrantedColumns(await opts.rights(target.connectionId, table), { id: table }, 'update', [...columns]);
   };
 
   /** The connection's currency, read at most once per write, and only when a `currency` scale asks for it. */
@@ -4425,11 +4482,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     // The totals it climbs into move only when it writes what they read; its own balances when it writes theirs.
     const rolling = prepared.filter((one) => movesTotal(rules, rules?.rollupsInto ?? [], one.checked));
     if (rolling.length > 0) await refuseUngrantedChain(within, rules?.rollupsInto ?? []);
-    const held = rolling.length > 0 ? await holdParents(rules, within, rolling.map((one) => ({ record: merged(one), before: one.before })), currency) : undefined;
+    const held = rolling.length > 0 ? await holdParents(rules, within, rolling.map((one) => ({ record: merged(one), before: one.before })), currency, followersOf(within, context, clock)) : undefined;
     const written: { one: PreparedEffect; ownMoved: ReturnType<typeof movedBalances>; ownBefore: Row | undefined; after: Row | null }[] = [];
     for (const one of prepared) {
       const ownMoved = movedBalances(rules, one.checked, one.before);
-      const ownBefore = ownMoved.some((balance) => balance.cappedBy.length > 0) ? await holdOwn(rules, within, one.pk, ownMoved, currency) : undefined;
+      const ownBefore = ownMoved.some((balance) => balance.cappedBy.length > 0) ? await holdOwn(rules, within, one.pk, ownMoved, currency, followersOf(within, context, clock)) : undefined;
       const count = await updateRows(db, within.dialect, within.table, one.checked, one.pk, one.refine).catch(about(one));
       if (count === 0) {
         if (one.via === undefined) continue;
@@ -4447,7 +4504,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     if (settling.length > 0) await settleRows(rules, within, settling.map((row) => ({ record: row.after, before: row.one.before })), currency, held, { context, clock });
     for (const row of written) {
       if (!settling.includes(row) && row.ownMoved.length === 0) continue;
-      if (row.ownMoved.length > 0) await settleOwn(rules, within, 'update', row.after, row.one.checked, currency, row.ownBefore);
+      if (row.ownMoved.length > 0) await settleOwn(rules, within, 'update', row.after, row.one.checked, currency, row.ownBefore, undefined, followersOf(within, context, clock));
       const sealing = sealsOf(row.one.checked);
       if (sealing !== undefined) await sealRows(db, within.table, row.one.pk, sealing, writeSeals);
       row.after = (await fetchByPk(db, within.table, row.one.pk)) ?? null;
@@ -4776,9 +4833,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     target: WriteTarget,
     rows: readonly { record: Row | null; before: Row | null }[],
     currency: CurrencyOf,
+    followers?: TotalFollowers,
   ): Promise<Held> {
     // Every row the totals climb into, top-down: the grandparents before the parents.
-    return holdChain(target.db, target.dialect, chainStarts(rules, rows), currency);
+    return holdChainWith(target.db, target.dialect, chainStarts(rules, rows), currency, true, undefined, followers);
   }
 
   /**
@@ -4907,13 +4965,18 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     pk: Row,
     balances: TableBalance[],
     currency: CurrencyOf,
+    followers?: TotalFollowers,
   ): Promise<Row | undefined> {
     const own = rules?.ownRollups ?? [];
     const keyColumn = own[0]?.parentKey;
     if (keyColumn === undefined) return undefined;
     const key = pk[keyColumn];
     if ((await holdBalances(target.db, target.dialect, target.table.id, keyColumn, [key], balances)).size === 0) return undefined;
+    const follows = own[0]!.follows;
+    const standing = async (): Promise<Map<string, Row>> => (follows === undefined ? new Map() : rowsByKey(target.db, target.dialect, target.table.id, keyColumn, [key], totalFollowReads(follows), true));
+    const before = await standing();
     await settleParent(target.db, target.dialect, own, key, rules?.balances ?? [], currency);
+    await followSettled(target.db, target.dialect, own[0]!, before, await standing(), currency, true, followers);
     return (await holdBalances(target.db, target.dialect, target.table.id, keyColumn, [key], balances)).get(String(key));
   }
 
@@ -4930,10 +4993,79 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     currency: CurrencyOf,
     cap?: Held | 'strict',
     /** The write's own: a working-day stamp a settled row's totals set off is worked out on its clock (`settleStamps`). */
-    by?: { context: WriteContext; clock: WriteClock; /** Nothing of it is kept, so nobody is told. */ quote?: boolean | undefined },
+    by?: { context: WriteContext; clock: WriteClock; /** Nothing of it is kept, so nobody is told. */ quote?: boolean | undefined; followers?: TotalFollowers | undefined },
   ): Promise<void> {
     // Bottom-up: each parent, then the rows above it that add it up.
-    await settleChain(target.db, target.dialect, chainStarts(rules, rows), currency, { cap, passed: passedBy(by?.context), stamps: by === undefined ? undefined : settleStamps(target, by.context, by.clock, by.quote) });
+    await settleChain(target.db, target.dialect, chainStarts(rules, rows), currency, {
+      cap,
+      passed: passedBy(by?.context),
+      stamps: by === undefined ? undefined : settleStamps(target, by.context, by.clock, by.quote),
+      followers: by === undefined ? undefined : by.quote === true ? false : (by.followers ?? followersOf(target, by.context, by.clock)),
+    });
+  }
+
+  /**
+   * What a save adds to the copies that follow a total it moved
+   * (`follow.ts` `followTotals`): the stamps their rows' new values set off,
+   * worked out as a settled row's are, and the announced figures that moved,
+   * told once it has committed. `spent`: the rows and statements of all its
+   * followers, kept to the limits of one save.
+   */
+  function followersOf(target: WriteTarget, context: WriteContext, clock: WriteClock, spent: { rows: number; made: number } | null = { rows: 0, made: 0 }): TotalFollowers {
+    const tableOf = watchedTables(target);
+    return {
+      zone: (rules) => zoneFor(rules, target),
+      ...(spent === null ? {} : { spent }),
+      wrote: async (table, rows) => {
+        const child = tableOf(table.id);
+        if (child === null) return;
+        const now = await stampFollowed(target, child, rows, context, clock);
+        for (const [i, { before }] of rows.entries()) {
+          const move = moveOf(child, pkOf(table, before), before, now[i]!);
+          if (move !== null) settledBy(context).push(move);
+        }
+      },
+      done: (followed) => void rowsFollowed(context, followed),
+    };
+  }
+
+  /** The rows that followed a save, remembered until it has committed: the dates worked out again in them, and the tables they are in. */
+  function rowsFollowed(context: WriteContext, followed: readonly Followed[]): ReadonlySet<string> {
+    const tables = new Set(followed.filter((moved) => moved.rows.length > 0).map((moved) => moved.table.id));
+    for (const moved of followed) for (const row of moved.times) asideOf(context)({ table: moved.table, ...row });
+    if (tables.size > 0) FOLLOWED.set(context, new Set([...(FOLLOWED.get(context) ?? []), ...tables]));
+    return tables;
+  }
+
+  /**
+   * The stamps the followed rows' new values set off (an enrolment's
+   * `completed_at`, once its course has no lesson left that is not done),
+   * many rows in one statement where they say the same. A stamp the follow
+   * itself works out again is not fired a second time.
+   */
+  async function stampFollowed(target: WriteTarget, child: WatchedTable, rows: readonly { record: Row; before: Row }[], context: WriteContext, clock: WriteClock): Promise<Row[]> {
+    const copied = (child.rules.copies ?? []).filter((copy) => copy.follow === true).map((copy) => copy.column);
+    const again = new Set(followedMomentColumns(child.rules, copied));
+    const stamps = (child.rules.stamps ?? []).filter((stamp) => stamp.follows === undefined && !again.has(stamp.column));
+    if (stamps.length === 0) return rows.map((row) => row.record);
+    const rules = { ...child.rules, stamps };
+    const table = child.target.table;
+    const decide = decideContext(child.target, context, stampNow(clock), await zoneFor(rules, child.target), await peopleDecide(rules, child.target, context));
+    const alike = new Map<string, { set: Row; pks: Row[] }>();
+    const out: Row[] = [];
+    for (const { record, before } of rows) {
+      const set = Object.fromEntries(Object.entries(await stampsAfterSettle(rules, before, record, decide)).filter(([column, value]) => !sameValue(record[column], value)));
+      out.push({ ...record, ...set });
+      if (Object.keys(set).length === 0) continue;
+      const pk = pkOf(table, record);
+      const spelled = JSON.stringify(set, (_name, value: unknown) => (typeof value === 'bigint' ? `${String(value)}n` : value));
+      const group = alike.get(spelled) ?? { set, pks: [] };
+      group.pks.push(pk);
+      alike.set(spelled, group);
+      asideOf(context)({ table, pk, before: Object.fromEntries(Object.keys(set).map((column) => [column, record[column]])) });
+    }
+    for (const { set, pks } of alike.values()) await writeFollowers(target.db, target.dialect)(table, pks, set);
+    return out;
   }
 
   /**
@@ -4952,7 +5084,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const parent = parentOf(table);
         if (parent === null) return;
         const now = await stampSettled(target, parent, { keyColumn, key, before, after }, context, clock);
-        const move = quote ? null : moveOf(parent, keyColumn, key, before, now);
+        const move = quote ? null : moveOf(parent, { [keyColumn]: key }, before, now);
         if (move !== null) settledBy(context).push(move);
       },
     };
@@ -5002,13 +5134,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   }
 
   /** What a settle moved of the figures a row announces; null when none moved. */
-  function moveOf(parent: WatchedTable, keyColumn: string, key: unknown, before: Row, now: Row): SettledMove | null {
+  function moveOf(parent: WatchedTable, pk: Row, before: Row, now: Row): SettledMove | null {
     const changed = parent.announced.filter((column) => !sameValue(before[column], now[column]));
     if (changed.length === 0) return null;
     const unset = parent.announced.filter((column) => before[column] === null || before[column] === undefined);
     return {
       table: parent.target.table,
-      pk: { [keyColumn]: key },
+      pk,
       was: Object.fromEntries(parent.announced.map((column) => [column, before[column]])),
       changed,
       ...(unset.length === 0 ? {} : { unfed: unfedFigures(parent.rules, before, unset) }),
@@ -5060,8 +5192,26 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       stood: (table, keyColumn, key, before) => void stood.set(treeRowId(table, key), { table, keyColumn, key, before, now: before, made: false }),
       stamp: async () => undefined,
     });
+    const following = followersOf(target, context, clock);
     return {
       watch,
+      /** The rows that follow a total the tree moved: looked at with the rest, once every step is done. */
+      followers: {
+        ...following,
+        fresh: (table, key) => made.has(treeRowId(table, key)),
+        wrote: async (table, rows) => {
+          if (parentOf(table.id) === null) return;
+          const keyColumn = table.primaryKey.length === 1 ? table.primaryKey[0]! : null;
+          if (keyColumn === null) return following.wrote(table, rows);
+          for (const { before } of rows) {
+            const key = before[keyColumn];
+            const id = treeRowId(table.id, key);
+            const row = made.get(id);
+            if (!stood.has(id)) stood.set(id, { table: table.id, keyColumn, key, before: row ?? before, now: row ?? before, made: row !== undefined });
+            touched.add(id);
+          }
+        },
+      } satisfies TotalFollowers,
       /** After the last settle: each row as it now stands, its stamps written — and what a stamp moves above it settled too. */
       workOut: async (): Promise<void> => {
         for (let hop = 0; hop < CLIMB_HOPS && touched.size > 0; hop += 1) {
@@ -5093,7 +5243,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       /** The announced figures that moved, for who is told once the tree has committed. */
       moves: (): SettledMove[] =>
         [...stood.values()].flatMap((row) => {
-          const move = moveOf(parentOf(row.table)!, row.keyColumn, row.key, row.before, row.now);
+          const move = moveOf(parentOf(row.table)!, { [row.keyColumn]: row.key }, row.before, row.now);
           return move === null ? [] : [row.made ? { ...move, made: true as const, shown: true as const } : move];
         }),
     };
@@ -5124,12 +5274,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     /** False where the row's price is asked next: its balances are judged once the price is in, not on totals a reduction has yet to follow. */
     judged = true,
     /** What a multi-row write has made for its followers so far (`followChanged`). */
-    statements?: { made: number },
+    statements?: FollowSpent,
     /** Whose write it is: the tables moved are told once it has committed ({@link tellFollowed}). */
     context?: WriteContext,
   ): Promise<ReadonlySet<string>> {
     const written = mode === 'dry-written';
     const dry = mode === 'dry' || written;
+    const watched = watchedTables(target);
     const followed = await followChanged({
       db: target.db,
       dialect: target.dialect,
@@ -5143,20 +5294,21 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       ...(mode === 'judged' ? { max: Number.POSITIVE_INFINITY, statements } : {}),
       // Adminium's own columns (a copy, the formulas over it): written as a settle writes, judged by no state or seal.
       write: async (table, pks, set) => {
-        if (dry && !written) return;
-        const bound = Object.fromEntries(Object.entries(set).map(([column, value]) => [column, bindValue(target.dialect, value)]));
-        const only = table.primaryKey.length === 1 ? table.primaryKey[0]! : null;
-        if (only !== null && !mayRaiseRevision(table, set)) {
-          await target.db.updateTable(table.id).set(bound as never).where((eb) => eb(target.db.dynamic.ref(only), 'in', pks.map((pk) => pk[only]) as never)).execute();
-          return;
-        }
-        for (const pk of pks) {
-          // A booking whose length follows its service: a calendar must hear of that too.
-          let update = target.db.updateTable(table.id).set((await raisedRevision(target.db, table, set, pk, bound)) as never);
-          for (const [column, value] of Object.entries(pk)) update = update.where((eb) => eb(target.db.dynamic.ref(column), '=', value));
-          await update.execute();
-        }
+        if (!dry || written) await writeFollowers(target.db, target.dialect)(table, pks, set);
       },
+      // An announced figure that moved with its copy is told, as one a settle moved is. A stamp is fired by neither: the follow works out again those that say so.
+      ...(dry || context === undefined
+        ? {}
+        : {
+            wrote: async (table, rows) => {
+              const child = watched(table.id);
+              if (child === null) return;
+              for (const { record, before } of rows) {
+                const move = moveOf(child, pkOf(table, before), before, record);
+                if (move !== null) settledBy(context).push(move);
+              }
+            },
+          }),
     });
     const own = target.table.id;
     for (const moved of followed) {
@@ -5165,7 +5317,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const key = after[starts[0]!.rollup.parentKey];
       const cap = mode === 'judged' || !judged ? undefined : new Map([[own, new Map([[String(key), prior]])]]);
       if (!dry) {
-        await settleChain(target.db, target.dialect, starts, currency, cap === undefined ? {} : { cap });
+        await settleChain(target.db, target.dialect, starts, currency, { ...(cap === undefined ? {} : { cap }), followers: context === undefined ? undefined : followersOf(target, context, writeClock(context), limitOf(mode, statements)) });
         continue;
       }
       // A quote: the row's totals from its child rows as the change would leave them, read without a lock.
@@ -5181,11 +5333,14 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
     }
     // The tables whose rows moved with it.
-    const tables = new Set(followed.filter((moved) => moved.rows.length > 0).map((moved) => moved.table.id));
-    if (!dry && context !== undefined) for (const moved of followed) for (const row of moved.times) asideOf(context)({ table: moved.table, ...row });
-    if (!dry && context !== undefined && tables.size > 0) FOLLOWED.set(context, new Set([...(FOLLOWED.get(context) ?? []), ...tables]));
-    return tables;
+    return dry || context === undefined ? new Set(followed.filter((moved) => moved.rows.length > 0).map((moved) => moved.table.id)) : rowsFollowed(context, followed);
   }
+
+  /** What the followers of one save may come to: counted with the rest of a multi-row write; without a limit for rows that are kept already. */
+  const limitOf = (mode: 'save' | 'judged' | 'dry' | 'dry-written', statements: FollowSpent | undefined): { rows: number; made: number } | null => {
+    if (statements !== undefined) return Object.assign(statements, { rows: statements.rows ?? 0 }) as { rows: number; made: number };
+    return mode === 'judged' ? null : { rows: 0, made: 0 };
+  };
 
   /**
    * The columns a follow writes — the child columns, and the totals those
@@ -5239,16 +5394,18 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     currency: CurrencyOf,
     before?: Row,
     context?: WriteContext,
+    /** What the copies that follow one of its totals are told through; false for a quote, which moves none. */
+    followers?: TotalFollowers | false,
   ): Promise<void> {
     const own = rules?.ownRollups ?? [];
     const key = row?.[own[0]?.parentKey ?? ''];
     if (own.length === 0 || key === null || key === undefined) return;
     const moved = action === 'create' ? (rules?.balances ?? []) : movedBalances(rules, values);
     // A new row's totals, and the formulas that read them, and what climbs from them; its balances just below.
-    if (action === 'create') await settleChain(target.db, target.dialect, own.map((rollup) => ({ rollup, keys: [key] })), currency);
+    if (action === 'create') await settleChain(target.db, target.dialect, own.map((rollup) => ({ rollup, keys: [key] })), currency, { followers });
     // A total between two of its own dates (`rollup.within`), settled again when either bound moves: the month moved, its count with it.
     const ranged = action === 'update' ? own.filter((rollup) => rollup.within !== undefined && (Object.prototype.hasOwnProperty.call(values, rollup.within.from) || Object.prototype.hasOwnProperty.call(values, rollup.within.to))) : [];
-    if (ranged.length > 0) await settleChain(target.db, target.dialect, ranged.map((rollup) => ({ rollup, keys: [key] })), currency);
+    if (ranged.length > 0) await settleChain(target.db, target.dialect, ranged.map((rollup) => ({ rollup, keys: [key] })), currency, { followers });
     if (moved.length === 0) return;
     await settleBalances(target.db, target.dialect, target.table.id, own[0]!.parentKey, moved, key, {
       currencyColumn: rules?.currencyColumn,
@@ -5268,7 +5425,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * there. A total that keeps a balance is settled holding its parent row, in
    * a transaction of its own when there is none.
    */
-  async function settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], settleOpts?: { cap?: boolean; judged?: boolean; context?: WriteContext; statements?: { made: number }; quote?: boolean | undefined; /** The caller reads what the write leaves, once, at its own end. */ inside?: true }): Promise<void> {
+  async function settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], settleOpts?: { cap?: boolean; judged?: boolean; context?: WriteContext; statements?: FollowSpent; quote?: boolean | undefined; /** The caller reads what the write leaves, once, at its own end. */ inside?: true }): Promise<void> {
     const rules = rulesOf(target);
     // A change of rows other rows follow (a bulk edit of stays, an import's updates, an undo): the followers are brought into step too.
     const following = action === 'update' && rows.some((row) => row.before !== null && (rules?.follows ?? []).some((follow) => !sameValue(row.before![follow.from], row.record[follow.from])));
@@ -5278,12 +5435,16 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     // Inside the caller's transaction (an undo, a parent form) a follow's refusal takes the whole write back with it.
     // Rows of a bulk edit or an import were counted and judged before they were written (`beforeEach`), and so were rows committed already.
     const followMode = settleOpts?.judged !== true && (settleOpts?.cap === true || inTransaction(target.db)) ? 'save' : 'judged';
-    const by = settleOpts?.context === undefined ? undefined : { context: settleOpts.context, clock: writeClock(settleOpts.context), quote: settleOpts.quote };
     const currency = currencyFor(target);
     const sides = rows.map((row) => (action === 'delete' ? { record: null, before: row.record } : { record: row.record, before: row.before }));
     const settled = async (db: Db): Promise<void> => {
       const within = { ...target, db };
-      if (holdsParent(rules)) await holdParents(rules, within, sides, currency);
+      const clock = settleOpts?.context === undefined ? undefined : writeClock(settleOpts.context);
+      const by =
+        settleOpts?.context === undefined
+          ? undefined
+          : { context: settleOpts.context, clock: clock!, quote: settleOpts.quote, followers: followersOf(within, settleOpts.context, clock!, limitOf(inTransaction(target.db) ? 'save' : 'judged', settleOpts.statements)) };
+      if (holdsParent(rules)) await holdParents(rules, within, sides, currency, by?.followers);
       if (following) {
         for (const row of rows) {
           if (row.before === null) continue;
@@ -5301,7 +5462,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // Added up holding the row, by a statement that begins once it is held: one that waited for another save's hold would
       // add up the rows as they were before that save. A caller's transaction wrote the row, and holds it.
       if (!inTransaction(target.db)) await holdChainWith(db, target.dialect, starts, NO_CURRENCY, false);
-      await settleChain(db, target.dialect, starts, currency);
+      await settleChain(db, target.dialect, starts, currency, { followers: by?.quote === true ? false : by?.followers });
     };
     const run = async (db: Db): Promise<void> => {
       await settled(db);
@@ -5310,14 +5471,14 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     if (inTransaction(target.db)) return run(target.db);
     // The rows are kept already, so a total lost to a race for its row is added up again, never left as it was.
     const told = settleOpts?.context === undefined ? undefined : settledBy(settleOpts.context);
-    const before = { told: told?.length ?? 0, made: settleOpts?.statements?.made ?? 0 };
+    const before = { told: told?.length ?? 0, made: settleOpts?.statements?.made ?? 0, rows: settleOpts?.statements?.rows ?? 0 };
     await retryLockRace(() => atomically(target, run), {
       tries: SETTLE_TRIES,
       waits: 2,
       also: (error) => error instanceof ConflictError && error.code === 'WRITE_CONFLICT',
       onRetry: () => {
         if (told !== undefined) told.length = before.told;
-        if (settleOpts?.statements !== undefined) settleOpts.statements.made = before.made;
+        if (settleOpts?.statements !== undefined) Object.assign(settleOpts.statements, { made: before.made, rows: before.rows });
       },
     });
   }
@@ -5639,7 +5800,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * judge them; then the rows they link to, for share. A row's own parent in
    * the tree is new, and nobody else can hold it.
    */
-  async function holdOutside(db: Db, dialect: Dialect, rows: readonly TreeRow[], peeked: ReadonlyMap<TreeRow, Row>, currency: CurrencyOf): Promise<HeldBalances> {
+  async function holdOutside(db: Db, dialect: Dialect, rows: readonly TreeRow[], peeked: ReadonlyMap<TreeRow, Row>, currency: CurrencyOf, followers: TotalFollowers): Promise<HeldBalances> {
     const starts: ClimbStart[] = [];
     const parents = new Map<string, { table: string; key: string; keys: unknown[] }>();
     const linked = new Map<string, { table: string; key: string; keys: unknown[] }>();
@@ -5669,7 +5830,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         add(linked, link.table, link.key, values[link.via]);
       }
     }
-    const held = await holdChain(db, dialect, starts, currency);
+    const held = await holdChainWith(db, dialect, starts, currency, true, undefined, followers);
     const sorted = (map: typeof parents) => [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, entry]) => entry);
     for (const entry of sorted(parents)) await holdKeys(db, dialect, entry.table, entry.key, entry.keys, false);
     for (const entry of sorted(linked)) await holdKeys(db, dialect, entry.table, entry.key, entry.keys, true);
@@ -5996,7 +6157,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
       // The order's totals over its lines added up again (a line's net moved with its reduction), the formulas and balances beside them, a capped
       // one judged, and the totals above the order that those feed (a customer's spend)…
-      await settleOwn(orderRules, orderTarget, 'create', { ...(one.stood ?? {}), ...at }, {}, currencyFor(orderTarget), one.stood ?? undefined);
+      const followers = followersOf(orderTarget, input.context, input.clock);
+      await settleOwn(orderRules, orderTarget, 'create', { ...(one.stood ?? {}), ...at }, {}, currencyFor(orderTarget), one.stood ?? undefined, undefined, followers);
       // …which an order with no totals of its own feeds from its row as written.
       if (own.length > 0 || (orderRules?.rollupsInto?.length ?? 0) === 0) continue;
       const after = (await fetchByPk(db, orderTarget.table, at)) ?? null;
@@ -6280,7 +6442,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (also.length > 0) await holdChainWith(db, target.dialect, [...chainStarts(rules, [{ record: placed, before: null }]), ...also], NO_CURRENCY, false);
         }
         // The parents whose totals this row moves, held before it is written.
-        const held = await holdParents(rules, within, [{ record: placed, before: null }], currency);
+        const held = await holdParents(rules, within, [{ record: placed, before: null }], currency, followersOf(within, context, clock));
         // And the row a line that posts belongs to.
         if (peeked !== null) await ledgerWriter.holdParents(db, target, rules, [placed]);
         // And the order a line, a typed code or a refund is part of.
@@ -6290,7 +6452,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const counted = brand(afterCounted(rules, 'create', context.origin, followed, await claimSequences(rules, 'create', within, followed, opts.sequences)));
         const out = await insertWithCodes(within, counted, codes, input.mapError);
         // Its days, what they charge and who is told: in this transaction, so a refusal takes the row back too.
-        if (leaveHere !== null) leaveAfter = await guardedValue(() => leave!.write(db, leaveHere, out.row, null, (starts) => settleChain(db, target.dialect, starts, NO_CURRENCY, { cap: 'strict' })), input.mapError);
+        if (leaveHere !== null) leaveAfter = await guardedValue(() => leave!.write(db, leaveHere, out.row, null, (starts) => settleChain(db, target.dialect, starts, NO_CURRENCY, { cap: 'strict', followers: followersOf(within, context, clock) })), input.mapError);
         // The design a line names (or the line a paid feature is of), asked once the row is in: before its price and its totals.
         if (checks.length > 0) {
           const asked = designCheck.linesOf(within, out.row, null, 'all');
@@ -6304,7 +6466,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         }
         await guarded(async () => {
           await settleRows(rules, within, [{ record: out.row, before: null }], currency, held, { context, clock });
-          await settleOwn(rules, within, 'create', out.row, out.values, currency, undefined, context);
+          await settleOwn(rules, within, 'create', out.row, out.values, currency, undefined, context, followersOf(within, context, clock));
         }, input.mapError);
         // What the row hands to a ledger: after its own totals, on the same transaction — a refusal undoes the row too.
         if (peeked !== null) {
@@ -6698,7 +6860,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (also.length > 0) await holdChainWith(trx, rootRow.target.dialect, also, NO_CURRENCY, false);
         }
         // 7. Every row outside the tree it is tied to, held for ALL rows at once in the one order: totals top-down, parents, linked rows for share.
-        const held = dry ? new Map<string, Map<string, Row>>() : await at(rootRow.node, () => holdOutside(trx, rootRow.target.dialect, everyRow, peeked, currency));
+        const held = dry ? new Map<string, Map<string, Row>>() : await at(rootRow.node, () => holdOutside(trx, rootRow.target.dialect, everyRow, peeked, currency, followersOf({ ...rootRow.target, db: trx, timezone: rootRow.target.timezone ?? root.zone }, context, clock)));
         // 7b. The write's own rows it changes besides the tree, held last (the own rows' place in the order); a quote's, only read.
         const ownRows = input.ownRows === undefined ? [] : await at(rootRow.node, () => input.ownRows!(trx, dry ? 'dry' : 'save'));
         const heldKey = new Set<string>();
@@ -6753,7 +6915,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           const key = keyOf(row.target.table, out.row);
           if (key !== null) inTree.set(treeRowId(row.target.table.id, key), out.row);
           // Its days, what they charge and who is told, in this transaction.
-          if (leaveHere !== null) leaveAfter = await leave!.write(trx, leaveHere, out.row, null, (starts) => settleChain(trx, within.dialect, starts, NO_CURRENCY, { cap: 'strict' }));
+          if (leaveHere !== null) leaveAfter = await leave!.write(trx, leaveHere, out.row, null, (starts) => settleChain(trx, within.dialect, starts, NO_CURRENCY, { cap: 'strict', followers: followersOf(within, context, clock) }));
           return out.row;
         };
         await at(rootRow.node, async () => {
@@ -6883,7 +7045,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // 10. The totals, bottom-up, climbing; a quote settles only its own rows.
         const only = dry ? (table: string, key: unknown) => inTree.has(treeRowId(table, key)) : undefined;
         const read = dry ? ('plain' as const) : ('locking' as const);
-        const moves = treeMoves({ ...rootRow.target, db: trx, timezone: rootRow.target.timezone ?? root.zone }, context, clock, inTree, (starts, stamps) => settleChain(trx, rootRow.target.dialect, starts, currency, { only, read, stamps }), !dry);
+        const moves = treeMoves({ ...rootRow.target, db: trx, timezone: rootRow.target.timezone ?? root.zone }, context, clock, inTree, (starts, stamps) => settleChain(trx, rootRow.target.dialect, starts, currency, { only, read, stamps, followers: moves.followers }), !dry);
         const settleRow = (row: TreeRow): Promise<void> => {
           const rules = rulesOf(row.target);
           const record = written.get(row)!;
@@ -6891,7 +7053,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             const own = rules?.ownRollups ?? [];
             const key = own[0] === undefined ? undefined : record[own[0].parentKey];
             if (key !== null && key !== undefined) {
-              await settleChain(trx, row.target.dialect, own.map((rollup) => ({ rollup, keys: [key] })), currency, { only, read, stamps: moves.watch(false) });
+              await settleChain(trx, row.target.dialect, own.map((rollup) => ({ rollup, keys: [key] })), currency, { only, read, stamps: moves.watch(false), followers: moves.followers });
               const balances = rules?.balances ?? [];
               if (balances.length > 0) {
                 await settleBalances(trx, row.target.dialect, row.target.table.id, own[0]!.parentKey, balances, key, { currencyColumn: rules?.currencyColumn, currency, formulas: rules?.formulas });
@@ -6899,7 +7061,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 if (refusal !== null) throw refusal;
               }
             }
-            await settleChain(trx, row.target.dialect, chainStarts(rules, [{ record, before: null }]), currency, { only, read, cap: dry ? undefined : held, stamps: moves.watch(true) });
+            await settleChain(trx, row.target.dialect, chainStarts(rules, [{ record, before: null }]), currency, { only, read, cap: dry ? undefined : held, stamps: moves.watch(true), followers: moves.followers });
           });
         };
         for (const level of [...levels].reverse()) {
@@ -6924,10 +7086,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 const keys = own[0] === undefined ? [] : records.map((record) => record[own[0]!.parentKey]).filter((key) => key !== null && key !== undefined);
                 if (keys.length > 0) {
                   // Their climb is the next step's, which starts from every total the row feeds.
-                  await settleChain(trx, dialect, own.map((rollup) => ({ rollup, keys })), currency, { only, read, climb: false, stamps: moves.watch(false) });
+                  await settleChain(trx, dialect, own.map((rollup) => ({ rollup, keys })), currency, { only, read, climb: false, stamps: moves.watch(false), followers: moves.followers });
                   await settleBalancesOf(trx, dialect, table.id, own[0]!.parentKey, balances, keys, { currencyColumn: rules?.currencyColumn, currency, formulas: rules?.formulas });
                 }
-                await settleChain(trx, dialect, chainStarts(rules, records.map((record) => ({ record, before: null }))), currency, { only, read, stamps: moves.watch(true) });
+                await settleChain(trx, dialect, chainStarts(rules, records.map((record) => ({ record, before: null }))), currency, { only, read, stamps: moves.watch(true), followers: moves.followers });
               }
             },
             apart,
@@ -7256,7 +7418,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         written = await onHeld(rules, within, written, prior, { origin: context.origin, repricing, currency, quote: dry, mapError: input.mapError });
         // The parents whose totals the write moves, and this row's own capped
         // balances, held — and read as they are — before the statement.
-        const held = dry ? new Map<string, Map<string, Row>>() : await holdParents(rules, within, [{ record: { ...(prior ?? {}), ...written }, before: prior }], currency);
+        const held = dry ? new Map<string, Map<string, Row>>() : await holdParents(rules, within, [{ record: { ...(prior ?? {}), ...written }, before: prior }], currency, followersOf(within, context, clock));
         // This row's own balances, when the write really changes what they are worked out from.
         // (The record of money already moved is told of a balance below zero each time it is written, so nothing is missed by a run that stopped.)
         const ownMoved = movedBalances(rules, written, passedBy(context) === undefined ? prior : null);
@@ -7264,7 +7426,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           ? undefined
           : dry
             ? ((await fetchByPk(db, target.table, pk)) ?? undefined)
-            : await holdOwn(rules, within, pk, ownMoved, currency);
+            : await holdOwn(rules, within, pk, ownMoved, currency, followersOf(within, context, clock));
         // The row as it stood, for the line a paid feature leaves when it is moved to another: that line is asked about again too.
         const checkStood = checks.length > 0 && (rules?.checkParents?.length ?? 0) > 0 ? ((await fetchByPk(db, target.table, pk)) ?? null) : null;
         // A renewed code that collides with a stored one is made again (`crud/code-renew.ts`).
@@ -7276,7 +7438,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // The state guard was judged in that statement: what the move does to the days comes after it, and a refusal takes it back.
         if (leaveStep !== null && changed > 0) {
           const movedRow = (await fetchByPk(db, target.table, at)) ?? null;
-          if (movedRow !== null) leaveAfter = await guardedValue(() => leave!.write(db, { ...leaveStep, target: within, values: written }, movedRow, prior, (starts) => settleChain(db, target.dialect, starts, NO_CURRENCY, { cap: 'strict' })), input.mapError);
+          if (movedRow !== null) leaveAfter = await guardedValue(() => leave!.write(db, { ...leaveStep, target: within, values: written }, movedRow, prior, (starts) => settleChain(db, target.dialect, starts, NO_CURRENCY, { cap: 'strict', followers: followersOf(within, context, clock) })), input.mapError);
         }
         // The design a line names, asked again once the change is in: before its price and its totals.
         if (checks.length > 0 && changed > 0) {
@@ -7313,7 +7475,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           }
           adjusted = await ledgerStep(() => adjustHeld(db, priced, { mode: dry ? 'dry' : 'save', context, clock, expects: input.expect !== undefined }), about, input.mapError);
           // Its totals from the rows that followed, and its balances, judged now the price is in — against the row as it was held.
-          if (followedFirst && stood !== null) await guarded(() => settleOwn(rules, within, 'create', { ...stood, ...written }, {}, currency, prior ?? stood), input.mapError);
+          if (followedFirst && stood !== null) await guarded(() => settleOwn(rules, within, 'create', { ...stood, ...written }, {}, currency, prior ?? stood, undefined, dry ? false : followersOf(within, context, clock)), input.mapError);
         }
         if (changed > 0 && rolls) {
           const after = (await fetchByPk(db, target.table, at)) ?? null;
@@ -7322,7 +7484,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             if (following && !followedFirst && prior !== null && after !== null) await followAndSettle(within, rules, prior, after, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', true, undefined, context);
             // A quote shows its own row: the totals it feeds elsewhere are not its to settle.
             if (!dry) await settleRows(rules, within, [{ record: after, before: prior }], currency, held, { context, clock });
-            if (ownMoved.length > 0 || ranged) await settleOwn(rules, within, 'update', after, written, currency, ownBefore, context);
+            if (ownMoved.length > 0 || ranged) await settleOwn(rules, within, 'update', after, written, currency, ownBefore, context, dry ? false : followersOf(within, context, clock));
           }, input.mapError);
           // SEAL again over the totals the settle just wrote beside the row.
           const sealing = sealsOf(written);
@@ -7718,7 +7880,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             const gone = saysWhatWent ? null : ((mayHold ? await fetchHeld(db, target, pk, false) : await fetchByPk(db, target.table, pk)) ?? null);
             heldAs = gone;
             if (posts !== null && gone !== null) await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'delete', stood: gone }), { target, context }, input.mapError);
-            const held = await holdParents(rules, within, [{ record: null, before: gone }], currency);
+            const held = await holdParents(rules, within, [{ record: null, before: gone }], currency, followersOf(within, context, clock));
             const removed = await statement(() => deleteRows(db, target.table, pk, input.refine, judged, released, freed, (row) => void (heldAs = row)), input.mapError);
             // The price, asked once the row is gone and before any total is worked out.
             if (removed > 0 && orders.length > 0) adjusted = await ledgerStep(() => adjustHeld(db, orders, { mode: 'save', context, clock }), { target, context }, input.mapError);
@@ -7935,7 +8097,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     async inBatch(target, { rows, context, below, series, run, written }) {
       const rules = rulesOf(target);
       if (target.view !== undefined) await refuseTooManyTogether(target.db, target.view, rules, target.table, rows, FOLLOW_BATCH_MAX);
-      const statements = { made: 0 };
+      const statements: FollowSpent = { made: 0, rows: 0 };
       const names = series === true && target.dialect === 'mysql' ? rows.flatMap((row) => (row.pk === undefined && row.values !== undefined ? (numberLockName(target.table, row.values) ?? []) : [])) : [];
       // MySQL: a total is added up from the rows as they are once their parent is held, and a row is told as it stands once it is held, not as either was when the batch began.
       const own = target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target;

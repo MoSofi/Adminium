@@ -21,7 +21,7 @@ approval (`hold: true`) cannot be sent from a link at all. Then exactly one of:
 | Producer | Shape | Queues a row |
 |---|---|---|
 | `onCreate` | `{ "table", "via"?, "where"? }` | When a row of the table is created. |
-| `onChange` | `{ "table", "via"?, "column", "to", "where"? }` | When the column changes to `to`, a value or a list of 1–16 values. A column a total moves after the save is heard only as a formula over it marked `"announce": true` (any other is refused, for both forms): a learner's progress moves the enrolment's count, and nobody saves the enrolment. |
+| `onChange` | `{ "table", "via"?, "column", "to", "where"? }` | When the column changes to `to`, a value or a list of 1–16 values. A column a total moves after the save is heard only as a formula over it marked `"announce": true` (any other is refused, for both forms): a learner's progress moves the enrolment's count, and nobody saves the enrolment. Such a formula may read a copy that [follows a total](https://docs.adminium.dev/reference/manifest/#copies-that-follow-a-total) of another row too. |
 | `onChange` | `{ "table", "via"?, "columns", "changed": true, "where"? }` | When any of 1–8 columns changes, compared with the row as it was stored (a stay's dates, whatever they became). Numbers compare as numbers and dates by day. |
 | `onDelete` | `{ "table", "where"? }` | When a row of the table is removed, by anyone: one message for each removal, written once the row is gone. See [A row that is removed](https://docs.adminium.dev/reference/manifest/#a-row-that-is-removed). Needs Adminium 0.3.28. |
 | `before` | `{ "table", "at", "lead", "where"?, "madeAt"? }` | A lead time before `at`, a `timestamptz` of the row: a reminder. `lead.at` (`"HH:MM"`) sends it at that wall time on the venue's day the lead reaches: 24 hours before a 20:00 show, at 09:00, is 09:00 the day before. |
@@ -90,18 +90,3 @@ none. A day or a time changed after this week's message went does not send that 
 
 A mail reads the database itself, so it can print what a page would refuse: a post of a group the reader has left, a
 draft hidden a minute ago. From Adminium 0.4.14 a producer and a list are judged by a public entry, as the page is.
-
-```json
-"publicAccess": [{ "table": "comments", "name": "answers", "methods": ["GET"], "level": "verified",
-                   "select": ["id", "body", "author_id", "post_id", "written_at"], "holds": { "…": "…" } }],
-"outbox": { "producers": [
-  { "kind": "answered", "link": "comment_id", "onCreate": { "table": "comments" },
-    "each": { "from": "post_id", "through": [{ "table": "follows", "from": "post_id", "to": "person_id" }] },
-    "readsAs": "answers",
-    "except": [{ "is": "author_id" },
-               { "table": "hidden_people", "person": "person_id", "other": "hidden_id", "is": "author_id" }] },
-  { "kind": "weekly", "link": "person_id",
-    "every": { "table": "people", "day": "monday", "at": "08:00", "where": { "column": "weekly_mail", "eq": 1 } },
-    "onlyWithRows": true }
-] }
-```

@@ -42,6 +42,7 @@ import { rowHistoryIssues } from './row-history.js';
 import { capacityIssues, capacitySchema, isLegacyCapacity, kindOf, rulesOf, viaIndexIssues, type Capacity } from './capacity.js';
 import { appDocumentIssues, appDocumentSchema, mappingIssues, type AppDocument } from './documents.js';
 import { issuedToIssues } from './issued-to.js';
+import { followedTotalIssue, followedTotals, totalUnder } from './followed-totals.js';
 import { formulaColumns, formulaExprSchema, tableFormulaIssues } from './formula.js';
 import { lookUpIssues, lookUpSchema, type LookUp, type LookUpTable } from './look-up.js';
 import { pageBoardIssues } from './page-board.js';
@@ -2481,6 +2482,8 @@ function followIssues(
       const more = [
         ...(rules?.formula === undefined ? [] : formulaColumns(rules.formula)),
         ...(rules?.perNight === undefined ? [] : [rules.perNight.from, rules.perNight.to, rules.perNight.rate.via]),
+        ...(rules?.band === undefined ? [] : [rules.band.value]),
+        ...(rules?.copy !== undefined && parent.columns.find((c) => c.ref === rules.copy!.via)?.rules?.band !== undefined ? [rules.copy.via] : []),
       ];
       for (const next of more) if (!inputs.has(next)) {
         inputs.add(next);
@@ -2499,20 +2502,28 @@ function followIssues(
   if (loop !== undefined) {
     out.push({ path: here('copy', 'follow'), message: `"${parent.ref}.${copy.from}" is worked out from "${table.ref}", so "${table.ref}.${own}" cannot follow it` });
   } else {
-    // A total, a balance or a stamp changes by a settle or a move, never by a change of the row the copies follow:
-    // a copy of one — or of a formula over one — would keep the value it had.
+    // A balance or a stamp changes by a settle or a move, never by a change of the row the copies follow: a copy of
+    // one — or of a formula over one — would keep the value it had. A total's followers are brought along where it is
+    // added up (`followed-totals.ts`).
     const balances = new Set(parent.columns.flatMap((c) => (c.rules?.rollup?.balance === undefined ? [] : [c.rules.rollup.balance.column])));
     const settled = [...inputs].find((ref) => {
       const rules = parent.columns.find((c) => c.ref === ref)?.rules;
-      return rules?.rollup !== undefined || rules?.stamp !== undefined || balances.has(ref);
+      return rules?.stamp !== undefined || balances.has(ref);
     });
     if (settled !== undefined) {
-      const kind = balances.has(settled) ? 'a balance' : parent.columns.find((c) => c.ref === settled)?.rules?.rollup !== undefined ? 'a total' : 'a stamp';
+      const kind = balances.has(settled) ? 'a balance' : 'a stamp';
       const over = settled === copy.from ? '' : ` (it is worked out from "${settled}", ${kind})`;
       out.push({
         path: here('copy', 'follow'),
         message: `"${parent.ref}.${copy.from}"${over === '' ? ` is ${kind}` : over}, which changes without a change of the row, so "${table.ref}.${own}" cannot follow it`,
       });
+    }
+    const total = settled === undefined ? totalUnder(parent, copy.from) : null;
+    if (total !== null) {
+      const unsound = [...inputs].some((ref) => parent.columns.find((c) => c.ref === ref)?.rules?.copy?.follow === true)
+        ? `"${parent.ref}.${copy.from}" is worked out from a copy that follows a row of its own: a copy follows one level`
+        : followedTotalIssue(tables, table, own, `"${parent.ref}.${total}"`);
+      if (unsound !== null) out.push({ path: here('copy', 'follow'), message: unsound });
     }
   }
   // A follow writes the copy and the formulas over it, and settles the totals into the row it follows only:
@@ -3449,8 +3460,9 @@ export function appReferenceIssues(
           const read = index.column(table.ref, ref) as { rules?: ColumnRules } | undefined;
           return read?.rules?.rollup !== undefined || table.columns.some((x) => x.rules?.rollup?.balance?.column === ref);
         });
-        if (rules.formula === undefined || !total) {
-          out.push({ path: here('announce'), message: 'a change is announced of a formula column that reads a total of its own row (a rollup, or its balance)' });
+        // Or over a copy that follows a total: told where the copy is brought along.
+        if (rules.formula === undefined || !(total || followedTotals([...tables.values()], table).some((one) => reads.includes(one.column)))) {
+          out.push({ path: here('announce'), message: 'a change is announced of a formula column that reads a total of its own row (a rollup, or its balance), or a copy that follows one of another row' });
         }
         if (column.type === 'money') out.push({ path: here('announce'), message: 'a money total is not announced: announce a flag or a state worked out from it (an int)' });
       }

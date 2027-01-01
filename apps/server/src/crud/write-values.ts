@@ -322,3 +322,8 @@ function momentMs(text: string): number | null {
   const at = new Date(/^\d{4}-\d{2}-\d{2} \d/.test(text) ? text.replace(' ', 'T') : text).getTime();
   return Number.isNaN(at) ? null : at;
 }
+
+/** better-sqlite3 refuses boolean binds; the import has always converted them. */
+export function bindValue(dialect: Dialect, value: unknown): unknown {
+  return dialect === 'sqlite' && typeof value === 'boolean' ? (value ? 1 : 0) : value;
+}

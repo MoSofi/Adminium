@@ -26,6 +26,7 @@ import type { Dialect } from '@adminium/engine';
 
 import type { SourceDatabase } from '../connections/manager.js';
 import type { RollupInto } from './column-rules.js';
+import type { TotalFollowers } from './follow.js';
 import type { Row } from './mask.js';
 import type { BalancePassed } from './write-context.js';
 
@@ -73,6 +74,8 @@ export type SettleChain = (
     climb?: false | undefined;
     /** The working-day stamps a settled row's moved totals and formulas set off (see {@link SettleStamps}). */
     stamps?: SettleStamps | undefined;
+    /** Who is told of the rows that follow a total it moved (`follow.ts` `followTotals`); false leaves them as they are, for a quote that keeps nothing. */
+    followers?: TotalFollowers | false | undefined;
   },
 ) => Promise<void>;
 

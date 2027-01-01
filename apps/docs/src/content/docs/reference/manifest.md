@@ -1196,14 +1196,16 @@ refused, nothing is kept. A paid stay whose balance would fall below zero is ref
 A stamp says when something was done, so a follow fires none, with two exceptions. An `addDays`
 stamp that says `"follows"` is worked out again from the followed date. And since Adminium 0.4.11 so
 is a `moment` stamp counted from the row's own columns that fires when a followed one changes
-(`"on": { "columns": ["doors_at"] }`): the evening before a show moves with the show.
+(`"on": { "columns": ["doors_at"] }`): the evening before a show moves with the show. A copy that
+follows a total is different: see [below](#copies-that-follow-a-total).
 
 The rules that keep a follow sound:
 
 - it always wins (`mode: "always"`), and follows one level: the column it copies does not itself
   follow another row;
-- it never follows a total, a balance or a stamp, nor a formula over one: those change without a
-  change of the row, so the copy would keep an old value;
+- it never follows a balance or a stamp, nor a formula over one: those change without a change of
+  the row, so the copy would keep an old value. A total, and a formula over one, may be followed from
+  Adminium 0.4.34, as [below](#copies-that-follow-a-total);
 - the row it follows is not worked out from this table's own totals (a loop);
 - a total another table keeps of these rows reads none of what the follow writes, including the
   link it groups by: a follow that moved rows between another table's totals would leave those
@@ -1235,6 +1237,40 @@ A row put back by an undo of its removal takes each copy that always wins (`"mod
 again from the row it copies, as that row is now, with the formulas that read it: a deal's member
 removed and brought back after the deal changed hands names the deal's owner now, not the one it
 was removed under. A copy that only fills a blank comes back as it was. Needs Adminium 0.3.35.
+
+##### Copies that follow a total
+
+From Adminium 0.4.34 a copy may follow a [total](#totals-and-balances) of the row it points at, or a
+formula over one. A course counts its lessons, and every enrolment in it holds that number:
+
+```json
+{ "ref": "lessons", "type": "int", "default": 0,
+  "rules": { "rollup": { "from": "lessons", "via": "course_id", "count": true } } }
+```
+
+```json
+{ "ref": "lessons_of", "type": "int", "nullable": true,
+  "rules": { "copy": { "via": "course_id", "from": "lessons", "mode": "always", "follow": true } } },
+{ "ref": "complete", "type": "int", "nullable": true,
+  "rules": { "formula": { "if": [{ "gte": ["lessons_done", "lessons_of"] }, 1, 0] }, "announce": true } }
+```
+
+A lesson added, moved to another course or deleted moves the total, and in the same save the copy on
+every enrolment and the formulas over it, through every door: a form, a bulk edit, the public API,
+an import, an undo.
+
+- **What it writes is added up nowhere.** No total may read the copy or a formula over it, and no
+  other copy may follow either one. A file that says so is refused.
+- **The same limits.** Up to 50,000 rows follow one save, or 10,000 when each works out a value of
+  its own from what it takes, all rows of a bulk edit together. More refuse the save that moved the
+  total, `409` `FOLLOW_TOO_MANY`. A total that stays as it was brings nothing along.
+- **A rule hears a formula marked `"announce": true`** over the copy, as it hears one over a total of
+  the row itself: `complete` turning 1 makes the certificate, whether the learner finished a lesson or
+  the school took one out. A copy without such a formula moves unheard.
+- **Stamps fire**, as they do when a total of the row itself moves: a moment stamped when `complete`
+  turns 1 is filled.
+- **No rule is told** of an import, of an undo, or of the rows filled when an app's update brings the
+  copy: somebody who had finished before the update gets the right number and no e-mail.
 
 #### Prices by the night
 
@@ -5134,7 +5170,7 @@ approval (`hold: true`) cannot be sent from a link at all. Then exactly one of:
 | Producer | Shape | Queues a row |
 |---|---|---|
 | `onCreate` | `{ "table", "via"?, "where"? }` | When a row of the table is created. |
-| `onChange` | `{ "table", "via"?, "column", "to", "where"? }` | When the column changes to `to`, a value or a list of 1–16 values. A column a total moves after the save is heard only as a formula over it marked `"announce": true` (any other is refused, for both forms): a learner's progress moves the enrolment's count, and nobody saves the enrolment. |
+| `onChange` | `{ "table", "via"?, "column", "to", "where"? }` | When the column changes to `to`, a value or a list of 1–16 values. A column a total moves after the save is heard only as a formula over it marked `"announce": true` (any other is refused, for both forms): a learner's progress moves the enrolment's count, and nobody saves the enrolment. Such a formula may read a copy that [follows a total](#copies-that-follow-a-total) of another row too. |
 | `onChange` | `{ "table", "via"?, "columns", "changed": true, "where"? }` | When any of 1–8 columns changes, compared with the row as it was stored (a stay's dates, whatever they became). Numbers compare as numbers and dates by day. |
 | `onDelete` | `{ "table", "where"? }` | When a row of the table is removed, by anyone: one message for each removal, written once the row is gone. See [A row that is removed](#a-row-that-is-removed). Needs Adminium 0.3.28. |
 | `before` | `{ "table", "at", "lead", "where"?, "madeAt"? }` | A lead time before `at`, a `timestamptz` of the row: a reminder. `lead.at` (`"HH:MM"`) sends it at that wall time on the venue's day the lead reaches: 24 hours before a 20:00 show, at 09:00, is 09:00 the day before. |

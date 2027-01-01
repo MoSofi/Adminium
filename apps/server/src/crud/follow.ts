@@ -15,9 +15,10 @@
  * the states guard and the seals do not judge them.
  *
  * One level only, and never a loop: the manifest refuses a copy that follows
- * a copy, and a parent column worked out from the child's own totals; the
- * settle after it writes totals, formulas and balances, which are never a
- * followed column. More than {@link FOLLOW_MAX} child rows refuse the whole
+ * a copy, and a parent column worked out from the child's own totals. A copy
+ * of one of the row's OTHER totals (an enrolment's count of its course's
+ * lessons) is brought along where that total is added up
+ * ({@link followTotals}), and what it writes is added up nowhere. More than {@link FOLLOW_MAX} child rows refuse the whole
  * write (409 `FOLLOW_TOO_MANY`) rather than leave some behind.
  */
 import type { Kysely } from 'kysely';
@@ -25,13 +26,14 @@ import type { Dialect } from '@adminium/engine';
 
 import { ConflictError } from '../errors.js';
 import type { SourceDatabase } from '../connections/manager.js';
-import { tableRulesFor, type FollowOut, type RollupInto, type TableRules } from './column-rules.js';
+import { mayRaiseRevision, raisedRevision } from './booking-revision.js';
+import { tableRulesFor, type FollowOut, type RollupInto, type TableRules, type TotalFollows } from './column-rules.js';
 import { followedMomentColumns, followedMoments, followedStamps } from './decide.js';
 import { evaluateAll, touchedFormulas } from './formulas.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
 import type { Row } from './mask.js';
 import { momentSettings } from './moments.js';
-import { sameValue } from './write-values.js';
+import { bindValue, sameValue } from './write-values.js';
 import { refusedOn } from './refusal-table.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -71,7 +73,7 @@ export interface Followed {
 }
 
 /** The follows of `rules`, by child table. */
-function byChild(rules: TableRules): Map<string, FollowOut[]> {
+function byChild(rules: Pick<TableRules, 'follows'>): Map<string, FollowOut[]> {
   const out = new Map<string, FollowOut[]>();
   for (const follow of rules.follows ?? []) out.set(follow.child, [...(out.get(follow.child) ?? []), follow]);
   return out;
@@ -83,7 +85,7 @@ function byChild(rules: TableRules): Map<string, FollowOut[]> {
  * that read one. What the connection's role must be granted before the
  * write's first statement.
  */
-export function followColumns(view: SnapshotView, rules: TableRules | null): Map<string, string[]> {
+export function followColumns(view: SnapshotView, rules: Pick<TableRules, 'follows'> | null): Map<string, string[]> {
   const out = new Map<string, string[]>();
   if (rules === null) return out;
   for (const [child, follows] of byChild(rules)) {
@@ -251,7 +253,7 @@ export async function followChanged(input: {
   db: Db;
   dialect: Dialect;
   view: SnapshotView;
-  rules: TableRules | null;
+  rules: Pick<TableRules, 'follows'> | null;
   before: Row;
   after: Row;
   /** The connection's currency, for a formula at a currency's places. */
@@ -266,6 +268,8 @@ export async function followChanged(input: {
   statements?: { made: number } | undefined;
   /** Writes the same changed columns to child rows by their keys (the write service's own statement): at most {@link FOLLOW_CHUNK} of them. */
   write: (table: ResolvedTable, pks: Row[], set: Row) => Promise<void>;
+  /** Told of the rows just written, whole, as they were and as they are: at most {@link FOLLOW_CHUNK} at a time. */
+  wrote?: ((table: ResolvedTable, rows: readonly { record: Row; before: Row }[]) => Promise<void>) | undefined;
 }): Promise<Followed[]> {
   const { db, dialect, view, rules, before, after } = input;
   if (rules?.follows === undefined) return [];
@@ -315,6 +319,7 @@ export async function followChanged(input: {
       const rows = await rowsOf(db, table, keys.slice(at, at + FOLLOW_CHUNK), { column: via, key }, hold && dialect === 'mysql');
       // Rows that take the same values take them in one statement: one show's door time is the same on each of its tickets.
       const alike = new Map<string, { set: Row; pks: Row[] }>();
+      const whole: { record: Row; before: Row }[] = [];
       for (const row of rows) {
         const next: Row = {};
         for (const follow of follows) {
@@ -335,15 +340,106 @@ export async function followChanged(input: {
         const group = alike.get(spelled) ?? { set: next, pks: [] };
         group.pks.push(Object.fromEntries(table.primaryKey.map((column) => [column, row[column]])));
         alike.set(spelled, group);
-        written.push({ record: kept({ ...row, ...next }), before: kept(row) });
+        const record = { ...row, ...next };
+        written.push({ record: kept(record), before: kept(row) });
+        if (input.wrote !== undefined) whole.push({ record, before: row });
       }
       statements.made += alike.size;
       if (counted && statements.made > FOLLOW_EACH_MAX) throw tooManyOwn(table, input.statements !== undefined);
       for (const { set, pks } of alike.values()) await input.write(table, pks, set);
+      if (whole.length > 0) await input.wrote!(table, whole);
     }
     if (written.length > 0) out.push({ table, rules: childRules, rows: written, times });
   }
   return out;
+}
+
+/** Writes the same changed columns to child rows by their keys, as a settle writes: Adminium's own columns, judged by no state or seal. */
+export function writeFollowers(db: Db, dialect: Dialect): (table: ResolvedTable, pks: Row[], set: Row) => Promise<void> {
+  return async (table, pks, set) => {
+    const bound = Object.fromEntries(Object.entries(set).map(([column, value]) => [column, bindValue(dialect, value)]));
+    const only = table.primaryKey.length === 1 ? table.primaryKey[0]! : null;
+    if (only !== null && !mayRaiseRevision(table, set)) {
+      await db.updateTable(table.id).set(bound as never).where((eb) => eb(db.dynamic.ref(only), 'in', pks.map((pk) => pk[only]) as never)).execute();
+      return;
+    }
+    for (const pk of pks) {
+      // A booking whose length follows its service: a calendar must hear of that too.
+      let update = db.updateTable(table.id).set((await raisedRevision(db, table, set, pk, bound)) as never);
+      for (const [column, value] of Object.entries(pk)) update = update.where((eb) => eb(db.dynamic.ref(column), '=', value));
+      await update.execute();
+    }
+  };
+}
+
+/** What a save adds to the follow of a total: who is told, in which time zone, and how many rows it may move. */
+export interface TotalFollowers {
+  /** The venue's time zone, for a child table's moments counted from a copied column. */
+  zone: (rules: TableRules | null) => Promise<string | undefined>;
+  /** The rows just brought along, whole: what their new values set off is worked out here. */
+  wrote: (table: ResolvedTable, rows: readonly { record: Row; before: Row }[]) => Promise<void>;
+  /** What was worked out again from a copy, and the tables whose rows moved, once per parent row. */
+  done: (followed: readonly Followed[]) => void;
+  /** Counted over all of the save: the rows moved, and the statements made for rows with a value of their own. Absent, no limit holds. */
+  spent?: { rows: number; made: number } | undefined;
+  /** Whether the parent was made in this same save, after the rows under it took their copies. */
+  fresh?: ((table: string, key: unknown) => boolean) | undefined;
+}
+
+/** The parent's columns a follow of its totals reads. */
+export function totalFollowReads(follows: TotalFollows): string[] {
+  return [...new Set(follows.out.flatMap((follow) => [follow.key, follow.from]))];
+}
+
+/**
+ * The copies that follow a total of one row, brought into step once the total
+ * has been added up again (`before` and `after`: the row as the settle found
+ * it and as it left it, held). Nothing above is settled after it: what it
+ * writes is added up nowhere.
+ */
+export async function followTotals(input: {
+  db: Db;
+  dialect: Dialect;
+  follows: TotalFollows;
+  parent: string;
+  before: Row;
+  after: Row;
+  currency: () => Promise<string | null>;
+  hold: boolean;
+  followers?: TotalFollowers | undefined;
+}): Promise<void> {
+  const { follows, after, followers } = input;
+  const view = follows.view();
+  if (view === undefined) return;
+  const fresh = followers?.fresh?.(input.parent, after[follows.out[0]!.key]) === true;
+  const before = fresh ? {} : input.before;
+  const moved = follows.out.filter((follow) => !sameValue(before[follow.from], after[follow.from]));
+  if (moved.length === 0) return;
+  // One link of a child table at a time: two links to the same table each have rows of their own.
+  const byLink = new Map<string, FollowOut[]>();
+  for (const follow of moved) {
+    const link = `${follow.child}\u0000${follow.via}`;
+    byLink.set(link, [...(byLink.get(link) ?? []), follow]);
+  }
+  for (const link of [...byLink.keys()].sort()) {
+    const spent = followers?.spent;
+    const followed = await followChanged({
+      db: input.db,
+      dialect: input.dialect,
+      view,
+      rules: { follows: byLink.get(link)! },
+      before,
+      after,
+      currency: input.currency,
+      hold: input.hold,
+      max: spent === undefined ? Number.POSITIVE_INFINITY : Math.max(0, FOLLOW_MAX - spent.rows),
+      statements: spent,
+      write: writeFollowers(input.db, input.dialect),
+      ...(followers === undefined ? {} : { zone: followers.zone, wrote: followers.wrote }),
+    });
+    if (spent !== undefined) for (const one of followed) spent.rows += one.rows.length;
+    followers?.done(followed);
+  }
 }
 
 /**

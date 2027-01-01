@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { dayNumberOf, evaluateFormula, formulaColumns, sampleBundleIssues, type Manifest } from '../src/index.js';
+import { dayNumberOf, evaluateFormula, FOLLOW_TOTALS_FLOOR, formulaColumns, installFloorWords, sampleBundleIssues, type Manifest } from '../src/index.js';
 import { addOnManifest } from './invoicing-fixture.js';
 import { columnOf, guestHouse, issuesText, kitchen, messages, tableOf, type Doc } from './orders-stays-fixture.js';
 
@@ -211,31 +211,83 @@ describe('a copy that follows its row', () => {
     expect(broken(guestHouse, (m) => (copy(m, 'nights')['from'] = 'total'))).toContain('"stays.total" is worked out from "stay_extras", so "stay_extras.nights" cannot follow it');
   });
 
-  it('never follows what changes without a change of the row: a total, a balance, a stamp, or a formula over one', () => {
-    const paying = (m: Doc) => {
-      (m['requiredSchema'] as { tables: Doc[] }).tables.push({
-        ref: 'payments',
-        columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'stay_id', type: 'fk', references: 'stays' }, { ref: 'amount', type: 'decimal', scale: 2 }],
-      });
-      (tableOf(m, 'stays')['columns'] as Doc[]).push(
-        { ref: 'paid', type: 'decimal', scale: 2, nullable: true, rules: { rollup: { from: 'payments', via: 'stay_id', sum: 'amount', balance: { column: 'balance', of: 'total' } } } },
-        { ref: 'balance', type: 'decimal', scale: 2, nullable: true },
-        { ref: 'paid_twice', type: 'decimal', scale: 2, nullable: true, rules: { formula: { mul: ['paid', 2] } } },
-        { ref: 'booked_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: 'now', on: 'create' } } },
-      );
-      (tableOf(m, 'stay_extras')['columns'] as Doc[]).push({ ref: 'copied', type: 'decimal', scale: 2, nullable: true }, { ref: 'copied_at', type: 'timestamptz', nullable: true });
-    };
-    const following = (column: string, from: string) =>
-      broken(guestHouse, (m) => {
-        paying(m);
-        columnOf(m, 'stay_extras', column)['rules'] = { copy: { via: 'stay_id', from, mode: 'always', follow: true } };
-      });
-    expect(following('copied', 'paid')).toContain('"stays.paid" is a total, which changes without a change of the row, so "stay_extras.copied" cannot follow it');
-    expect(following('copied', 'balance')).toContain('"stays.balance" is a balance, which changes without a change of the row');
+  /** Payments of a stay, added up into it, with a balance beside the total, a formula over it and a stamp. */
+  const paying = (m: Doc) => {
+    (m['requiredSchema'] as { tables: Doc[] }).tables.push({
+      ref: 'payments',
+      columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'stay_id', type: 'fk', references: 'stays' }, { ref: 'amount', type: 'money', scale: 'currency' }, { ref: 'method', type: 'text', maxLength: 20, nullable: true }, { ref: 'paid_on', type: 'timestamptz', nullable: true }],
+    });
+    (tableOf(m, 'stays')['columns'] as Doc[]).push(
+      { ref: 'paid', type: 'money', scale: 'currency', nullable: true, rules: { rollup: { from: 'payments', via: 'stay_id', sum: 'amount', balance: { column: 'balance', of: 'total' } } } },
+      { ref: 'balance', type: 'money', scale: 'currency', nullable: true },
+      { ref: 'paid_twice', type: 'decimal', scale: 2, nullable: true, rules: { formula: { mul: ['paid', 2] } } },
+      { ref: 'owes', type: 'int', nullable: true, rules: { formula: { if: [{ gt: [{ coalesce: ['balance', 0] }, 0] }, 1, 0] } } },
+      { ref: 'booked_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: 'now', on: 'create' } } },
+      { ref: 'last_method', type: 'text', maxLength: 20, nullable: true, rules: { rollup: { from: 'payments', via: 'stay_id', latest: { of: 'method', by: 'paid_on', row: 'last_payment' } } } },
+      { ref: 'last_payment', type: 'int', nullable: true },
+    );
+    (tableOf(m, 'stay_extras')['columns'] as Doc[]).push({ ref: 'copied', type: 'decimal', scale: 2, nullable: true }, { ref: 'copied_at', type: 'timestamptz', nullable: true });
+    (m['compatibility'] as Doc)['minAdminiumVersion'] = FOLLOW_TOTALS_FLOOR;
+  };
+  const follows = (from: string): Doc => ({ copy: { via: 'stay_id', from, mode: 'always', follow: true } });
+  const following = (column: string, from: string, more: (m: Doc) => void = () => undefined) =>
+    broken(guestHouse, (m) => {
+      paying(m);
+      columnOf(m, 'stay_extras', column)['rules'] = follows(from);
+      more(m);
+    });
+
+  it('never follows what changes without a change of the row: a balance, a stamp, or a formula over one', () => {
+    expect(following('copied', 'balance')).toContain('"stays.balance" is a balance, which changes without a change of the row, so "stay_extras.copied" cannot follow it');
+    expect(following('copied', 'owes')).toContain('"stays.owes" (it is worked out from "balance", a balance), which changes without a change of the row');
     expect(following('copied_at', 'booked_at')).toContain('"stays.booked_at" is a stamp, which changes without a change of the row');
-    expect(following('copied', 'paid_twice')).toContain('"stays.paid_twice" (it is worked out from "paid", a total), which changes without a change of the row');
     // Its own copied nights and guests stay as they were.
-    expect(broken(guestHouse, paying)).not.toContain('cannot follow it');
+    expect(broken(guestHouse, paying)).toBe('');
+  });
+
+  it('may follow a total, the newest row beside one, or a formula over one, from the release that brings its rows along', () => {
+    for (const from of ['paid', 'paid_twice', 'last_payment']) {
+      expect(following('copied', from), from).toBe('');
+      expect(following('copied', from, (m) => ((m['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.33')), from).toContain(`"copy.followsTotal" is read by Adminium ${FOLLOW_TOTALS_FLOOR} and later`);
+    }
+    // A plain column is followed as ever.
+    const m = guestHouse();
+    expect(installFloorWords(m).map((one) => one.word)).not.toContain('copy.followsTotal');
+  });
+
+  it('writes nothing that is added up again once it follows a total: no circle, and nothing above the total', () => {
+    const push = (m: Doc, table: string, ...columns: Doc[]) => (tableOf(m, table)['columns'] as Doc[]).push(...columns);
+    // The same total, through the rows that follow it.
+    expect(following('copied', 'total')).toContain('"stays.total" is worked out from "stay_extras", so "stay_extras.copied" cannot follow it');
+    // Another total of the same row.
+    expect(following('copied', 'paid', (m) => push(m, 'stays', { ref: 'extras_paid', type: 'decimal', scale: 2, nullable: true, rules: { rollup: { from: 'stay_extras', via: 'stay_id', sum: 'copied' } } }))).toContain(
+      '"stay_extras.copied" follows a total ("stays.paid"), and "stays.extras_paid" adds up "stay_extras.copied", which moves with it: what follows a total is added up nowhere',
+    );
+    // Through a formula over the copy, and a stamp that formula sets off.
+    const done = (m: Doc) =>
+      push(
+        m,
+        'stay_extras',
+        { ref: 'settled', type: 'int', nullable: true, rules: { formula: { if: [{ gt: [{ coalesce: ['copied', 0] }, 0] }, 1, 0] } } },
+        { ref: 'settled_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: 'now', on: { column: 'settled', values: [1] } } } },
+      );
+    expect(following('copied', 'paid', done)).toBe('');
+    const counted = (rollup: Doc) => (m: Doc) => {
+      done(m);
+      push(m, 'stays', { ref: 'extras_settled', type: 'int', nullable: true, rules: { rollup: { from: 'stay_extras', via: 'stay_id', count: true, ...rollup } } });
+    };
+    expect(following('copied', 'paid', counted({ where: { column: 'settled', eq: 1 } }))).toContain('"stays.extras_settled" adds up "stay_extras.settled", which moves with it');
+    expect(following('copied', 'paid', counted({ unlessSet: 'settled_at' }))).toContain('"stays.extras_settled" adds up "stay_extras.settled_at", which moves with it');
+    // A copy of the copy.
+    expect(
+      following('copied', 'paid', (m) => {
+        (m['requiredSchema'] as { tables: Doc[] }).tables.push({
+          ref: 'extra_notes',
+          columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'stay_extra_id', type: 'fk', references: 'stay_extras' }, { ref: 'settled', type: 'int', nullable: true, rules: { copy: { via: 'stay_extra_id', from: 'settled', mode: 'always', follow: true } } }],
+        });
+        done(m);
+      }),
+    ).toContain('"extra_notes.settled" follows "stay_extras.settled", which moves with it: a copy follows one level');
   });
 
   it('comes from a table that totals into that row alone', () => {
