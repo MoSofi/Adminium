@@ -40,6 +40,8 @@ const ALLOWED: Record<string, string> = {
     "a review deleted for good by an Admin, with a reason, under the delete grant: the add-on's reviews table is sealed to every person's delete in the write service, and this delete keeps no removed-row image (it would keep the words); the totals move in the same transaction, the audit entry is written by the route, and the removal is told to the rules by its key and stars alone",
   'crud/settle-many.ts':
     "the write service's own settle, for the parents of many rows at once: totals, balances and the formulas over them, Adminium's own columns of rows it already holds, in the save's transaction — no rule of the table decides them, and the write service tells of each row as it does after settling one",
+  'crud/follow.ts':
+    "the write service's own copies, brought into step on the rows that follow the one it saved or settled (`writeFollowers`): only the followed columns and what is worked out from them, Adminium's own, by key, in the save's transaction on rows it holds — no rule of the table decides them, and the write service tells of each row as it does after a save",
   'crud/band.ts':
     "a total's band picked again inside the write service's own settle (`settleParent`): the link and what is copied through it, Adminium's own columns of the parent row it already holds, written as the settle writes its totals and formulas — no rule of the table decides them and no hook or live frame is owed for a value nobody typed",
   'schema-ddl/sqlite-rebuild.ts': 'a schema change: rows are copied into the rebuilt table unchanged',
