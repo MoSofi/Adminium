@@ -67,6 +67,27 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.34',
+    date: '2027-01-01',
+    title: 'Payments after a change of currency',
+    summary:
+      'A membership goes on in the currency it was agreed in after you change yours, and its payments are written down. Invoices can carry the tax number from your app’s own settings.',
+    notice: {
+      title: 'If you changed your currency while memberships were running',
+      items: [
+        'Payments that were taken and not written down are listed under Payments → Activity with a button “Record it”. Mark one as checked instead if you have entered it by hand.',
+        'If you gave a member a new plan or price after the change, look at what they were charged: the new number was asked for in their earlier currency.',
+      ],
+    },
+    changes: [
+      { tag: 'Fixed', text: 'Payments of a membership are written down after you change your currency. Members stay in the currency they joined with, and keep their price. For another plan or price they join again.' },
+      { tag: 'Fixed', text: 'A payment that Adminium could not write down can be refunded under Payments.' },
+      { tag: 'Fixed', text: 'What an app does by the clock, closing an unpaid order for example, no longer waits behind a long queue of mail.' },
+      { tag: 'Improved', text: 'An app’s invoice can carry the tax number and VAT ID from the app’s own settings. A number typed in the invoice add-on still wins. Your app needs a version that can do it.' },
+      { tag: 'Improved', text: 'Regional settings warn you, before you change the currency, that open orders are asked for in the new one with the same number.' },
+    ],
+  },
+  {
     version: '0.4.33',
     date: '2027-01-01',
     title: 'Credit notes with an original, and nothing issued that can’t be made',
