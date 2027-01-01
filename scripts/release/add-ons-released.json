@@ -33,6 +33,11 @@
       "integrity": "sha512-FnveF2RxdX1fKksCkRp5BHb+ZoSKjZ4JJt107fi/tMnTmEUi4/ypSh9gynWLihyCXXzgC+PTYTyuYT8QWhJuCg=="
     },
     {
+      "key": "barcode-labels",
+      "version": "1.0.70",
+      "integrity": "sha512-XoqZvgnYr7ti758V42H1yXJ0egl4/gZJRcd2YKhibdx0r0I+sp4qMa6J8e34Xck6DDhDt1lyLH98Tc4auuGh/A=="
+    },
+    {
       "key": "customiser",
       "version": "1.0.48",
       "integrity": "sha512-f2sWD4m0g8UJdXD34dFxORjZJO6WFrseAsjBppBCCfHXRJbuhf7TcvAG4n707A+0UTsyiHWjguyHkKWqE2OtLw=="
@@ -61,6 +66,11 @@
       "key": "customiser",
       "version": "1.0.69",
       "integrity": "sha512-dFHcdB85BVf3UYvngx9CPQWN+7tv2QKz/G2V0XSs8ri7e42Bz/CBCNzQRjmJYihfAZyTfwiT5t0ZV3yyooemVg=="
+    },
+    {
+      "key": "customiser",
+      "version": "1.0.70",
+      "integrity": "sha512-d8f7/55ENEa5mxaLuM33XwyY2ya1D7q5tHr//UkjBbrr1Vanv7TRai7zcsAop551yZHs3x6pvTckuQpbgdpSzw=="
     },
     {
       "key": "design-studio",
@@ -93,6 +103,11 @@
       "integrity": "sha512-jrJboaQtzlrGulJkhIXuzaH/yuzBY+G+la2ZGAPAPlC1YB9Hj40HxIEERJx6rcELTYC8KkHoz0smx9govkom9g=="
     },
     {
+      "key": "design-studio",
+      "version": "1.0.70",
+      "integrity": "sha512-tAVF2rPsr5n1Xxdafdnt9gqt/pyRR2e2/Fm06mXXGukdd5NQwZG14H+/DO/1U5UYyU/7BOT4rmYXUH4gshgCCw=="
+    },
+    {
       "key": "earnings",
       "version": "1.0.57",
       "integrity": "sha512-2jZ/P2ClKVyN4TzCqHTPotMnPnROOpjqqj/HXYwnLct9bKzCznP5dEKVQwjQw7LZr38PlK2sFJwLlFH7Uv/2dg=="
@@ -101,6 +116,11 @@
       "key": "earnings",
       "version": "1.0.69",
       "integrity": "sha512-LTElVkXp8lMs2tiB9kpDJsS/oRfYemR2Mzddv9heT6F270AoOf1WSttQpLb5b6ktygsSTdlYRl6l6U/E3imZoA=="
+    },
+    {
+      "key": "earnings",
+      "version": "1.0.70",
+      "integrity": "sha512-MlyrUaKGjNsEambWaU/D0JTw5TRXN5rsfD4pL7SKvzQSMFcc3Qn3J1cumdrDZg9pSET5NEp6U54Zn6t/aoObTg=="
     },
     {
       "key": "forms",
@@ -133,6 +153,11 @@
       "integrity": "sha512-25/ZBuxYkPjMhEF6FfiqkKmAfLgSpOEEYzamXy8pUCIx28MqCB7kKpU5t80/NwCv1G/NCXcNJ5c5LvQDtSS7Aw=="
     },
     {
+      "key": "forms",
+      "version": "1.0.70",
+      "integrity": "sha512-MoL609NoCzr48YbnpGyEN77EkXKenqbnu1g7tupcfTVTpUhMKRGYd2O/JeED2dJaO4S1DjsBwQtfhKiPPa9GzA=="
+    },
+    {
       "key": "holiday-calendars",
       "version": "1.0.48",
       "integrity": "sha512-RszGQbiAn2zCCsAi4xNpg8pKWlBSTBEgGGJT9mzvSizSciAd2Y7VT23vemg94GINkfLSlwWJZi7a+iM+wJOCXQ=="
@@ -161,6 +186,11 @@
       "key": "holiday-calendars",
       "version": "1.0.69",
       "integrity": "sha512-5Pl5F4FmnmJnSkxzPtb0Ux+HGqfvVu6pWo1WY+fuYhxehTYgx4VzguA2NTNUGtUhZ8Rj3gpum9SWf75uB+LdOw=="
+    },
+    {
+      "key": "holiday-calendars",
+      "version": "1.0.70",
+      "integrity": "sha512-KjrY8hTo758W7PolQrLSae0nq/IK36672wu5m5RkJa+pB1GSNdozrQvx1eqmoHNTI+SaBgVW/7eZdU6N3Rydng=="
     },
     {
       "key": "import-canva",
@@ -193,6 +223,11 @@
       "integrity": "sha512-gLSVVVh3ljonLAWT4YDzMYQNKR0mppfPZOHjFlW9xjqM6nUnsvopW8TBypc1bCY5+kgVMgXV/HkG5BcDAysQag=="
     },
     {
+      "key": "import-canva",
+      "version": "1.0.70",
+      "integrity": "sha512-To6mMO6wMMn68ZAnZFDu0ZVLEoKMkT/hj9mZGh7j26apKsPtBH9g7oX6liVY9qsT/cSsCCnhKX5I2VIBvU2+HQ=="
+    },
+    {
       "key": "inventory",
       "version": "1.0.48",
       "integrity": "sha512-Q6za+W8OuNrfL31xfVOerFhnRRDdfNvOyYNTPphAsBGlKGzF/ttMX2Vsy5jTTfiR0WGZlh2KXtPqWlJveXvaGQ=="
@@ -221,6 +256,11 @@
       "key": "inventory",
       "version": "1.0.69",
       "integrity": "sha512-wqjJJujikW8HyWHfN7kbR/Koj6prpSxSTc4oLopSdJswtfhInugqS7BgzaDtNdysnQZvvL2Ghc17gGPbgoALWQ=="
+    },
+    {
+      "key": "inventory",
+      "version": "1.0.70",
+      "integrity": "sha512-KcCMAoi4khETUbjhO5PaEXwqKv0UEKMuRA+5lzkI8vPCXXuLtXPEHmJRm3VRo9sgJ6s1NGsZ0iWgWxl0TXbZig=="
     },
     {
       "key": "invoices",
@@ -253,6 +293,11 @@
       "integrity": "sha512-jxvuO8O/aqsQOJjMNTwyHUf+k4iEDvwmfv2+tp5UiFdB96UOi+YvEtxmu5hz+VObhcfVJeXmyDe229EkS59MFA=="
     },
     {
+      "key": "invoices",
+      "version": "1.0.70",
+      "integrity": "sha512-XYse2Uc64XkrsPMiXdvZahRHOW2uhkFRFWbuk+PC9SsAIQep0KU6HxTUXhVbG9+jsw++vQrUgS/wyHLN9ed6Xg=="
+    },
+    {
       "key": "live-chat",
       "version": "1.0.48",
       "integrity": "sha512-963hcITL5C9rdnsNKJMKXNrwZaA+O5l96i3ZrQUaMkcbeHepoQ9DEfjlFJgM2eWpYxfzivtb/GtnRwgDftPw1g=="
@@ -281,6 +326,11 @@
       "key": "live-chat",
       "version": "1.0.69",
       "integrity": "sha512-e9LVA60aHFnfEsXcY1RsLYBGR8LhAMC/SGkhRHUG6EmT4XRMYd4zLkiQbP6I6pVW+VP5NuiFDaBpUCuMBZFUIQ=="
+    },
+    {
+      "key": "live-chat",
+      "version": "1.0.70",
+      "integrity": "sha512-5ebn/bxq/k7bH1l2Q3CNEcMAnOHa+XlPP4a3U2Q+GXtJFcFF4eaeva4i6t+0052Y9NRWsiYXZ7rSenTFc/b6NQ=="
     },
     {
       "key": "offers",
@@ -313,6 +363,11 @@
       "integrity": "sha512-PgK0p88/Ep/IWi1MyaSuVqcH0e6h1LlgKEexuykaVtgONQQTu7TfTdsuk3BPBI6hpQafWFJ50boFQLVdgWjT6g=="
     },
     {
+      "key": "offers",
+      "version": "1.0.70",
+      "integrity": "sha512-vlWK49k0x94ibv4pX04OSFqFVvtldmUHGgVlt4HrpCNso0cXBBEjihdMNiBnTMu3NyGx6X+22KoDMsafeHVtPw=="
+    },
+    {
       "key": "pages",
       "version": "1.0.48",
       "integrity": "sha512-6dsxCfhRhNKYZJdVNhmbLMFmKGRuHJLBo7FXNeR8ZvmfiJYx9P89EAu5st9pv5hnNr3eP1ipBgiDQ+o4L/5zcQ=="
@@ -341,6 +396,11 @@
       "key": "pages",
       "version": "1.0.69",
       "integrity": "sha512-BI1+CvtiWEHB8HZWKKFiz95R+DFxyfy3MgC4/Cm1e+ifiAEYJdhragVRwWVf3hj9yhOn3cJk4MhYj4i0B0/idQ=="
+    },
+    {
+      "key": "pages",
+      "version": "1.0.70",
+      "integrity": "sha512-tEfyfy1z/t+TShLI4t2Nk5HuroMY21BGX8nLrTgtFiUkoKNpof4GfOj2xjfWVnzyJ4BWTP69reY2fJl70H8N6w=="
     },
     {
       "key": "payments-paypal",
@@ -373,6 +433,11 @@
       "integrity": "sha512-biFGQ0tMh9MFPjslPetIkZ9HybXEgfaucS2CKiTE8BOxmiu++TO+DUxNrJ2aJtEmrRlncu93FGP/yIy9Bfp5qw=="
     },
     {
+      "key": "payments-paypal",
+      "version": "1.0.70",
+      "integrity": "sha512-atpGihCX7yHfeP+evje5o62PradCkuhS0U9zH21bjyBntIKLBUPDDfr8kMv/b/lGc1lxw6qke33bkVMIClLKJQ=="
+    },
+    {
       "key": "payments-square",
       "version": "1.0.48",
       "integrity": "sha512-q7LQ//C52WEjcU2GReDBUU4jyNDcRWrAydzBsPseFFbZlyTrYDNJzy/NlqcaqFbAih5HGN0fXnM4fXfh/J2vLA=="
@@ -401,6 +466,11 @@
       "key": "payments-square",
       "version": "1.0.69",
       "integrity": "sha512-/xA3ovR64NJNQLvaWa1O4rn6blvUJlVJ+9PT3UOL/fNIu1bfscUMHWWjtuiFEQJQELA34Rb6QfAwcub3OwXTrQ=="
+    },
+    {
+      "key": "payments-square",
+      "version": "1.0.70",
+      "integrity": "sha512-pOi8+pN7lO88tTd2lfwQ8A6lNkg5rT+wtKHVVIGeeqswzCPEsF6iu6jiqnqU5p34/xt8V88ueCveT6VPFdEqVg=="
     },
     {
       "key": "payments-stripe",
@@ -433,6 +503,11 @@
       "integrity": "sha512-TnlcIz1aTHjciom9bNL8a2NzNLz57F7F3KiWx/br5ZayEfuRS2dKBKWssOneqEst2pkzA7INTEJtTw0VYVMSHQ=="
     },
     {
+      "key": "payments-stripe",
+      "version": "1.0.70",
+      "integrity": "sha512-QVzNexAcj89aMCmQmSjf+r/JvGBVS1T/MQI7CnBaBJ6LuNH9DUrggdFvHAGlfGvcB0PW11gXCGkoD2Jpn4Zolg=="
+    },
+    {
       "key": "personalizer",
       "version": "1.0.48",
       "integrity": "sha512-KODXGK8hAr9H9Lczg5PiElWPIp7iPKLj0FsiRyRcHUcHnrP5kprn51tLdUgcfOKV4bi5fiGiny4qE3ENP10WCw=="
@@ -463,6 +538,11 @@
       "integrity": "sha512-AlyKUtcrM8avZeWAmS49jQV3fPYTKq+khhJSvtHtusQfNrukVj+EgjahnN1bAB740mdAxxsKZPP1JvBqvAFN/g=="
     },
     {
+      "key": "personalizer",
+      "version": "1.0.70",
+      "integrity": "sha512-u7fC6IJwWlA6Q/5l8MYgsYCHdyfI7mueC3/G/NLa+WrWAp85eyVB5wQbFcpOCuYFCsDfUVDGOjBimsnSXtFsIA=="
+    },
+    {
       "key": "shipping-dhl",
       "version": "1.0.48",
       "integrity": "sha512-x14+rTemSqU8jq9GNxU1C5qMu9Z07+tME1oNQJtrvreZd+ndMDuHwW++Jv6d/3Nhoc5aHLYOFxzCtpDqJykekQ=="
@@ -491,6 +571,11 @@
       "key": "shipping-dhl",
       "version": "1.0.69",
       "integrity": "sha512-a6Ub9GatNexmgf8KFJlD1Cja1FSjG3JIruUsl1JM5YJVfFuH6OosE8bm9GhSyognjuymsmaKk4NpbRnmmqyksg=="
+    },
+    {
+      "key": "shipping-dhl",
+      "version": "1.0.70",
+      "integrity": "sha512-/Og1wS5g+0AoexkkrlstuMwlNUJ/wKh2398CRLAFVj7DHygLb/l+s25arKmb6voRX0QsH84+a7ChA0/LwP7w8Q=="
     }
   ]
 }
