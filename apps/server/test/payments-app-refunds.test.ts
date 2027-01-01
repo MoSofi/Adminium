@@ -8,6 +8,8 @@
  * row with the provider's reference and where the refund stands. A refund
  * that cannot be sent (cash taken by hand) is stamped "not sent" and kept for
  * a person; the sweep finds a row nothing queued; nobody else may stamp.
+ * Adminium refuses a refund of its own beside those rows, but for a payment
+ * the app has no row of: one it refused, or a test payment of a real order.
  *
  * And an automatic refund the service does not give, under both models: it is
  * said to be refunded only once the service took it, else it is owed, with the
@@ -23,7 +25,7 @@ import { askAppRefund, pickUpAppRefunds } from '../src/payments/app-refunds.js';
 import { askAfterDispute } from '../src/payments/owed.js';
 import { createRefundMoveWatch, giveAutoRefund, membershipRefund, REFUND_OWED, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
 import { createPayableSources } from '../src/payments/payables.js';
-import { mayRefundPayment, refundsKeptInApp } from '../src/payments/app-refund-queue.js';
+import { mayRefundPayment, refundedInApp, refundsKeptInApp } from '../src/payments/app-refund-queue.js';
 import { disputeEvent, followRecord, requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
 import { runPaymentWatch } from '../src/payments/watch.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
@@ -147,6 +149,33 @@ describe.each(LEGS)('refunds an app keeps as rows of its own — %s', (dialect, 
     const answer = await requestRefund(deps, { attemptId: attempt.id, amount: '1.00', reason: 'requested_by_customer', note: null, key: `rk-in-app-${dialect}`.padEnd(20, 'x'), requestedBy: 'usr_mara' });
     expect(answer).toMatchObject({ ok: false, refusal: { code: 'IN_APP' } });
     expect(await refundsKeptInApp(h.meta, attempt.payable)).toEqual({ app: 'counter', openIn: null });
+  });
+
+  it.skipIf(!available)('gives back from Adminium a payment the app has no row of: refused, or a test one, once', async () => {
+    const attempts = paymentAttemptsRepo(h.meta);
+    const taken = async (name: string, mode: 'live' | 'test') => {
+      const made = (await attempts.create({ provider: 'fakepay', mode, accountId: 'acct', payable: { kind: 'profile', connectionId: h.connectionId, tableName: w.targetOf('orders').table.id, rowKey: '1' }, payableLabel: 'C-1', amount: '20.00', currency: 'EUR', linkId: null, nonce: `${name}-${dialect}`.padEnd(22, 'x'), createdBy: null }))!;
+      await attempts.move(made.id, 'open', { providerRef: `cs_${name}` });
+      await attempts.move(made.id, 'succeeded', { takenAmount: '20.00', takenCurrency: 'EUR', paymentRef: `pi_${name}`, paidWith: { method: 'card', label: 'Visa', delayed: false } });
+      await attempts.move(made.id, 'recording', {});
+      return made.id;
+    };
+    // The first payment still holds the order's open slot: it is through first.
+    await h.meta.db.updateTable('adminium_payment_attempts').set({ openKey: null }).where('id', '=', attempt.id).execute();
+    const lost = await taken('lost', 'live');
+    // While it is being written down it is the app's in a moment.
+    expect(await refundedInApp(h.meta, (await attempts.byId(lost))!)).toEqual({ app: 'counter', openIn: null });
+    await attempts.move(lost, 'record_refused', { problem: { code: 'ALREADY_PAID', message: 'Nothing is due on this record.' } });
+    const test = await taken('test', 'test');
+    await attempts.move(test, 'recorded', { recordedKey: 'kept:pay_1', recordedAt: Date.now() });
+    for (const [key, name] of [[lost, 'lost'], [test, 'test']] as const) {
+      const ask = () => requestRefund(deps, { attemptId: key, amount: '20.00', reason: 'other', note: null, key: `${name}-${dialect}-abcdefghijkl`, requestedBy: 'usr_cara' });
+      expect(await ask()).toMatchObject({ ok: true });
+      await ask();
+      expect(asked.filter((one) => one.paymentRef === `pi_${name}`).map((one) => one.amount)).toEqual(['20.00']);
+    }
+    // Nothing of it went to the app's own refund rows.
+    expect(await h.rows(`select id from ${h.real('order_refunds')} where provider_ref in ('re_${String(asked.length - 1)}', 're_${String(asked.length)}')`)).toEqual([]);
   });
 
   it.skipIf(!available)('takes money given back with no row of the app\'s (made at the provider) into its own column, never the app\'s own rows', async () => {

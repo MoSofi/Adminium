@@ -143,7 +143,7 @@ import { z } from 'zod';
 import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import type { JobRegistry } from '../jobs/registry.js';
-import { enqueueAppRefund, refundsKeptInApp } from './app-refund-queue.js';
+import { enqueueAppRefund, refundedInApp } from './app-refund-queue.js';
 import { noticeMoney, owedToldAt, providerName, tellPaymentManagers, type NoticeDeps } from './notices.js';
 import { exactAmount, resolvePayable, type PayableSources } from './payables.js';
 import type { ProviderLookup } from './providers.js';
@@ -448,7 +448,8 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest, trie
     return { ok: false, refusal: { code: 'NOT_ONLINE', message: 'An Interac payment is refunded on the reader with the card. Refund it in cash or store credit.' } };
   }
   // An app that keeps refunds as rows of its own writes its refund row first: asked from Adminium beside it, its books would not say so.
-  if ((input.source === undefined || input.source === 'member') && (await refundsKeptInApp(deps.meta, attempt.payable)) !== null) {
+  // One it never wrote down has no row there to refund: asked here, or the money could not go back at all.
+  if ((input.source === undefined || input.source === 'member') && (await refundedInApp(deps.meta, attempt)) !== null) {
     return { ok: false, refusal: { code: 'IN_APP', message: 'Refund this payment in its app, where its refunds are kept.' } };
   }
   const gone = await goneSince(deps.meta, attempt, input.seen);

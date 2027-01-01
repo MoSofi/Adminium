@@ -25,7 +25,7 @@ import { audited, auditExempt } from '../../audit/coverage.js';
 import { fetchVisible } from '../../crud/row-limit.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
-import { mayRefundPayment, refundsKeptInApp } from '../../payments/app-refund-queue.js';
+import { mayRefundPayment, refundedInApp } from '../../payments/app-refund-queue.js';
 import { pkOfRowKey } from '../../payments/payables.js';
 import { OWED_GIVEN, owedLeft, refundableOf, refundRefusalOf, requestRefund, SERVICE_AWAY, serviceThere, type RefundDeps } from '../../payments/refunds.js';
 import { neverAnswered, neverSent } from '../../payments/still-owed.js';
@@ -207,7 +207,7 @@ export function paymentRefundRoutes(deps: RefundDeps): FastifyPluginAsyncZod {
             refundable: refundableOf(attempt),
             paidWith: (attempt.paidWith as { label?: string } | null)?.label ?? null,
             ...(await (async () => {
-              const inApp = await refundsKeptInApp(deps.meta, attempt.payable);
+              const inApp = await refundedInApp(deps.meta, attempt);
               // Its refunds are the app's own rows: made in the app, never here.
               const here = request.query.owed === '1' && owed === null ? OWED_GIVEN : (await serviceThere(deps, attempt)) ? null : SERVICE_AWAY;
               return { refusal: refundRefusalOf(attempt) ?? (inApp === null ? here : { code: 'IN_APP', message: 'Refund this payment in its app, where its refunds are kept.' }), inApp };

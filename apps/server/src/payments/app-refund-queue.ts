@@ -4,7 +4,7 @@
  * stamps the row (`app-refunds.ts`). Apart from it, so the refund's own moves
  * (`refunds.ts`) can queue a new stamp without reaching back into it.
  */
-import { appRefundKeyOf, payableProfilesRepo, type AppRefundRow, type MetaDb, type PayableRef, type RefundRowState } from '@adminium/meta';
+import { appRefundKeyOf, payableProfilesRepo, type AppRefundRow, type MetaDb, type PayableRef, type PaymentAttempt, type RefundRowState } from '@adminium/meta';
 
 /**
  * Whether a payment's refunds are the app's own rows to write (the rows
@@ -17,6 +17,16 @@ export async function refundsKeptInApp(meta: MetaDb, payable: PayableRef): Promi
   const profile = await payableProfilesRepo(meta).byTable(payable.connectionId, payable.tableName);
   const refunds = profile?.mapping?.refunds;
   return refunds?.model === 'rows' ? { app: profile!.ownerApp, openIn: refunds.openIn ?? null } : null;
+}
+
+/**
+ * The same of one payment: null where the app has no row of it to refund. One it refused was taken and never written
+ * down, and a test payment of a real record is kept by Adminium alone: only Adminium's own refund gives those back.
+ * One still being written down is the app's in a moment.
+ */
+export async function refundedInApp(meta: MetaDb, attempt: Pick<PaymentAttempt, 'payable' | 'state' | 'recordedKey'>): Promise<{ app: string | null; openIn: string | null } | null> {
+  if (attempt.state === 'record_refused' || (attempt.state === 'recorded' && attempt.recordedKey?.startsWith('row:') !== true)) return null;
+  return refundsKeptInApp(meta, attempt.payable);
 }
 
 export const PAYMENTS_APP_REFUND_JOB = 'payments.app-refund';
