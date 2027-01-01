@@ -52,7 +52,7 @@ import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard,
 import { mayPayPeriod } from '../../memberships/admitted.js';
 import { everPaid, noticeSum, type GiveBackDeps } from '../../memberships/give-back.js';
 import { cancelEnds } from '../../memberships/notice-end.js';
-import { planCurrency, planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
+import { planCurrency, planNow, planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
 import { COOLING_OFF_DAYS, coolingOffPeriod, minimumTotal, UK_RULES_FROM, ukRulesOn } from '../../memberships/uk.js';
 import { acceptPrice, openOffer } from '../../memberships/price-consent.js';
 import { declinedResume } from '../../memberships/pause-rows.js';
@@ -367,6 +367,16 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     return plans;
   }
 
+  /** Reads the plan a member has, in the currency it is sold in now: its terms are theirs also where the app's currency was changed since and the price has other decimals. */
+  async function ownPlans(request: FastifyRequest, ok: Ok, entry: MembershipEntry): Promise<(membership: Pick<Membership, 'planKey' | 'currency'>) => MembershipPlan | null> {
+    const rows = (await deps.readTable(request, ok, entry.plans.table)) ?? [];
+    const currency = await planCurrency(entry, ok.key.connectionId, { connectionCurrency: deps.currencyOf, setting: async (...at) => deps.settingOf?.(...at) });
+    return (membership) => {
+      const kept = rows.find((one) => one.key === membership.planKey);
+      return kept === undefined ? null : planNow(entry, kept.key, kept.row, currency, membership.currency);
+    };
+  }
+
   async function modeOf(request: FastifyRequest): Promise<'live' | 'test'> {
     return (await deps.rehearsing(request)) !== null ? 'test' : 'live';
   }
@@ -664,7 +674,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       // A pause of their own, and whether another may be asked for: only where the app has pauses.
       const pauses = new Map<string, z.infer<typeof mineLine>['pause']>();
       if (entry.pauses !== undefined) {
-        const rules = await plansOf(request, ok, entry);
+        const rules = await ownPlans(request, ok, entry);
         for (const line of lines) {
           if (!pays(line.one) && memberOf(line.one) !== person.customerKey) continue;
           const kept = await repo.pausesOf(line.one.id);
@@ -673,7 +683,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
           if (open !== undefined) pauses.set(line.one.id, { state: declined !== null ? 'declined' : (open.state as 'unpaid' | 'booked' | 'running'), from: new Date(open.fromAt).toISOString(), until: new Date(open.untilAt).toISOString(), fee: open.fee, movesTerm: open.movesTerm });
           if (!pays(line.one)) continue;
           if (open !== undefined) line.actions.push(...(open.state === 'unpaid' && open.fromAt > at ? (['pay-pause'] as const) : []), 'resume');
-          else if ((await pauseTerms(deps.signup, entry, line.one, rules?.find((plan) => plan.key === line.one.planKey) ?? null, null)).ok) line.actions.push('pause');
+          else if ((await pauseTerms(deps.signup, entry, line.one, rules(line.one), null)).ok) line.actions.push('pause');
         }
       }
       if (minor) for (const line of lines) line.actions = line.actions.filter((one) => !SELLS.has(one) && one !== 'upgrade' && one !== 'pay-pause');
@@ -686,16 +696,16 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
         }
       }
       const sells = entry.plans.content != null && lines.some((line) => line.actions.includes('withdraw') && line.one.earlyStart && line.one.firstAccessAt !== null);
-      const plans = sells || lines.some((line) => line.actions.includes('cancel')) ? await plansOf(request, ok, entry) : null;
+      const plans = sells || lines.some((line) => line.actions.includes('cancel')) ? await ownPlans(request, ok, entry) : null;
       // A recorded plan's right of withdrawal ended at first access, with the member's consent: not offered.
       for (const line of lines) {
-        if (line.actions.includes('withdraw') && withdrawalEnded(line.one, plans?.find((plan) => plan.key === line.one.planKey) ?? null)) line.actions = line.actions.filter((one) => one !== 'withdraw');
+        if (line.actions.includes('withdraw') && withdrawalEnded(line.one, plans?.(line.one) ?? null)) line.actions = line.actions.filter((one) => one !== 'withdraw');
       }
       // When a cancel would take effect, and what goes back then: the same day and sum the cancel itself comes to.
       const zone = await appZone(meta, ok.key.connectionId);
       const leaving = new Map<string, { takesAt: number | null; cancelBack: string | null; back: string | null }>();
       for (const { one, actions } of lines) {
-        const ends = actions.includes('cancel') ? cancelEnds(one, plans?.find((plan) => plan.key === one.planKey) ?? null, { receivedAt: at, zone }) : null;
+        const ends = actions.includes('cancel') ? cancelEnds(one, plans?.(one) ?? null, { receivedAt: at, zone }) : null;
         const early = pays(one) ? (ends?.noticeEnd ?? noticeEndOf(one)) : null;
         const sum = early === null ? null : await noticeSum(meta, await repo.periodsOf(one.id), early, zone);
         leaving.set(one.id, { takesAt: ends?.endsAt ?? null, cancelBack: ends === null ? null : sum, back: ends === null ? sum : null });
@@ -792,7 +802,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     return { ok: true, pay: { periodsTable: entry.periods.table, periodKey: due.periodKey } };
   });
   action('/public/memberships/cancel', membershipActionBody, async ({ request, ok, membership, entry }) => {
-    const plan = await planFor(request, ok, entry, membership.planKey);
+    const plan = (await ownPlans(request, ok, entry))(membership);
     const ends = cancelEnds(membership, plan, { receivedAt: now(), zone: await appZone(meta, ok.key.connectionId) });
     const answer = await cancelAtEnd(deps.signup, entry, membership, ends.paid, ends.noticeEnd);
     // One that ends because staff ended every membership is cancelled by its member too.
@@ -866,16 +876,16 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       if (person === null) return reply;
       const found = await theirs(reply, ok, person, request.body.id);
       if (found === null) return reply;
-      const told = await pauseTerms(deps.signup, found.entry, found.membership, await planFor(request, ok, found.entry, found.membership.planKey), request.body.periods ?? null);
+      const told = await pauseTerms(deps.signup, found.entry, found.membership, (await ownPlans(request, ok, found.entry))(found.membership), request.body.periods ?? null);
       if (!told.ok) return refuse(reply, told);
       const { terms } = told;
       return reply.send({ data: { ...terms, from: new Date(terms.from).toISOString(), until: new Date(terms.until).toISOString(), termEndsAt: iso(terms.termEndsAt), termEndsAfter: iso(terms.termEndsAfter) } });
     },
   );
   action('/public/memberships/pause', membershipPauseBody, async ({ request, ok, membership, entry, body }) =>
-    body.periods === undefined || body.quote === undefined ? payPause(deps.signup, entry, membership) : askPause(deps.signup, entry, membership, await planFor(request, ok, entry, membership.planKey), { periods: body.periods, quote: body.quote }),
+    body.periods === undefined || body.quote === undefined ? payPause(deps.signup, entry, membership) : askPause(deps.signup, entry, membership, (await ownPlans(request, ok, entry))(membership), { periods: body.periods, quote: body.quote }),
   );
-  action('/public/memberships/resume', membershipActionBody, async ({ request, ok, membership, settings, entry }) => endPause({ ...deps.signup, ...deps.staff, refund: deps.refundPause ?? deps.refund }, entry, settings, membership, await planFor(request, ok, entry, membership.planKey)));
+  action('/public/memberships/resume', membershipActionBody, async ({ request, ok, membership, settings, entry }) => endPause({ ...deps.signup, ...deps.staff, refund: deps.refundPause ?? deps.refund }, entry, settings, membership, (await ownPlans(request, ok, entry))(membership)));
   action('/public/memberships/withdraw', membershipActionBody, async ({ membership, entry }) => withdraw({ ...deps.signup, refund: deps.refund }, entry, membership));
   action('/public/memberships/accept-price', membershipActionBody, async ({ membership, entry }) => acceptPrice(deps.signup, entry, membership));
 }

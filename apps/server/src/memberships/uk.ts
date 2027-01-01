@@ -203,7 +203,8 @@ export async function sendTrialReminder(
   if (to === null) return 'skip';
   const app = await appOf(deps, entry, membership);
   const first = quantityTimes(membership.priceAmount, membership.quantity);
-  const fee = plan.joiningFee;
+  // After a change of the app's currency the plan's fee is no sum in the member's, and the one they agreed to is not kept: none is named.
+  const fee = plan.currency === membership.currency ? plan.joiningFee : null;
   const next = addInterval(membership.trialEndsAt, plan.interval, plan.intervalCount);
   return await sendOnce(deps, membership, 'reminder', membership.trialEndsAt, async (locale) => {
     const { t } = await translatorForLocale(deps.meta, locale);

@@ -16,7 +16,7 @@
 import { paymentAttemptsRepo, type PaymentAttempt } from '@adminium/meta';
 import { compareAmounts } from '@adminium/add-on-contracts';
 
-import { resolvePayable } from './payables.js';
+import { resolvePayable, type ResolvedPayable } from './payables.js';
 import { recordAttempt, type RecordDeps, type RecordOutcome } from './record.js';
 
 /** The refusal a payment may be recorded after: the currency of its app was changed. */
@@ -42,18 +42,35 @@ export type RecordAgain =
   | { state: 'other-record' }
   /** Another payment of the same record is on its way. */
   | { state: 'busy' }
+  /** The app's database could not be read: nothing was claimed, and it may be pressed again. */
+  | { state: 'away' }
   /** Claimed, and the database could not be written just now: it is tried again by itself. */
   | { state: 'waits' }
   | { state: 'done'; outcome: RecordOutcome };
+
+/**
+ * Whether the record a payment was for is another one by now: SQLite gives a deleted row's key out again, and money is
+ * never written to whoever has it. A service's charge bears no name of its record, so the engine's own period says it.
+ */
+async function otherRecord(deps: RecordDeps, attempt: PaymentAttempt, payable: ResolvedPayable): Promise<boolean> {
+  const { connectionId, tableName, rowKey } = attempt.payable;
+  const kept = attempt.payable.kind !== 'profile' || connectionId === null || tableName === null ? null : ((await deps.sources.membershipRecord?.(connectionId, tableName, rowKey)) ?? null);
+  if (attempt.subscription === true) return kept === null || kept.attemptId !== attempt.id;
+  return payable.label !== attempt.payableLabel || (kept !== null && kept.createdAt > attempt.createdAt);
+}
 
 export async function recordAgain(deps: RecordDeps, attemptId: string): Promise<RecordAgain> {
   const at = (deps.now ?? Date.now)();
   const attempts = paymentAttemptsRepo(deps.meta);
   const attempt = await attempts.byId(attemptId);
   if (attempt === null || !recordableAgain(attempt)) return { state: 'not-open' };
-  // SQLite gives a deleted row's key out again: money is never written to whoever has it now.
-  const payable = await resolvePayable(deps.sources, attempt.payable, { mode: attempt.mode, askedIn: attempt.currency });
-  if (payable !== null && payable.label !== attempt.payableLabel) return { state: 'other-record' };
+  try {
+    const payable = await resolvePayable(deps.sources, attempt.payable, { mode: attempt.mode, askedIn: attempt.currency });
+    if (payable !== null && (await otherRecord(deps, attempt, payable))) return { state: 'other-record' };
+  } catch (error) {
+    deps.log?.warn({ attempt: attempt.id, err: error }, 'the record of a payment staff asked to record could not be read');
+    return { state: 'away' };
+  }
   const claimed = await attempts.recordAgain(attempt.id, RECORD_AGAIN_AFTER, at);
   if (claimed !== 'claimed') return { state: claimed };
   try {

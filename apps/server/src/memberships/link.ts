@@ -262,7 +262,10 @@ export async function periodPaid(deps: LinkDeps, entry: MembershipEntry, members
     if (booked !== null && booked.currency !== membership.currency) {
       // The app's currency was changed while they paid: what they paid for is theirs, at the price it was billed at; of a difference only the rest of a period is known, so the old price stands and a person looks.
       const billed = period.kind === 'period' && !sameAmount(period.amount, quantityTimes(membership.priceAmount, membership.quantity)) ? unitOf(period.amount, membership.quantity) : null;
-      if (billed !== null) change = { planKey: booked.key, priceAmount: billed, nextPlanKey: null };
+      const ofPlan = billed === null || entry.periods.plan === undefined || period.periodKey === null ? null : (await deps.sources.readRow(membership.connectionId, entry.periods.table, period.periodKey))?.[entry.periods.plan];
+      // Another plan was booked since, or the app does not say which one was billed: a person puts it right.
+      if (billed !== null && String(ofPlan ?? '') !== booked.key) change = currencyLook(membership);
+      else if (billed !== null) change = { planKey: booked.key, priceAmount: billed, nextPlanKey: null };
       else if (period.kind === 'difference') change = { planKey: booked.key, nextPlanKey: null, ...currencyLook(membership) };
     }
     // A renewal billed before the change was booked is still the old plan's.

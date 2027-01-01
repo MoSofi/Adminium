@@ -274,6 +274,7 @@ function checkView(check: PaymentAttempt['check'], names: Names): RowView['check
 const NOT_RECORDED = {
   'not-open': { reason: 'NOT_OPEN', message: 'This payment was recorded or looked after already. Look again.' },
   busy: { reason: 'BUSY', message: 'Another payment for the same record is on its way. Look again once it is through.' },
+  away: { reason: 'AWAY', message: 'The database of this app could not be reached. Nothing was written down; try again in a moment.' },
   'other-record': { reason: 'OTHER_RECORD', message: 'The record this payment was for has another name now, or is another record. Write the payment down by hand, or refund it.' },
 } as const;
 
@@ -544,7 +545,7 @@ export function paymentActivityRoutes(deps: PaymentActivityDeps): FastifyPluginA
         const tell = async (state: 'waits' | 'recorded' | 'refused', reason: string | null) =>
           await app.rbac.audit(request, { category: 'payments', action: 'payments.attempt.recorded', changes: { after: { attemptId: attempt.id, amount: attempt.takenAmount, currency: attempt.takenCurrency, state, reason } } });
         const answer = recordableAgain(attempt) ? await recordAgain(deps.record, attempt.id) : ({ state: 'not-open' } as const);
-        const no = answer.state === 'not-open' || answer.state === 'busy' || answer.state === 'other-record' ? NOT_RECORDED[answer.state] : null;
+        const no = answer.state === 'not-open' || answer.state === 'busy' || answer.state === 'other-record' || answer.state === 'away' ? NOT_RECORDED[answer.state] : null;
         if (no !== null) {
           await tell('refused', no.reason);
           throw new ConflictError(no.message, 'CONFLICT', { reason: no.reason });

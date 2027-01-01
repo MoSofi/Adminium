@@ -189,6 +189,8 @@ describe.each(LEGS)('refunds an app keeps as rows of its own — %s', (dialect, 
     await attempts.move(made.id, 'record_refused', { problem: { code: 'CURRENCY_DIFFERS', message: 'x' } });
     const profile = (await payableProfilesRepo(h.meta).list(h.connectionId)).find((one) => one.tableName === w.targetOf('orders').table.id)!;
     await payableProfilesRepo(h.meta).update(profile.id, { enabled: true });
+    // The rows above were written with their keys, so the counter of Postgres stands behind them.
+    if (dialect === 'postgres') await h.rows(`select setval(pg_get_serial_sequence('${h.real('order_payments')}', 'id'), 9000)`);
     // "Record it" is pressed after the refund was let through, and before it is held.
     let pressed: unknown = null;
     const racing: RefundDeps = { ...deps, providerFor: async (...args) => { pressed ??= await recordAgain(deps, made.id); return deps.providerFor(...args); } };

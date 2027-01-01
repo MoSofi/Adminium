@@ -376,7 +376,9 @@ function changeRefusal(
 ): Extract<ActionAnswer, { ok: false }> | null {
   if (input.plan.key === membership.planKey && input.when === 'now') return { ok: false, code: 'SAME_PLAN', message: 'This is your plan already.' };
   if (!['active', 'trialing'].includes(membership.status) || membership.cancelAtPeriodEnd) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
-  if (input.plan.currency !== membership.currency) return { ok: false, code: 'OTHER_CURRENCY', message: SOLD_IN_ANOTHER };
+  // Back to their own plan is at the price they pay, which is in their own currency.
+  const back = input.plan.key === membership.planKey && (membership.way !== 'provider' || membership.priceRef !== null);
+  if (input.plan.currency !== membership.currency && !back) return { ok: false, code: 'OTHER_CURRENCY', message: SOLD_IN_ANOTHER };
   if (membership.quantity > input.plan.maxQuantity) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
   if (input.when === 'now') {
     const same = input.current !== null && input.current.interval === input.plan.interval && input.current.intervalCount === input.plan.intervalCount;

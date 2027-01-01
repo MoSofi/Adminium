@@ -658,7 +658,7 @@ function NeedsLookCard({ services, locale, canManage, canRefund, onOpenSetup }: 
               ? t('studio:payments.activity.toast.recordNotOpen', 'Somebody has recorded this payment or looked after it already.')
               : reason === 'OTHER_RECORD'
                 ? t('studio:payments.activity.toast.recordOther', 'Not recorded: what this payment was for has another name now, or is another record. Write the payment down by hand, or refund it.')
-                : failure instanceof Error
+                : failure instanceof Error && reason !== 'AWAY'
                   ? failure.message
                   : t('studio:payments.error.unknown', 'That did not work. Try again.'),
       });

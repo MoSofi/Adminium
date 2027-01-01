@@ -108,9 +108,10 @@ export async function planCurrency(entry: Pick<MembershipEntry, 'plans'>, connec
  */
 export function planNow(entry: Pick<MembershipEntry, 'plans'>, key: string, row: Row, currency: string | null, soldIn: string): MembershipPlan | null {
   const own = 'column' in entry.plans.currency ? (text(row[entry.plans.currency.column])?.toUpperCase() ?? null) : null;
-  const now = currency ?? own ?? soldIn;
+  // A currency typed in the app's settings that is no currency code says nothing: the member's own stands.
+  const now = [currency, own].find((one) => one !== null && /^[A-Z]{3}$/.test(one)) ?? soldIn;
   const plan = planOf(entry, key, row, now);
-  if (plan !== null || now === soldIn || !/^[A-Z]{3}$/.test(now)) return plan;
+  if (plan !== null || now === soldIn) return plan;
   const was = planOf(entry, key, row, soldIn);
   return was === null ? null : { ...was, currency: now };
 }

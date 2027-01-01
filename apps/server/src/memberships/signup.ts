@@ -317,7 +317,8 @@ async function otherStart(deps: SignupDeps, entry: MembershipEntry, holder: Memb
  * is the trial's end (now, under two days away). The membership stays a
  * trial, current until it ends or the sign-up is paid; its settle binds it.
  * Joining is a fresh choice: a cancel at the trial's end asked before is
- * taken back.
+ * taken back, and where the app's currency was changed during the trial, what
+ * they join at is a price in the new one.
  */
 export async function joinFromTrial(deps: SignupDeps, input: Omit<StartRequest, 'way' | 'quantity' | 'legal'>, membership: Membership): Promise<StartAnswer> {
   if (membership.way !== 'trial' || membership.status !== 'trialing' || input.service === null) return refused('WAY_OFF', 'This trial cannot be joined online now.');
@@ -325,7 +326,7 @@ export async function joinFromTrial(deps: SignupDeps, input: Omit<StartRequest, 
   const url = await signupPage(deps, request, membership, { trialEndsAt: membership.trialEndsAt });
   if (url === null) return refused('SERVICE_AWAY', 'Memberships cannot be paid online now.');
   const current = (await membershipsRepo(deps.meta).get(membership.id)) ?? membership;
-  if (current.way !== 'provider') await membershipsRepo(deps.meta).move(current.id, current.version, { way: 'provider', provider: input.service, trialWithCard: true, cancelAtPeriodEnd: false }, (deps.now ?? Date.now)());
+  if (current.way !== 'provider') await membershipsRepo(deps.meta).move(current.id, current.version, { way: 'provider', provider: input.service, trialWithCard: true, cancelAtPeriodEnd: false, ...(current.currency === input.plan.currency ? {} : { currency: input.plan.currency, priceAmount: input.plan.amount }) }, (deps.now ?? Date.now)());
   return { ok: true, next: 'page', membershipId: membership.id, url };
 }
 

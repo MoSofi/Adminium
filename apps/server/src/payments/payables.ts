@@ -223,6 +223,9 @@ export interface ResolvedPayable {
   recordInto: RecordInto;
 }
 
+/** What the engine keeps of a membership's period or pause behind a payable row. */
+export type MembershipRecord = { currency: string; attemptId: string | null; createdAt: number };
+
 /** What the resolvers read. Real ones read the meta store and the shop's database; tests give fakes. */
 export interface PayableSources {
   /** The table, its database and a write target, or null when the connection no longer has it. */
@@ -235,10 +238,10 @@ export interface PayableSources {
   setting?(connectionId: string, tableName: string, column: string): Promise<unknown>;
   profile(connectionId: string, tableName: string): Promise<{ id: string; enabled: boolean; mapping: ParsedPayableMapping | null; shape?: ShapePayableMapping | null; ownerApp?: string | null } | null>;
   /**
-   * The currency a membership was sold in, when the row is one of its periods or pauses: that is what it asks for,
-   * whatever the app's own currency says today. Null for any other row.
+   * What the engine keeps of the row when it is a membership's period or pause: the currency it was sold in is what it
+   * asks for, whatever the app's own says today. Null for any other row.
    */
-  membershipCurrency?(connectionId: string, tableName: string, rowKey: string): Promise<string | null>;
+  membershipRecord?(connectionId: string, tableName: string, rowKey: string): Promise<MembershipRecord | null>;
   /** What Adminium keeps as paid on a payable, live payments only. */
   keptPaid(ref: PayableRef, currency: string): Promise<string>;
   /** The lines a payable lists (an invoice's), in order, at most 50; null when it has none to show. */
@@ -444,7 +447,7 @@ async function resolveProfile(sources: PayableSources, ref: PayableRef, connecti
   } else currency = await sources.connectionCurrency(connectionId);
   const appCurrency = currency;
   // A membership's period asks for what it was sold for, in the currency it was sold in, whatever the app's is today.
-  const soldIn = (await sources.membershipCurrency?.(connectionId, tableName, ref.rowKey)) ?? null;
+  const soldIn = (await sources.membershipRecord?.(connectionId, tableName, ref.rowKey))?.currency ?? null;
   // One begun before the app's currency was changed, or before a membership was asked in its own, is read as it was asked.
   if (opts.askedIn !== undefined && !('column' in mapping.currency)) currency = opts.askedIn;
   else if (soldIn !== null) currency = soldIn;
@@ -631,7 +634,7 @@ export function createPayableSources(deps: PayableSourceDeps): PayableSources {
     async connectionCurrency(connectionId) {
       return (await connectionTenantConfig(deps.meta, connectionId))?.currency ?? null;
     },
-    async membershipCurrency(connectionId, tableName, rowKey) {
+    async membershipRecord(connectionId, tableName, rowKey) {
       const memberships = membershipsRepo(deps.meta);
       for (const settings of await memberships.settingsOfConnection(connectionId)) {
         const entry = await entryOf(settings);
@@ -641,7 +644,7 @@ export function createPayableSources(deps: PayableSourceDeps): PayableSources {
         const kept = period ? await memberships.periodsByKey(rowKey) : await memberships.pausesByKey(connectionId, rowKey);
         for (const one of [...kept].reverse()) {
           const membership = await memberships.get(one.membershipId);
-          if (membership !== null && membership.connectionId === connectionId && membership.appKey === settings.appKey && membership.membersTable === settings.membersTable) return one.currency;
+          if (membership !== null && membership.connectionId === connectionId && membership.appKey === settings.appKey && membership.membersTable === settings.membersTable) return { currency: one.currency, attemptId: one.attemptId, createdAt: one.createdAt };
         }
       }
       return null;

@@ -26,7 +26,7 @@ import { installMemberships } from '../src/memberships/install.js';
 import { changePlan, previewUpgrade } from '../src/memberships/actions.js';
 import { linkPeriodPaid, readPlan, renewLink, writeDue } from '../src/memberships/link.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
-import { entryOf } from '../src/memberships/settle.js';
+import { entryOf, settleMembership } from '../src/memberships/settle.js';
 import { movePrice } from '../src/memberships/staff.js';
 import { startMembership, type SignupDeps } from '../src/memberships/signup.js';
 import { linkSealFromSecret, mintLink } from '../src/payments/links.js';
@@ -40,7 +40,7 @@ import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-insta
 import { mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.13' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.14' }));
 
 type Doc = Record<string, unknown>;
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -89,6 +89,11 @@ function manifest(): Doc {
   const tables = (doc['requiredSchema'] as { tables: Doc[] }).tables;
   (tables.find((one) => one['ref'] === 'payments')!['columns'] as Doc[]).push(code('currency', 3));
   tables.push(...PARTS.flatMap((part) => part.tables));
+  // As the released apps do: a period says which plan it is for.
+  (tables.find((one) => one['ref'] === 'membership_periods')!['columns'] as Doc[]).push({ ref: 'plan_id', type: 'fk', references: 'membership_plans', nullable: true });
+  const words = [doc['memberships']].flat() as { periods: Doc }[];
+  for (const word of words) word.periods['plan'] = 'plan_id';
+  doc['compatibility'] = { ...(doc['compatibility'] as Doc), minAdminiumVersion: '0.4.0-rc.14' };
   const periods = periodPayable();
   doc['payments'] = { payables: [{ ...periods, payments: { ...(periods['payments'] as Doc), currency: 'currency' } }, ...PARTS.map((part) => part.payable)] };
   return doc;
@@ -489,6 +494,59 @@ describe.each(LEGS)("a payment after the app's currency was changed — %s", (di
     // A press that recorded nothing is in the log too.
     const written = await auditRepo(h.meta).list({ action: 'payments.attempt.recorded' });
     expect(written.filter((entry) => (entry.changes?.after as { attemptId?: string } | undefined)?.attemptId === old.id)).toMatchObject([{ actorLabel: 'desk', changes: { after: { state: 'refused', reason: 'OTHER_RECORD' } } }]);
+  });
+
+  it.skipIf(!available)("records a service's charge by the press, and never on a row that is another period's now", async () => {
+    const one = await paidMember();
+    const was = await one.membership();
+    const ends = was.paidThrough! + 30 * 86_400_000;
+    await h.meta.db.updateTable('adminium_memberships').set({ way: 'provider', provider: 'payments-stripe', subscriptionRef: `sub_${dialect}`, priceRef: 'price_1' }).where('id', '=', was.id).execute();
+    const provider = {
+      status: async () => ({ ok: true, status: 'active', livemode: true, membershipId: was.id, currency: 'EUR', quantity: 1, discounted: false, foreign: false, priceRef: 'price_1', unitAmount: '30.00', currentPeriodEnd: ends, cancelAtPeriodEnd: false, cancelAt: null, firstChargeAt: null, pausedBy: null }),
+      periods: async () => ({ ok: true, more: false, cursor: null, periods: [{ periodRef: `in_${dialect}`, kind: 'period', state: 'paid', amount: '30.00', currency: 'EUR', start: was.paidThrough!, end: ends, chargeRef: `pi_sub_${dialect}`, paidAt: Date.now(), paidWith: { method: 'card', label: 'Visa', delayed: false }, joiningFee: null, failureMessage: null }] }),
+    };
+    await settleMembership({ ...signup(), subscriptionFor: async () => ({ ok: true, key: 'payments-stripe', mode: 'live', redirectHosts: [], provider }) as never }, was.id);
+    const repo = membershipsRepo(h.meta);
+    const kept = (await repo.periodsOf(was.id)).find((period) => period.providerRef === `in_${dialect}`)!;
+    await currencyIs('USD');
+    await attempts().move(kept.attemptId!, 'recording', {});
+    await attempts().move(kept.attemptId!, 'record_refused', { problem: { code: 'CURRENCY_DIFFERS', message: 'The payment service took EUR; the record is in USD.' } });
+    const charge = await byId(kept.attemptId!);
+    expect(charge.subscription).toBe(true);
+    // Another member's period stands under the key: nothing is written to it.
+    const other = await member();
+    const theirs = (await repo.periodsOf((await other.membership()).id))[0]!;
+    await h.meta.db.updateTable('adminium_membership_periods').set({ periodKey: kept.periodKey!, createdAt: Date.now() + 1000 }).where('id', '=', theirs.id).execute();
+    expect((await press('desk', charge)).json()).toMatchObject({ error: { details: { reason: 'OTHER_RECORD' } } });
+    expect(await periodPayments(kept.periodKey!)).toEqual([]);
+    await h.meta.db.updateTable('adminium_membership_periods').set({ periodKey: theirs.periodKey }).where('id', '=', theirs.id).execute();
+    expect((await press('desk', charge)).json()).toEqual({ data: { state: 'recorded', reason: null } });
+    expect(await periodPayments(kept.periodKey!)).toEqual([[charge.id, 30, 'EUR']]);
+  });
+
+  it.skipIf(!available)("gives a member nothing of a plan booked after the one they paid for", async () => {
+    await plus('45.00');
+    await h.rows(`insert into membership_plans (id, name, price, period, period_count, trial_days, active) values (9, 'Gold', 200.00, 'month', 1, null, ${dialect === 'postgres' ? 'true' : '1'})`);
+    const one = await paidMember();
+    const book = async (key: string) => changePlan(actionDeps(), one.entry, await one.membership(), { plan: (await readPlan(signup(), one.entry, await one.membership(), key))!, current: null, settings: { upgradesAtOnce: false }, when: 'renewal', returnUrl: '', by: 'staff' });
+    expect(await book('8')).toEqual({ ok: true });
+    const { due } = await renewed(one);
+    expect(due!.amount).toBe('45.00');
+    expect(await book('9')).toEqual({ ok: true });
+    await currencyIs('JPY');
+    const paid = await taken(ref('membership_periods', due!.periodKey!), '45.00', 'EUR');
+    await recordAttempt(deps(), paid.id);
+    expect(await linkPeriodPaid(signup(), paid.id)).toBe('moved');
+    expect(await one.membership()).toMatchObject({ planKey: '7', priceAmount: '30.00', needsLook: true, needsLookReason: 'currency' });
+  });
+
+  it.skipIf(!available)('can be pressed again when the database could not be read', async () => {
+    await h.rows(`insert into orders (id, number, total, paid, balance, state) values (42, 'O-42', 15.00, 0, 15.00, 'open')`);
+    const old = await refusedBefore(ref('orders', 42), '15.00', 'EUR');
+    const away: RecordDeps = { ...deps(), sources: { ...sources(), table: async () => Promise.reject(new Error('the database is away')) } };
+    expect(await recordAgain(away, old.id)).toEqual({ state: 'away' });
+    expect((await byId(old.id)).state).toBe('record_refused');
+    expect((await press('desk', old)).json()).toEqual({ data: { state: 'recorded', reason: null } });
   });
 
   it.skipIf(!available)('says that a table is not set up to be paid, and can be pressed again once it is', async () => {

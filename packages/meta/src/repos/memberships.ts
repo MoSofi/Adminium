@@ -181,6 +181,7 @@ export type MembershipMove = Partial<
     | 'priceId'
     | 'priceRef'
     | 'priceAmount'
+    | 'currency'
     | 'quantity'
     | 'status'
     | 'paidThrough'
